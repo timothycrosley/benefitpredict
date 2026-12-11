@@ -91,35 +91,4 @@ class MolinaWAAdapter(CarrierAdapter):
             gm_primary = [u for u in all_urls if "GMZCT25319" in u]
             mrf_urls = gm_primary or (all_urls[:1] if all_urls else DEFAULT_MOLINA_WA_SHARDS)
 
-        return [
-            PlanSummary(
-                carrier=self.carrier_id,
-                issuer_name="Molina Healthcare of Washington, Inc.",
-                plan_id="84481WA0010001",
-                plan_id_type="hios",
-                plan_name="WA Molina Cascade Bronze",
-                market_type="individual",
-                network_name="Molina Healthcare of WA Marketplace",
-                mrf_urls=mrf_urls,
-            ),
-            PlanSummary(
-                carrier=self.carrier_id,
-                issuer_name="Molina Healthcare of Washington, Inc.",
-                plan_id="84481WA0010002",
-                plan_id_type="hios",
-                plan_name="WA Molina Cascade Silver",
-                market_type="individual",
-                network_name="Molina Healthcare of WA Marketplace",
-                mrf_urls=mrf_urls,
-            ),
-            PlanSummary(
-                carrier=self.carrier_id,
-                issuer_name="Molina Healthcare of Washington, Inc.",
-                plan_id="84481WA0010003",
-                plan_id_type="hios",
-                plan_name="WA Molina Cascade Vital Gold",
-                market_type="individual",
-                network_name="Molina Healthcare of WA Marketplace",
-                mrf_urls=mrf_urls,
-            ),
-        ]
+        return self.filed_plans(mrf_urls, issuer_name="Molina Healthcare of Washington, Inc.", network_name="Molina Healthcare of WA Marketplace")

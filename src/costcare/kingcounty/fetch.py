@@ -1,0 +1,133 @@
+"""Download every source file and turn insurer rate files into query-ready Parquet.
+
+Files are large (about 8 GB in total) and are kept in the cache, so reruns only fetch what is missing.
+Delete a file from ``~/.cache/costcare/raw`` to refresh it. Insurers republish monthly.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import re
+import zipfile
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import duckdb
+import httpx
+
+from costcare.carriers import get_carrier
+from costcare.kingcounty.registry import NPPES_PAGE, build_registry
+from costcare.kingcounty.services import all_codes
+from costcare.warehouse import download_mrf, get_parquet_dir, get_raw_dir, run_rust_ingest
+
+NADAC_SEARCH = "https://data.medicaid.gov/api/1/search?fulltext=NADAC"
+COST_PLUS = "https://us-central1-costplusdrugs-publicapi.cloudfunctions.net/main"
+ZCTA = "https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2025_Gazetteer/2025_Gaz_zcta_national.zip"
+UHC_FILES = {"uhc": "Washington-Provider-Network_WANETWORKEXGN", "uhc_anc": "National-Ancillary-Network_NANETWORKEXGN"}
+
+Log = Callable[[str], None]
+
+
+def _client() -> httpx.Client:
+    return httpx.Client(timeout=120, follow_redirects=True, headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64)"})
+
+
+def rate_file_urls() -> dict[str, list[str]]:
+    """Current in-network file(s) for each insurer's King County marketplace network."""
+    urls: dict[str, list[str]] = {}
+    for carrier in ("ambetter", "bridgespan", "chpw", "kaiser", "molina", "premera", "regence", "wellpoint"):
+        plans = get_carrier(carrier).list_plans(include_all_files=carrier == "molina")
+        if not plans:
+            raise RuntimeError(f"{carrier}: no plans found in its price index")
+        urls[carrier] = plans[0].mrf_urls if carrier == "molina" else plans[0].mrf_urls[:1]
+    month = dt.date.today().replace(day=1).isoformat()
+    for name, network in UHC_FILES.items():
+        urls[name] = [f"https://transparency-in-coverage.uhc.com/api/v1/uhc/blobs/download/{month}/{month}_UnitedHealthcare-of-Oregon-Inc-_Insurer_{network}_in-network-rates.json.gz"]
+    return urls
+
+
+def _local_name(url: str) -> str:
+    return url.split("?")[0].rsplit("/", 1)[-1]
+
+
+def _repair_chpw(path: Path) -> Path:
+    """CHPW's export elides long provider lists as ``...(69)``, which is not valid JSON."""
+    fixed = path.with_name("clean_" + path.name)
+    if not fixed.exists():
+        fixed.write_bytes(re.sub(rb",?\s*\.\.\.\(\d+\)", b"", path.read_bytes()))
+    return fixed
+
+
+def _merge(parts: list[Path], out: Path) -> None:
+    """Combine many small files, keeping their rate-group ids distinct."""
+    out.mkdir(parents=True, exist_ok=True)
+    con = duckdb.connect()
+    for table in ("rates", "rate_providers", "providers"):
+        offset = "" if table == "providers" else " REPLACE (rate_group_id + {i} AS rate_group_id)"
+        union = " UNION ".join(f"SELECT *{offset.format(i=i * 10_000_000)} FROM '{p}/{table}.parquet'" for i, p in enumerate(parts))
+        con.execute(f"COPY ({union}) TO '{out}/{table}.parquet' (FORMAT parquet)")
+
+
+def fetch_rates(log: Log) -> None:
+    codes = all_codes()
+    for carrier, urls in rate_file_urls().items():
+        folder = get_raw_dir() / carrier.removesuffix("_anc")
+        log(f"{carrier}: {len(urls)} file(s)")
+
+        def grab(url: str, folder: Path = folder) -> Path | None:
+            try:
+                return download_mrf(url, folder / _local_name(url))
+            except httpx.HTTPStatusError as err:
+                log(f"  skipped {_local_name(url)}: HTTP {err.response.status_code}")
+                return None
+
+        with ThreadPoolExecutor(6) as pool:
+            files = [f for f in pool.map(grab, urls) if f]
+        if not files:
+            raise RuntimeError(f"{carrier}: nothing could be downloaded")
+        if carrier == "chpw":
+            files = [_repair_chpw(f) for f in files]
+        target = get_parquet_dir() / f"kc_{carrier}"
+        if len(files) == 1:
+            run_rust_ingest(files[0], target, codes=codes)
+            continue
+        scratch = get_parquet_dir() / "parts" / carrier
+        with ThreadPoolExecutor(8) as pool:
+            list(pool.map(lambda f: run_rust_ingest(f, scratch / f.stem, codes=codes), files))
+        _merge([scratch / f.stem for f in files], target)
+
+
+def fetch_reference(log: Log) -> dict[str, Path]:
+    """Provider registry, drug prices, and ZIP code locations."""
+    folder = get_raw_dir() / "reference"
+    folder.mkdir(parents=True, exist_ok=True)
+    with _client() as client:
+        nppes = next(iter((get_raw_dir() / "nppes").glob("*.zip")), None)
+        registry = get_parquet_dir() / "registry.parquet"
+        if not registry.exists():
+            if nppes is None:
+                name = re.search(r"NPPES_Data_Dissemination_[A-Z][a-z]+_\d{4}_V2\.zip", client.get(NPPES_PAGE).text)[0]
+                log("provider registry (1.1 GB)")
+                nppes = download_mrf(f"https://download.cms.gov/nppes/{name}", get_raw_dir() / "nppes" / name)
+            log("reading provider registry")
+            build_registry(nppes, registry)
+
+        nadac = folder / "nadac.csv"
+        if not nadac.exists():
+            year = str(dt.date.today().year)
+            hits = client.get(NADAC_SEARCH + "%20" + year).json()["results"].values()
+            found = next(h for h in hits if "Average Drug Acquisition Cost" in h["title"] and h["title"].endswith(year))
+            log("pharmacy cost survey")
+            download_mrf(found["distribution"][0]["downloadURL"], nadac)
+
+        cost_plus = folder / "cost_plus.json"
+        if not cost_plus.exists():
+            cost_plus.write_bytes(client.get(COST_PLUS).raise_for_status().content)
+
+        zips = folder / "zcta.txt"
+        if not zips.exists():
+            archive = download_mrf(ZCTA, folder / "zcta.zip")
+            with zipfile.ZipFile(archive) as zf:
+                zips.write_bytes(zf.read(next(n for n in zf.namelist() if n.endswith(".txt"))))
+    return {"nadac_csv": nadac, "cost_plus_json": cost_plus, "zcta_txt": zips}

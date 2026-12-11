@@ -12,7 +12,7 @@ from costcare.plans import calculate_line_cost, get_plan_cost_sharing, select_be
 
 
 def test_pre_deductible_bronze_9000() -> None:
-    plan = get_plan_cost_sharing("87718WA2150001")
+    plan = get_plan_cost_sharing("87718WA2170004")
     item = ProcedureItem(code="A7030", name="Full face mask", typical_annual_qty=4)
     rate = NegotiatedRateRecord(
         carrier="regence",
@@ -29,7 +29,7 @@ def test_pre_deductible_bronze_9000() -> None:
 
 
 def test_post_deductible_and_oop_cap() -> None:
-    plan = get_plan_cost_sharing("87718WA2150001")
+    plan = get_plan_cost_sharing("87718WA2170004")
     item = ProcedureItem(code="A7030", name="Full face mask", typical_annual_qty=4)
     rate = NegotiatedRateRecord(
         carrier="regence",
@@ -121,7 +121,7 @@ def test_streaming_mrf_parser() -> None:
         target_npis={"1942251426"},
         target_codes={"A7030", "A7038"},
         carrier="regence",
-        plan_id="87718WA2150001",
+        plan_id="87718WA2170004",
     )
     assert 42 in res.matched_groups
     assert 99 not in res.matched_groups

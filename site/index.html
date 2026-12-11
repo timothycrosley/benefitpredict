@@ -3,341 +3,114 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>BenefitPredict — King County 2027 Health Plan Cost Estimator</title>
-    <link
-      rel="icon"
-      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%230b6bcb'/><path d='M28 16h8v12h12v8H36v12h-8V36H16v-8h12z' fill='white'/></svg>"
-    />
-    <meta
-      name="description"
-      content="BenefitPredict: Build your expected year of healthcare in plain English and compare real negotiated prices across all 8 King County / Seattle 2027 WA Healthplanfinder insurers — 100% static and private."
-    />
+    <title>BenefitPredict: see your medical bill before you get care</title>
+    <meta name="description" content="Predict what you'll owe for care, find the clinic that charges least on your plan, and pick the right 2027 King County marketplace plan. Free and private." />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%23155e4b'/><path d='M18 18h28M18 30h28M18 42h14' stroke='white' stroke-width='6' stroke-linecap='round'/></svg>" />
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
-    <header class="hero">
-      <div class="container">
-        <div class="hero-top">
-          <div class="hero-badges">
-            <span class="badge">BenefitPredict · King County / Seattle · 2027</span>
-            <span id="meta-freshness" class="meta-text">Loading live MRF data…</span>
-          </div>
-          <div class="hero-actions">
-            <button type="button" id="btn-share" class="btn-ghost" title="Copy shareable link with your current care list">
-              Copy Share Link
-            </button>
-            <button type="button" id="btn-csv" class="btn-ghost" title="Download itemized breakdown as CSV">
-              Export CSV
-            </button>
-            <button type="button" id="btn-theme" class="btn-ghost" aria-label="Toggle dark mode">
-              Theme
-            </button>
-          </div>
-        </div>
-        <h1>BenefitPredict: King County 2027 Health Plan Estimator</h1>
-        <p class="subtitle">
-          Build a list of the care you expect this year in plain English and compare real negotiated
-          prices across all 8 King County ACA insurers — computed 100% privately in your browser.
-        </p>
-
-        <nav class="main-nav" role="tablist" aria-label="App views" id="main-nav">
-          <button type="button" class="nav-tab" role="tab" data-view="ranker" aria-selected="true">
-            1. Build Your Year &amp; Rank Plans
-          </button>
-          <button type="button" class="nav-tab" role="tab" data-view="explorer" aria-selected="false">
-            2. Browse All Services &amp; Prices
-          </button>
-          <button type="button" class="nav-tab" role="tab" data-view="providers" aria-selected="false">
-            3. Local Clinics &amp; Supply Spotlights
-          </button>
-        </nav>
+    <header class="top">
+      <div class="wrap">
+        <p class="brand">BenefitPredict</p>
+        <p class="scope">King County, WA · 2027 marketplace plans</p>
       </div>
     </header>
 
-    <main class="container">
-      <!-- Global Plan & Deductible Bar -->
-      <section class="controls-card" aria-label="Global cost controls">
-        <div class="control-grid">
+    <main class="wrap">
+      <h1>See your bill before you get care</h1>
+      <div class="modes" role="group" aria-label="What do you need?">
+        <button type="button" data-mode="choose"><strong>I'm choosing a plan</strong><span>Which plan costs least for the care I expect?</span></button>
+        <button type="button" data-mode="have"><strong>I have a plan</strong><span>What will this cost me, and who charges least?</span></button>
+      </div>
+      <p id="status" role="status">Loading prices…</p>
+
+      <!-- I have a plan -->
+      <div id="have" hidden>
+        <section class="panel inputs" aria-label="Your plan">
+          <div class="field wide">
+            <label for="plan">Your plan</label>
+            <select id="plan"></select>
+          </div>
+          <div class="field" id="csr-field">
+            <label for="csr">Silver savings level</label>
+            <select id="csr">
+              <option value="">None</option>
+              <option value="73">Silver 73</option>
+              <option value="87">Silver 87</option>
+              <option value="94">Silver 94</option>
+            </select>
+          </div>
           <div class="field">
-            <label for="plan-a">Plan A (Primary)</label>
-            <select id="plan-a"></select>
-            <p id="plan-a-meta" class="field-hint"></p>
+            <label for="spent">Paid toward deductible this year</label>
+            <div class="money"><input id="spent" type="number" min="0" step="50" inputmode="numeric" placeholder="0" /></div>
           </div>
-
           <div class="field">
-            <label for="plan-b">Plan B (Compare against)</label>
-            <select id="plan-b"></select>
-            <p id="plan-b-meta" class="field-hint"></p>
+            <label for="zip">ZIP code</label>
+            <input id="zip" inputmode="numeric" maxlength="5" placeholder="98101" autocomplete="postal-code" />
           </div>
-
-          <div class="field">
-            <label for="deductible-met">
-              Deductible Already Met: <strong id="deductible-met-label">$0</strong>
-            </label>
-            <input id="deductible-met" type="range" min="0" max="12000" step="100" value="0" />
-            <div class="range-ticks">
-              <span>$0 (Start of year)</span>
-              <span>$6,000</span>
-              <span>$12,000 (2027 OOP Max)</span>
-            </div>
-          </div>
+        </section>
+        <section class="panel" aria-label="Choose care">
+          <div id="have-picker"></div>
+        </section>
+        <div class="split">
+          <section id="eob" aria-live="polite" aria-label="Predicted explanation of benefits"></section>
+          <section id="where" aria-label="Where to go"></section>
         </div>
+      </div>
 
-        <div class="scenario-bar" role="group" aria-label="Starter care templates" id="scenario-bar">
-          <span class="preset-label">Starter Templates:</span>
-          <button type="button" class="chip active" data-scenario="healthy">
-            Everyday Adult
-          </button>
-          <button type="button" class="chip" data-scenario="therapy">
-            Therapy + Primary Care
-          </button>
-          <button type="button" class="chip" data-scenario="mri_pt">
-            Sports Injury (MRI + PT)
-          </button>
-          <button type="button" class="chip" data-scenario="prenatal">
-            Pregnancy &amp; Prenatal
-          </button>
-          <button type="button" class="chip" data-scenario="derm_allergy">
-            Skin Check + Allergy
-          </button>
-          <button type="button" class="chip" data-scenario="cpap_p30i">
-            CPAP + Sleep Care
-          </button>
-          <button type="button" class="chip" data-scenario="clear">
-            Start Blank
-          </button>
-        </div>
-      </section>
-
-      <!-- VIEW 1: BUILD YOUR YEAR & RANK PLANS -->
-      <section id="view-ranker" class="view-panel">
-        <!-- Interactive Plain-English Care List Builder -->
-        <div class="builder-card" aria-label="Build your expected year of care">
-          <div class="section-header">
-            <div>
-              <h2>Your Expected Care This Year</h2>
-              <p class="section-hint">
-                Search in plain English or pick a category below to add visits, tests, scans, or supplies — no billing codes required.
-              </p>
-            </div>
-          </div>
-          <div class="builder-search-wrap">
-            <input
-              type="search"
-              id="basket-add-search"
-              placeholder="Search in plain English (e.g. virtual doctor, urgent care, therapy, knee MRI, allergy test, mammogram, CPAP)…"
-              aria-label="Search care to add to your year"
-              autocomplete="off"
-            />
-            <div id="basket-add-results" class="builder-results" hidden></div>
-          </div>
-
-          <!-- Browseable Plain-English Category Cards -->
-          <div id="builder-categories" class="builder-categories" role="group" aria-label="Browse care by category"></div>
-          <div id="builder-cat-drawer" class="builder-cat-drawer" hidden></div>
-
-          <!-- Active Year Care List -->
-          <div class="basket-list-header">
-            <span class="basket-list-label">In Your 2027 Plan:</span>
-            <span id="basket-count-badge" class="code-muted">0 items</span>
-          </div>
-          <div id="basket-items-list" class="basket-items-list" aria-live="polite"></div>
-        </div>
-
-        <div class="summary-grid" aria-label="Selected plan comparison" aria-live="polite">
-          <article class="summary-card" id="card-plan-a">
-            <p class="card-kicker" id="card-a-carrier">Plan A</p>
-            <h2 class="card-title" id="card-a-name">—</h2>
-            <p class="card-total" id="card-a-total">$0.00</p>
-            <p class="card-sub" id="card-a-sub">Estimated out-of-pocket for your care list</p>
-            <div class="ded-bar-wrap">
-              <div class="ded-bar-fill" id="card-a-bar"></div>
-            </div>
-            <p class="card-micro" id="card-a-ded-text"></p>
-          </article>
-
-          <article class="summary-card" id="card-plan-b">
-            <p class="card-kicker" id="card-b-carrier">Plan B</p>
-            <h2 class="card-title" id="card-b-name">—</h2>
-            <p class="card-total" id="card-b-total">$0.00</p>
-            <p class="card-sub" id="card-b-sub">Estimated out-of-pocket for your care list</p>
-            <div class="ded-bar-wrap">
-              <div class="ded-bar-fill" id="card-b-bar"></div>
-            </div>
-            <p class="card-micro" id="card-b-ded-text"></p>
-          </article>
-
-          <article class="summary-card" id="card-retail">
-            <p class="card-kicker">No Insurance</p>
-            <h2 class="card-title">Cash / Self-Pay Benchmark</h2>
-            <p class="card-total" id="card-retail-total">$0.00</p>
-            <p class="card-sub" id="card-retail-sub">Typical Seattle self-pay / online retail</p>
-            <p class="card-micro">Does not count toward deductible or OOP max</p>
-          </article>
-        </div>
-
-        <div class="ranker-card">
-          <div class="section-header">
-            <div>
-              <h2>All 2027 King County Plans Ranked for Your Year</h2>
-              <p class="section-hint" id="basket-summary-text">0 items in your annual care list.</p>
-            </div>
-            <div class="ranker-toggles">
-              <label class="toggle-label">
-                <input type="checkbox" id="toggle-premiums" />
-                Include Est. Annual Premiums
-              </label>
-              <label class="toggle-label" title="LifeWise exited King County effective Jan 1, 2027">
-                <input type="checkbox" id="toggle-2026" />
-                Show 2026 Reference (LifeWise)
-              </label>
-              <select id="filter-metal" aria-label="Filter by metal tier">
-                <option value="all">All Metal Tiers</option>
-                <option value="Bronze">Bronze</option>
-                <option value="Silver">Silver</option>
-                <option value="Gold">Gold</option>
-              </select>
-            </div>
-          </div>
-
-          <!-- Age-Adjusted 2027 King County Premium Estimator -->
-          <div class="premium-bar" id="premium-controls">
-            <div class="premium-field">
-              <label for="user-age">
-                Your Age (for 2027 King County premiums): <strong id="user-age-label">40</strong>
-              </label>
-              <input id="user-age" type="range" min="21" max="64" step="1" value="40" />
-              <div class="range-ticks">
-                <span>21</span>
-                <span>35</span>
-                <span>50</span>
-                <span>64</span>
+      <!-- I'm choosing a plan -->
+      <div id="choose" class="split choose" hidden>
+        <div>
+          <section class="panel" aria-labelledby="who-h">
+            <h2 id="who-h">Who needs coverage?</h2>
+            <div class="inputs">
+              <div class="field">
+                <label for="ages">Ages</label>
+                <input id="ages" inputmode="text" placeholder="40, 38, 6" aria-describedby="ages-hint" />
+                <p class="hint" id="ages-hint">On January 1, separated by commas</p>
+              </div>
+              <div class="field">
+                <label for="income">Yearly household income</label>
+                <div class="money"><input id="income" type="number" min="0" step="1000" inputmode="numeric" placeholder="Optional" aria-describedby="income-hint" /></div>
+                <p class="hint" id="income-hint">To estimate tax credits</p>
+              </div>
+              <div class="field">
+                <label for="size">People on your tax return</label>
+                <input id="size" type="number" min="1" max="12" inputmode="numeric" />
               </div>
             </div>
-            <div class="premium-field">
-              <label for="monthly-subsidy">
-                Est. Monthly Tax Credit / Subsidy: <strong id="monthly-subsidy-label">$0/mo</strong>
-              </label>
-              <input id="monthly-subsidy" type="range" min="0" max="1000" step="25" value="0" />
-              <div class="range-ticks">
-                <span>$0 (Full price)</span>
-                <span>$500/mo</span>
-                <span>$1,000/mo</span>
-              </div>
-            </div>
-          </div>
-
-          <div id="ranker-list" class="ranker-list"></div>
+          </section>
+          <section class="panel" aria-labelledby="care-h">
+            <h2 id="care-h">Care you expect in 2027</h2>
+            <div class="chips" id="starters" role="group" aria-label="Start from an example"></div>
+            <ul id="cart" class="cart"></ul>
+            <div id="choose-picker"></div>
+          </section>
+          <section class="panel" aria-labelledby="keep-h">
+            <h2 id="keep-h">Keep a clinic <span class="muted">(optional)</span></h2>
+            <div id="keep"></div>
+          </section>
         </div>
+        <section id="plans" aria-live="polite" aria-label="Plans ranked by cost"></section>
+      </div>
+
+      <section class="about" aria-labelledby="about-h">
+        <h2 id="about-h">How the estimates work</h2>
+        <div id="about"></div>
       </section>
 
-      <!-- VIEW 2: BROWSE ALL SERVICES & PRICES -->
-      <section id="view-explorer" class="view-panel" hidden>
-        <div class="explorer-toolbar">
-          <div class="category-tabs" role="tablist" aria-label="Care categories" id="category-tabs"></div>
-          <div class="search-box">
-            <input
-              type="search"
-              id="code-search"
-              placeholder="Search in plain English (e.g. virtual doctor, MRI, therapy, bloodwork, CPAP cushion)…"
-              aria-label="Search procedures and supplies"
-            />
-          </div>
-        </div>
-
-        <div class="table-section">
-          <div class="section-header">
-            <h2 id="table-heading">All Services &amp; Negotiated Prices</h2>
-            <p class="section-hint">Plain-English names first (billing codes shown underneath for reference). Adjust quantities to update your year live.</p>
-          </div>
-          <div class="table-wrap" tabindex="0">
-            <table id="rates-table">
-              <thead>
-                <tr>
-                  <th scope="col">Service or Supply</th>
-                  <th scope="col" class="num">Times / Yr</th>
-                  <th scope="col" class="num" id="th-plan-a">Plan A (1 visit / Annual)</th>
-                  <th scope="col" class="num" id="th-plan-b">Plan B (1 visit / Annual)</th>
-                  <th scope="col" class="num">Cash Benchmark</th>
-                  <th scope="col">Lowest</th>
-                </tr>
-              </thead>
-              <tbody id="rates-tbody"></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <!-- VIEW 3: SEATTLE PROVIDERS & DMES -->
-      <section id="view-providers" class="view-panel" hidden>
-        <div class="table-section">
-          <div class="section-header">
-            <div>
-              <h2>Local King County Clinic &amp; Supply Spotlights</h2>
-              <p class="section-hint">
-                Examples of how the exact same service or CPAP supply can cost different amounts at different
-                in-network clinics and suppliers in Seattle &amp; Bellevue.
-              </p>
-            </div>
-            <div class="search-box">
-              <input
-                type="search"
-                id="provider-search"
-                placeholder="Filter clinics or suppliers (e.g. PacMed, WISH, Performance, Norco, Byram)…"
-                aria-label="Filter local King County providers"
-              />
-            </div>
-          </div>
-          <div id="providers-grid" class="providers-grid"></div>
-        </div>
-      </section>
-
-      <section class="notes-card">
-        <h3>How This Estimator Works (Plain-English Notes)</h3>
-        <ul>
-          <li>
-            <strong>All 8 Active 2027 King County Exchange Insurers:</strong> Covers Regence BlueShield,
-            Premera Blue Cross, BridgeSpan, Ambetter (Coordinated Care), Community Health Plan of WA (CHPW),
-            Wellpoint Washington, Kaiser Permanente WA, and Molina Healthcare of WA using real federal
-            price-transparency data (LifeWise exited King County for 2027 and is hidden behind the optional
-            2026 reference toggle).
-          </li>
-          <li>
-            <strong>Preventive, Virtual &amp; Upfront Visits Included:</strong> Routine preventive care
-            (annual physicals, mammograms, screening colonoscopies, Pap smears, IUD/implant insertion, and
-            routine vaccine administration) is modeled at <strong>$0 in-network</strong>. Dedicated
-            virtual care benefits (such as Regence Bronze Essential 9000's <strong>$0 virtual primary,
-            urgent &amp; mental health care</strong>) and upfront copay visits apply automatically before
-            your deductible.
-          </li>
-          <li>
-            <strong>Age-Adjusted Premiums &amp; Subsidies:</strong> Monthly premium estimates scale by
-            your age using the official Washington / CMS 3:1 ACA age curve. Use the subsidy slider if you
-            receive Washington Healthplanfinder tax credits, and verify exact premiums on
-            <a href="https://www.wahealthplanfinder.org" target="_blank" rel="noopener">wahealthplanfinder.org</a>.
-          </li>
-          <li>
-            <strong>Verify Before Booking:</strong> Negotiated rates reflect typical in-network doctor
-            and clinic fees; hospital-owned clinics and ERs may also bill a separate hospital facility fee.
-            Always confirm network status and facility fees before an appointment.
-          </li>
-          <li>
-            <strong>100% Static &amp; Private:</strong> Every calculation runs locally in your browser.
-            Zero accounts, zero cookies, zero tracking — your expected health care list never leaves your device.
-          </li>
-        </ul>
-      </section>
+      <aside class="support" aria-labelledby="support-h">
+        <h2 id="support-h">Want to support projects like this?</h2>
+        <p>BenefitPredict is free. If it helped, buy one of my educational games for kids, set in real Seattle neighborhoods. Each is free to try, then $4.99 once. No ads or subscriptions.</p>
+        <p><a class="btn" href="https://pnw.kids">See the games at pnw.kids</a></p>
+      </aside>
     </main>
 
-    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-
-    <footer class="footer">
-      <div class="container">
-        <strong>BenefitPredict</strong> · Free open-data resource for Seattle / King County, WA ·
-        <a href="https://github.com/timothycrosley/benefitpredict" target="_blank" rel="noopener">Open Source on GitHub</a>
-      </div>
+    <footer class="wrap foot">
+      <p>Made in Seattle by <a href="https://timothycrosley.com">Timothy Crosley</a>.</p>
+      <p>Nothing you enter leaves this device. No accounts, no tracking. <a href="https://github.com/timothycrosley/benefitpredict">Source code and data</a></p>
+      <p>Estimates only, not insurance, medical, or legal advice. BenefitPredict is independent and not run by any insurer or the state.</p>
     </footer>
-
     <script type="module" src="./app.js"></script>
   </body>
 </html>

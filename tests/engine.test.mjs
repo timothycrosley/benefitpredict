@@ -1,0 +1,124 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import * as E from "../site/engine.js";
+
+const load = (name) => JSON.parse(readFileSync(new URL(`../site/data/${name}.json`, import.meta.url)));
+const book = load("plans");
+const { services, drugs, facility } = load("services");
+const { silver, bronze, complete, vital, silver87 } = book.designs;
+const item = (id) => [...services, ...drugs].find((s) => s.id === id);
+
+test("copay before the deductible", () => {
+  const year = E.newYear(silver);
+  const c = E.claim(silver, year, "specialist", 231);
+  assert.deepEqual([c.owe, c.copay, c.planPays, c.why], [65, 65, 166, "copay"]);
+  assert.deepEqual([year.deductible, year.oop], [0, 65]);
+});
+
+test("two $1 visits, then the regular copay; therapy has its own two", () => {
+  const year = E.newYear(silver);
+  assert.deepEqual([1, 2, 3].map(() => E.claim(silver, year, "pcp", 110).owe), [1, 1, 20]);
+  assert.equal(E.claim(silver, year, "mental", 110).owe, 1);
+  assert.equal(E.claim(silver, year, "chiro", 40).owe, 20);
+});
+
+test("a copay never exceeds the price", () => {
+  assert.equal(E.claim(silver, E.newYear(silver), "lab", 12.5).owe, 12.5);
+});
+
+test("deductible, then coinsurance, within one claim", () => {
+  const c = E.claim(bronze, E.newYear(bronze, { deductible: 6900 }), "imaging", 400);
+  assert.deepEqual([c.deductible, c.coinsurance, c.owe, c.why], [100, 120, 220, "split"]);
+});
+
+test("copay after deductible", () => {
+  assert.equal(E.claim(silver, E.newYear(silver), "er", 950).owe, 950);
+  assert.equal(E.claim(silver, E.newYear(silver, { deductible: 2800 }), "er", 950).owe, 800);
+});
+
+test("the out-of-pocket limit stops the bill", () => {
+  const year = E.newYear(bronze, { deductible: 7000, oop: 11790 });
+  const c = E.claim(bronze, year, "imaging", 400);
+  assert.deepEqual([c.owe, c.why, year.oop], [10, "limit", 11800]);
+  assert.equal(E.claim(bronze, year, "imaging", 400).owe, 0);
+});
+
+test("preventive care is free and insulin is capped at $35", () => {
+  assert.equal(E.visit(bronze, E.newYear(bronze), item("mammo"), 240)[0].owe, 0);
+  assert.equal(E.visit(bronze, E.newYear(bronze), item("rx_lantus"), 71)[0].owe, 28.4);
+  assert.equal(E.visit(silver, E.newYear(silver), item("rx_lantus"), 71)[0].owe, 35);
+});
+
+test("a birth bills the doctor and two hospital days", () => {
+  const [doctor, hospital] = E.visit(complete, E.newYear(complete), item("birth"), 3012, 13720);
+  assert.deepEqual([doctor.owe, hospital.owe], [15, 1050]);
+  // Vital Gold: $2,200 deductible, then $650 a day for two days.
+  assert.equal(E.visit(vital, E.newYear(vital), item("birth"), 3012, 13720)[1].owe, 3500);
+});
+
+test("a separate drug deductible does not touch the medical one", () => {
+  const d = book.designs["62650WA0020017"];
+  const year = E.newYear(d);
+  assert.equal(E.claim(d, year, "rx2", 350).deductible, 350);
+  assert.deepEqual([year.rxDeductible, year.deductible], [350, 0]);
+});
+
+test("every claim adds up, for every plan and service", () => {
+  for (const [key, design] of Object.entries(book.designs)) {
+    for (const s of [...services, ...drugs]) {
+      for (const deductible of [0, design.deductible / 2, design.deductible]) {
+        const year = E.newYear(design, { deductible });
+        for (const c of E.visit(design, year, s, E.priceFor(s, "premera"), s.facility ? facility[s.facility].typical : 0)) {
+          assert.ok(Math.abs(c.deductible + c.copay + c.coinsurance - c.owe) < 0.02, `${key} ${s.id}`);
+          assert.ok(c.owe >= 0 && c.planPays >= -0.01 && year.oop <= design.oop_max + 0.01, `${key} ${s.id}`);
+        }
+      }
+    }
+  }
+});
+
+test("52 King County exchange plans, each with benefits", () => {
+  assert.equal(book.plans.length, 52);
+  for (const p of book.plans) assert.ok(book.designs[p.design], p.id);
+});
+
+test("premiums match the state filings", () => {
+  const plan = (id) => book.plans.find((p) => p.id === id);
+  assert.equal(E.fullPremium(plan("49831WA1940001"), [40]), 1167.55);
+  assert.equal(E.fullPremium(plan("18581WA0140003"), [40]), 468.66);
+  const p = plan("18581WA0140003");
+  assert.equal(E.fullPremium(p, [40, 1, 2, 3, 4]), E.fullPremium(p, [40, 1, 2, 3]), "a fourth child is free");
+});
+
+test("premium help follows the 2027 IRS table", () => {
+  assert.ok(Math.abs(E.expectedShare(300) - 0.1022) < 1e-9);
+  assert.ok(Math.abs(E.expectedShare(400) - 0.1022) < 1e-9);
+  assert.equal(E.expectedShare(401), null);
+  assert.ok(Math.abs(E.expectedShare(175) - 0.0554) < 1e-9);
+  // One 40-year-old at 250% FPL: second-lowest Silver (Ambetter Cascade Select, $757.44) minus 8.66% of income.
+  const help = E.financialHelp(book.plans, { ages: [40], income: 39900, size: 1 });
+  assert.equal(help.credit, 469.5);
+  assert.deepEqual([help.csr, help.stateAid], ["73", 20]);
+  assert.equal(E.financialHelp(book.plans, { ages: [40], income: 64000, size: 1 }).credit, 0);
+  assert.equal(E.financialHelp(book.plans, { ages: [40], income: 20000, size: 1 }).medicaid, true);
+});
+
+test("income unlocks better Silver cost sharing", () => {
+  const plan = book.plans.find((p) => p.id === "61836WA0050037");
+  assert.equal(E.designFor(plan, book.designs, "87"), silver87);
+  assert.equal(E.designFor(plan, book.designs, null), silver);
+});
+
+test("catastrophic plans are hidden from people 30 and over", () => {
+  const rank = (age) => E.rankPlans(book, [], { ages: [age], income: null, size: 1 }).rows;
+  assert.equal(rank(40).length, 51);
+  assert.equal(rank(26).length, 52);
+});
+
+test("ranking is by premium plus care", () => {
+  const care = [{ item: item("pcp"), qty: 3 }, { item: item("mri_knee"), qty: 1 }, { item: item("rx_eliquis"), qty: 12 }];
+  const { rows } = E.rankPlans(book, care, { ages: [40], income: null, size: 1 }, { fees: facility });
+  for (let i = 1; i < rows.length; i++) assert.ok(rows[i].total >= rows[i - 1].total);
+  for (const r of rows) assert.ok(Math.abs(r.total - r.premium - r.care) < 0.02);
+});

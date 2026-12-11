@@ -68,35 +68,4 @@ class WellpointWAAdapter(CarrierAdapter):
         idx = self.fetch_index(refresh=refresh)
         mrf_url = idx.get("mrf_url") or DEFAULT_WA_MRF_URL
 
-        return [
-            PlanSummary(
-                carrier=self.carrier_id,
-                issuer_name="Wellpoint Washington, Inc.",
-                plan_id="12435WA0010001",
-                plan_id_type="hios",
-                plan_name="Wellpoint Cascade Bronze",
-                market_type="individual",
-                network_name="Wellpoint WA Individual EPO",
-                mrf_urls=[mrf_url],
-            ),
-            PlanSummary(
-                carrier=self.carrier_id,
-                issuer_name="Wellpoint Washington, Inc.",
-                plan_id="12435WA0010002",
-                plan_id_type="hios",
-                plan_name="Wellpoint Cascade Silver",
-                market_type="individual",
-                network_name="Wellpoint WA Individual EPO",
-                mrf_urls=[mrf_url],
-            ),
-            PlanSummary(
-                carrier=self.carrier_id,
-                issuer_name="Wellpoint Washington, Inc.",
-                plan_id="12435WA0010003",
-                plan_id_type="hios",
-                plan_name="Wellpoint Cascade Gold",
-                market_type="individual",
-                network_name="Wellpoint WA Individual EPO",
-                mrf_urls=[mrf_url],
-            ),
-        ]
+        return self.filed_plans([mrf_url], issuer_name="Wellpoint Washington, Inc.", network_name="Wellpoint WA Individual EPO")

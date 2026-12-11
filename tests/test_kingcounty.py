@@ -1,0 +1,125 @@
+"""Tests for the King County data pipeline: filings, benefits, and clinic matching."""
+
+from __future__ import annotations
+
+import duckdb
+import pytest
+
+from costcare.kingcounty import benefits
+from costcare.kingcounty.build import drop_outliers, estimates, plan_rows
+from costcare.kingcounty.filings import king_county_filings, parse_rate_schedule
+from costcare.kingcounty.prices import CARRIERS, PriceBook, _modifier_rank, summarize, tidy_name
+from costcare.kingcounty.registry import in_king
+from costcare.kingcounty.services import BY_ID, GROUPS, SERVICES, WHO
+
+
+def test_every_filed_plan_has_benefits():
+    # Counts match the state's "2027 Exchange plans by county" table for King County.
+    plans, designs = plan_rows(king_county_filings())
+    assert len(plans) == 52
+    assert {p["carrier"] for p in plans} == set(CARRIERS)
+    for p in plans:
+        assert p["design"] in designs
+        assert p["premiums"] == sorted(p["premiums"]), "premiums rise with age"
+
+
+def test_rule_shorthand():
+    assert benefits.rule("$45") == {"copay": 45, "ded": False}
+    assert benefits.rule("40%*") == {"coins": 0.4, "ded": True}
+    with pytest.raises(ValueError):
+        benefits.rule("45")
+
+
+def test_silver_savings_only_ever_help():
+    base = benefits.CASCADE["silver"]
+    for level in ("73", "87", "94"):
+        better = benefits.CASCADE_SILVER_CSR[level]
+        assert better["deductible"] <= base["deductible"] and better["oop_max"] <= base["oop_max"]
+        for row, r in better["rules"].items():
+            assert r.get("copay", 0) <= base["rules"][row].get("copay", 0), row
+
+
+def test_services_are_well_formed():
+    assert len(BY_ID) == len(SERVICES)
+    for s in SERVICES:
+        assert s.group in GROUPS and s.who in WHO
+        assert s.benefit == "preventive" or s.benefit in benefits.ROWS
+        assert (s.benefit == "preventive") == s.preventive
+
+
+def test_rate_schedule_keeps_only_king_county_exchange_plans():
+    ages = "\n".join(f"  {a}   {100 + i}.00   999.00" for i, a in enumerate(["0-14", *range(15, 65)]))
+    block = "Plan Name:  {n}\nHIOS Plan ID:  87718WA217000{i}\nExchange Status:  {x}\nMetal Level:  Gold\nPlan Type:  Standardized Public\n  1   {a}\n" + ages + "\n"
+    text = (
+        block.format(n="Kept", i=1, x="Both inside and outside the exchange", a="Yes   King")
+        + block.format(n="Off exchange", i=2, x="Outside the Exchange", a="Yes   King")
+        + block.format(n="Elsewhere", i=3, x="In the exchange", a="No")
+    )
+    plans = parse_rate_schedule(text)
+    assert [p["name"] for p in plans] == ["Kept"]
+    assert (plans[0]["premiums"][0], plans[0]["premiums"][-1]) == (100.0, 150.0)
+
+
+@pytest.mark.parametrize(("raw", "nice"), [
+    ("PUGET SOUND GASTROENTEROLOGY, P.S.", "Puget Sound Gastroenterology"),
+    ("PROLIANCE SURGEONS INC PS_1740229699", "Proliance Surgeons"),
+    ("RAYUS Radiology *OZJE*", "RAYUS Radiology"),
+    ("1Overlake Medical Clinics", "Overlake Medical Clinics"),
+])
+def test_tidy_name(raw, nice):
+    assert tidy_name(raw).lower() == nice.lower()
+
+
+def test_modifiers():
+    assert _modifier_rank("", "") == 0
+    assert _modifier_rank("26", "") is None, "reading the scan only is not the price of the scan"
+    assert _modifier_rank("NU", "NU") == 0
+    assert _modifier_rank("RR", "NU") is None, "a monthly rental is not the purchase price"
+    assert _modifier_rank("", "RR") is None
+
+
+def test_king_county_zips():
+    assert in_king("98101") and in_king("98004")
+    assert not in_king("98110") and not in_king("98201")
+
+
+def test_outliers_and_thin_data():
+    prices = {f"c{i}": {"regence": 100.0 + i} for i in range(5)} | {"odd": {"chpw": 900.0}}
+    kept = drop_outliers(prices)
+    assert "odd" not in kept
+    est = estimates(summarize(kept))
+    assert est["regence"] == {"mid": 102.0, "low": 100.0, "high": 104.0, "n": 5}
+    assert est["chpw"]["est"] and est["chpw"]["mid"] == 102.0
+
+
+def test_price_book_lists_only_clinics_that_do_the_work(tmp_path):
+    """A dermatology office holding an MRI rate must not be listed for MRIs; nor a distant hospital."""
+    con = duckdb.connect()
+
+    def table(name: str, cols: str, rows: list[tuple]) -> None:
+        path = tmp_path / name
+        path.parent.mkdir(exist_ok=True)
+        con.execute(f"CREATE OR REPLACE TABLE t({cols})")
+        con.executemany(f"INSERT INTO t VALUES ({','.join('?' * len(rows[0]))})", rows)
+        con.execute(f"COPY t TO '{path}' (FORMAT parquet)")
+
+    person = lambda npi, last, tax, kind="1", org="": (npi, kind, org, "", last, "Ann", "MD", "1 Main St", "SEATTLE", "WA", "", "98101", tax, True)  # noqa: E731
+    table("registry.parquet", "npi VARCHAR, kind VARCHAR, org VARCHAR, dba VARCHAR, last VARCHAR, first VARCHAR, cred VARCHAR, addr VARCHAR, city VARCHAR, state VARCHAR, phone VARCHAR, zip VARCHAR, tax VARCHAR, king BOOLEAN", [
+        person("1", "Scan", "261QR0200X", "2", "CITY IMAGING LLC"),
+        person("2", "Skin", "207N00000X"),
+        person("3", "Remote", "2085R0202X"),
+    ])
+    table("kc_regence/providers.parquet", "provider_group_id BIGINT, business_name VARCHAR, tin VARCHAR, npi VARCHAR", [
+        (1, "CITY IMAGING LLC", "91-0000001", "1"), (2, "SKIN DOCS", "91-0000002", "2"),
+        (3, "FARAWAY HOSPITAL", "91-0000003", "3"), *[(3, "FARAWAY HOSPITAL", "91-0000003", f"9{i}") for i in range(9)],
+    ])
+    table("kc_regence/rates.parquet", "rate_group_id BIGINT, billing_code VARCHAR, billing_code_type VARCHAR, billing_class VARCHAR, negotiated_type VARCHAR, negotiated_rate DOUBLE, modifiers VARCHAR, service_codes VARCHAR", [
+        (1, "73721", "CPT", "professional", "negotiated", 300.0, "", "11"),
+        (1, "73721", "CPT", "professional", "negotiated", 60.0, "26", "11"),
+        (1, "73721", "CPT", "professional", "percentage", 85.0, "", "11"),
+    ])
+    table("kc_regence/rate_providers.parquet", "rate_group_id BIGINT, provider_group_id BIGINT", [(1, 1), (1, 2), (1, 3)])
+
+    book = PriceBook(tmp_path, tmp_path / "registry.parquet")
+    prices = book.service_prices(BY_ID["mri_knee"])
+    assert {book.clinics[org]["name"]: row for org, row in prices.items()} == {"City Imaging": {"regence": 300.0}}

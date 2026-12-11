@@ -109,6 +109,15 @@ impl<'de> Deserialize<'de> for FlexStr {
     }
 }
 
+/// Treat an explicit JSON `null` the same as a missing field.
+fn null_default<'de, D, T>(d: D) -> std::result::Result<T, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Default + Deserialize<'de>,
+{
+    Ok(Option::<T>::deserialize(d)?.unwrap_or_default())
+}
+
 #[derive(Deserialize)]
 struct TinInfo {
     #[serde(default)]
@@ -134,20 +143,25 @@ struct ProviderReference {
 
 #[derive(Deserialize)]
 struct NegotiatedPrice {
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_default")]
     negotiated_rate: f64,
     #[serde(default)]
     negotiated_type: FlexStr,
     #[serde(default)]
     billing_class: FlexStr,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_default")]
     billing_code_modifier: Vec<FlexStr>,
+    #[serde(default, deserialize_with = "null_default")]
+    service_code: Vec<FlexStr>,
 }
 
 #[derive(Deserialize)]
 struct NegotiatedRateBlock {
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_default")]
     provider_references: Vec<FlexId>,
+    /// TiC v1.0 files (e.g. CHPW) list providers inline instead of by reference.
+    #[serde(default, deserialize_with = "null_default")]
+    provider_groups: Vec<ProviderGroup>,
     #[serde(default)]
     negotiated_prices: Vec<NegotiatedPrice>,
 }
@@ -249,6 +263,7 @@ struct RatesWriter {
     neg_types: StringBuilder,
     rates: Float64Builder,
     mods: StringBuilder,
+    pos: StringBuilder,
     count: usize,
     total_rows: usize,
 }
@@ -263,6 +278,7 @@ impl RatesWriter {
             Field::new("negotiated_type", DataType::Utf8, false),
             Field::new("negotiated_rate", DataType::Float64, false),
             Field::new("modifiers", DataType::Utf8, false),
+            Field::new("service_codes", DataType::Utf8, false),
         ]));
         let file = File::create(path).with_context(|| format!("create {:?}", path))?;
         let writer = ArrowWriter::try_new(file, schema.clone(), Some(zstd_props()))?;
@@ -276,6 +292,7 @@ impl RatesWriter {
             neg_types: StringBuilder::with_capacity(BATCH_SIZE, BATCH_SIZE * 12),
             rates: Float64Builder::with_capacity(BATCH_SIZE),
             mods: StringBuilder::with_capacity(BATCH_SIZE, BATCH_SIZE * 8),
+            pos: StringBuilder::with_capacity(BATCH_SIZE, BATCH_SIZE * 16),
             count: 0,
             total_rows: 0,
         })
@@ -291,6 +308,7 @@ impl RatesWriter {
         neg_type: &str,
         rate: f64,
         mods: &str,
+        pos: &str,
     ) -> Result<()> {
         self.rg_ids.append_value(rg_id);
         self.codes.append_value(code);
@@ -299,6 +317,7 @@ impl RatesWriter {
         self.neg_types.append_value(neg_type);
         self.rates.append_value(rate);
         self.mods.append_value(mods);
+        self.pos.append_value(pos);
         self.count += 1;
         self.total_rows += 1;
         if self.count >= BATCH_SIZE {
@@ -321,6 +340,7 @@ impl RatesWriter {
                 Arc::new(self.neg_types.finish()),
                 Arc::new(self.rates.finish()),
                 Arc::new(self.mods.finish()),
+                Arc::new(self.pos.finish()),
             ],
         )?;
         self.writer.write(&batch)?;
@@ -402,6 +422,8 @@ struct IngestState {
     last_updated_on: String,
     reporting_entity: String,
     code_filter: Option<std::collections::HashSet<String>>,
+    /// Inline provider groups (TiC v1.0) deduplicated to synthetic negative ids.
+    inline_groups: std::collections::HashMap<String, i64>,
     started: Instant,
 }
 
@@ -477,7 +499,8 @@ impl<'de, 'a> de::DeserializeSeed<'de> for InNetworkSeq<'a> {
                     }
                     let code_type = item.billing_code_type.0;
                     for nr in item.negotiated_rates {
-                        if nr.negotiated_prices.is_empty() || nr.provider_references.is_empty() {
+                        if nr.negotiated_prices.is_empty()
+                            || (nr.provider_references.is_empty() && nr.provider_groups.is_empty()) {
                             continue;
                         }
                         let rg_id = self.0.next_rate_group_id;
@@ -503,8 +526,30 @@ impl<'de, 'a> de::DeserializeSeed<'de> for InNetworkSeq<'a> {
                                     &p.negotiated_type.0,
                                     p.negotiated_rate,
                                     &mods,
+                                    &p.service_code.iter().map(|c| c.0.as_str()).collect::<Vec<_>>().join(","),
                                 )
                                 .map_err(de::Error::custom)?;
+                        }
+                        for pg in nr.provider_groups {
+                            let (tin, bname) = match pg.tin {
+                                Some(t) => (t.value.0, t.business_name.0),
+                                None => (String::new(), String::new()),
+                            };
+                            let mut npis: Vec<String> = pg.npi.into_iter().map(|n| n.0).collect();
+                            npis.sort();
+                            let key = format!("{}|{}", tin, npis.join(","));
+                            let next = -(self.0.inline_groups.len() as i64) - 1;
+                            let id = match self.0.inline_groups.get(&key) {
+                                Some(id) => *id,
+                                None => {
+                                    self.0.inline_groups.insert(key, next);
+                                    for npi in &npis {
+                                        self.0.prov_writer.push(next, &bname, &tin, npi).map_err(de::Error::custom)?;
+                                    }
+                                    next
+                                }
+                            };
+                            self.0.rp_writer.push(rg_id, id).map_err(de::Error::custom)?;
                         }
                         for pref in nr.provider_references {
                             self.0
@@ -589,6 +634,7 @@ fn main() -> Result<()> {
         last_updated_on: String::new(),
         reporting_entity: String::new(),
         code_filter,
+        inline_groups: std::collections::HashMap::new(),
         started: Instant::now(),
     };
 

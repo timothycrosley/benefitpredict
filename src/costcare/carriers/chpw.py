@@ -36,36 +36,4 @@ class CHPWAdapter(CarrierAdapter):
         if not in_net_urls:
             return []
 
-        # CHPW offers standardized WA Cascade Select Bronze, Silver, and Gold plans sharing this MRF
-        return [
-            PlanSummary(
-                carrier=self.carrier_id,
-                issuer_name="Community Health Plan of Washington",
-                plan_id="18581WA0010001",
-                plan_id_type="hios",
-                plan_name="CHPW Cascade Select Bronze",
-                market_type="individual",
-                network_name="CHPW Cascade Select WA",
-                mrf_urls=in_net_urls,
-            ),
-            PlanSummary(
-                carrier=self.carrier_id,
-                issuer_name="Community Health Plan of Washington",
-                plan_id="18581WA0010002",
-                plan_id_type="hios",
-                plan_name="CHPW Cascade Select Silver",
-                market_type="individual",
-                network_name="CHPW Cascade Select WA",
-                mrf_urls=in_net_urls,
-            ),
-            PlanSummary(
-                carrier=self.carrier_id,
-                issuer_name="Community Health Plan of Washington",
-                plan_id="18581WA0010003",
-                plan_id_type="hios",
-                plan_name="CHPW Cascade Select Gold",
-                market_type="individual",
-                network_name="CHPW Cascade Select WA",
-                mrf_urls=in_net_urls,
-            ),
-        ]
+        return self.filed_plans(in_net_urls, issuer_name="Community Health Plan of Washington", network_name="CHPW Cascade Select WA")

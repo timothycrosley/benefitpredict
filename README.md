@@ -1,33 +1,68 @@
 # BenefitPredict
 
-**Open-source, best-effort healthcare cost prediction before your EOB.**
+**See your medical bill before you get care.** For people on (or choosing) a 2027 King County, WA marketplace plan.
 
-Build a list of the care and prescriptions you expect in a year in plain English and compare real negotiated prices across all **8 active 2027 King County / Seattle WA Healthplanfinder insurers** using federal **Transparency in Coverage (TiC)** Machine-Readable Files (MRFs) — computed **100% privately in your browser** from ~350 KB of static JSON shards.
+- **I have a plan:** pick a service, medicine, or piece of equipment. Get a predicted explanation of benefits and a list of the clinics that charge least on your plan.
+- **I'm choosing a plan:** enter ages, income, and the care you expect. Every plan is ranked by what the whole year would cost.
 
-## What's Included (2027 King County, WA)
+It's a static site. Nothing people enter leaves their browser.
 
-- **All 8 Active 2027 King County ACA Carriers:** Regence BlueShield, Premera Blue Cross, BridgeSpan, Ambetter (Coordinated Care), Community Health Plan of Washington (CHPW), Wellpoint Washington, Kaiser Permanente WA, and Molina Healthcare of WA *(plus LifeWise WA behind an opt-in 2026 reference toggle, since LifeWise exited King County effective Jan 1, 2027)*.
-- **109 Plain-English Everyday Services & Prescriptions (10 Categories):** Doctor & Virtual Care, Prescriptions & Meds (with WA's \$35 insulin cap & pharmacy "lesser-of" rule), Mental Health, Bloodwork & Labs, X-Rays/MRIs/CTs, Physical Therapy/Chiro/Acupuncture, Women's Health & OB-GYN, Dermatology & Allergy, Common Procedures & Preventive, and CPAP & Sleep Supplies — with CPT/HCPCS/Rx codes shown alongside plain English so you can verify with your clinic or pharmacy.
-- **Real 2027 Cost-Sharing Simulation:** Models ACA \$0 preventive services, dedicated virtual care copays (e.g., Regence Bronze Essential 9000's \$0 virtual care), upfront office-visit copays, cumulative deductibles, post-deductible coinsurance, OOP maxes, CMS 3:1 age-adjusted premiums, and optional monthly subsidies.
-- **High-Speed Rust + DuckDB Full-MRF Pipeline:** Includes a streaming Rust ingestor (`ingest/`) capable of turning multi-GB insurer `.json.gz`/`.json.zip` files (400M+ rows) into compressed Parquet tables queryable in <50 ms via DuckDB.
-- **100% Static & Private:** Zero accounts, zero cookies, zero tracking, zero backend — deploys directly to GitHub Pages via `.github/workflows/deploy-pages.yml`.
+## Where the numbers come from
 
-## Local Preview & CLI
+| What | Source |
+|---|---|
+| Clinic prices | Negotiated-rate files all 9 insurers must publish (Transparency in Coverage) |
+| Clinic names, specialties, locations | Federal provider registry (NPPES) |
+| Plans and premiums | Rate schedules approved by the WA Insurance Commissioner: all 52 King County exchange plans |
+| Deductibles, copays, limits | Each plan's 2027 Summary of Benefits, linked in the app |
+| Tax credits | IRS Rev. Proc. 2026-26, plus Cascade Care Savings amounts |
+| Drug prices | CMS pharmacy cost survey (NADAC) plus $10 dispensing; cash prices from Cost Plus Drugs |
+
+### Known limits
+
+- **Premera Preferred Gold and Bronze:** Premera hasn't posted 2027 benefit summaries. Copays and out-of-pocket limits are from 2026. The app says so.
+- **UHC Silver Copay Focus:** its income-based Silver variants aren't published, so it shows standard cost sharing.
+- **Thin local data:** when an insurer lists fewer than 3 clinics for a service, its typical price is borrowed from the other insurers and marked as such. This is most common for UnitedHealthcare and CHPW.
+- **Hospital fees** (ER, births, scopes) are typical county amounts from Regence and CHPW files, not one hospital's price.
+- **Pharmacies can't be ranked.** Insurers don't publish usable pharmacy prices, and drug tiers are assumed (the user can change them).
+- **Rows an SBC doesn't spell out** (often chiropractic, acupuncture, allergy) use the closest match. See `assumed` in `benefits.py`.
+
+## How it's built
+
+```
+src/costcare/kingcounty/
+  services.py   what people buy: plain-English services as bundles of billing codes
+  benefits.py   cost sharing for every plan, transcribed from its SBC
+  filings.py    premiums parsed from state PDFs
+  registry.py   who and where (NPPES)
+  prices.py     insurer files + registry -> price per clinic
+  drugs.py      prescription prices
+  fetch.py      downloads; build.py writes site/data
+site/engine.js  the benefits math (pure functions)
+site/app.js     the interface
+ingest/         Rust converter for multi-GB rate files
+```
+
+Insurers publish rates for services a clinic doesn't offer, such as an MRI price for a dermatologist. `prices.py` keeps a clinic only if its registered specialties fit the service and it has a real King County presence.
+
+## Run it
 
 ```bash
-# Preview the static web app locally
-python3 -m http.server 8000 --directory site
+python3 -m http.server 8000 --directory site      # view the site
 
-# Sync latest carrier MRFs for all catalog codes
-uv run benefitpredict sync --carriers regence,premera,bridgespan,ambetter,chpw,wellpoint,kaiser,molina --bundle all
+cargo build --release --manifest-path ingest/Cargo.toml
+uv run benefitpredict build-site                  # refresh data (about 8 GB of downloads, cached)
+uv run benefitpredict build-site --skip-rates     # rebuild without re-ingesting rate files
+uv run benefitpredict import-filings ./pdfs       # re-read premiums from the state's PDFs
 
-# Rebuild static JSON shards for GitHub Pages
-uv run benefitpredict build-site --out site
-
-# Run unit tests
+node --test tests/engine.test.mjs
 uv run --with pytest pytest
 ```
 
-## Disclaimer
+The rest of the `benefitpredict` CLI queries one provider or billing code directly.
 
-BenefitPredict is an independent, **best-effort** open-data estimator — not medical, legal, or insurance advice. Insurer MRFs reflect typical in-network professional fees and may omit hospital outpatient facility fees or provider-specific BlueCard contracts. Always confirm in-network status, facility fees, and exact plan benefits with your insurer and provider before booking care.
+Estimates only. Not insurance, medical, or legal advice, and not affiliated with any insurer or the state.
+
+## Support
+
+Made by [Timothy Crosley](https://timothycrosley.com). Want to support projects like this? Buy one of my educational games for kids at [pnw.kids](https://pnw.kids).

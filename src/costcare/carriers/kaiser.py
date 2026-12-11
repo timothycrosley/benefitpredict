@@ -77,35 +77,4 @@ class KaiserWAAdapter(CarrierAdapter):
         idx = self.fetch_index(refresh=refresh)
         mrf_url = idx.get("mrf_url") or DEFAULT_KP_WA_URL
 
-        return [
-            PlanSummary(
-                carrier=self.carrier_id,
-                issuer_name="Kaiser Foundation Health Plan of Washington",
-                plan_id="25768WA0010001",
-                plan_id_type="hios",
-                plan_name="Kaiser Permanente WA Core Cascade Bronze",
-                market_type="individual",
-                network_name="Kaiser Permanente WA Core (Contracted MRF)",
-                mrf_urls=[mrf_url],
-            ),
-            PlanSummary(
-                carrier=self.carrier_id,
-                issuer_name="Kaiser Foundation Health Plan of Washington",
-                plan_id="25768WA0010002",
-                plan_id_type="hios",
-                plan_name="Kaiser Permanente WA Core Cascade Silver",
-                market_type="individual",
-                network_name="Kaiser Permanente WA Core (Contracted MRF)",
-                mrf_urls=[mrf_url],
-            ),
-            PlanSummary(
-                carrier=self.carrier_id,
-                issuer_name="Kaiser Foundation Health Plan of Washington",
-                plan_id="25768WA0010003",
-                plan_id_type="hios",
-                plan_name="Kaiser Permanente WA Core Cascade Gold",
-                market_type="individual",
-                network_name="Kaiser Permanente WA Core (Contracted MRF)",
-                mrf_urls=[mrf_url],
-            ),
-        ]
+        return self.filed_plans([mrf_url], issuer_name="Kaiser Foundation Health Plan of Washington", network_name="Kaiser Permanente WA Core (Contracted MRF)")

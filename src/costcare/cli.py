@@ -214,18 +214,39 @@ def sync_carriers(
 
 @app.command("build-site")
 def build_site(
-    out: Annotated[str, typer.Option("--out", "-o", help="Output directory for static site data")] = "site",
+    out: Annotated[str, typer.Option("--out", "-o", help="Website folder")] = "site",
+    skip_rates: Annotated[bool, typer.Option("--skip-rates", help="Reuse insurer rate files already ingested")] = False,
 ) -> None:
-    """Export cached MRF rates & WA ACA plan data into tiny static JSON shards for GitHub Pages."""
+    """Download sources, match prices to King County clinics, and write the website's data files."""
     from pathlib import Path
-    from costcare.export import export_static_site_data
 
-    out_path = Path(out)
-    meta = export_static_site_data(out_path)
+    from costcare.kingcounty.build import build
+    from costcare.kingcounty.fetch import fetch_rates, fetch_reference
+    from costcare.warehouse import get_parquet_dir
+
+    reference = fetch_reference(console.print)
+    if not skip_rates:
+        fetch_rates(console.print)
+    meta = build(get_parquet_dir(), site=Path(out), **reference)
     console.print(
-        f"[green]Exported static site data to {out_path / 'data'}[/green] "
-        f"({meta['plans_count']} plans, {len(meta['carriers'])} carrier(s), {meta['codes_count']} codes)."
+        f"[green]Wrote {out}/data[/green]: {meta['plans']} plans, {meta['services']} services, {meta['drugs']} drugs, "
+        f"{meta['clinics']:,} clinics, {meta['prices']:,} prices."
     )
+    if meta["drugs_missing"]:
+        console.print(f"[yellow]No price found for: {', '.join(meta['drugs_missing'])}[/yellow]")
+
+
+@app.command("import-filings")
+def import_filings(folder: Annotated[str, typer.Argument(help="Folder of insurer rate-schedule PDFs from the state")]) -> None:
+    """Read approved premiums from the state's rate PDFs (needs pdftotext)."""
+    import json
+    from pathlib import Path
+
+    from costcare.kingcounty.filings import FILINGS, parse_filings
+
+    plans = parse_filings(Path(folder))
+    FILINGS.write_text("[\n" + ",\n".join(json.dumps(p) for p in plans) + "\n]\n", encoding="utf-8")
+    console.print(f"[green]{len(plans)} King County marketplace plans saved.[/green]")
 
 
 @app.command("ingest")

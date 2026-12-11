@@ -2,102 +2,34 @@
 
 from __future__ import annotations
 
+from costcare.kingcounty.benefits import design_for
+from costcare.kingcounty.filings import king_county_filings
 from costcare.models import CostEstimateLine, NegotiatedRateRecord, PlanCostSharing, ProcedureItem
 
-# Known WA ACA Individual plan cost-sharing rules (can be extended or loaded from CMS PUF / WA Healthplanfinder)
-KNOWN_WA_PLANS: dict[str, PlanCostSharing] = {
-    "87718WA2150001": PlanCostSharing(
-        carrier="regence",
-        plan_id="87718WA2150001",
-        plan_name="Bronze Essential 9000",
-        metal_level="Bronze",
-        network_name="Washington - Individual Connect (IZ)",
-        plan_year=2027,
-        deductible_individual=9000.0,
-        oop_max_individual=12000.0,
-        dme_subject_to_deductible=True,
-        dme_coinsurance=0.10,
-        notes="2027 HSA-qualified plan: $0 virtual primary/urgent/mental health care, 4 upfront $60 in-person visits (deductible waived), then $9,000 deductible and 10% coinsurance up to $12,000 OOP max.",
-    ),
-    "87718WA2170004": PlanCostSharing(
-        carrier="regence",
-        plan_id="87718WA2170004",
-        plan_name="Bronze Essential 9500",
-        metal_level="Bronze",
-        network_name="Washington - Individual Connect (IZ)",
-        plan_year=2027,
-        deductible_individual=9500.0,
-        oop_max_individual=12000.0,
-        dme_subject_to_deductible=True,
-        dme_coinsurance=0.10,
-        notes="2027 HSA-qualified plan: $0 virtual care, 4 upfront $60 office visits, then $9,500 deductible and 10% coinsurance up to $12,000 OOP max.",
-    ),
-    "87718WA2150029": PlanCostSharing(
-        carrier="regence",
-        plan_id="87718WA2150029",
-        plan_name="Bronze 8000",
-        metal_level="Bronze",
-        network_name="Washington - Individual Connect (IZ)",
-        plan_year=2027,
-        deductible_individual=8000.0,
-        oop_max_individual=12000.0,
-        dme_subject_to_deductible=True,
-        dme_coinsurance=0.50,
-        notes="2027 HSA-qualified plan: $10 virtual care, $60 PCP / $120 specialist copays, $8,000 deductible.",
-    ),
-    "87718WA2170015": PlanCostSharing(
-        carrier="regence",
-        plan_id="87718WA2170015",
-        plan_name="Regence Cascade Bronze",
-        metal_level="Bronze",
-        network_name="Washington - Individual Connect (IZ)",
-        plan_year=2027,
-        deductible_individual=7000.0,
-        oop_max_individual=11800.0,
-        dme_subject_to_deductible=True,
-        dme_coinsurance=0.40,
-        notes="2027 WA Cascade Care standardized Bronze plan (HSA-qualified): $7,000 deductible, $11,800 OOP max, 40% coinsurance after deductible.",
-    ),
-    "87718WA2170014": PlanCostSharing(
-        carrier="regence",
-        plan_id="87718WA2170014",
-        plan_name="Regence Cascade Silver",
-        metal_level="Silver",
-        network_name="Washington - Individual Connect (IZ)",
-        plan_year=2027,
-        deductible_individual=2800.0,
-        oop_max_individual=11200.0,
-        dme_subject_to_deductible=True,
-        dme_coinsurance=0.30,
-        notes="2027 WA Cascade Care standardized Silver plan: $2,800 deductible, $11,200 OOP max, 30% coinsurance after deductible.",
-    ),
-    "87718WA2170013": PlanCostSharing(
-        carrier="regence",
-        plan_id="87718WA2170013",
-        plan_name="Regence Cascade Complete Gold",
-        metal_level="Gold",
-        network_name="Washington - Individual Connect (IZ)",
-        plan_year=2027,
-        deductible_individual=1700.0,
-        oop_max_individual=7000.0,
-        dme_subject_to_deductible=True,
-        dme_coinsurance=0.20,
-        notes="2027 WA Cascade Care standardized Gold plan: $1,700 deductible, $7,000 OOP max, 20% coinsurance after deductible.",
-    ),
-    "87718WA2150026": PlanCostSharing(
-        carrier="regence",
-        plan_id="87718WA2150026",
-        plan_name="Gold 2400",
-        metal_level="Gold",
-        network_name="Washington - Individual Connect (IZ)",
-        plan_year=2027,
-        deductible_individual=2400.0,
-        oop_max_individual=12000.0,
-        dme_subject_to_deductible=True,
-        dme_coinsurance=0.10,
-        notes="2027 Direct Gold plan: $10 virtual care, $10 PCP / $60 specialist copays, $2,400 deductible, 10% coinsurance.",
-    ),
-}
+
+def _filed_plans() -> dict[str, PlanCostSharing]:
+    """Equipment cost sharing for every King County marketplace plan, from its benefit summary."""
+    plans = {}
+    for f in king_county_filings():
+        _, design = design_for(f["id"], f["name"], f["metal"])
+        dme = design["rules"]["dme"]
+        plans[f["id"]] = PlanCostSharing(
+            carrier=f["carrier"],
+            plan_id=f["id"],
+            plan_name=f["name"],
+            metal_level=f["metal"],
+            plan_year=2027,
+            deductible_individual=design["deductible"],
+            oop_max_individual=design["oop_max"],
+            dme_subject_to_deductible=dme["ded"],
+            dme_coinsurance=dme.get("coins", 0.0),
+            dme_copay=dme.get("copay"),
+            notes=design.get("stale", ""),
+        )
+    return plans
+
+
+KNOWN_WA_PLANS = _filed_plans()
 
 
 def get_plan_cost_sharing(

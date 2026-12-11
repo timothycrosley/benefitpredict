@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 
+from costcare.kingcounty.filings import king_county_filings
 from costcare.models import PlanSummary
 
 
@@ -22,6 +23,21 @@ class CarrierAdapter(ABC):
         include_all_files: bool = False,
     ) -> list[PlanSummary]:
         """Return plans and their associated in-network MRF URLs."""
+
+    def filed_plans(self, mrf_urls: list[str], *, issuer_name: str, network_name: str) -> list[PlanSummary]:
+        """King County plans from the state filings, for insurers whose price index omits plan ids."""
+        return [
+            PlanSummary(
+                carrier=self.carrier_id,
+                issuer_name=issuer_name,
+                plan_id=f["id"],
+                plan_name=f["name"],
+                network_name=network_name,
+                mrf_urls=mrf_urls,
+            )
+            for f in king_county_filings()
+            if f["carrier"] == self.carrier_id
+        ]
 
     def find_plan(
         self,
