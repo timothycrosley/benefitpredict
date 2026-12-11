@@ -12,6 +12,7 @@ from pathlib import Path
 
 import duckdb
 
+from costcare.kingcounty.networks import out_of_network
 from costcare.kingcounty.registry import NATIONAL
 from costcare.kingcounty.services import FACILITY_CODES, SERVICES, WHO, Service
 
@@ -42,7 +43,8 @@ KNOWN_NAMES: dict[str, str] = {
     "911336707": "Seattle Children's physicians",
     "912073120": "Swedish Medical Group",
     "911352172": "MultiCare",
-    "910565539": "Virginia Mason Franciscan Health",
+    "910565539": "Virginia Mason Medical Center",
+    "912047402": "UW Medicine specialists",
     "911939739": "Franciscan Medical Group",
     "910818971": "Sound Behavioral Health",
     "910908129": "Snoqualmie Valley Health",
@@ -113,6 +115,7 @@ class PriceBook:
         self.con.execute(f"CREATE TABLE reg AS SELECT * FROM '{registry}'")
         self._load_groups()
         self._name_clinics()
+        self._drop_unlikely_networks()
 
     # -- identity -----------------------------------------------------------------------------
 
@@ -211,6 +214,19 @@ class PriceBook:
             else:
                 c["name"] = tidy_name(sorted(c["people"])[0]) if c["people"] else "Unnamed clinic"
 
+    def _drop_unlikely_networks(self) -> None:
+        """Forget clinics an insurer's file mentions but its network doesn't really include."""
+        # A handful of stray doctors doesn't mean the whole group is in network.
+        self.con.execute(
+            "DELETE FROM g WHERE (org, carrier) IN (WITH n AS (SELECT org, carrier, count(DISTINCT npi) n FROM g GROUP BY 1, 2)"
+            " SELECT org, carrier FROM n WHERE n < 0.1 * (SELECT max(m.n) FROM n m WHERE m.org = n.org)"
+            " AND (SELECT max(m.n) FROM n m WHERE m.org = n.org) >= 20)"
+        )
+        for carrier in CARRIERS:
+            gone = [(org, carrier) for org, c in self.clinics.items() if out_of_network(carrier, c["name"])]
+            if gone:
+                self.con.executemany("DELETE FROM g WHERE org = ? AND carrier = ?", gone)
+
     def practices(self, who: str) -> set[str]:
         """Clinics that really do this kind of care, not just employ (or misfile) one stray provider.
 
@@ -279,6 +295,26 @@ class PriceBook:
             if prices and (self.clinics[org]["king"] or (self.clinics[org]["national"] and s.group in ("dme", "lab"))):
                 out[org] = prices
         return out
+
+    def hospital_price(self, s: Service) -> dict | None:
+        """What a hospital itself typically charges for this, on top of whoever performs or reads it."""
+        per_carrier = []
+        for carrier in ("regence", "chpw"):
+            total = [0.0, 0.0, 0.0]
+            for code, qty in s.codes:
+                row = self.con.execute(
+                    f"SELECT count(*), quantile_cont(negotiated_rate, [0.25, 0.5, 0.75]) FROM '{self.dir}/kc_{carrier}/rates.parquet'"
+                    f" WHERE billing_code = ? AND lower(billing_class) = 'institutional' AND lower(negotiated_type) NOT IN {_DOLLAR_TYPES}"
+                    f" AND negotiated_rate > 1", [code]).fetchone()
+                if row[0] < 4:
+                    break
+                total = [t + q * qty for t, q in zip(total, row[1])]
+            else:
+                per_carrier.append(total)
+        if not per_carrier:
+            return None
+        low, typical, high = (round(statistics.mean(x), 0) for x in zip(*per_carrier))
+        return {"low": low, "typical": typical, "high": high}
 
     def facility_fees(self) -> dict[str, dict]:
         """Typical hospital charge per event from the two insurers that publish clean hospital prices."""

@@ -1,0 +1,44 @@
+"""Hospital systems, and which ones an insurer's own published network leaves out.
+
+Insurer rate files can list providers who are not in the plan's network. LifeWise's 2026 file tags
+thousands of UW Medicine doctors "Lifewise Primary", while LifeWise's own hospital list for that
+network has no UW hospital. Where the two disagree, the published list wins: wrongly calling a
+hospital in network can cost someone thousands of dollars.
+"""
+
+from __future__ import annotations
+
+import re
+
+# System -> clinic names that belong to it.
+HOSPITAL_SYSTEMS: dict[str, str] = {
+    "UW Medicine": r"^uw |uw medicine|harborview|university of washington",
+    "Fred Hutchinson": r"fred hutch",
+    "Virginia Mason": r"^virginia mason",
+    "EvergreenHealth": r"^evergreenhealth|king county public hospital district no 2",
+    "Overlake": r"^overlake (medical|hospital)",
+    "Valley Medical Center": r"^valley (medical|laboratory)|public hospital district 1 of king",
+    "MultiCare": r"^multicare",
+    "Swedish": r"^swedish|swed cancer",
+    "Providence": r"^providence",
+    "Seattle Children's": r"^seattle child|^child(rens|ren's) university med",
+    "Virginia Mason Franciscan": r"franciscan medical|commonspirit|highline medical center|^(st|saint) (elizabeth|francis|anne|anthony|joseph|clare)\b",
+    "Snoqualmie Valley": r"^snoqualmie valley|public hosp\w* dist\w* no 4",
+}
+
+# Insurer -> (source, systems with a King County hospital that its published list leaves out).
+NOT_IN_NETWORK: dict[str, tuple[str, tuple[str, ...]]] = {
+    "lifewise": (
+        "https://www.lifewisewa.com/documents/050819_2026.pdf",
+        ("UW Medicine", "Fred Hutchinson", "Virginia Mason", "EvergreenHealth", "Overlake", "Valley Medical Center", "MultiCare"),
+    ),
+}
+
+
+def hospital_system(clinic: str) -> str | None:
+    """The hospital system a clinic belongs to, if any."""
+    return next((s for s, pattern in HOSPITAL_SYSTEMS.items() if re.search(pattern, clinic, re.I)), None)
+
+
+def out_of_network(carrier: str, clinic: str) -> bool:
+    return carrier in NOT_IN_NETWORK and hospital_system(clinic) in NOT_IN_NETWORK[carrier][1]

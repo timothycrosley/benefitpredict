@@ -23,7 +23,7 @@ function enrolling(now = new Date()) {
 }
 
 let state = {
-  mode: enrolling() ? "choose" : "have", year: new Date().getFullYear() < 2027 ? 2026 : 2027, mine: {}, zip: "", item: "mri_knee", clinic: null, tier: {},
+  blueCard: false,  mode: enrolling() ? "choose" : "have", year: new Date().getFullYear() < 2027 ? 2026 : 2027, mine: {}, zip: "", item: "mri_knee", clinic: null, tier: {},
   ages: "40", income: "", size: 1, care: { ...STARTERS["Mostly healthy"] }, keep: [], sort: "total", metal: "", level: "mid",
 };
 // Things that reset on reload and never go in a shared link.
@@ -37,7 +37,7 @@ const planById = (id, year = 2027) => books[year].plans.find((p) => p.id === id)
 
 /** Plan, savings level and spending so far are remembered separately for each year. */
 const DEFAULT_PLAN = "87718WA2170015";
-const mine = (year = state.year) => ({ plan: DEFAULT_PLAN, csr: "", spent: 0, oop: 0, ...state.mine[year] });
+const mine = (year = state.year) => ({ plan: DEFAULT_PLAN, csr: "", paid: 0, met: null, ...state.mine[year] });
 function setMine(change, year = state.year) { state.mine[year] = { ...mine(year), ...change }; }
 const planLabel = (p) => `${carrier(p.carrier).name} ${p.name}`;
 
@@ -54,11 +54,15 @@ function restore(raw) {
   const dollars = (n) => Math.min(99999, Math.max(0, Number(n) || 0));
   next.mine = Object.fromEntries([2026, 2027].filter((y) => planById(next.mine?.[y]?.plan, y)).map((y) => {
     const m = next.mine[y];
-    return [y, { plan: m.plan, csr: ["73", "87", "94"].includes(m.csr) ? m.csr : "", spent: dollars(m.spent), oop: dollars(m.oop) }];
+    // Older saves kept the deductible ("spent") and out-of-pocket ("oop") amounts apart.
+    const paid = Math.max(dollars(m.paid), dollars(m.spent), dollars(m.oop));
+    const met = m.met ?? (dollars(m.spent) && dollars(m.oop) > dollars(m.spent) ? m.spent : null);
+    return [y, { plan: m.plan, csr: ["73", "87", "94"].includes(m.csr) ? m.csr : "", paid, met: met === null ? null : Math.min(paid, dollars(met)) }];
   }));
   if (!items.has(next.item)) next.item = state.item;
   if (!["have", "choose"].includes(next.mode)) next.mode = "have";
   if (!["low", "mid", "high"].includes(next.level)) next.level = "mid";
+  next.blueCard = next.blueCard === true;
   if (!["total", "best", "worst", "monthly"].includes(next.sort)) next.sort = "total";
   next.size = Math.min(12, Math.max(1, Number(next.size) || 1));
   next.care = Object.fromEntries(Object.entries(next.care || {}).filter(([id, n]) => items.has(id) && n > 0).map(([id, n]) => [id, Math.min(365, Math.round(n))]));
@@ -179,7 +183,9 @@ function explain(c, design) {
     case "coinsurance": return `You pay ${Math.round(rule.coins * 100)}% of the price. You don't need to meet the deductible first.`;
     case "deductible": return `You haven't met your ${ded} deductible, so you pay the full negotiated price.`;
     case "split": return `Part of this finishes your ${ded} deductible. The rest is shared: ${describeRule({ ...rule, ded: false })}.`;
-    default: return `Your deductible is met, so you pay ${describeRule({ ...rule, ded: false })}.`;
+    default: return rule.copay > c.copay && c.copay === c.allowed
+      ? `Your deductible is met. The ${what} copay is up to ${usd0(rule.copay)}, but never more than the price.`
+      : `Your deductible is met, so you pay ${"copay" in rule && rule.copay ? "a " : ""}${describeRule({ ...rule, ded: false })}.`;
   }
 }
 
@@ -204,10 +210,10 @@ function myPlan(year = state.year) {
 }
 
 /** The claims for the chosen care at a given price, from where the person stands today. */
-function predict(it, price, plan, design, { spent, oop } = mine()) {
-  const year = E.newYear(design, { deductible: spent, oop });
+function predict(it, price, plan, design, { paid, met } = mine(), hospitalPrice = 0) {
+  const year = E.newYear(design, { paid, deductible: met });
   const free = it.benefit === "virtual" && plan.free_virtual;
-  const claims = E.visit(design, year, free ? { ...it, preventive: true } : it, price, it.facility ? care.facility[it.facility].typical : 0);
+  const claims = E.visit(design, year, free ? { ...it, preventive: true } : it, price, it.facility ? care.facility[it.facility].typical : 0, hospitalPrice);
   return { claims, year, free, owe: E.sum(claims, "owe") };
 }
 
@@ -219,8 +225,7 @@ async function drawHave() {
   const { plan, design } = myPlan();
   const it = item(state.item);
   $("csr-field").hidden = plan.csr !== "standard";
-  $("spent").max = design.deductible;
-  $("oop").max = design.oop_max;
+  drawStanding(design);
 
   let table = null;
   let failed = false;
@@ -236,12 +241,32 @@ async function drawHave() {
   else drawClinics(it, plan, design, mine, failed);
 }
 
+/** Show how the one number someone typed counts toward both the deductible and the yearly limit. */
+function drawStanding(design) {
+  const { paid, met } = mine();
+  const now = E.newYear(design, { paid, deductible: met });
+  const bar = (label, value, max) => `<div><p class="small">${label}: <b>${usd0(value)}</b> of ${usd0(max)}${value >= max ? " ✓" : ""}</p><div class="meter"><i style="width:${(value / max) * 100}%"></i></div></div>`;
+  $("standing").innerHTML = `${design.deductible ? bar("Deductible", now.deductible, design.deductible) : ""}${bar("Out-of-pocket limit", now.oop, design.oop_max)}
+    ${now.oop >= design.oop_max ? `<p class="done">You've reached your limit. Covered in-network care is free for the rest of ${state.year}.</p>` : ""}`;
+}
+
+/** The extra a hospital's own fee would cost on this plan, from its cheaper to its pricier end. */
+function hospitalExtra(it, price, plan, design) {
+  if (!it.hospital) return null;
+  const clinic = predict(it, price, plan, design).owe;
+  const at = (level) => Math.max(0, predict(it, price, plan, design, mine(), it.hospital[level]).owe - clinic);
+  const [low, typical, high] = ["low", "typical", "high"].map(at);
+  return { low, typical, high, text: high - low < 5 ? `about ${usd0(typical)}` : `about ${usd0(low)} to ${usd0(high)}` };
+}
+
 function drawEob(it, plan, design, chosen) {
   const price = chosen ? chosen.price : E.priceFor(it, plan.carrier);
-  const { claims, year, free } = predict(it, price, plan, design);
+  const atHospital = Boolean(chosen && clinics[chosen.i].h);
+  const extra = hospitalExtra(it, price, plan, design);
+  const { claims, year, free } = predict(it, price, plan, design, mine(), atHospital && it.hospital ? it.hospital.typical : 0);
   const owe = E.sum(claims, "owe");
   const estimate = typeof it.price === "object" ? it.price[plan.carrier] : null;
-  const titles = claims.length > 1 ? ["Doctor's bill", care.facility[it.facility].label] : [""];
+  const titles = claims.length > 1 ? ["Doctor's bill", it.facility ? care.facility[it.facility].label : "Hospital facility fee (typical)"] : [""];
   const place = chosen ? state.clinic : it.group === "rx" ? "Estimated pharmacy price" : "Typical King County price";
   const codes = (it.codes || []).join(", ");
 
@@ -251,6 +276,10 @@ function drawEob(it, plan, design, chosen) {
   if (claims.some((c) => design.assumed?.includes(c.row))) notes.push(`This plan's benefit summary doesn't spell out its ${ROW_NAMES[it.benefit]} share, so we used the closest match. Confirm it with ${carrier(plan.carrier).name}.`);
   if (!chosen && estimate?.est) notes.push(`${carrier(plan.carrier).name} hasn't published enough local prices for this, so the price is the middle of what other insurers pay.`);
   if (chosen?.blueCard) notes.push(BLUECARD_NOTE);
+  if (atHospital && extra?.high >= 1) notes.unshift(`This is a hospital system. At the hospital or a hospital-owned site, expect a separate facility fee: ${extra.text} more for you. Ask if a freestanding site would avoid it.`);
+  else if (atHospital && it.benefit === "lab") notes.unshift("This is a hospital system. Hospital labs often charge several times more than Labcorp or Quest, and some plans add a facility fee.");
+  else if (atHospital && ["pcp", "specialist", "mental", "pt", "allergy"].includes(it.benefit)) notes.unshift("This is a hospital system. Some hospital-owned clinics add a facility fee to a visit. Ask before you book.");
+  else if (!chosen && extra?.high >= 1) notes.unshift(`Having this done at a hospital usually adds a facility fee: ${extra.text} more on your plan. This price is for a freestanding clinic.`);
   if (it.facility) {
     const f = care.facility[it.facility];
     notes.push(it.facility === "er"
@@ -287,12 +316,24 @@ function nextYear(it, owe) {
   const reset = "Your deductible and out-of-pocket limit start over on January 1, 2027.";
   if (!state.mine[2027]) return `<p class="small">${reset} <button type="button" class="link" data-year="2027">Pick your 2027 plan</button> to compare.</p>`;
   const { plan, design } = myPlan(2027);
-  const later = E.sum(predict(it, E.priceFor(it, plan.carrier), plan, design, { spent: 0, oop: 0 }).claims, "owe");
+  const later = E.sum(predict(it, E.priceFor(it, plan.carrier), plan, design, { paid: 0, met: null }).claims, "owe");
   const gap = later - owe;
   return `<div class="later"><p><b>If you wait until January:</b> about ${usd(later)} on ${esc(planLabel(plan))}${gap > 1 ? `, ${usd(gap)} more than now` : gap < -1 ? `, ${usd(-gap)} less than now` : ", about the same"}.</p><p class="small muted">${reset} The January figure uses that plan's typical price.</p></div>`;
 }
 
-const BLUECARD_NOTE = "These clinics contract with Washington's BlueCard PPO (run by Premera), which Regence lists for its individual plans, not with Regence directly. Call Regence to confirm coverage before you go.";
+const BLUECARD_NOTE = "Regence lists BlueCard access for counties such as Spokane and Benton, not King. Treat these as out of network unless Regence tells you otherwise.";
+
+/** Say plainly when a hospital system someone looks for isn't in their insurer's network. */
+function offNetwork(carrierId, query) {
+  const off = meta.off_network[carrierId];
+  if (!off) return "";
+  const { name } = carrier(carrierId);
+  const q = query.trim().toLowerCase();
+  const hit = q.length > 1 ? off.systems.find((sys, i) => sys.toLowerCase().startsWith(q) || new RegExp(off.match[i], "i").test(q) || q.split(/\W+/)[0] === sys.toLowerCase().split(" ")[0]) : null;
+  const list = `<a href="${esc(off.source)}">${esc(name)}'s hospital list</a>`;
+  return hit ? `<p class="note"><b>${esc(hit)} isn't on ${list}</b> for this plan, so expect it to be out of network, which these plans don't cover except in emergencies.</p>`
+    : `<p class="small muted">Left out because they aren't on ${list}: ${esc(off.systems.join(", "))}.</p>`;
+}
 
 /** What an insurer pays this clinic. Regence falls back to its BlueCard price, the last column. */
 function rateFor(row, carrierId) {
@@ -317,9 +358,12 @@ function nearest(clinic) {
     .sort((a, b) => a.miles - b.miles)[0] || null;
 }
 
-function drawClinics(it, plan, design, mine, failed) {
+function drawClinics(it, plan, design, priced, failed) {
   const root = $("where");
   const name = carrier(plan.carrier).name;
+  const cards = priced.filter((r) => r.blueCard).length;
+  if (!state.blueCard) priced = priced.filter((r) => !r.blueCard);
+  const cardToggle = cards ? `<label class="check"><input id="bluecard" type="checkbox" ${state.blueCard ? "checked" : ""} /> Also show ${plural(cards, "BlueCard provider")}, likely out of network</label>` : "";
   const find = `<a href="${esc(carrier(plan.carrier).find)}">${esc(name)}'s directory</a>`;
   if (failed) {
     root.innerHTML = `<div class="panel"><h2>Where to go</h2><p>Clinic prices didn't load. Check your connection and <button type="button" class="link" data-retry>try again</button>.</p></div>`;
@@ -329,23 +373,28 @@ function drawClinics(it, plan, design, mine, failed) {
     root.innerHTML = `<div class="panel"><h2>Where to go</h2><p>${it.benefit === "er" ? "The nearest one. Afterward, if a bill is higher than your in-network share, dispute it: Washington law bans surprise ER bills." : it.benefit === "virtual" ? `Start from the ${esc(name)} app or website to get its virtual care price.` : `Your cost is much the same at any in-network location. Find one in ${find}.`}</p></div>`;
     return;
   }
-  if (!mine.length) {
-    root.innerHTML = `<div class="panel"><h2>Where to go</h2><p>${esc(name)} hasn't published King County prices for this. Find an in-network clinic in ${find}, then ask for its price.</p></div>`;
+  if (!priced.length) {
+    root.innerHTML = `<div class="panel"><h2>Where to go</h2><p>${esc(name)} hasn't published King County prices for this. Find an in-network clinic in ${find}, then ask for its price.</p>${cardToggle}</div>`;
     return;
   }
 
   const query = ui.clinicQuery.toLowerCase();
   const limit = Number(ui.miles) || Infinity;
-  const rows = mine
+  const rows = priced
     .map((r) => ({ ...r, clinic: clinics[r.i], site: nearest(clinics[r.i]), yours: isKept(clinics[r.i].n) }))
     .map((r) => ({ ...r, far: r.site?.miles ?? null }))
-    .map((r) => ({ ...r, owe: predict(it, r.price, plan, design).owe }))
+    .map((r) => {
+      const fee = r.clinic.h && it.hospital ? it.hospital.typical : 0;
+      const owe = predict(it, r.price, plan, design, mine(), fee).owe;
+      return { ...r, owe, fee: fee ? owe - predict(it, r.price, plan, design).owe : 0 };
+    })
     .sort((a, b) => a.owe - b.owe || a.price - b.price || (a.far ?? 999) - (b.far ?? 999));
   const near = rows.filter((r) => limit === Infinity || r.clinic.ships || (r.far !== null && r.far <= limit));
   const matches = near.filter((r) => !query || `${r.clinic.n} ${r.clinic.c || ""}`.toLowerCase().includes(query));
   const shown = [...matches.filter((r) => r.yours), ...matches.filter((r) => !r.yours)];
   const spread = near.length ? near.at(-1).owe - near[0].owe : 0;
   const headline = !near.length ? "No priced clinics that close. Try a wider distance."
+    : near.at(-1).owe === 0 ? "You'd owe nothing at any of these, so choose by location and quality."
     : spread < 1 ? `You'd owe about ${usd(near[0].owe)} at any of these, so choose by location and quality.`
     : `You'd owe ${usd0(near[0].owe)} to ${usd0(near.at(-1).owe)}, depending on where you go.`;
 
@@ -364,9 +413,10 @@ function drawClinics(it, plan, design, mine, failed) {
     <ul class="rows">${shown.slice(0, 12 + ui.moreClinics).map((r) => {
       const c = r.clinic;
       const place = c.ships ? "Ships to you" : [r.site?.city || c.c, r.far !== null ? `${r.far < 1 ? "under 1" : Math.round(r.far)} mi` : ""].filter(Boolean).join(" · ");
-      return `<li><button type="button" class="clinic" data-clinic="${r.i}" aria-pressed="${state.clinic === c.n}"><b>${esc(c.n)}${r.yours ? ` <span class="tag">Yours</span>` : ""}${r.blueCard ? ` <span class="tag">BlueCard</span>` : ""}</b><span class="amt">${usd(r.owe)}</span><small>${esc(place)}</small><small>${Math.abs(r.owe - r.price) < 0.01 ? "full price" : `price ${usd(r.price)}`}</small></button></li>`;
+      return `<li><button type="button" class="clinic" data-clinic="${r.i}" aria-pressed="${state.clinic === c.n}"><b>${esc(c.n)}${r.yours ? ` <span class="tag">Yours</span>` : ""}${r.blueCard ? ` <span class="tag">BlueCard</span>` : ""}${c.h ? ` <span class="tag warn">Hospital</span>` : ""}</b><span class="amt">${usd(r.owe)}</span><small>${esc(place)}</small><small>${r.fee >= 1 ? `with ~${usd0(r.fee)} hospital fee` : Math.abs(r.owe - r.price) < 0.01 ? "full price" : `price ${usd(r.price)}`}</small></button></li>`;
     }).join("")}</ul>
     ${shown.length ? "" : near.length ? `<p>No match for “${esc(ui.clinicQuery)}”. It may be out of network, or ${esc(name)} may not list its price.</p>` : ""}
+    ${offNetwork(plan.carrier, ui.clinicQuery)}${cardToggle}
     ${shown.length > 12 + ui.moreClinics ? `<button type="button" class="link" data-more>Show more (${(shown.length - 12 - ui.moreClinics).toLocaleString("en-US")} left)</button>` : ""}
     ${shown.some((r) => r.blueCard) ? `<p class="small muted" style="margin:10px 0 0"><span class="tag">BlueCard</span> ${BLUECARD_NOTE}</p>` : ""}
     <p class="small muted" style="margin:10px 0 0">A listed price isn't proof a clinic is taking patients or is in your exact network. Confirm in ${find}.</p>
@@ -499,7 +549,7 @@ function drawChoose() {
   const inLevel = all
     .filter((r) => !state.metal || r.plan.metal === state.metal)
     .map((r) => ({ ...r, help, kept: kept.map((k) => ({ ...k, how: covers(k.bits, r.plan.carrier) })) }))
-    .map((r) => ({ ...r, missing: r.kept.filter((k) => !k.how).length }));
+    .map((r) => ({ ...r, missing: r.kept.filter((k) => k.how !== "direct").length }));
   const keepsAll = inLevel.filter((r) => !r.missing);
   const fewest = Math.min(...inLevel.map((r) => r.missing));
   const rows = (!ui.keepAll ? inLevel : keepsAll.length ? keepsAll : inLevel.filter((r) => r.missing === fewest))
@@ -565,7 +615,7 @@ function planRow(r) {
         <tr class="total"><th scope="row">You pay</th><td>${usd(r.monthly)}</td></tr></tbody></table>` : ""}
       ${savingsNote(r)}
       ${run.lines.length ? `<table class="lines"><caption>Care</caption><tbody>${run.lines.map((l) => `<tr><th scope="row">${esc(l.item.name)} <span class="muted">×${l.qty}</span></th><td>${usd(l.owe)}</td></tr>`).join("")}<tr class="total"><th scope="row">Your share of care</th><td>${usd(run.owe)}</td></tr></tbody></table>` : ""}
-      ${r.kept.length ? `<h3 style="margin-top:14px">Your doctors and clinics</h3><ul class="ticks">${r.kept.map((k) => `<li class="${k.how ? "yes" : "no"}">${esc(k.name)}${k.how ? (k.how === "bluecard" ? " <span class=\"muted\">via BlueCard, confirm with Regence</span>" : "") : " <span class=\"muted\">not listed</span>"}</li>`).join("")}</ul>` : ""}
+      ${r.kept.length ? `<h3 style="margin-top:14px">Your doctors and clinics</h3><ul class="ticks">${r.kept.map((k) => `<li class="${k.how === "direct" ? "yes" : "no"}">${esc(k.name)}${k.how === "direct" ? "" : ` <span class="muted">${k.how ? "BlueCard only, likely out of network" : "not listed"}</span>`}</li>`).join("")}</ul>` : ""}
       ${notes.map((n) => `<p class="note" style="margin-top:10px">${esc(n)}</p>`).join("")}
       <p style="margin:14px 0 0"><button type="button" class="btn" data-use="${plan.id}">See bills and clinics on this plan</button></p>
     </div></details>`;
@@ -587,6 +637,8 @@ function drawAbout() {
   <ul>
     <li>Real visits can include extra codes, such as a lab test or a longer appointment.</li>
     <li>Hospital fees for emergencies, births, and procedures are county-wide estimates, not one hospital's price.</li>
+    <li>We mark whole hospital systems. Some of their sites are freestanding and don't charge a facility fee; ask about the exact address.</li>
+    <li>Rate files sometimes list providers who aren't in a plan's network. We remove the hospital systems an insurer's own list leaves out, where it publishes one, but always confirm before you book.</li>
     <li>Data is thin for some insurers. UnitedHealthcare and CHPW publish few local prices, so more of their estimates borrow from other insurers.</li>
     <li>Out-of-network care isn't covered by these plans except in emergencies, and isn't estimated here.</li>
   </ul>`;
@@ -606,8 +658,9 @@ function fillInputs() {
   $("plan").innerHTML = meta.carriers.filter((c) => plans.some((p) => p.carrier === c.id)).map((c) => `<optgroup label="${esc(c.full)}">${plans.filter((p) => p.carrier === c.id).sort((a, b) => a.name.localeCompare(b.name)).map((p) => `<option value="${p.id}">${esc(c.name)} ${esc(p.name)}</option>`).join("")}</optgroup>`).join("");
   $("plan").value = now.plan;
   $("csr").value = now.csr;
-  $("spent").value = now.spent || "";
-  $("oop").value = now.oop || "";
+  $("paid").value = now.paid || "";
+  $("met").value = now.met ?? "";
+  $("met-field").open = now.met !== null;
   $("zip").value = state.zip;
   $("ages").value = state.ages;
   $("income").value = state.income;
@@ -621,7 +674,9 @@ function wire() {
   });
   $("plan").addEventListener("change", (e) => { setMine({ plan: e.target.value }); $("year-note").textContent = ""; if (myPlan().plan.csr !== "standard") { setMine({ csr: "" }); $("csr").value = ""; } drawHave(); });
   $("csr").addEventListener("change", (e) => { setMine({ csr: e.target.value }); drawHave(); });
-  for (const id of ["spent", "oop"]) $(id).addEventListener("input", (e) => { setMine({ [id]: Math.max(0, Number(e.target.value) || 0) }); drawHave(); });
+  const dollars = (e) => Math.max(0, Number(e.target.value) || 0);
+  $("paid").addEventListener("input", (e) => { setMine({ paid: dollars(e) }); drawHave(); });
+  $("met").addEventListener("input", (e) => { setMine({ met: e.target.value === "" ? null : dollars(e) }); drawHave(); });
   $("have").addEventListener("click", (e) => {
     const year = Number(e.target.closest("[data-year]")?.dataset.year);
     if (!year || year === state.year) return;
@@ -639,6 +694,7 @@ function wire() {
   $("zip").addEventListener("input", (e) => { state.zip = e.target.value.trim(); if (!zips[state.zip]) ui.miles = ""; drawHave(); });
   $("where").addEventListener("input", (e) => { if (e.target.id === "clinic-q") { ui.clinicQuery = e.target.value; ui.moreClinics = 0; drawHave(); } });
   $("where").addEventListener("change", (e) => {
+    if (e.target.id === "bluecard") { state.blueCard = e.target.checked; drawHave().then(() => $("bluecard")?.focus()); }
     if (e.target.id === "miles") { ui.miles = e.target.value; drawHave(); }
     if (e.target.id === "tier") { state.tier[state.item] = Number(e.target.value); drawHave().then(() => $("tier").focus()); }
   });
@@ -694,7 +750,7 @@ function wire() {
     const use = e.target.closest("[data-use]")?.dataset.use;
     if (use) {
       const { csr } = E.financialHelp(book.plans, { ages: parseAges(), income: state.income === "" ? null : Number(state.income), size: state.size, noFederal: ui.noFederal });
-      state.year = 2027; setMine({ plan: use, csr: (planById(use).csr === "standard" && csr) || "", spent: 0, oop: 0 });
+      state.year = 2027; setMine({ plan: use, csr: (planById(use).csr === "standard" && csr) || "", paid: 0, met: null });
       state.clinic = null; state.mode = "have";
       const first = Object.keys(state.care)[0];
       if (first) state.item = first;

@@ -8,14 +8,17 @@ export const INSULIN_CAP = 35;
 
 const cents = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 
-/** Where you stand this year. `deductible` and `oop` are dollars already counted. */
-export function newYear(design, { deductible = 0, oop = 0 } = {}) {
-  const ded = Math.min(deductible, design.deductible);
+/**
+ * Where you stand this year. `paid` is everything you've paid for covered care; it fills the deductible
+ * and the out-of-pocket limit together. `deductible` overrides how much of it counted toward the
+ * deductible, since copays often count only toward the limit.
+ */
+export function newYear(design, { paid = 0, deductible = null } = {}) {
+  const total = Math.max(paid, deductible ?? 0);
   return {
-    deductible: ded,
+    deductible: Math.min(deductible ?? total, design.deductible),
     rxDeductible: 0,
-    // Anything paid toward the deductible also counts toward the out-of-pocket limit.
-    oop: Math.min(Math.max(oop, ded), design.oop_max),
+    oop: Math.min(total, design.oop_max),
     firstVisits: (design.first || []).map(() => 0),
   };
 }
@@ -24,7 +27,7 @@ export function newYear(design, { deductible = 0, oop = 0 } = {}) {
  * Apply one claim. Mutates `year` and returns the EOB breakdown.
  * `row` is a key of design.rules, or "preventive".
  */
-export function claim(design, year, row, allowed, { days = 1, insulin = false } = {}) {
+export function claim(design, year, row, allowed, { days = 1, insulin = false, rule: override = null } = {}) {
   const out = { row, allowed: cents(allowed), deductible: 0, copay: 0, coinsurance: 0, owe: 0, planPays: 0, why: "" };
   const finish = (why) => {
     const left = design.oop_max - year.oop;
@@ -61,7 +64,7 @@ export function claim(design, year, row, allowed, { days = 1, insulin = false } 
     return finish("first");
   }
 
-  const rule = design.rules[row];
+  const rule = override || design.rules[row];
   if (!rule) throw new Error(`No rule for "${row}"`);
 
   if (insulin) {
@@ -89,11 +92,18 @@ export function claim(design, year, row, allowed, { days = 1, insulin = false } 
 /**
  * Every claim one visit, scan, fill, or birth generates.
  * `price` is the negotiated price; `fee` is the typical hospital charge, if one applies.
+ * `hospitalPrice` is set when a scan or procedure is done at a hospital, which bills its own fee on top.
  */
-export function visit(design, year, item, price, fee = 0) {
+export function visit(design, year, item, price, fee = 0, hospitalPrice = 0) {
   const opts = { insulin: Boolean(item.insulin) };
   if (item.preventive) return [claim(design, year, "preventive", price)];
   if (item.facility === "er") return [claim(design, year, "er", price + fee)];
+  if (hospitalPrice) {
+    // Some plans set a higher share at hospitals; the rest charge their outpatient facility share as well.
+    const rule = design.hospital?.[item.benefit];
+    if (rule) return [claim(design, year, item.benefit, Math.max(price, hospitalPrice), { rule })];
+    return [claim(design, year, item.benefit, price), claim(design, year, "facility", hospitalPrice)];
+  }
   const claims = [claim(design, year, item.benefit, price, opts)];
   if (item.facility) {
     const stay = DAYS_IN_HOSPITAL[item.facility];

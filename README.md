@@ -24,7 +24,8 @@ It's a static site. Nothing people enter leaves their browser.
 - **2026 and 2027 share one set of prices:** the latest files insurers have published. Contracts can change in January.
 - **Non-standard Silver plans** (such as UHC Silver Copay Focus): the income-based Silver variants aren't included, so they show standard cost sharing.
 - **Thin local data:** when an insurer lists fewer than 3 clinics for a service, its typical price is borrowed from the other insurers and marked as such. This is most common for UnitedHealthcare and CHPW.
-- **BlueCard:** Regence's individual plans also list Washington's BlueCard PPO, contracted by Premera. Those clinics and suppliers (such as Performance Home Medical) are tagged BlueCard and need confirming with Regence. They don't affect Regence's typical prices unless its own data is thin. BridgeSpan doesn't list this network.
+- **Networks:** rate files can list providers outside a plan's network. `networks.py` removes hospital systems missing from an insurer's published list (LifeWise leaves out UW Medicine and six others). Regence's BlueCard entries are hidden by default, since Regence lists that access for other counties, not King.
+- **Hospital facility fees** on scans and procedures use typical prices from Regence and CHPW files plus the plan's outpatient facility share. Whole hospital systems are marked, so some freestanding sites are marked too.
 - **Cascade Care Savings** follow the final 2027 policy: Cascade Silver and Gold, plus Cascade Bronze for people who can't get federal credits. Insurers must also sell Cascade Bronze, so Wellpoint is excluded.
 - **Children under 19** are left out of plan prices at or below 317% of the poverty line, where Apple Health for Kids applies.
 - **Hospital fees** (ER, births, scopes) are typical county amounts from Regence and CHPW files, not one hospital's price.

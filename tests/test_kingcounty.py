@@ -8,6 +8,7 @@ import pytest
 from costcare.kingcounty import benefits
 from costcare.kingcounty.build import drop_outliers, estimates, plan_rows
 from costcare.kingcounty.filings import king_county_filings, parse_rate_schedule
+from costcare.kingcounty.networks import hospital_system, out_of_network
 from costcare.kingcounty.prices import CARRIERS, PriceBook, _modifier_rank, summarize, tidy_name
 from costcare.kingcounty.registry import in_king
 from costcare.kingcounty.services import BY_ID, GROUPS, SERVICES, WHO
@@ -99,11 +100,19 @@ def test_outliers_and_thin_data():
     assert est["chpw"]["est"] and est["chpw"]["mid"] == 102.0
 
 
-def test_bluecard_fills_in_only_where_regence_is_thin():
-    cards = {f"b{i}": {"bluecard": 50.0} for i in range(5)}
-    direct = {f"r{i}": {"regence": 100.0} for i in range(5)}
-    assert estimates(summarize(cards | direct))["regence"]["mid"] == 100.0
-    assert estimates(summarize(cards))["regence"]["mid"] == 50.0
+def test_bluecard_never_sets_regence_prices():
+    est = estimates(summarize({f"b{i}": {"bluecard": 50.0} for i in range(5)} | {f"r{i}": {"premera": 100.0} for i in range(5)}))
+    assert est["regence"] == {"mid": 100.0, "low": 100.0, "high": 100.0, "n": 0, "est": True}
+
+
+def test_published_hospital_lists_beat_rate_files():
+    for name in ("UW Medical Center", "UW Physicians (UW Medicine)", "Harborview Medical Center", "Overlake Medical Clinics", "EvergreenHealth", "Virginia Mason Medical Center"):
+        assert out_of_network("lifewise", name), name
+        assert not out_of_network("premera", name), name
+    for name in ("Swedish Medical Group", "Seattle Childrens Hospital", "Franciscan Medical Group", "St Francis Community Hospital", "The Polyclinic", "Evergreen Family Medicine"):
+        assert not out_of_network("lifewise", name), name
+    assert hospital_system("Swedish Health Services") == "Swedish"
+    assert hospital_system("Diagnostic Services") is None
 
 
 def test_price_book_lists_only_clinics_that_do_the_work(tmp_path):

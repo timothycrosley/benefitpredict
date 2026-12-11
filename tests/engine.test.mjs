@@ -28,17 +28,17 @@ test("a copay never exceeds the price", () => {
 });
 
 test("deductible, then coinsurance, within one claim", () => {
-  const c = E.claim(bronze, E.newYear(bronze, { deductible: 6900 }), "imaging", 400);
+  const c = E.claim(bronze, E.newYear(bronze, { paid: 6900 }), "imaging", 400);
   assert.deepEqual([c.deductible, c.coinsurance, c.owe, c.why], [100, 120, 220, "split"]);
 });
 
 test("copay after deductible", () => {
   assert.equal(E.claim(silver, E.newYear(silver), "er", 950).owe, 950);
-  assert.equal(E.claim(silver, E.newYear(silver, { deductible: 2800 }), "er", 950).owe, 800);
+  assert.equal(E.claim(silver, E.newYear(silver, { paid: 2800 }), "er", 950).owe, 800);
 });
 
 test("the out-of-pocket limit stops the bill", () => {
-  const year = E.newYear(bronze, { deductible: 7000, oop: 11790 });
+  const year = E.newYear(bronze, { paid: 11790 });
   const c = E.claim(bronze, year, "imaging", 400);
   assert.deepEqual([c.owe, c.why, year.oop], [10, "limit", 11800]);
   assert.equal(E.claim(bronze, year, "imaging", 400).owe, 0);
@@ -68,7 +68,7 @@ test("every claim adds up, for every plan and service", () => {
   for (const [key, design] of Object.entries(book.designs)) {
     for (const s of [...services, ...drugs]) {
       for (const deductible of [0, design.deductible / 2, design.deductible]) {
-        const year = E.newYear(design, { deductible });
+        const year = E.newYear(design, { paid: deductible });
         for (const c of E.visit(design, year, s, E.priceFor(s, "premera"), s.facility ? facility[s.facility].typical : 0)) {
           assert.ok(Math.abs(c.deductible + c.copay + c.coinsurance - c.owe) < 0.02, `${key} ${s.id}`);
           assert.ok(c.owe >= 0 && c.planPays >= -0.01 && year.oop <= design.oop_max + 0.01, `${key} ${s.id}`);
@@ -138,12 +138,13 @@ test("LifeWise Cascade Complete Gold 2026, late in the year", () => {
   assert.deepEqual([design.deductible, design.oop_max], [1000, 7000]);
   const owe = (start, row, price) => E.claim(design, E.newYear(design, start), row, price).owe;
   assert.equal(owe({}, "imaging", 400), 400);
-  assert.equal(owe({ deductible: 1000 }, "imaging", 400), 300);
-  assert.equal(owe({ deductible: 1000 }, "dme", 261.55), 52.31);
-  assert.equal(owe({ deductible: 1000 }, "lab", 28), 20);
-  // Copays count toward the limit but not the deductible, so the two are entered separately.
-  assert.equal(owe({ deductible: 400, oop: 6990 }, "specialist", 167), 10);
-  assert.equal(owe({ deductible: 1000, oop: 7000 }, "dme", 261.55), 0);
+  assert.equal(owe({ paid: 1000 }, "imaging", 400), 300);
+  assert.equal(owe({ paid: 1000 }, "dme", 261.55), 52.31);
+  assert.equal(owe({ paid: 1000 }, "lab", 28), 20);
+  assert.equal(owe({ paid: 6990 }, "specialist", 167), 10);
+  assert.equal(owe({ paid: 7000 }, "dme", 261.55), 0);
+  // Copays can count toward the limit only, so a lower deductible amount can be given.
+  assert.equal(owe({ paid: 2400, deductible: 400 }, "imaging", 400), 400);
 });
 
 test("Cascade Care Savings apply only to eligible Cascade Silver and Gold plans", () => {
@@ -184,4 +185,40 @@ test("without federal credits, state savings also reach Cascade Bronze", () => {
   const usual = E.rankPlans(book, [], { ...household, noFederal: false }).rows.find((r) => r.plan.id === "87718WA2170015");
   assert.equal(usual.savings.state, 0);
   assert.equal(E.financialHelp(book.plans, { ...household, income: 41000 }).stateAid, 0);
+});
+
+test("one amount paid fills the deductible and the limit; past the limit, every plan is free", () => {
+  for (const { plans, designs } of [book26, book]) {
+    for (const plan of plans) {
+      const design = designs[plan.design];
+      const part = E.newYear(design, { paid: design.deductible / 2 });
+      assert.deepEqual([part.deductible, part.oop], [design.deductible / 2, design.deductible / 2], plan.id);
+      for (const start of [{ paid: design.oop_max }, { paid: design.oop_max + 5000 }, { deductible: design.oop_max + 5000 }]) {
+        for (const s of [...services, ...drugs]) {
+          const claims = E.visit(design, E.newYear(design, start), s, 500, s.facility ? 5000 : 0);
+          assert.equal(E.sum(claims, "owe"), 0, `${plan.id} ${s.id}`);
+        }
+      }
+    }
+  }
+});
+
+test("hospital facility fees: LifeWise ultrasound and MRI after the deductible", () => {
+  const design = book26.designs.complete;
+  const at = (id, price, hospital) => E.visit(design, E.newYear(design, { paid: 1000 }), item(id), price, 0, hospital).map((c) => c.owe);
+  assert.deepEqual(at("us_abd", 160, 0), [30]);
+  assert.deepEqual(at("us_abd", 160, 500), [30, 350]); // $30 scan plus the $350 facility copay
+  assert.deepEqual(at("mri_knee", 411, 618), [300, 350]);
+  assert.deepEqual(E.visit(design, E.newYear(design, { paid: 7000 }), item("us_abd"), 160, 0, 500).map((c) => c.owe), [0, 0]);
+});
+
+test("plans with their own hospital price use it instead of a second fee", () => {
+  const design = book.designs["62650WA0020017"];
+  const claims = E.visit(design, E.newYear(design), item("mri_knee"), 221, 0, 618);
+  assert.deepEqual(claims.map((c) => c.owe), [600]);
+});
+
+test("scans and procedures carry a hospital price; free preventive care doesn't", () => {
+  for (const id of ["us_abd", "mri_knee", "xray_chest", "biopsy", "echo"]) assert.ok(item(id).hospital.typical > 50, id);
+  for (const id of ["mammo", "colonoscopy", "pcp", "birth"]) assert.equal(item(id).hospital, undefined, id);
 });

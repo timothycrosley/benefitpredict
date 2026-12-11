@@ -45,19 +45,21 @@
             </select>
           </div>
           <div class="field">
-            <label for="spent">Deductible met so far</label>
-            <div class="money"><input id="spent" type="number" min="0" step="50" inputmode="numeric" placeholder="0" /></div>
-          </div>
-          <div class="field">
-            <label for="oop">Out-of-pocket so far</label>
-            <div class="money"><input id="oop" type="number" min="0" step="50" inputmode="numeric" placeholder="0" aria-describedby="oop-hint" /></div>
-            <p class="hint" id="oop-hint">Includes copays. Both are on your insurer's site.</p>
+            <label for="paid">You've paid this year</label>
+            <div class="money"><input id="paid" type="number" min="0" step="50" inputmode="numeric" placeholder="0" aria-describedby="paid-hint" /></div>
+            <p class="hint" id="paid-hint">For covered care, with copays. Not premiums.</p>
           </div>
           <div class="field">
             <label for="zip">ZIP code</label>
             <input id="zip" inputmode="numeric" maxlength="5" placeholder="98101" autocomplete="postal-code" />
           </div>
           </div>
+          <div id="standing" class="standing" aria-live="polite"></div>
+          <details id="met-field"><summary>My deductible shows a different amount</summary>
+            <div class="met"><label for="met">Deductible met so far</label>
+            <div class="money"><input id="met" type="number" min="0" step="50" inputmode="numeric" aria-describedby="met-hint" /></div>
+            <p class="hint" id="met-hint">On some plans, flat copays count toward the yearly limit but not the deductible. If your insurer's site shows a lower deductible amount, enter it here.</p></div>
+          </details>
         </section>
         <section class="panel" aria-label="Choose care">
           <div id="have-picker"></div>

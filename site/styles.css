@@ -85,6 +85,11 @@ label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 4px; }
 .segment button { min-height: 44px; min-width: 84px; padding: 6px 18px; border: 0; background: none; font-weight: 700; }
 .segment button:hover { background: var(--tint); }
 .segment [aria-pressed="true"], .segment [aria-pressed="true"]:hover { background: var(--brand); color: var(--on-brand); }
+.standing { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; margin-top: 16px; }
+.standing p { margin: 0; }
+.standing .done { grid-column: 1 / -1; font-weight: 600; color: var(--brand); margin-bottom: 10px; }
+.met { max-width: 420px; margin-top: 8px; }
+@media (max-width: 620px) { .standing { grid-template-columns: 1fr; } }
 .later { border-left: 4px solid var(--brand); background: var(--tint); border-radius: 0 6px 6px 0; padding: 10px 14px; margin: 4px 0 12px; }
 .later p { margin: 0; }
 
@@ -139,6 +144,7 @@ button:active { transform: scale(.96); }
 @keyframes flash { from, 40% { background: var(--tint); box-shadow: -8px 0 0 var(--tint), -12px 0 0 var(--brand), 8px 0 0 var(--tint); } }
 @media (prefers-reduced-motion: reduce) { .flash { animation: none; } button, button:active { transition: none; transform: none; } }
 .tag { display: inline-block; padding: 0 7px; border: 1px solid var(--field); border-radius: 4px; font-size: 12px; font-weight: 600; color: var(--muted); vertical-align: 1px; }
+.tag.warn { color: var(--warn); border-color: var(--warn); background: var(--warn-tint); }
 .kept, .ticks { list-style: none; margin: 0 0 10px; padding: 0; }
 .kept li { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-bottom: 1px solid var(--line); }
 .ticks li { padding: 2px 0; }

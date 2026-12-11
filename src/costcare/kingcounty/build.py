@@ -12,6 +12,7 @@ from pathlib import Path
 from costcare.kingcounty import benefits
 from costcare.kingcounty.drugs import DRUGS, load_prices
 from costcare.kingcounty.filings import king_county_filings
+from costcare.kingcounty.networks import HOSPITAL_SYSTEMS, NOT_IN_NETWORK, hospital_system
 from costcare.kingcounty.prices import BLUECARD, CARRIERS, SOURCES, PriceBook, summarize, tidy_name
 from costcare.kingcounty.registry import in_king
 from costcare.kingcounty.services import GROUPS, SERVICES, Service
@@ -77,12 +78,9 @@ def drop_outliers(prices: dict[str, dict[str, float]]) -> dict[str, dict[str, fl
 def estimates(summary: dict[str, dict]) -> dict[str, dict]:
     """A price for every insurer. Thin data borrows the middle of the other insurers, marked ``est``."""
     summary = dict(summary)
-    # Regence's typical price is its own contract; BlueCard fills in only where that is thin.
-    bluecard = summary.pop(BLUECARD, None)
-    if bluecard and bluecard["n"] >= MIN_CLINICS and summary.get("regence", {"n": 0})["n"] < MIN_CLINICS:
-        summary["regence"] = bluecard
+    summary.pop(BLUECARD, None)  # Regence lists BlueCard for other counties, not King
     solid = [v["mid"] for v in summary.values() if v["n"] >= MIN_CLINICS]
-    fallback = round(statistics.median(solid or [v["mid"] for v in summary.values()] or [bluecard["mid"]]), 2)
+    fallback = round(statistics.median(solid or [v["mid"] for v in summary.values()]), 2)
     out = {}
     for c in CARRIERS:
         s = summary.get(c)
@@ -136,6 +134,9 @@ def build(parquet_dir: Path, nadac_csv: Path, cost_plus_json: Path, zcta_txt: Pa
         for attr in ("words", "note", "preventive", "facility"):
             if getattr(s, attr):
                 row[attr] = getattr(s, attr)
+        # Hospitals bill their own fee on top for scans and procedures; visits with one built in are separate.
+        if s.benefit in ("xray", "imaging", "surgery") and not s.facility and (fee := book.hospital_price(s)):
+            row["hospital"] = fee
         if s.listed:
             row["clinics"] = len(merged)
             table = []
@@ -167,6 +168,8 @@ def build(parquet_dir: Path, nadac_csv: Path, cost_plus_json: Path, zcta_txt: Pa
             for (carrier,) in book.con.execute("SELECT DISTINCT carrier FROM g WHERE org = ?", [other]).fetchall():
                 mask |= 1 << SOURCES.index(carrier)
         row = {"n": c["name"], "in": mask}
+        if hospital_system(c["name"]):
+            row["h"] = 1
         if sites:
             (zip5, addr, city), _ = sites.most_common(1)[0]
             # Doctors often register a home or past office; a real site has a clinic record or several doctors.
@@ -209,7 +212,9 @@ def build(parquet_dir: Path, nadac_csv: Path, cost_plus_json: Path, zcta_txt: Pa
     write("zips.json", zips)
     meta = {
         "built": dt.date.today().isoformat(), "year": 2027, "carriers": [{"id": c, "name": CARRIER_INFO[c][0], "full": CARRIER_INFO[c][1], "find": CARRIER_INFO[c][2]} for c in CARRIERS],
-        "plans": len(plans), "clinics": len(clinics), "doctors": len(doctors), "services": len(services_out), "drugs": len(drugs), "prices": sum(coverage.values()), "prices_by_carrier": dict(coverage),
+        "plans": len(plans), "clinics": len(clinics), "doctors": len(doctors), "services": len(services_out), "drugs": len(drugs), "prices": sum(n for c, n in coverage.items() if c != BLUECARD),
+        "off_network": {c: {"source": src, "systems": list(systems), "match": [HOSPITAL_SYSTEMS[x] for x in systems]} for c, (src, systems) in NOT_IN_NETWORK.items()},
+         "prices_by_carrier": dict(coverage),
     }
     write("meta.json", meta)
     return {**meta, "drugs_missing": missing}
