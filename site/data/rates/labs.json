@@ -1,0 +1,964 @@
+{
+  "85025": {
+    "ambetter": {
+      "rate": 5.39,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (25 groups)",
+      "range_low": 3.73,
+      "range_high": 15.54,
+      "last_updated_on": "2026-12-02"
+    },
+    "bridgespan": {
+      "rate": 6.6,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (25,139 groups)",
+      "range_low": 4.66,
+      "range_high": 13.19,
+      "last_updated_on": "2026-11-11"
+    },
+    "chpw": {
+      "rate": 8.94,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (29 groups)",
+      "range_low": 5.0,
+      "range_high": 14.37,
+      "last_updated_on": ""
+    },
+    "kaiser": {
+      "rate": 9.72,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (28,995 groups)",
+      "range_low": 5.05,
+      "range_high": 36.17,
+      "last_updated_on": "2026-11-01"
+    },
+    "lifewise": {
+      "rate": 6.99,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (8,779 groups)",
+      "range_low": 5.83,
+      "range_high": 78.75,
+      "last_updated_on": "2026-11-07"
+    },
+    "molina": {
+      "rate": 6.84,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (2 groups)",
+      "range_low": 6.84,
+      "range_high": 6.84,
+      "last_updated_on": "2026-11-09"
+    },
+    "premera": {
+      "rate": 6.99,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (8,045 groups)",
+      "range_low": 5.83,
+      "range_high": 78.75,
+      "last_updated_on": "2026-11-07"
+    },
+    "regence": {
+      "rate": 6.6,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (25,139 groups)",
+      "range_low": 4.66,
+      "range_high": 13.19,
+      "last_updated_on": "2026-11-11"
+    },
+    "wellpoint": {
+      "rate": 3.84,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (1 groups)",
+      "range_low": 3.84,
+      "range_high": 3.84,
+      "last_updated_on": "2026-12-01"
+    }
+  },
+  "80053": {
+    "ambetter": {
+      "rate": 7.34,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (24 groups)",
+      "range_low": 3.53,
+      "range_high": 21.12,
+      "last_updated_on": "2026-12-02"
+    },
+    "bridgespan": {
+      "rate": 8.98,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (25,139 groups)",
+      "range_low": 6.34,
+      "range_high": 17.93,
+      "last_updated_on": "2026-11-11"
+    },
+    "chpw": {
+      "rate": 14.26,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (26 groups)",
+      "range_low": 5.5,
+      "range_high": 19.54,
+      "last_updated_on": ""
+    },
+    "kaiser": {
+      "rate": 13.2,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (28,995 groups)",
+      "range_low": 6.86,
+      "range_high": 51.34,
+      "last_updated_on": "2026-11-01"
+    },
+    "lifewise": {
+      "rate": 9.5,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (8,779 groups)",
+      "range_low": 7.92,
+      "range_high": 118.75,
+      "last_updated_on": "2026-11-07"
+    },
+    "molina": {
+      "rate": 9.29,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (2 groups)",
+      "range_low": 9.29,
+      "range_high": 9.29,
+      "last_updated_on": "2026-11-09"
+    },
+    "premera": {
+      "rate": 9.5,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (8,045 groups)",
+      "range_low": 7.92,
+      "range_high": 118.75,
+      "last_updated_on": "2026-11-07"
+    },
+    "regence": {
+      "rate": 8.98,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (25,139 groups)",
+      "range_low": 6.34,
+      "range_high": 17.93,
+      "last_updated_on": "2026-11-11"
+    },
+    "wellpoint": {
+      "rate": 5.22,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (1 groups)",
+      "range_low": 5.22,
+      "range_high": 5.22,
+      "last_updated_on": "2026-12-01"
+    }
+  },
+  "80061": {
+    "ambetter": {
+      "rate": 9.3,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (19 groups)",
+      "range_low": 6.43,
+      "range_high": 26.78,
+      "last_updated_on": "2026-12-02"
+    },
+    "bridgespan": {
+      "rate": 11.38,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (25,139 groups)",
+      "range_low": 8.03,
+      "range_high": 25.62,
+      "last_updated_on": "2026-11-11"
+    },
+    "chpw": {
+      "rate": 18.08,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (20 groups)",
+      "range_low": 7.0,
+      "range_high": 24.77,
+      "last_updated_on": ""
+    },
+    "kaiser": {
+      "rate": 17.64,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (29,001 groups)",
+      "range_low": 8.7,
+      "range_high": 82.85,
+      "last_updated_on": "2026-11-01"
+    },
+    "lifewise": {
+      "rate": 12.05,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (8,779 groups)",
+      "range_low": 10.04,
+      "range_high": 131.25,
+      "last_updated_on": "2026-11-07"
+    },
+    "molina": {
+      "rate": 11.78,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (3 groups)",
+      "range_low": 11.78,
+      "range_high": 11.78,
+      "last_updated_on": "2026-11-09"
+    },
+    "premera": {
+      "rate": 12.05,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (8,045 groups)",
+      "range_low": 10.04,
+      "range_high": 131.25,
+      "last_updated_on": "2026-11-07"
+    },
+    "regence": {
+      "rate": 11.38,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (25,139 groups)",
+      "range_low": 8.03,
+      "range_high": 25.62,
+      "last_updated_on": "2026-11-11"
+    },
+    "wellpoint": {
+      "rate": 9.04,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (1 groups)",
+      "range_low": 9.04,
+      "range_high": 9.04,
+      "last_updated_on": "2026-12-01"
+    }
+  },
+  "83036": {
+    "ambetter": {
+      "rate": 6.74,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (32 groups)",
+      "range_low": 3.71,
+      "range_high": 18.45,
+      "last_updated_on": "2026-12-02"
+    },
+    "bridgespan": {
+      "rate": 8.25,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (25,139 groups)",
+      "range_low": 5.83,
+      "range_high": 18.58,
+      "last_updated_on": "2026-11-11"
+    },
+    "chpw": {
+      "rate": 13.11,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (56 groups)",
+      "range_low": 7.77,
+      "range_high": 17.96,
+      "last_updated_on": ""
+    },
+    "kaiser": {
+      "rate": 12.14,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (29,003 groups)",
+      "range_low": 6.31,
+      "range_high": 45.51,
+      "last_updated_on": "2026-11-01"
+    },
+    "lifewise": {
+      "rate": 8.74,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (8,779 groups)",
+      "range_low": 7.28,
+      "range_high": 101.25,
+      "last_updated_on": "2026-11-07"
+    },
+    "molina": {
+      "rate": 8.55,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (2 groups)",
+      "range_low": 8.55,
+      "range_high": 8.55,
+      "last_updated_on": "2026-11-09"
+    },
+    "premera": {
+      "rate": 8.74,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (8,045 groups)",
+      "range_low": 7.28,
+      "range_high": 101.25,
+      "last_updated_on": "2026-11-07"
+    },
+    "regence": {
+      "rate": 8.25,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (25,139 groups)",
+      "range_low": 5.83,
+      "range_high": 18.58,
+      "last_updated_on": "2026-11-11"
+    },
+    "wellpoint": {
+      "rate": 4.8,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (1 groups)",
+      "range_low": 4.8,
+      "range_high": 4.8,
+      "last_updated_on": "2026-12-01"
+    }
+  },
+  "84443": {
+    "ambetter": {
+      "rate": 11.67,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (17 groups)",
+      "range_low": 5.61,
+      "range_high": 31.92,
+      "last_updated_on": "2026-12-02"
+    },
+    "bridgespan": {
+      "rate": 14.28,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (25,139 groups)",
+      "range_low": 10.08,
+      "range_high": 32.16,
+      "last_updated_on": "2026-11-11"
+    },
+    "chpw": {
+      "rate": 26.88,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (17 groups)",
+      "range_low": 7.0,
+      "range_high": 38.64,
+      "last_updated_on": ""
+    },
+    "kaiser": {
+      "rate": 21.24,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (28,998 groups)",
+      "range_low": 10.92,
+      "range_high": 80.52,
+      "last_updated_on": "2026-11-01"
+    },
+    "lifewise": {
+      "rate": 15.12,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (8,779 groups)",
+      "range_low": 12.6,
+      "range_high": 155.0,
+      "last_updated_on": "2026-11-07"
+    },
+    "molina": {
+      "rate": 14.78,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (2 groups)",
+      "range_low": 14.78,
+      "range_high": 14.78,
+      "last_updated_on": "2026-11-09"
+    },
+    "premera": {
+      "rate": 15.12,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (8,045 groups)",
+      "range_low": 12.6,
+      "range_high": 155.0,
+      "last_updated_on": "2026-11-07"
+    },
+    "regence": {
+      "rate": 14.28,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (25,139 groups)",
+      "range_low": 10.08,
+      "range_high": 32.16,
+      "last_updated_on": "2026-11-11"
+    },
+    "wellpoint": {
+      "rate": 8.3,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (1 groups)",
+      "range_low": 8.3,
+      "range_high": 8.3,
+      "last_updated_on": "2026-12-01"
+    }
+  },
+  "82306": {
+    "ambetter": {
+      "rate": 20.56,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (13 groups)",
+      "range_low": 9.89,
+      "range_high": 59.2,
+      "last_updated_on": "2026-12-02"
+    },
+    "bridgespan": {
+      "rate": 25.16,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (25,139 groups)",
+      "range_low": 17.76,
+      "range_high": 50.26,
+      "last_updated_on": "2026-11-11"
+    },
+    "chpw": {
+      "rate": 33.8,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (14 groups)",
+      "range_low": 29.6,
+      "range_high": 47.36,
+      "last_updated_on": ""
+    },
+    "kaiser": {
+      "rate": 37.08,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (28,991 groups)",
+      "range_low": 19.24,
+      "range_high": 141.2,
+      "last_updated_on": "2026-11-01"
+    },
+    "lifewise": {
+      "rate": 26.64,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (8,779 groups)",
+      "range_low": 22.2,
+      "range_high": 342.5,
+      "last_updated_on": "2026-11-07"
+    },
+    "molina": {
+      "rate": 26.05,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (2 groups)",
+      "range_low": 26.05,
+      "range_high": 26.05,
+      "last_updated_on": "2026-11-09"
+    },
+    "premera": {
+      "rate": 26.64,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (8,045 groups)",
+      "range_low": 22.2,
+      "range_high": 342.5,
+      "last_updated_on": "2026-11-07"
+    },
+    "regence": {
+      "rate": 25.16,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (25,139 groups)",
+      "range_low": 17.76,
+      "range_high": 50.26,
+      "last_updated_on": "2026-11-11"
+    },
+    "wellpoint": {
+      "rate": 16.78,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (5 groups)",
+      "range_low": 13.32,
+      "range_high": 53.28,
+      "last_updated_on": "2026-12-01"
+    }
+  },
+  "82607": {
+    "ambetter": {
+      "rate": 10.47,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (18 groups)",
+      "range_low": 5.04,
+      "range_high": 30.16,
+      "last_updated_on": "2026-12-02"
+    },
+    "bridgespan": {
+      "rate": 12.82,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (25,139 groups)",
+      "range_low": 9.05,
+      "range_high": 25.61,
+      "last_updated_on": "2026-11-11"
+    },
+    "chpw": {
+      "rate": 15.83,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (10 groups)",
+      "range_low": 15.08,
+      "range_high": 24.13,
+      "last_updated_on": ""
+    },
+    "kaiser": {
+      "rate": 19.08,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (28,991 groups)",
+      "range_low": 9.8,
+      "range_high": 72.35,
+      "last_updated_on": "2026-11-01"
+    },
+    "lifewise": {
+      "rate": 13.57,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (8,779 groups)",
+      "range_low": 11.31,
+      "range_high": 175.0,
+      "last_updated_on": "2026-11-07"
+    },
+    "molina": {
+      "rate": 13.27,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (2 groups)",
+      "range_low": 13.27,
+      "range_high": 13.27,
+      "last_updated_on": "2026-11-09"
+    },
+    "premera": {
+      "rate": 13.57,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (8,045 groups)",
+      "range_low": 11.31,
+      "range_high": 175.0,
+      "last_updated_on": "2026-11-07"
+    },
+    "regence": {
+      "rate": 12.82,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (25,139 groups)",
+      "range_low": 9.05,
+      "range_high": 25.61,
+      "last_updated_on": "2026-11-11"
+    },
+    "wellpoint": {
+      "rate": 7.81,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (5 groups)",
+      "range_low": 6.79,
+      "range_high": 27.14,
+      "last_updated_on": "2026-12-01"
+    }
+  },
+  "82728": {
+    "ambetter": {
+      "rate": 9.47,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (18 groups)",
+      "range_low": 4.55,
+      "range_high": 27.26,
+      "last_updated_on": "2026-12-02"
+    },
+    "bridgespan": {
+      "rate": 11.59,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (25,139 groups)",
+      "range_low": 8.18,
+      "range_high": 23.14,
+      "last_updated_on": "2026-11-11"
+    },
+    "chpw": {
+      "rate": 14.31,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (12 groups)",
+      "range_low": 13.63,
+      "range_high": 21.81,
+      "last_updated_on": ""
+    },
+    "kaiser": {
+      "rate": 17.28,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (28,991 groups)",
+      "range_low": 8.86,
+      "range_high": 65.35,
+      "last_updated_on": "2026-11-01"
+    },
+    "lifewise": {
+      "rate": 12.27,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (8,779 groups)",
+      "range_low": 10.22,
+      "range_high": 165.0,
+      "last_updated_on": "2026-11-07"
+    },
+    "molina": {
+      "rate": 11.99,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (2 groups)",
+      "range_low": 11.99,
+      "range_high": 11.99,
+      "last_updated_on": "2026-11-09"
+    },
+    "premera": {
+      "rate": 12.27,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (8,045 groups)",
+      "range_low": 10.22,
+      "range_high": 165.0,
+      "last_updated_on": "2026-11-07"
+    },
+    "regence": {
+      "rate": 11.59,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (25,139 groups)",
+      "range_low": 8.18,
+      "range_high": 23.14,
+      "last_updated_on": "2026-11-11"
+    },
+    "wellpoint": {
+      "rate": 7.06,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (5 groups)",
+      "range_low": 6.13,
+      "range_high": 24.53,
+      "last_updated_on": "2026-12-01"
+    }
+  },
+  "81001": {
+    "ambetter": {
+      "rate": 3.5,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (30 groups)",
+      "range_low": 1.59,
+      "range_high": 6.34,
+      "last_updated_on": "2026-12-02"
+    },
+    "bridgespan": {
+      "rate": 2.69,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (25,139 groups)",
+      "range_low": 1.9,
+      "range_high": 5.38,
+      "last_updated_on": "2026-11-11"
+    },
+    "chpw": {
+      "rate": 5.0,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (18 groups)",
+      "range_low": 3.17,
+      "range_high": 5.71,
+      "last_updated_on": ""
+    },
+    "kaiser": {
+      "rate": 4.06,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (28,991 groups)",
+      "range_low": 2.06,
+      "range_high": 15.17,
+      "last_updated_on": "2026-11-01"
+    },
+    "lifewise": {
+      "rate": 2.85,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (8,779 groups)",
+      "range_low": 2.38,
+      "range_high": 55.0,
+      "last_updated_on": "2026-11-07"
+    },
+    "molina": {
+      "rate": 2.79,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (2 groups)",
+      "range_low": 2.79,
+      "range_high": 2.79,
+      "last_updated_on": "2026-11-09"
+    },
+    "premera": {
+      "rate": 2.85,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (8,045 groups)",
+      "range_low": 2.38,
+      "range_high": 55.0,
+      "last_updated_on": "2026-11-07"
+    },
+    "regence": {
+      "rate": 2.69,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (25,139 groups)",
+      "range_low": 1.9,
+      "range_high": 5.38,
+      "last_updated_on": "2026-11-11"
+    },
+    "wellpoint": {
+      "rate": 1.64,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (5 groups)",
+      "range_low": 1.43,
+      "range_high": 5.71,
+      "last_updated_on": "2026-12-01"
+    }
+  },
+  "87880": {
+    "ambetter": {
+      "rate": 14.05,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (27 groups)",
+      "range_low": 6.32,
+      "range_high": 30.58,
+      "last_updated_on": "2026-12-02"
+    },
+    "bridgespan": {
+      "rate": 14.05,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (25,139 groups)",
+      "range_low": 9.92,
+      "range_high": 54.0,
+      "last_updated_on": "2026-11-11"
+    },
+    "chpw": {
+      "rate": 22.32,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (45 groups)",
+      "range_low": 13.13,
+      "range_high": 30.58,
+      "last_updated_on": ""
+    },
+    "kaiser": {
+      "rate": 18.18,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (29,006 groups)",
+      "range_low": 10.74,
+      "range_high": 60.48,
+      "last_updated_on": "2026-11-01"
+    },
+    "lifewise": {
+      "rate": 14.88,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (8,779 groups)",
+      "range_low": 12.4,
+      "range_high": 93.75,
+      "last_updated_on": "2026-11-07"
+    },
+    "molina": {
+      "rate": 14.54,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (2 groups)",
+      "range_low": 14.54,
+      "range_high": 14.54,
+      "last_updated_on": "2026-11-09"
+    },
+    "premera": {
+      "rate": 14.88,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (8,045 groups)",
+      "range_low": 12.4,
+      "range_high": 93.75,
+      "last_updated_on": "2026-11-07"
+    },
+    "regence": {
+      "rate": 14.05,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (25,139 groups)",
+      "range_low": 9.92,
+      "range_high": 54.0,
+      "last_updated_on": "2026-11-11"
+    },
+    "wellpoint": {
+      "rate": 6.61,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (1 groups)",
+      "range_low": 6.61,
+      "range_high": 6.61,
+      "last_updated_on": "2026-12-01"
+    }
+  },
+  "87804": {
+    "ambetter": {
+      "rate": 15.47,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (9 groups)",
+      "range_low": 7.03,
+      "range_high": 20.69,
+      "last_updated_on": "2026-12-02"
+    },
+    "bridgespan": {
+      "rate": 14.07,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (25,139 groups)",
+      "range_low": 9.93,
+      "range_high": 28.1,
+      "last_updated_on": "2026-11-11"
+    },
+    "chpw": {
+      "rate": 22.34,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (21 groups)",
+      "range_low": 16.55,
+      "range_high": 28.96,
+      "last_updated_on": ""
+    },
+    "kaiser": {
+      "rate": 18.21,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (29,003 groups)",
+      "range_low": 10.76,
+      "range_high": 60.48,
+      "last_updated_on": "2026-11-01"
+    },
+    "lifewise": {
+      "rate": 14.9,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (8,779 groups)",
+      "range_low": 12.41,
+      "range_high": 20.72,
+      "last_updated_on": "2026-11-07"
+    },
+    "molina": {
+      "rate": 14.56,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (2 groups)",
+      "range_low": 14.56,
+      "range_high": 14.56,
+      "last_updated_on": "2026-11-09"
+    },
+    "premera": {
+      "rate": 14.9,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (8,045 groups)",
+      "range_low": 12.41,
+      "range_high": 20.72,
+      "last_updated_on": "2026-11-07"
+    },
+    "regence": {
+      "rate": 14.07,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (25,139 groups)",
+      "range_low": 9.93,
+      "range_high": 28.1,
+      "last_updated_on": "2026-11-11"
+    },
+    "wellpoint": {
+      "rate": 6.62,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (1 groups)",
+      "range_low": 6.62,
+      "range_high": 6.62,
+      "last_updated_on": "2026-12-01"
+    }
+  },
+  "87491": {
+    "ambetter": {
+      "rate": 24.37,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (14 groups)",
+      "range_low": 13.42,
+      "range_high": 66.67,
+      "last_updated_on": "2026-12-02"
+    },
+    "bridgespan": {
+      "rate": 29.83,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (25,139 groups)",
+      "range_low": 21.05,
+      "range_high": 59.58,
+      "last_updated_on": "2026-11-11"
+    },
+    "chpw": {
+      "rate": 35.09,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (25 groups)",
+      "range_low": 16.0,
+      "range_high": 56.14,
+      "last_updated_on": ""
+    },
+    "kaiser": {
+      "rate": 43.8,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (29,005 groups)",
+      "range_low": 22.81,
+      "range_high": 168.04,
+      "last_updated_on": "2026-11-01"
+    },
+    "lifewise": {
+      "rate": 31.58,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (8,779 groups)",
+      "range_low": 26.32,
+      "range_high": 173.75,
+      "last_updated_on": "2026-11-07"
+    },
+    "molina": {
+      "rate": 30.88,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (2 groups)",
+      "range_low": 30.88,
+      "range_high": 30.88,
+      "last_updated_on": "2026-11-09"
+    },
+    "premera": {
+      "rate": 31.58,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (8,045 groups)",
+      "range_low": 26.32,
+      "range_high": 173.75,
+      "last_updated_on": "2026-11-07"
+    },
+    "regence": {
+      "rate": 29.83,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (25,139 groups)",
+      "range_low": 21.05,
+      "range_high": 59.58,
+      "last_updated_on": "2026-11-11"
+    },
+    "wellpoint": {
+      "rate": 17.33,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (1 groups)",
+      "range_low": 17.33,
+      "range_high": 17.33,
+      "last_updated_on": "2026-12-01"
+    }
+  },
+  "87591": {
+    "ambetter": {
+      "rate": 24.37,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (14 groups)",
+      "range_low": 13.42,
+      "range_high": 66.67,
+      "last_updated_on": "2026-12-02"
+    },
+    "bridgespan": {
+      "rate": 29.83,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (25,139 groups)",
+      "range_low": 14.0,
+      "range_high": 59.58,
+      "last_updated_on": "2026-11-11"
+    },
+    "chpw": {
+      "rate": 35.09,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (22 groups)",
+      "range_low": 16.0,
+      "range_high": 56.14,
+      "last_updated_on": ""
+    },
+    "kaiser": {
+      "rate": 43.8,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (29,009 groups)",
+      "range_low": 22.81,
+      "range_high": 168.04,
+      "last_updated_on": "2026-11-01"
+    },
+    "lifewise": {
+      "rate": 31.58,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (8,779 groups)",
+      "range_low": 26.32,
+      "range_high": 140.36,
+      "last_updated_on": "2026-11-07"
+    },
+    "molina": {
+      "rate": 30.88,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (2 groups)",
+      "range_low": 30.88,
+      "range_high": 30.88,
+      "last_updated_on": "2026-11-09"
+    },
+    "premera": {
+      "rate": 31.58,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (8,045 groups)",
+      "range_low": 26.32,
+      "range_high": 140.36,
+      "last_updated_on": "2026-11-07"
+    },
+    "regence": {
+      "rate": 29.83,
+      "modifiers": [],
+      "provider_label": "Standard WA Schedule (25,139 groups)",
+      "range_low": 14.0,
+      "range_high": 59.58,
+      "last_updated_on": "2026-11-11"
+    },
+    "wellpoint": {
+      "rate": 17.33,
+      "modifiers": [],
+      "provider_label": "WA In-Network Median (1 groups)",
+      "range_low": 17.33,
+      "range_high": 17.33,
+      "last_updated_on": "2026-12-01"
+    }
+  }
+}

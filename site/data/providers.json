@@ -1,0 +1,111 @@
+[
+  {
+    "name": "Wellness Institute for Sleep & Health (WISH)",
+    "city": "Bellevue, WA",
+    "specialty": "Sleep Medicine Clinic & Direct CPAP Supplies",
+    "tin": "92-2870436 / 39-4773956",
+    "carrier": "regence",
+    "network": "Washington Individual Connect (WRCN)",
+    "notes": "Bills directly on Regence WA's base schedule \u2014 lowest verified in-network CPAP supply rates, plus telehealth & in-person sleep visits.",
+    "rates": {
+      "A7033": 16.56,
+      "A7034": 58.59,
+      "A7035": 19.65,
+      "A4604": 43.06,
+      "A7038": 2.2,
+      "A7046": 14.22,
+      "A7030": 93.09,
+      "99213": 125.54,
+      "99214": 176.67,
+      "99204": 230.53
+    }
+  },
+  {
+    "name": "Performance Home Medical (Performance Modalities Inc.)",
+    "city": "Lynnwood / Seattle / Puget Sound, WA",
+    "specialty": "Durable Medical Equipment (CPAP & Respiratory)",
+    "tin": "91-1607760",
+    "carrier": "regence",
+    "network": "BlueCard PPO (430_65B0) via Regence Bronze 9000",
+    "notes": "In-network on Regence via Washington BlueCard PPO host contract (Premera 430_65B0). Slightly higher than clinic schedule, far below cash retail on cushions/masks/chambers.",
+    "rates": {
+      "A7033": 20.5,
+      "A7034": 77.23,
+      "A7035": 25.98,
+      "A4604": 51.39,
+      "A7038": 3.17,
+      "A7046": 16.27,
+      "A7030": 123.18,
+      "E0601": 63.52
+    }
+  },
+  {
+    "name": "Performance Home Medical (Performance Modalities Inc.)",
+    "city": "Lynnwood / Seattle / Puget Sound, WA",
+    "specialty": "Durable Medical Equipment (CPAP & Respiratory)",
+    "tin": "91-1607760",
+    "carrier": "lifewise",
+    "network": "LifeWise Washington Individual Network",
+    "notes": "Directly in-network in LifeWise WA's Individual MRF (~3.5% below Regence BlueCard).",
+    "rates": {
+      "A7033": 19.81,
+      "A7034": 74.62,
+      "A7035": 25.1,
+      "A4604": 49.65,
+      "A7038": 3.07,
+      "A7046": 15.72,
+      "A7030": 119.03,
+      "E0601": 61.39
+    }
+  },
+  {
+    "name": "Norco Inc. (Norco Enterprises)",
+    "city": "Washington / PNW",
+    "specialty": "Durable Medical Equipment (CPAP & Oxygen)",
+    "tin": "82-0277763",
+    "carrier": "regence",
+    "network": "BlueCard PPO (430_65B0) via Regence Bronze 9000",
+    "notes": "CPAP supplies route via Washington BlueCard PPO at nearly identical rates to Performance Home Medical.",
+    "rates": {
+      "A7033": 19.81,
+      "A7034": 74.62,
+      "A7035": 25.1,
+      "A4604": 49.65,
+      "A7038": 3.07,
+      "A7046": 15.72,
+      "A7030": 119.03
+    }
+  },
+  {
+    "name": "Byram Healthcare Centers Inc.",
+    "city": "National / Mail-Order WA",
+    "specialty": "Durable Medical Equipment (Mail-Order)",
+    "tin": "13-2643011",
+    "carrier": "regence",
+    "network": "Washington Individual Connect (WRCN)",
+    "notes": "Directly contracted in Regence WRCN at a custom national DME tier (~24% above base WRCN schedule).",
+    "rates": {
+      "A7033": 20.45,
+      "A7034": 72.38,
+      "A7035": 24.28,
+      "A4604": 53.19,
+      "A7038": 2.72,
+      "A7046": 17.57,
+      "A7030": 115.0
+    }
+  },
+  {
+    "name": "PacMed / Providence Health & Services WA",
+    "city": "Seattle / Bellevue / Puget Sound, WA",
+    "specialty": "Multi-Specialty Clinics (Primary Care, Pulmonology, etc.)",
+    "tin": "30-0502262 / 56-2290878",
+    "carrier": "regence",
+    "network": "Washington Individual Connect (WRCN)",
+    "notes": "Professional specialist visit rates match Regence WA standard schedule. Ask when booking if a specific clinic bills a separate hospital outpatient facility fee.",
+    "rates": {
+      "99213": 125.54,
+      "99214": 176.67,
+      "99204": 230.53
+    }
+  }
+]

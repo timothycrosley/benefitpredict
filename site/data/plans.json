@@ -1,0 +1,1335 @@
+[
+  {
+    "carrier": "ambetter",
+    "plan_id": "61836WA0050003",
+    "plan_name": "Ambetter Cascade Complete Gold",
+    "metal_level": "Gold",
+    "network_name": "Ambetter from Coordinated Care (WA)",
+    "plan_year": 2027,
+    "deductible_individual": 1700.0,
+    "oop_max_individual": 7000.0,
+    "dme_subject_to_deductible": true,
+    "dme_coinsurance": 0.2,
+    "dme_copay": null,
+    "notes": "WA Cascade Care standardized Gold plan via Coordinated Care (Ambetter).",
+    "upfront_visits_count": 999,
+    "upfront_visit_copay": 15.0,
+    "virtual_care_copay": 15.0,
+    "rx_tiers": {
+      "1": {
+        "type": "copay",
+        "val": 10.0,
+        "ded_waived": true
+      },
+      "2": {
+        "type": "copay",
+        "val": 60.0,
+        "ded_waived": true
+      },
+      "3": {
+        "type": "copay",
+        "val": 100.0,
+        "ded_waived": true
+      },
+      "4": {
+        "type": "copay",
+        "val": 100.0,
+        "ded_waived": true
+      },
+      "insulin_cap": 35.0
+    },
+    "hsa_eligible": false,
+    "est_monthly_premium": 635.0,
+    "active_2027_king_county": true
+  },
+  {
+    "carrier": "ambetter",
+    "plan_id": "61836WA0050002",
+    "plan_name": "Ambetter Cascade Silver",
+    "metal_level": "Silver",
+    "network_name": "Ambetter from Coordinated Care (WA)",
+    "plan_year": 2027,
+    "deductible_individual": 2800.0,
+    "oop_max_individual": 11200.0,
+    "dme_subject_to_deductible": true,
+    "dme_coinsurance": 0.3,
+    "dme_copay": null,
+    "notes": "WA Cascade Care standardized Silver plan via Coordinated Care (Ambetter).",
+    "upfront_visits_count": 2,
+    "upfront_visit_copay": 1.0,
+    "virtual_care_copay": 40.0,
+    "rx_tiers": {
+      "1": {
+        "type": "copay",
+        "val": 25.0,
+        "ded_waived": true
+      },
+      "2": {
+        "type": "copay",
+        "val": 75.0,
+        "ded_waived": true
+      },
+      "3": {
+        "type": "copay",
+        "val": 250.0,
+        "ded_waived": false
+      },
+      "4": {
+        "type": "copay",
+        "val": 250.0,
+        "ded_waived": false
+      },
+      "insulin_cap": 35.0
+    },
+    "hsa_eligible": false,
+    "est_monthly_premium": 565.0,
+    "active_2027_king_county": true
+  },
+  {
+    "carrier": "ambetter",
+    "plan_id": "61836WA0050001",
+    "plan_name": "Ambetter Cascade Bronze",
+    "metal_level": "Bronze",
+    "network_name": "Ambetter from Coordinated Care (WA)",
+    "plan_year": 2027,
+    "deductible_individual": 7000.0,
+    "oop_max_individual": 11800.0,
+    "dme_subject_to_deductible": true,
+    "dme_coinsurance": 0.4,
+    "dme_copay": null,
+    "notes": "WA Cascade Care standardized Bronze plan via Coordinated Care (Ambetter).",
+    "upfront_visits_count": 2,
+    "upfront_visit_copay": 1.0,
+    "virtual_care_copay": 40.0,
+    "rx_tiers": {
+      "1": {
+        "type": "copay",
+        "val": 32.0,
+        "ded_waived": true
+      },
+      "2": {
+        "type": "coins",
+        "val": 0.4,
+        "ded_waived": false
+      },
+      "3": {
+        "type": "coins",
+        "val": 0.4,
+        "ded_waived": false
+      },
+      "4": {
+        "type": "coins",
+        "val": 0.4,
+        "ded_waived": false
+      },
+      "insulin_cap": 35.0
+    },
+    "hsa_eligible": true,
+    "est_monthly_premium": 430.0,
+    "active_2027_king_county": true
+  },
+  {
+    "carrier": "bridgespan",
+    "plan_id": "53732WA0790024",
+    "plan_name": "BridgeSpan Cascade Complete Gold",
+    "metal_level": "Gold",
+    "network_name": "BridgeSpan RealValue WA",
+    "plan_year": 2027,
+    "deductible_individual": 1700.0,
+    "oop_max_individual": 7000.0,
+    "dme_subject_to_deductible": true,
+    "dme_coinsurance": 0.2,
+    "dme_copay": null,
+    "notes": "WA Cascade Care standardized Gold plan on BridgeSpan RealValue network.",
+    "upfront_visits_count": 999,
+    "upfront_visit_copay": 15.0,
+    "virtual_care_copay": 15.0,
+    "rx_tiers": {
+      "1": {
+        "type": "copay",
+        "val": 10.0,
+        "ded_waived": true
+      },
+      "2": {
+        "type": "copay",
+        "val": 60.0,
+        "ded_waived": true
+      },
+      "3": {
+        "type": "copay",
+        "val": 100.0,
+        "ded_waived": true
+      },
+      "4": {
+        "type": "copay",
+        "val": 100.0,
+        "ded_waived": true
+      },
+      "insulin_cap": 35.0
+    },
+    "hsa_eligible": false,
+    "est_monthly_premium": 690.0,
+    "active_2027_king_county": true
+  },
+  {
+    "carrier": "bridgespan",
+    "plan_id": "53732WA0790025",
+    "plan_name": "BridgeSpan Cascade Silver",
+    "metal_level": "Silver",
+    "network_name": "BridgeSpan RealValue WA",
+    "plan_year": 2027,
+    "deductible_individual": 2800.0,
+    "oop_max_individual": 11200.0,
+    "dme_subject_to_deductible": true,
+    "dme_coinsurance": 0.3,
+    "dme_copay": null,
+    "notes": "WA Cascade Care standardized Silver plan on BridgeSpan RealValue network.",
+    "upfront_visits_count": 2,
+    "upfront_visit_copay": 1.0,
+    "virtual_care_copay": 40.0,
+    "rx_tiers": {
+      "1": {
+        "type": "copay",
+        "val": 25.0,
+        "ded_waived": true
+      },
+      "2": {
+        "type": "copay",
+        "val": 75.0,
+        "ded_waived": true
+      },
+      "3": {
+        "type": "copay",
+        "val": 250.0,
+        "ded_waived": false
+      },
+      "4": {
+        "type": "copay",
+        "val": 250.0,
+        "ded_waived": false
+      },
+      "insulin_cap": 35.0
+    },
+    "hsa_eligible": false,
+    "est_monthly_premium": 615.0,
+    "active_2027_king_county": true
+  },
+  {
+    "carrier": "bridgespan",
+    "plan_id": "53732WA0790026",
+    "plan_name": "BridgeSpan Cascade Bronze",
+    "metal_level": "Bronze",
+    "network_name": "BridgeSpan RealValue WA",
+    "plan_year": 2027,
+    "deductible_individual": 7000.0,
+    "oop_max_individual": 11800.0,
+    "dme_subject_to_deductible": true,
+    "dme_coinsurance": 0.4,
+    "dme_copay": null,
+    "notes": "WA Cascade Care standardized Bronze plan on BridgeSpan RealValue network.",
+    "upfront_visits_count": 2,
+    "upfront_visit_copay": 1.0,
+    "virtual_care_copay": 40.0,
+    "rx_tiers": {
+      "1": {
+        "type": "copay",
+        "val": 32.0,
+        "ded_waived": true
+      },
+      "2": {
+        "type": "coins",
+        "val": 0.4,
+        "ded_waived": false
+      },
+      "3": {
+        "type": "coins",
+        "val": 0.4,
+        "ded_waived": false
+      },
+      "4": {
+        "type": "coins",
+        "val": 0.4,
+        "ded_waived": false
+      },
+      "insulin_cap": 35.0
+    },
+    "hsa_eligible": true,
+    "est_monthly_premium": 470.0,
+    "active_2027_king_county": true
+  },
+  {
+    "carrier": "chpw",
+    "plan_id": "18581WA0010003",
+    "plan_name": "CHPW Cascade Select Gold",
+    "metal_level": "Gold",
+    "network_name": "CHPW Cascade Select WA",
+    "plan_year": 2027,
+    "deductible_individual": 1700.0,
+    "oop_max_individual": 7000.0,
+    "dme_subject_to_deductible": true,
+    "dme_coinsurance": 0.2,
+    "dme_copay": null,
+    "notes": "WA Cascade Select public-option Gold plan via Community Health Plan of Washington.",
+    "upfront_visits_count": 999,
+    "upfront_visit_copay": 15.0,
+    "virtual_care_copay": 15.0,
+    "rx_tiers": {
+      "1": {
+        "type": "copay",
+        "val": 10.0,
+        "ded_waived": true
+      },
+      "2": {
+        "type": "copay",
+        "val": 60.0,
+        "ded_waived": true
+      },
+      "3": {
+        "type": "copay",
+        "val": 100.0,
+        "ded_waived": true
+      },
+      "4": {
+        "type": "copay",
+        "val": 100.0,
+        "ded_waived": true
+      },
+      "insulin_cap": 35.0
+    },
+    "hsa_eligible": false,
+    "est_monthly_premium": 620.0,
+    "active_2027_king_county": true
+  },
+  {
+    "carrier": "chpw",
+    "plan_id": "18581WA0010002",
+    "plan_name": "CHPW Cascade Select Silver",
+    "metal_level": "Silver",
+    "network_name": "CHPW Cascade Select WA",
+    "plan_year": 2027,
+    "deductible_individual": 2800.0,
+    "oop_max_individual": 11200.0,
+    "dme_subject_to_deductible": true,
+    "dme_coinsurance": 0.3,
+    "dme_copay": null,
+    "notes": "WA Cascade Select public-option Silver plan via Community Health Plan of Washington.",
+    "upfront_visits_count": 2,
+    "upfront_visit_copay": 1.0,
+    "virtual_care_copay": 40.0,
+    "rx_tiers": {
+      "1": {
+        "type": "copay",
+        "val": 25.0,
+        "ded_waived": true
+      },
+      "2": {
+        "type": "copay",
+        "val": 75.0,
+        "ded_waived": true
+      },
+      "3": {
+        "type": "copay",
+        "val": 250.0,
+        "ded_waived": false
+      },
+      "4": {
+        "type": "copay",
+        "val": 250.0,
+        "ded_waived": false
+      },
+      "insulin_cap": 35.0
+    },
+    "hsa_eligible": false,
+    "est_monthly_premium": 550.0,
+    "active_2027_king_county": true
+  },
+  {
+    "carrier": "chpw",
+    "plan_id": "18581WA0010001",
+    "plan_name": "CHPW Cascade Select Bronze",
+    "metal_level": "Bronze",
+    "network_name": "CHPW Cascade Select WA",
+    "plan_year": 2027,
+    "deductible_individual": 7000.0,
+    "oop_max_individual": 11800.0,
+    "dme_subject_to_deductible": true,
+    "dme_coinsurance": 0.4,
+    "dme_copay": null,
+    "notes": "WA Cascade Select public-option Bronze plan via Community Health Plan of Washington.",
+    "upfront_visits_count": 2,
+    "upfront_visit_copay": 1.0,
+    "virtual_care_copay": 40.0,
+    "rx_tiers": {
+      "1": {
+        "type": "copay",
+        "val": 32.0,
+        "ded_waived": true
+      },
+      "2": {
+        "type": "coins",
+        "val": 0.4,
+        "ded_waived": false
+      },
+      "3": {
+        "type": "coins",
+        "val": 0.4,
+        "ded_waived": false
+      },
+      "4": {
+        "type": "coins",
+        "val": 0.4,
+        "ded_waived": false
+      },
+      "insulin_cap": 35.0
+    },
+    "hsa_eligible": true,
+    "est_monthly_premium": 420.0,
+    "active_2027_king_county": true
+  },
+  {
+    "carrier": "kaiser",
+    "plan_id": "25768WA0010003",
+    "plan_name": "Kaiser Permanente WA Core Cascade Gold",
+    "metal_level": "Gold",
+    "network_name": "Kaiser Permanente WA Core (Contracted MRF)",
+    "plan_year": 2027,
+    "deductible_individual": 1700.0,
+    "oop_max_individual": 7000.0,
+    "dme_subject_to_deductible": true,
+    "dme_coinsurance": 0.2,
+    "dme_copay": null,
+    "notes": "WA Cascade Care standardized Gold HMO plan via Kaiser Permanente WA (rates reflect contracted external/community MRF fee schedules).",
+    "upfront_visits_count": 999,
+    "upfront_visit_copay": 15.0,
+    "virtual_care_copay": 15.0,
+    "rx_tiers": {
+      "1": {
+        "type": "copay",
+        "val": 10.0,
+        "ded_waived": true
+      },
+      "2": {
+        "type": "copay",
+        "val": 60.0,
+        "ded_waived": true
+      },
+      "3": {
+        "type": "copay",
+        "val": 100.0,
+        "ded_waived": true
+      },
+      "4": {
+        "type": "copay",
+        "val": 100.0,
+        "ded_waived": true
+      },
+      "insulin_cap": 35.0
+    },
+    "hsa_eligible": false,
+    "est_monthly_premium": 665.0,
+    "active_2027_king_county": true
+  },
+  {
+    "carrier": "kaiser",
+    "plan_id": "25768WA0010002",
+    "plan_name": "Kaiser Permanente WA Core Cascade Silver",
+    "metal_level": "Silver",
+    "network_name": "Kaiser Permanente WA Core (Contracted MRF)",
+    "plan_year": 2027,
+    "deductible_individual": 2800.0,
+    "oop_max_individual": 11200.0,
+    "dme_subject_to_deductible": true,
+    "dme_coinsurance": 0.3,
+    "dme_copay": null,
+    "notes": "WA Cascade Care standardized Silver HMO plan via Kaiser Permanente WA (rates reflect contracted external/community MRF fee schedules).",
+    "upfront_visits_count": 2,
+    "upfront_visit_copay": 1.0,
+    "virtual_care_copay": 40.0,
+    "rx_tiers": {
+      "1": {
+        "type": "copay",
+        "val": 25.0,
+        "ded_waived": true
+      },
+      "2": {
+        "type": "copay",
+        "val": 75.0,
+        "ded_waived": true
+      },
+      "3": {
+        "type": "copay",
+        "val": 250.0,
+        "ded_waived": false
+      },
+      "4": {
+        "type": "copay",
+        "val": 250.0,
+        "ded_waived": false
+      },
+      "insulin_cap": 35.0
+    },
+    "hsa_eligible": false,
+    "est_monthly_premium": 585.0,
+    "active_2027_king_county": true
+  },
+  {
+    "carrier": "kaiser",
+    "plan_id": "25768WA0010001",
+    "plan_name": "Kaiser Permanente WA Core Cascade Bronze",
+    "metal_level": "Bronze",
+    "network_name": "Kaiser Permanente WA Core (Contracted MRF)",
+    "plan_year": 2027,
+    "deductible_individual": 7000.0,
+    "oop_max_individual": 11800.0,
+    "dme_subject_to_deductible": true,
+    "dme_coinsurance": 0.4,
+    "dme_copay": null,
+    "notes": "WA Cascade Care standardized Bronze HMO plan via Kaiser Permanente WA (rates reflect contracted external/community MRF fee schedules).",
+    "upfront_visits_count": 2,
+    "upfront_visit_copay": 1.0,
+    "virtual_care_copay": 40.0,
+    "rx_tiers": {
+      "1": {
+        "type": "copay",
+        "val": 32.0,
+        "ded_waived": true
+      },
+      "2": {
+        "type": "coins",
+        "val": 0.4,
+        "ded_waived": false
+      },
+      "3": {
+        "type": "coins",
+        "val": 0.4,
+        "ded_waived": false
+      },
+      "4": {
+        "type": "coins",
+        "val": 0.4,
+        "ded_waived": false
+      },
+      "insulin_cap": 35.0
+    },
+    "hsa_eligible": true,
+    "est_monthly_premium": 440.0,
+    "active_2027_king_county": true
+  },
+  {
+    "carrier": "lifewise",
+    "plan_id": "38498WA0320001",
+    "plan_name": "LifeWise Essential Gold",
+    "metal_level": "Gold",
+    "network_name": "LifeWise Washington Individual Network",
+    "plan_year": 2026,
+    "deductible_individual": 1500.0,
+    "oop_max_individual": 8500.0,
+    "dme_subject_to_deductible": true,
+    "dme_coinsurance": 0.2,
+    "dme_copay": null,
+    "notes": "Subject to $1,500 deductible, 20% coinsurance after deductible.",
+    "upfront_visits_count": 999,
+    "upfront_visit_copay": 20.0,
+    "virtual_care_copay": 20.0,
+    "rx_tiers": {
+      "1": {
+        "type": "copay",
+        "val": 10.0,
+        "ded_waived": true
+      },
+      "2": {
+        "type": "copay",
+        "val": 60.0,
+        "ded_waived": true
+      },
+      "3": {
+        "type": "copay",
+        "val": 100.0,
+        "ded_waived": true
+      },
+      "4": {
+        "type": "copay",
+        "val": 100.0,
+        "ded_waived": true
+      },
+      "insulin_cap": 35.0
+    },
+    "hsa_eligible": false,
+    "est_monthly_premium": 695.0,
+    "active_2027_king_county": false
+  },
+  {
+    "carrier": "lifewise",
+    "plan_id": "38498WA0320014",
+    "plan_name": "LifeWise Cascade Select Silver",
+    "metal_level": "Silver",
+    "network_name": "LifeWise Washington Individual Network",
+    "plan_year": 2026,
+    "deductible_individual": 2500.0,
+    "oop_max_individual": 9200.0,
+    "dme_subject_to_deductible": true,
+    "dme_coinsurance": 0.3,
+    "dme_copay": null,
+    "notes": "WA Cascade Care standardized Silver plan: $2,500 deductible, 30% coinsurance after deductible.",
+    "upfront_visits_count": 999,
+    "upfront_visit_copay": 30.0,
+    "virtual_care_copay": 30.0,
+    "rx_tiers": {
+      "1": {
+        "type": "copay",
+        "val": 25.0,
+        "ded_waived": true
+      },
+      "2": {
+        "type": "copay",
+        "val": 75.0,
+        "ded_waived": true
+      },
+      "3": {
+        "type": "copay",
+        "val": 250.0,
+        "ded_waived": false
+      },
+      "4": {
+        "type": "copay",
+        "val": 250.0,
+        "ded_waived": false
+      },
+      "insulin_cap": 35.0
+    },
+    "hsa_eligible": false,
+    "est_monthly_premium": 625.0,
+    "active_2027_king_county": false
+  },
+  {
+    "carrier": "lifewise",
+    "plan_id": "38498WA0320015",
+    "plan_name": "LifeWise Cascade Select Bronze",
+    "metal_level": "Bronze",
+    "network_name": "LifeWise Washington Individual Network",
+    "plan_year": 2026,
+    "deductible_individual": 6000.0,
+    "oop_max_individual": 9200.0,
+    "dme_subject_to_deductible": true,
+    "dme_coinsurance": 0.4,
+    "dme_copay": null,
+    "notes": "WA Cascade Care standardized Bronze plan: $6,000 deductible, 40% coinsurance after deductible.",
+    "upfront_visits_count": 0,
+    "upfront_visit_copay": null,
+    "virtual_care_copay": null,
+    "rx_tiers": {
+      "1": {
+        "type": "copay",
+        "val": 32.0,
+        "ded_waived": true
+      },
+      "2": {
+        "type": "coins",
+        "val": 0.4,
+        "ded_waived": false
+      },
+      "3": {
+        "type": "coins",
+        "val": 0.4,
+        "ded_waived": false
+      },
+      "4": {
+        "type": "coins",
+        "val": 0.4,
+        "ded_waived": false
+      },
+      "insulin_cap": 35.0
+    },
+    "hsa_eligible": false,
+    "est_monthly_premium": 485.0,
+    "active_2027_king_county": false
+  },
+  {
+    "carrier": "lifewise",
+    "plan_id": "38498WA0320003",
+    "plan_name": "LifeWise Essential Bronze",
+    "metal_level": "Bronze",
+    "network_name": "LifeWise Washington Individual Network",
+    "plan_year": 2026,
+    "deductible_individual": 9000.0,
+    "oop_max_individual": 9200.0,
+    "dme_subject_to_deductible": true,
+    "dme_coinsurance": 0.2,
+    "dme_copay": null,
+    "notes": "Subject to deductible, then 20% coinsurance up to OOP max.",
+    "upfront_visits_count": 0,
+    "upfront_visit_copay": null,
+    "virtual_care_copay": null,
+    "rx_tiers": {
+      "1": {
+        "type": "coins",
+        "val": 0.4,
+        "ded_waived": false
+      },
+      "2": {
+        "type": "coins",
+        "val": 0.4,
+        "ded_waived": false
+      },
+      "3": {
+        "type": "coins",
+        "val": 0.4,
+        "ded_waived": false
+      },
+      "4": {
+        "type": "coins",
+        "val": 0.4,
+        "ded_waived": false
+      },
+      "insulin_cap": 35.0
+    },
+    "hsa_eligible": false,
+    "est_monthly_premium": 450.0,
+    "active_2027_king_county": false
+  },
+  {
+    "carrier": "molina",
+    "plan_id": "84481WA0010003",
+    "plan_name": "WA Molina Cascade Vital Gold",
+    "metal_level": "Gold",
+    "network_name": "Molina Healthcare of WA Marketplace",
+    "plan_year": 2027,
+    "deductible_individual": 1700.0,
+    "oop_max_individual": 7000.0,
+    "dme_subject_to_deductible": true,
+    "dme_coinsurance": 0.2,
+    "dme_copay": null,
+    "notes": "WA Cascade Care standardized Gold plan via Molina Healthcare of Washington.",
+    "upfront_visits_count": 999,
+    "upfront_visit_copay": 15.0,
+    "virtual_care_copay": 15.0,
+    "rx_tiers": {
+      "1": {
+        "type": "copay",
+        "val": 10.0,
+        "ded_waived": true
+      },
+      "2": {
+        "type": "copay",
+        "val": 60.0,
+        "ded_waived": true
+      },
+      "3": {
+        "type": "copay",
+        "val": 100.0,
+        "ded_waived": true
+      },
+      "4": {
+        "type": "copay",
+        "val": 100.0,
+        "ded_waived": true
+      },
+      "insulin_cap": 35.0
+    },
+    "hsa_eligible": false,
+    "est_monthly_premium": 630.0,
+    "active_2027_king_county": true
+  },
+  {
+    "carrier": "molina",
+    "plan_id": "84481WA0010002",
+    "plan_name": "WA Molina Cascade Silver",
+    "metal_level": "Silver",
+    "network_name": "Molina Healthcare of WA Marketplace",
+    "plan_year": 2027,
+    "deductible_individual": 2800.0,
+    "oop_max_individual": 11200.0,
+    "dme_subject_to_deductible": true,
+    "dme_coinsurance": 0.3,
+    "dme_copay": null,
+    "notes": "WA Cascade Care standardized Silver plan via Molina Healthcare of Washington.",
+    "upfront_visits_count": 2,
+    "upfront_visit_copay": 1.0,
+    "virtual_care_copay": 40.0,
+    "rx_tiers": {
+      "1": {
+        "type": "copay",
+        "val": 25.0,
+        "ded_waived": true
+      },
+      "2": {
+        "type": "copay",
+        "val": 75.0,
+        "ded_waived": true
+      },
+      "3": {
+        "type": "copay",
+        "val": 250.0,
+        "ded_waived": false
+      },
+      "4": {
+        "type": "copay",
+        "val": 250.0,
+        "ded_waived": false
+      },
+      "insulin_cap": 35.0
+    },
+    "hsa_eligible": false,
+    "est_monthly_premium": 560.0,
+    "active_2027_king_county": true
+  },
+  {
+    "carrier": "molina",
+    "plan_id": "84481WA0010001",
+    "plan_name": "WA Molina Cascade Bronze",
+    "metal_level": "Bronze",
+    "network_name": "Molina Healthcare of WA Marketplace",
+    "plan_year": 2027,
+    "deductible_individual": 7000.0,
+    "oop_max_individual": 11800.0,
+    "dme_subject_to_deductible": true,
+    "dme_coinsurance": 0.4,
+    "dme_copay": null,
+    "notes": "WA Cascade Care standardized Bronze plan via Molina Healthcare of Washington.",
+    "upfront_visits_count": 2,
+    "upfront_visit_copay": 1.0,
+    "virtual_care_copay": 40.0,
+    "rx_tiers": {
+      "1": {
+        "type": "copay",
+        "val": 32.0,
+        "ded_waived": true
+      },
+      "2": {
+        "type": "coins",
+        "val": 0.4,
+        "ded_waived": false
+      },
+      "3": {
+        "type": "coins",
+        "val": 0.4,
+        "ded_waived": false
+      },
+      "4": {
+        "type": "coins",
+        "val": 0.4,
+        "ded_waived": false
+      },
+      "insulin_cap": 35.0
+    },
+    "hsa_eligible": true,
+    "est_monthly_premium": 425.0,
+    "active_2027_king_county": true
+  },
+  {
+    "carrier": "premera",
+    "plan_id": "49831WA1940001",
+    "plan_name": "Premera Preferred Gold EPO 1500",
+    "metal_level": "Gold",
+    "network_name": "Premera Washington Individual Network",
+    "plan_year": 2027,
+    "deductible_individual": 1500.0,
+    "oop_max_individual": 8500.0,
+    "dme_subject_to_deductible": true,
+    "dme_coinsurance": 0.2,
+    "dme_copay": null,
+    "notes": "Subject to $1,500 deductible, then 20% coinsurance up to OOP max.",
+    "upfront_visits_count": 999,
+    "upfront_visit_copay": 20.0,
+    "virtual_care_copay": 20.0,
+    "rx_tiers": {
+      "1": {
+        "type": "copay",
+        "val": 10.0,
+        "ded_waived": true
+      },
+      "2": {
+        "type": "copay",
+        "val": 60.0,
+        "ded_waived": true
+      },
+      "3": {
+        "type": "copay",
+        "val": 100.0,
+        "ded_waived": true
+      },
+      "4": {
+        "type": "copay",
+        "val": 100.0,
+        "ded_waived": true
+      },
+      "insulin_cap": 35.0
+    },
+    "hsa_eligible": false,
+    "est_monthly_premium": 710.0,
+    "active_2027_king_county": true
+  },
+  {
+    "carrier": "premera",
+    "plan_id": "49831WA1940003",
+    "plan_name": "Premera Preferred Bronze EPO 6650",
+    "metal_level": "Bronze",
+    "network_name": "Premera Washington Individual Network",
+    "plan_year": 2027,
+    "deductible_individual": 6650.0,
+    "oop_max_individual": 9200.0,
+    "dme_subject_to_deductible": true,
+    "dme_coinsurance": 0.4,
+    "dme_copay": null,
+    "notes": "Subject to $6,650 deductible, then 40% coinsurance up to OOP max.",
+    "upfront_visits_count": 0,
+    "upfront_visit_copay": null,
+    "virtual_care_copay": null,
+    "rx_tiers": {
+      "1": {
+        "type": "coins",
+        "val": 0.4,
+        "ded_waived": false
+      },
+      "2": {
+        "type": "coins",
+        "val": 0.4,
+        "ded_waived": false
+      },
+      "3": {
+        "type": "coins",
+        "val": 0.4,
+        "ded_waived": false
+      },
+      "4": {
+        "type": "coins",
+        "val": 0.4,
+        "ded_waived": false
+      },
+      "insulin_cap": 35.0
+    },
+    "hsa_eligible": true,
+    "est_monthly_premium": 490.0,
+    "active_2027_king_county": true
+  },
+  {
+    "carrier": "regence",
+    "plan_id": "87718WA2170013",
+    "plan_name": "Regence Cascade Complete Gold",
+    "metal_level": "Gold",
+    "network_name": "Washington - Individual Connect (IZ)",
+    "plan_year": 2027,
+    "deductible_individual": 1700.0,
+    "oop_max_individual": 7000.0,
+    "dme_subject_to_deductible": true,
+    "dme_coinsurance": 0.2,
+    "dme_copay": null,
+    "notes": "2027 WA Cascade Care standardized Gold plan: $1,700 deductible, $7,000 OOP max, 20% coinsurance after deductible.",
+    "upfront_visits_count": 999,
+    "upfront_visit_copay": 15.0,
+    "virtual_care_copay": 15.0,
+    "rx_tiers": {
+      "1": {
+        "type": "copay",
+        "val": 10.0,
+        "ded_waived": true
+      },
+      "2": {
+        "type": "copay",
+        "val": 60.0,
+        "ded_waived": true
+      },
+      "3": {
+        "type": "copay",
+        "val": 100.0,
+        "ded_waived": true
+      },
+      "4": {
+        "type": "copay",
+        "val": 100.0,
+        "ded_waived": true
+      },
+      "insulin_cap": 35.0
+    },
+    "hsa_eligible": false,
+    "est_monthly_premium": 715.0,
+    "active_2027_king_county": true
+  },
+  {
+    "carrier": "regence",
+    "plan_id": "87718WA2150026",
+    "plan_name": "Gold 2400",
+    "metal_level": "Gold",
+    "network_name": "Washington - Individual Connect (IZ)",
+    "plan_year": 2027,
+    "deductible_individual": 2400.0,
+    "oop_max_individual": 12000.0,
+    "dme_subject_to_deductible": true,
+    "dme_coinsurance": 0.1,
+    "dme_copay": null,
+    "notes": "2027 Direct Gold plan: $10 virtual care, $10 PCP / $60 specialist copays, $2,400 deductible, 10% coinsurance.",
+    "upfront_visits_count": 999,
+    "upfront_visit_copay": 10.0,
+    "virtual_care_copay": 10.0,
+    "rx_tiers": {
+      "1": {
+        "type": "copay",
+        "val": 10.0,
+        "ded_waived": true
+      },
+      "2": {
+        "type": "coins",
+        "val": 0.2,
+        "ded_waived": false
+      },
+      "3": {
+        "type": "coins",
+        "val": 0.4,
+        "ded_waived": false
+      },
+      "4": {
+        "type": "coins",
+        "val": 0.5,
+        "ded_waived": false
+      },
+      "insulin_cap": 35.0
+    },
+    "hsa_eligible": false,
+    "est_monthly_premium": 685.0,
+    "active_2027_king_county": true
+  },
+  {
+    "carrier": "regence",
+    "plan_id": "87718WA2170014",
+    "plan_name": "Regence Cascade Silver",
+    "metal_level": "Silver",
+    "network_name": "Washington - Individual Connect (IZ)",
+    "plan_year": 2027,
+    "deductible_individual": 2800.0,
+    "oop_max_individual": 11200.0,
+    "dme_subject_to_deductible": true,
+    "dme_coinsurance": 0.3,
+    "dme_copay": null,
+    "notes": "2027 WA Cascade Care standardized Silver plan: $2,800 deductible, $11,200 OOP max, 30% coinsurance after deductible.",
+    "upfront_visits_count": 2,
+    "upfront_visit_copay": 1.0,
+    "virtual_care_copay": 40.0,
+    "rx_tiers": {
+      "1": {
+        "type": "copay",
+        "val": 25.0,
+        "ded_waived": true
+      },
+      "2": {
+        "type": "copay",
+        "val": 75.0,
+        "ded_waived": true
+      },
+      "3": {
+        "type": "copay",
+        "val": 250.0,
+        "ded_waived": false
+      },
+      "4": {
+        "type": "copay",
+        "val": 250.0,
+        "ded_waived": false
+      },
+      "insulin_cap": 35.0
+    },
+    "hsa_eligible": false,
+    "est_monthly_premium": 640.0,
+    "active_2027_king_county": true
+  },
+  {
+    "carrier": "regence",
+    "plan_id": "87718WA2170015",
+    "plan_name": "Regence Cascade Bronze",
+    "metal_level": "Bronze",
+    "network_name": "Washington - Individual Connect (IZ)",
+    "plan_year": 2027,
+    "deductible_individual": 7000.0,
+    "oop_max_individual": 11800.0,
+    "dme_subject_to_deductible": true,
+    "dme_coinsurance": 0.4,
+    "dme_copay": null,
+    "notes": "2027 WA Cascade Care standardized Bronze plan (HSA-qualified): $7,000 deductible, $11,800 OOP max, 40% coinsurance after deductible.",
+    "upfront_visits_count": 2,
+    "upfront_visit_copay": 1.0,
+    "virtual_care_copay": 40.0,
+    "rx_tiers": {
+      "1": {
+        "type": "copay",
+        "val": 32.0,
+        "ded_waived": true
+      },
+      "2": {
+        "type": "coins",
+        "val": 0.4,
+        "ded_waived": false
+      },
+      "3": {
+        "type": "coins",
+        "val": 0.4,
+        "ded_waived": false
+      },
+      "4": {
+        "type": "coins",
+        "val": 0.4,
+        "ded_waived": false
+      },
+      "insulin_cap": 35.0
+    },
+    "hsa_eligible": true,
+    "est_monthly_premium": 495.0,
+    "active_2027_king_county": true
+  },
+  {
+    "carrier": "regence",
+    "plan_id": "87718WA2150029",
+    "plan_name": "Bronze 8000",
+    "metal_level": "Bronze",
+    "network_name": "Washington - Individual Connect (IZ)",
+    "plan_year": 2027,
+    "deductible_individual": 8000.0,
+    "oop_max_individual": 12000.0,
+    "dme_subject_to_deductible": true,
+    "dme_coinsurance": 0.5,
+    "dme_copay": null,
+    "notes": "2027 HSA-qualified plan: $10 virtual care, $60 PCP / $120 specialist copays, $8,000 deductible.",
+    "upfront_visits_count": 999,
+    "upfront_visit_copay": 60.0,
+    "virtual_care_copay": 10.0,
+    "rx_tiers": {
+      "1": {
+        "type": "copay",
+        "val": 15.0,
+        "ded_waived": true
+      },
+      "2": {
+        "type": "coins",
+        "val": 0.3,
+        "ded_waived": false
+      },
+      "3": {
+        "type": "coins",
+        "val": 0.4,
+        "ded_waived": false
+      },
+      "4": {
+        "type": "coins",
+        "val": 0.5,
+        "ded_waived": false
+      },
+      "insulin_cap": 35.0
+    },
+    "hsa_eligible": true,
+    "est_monthly_premium": 475.0,
+    "active_2027_king_county": true
+  },
+  {
+    "carrier": "regence",
+    "plan_id": "87718WA2150001",
+    "plan_name": "Bronze Essential 9000",
+    "metal_level": "Bronze",
+    "network_name": "Washington - Individual Connect (IZ)",
+    "plan_year": 2027,
+    "deductible_individual": 9000.0,
+    "oop_max_individual": 12000.0,
+    "dme_subject_to_deductible": true,
+    "dme_coinsurance": 0.1,
+    "dme_copay": null,
+    "notes": "2027 HSA-qualified plan: $0 virtual primary/urgent/mental health care, 4 upfront $60 in-person visits (deductible waived), then $9,000 deductible and 10% coinsurance up to $12,000 OOP max.",
+    "upfront_visits_count": 4,
+    "upfront_visit_copay": 60.0,
+    "virtual_care_copay": 0.0,
+    "rx_tiers": {
+      "1": {
+        "type": "copay",
+        "val": 15.0,
+        "ded_waived": true
+      },
+      "2": {
+        "type": "coins",
+        "val": 0.3,
+        "ded_waived": false
+      },
+      "3": {
+        "type": "coins",
+        "val": 0.4,
+        "ded_waived": false
+      },
+      "4": {
+        "type": "coins",
+        "val": 0.5,
+        "ded_waived": false
+      },
+      "insulin_cap": 35.0
+    },
+    "hsa_eligible": true,
+    "est_monthly_premium": 445.0,
+    "active_2027_king_county": true
+  },
+  {
+    "carrier": "regence",
+    "plan_id": "87718WA2170004",
+    "plan_name": "Bronze Essential 9500",
+    "metal_level": "Bronze",
+    "network_name": "Washington - Individual Connect (IZ)",
+    "plan_year": 2027,
+    "deductible_individual": 9500.0,
+    "oop_max_individual": 12000.0,
+    "dme_subject_to_deductible": true,
+    "dme_coinsurance": 0.1,
+    "dme_copay": null,
+    "notes": "2027 HSA-qualified plan: $0 virtual care, 4 upfront $60 office visits, then $9,500 deductible and 10% coinsurance up to $12,000 OOP max.",
+    "upfront_visits_count": 4,
+    "upfront_visit_copay": 60.0,
+    "virtual_care_copay": 0.0,
+    "rx_tiers": {
+      "1": {
+        "type": "copay",
+        "val": 15.0,
+        "ded_waived": true
+      },
+      "2": {
+        "type": "coins",
+        "val": 0.3,
+        "ded_waived": false
+      },
+      "3": {
+        "type": "coins",
+        "val": 0.4,
+        "ded_waived": false
+      },
+      "4": {
+        "type": "coins",
+        "val": 0.5,
+        "ded_waived": false
+      },
+      "insulin_cap": 35.0
+    },
+    "hsa_eligible": true,
+    "est_monthly_premium": 430.0,
+    "active_2027_king_county": true
+  },
+  {
+    "carrier": "wellpoint",
+    "plan_id": "12435WA0010003",
+    "plan_name": "Wellpoint Cascade Complete Gold",
+    "metal_level": "Gold",
+    "network_name": "Wellpoint WA Individual EPO",
+    "plan_year": 2027,
+    "deductible_individual": 1700.0,
+    "oop_max_individual": 7000.0,
+    "dme_subject_to_deductible": true,
+    "dme_coinsurance": 0.2,
+    "dme_copay": null,
+    "notes": "WA Cascade Care standardized Gold plan via Wellpoint Washington (Elevance).",
+    "upfront_visits_count": 999,
+    "upfront_visit_copay": 15.0,
+    "virtual_care_copay": 15.0,
+    "rx_tiers": {
+      "1": {
+        "type": "copay",
+        "val": 10.0,
+        "ded_waived": true
+      },
+      "2": {
+        "type": "copay",
+        "val": 60.0,
+        "ded_waived": true
+      },
+      "3": {
+        "type": "copay",
+        "val": 100.0,
+        "ded_waived": true
+      },
+      "4": {
+        "type": "copay",
+        "val": 100.0,
+        "ded_waived": true
+      },
+      "insulin_cap": 35.0
+    },
+    "hsa_eligible": false,
+    "est_monthly_premium": 645.0,
+    "active_2027_king_county": true
+  },
+  {
+    "carrier": "wellpoint",
+    "plan_id": "12435WA0010002",
+    "plan_name": "Wellpoint Cascade Silver",
+    "metal_level": "Silver",
+    "network_name": "Wellpoint WA Individual EPO",
+    "plan_year": 2027,
+    "deductible_individual": 2800.0,
+    "oop_max_individual": 11200.0,
+    "dme_subject_to_deductible": true,
+    "dme_coinsurance": 0.3,
+    "dme_copay": null,
+    "notes": "WA Cascade Care standardized Silver plan via Wellpoint Washington (Elevance).",
+    "upfront_visits_count": 2,
+    "upfront_visit_copay": 1.0,
+    "virtual_care_copay": 40.0,
+    "rx_tiers": {
+      "1": {
+        "type": "copay",
+        "val": 25.0,
+        "ded_waived": true
+      },
+      "2": {
+        "type": "copay",
+        "val": 75.0,
+        "ded_waived": true
+      },
+      "3": {
+        "type": "copay",
+        "val": 250.0,
+        "ded_waived": false
+      },
+      "4": {
+        "type": "copay",
+        "val": 250.0,
+        "ded_waived": false
+      },
+      "insulin_cap": 35.0
+    },
+    "hsa_eligible": false,
+    "est_monthly_premium": 575.0,
+    "active_2027_king_county": true
+  },
+  {
+    "carrier": "wellpoint",
+    "plan_id": "12435WA0010001",
+    "plan_name": "Wellpoint Cascade Bronze",
+    "metal_level": "Bronze",
+    "network_name": "Wellpoint WA Individual EPO",
+    "plan_year": 2027,
+    "deductible_individual": 7000.0,
+    "oop_max_individual": 11800.0,
+    "dme_subject_to_deductible": true,
+    "dme_coinsurance": 0.4,
+    "dme_copay": null,
+    "notes": "WA Cascade Care standardized Bronze plan via Wellpoint Washington (Elevance).",
+    "upfront_visits_count": 2,
+    "upfront_visit_copay": 1.0,
+    "virtual_care_copay": 40.0,
+    "rx_tiers": {
+      "1": {
+        "type": "copay",
+        "val": 32.0,
+        "ded_waived": true
+      },
+      "2": {
+        "type": "coins",
+        "val": 0.4,
+        "ded_waived": false
+      },
+      "3": {
+        "type": "coins",
+        "val": 0.4,
+        "ded_waived": false
+      },
+      "4": {
+        "type": "coins",
+        "val": 0.4,
+        "ded_waived": false
+      },
+      "insulin_cap": 35.0
+    },
+    "hsa_eligible": true,
+    "est_monthly_premium": 435.0,
+    "active_2027_king_county": true
+  }
+]

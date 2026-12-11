@@ -1,0 +1,25 @@
+[project]
+name = "costcare"
+version = "0.1.0"
+description = "BenefitPredict: Open-source, best-effort healthcare cost prediction before your EOB"
+readme = "README.md"
+authors = [
+    { name = "Timothy Crosley", email = "timothy.crosley@gmail.com" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "duckdb>=2.0.1",
+    "httpx>=0.29.0",
+    "ijson>=3.6.0",
+    "pydantic>=2.14.4",
+    "rich>=15.0.0",
+    "typer>=0.29.3",
+]
+
+[project.scripts]
+benefitpredict = "costcare.cli:app"
+costcare = "costcare.cli:app"
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14.0"]
+build-backend = "uv_build"

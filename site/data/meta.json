@@ -1,0 +1,77 @@
+{
+  "generated_at": "2026-12-10T15:18:17.503811+00:00",
+  "region": "Seattle / King County, WA",
+  "carriers": [
+    {
+      "carrier": "ambetter",
+      "network_name": "Ambetter from Coordinated Care (WA)",
+      "last_updated_on": "2026-12-02",
+      "exact_providers": []
+    },
+    {
+      "carrier": "bridgespan",
+      "network_name": "Washington - Individual Value - BridgeSpan (IZ)",
+      "last_updated_on": "2026-11-11",
+      "exact_providers": []
+    },
+    {
+      "carrier": "chpw",
+      "network_name": "CHPW Cascade Select WA",
+      "last_updated_on": "",
+      "exact_providers": []
+    },
+    {
+      "carrier": "kaiser",
+      "network_name": "Kaiser Permanente WA Core (Contracted MRF)",
+      "last_updated_on": "2026-11-01",
+      "exact_providers": []
+    },
+    {
+      "carrier": "lifewise",
+      "network_name": "LifeWise Washington Individual Network",
+      "last_updated_on": "2026-11-07",
+      "exact_providers": [
+        "PERFORMANCE MODALITIES INC"
+      ]
+    },
+    {
+      "carrier": "molina",
+      "network_name": "Molina Healthcare of WA Marketplace",
+      "last_updated_on": "2026-11-09",
+      "exact_providers": []
+    },
+    {
+      "carrier": "premera",
+      "network_name": "Premera Washington Individual Network",
+      "last_updated_on": "2026-11-07",
+      "exact_providers": []
+    },
+    {
+      "carrier": "regence",
+      "network_name": "Washington - Individual Connect (IZ)",
+      "last_updated_on": "2026-11-11",
+      "exact_providers": []
+    },
+    {
+      "carrier": "wellpoint",
+      "network_name": "Wellpoint WA Individual EPO",
+      "last_updated_on": "2026-12-01",
+      "exact_providers": []
+    }
+  ],
+  "bundles": [
+    "visits",
+    "therapy",
+    "labs",
+    "imaging",
+    "pt",
+    "womens",
+    "derm",
+    "procedures",
+    "cpap",
+    "medications"
+  ],
+  "plans_count": 31,
+  "codes_count": 90,
+  "providers_spotlight_count": 6
+}
