@@ -3,6 +3,7 @@ name = "costcare"
 version = "0.1.0"
 description = "BenefitPredict: Open-source, best-effort healthcare cost prediction before your EOB"
 readme = "README.md"
+license = { file = "LICENSE" }
 authors = [
     { name = "Timothy Crosley", email = "timothy.crosley@gmail.com" }
 ]

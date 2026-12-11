@@ -1,6 +1,6 @@
 # BenefitPredict
 
-**See your medical bill before you get care.** For people on (or choosing) a King County, WA marketplace plan.
+**Estimate your medical bill before you get care.** For people on (or choosing) a King County, WA marketplace plan.
 
 - **I have a plan (2026 or 2027):** pick a service, medicine, or piece of equipment. Get a predicted explanation of benefits and a list of the clinics that charge least on your plan.
 - **I'm choosing a plan (2027):** enter ages, income, and the care you expect. Every plan is ranked by what the whole year would cost.
@@ -66,7 +66,11 @@ uv run --with pytest pytest
 
 The rest of the `benefitpredict` CLI queries one provider or billing code directly.
 
-Estimates only. Not insurance, medical, or legal advice, and not affiliated with any insurer or the state.
+Estimates only, provided as is with no warranty. Not insurance, medical, or legal advice, and not affiliated with any insurer or the state. See the [terms of use](site/terms.html).
+
+## License
+
+[MIT](LICENSE)
 
 ## Support
 

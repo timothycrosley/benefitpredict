@@ -1,0 +1,37 @@
+name: Report a wrong estimate
+description: A price, plan detail, or network listing looks wrong
+title: "Wrong estimate: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This report is public.** Please don't include your name, member ID, diagnosis, or a photo of a bill.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What looks wrong?
+      options:
+        - A price or what I'd owe
+        - A clinic or doctor's network status
+        - A plan's premium or benefits
+        - Tax credits or state savings
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: plan
+    attributes:
+      label: Plan and year
+      placeholder: LifeWise Cascade Complete Gold, 2026
+  - type: input
+    id: service
+    attributes:
+      label: Service and clinic
+      placeholder: Abdominal ultrasound at a clinic in Ballard
+  - type: textarea
+    id: detail
+    attributes:
+      label: What did the site show, and what should it be?
+      description: A link to an official source helps most.
+    validations:
+      required: true

@@ -306,7 +306,7 @@ function drawEob(it, plan, design, chosen) {
            <li>“Is there a separate facility fee?” Hospital-owned clinics often add one.</li>
            <li>Ask ${esc(carrier(plan.carrier).name)} whether you need prior authorization.</li>`}
     </ul></details>
-    <p class="small" style="margin:12px 0 0"><a href="${esc(plan.source || design.source)}">Official benefit summary</a>${plan.source || design.source.includes(plan.id) || plan.design === plan.id ? "" : " (standard design, the same at every insurer)"}</p>
+    <p class="small" style="margin:12px 0 0"><a href="${esc(plan.source || design.source)}">Official benefit summary</a>${plan.source || design.source.includes(plan.id) || plan.design === plan.id ? "" : " (standard design, the same at every insurer)"} · <a href="https://github.com/timothycrosley/benefitpredict/issues/new?template=wrong-estimate.yml">Report a problem</a></p>
   </article>`;
 }
 
@@ -577,6 +577,7 @@ function drawChoose() {
       ${kept.length && ui.keepAll && !keepsAll.length ? `<p class="note">No ${state.metal || ""} plan covers all ${kept.length} of your doctors and clinics. These cover the most: ${kept.length - fewest} of ${kept.length}.</p>` : ""}
       ${helpLine(help)}${family}
     </div>${head}
+    <p class="small muted">Estimates from what you entered, not a recommendation. Confirm premiums, benefits, and your doctors before you enroll.</p>
     ${shown.map(planRow).join("")}
     ${rows.length > shown.length ? `<button type="button" class="link" data-all>Show all ${plural(rows.length, "plan")}</button>` : ""}
     <p class="small muted">Best case prices your care at the lowest-priced clinics. Worst case is a year of premiums plus the plan's out-of-pocket limit: the most you'd pay for in-network care.</p>

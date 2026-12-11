@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>BenefitPredict: see your medical bill before you get care</title>
+    <title>BenefitPredict: estimate your medical bill before you get care</title>
     <meta name="description" content="Predict what you'll owe for care, find the clinic that charges least on your plan, and pick the right King County marketplace plan. Free and private." />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%23155e4b'/><path d='M18 18h28M18 30h28M18 42h14' stroke='white' stroke-width='6' stroke-linecap='round'/></svg>" />
     <link rel="stylesheet" href="./styles.css" />
@@ -16,8 +16,12 @@
       </div>
     </header>
 
+    <aside class="notice" aria-label="Please note">
+      <p class="wrap"><strong>Free, best-effort estimates. Not a quote or a guarantee.</strong> Prices and networks can be wrong or out of date. Confirm with your insurer and provider before you get care or choose a plan. <a href="./terms.html">Terms</a></p>
+    </aside>
+
     <main class="wrap">
-      <h1>See your bill before you get care</h1>
+      <h1>Estimate your bill before you get care</h1>
       <div class="modes" role="group" aria-label="What do you need?">
         <button type="button" data-mode="choose"><strong>I'm choosing a plan</strong><span>Which plan costs least for the care I expect?</span></button>
         <button type="button" data-mode="have"><strong>I have a plan</strong><span>What will this cost me, and who charges least?</span></button>
@@ -126,7 +130,8 @@
     <footer class="wrap foot">
       <p>Made in Seattle by <a href="https://timothycrosley.com">Timothy Crosley</a>.</p>
       <p>Nothing you enter leaves this device. No accounts, no tracking. <a href="https://github.com/timothycrosley/benefitpredict">Source code and data</a></p>
-      <p>Estimates only, not insurance, medical, or legal advice. BenefitPredict is independent and not run by any insurer or the state.</p>
+      <p>Estimates only, provided as is with no warranty. Not insurance, medical, or legal advice. BenefitPredict is independent and not run by any insurer or the state.</p>
+      <p><a href="./terms.html">Terms of use</a> · <a href="https://github.com/timothycrosley/benefitpredict/issues/new?template=wrong-estimate.yml">Report a wrong price or network</a></p>
     </footer>
     <script type="module" src="./app.js"></script>
   </body>
