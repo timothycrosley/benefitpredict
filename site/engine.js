@@ -210,7 +210,9 @@ export function rankPlans({ plans, designs }, care, household, options = {}) {
       const run = simulate(design, care, plan.carrier, { ...options, freeVirtual: plan.free_virtual });
       const monthly = netPremium(plan, household.ages, help);
       const premium = cents(monthly * 12);
-      return { plan, design, run, monthly, premium, care: run.owe, total: cents(premium + run.owe), worst: cents(premium + design.oop_max) };
+      // Best case: the same care, all at clinics priced near the bottom of the insurer's range.
+      const thrifty = simulate(design, care, plan.carrier, { ...options, level: "low", freeVirtual: plan.free_virtual }).owe;
+      return { plan, design, run, monthly, best: cents(premium + Math.min(thrifty, run.owe)), premium, care: run.owe, total: cents(premium + run.owe), worst: cents(premium + design.oop_max) };
     })
     .sort((a, b) => a.total - b.total || a.worst - b.worst);
   return { help, rows };

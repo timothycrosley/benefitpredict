@@ -15,7 +15,12 @@ import duckdb
 from costcare.kingcounty.registry import NATIONAL
 from costcare.kingcounty.services import FACILITY_CODES, SERVICES, WHO, Service
 
-CARRIERS = ("ambetter", "bridgespan", "chpw", "kaiser", "molina", "premera", "regence", "uhc", "wellpoint")
+CARRIERS = ("ambetter", "bridgespan", "chpw", "kaiser", "molina", "premera", "regence", "uhc", "wellpoint", "lifewise")
+
+# Regence's individual plans also list Washington's BlueCard PPO, which Premera contracts. It brings in
+# suppliers Regence has no contract of its own with, such as Performance Home Medical.
+BLUECARD = "bluecard"
+SOURCES = (*CARRIERS, BLUECARD)
 
 # Fractions of a dollar and round placeholders that insurers publish instead of a real price.
 _MIN_RATE = 0.2
@@ -118,7 +123,7 @@ class PriceBook:
     def _load_groups(self) -> None:
         """Every (carrier, provider group, tax id, NPI) that touches a King County provider."""
         self.con.execute("CREATE TABLE grp(src VARCHAR, carrier VARCHAR, pg BIGINT, tin VARCHAR, bname VARCHAR, npi VARCHAR)")
-        for carrier in CARRIERS:
+        for carrier in SOURCES:
             for d in self._sources(carrier):
                 self.con.execute(
                     f"INSERT INTO grp SELECT DISTINCT '{d.name}', '{carrier}', p.provider_group_id,"
@@ -142,7 +147,7 @@ class PriceBook:
         """Forget groups based elsewhere, like a rural hospital with one remote radiologist in Seattle."""
         everyone = " UNION ".join(
             f"SELECT lpad(regexp_replace(tin, '[^0-9]', '', 'g'), 9, '0') org, npi FROM '{d}/providers.parquet'"
-            for carrier in CARRIERS for d in self._sources(carrier)
+            for carrier in SOURCES for d in self._sources(carrier)
         )
         national = " OR ".join(f"lower(r.org) LIKE '{k}%'" for k in NATIONAL)
         self.con.execute(
@@ -155,7 +160,7 @@ class PriceBook:
 
     def _name_clinics(self) -> None:
         names: dict[str, Counter] = defaultdict(Counter)
-        trust = {"regence": 60, "bridgespan": 60, "ambetter": 40, "premera": 30, "molina": 5}
+        trust = {"regence": 60, "bridgespan": 60, "ambetter": 40, "premera": 30, "lifewise": 30, BLUECARD: 30, "molina": 5}
         # Some insurers put a doctor's own name in the business-name field; don't let it name a whole clinic.
         people = {
             (f.split()[0].lower(), ln.split()[-1].lower())
@@ -221,7 +226,8 @@ class PriceBook:
             ).fetchall()
             self._practices[who] = {
                 org for org, hits, total, as_org in rows
-                if (as_org or hits >= 3 if scans else hits >= 3 or (hits and hits / total >= 0.2))
+                if not re.search(r"\bvamc\b|veterans", self.clinics[org]["name"], re.I)  # VA care isn't open to plan members
+                and (as_org or hits >= 3 if scans else hits >= 3 or (hits and hits / total >= 0.2))
             } | self._sleep_clinics(who)
         return self._practices[who]
 
@@ -237,7 +243,7 @@ class PriceBook:
         """``{clinic: {carrier: dollars}}`` for one billing code, limited to the right specialty."""
         named = "'" + "','".join(self._sleep_clinics(who) or {"-"}) + "'"
         picked: dict[tuple[str, str], dict[int, list[tuple[float, int]]]] = defaultdict(lambda: defaultdict(list))
-        for carrier in CARRIERS:
+        for carrier in SOURCES:
             for d in self._sources(carrier):
                 rows = self.con.execute(
                     f"SELECT g.org, r.negotiated_rate, r.modifiers, r.service_codes, lower(r.billing_class), count(DISTINCT g.npi)"
@@ -307,4 +313,4 @@ def summarize(prices: dict[str, dict[str, float]]) -> dict[str, dict]:
     return out
 
 
-__all__ = ["CARRIERS", "PriceBook", "SERVICES", "summarize", "tidy_name"]
+__all__ = ["BLUECARD", "CARRIERS", "PriceBook", "SERVICES", "summarize", "tidy_name"]

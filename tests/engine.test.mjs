@@ -4,7 +4,7 @@ import test from "node:test";
 import * as E from "../site/engine.js";
 
 const load = (name) => JSON.parse(readFileSync(new URL(`../site/data/${name}.json`, import.meta.url)));
-const book = load("plans");
+const { 2026: book26, 2027: book } = load("plans");
 const { services, drugs, facility } = load("services");
 const { silver, bronze, complete, vital, silver87 } = book.designs;
 const item = (id) => [...services, ...drugs].find((s) => s.id === id);
@@ -120,5 +120,28 @@ test("ranking is by premium plus care", () => {
   const care = [{ item: item("pcp"), qty: 3 }, { item: item("mri_knee"), qty: 1 }, { item: item("rx_eliquis"), qty: 12 }];
   const { rows } = E.rankPlans(book, care, { ages: [40], income: null, size: 1 }, { fees: facility });
   for (let i = 1; i < rows.length; i++) assert.ok(rows[i].total >= rows[i - 1].total);
-  for (const r of rows) assert.ok(Math.abs(r.total - r.premium - r.care) < 0.02);
+  for (const r of rows) {
+    assert.ok(Math.abs(r.total - r.premium - r.care) < 0.02);
+    assert.ok(r.premium <= r.best && r.best <= r.total && r.total <= r.worst + 0.01, r.plan.id);
+  }
+});
+
+test("2026 plans, including ones no longer sold", () => {
+  assert.equal(book26.plans.length, 63);
+  for (const p of book26.plans) assert.ok(book26.designs[p.design], p.id);
+  assert.ok(!book.plans.some((p) => p.carrier === "lifewise"), "LifeWise left King County for 2027");
+});
+
+test("LifeWise Cascade Complete Gold 2026, late in the year", () => {
+  const plan = book26.plans.find((p) => p.id === "38498WA0320010");
+  const design = E.designFor(plan, book26.designs, null);
+  assert.deepEqual([design.deductible, design.oop_max], [1000, 7000]);
+  const owe = (start, row, price) => E.claim(design, E.newYear(design, start), row, price).owe;
+  assert.equal(owe({}, "imaging", 400), 400);
+  assert.equal(owe({ deductible: 1000 }, "imaging", 400), 300);
+  assert.equal(owe({ deductible: 1000 }, "dme", 261.55), 52.31);
+  assert.equal(owe({ deductible: 1000 }, "lab", 28), 20);
+  // Copays count toward the limit but not the deductible, so the two are entered separately.
+  assert.equal(owe({ deductible: 400, oop: 6990 }, "specialist", 167), 10);
+  assert.equal(owe({ deductible: 1000, oop: 7000 }, "dme", 261.55), 0);
 });

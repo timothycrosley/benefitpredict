@@ -17,10 +17,17 @@ def test_every_filed_plan_has_benefits():
     # Counts match the state's "2027 Exchange plans by county" table for King County.
     plans, designs = plan_rows(king_county_filings())
     assert len(plans) == 52
-    assert {p["carrier"] for p in plans} == set(CARRIERS)
+    assert {p["carrier"] for p in plans} == set(CARRIERS) - {"lifewise"}, "LifeWise left King County for 2027"
     for p in plans:
         assert p["design"] in designs
         assert p["premiums"] == sorted(p["premiums"]), "premiums rise with age"
+
+
+def test_every_2026_plan_has_benefits():
+    plans, designs = plan_rows(king_county_filings(2026), 2026)
+    assert len(plans) == 63
+    assert {p["carrier"] for p in plans} == set(CARRIERS)
+    assert all(p["design"] in designs for p in plans)
 
 
 def test_rule_shorthand():
@@ -31,9 +38,9 @@ def test_rule_shorthand():
 
 
 def test_silver_savings_only_ever_help():
-    base = benefits.CASCADE["silver"]
-    for level in ("73", "87", "94"):
-        better = benefits.CASCADE_SILVER_CSR[level]
+    for rules, level in [(r, lv) for r in benefits.BY_YEAR.values() for lv in ("73", "87", "94")]:
+        base = rules["cascade"]["silver"]
+        better = rules["csr"][level]
         assert better["deductible"] <= base["deductible"] and better["oop_max"] <= base["oop_max"]
         for row, r in better["rules"].items():
             assert r.get("copay", 0) <= base["rules"][row].get("copay", 0), row
@@ -90,6 +97,13 @@ def test_outliers_and_thin_data():
     est = estimates(summarize(kept))
     assert est["regence"] == {"mid": 102.0, "low": 100.0, "high": 104.0, "n": 5}
     assert est["chpw"]["est"] and est["chpw"]["mid"] == 102.0
+
+
+def test_bluecard_fills_in_only_where_regence_is_thin():
+    cards = {f"b{i}": {"bluecard": 50.0} for i in range(5)}
+    direct = {f"r{i}": {"regence": 100.0} for i in range(5)}
+    assert estimates(summarize(cards | direct))["regence"]["mid"] == 100.0
+    assert estimates(summarize(cards))["regence"]["mid"] == 50.0
 
 
 def test_price_book_lists_only_clinics_that_do_the_work(tmp_path):

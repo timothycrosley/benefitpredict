@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import re
 import statistics
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -11,7 +12,7 @@ from pathlib import Path
 from costcare.kingcounty import benefits
 from costcare.kingcounty.drugs import DRUGS, load_prices
 from costcare.kingcounty.filings import king_county_filings
-from costcare.kingcounty.prices import CARRIERS, PriceBook, summarize
+from costcare.kingcounty.prices import BLUECARD, CARRIERS, SOURCES, PriceBook, summarize, tidy_name
 from costcare.kingcounty.registry import in_king
 from costcare.kingcounty.services import GROUPS, SERVICES, Service
 
@@ -25,6 +26,7 @@ CARRIER_INFO = {
     "regence": ("Regence", "Regence BlueShield", "https://www.regence.com/find-a-doctor"),
     "uhc": ("UnitedHealthcare", "UnitedHealthcare of Oregon", "https://www.uhc.com/find-a-doctor"),
     "wellpoint": ("Wellpoint", "Wellpoint Washington", "https://www.wellpoint.com/find-care"),
+    "lifewise": ("LifeWise", "LifeWise Health Plan of Washington", "https://www.lifewise.com/"),
 }
 
 # Below this many clinics an insurer's own "typical" price is too thin to trust.
@@ -34,15 +36,15 @@ MIN_CLINICS = 3
 def short_name(plan: dict) -> str:
     """Drop the insurer prefix the site already shows: 'Regence Cascade Bronze' -> 'Cascade Bronze'."""
     name = plan["name"]
-    for prefix in ("UnitedHealthcare of Oregon, Inc. ", "Community Health Plan of Washington ", "Premera Blue Cross ", "Kaiser Permanente ", "Ambetter ", "BridgeSpan ", "Molina ", "Regence ", "Wellpoint ", "UHC "):
+    for prefix in ("UnitedHealthcare of Oregon, Inc. ", "Community Health Plan of Washington ", "Premera Blue Cross ", "Kaiser Permanente ", "Ambetter ", "BridgeSpan ", "Molina ", "Regence ", "Wellpoint ", "LifeWise ", "UHC "):
         name = name.removeprefix(prefix)
     return name
 
 
-def plan_rows(filings: list[dict]) -> tuple[list[dict], dict[str, dict]]:
+def plan_rows(filings: list[dict], year: int = 2027) -> tuple[list[dict], dict[str, dict]]:
     plans, designs = [], {}
     for f in filings:
-        key, design = benefits.design_for(f["id"], f["name"], f["metal"])
+        key, design = benefits.design_for(f["id"], f["name"], f["metal"], year)
         designs[key] = design
         row = {**f, "name": short_name(f), "design": key}
         if f["metal"] in ("Bronze", "Catastrophic") or design.get("hsa"):
@@ -54,8 +56,10 @@ def plan_rows(filings: list[dict]) -> tuple[list[dict], dict[str, dict]]:
             row["state_aid"] = True
         if f["carrier"] in benefits.FREE_VIRTUAL and f["standard"]:
             row["free_virtual"] = True
+        if booklet := benefits.BY_YEAR[year]["booklets"].get(f["id"]):
+            row["source"] = booklet
         plans.append(row)
-    for level, design in benefits.CASCADE_SILVER_CSR.items():
+    for level, design in benefits.BY_YEAR[year]["csr"].items():
         designs[f"silver{level}"] = design
     return plans, designs
 
@@ -72,8 +76,13 @@ def drop_outliers(prices: dict[str, dict[str, float]]) -> dict[str, dict[str, fl
 
 def estimates(summary: dict[str, dict]) -> dict[str, dict]:
     """A price for every insurer. Thin data borrows the middle of the other insurers, marked ``est``."""
+    summary = dict(summary)
+    # Regence's typical price is its own contract; BlueCard fills in only where that is thin.
+    bluecard = summary.pop(BLUECARD, None)
+    if bluecard and bluecard["n"] >= MIN_CLINICS and summary.get("regence", {"n": 0})["n"] < MIN_CLINICS:
+        summary["regence"] = bluecard
     solid = [v["mid"] for v in summary.values() if v["n"] >= MIN_CLINICS]
-    fallback = round(statistics.median(solid or [v["mid"] for v in summary.values()]), 2)
+    fallback = round(statistics.median(solid or [v["mid"] for v in summary.values()] or [bluecard["mid"]]), 2)
     out = {}
     for c in CARRIERS:
         s = summary.get(c)
@@ -133,7 +142,7 @@ def build(parquet_dir: Path, nadac_csv: Path, cost_plus_json: Path, zcta_txt: Pa
             for org in sorted(merged, key=size, reverse=True):  # ties in price show bigger clinics first
                 prices = merged[org]
                 i = index.setdefault(org, len(index))
-                table.append([i, *(prices.get(c, 0) for c in CARRIERS)])
+                table.append([i, *(prices.get(c, 0) for c in SOURCES)])
                 coverage.update(prices.keys())
             write(f"prices/{s.id}.json", table)
         services_out.append(row)
@@ -156,7 +165,7 @@ def build(parquet_dir: Path, nadac_csv: Path, cost_plus_json: Path, zcta_txt: Pa
         mask = 0
         for other in by_name[c["name"].lower()]:
             for (carrier,) in book.con.execute("SELECT DISTINCT carrier FROM g WHERE org = ?", [other]).fetchall():
-                mask |= 1 << CARRIERS.index(carrier)
+                mask |= 1 << SOURCES.index(carrier)
         row = {"n": c["name"], "in": mask}
         if sites:
             (zip5, addr, city), _ = sites.most_common(1)[0]
@@ -170,6 +179,17 @@ def build(parquet_dir: Path, nadac_csv: Path, cost_plus_json: Path, zcta_txt: Pa
             row["ships"] = 1
         clinics.append(row)
 
+    # Doctors by name, so people can check their own. [npi, name, clinic, insurers]; bits as in clinics.
+    doctors, places = [], {}
+    for npi, first, last, cred, org, carriers in book.con.execute(
+        "SELECT r.npi, r.first, r.last, r.cred, arg_max(o.org, o.n), list(DISTINCT g.carrier) FROM reg r JOIN g USING (npi)"
+        " JOIN (SELECT npi, org, count(DISTINCT carrier) n FROM g GROUP BY 1, 2) o USING (npi)"
+        " WHERE r.kind = '1' AND r.king AND r.last <> '' GROUP BY ALL ORDER BY r.last, r.first"
+    ).fetchall():
+        title = re.sub(r"[^A-Za-z, -]", "", cred).strip(" ,")
+        name = f"{tidy_name(first)} {tidy_name(last)}" + (f", {title}" if 0 < len(title) <= 12 else "")
+        doctors.append([npi, name, places.setdefault(book.clinics[org]["name"], len(places)), sum(1 << SOURCES.index(c) for c in carriers)])
+
     prices, missing = load_prices(nadac_csv, cost_plus_json)
     drugs = [
         {"id": d.id, "name": d.name, "group": "rx", "benefit": f"rx{d.tier}", "per": "30-day fill", "tier": d.tier, **prices[d.id],
@@ -178,13 +198,18 @@ def build(parquet_dir: Path, nadac_csv: Path, cost_plus_json: Path, zcta_txt: Pa
         for d in DRUGS if d.id in prices
     ]
 
-    write("plans.json", {"plans": plans, "designs": designs})
+    # 2026 plans can't be bought any more, so their premiums aren't needed.
+    old_plans, old_designs = plan_rows(king_county_filings(2026), 2026)
+    for p in old_plans:
+        del p["premiums"]
+    write("plans.json", {"2026": {"plans": old_plans, "designs": old_designs}, "2027": {"plans": plans, "designs": designs}})
     write("services.json", {"groups": GROUPS, "services": services_out, "drugs": drugs, "facility": book.facility_fees()})
     write("clinics.json", clinics)
+    write("doctors.json", {"places": list(places), "doctors": doctors})
     write("zips.json", zips)
     meta = {
         "built": dt.date.today().isoformat(), "year": 2027, "carriers": [{"id": c, "name": CARRIER_INFO[c][0], "full": CARRIER_INFO[c][1], "find": CARRIER_INFO[c][2]} for c in CARRIERS],
-        "plans": len(plans), "clinics": len(clinics), "services": len(services_out), "drugs": len(drugs), "prices": sum(coverage.values()), "prices_by_carrier": dict(coverage),
+        "plans": len(plans), "clinics": len(clinics), "doctors": len(doctors), "services": len(services_out), "drugs": len(drugs), "prices": sum(coverage.values()), "prices_by_carrier": dict(coverage),
     }
     write("meta.json", meta)
     return {**meta, "drugs_missing": missing}

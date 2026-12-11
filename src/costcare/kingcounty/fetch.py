@@ -36,11 +36,17 @@ def _client() -> httpx.Client:
 def rate_file_urls() -> dict[str, list[str]]:
     """Current in-network file(s) for each insurer's King County marketplace network."""
     urls: dict[str, list[str]] = {}
-    for carrier in ("ambetter", "bridgespan", "chpw", "kaiser", "molina", "premera", "regence", "wellpoint"):
+    for carrier in ("ambetter", "bridgespan", "chpw", "kaiser", "molina", "premera", "regence", "wellpoint", "lifewise"):
         plans = get_carrier(carrier).list_plans(include_all_files=carrier == "molina")
         if not plans:
             raise RuntimeError(f"{carrier}: no plans found in its price index")
         urls[carrier] = plans[0].mrf_urls if carrier == "molina" else plans[0].mrf_urls[:1]
+    index = get_carrier("regence").fetch_index(refresh=True)  # its links are signed and expire
+    urls["bluecard"] = sorted({
+        f["location"]
+        for rs in index["reporting_structure"] if any(p["plan_id"].startswith("87718WA217") for p in rs["reporting_plans"])
+        for f in rs.get("in_network_files", []) if "_430_65B0_" in f["location"]
+    }, key=_local_name)
     month = dt.date.today().replace(day=1).isoformat()
     for name, network in UHC_FILES.items():
         urls[name] = [f"https://transparency-in-coverage.uhc.com/api/v1/uhc/blobs/download/{month}/{month}_UnitedHealthcare-of-Oregon-Inc-_Insurer_{network}_in-network-rates.json.gz"]
@@ -89,6 +95,10 @@ def fetch_rates(log: Log) -> None:
         if carrier == "chpw":
             files = [_repair_chpw(f) for f in files]
         target = get_parquet_dir() / f"kc_{carrier}"
+        if carrier == "bluecard":  # parts reuse provider ids, so keep them apart
+            for i, file in enumerate(files, 1):
+                run_rust_ingest(file, get_parquet_dir() / f"kc_bluecard_{i}", codes=codes)
+            continue
         if len(files) == 1:
             run_rust_ingest(files[0], target, codes=codes)
             continue

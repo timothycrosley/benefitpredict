@@ -237,16 +237,16 @@ def build_site(
 
 
 @app.command("import-filings")
-def import_filings(folder: Annotated[str, typer.Argument(help="Folder of insurer rate-schedule PDFs from the state")]) -> None:
+def import_filings(folder: Annotated[str, typer.Argument(help="Folder of insurer rate-schedule PDFs from the state")], year: Annotated[int, typer.Option(help="Plan year")] = 2027) -> None:
     """Read approved premiums from the state's rate PDFs (needs pdftotext)."""
     import json
     from pathlib import Path
 
-    from costcare.kingcounty.filings import FILINGS, parse_filings
+    from costcare.kingcounty.filings import filings_path, parse_filings
 
     plans = parse_filings(Path(folder))
-    FILINGS.write_text("[\n" + ",\n".join(json.dumps(p) for p in plans) + "\n]\n", encoding="utf-8")
-    console.print(f"[green]{len(plans)} King County marketplace plans saved.[/green]")
+    filings_path(year).write_text("[\n" + ",\n".join(json.dumps(p) for p in plans) + "\n]\n", encoding="utf-8")
+    console.print(f"[green]{len(plans)} King County marketplace plans saved for {year}.[/green]")
 
 
 @app.command("ingest")

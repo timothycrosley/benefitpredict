@@ -23,16 +23,22 @@ function enrolling(now = new Date()) {
 }
 
 let state = {
-  mode: enrolling() ? "choose" : "have", plan: "87718WA2170015", csr: "", spent: 0, zip: "", item: "mri_knee", clinic: null, tier: {},
-  ages: "40", income: "", size: 1, care: { ...STARTERS["Mostly healthy"] }, keep: null, sort: "total", metal: "", level: "mid",
+  mode: enrolling() ? "choose" : "have", year: new Date().getFullYear() < 2027 ? 2026 : 2027, mine: {}, zip: "", item: "mri_knee", clinic: null, tier: {},
+  ages: "40", income: "", size: 1, care: { ...STARTERS["Mostly healthy"] }, keep: [], sort: "total", metal: "", level: "mid",
 };
 // Things that reset on reload and never go in a shared link.
-const ui = { group: { have: "", choose: "" }, query: { have: "", choose: "" }, clinicQuery: "", miles: "", moreClinics: 0, morePlans: false, keepQuery: "" };
-let book, care, items, clinics, zips, meta, carrierIndex;
+const ui = { group: { have: "", choose: "" }, query: { have: "", choose: "" }, clinicQuery: "", miles: "", moreClinics: 0, morePlans: false, keepQuery: "", keepAll: true };
+let books, book, care, items, clinics, clinicByName, zips, meta, carrierIndex;
+let doctors = null; // loaded the first time someone looks for one
 const priceCache = new Map();
 
 const carrier = (id) => meta.carriers[carrierIndex[id]];
-const planById = (id) => book.plans.find((p) => p.id === id);
+const planById = (id, year = 2027) => books[year].plans.find((p) => p.id === id);
+
+/** Plan, savings level and spending so far are remembered separately for each year. */
+const DEFAULT_PLAN = "87718WA2170015";
+const mine = (year = state.year) => ({ plan: DEFAULT_PLAN, csr: "", spent: 0, oop: 0, ...state.mine[year] });
+function setMine(change, year = state.year) { state.mine[year] = { ...mine(year), ...change }; }
 const planLabel = (p) => `${carrier(p.carrier).name} ${p.name}`;
 
 function save() {
@@ -43,18 +49,23 @@ function save() {
 function restore(raw) {
   const next = { ...state };
   for (const key of Object.keys(state)) if (raw && key in raw && (raw[key] === null || typeof raw[key] === typeof state[key] || state[key] === null)) next[key] = raw[key];
-  if (!planById(next.plan)) next.plan = state.plan;
+  if (raw && typeof raw.plan === "string" && !raw.mine) next.mine = { 2027: { plan: raw.plan, csr: raw.csr, spent: raw.spent } }; // saved before 2026 was added
+  next.year = next.year === 2026 ? 2026 : 2027;
+  const dollars = (n) => Math.min(99999, Math.max(0, Number(n) || 0));
+  next.mine = Object.fromEntries([2026, 2027].filter((y) => planById(next.mine?.[y]?.plan, y)).map((y) => {
+    const m = next.mine[y];
+    return [y, { plan: m.plan, csr: ["73", "87", "94"].includes(m.csr) ? m.csr : "", spent: dollars(m.spent), oop: dollars(m.oop) }];
+  }));
   if (!items.has(next.item)) next.item = state.item;
   if (!["have", "choose"].includes(next.mode)) next.mode = "have";
-  if (!["", "73", "87", "94"].includes(next.csr)) next.csr = "";
   if (!["low", "mid", "high"].includes(next.level)) next.level = "mid";
-  if (!["total", "worst", "monthly"].includes(next.sort)) next.sort = "total";
-  next.spent = Math.max(0, Number(next.spent) || 0);
+  if (!["total", "best", "worst", "monthly"].includes(next.sort)) next.sort = "total";
   next.size = Math.min(12, Math.max(1, Number(next.size) || 1));
   next.care = Object.fromEntries(Object.entries(next.care || {}).filter(([id, n]) => items.has(id) && n > 0).map(([id, n]) => [id, Math.min(365, Math.round(n))]));
   next.tier = Object.fromEntries(Object.entries(next.tier || {}).filter(([id, t]) => items.has(id) && [1, 2, 3, 4].includes(t)));
-  if (!Number.isInteger(next.clinic) || !clinics[next.clinic]) next.clinic = null;
-  if (!Number.isInteger(next.keep) || !clinics[next.keep]) next.keep = null;
+  // Saved by name, not position: positions change whenever the data is rebuilt.
+  if (!clinicByName.has(next.clinic)) next.clinic = null;
+  next.keep = (Array.isArray(next.keep) ? next.keep : []).filter((k) => (typeof k?.npi === "string" && typeof k.name === "string" && Number.isInteger(k.in)) || clinicByName.has(k?.clinic));
   state = next;
 }
 
@@ -99,7 +110,8 @@ function drawPicker(where) {
       if (matchMedia("(max-width: 900px)").matches) $("eob").scrollIntoView({ behavior: "smooth" });
     } else {
       state.care[id] = (state.care[id] || 0) + 1;
-      drawOptions(where); drawChoose();
+      drawOptions(where); drawChoose(); flash([id]);
+      root.querySelector(`[data-item="${id}"]`)?.focus();
     }
   });
   drawOptions(where);
@@ -135,7 +147,7 @@ function drawOptions(where) {
   const found = query || group ? search(query, group) : [];
   const picked = (id) => (where === "have" ? state.item === id : Boolean(state.care[id]));
   list.innerHTML = found.length
-    ? found.map((it) => `<li><button type="button" data-item="${it.id}" aria-pressed="${picked(it.id)}">${esc(it.name)}</button></li>`).join("")
+    ? found.map((it) => `<li><button type="button" data-item="${it.id}" aria-pressed="${picked(it.id)}"><span>${esc(it.name)}</span>${where === "choose" ? `<span class="mark">${state.care[it.id] ? `✓ ${state.care[it.id]}` : "+ Add"}</span>` : ""}</button></li>`).join("")
     : query ? `<li class="muted small">Nothing matches “${esc(query)}” yet. Try a simpler word, or browse a category above.</li>` : "";
 }
 
@@ -184,15 +196,16 @@ function claimTable(c, design, title) {
   </tbody></table>`;
 }
 
-function myPlan() {
-  const plan = planById(state.plan);
-  const design = E.designFor(plan, book.designs, state.csr || null);
+function myPlan(year = state.year) {
+  const { plan: id, csr } = mine(year);
+  const plan = planById(id, year);
+  const design = E.designFor(plan, books[year].designs, csr || null);
   return { plan, design };
 }
 
 /** The claims for the chosen care at a given price, from where the person stands today. */
-function predict(it, price, plan, design) {
-  const year = E.newYear(design, { deductible: state.spent });
+function predict(it, price, plan, design, { spent, oop } = mine()) {
+  const year = E.newYear(design, { deductible: spent, oop });
   const free = it.benefit === "virtual" && plan.free_virtual;
   const claims = E.visit(design, year, free ? { ...it, preventive: true } : it, price, it.facility ? care.facility[it.facility].typical : 0);
   return { claims, year, free, owe: E.sum(claims, "owe") };
@@ -207,6 +220,7 @@ async function drawHave() {
   const it = item(state.item);
   $("csr-field").hidden = plan.csr !== "standard";
   $("spent").max = design.deductible;
+  $("oop").max = design.oop_max;
 
   let table = null;
   let failed = false;
@@ -214,22 +228,21 @@ async function drawHave() {
     try { table = await clinicPrices(it.id); } catch { failed = true; }
     if (token !== drawToken) return; // something newer is already drawing
   }
-  const column = carrierIndex[plan.carrier] + 1;
-  const mine = (table || []).filter((r) => r[column]);
-  const chosen = mine.find((r) => r[0] === state.clinic);
+  const mine = (table || []).map((r) => ({ i: r[0], ...rateFor(r, plan.carrier) })).filter((r) => r.price);
+  const chosen = mine.find((r) => clinics[r.i].n === state.clinic);
   if (!chosen) state.clinic = null;
   drawEob(it, plan, design, chosen);
   if (it.group === "rx") drawPharmacy(it, plan, design);
-  else drawClinics(it, plan, design, mine, column, failed);
+  else drawClinics(it, plan, design, mine, failed);
 }
 
 function drawEob(it, plan, design, chosen) {
-  const price = chosen ? chosen[carrierIndex[plan.carrier] + 1] : E.priceFor(it, plan.carrier);
+  const price = chosen ? chosen.price : E.priceFor(it, plan.carrier);
   const { claims, year, free } = predict(it, price, plan, design);
   const owe = E.sum(claims, "owe");
   const estimate = typeof it.price === "object" ? it.price[plan.carrier] : null;
   const titles = claims.length > 1 ? ["Doctor's bill", care.facility[it.facility].label] : [""];
-  const place = chosen ? clinics[chosen[0]].n : it.group === "rx" ? "Estimated pharmacy price" : "Typical King County price";
+  const place = chosen ? state.clinic : it.group === "rx" ? "Estimated pharmacy price" : "Typical King County price";
   const codes = (it.codes || []).join(", ");
 
   const notes = [];
@@ -237,6 +250,7 @@ function drawEob(it, plan, design, chosen) {
   if (design.stale) notes.push(design.stale);
   if (claims.some((c) => design.assumed?.includes(c.row))) notes.push(`This plan's benefit summary doesn't spell out its ${ROW_NAMES[it.benefit]} share, so we used the closest match. Confirm it with ${carrier(plan.carrier).name}.`);
   if (!chosen && estimate?.est) notes.push(`${carrier(plan.carrier).name} hasn't published enough local prices for this, so the price is the middle of what other insurers pay.`);
+  if (chosen?.blueCard) notes.push(BLUECARD_NOTE);
   if (it.facility) {
     const f = care.facility[it.facility];
     notes.push(it.facility === "er"
@@ -246,11 +260,13 @@ function drawEob(it, plan, design, chosen) {
 
   const used = Math.min(year.deductible, design.deductible);
   $("eob").innerHTML = `<article class="eob">
-    <header><div><h2>${esc(it.name)}</h2><p>${esc(place)}<br />${esc(planLabel(plan))}</p></div><span class="stamp">Estimate, not a bill</span></header>
+    <header><div><h2>${esc(it.name)}</h2><p>${esc(place)}<br />${esc(planLabel(plan))}, ${state.year}</p></div><span class="stamp">Estimate, not a bill</span></header>
     ${claims.map((c, i) => claimTable(c, design, titles[i])).join("")}
     <p class="owe"><span>You'd owe</span><strong>${usd(owe)}</strong></p>
     ${free ? `<p>${esc(carrier(plan.carrier).name)}'s own virtual care service is free on this plan.</p>` : [...new Set(claims.map((c) => explain(c, design)))].map((t) => `<p>${esc(t)}</p>`).join("")}
     ${design.deductible ? `<p class="small muted" style="margin:14px 0 0">Deductible after this: ${usd0(used)} of ${usd0(design.deductible)}</p><div class="meter"><i style="width:${(used / design.deductible) * 100}%"></i></div>` : ""}
+    <p class="small muted" style="margin:0">Out-of-pocket limit after this: ${usd0(year.oop)} of ${usd0(design.oop_max)}</p><div class="meter"><i style="width:${(year.oop / design.oop_max) * 100}%"></i></div>
+    ${nextYear(it, owe)}
     ${[it.note, design.tip && ["lab", "xray", "imaging", "rx1"].includes(it.benefit) ? design.tip : ""].filter(Boolean).map((n) => `<p class="small">${esc(n)}</p>`).join("")}
     ${notes.map((n) => `<p class="note">${esc(n)}</p>`).join("")}
     <details><summary>What to ask before you go</summary><ul class="ask">
@@ -261,8 +277,34 @@ function drawEob(it, plan, design, chosen) {
            <li>“Is there a separate facility fee?” Hospital-owned clinics often add one.</li>
            <li>Ask ${esc(carrier(plan.carrier).name)} whether you need prior authorization.</li>`}
     </ul></details>
-    <p class="small" style="margin:12px 0 0"><a href="${esc(design.source)}">Official benefit summary</a>${design.source.includes(plan.id) || plan.design === plan.id ? "" : " (standard design, the same at every insurer)"}</p>
+    <p class="small" style="margin:12px 0 0"><a href="${esc(plan.source || design.source)}">Official benefit summary</a>${plan.source || design.source.includes(plan.id) || plan.design === plan.id ? "" : " (standard design, the same at every insurer)"}</p>
   </article>`;
+}
+
+/** The year-end question: is this cheaper now, or after the deductible starts over? */
+function nextYear(it, owe) {
+  if (state.year !== 2026) return "";
+  const reset = "Your deductible and out-of-pocket limit start over on January 1, 2027.";
+  if (!state.mine[2027]) return `<p class="small">${reset} <button type="button" class="link" data-year="2027">Pick your 2027 plan</button> to compare.</p>`;
+  const { plan, design } = myPlan(2027);
+  const later = E.sum(predict(it, E.priceFor(it, plan.carrier), plan, design, { spent: 0, oop: 0 }).claims, "owe");
+  const gap = later - owe;
+  return `<div class="later"><p><b>If you wait until January:</b> about ${usd(later)} on ${esc(planLabel(plan))}${gap > 1 ? `, ${usd(gap)} more than now` : gap < -1 ? `, ${usd(-gap)} less than now` : ", about the same"}.</p><p class="small muted">${reset} The January figure uses that plan's typical price.</p></div>`;
+}
+
+const BLUECARD_NOTE = "These clinics contract with Washington's BlueCard PPO (run by Premera), which Regence lists for its individual plans, not with Regence directly. Call Regence to confirm coverage before you go.";
+
+/** What an insurer pays this clinic. Regence falls back to its BlueCard price, the last column. */
+function rateFor(row, carrierId) {
+  const direct = row[carrierIndex[carrierId] + 1];
+  if (direct || carrierId !== "regence") return { price: direct, blueCard: false };
+  return { price: row.at(-1), blueCard: true };
+}
+
+/** "direct", "bluecard", or null: how an insurer covers a clinic or doctor. `bits` has one bit per insurer. */
+function covers(bits, carrierId) {
+  if (bits & (1 << carrierIndex[carrierId])) return "direct";
+  return carrierId === "regence" && bits & (1 << meta.carriers.length) ? "bluecard" : null;
 }
 
 /** The clinic site closest to the person: { miles, city }. */
@@ -275,7 +317,7 @@ function nearest(clinic) {
     .sort((a, b) => a.miles - b.miles)[0] || null;
 }
 
-function drawClinics(it, plan, design, mine, column, failed) {
+function drawClinics(it, plan, design, mine, failed) {
   const root = $("where");
   const name = carrier(plan.carrier).name;
   const find = `<a href="${esc(carrier(plan.carrier).find)}">${esc(name)}'s directory</a>`;
@@ -295,12 +337,13 @@ function drawClinics(it, plan, design, mine, column, failed) {
   const query = ui.clinicQuery.toLowerCase();
   const limit = Number(ui.miles) || Infinity;
   const rows = mine
-    .map(([i, ...prices]) => ({ i, clinic: clinics[i], price: prices[column - 1], site: nearest(clinics[i]) }))
+    .map((r) => ({ ...r, clinic: clinics[r.i], site: nearest(clinics[r.i]), yours: isKept(clinics[r.i].n) }))
     .map((r) => ({ ...r, far: r.site?.miles ?? null }))
     .map((r) => ({ ...r, owe: predict(it, r.price, plan, design).owe }))
     .sort((a, b) => a.owe - b.owe || a.price - b.price || (a.far ?? 999) - (b.far ?? 999));
   const near = rows.filter((r) => limit === Infinity || r.clinic.ships || (r.far !== null && r.far <= limit));
-  const shown = near.filter((r) => !query || `${r.clinic.n} ${r.clinic.c || ""}`.toLowerCase().includes(query));
+  const matches = near.filter((r) => !query || `${r.clinic.n} ${r.clinic.c || ""}`.toLowerCase().includes(query));
+  const shown = [...matches.filter((r) => r.yours), ...matches.filter((r) => !r.yours)];
   const spread = near.length ? near.at(-1).owe - near[0].owe : 0;
   const headline = !near.length ? "No priced clinics that close. Try a wider distance."
     : spread < 1 ? `You'd owe about ${usd(near[0].owe)} at any of these, so choose by location and quality.`
@@ -321,10 +364,11 @@ function drawClinics(it, plan, design, mine, column, failed) {
     <ul class="rows">${shown.slice(0, 12 + ui.moreClinics).map((r) => {
       const c = r.clinic;
       const place = c.ships ? "Ships to you" : [r.site?.city || c.c, r.far !== null ? `${r.far < 1 ? "under 1" : Math.round(r.far)} mi` : ""].filter(Boolean).join(" · ");
-      return `<li><button type="button" class="clinic" data-clinic="${r.i}" aria-pressed="${state.clinic === r.i}"><b>${esc(c.n)}</b><span class="amt">${usd(r.owe)}</span><small>${esc(place)}</small><small>${Math.abs(r.owe - r.price) < 0.01 ? "full price" : `price ${usd(r.price)}`}</small></button></li>`;
+      return `<li><button type="button" class="clinic" data-clinic="${r.i}" aria-pressed="${state.clinic === c.n}"><b>${esc(c.n)}${r.yours ? ` <span class="tag">Yours</span>` : ""}${r.blueCard ? ` <span class="tag">BlueCard</span>` : ""}</b><span class="amt">${usd(r.owe)}</span><small>${esc(place)}</small><small>${Math.abs(r.owe - r.price) < 0.01 ? "full price" : `price ${usd(r.price)}`}</small></button></li>`;
     }).join("")}</ul>
     ${shown.length ? "" : near.length ? `<p>No match for “${esc(ui.clinicQuery)}”. It may be out of network, or ${esc(name)} may not list its price.</p>` : ""}
     ${shown.length > 12 + ui.moreClinics ? `<button type="button" class="link" data-more>Show more (${(shown.length - 12 - ui.moreClinics).toLocaleString("en-US")} left)</button>` : ""}
+    ${shown.some((r) => r.blueCard) ? `<p class="small muted" style="margin:10px 0 0"><span class="tag">BlueCard</span> ${BLUECARD_NOTE}</p>` : ""}
     <p class="small muted" style="margin:10px 0 0">A listed price isn't proof a clinic is taking patients or is in your exact network. Confirm in ${find}.</p>
   </div>`;
   if (active === "clinic-q") { $("clinic-q").focus(); $("clinic-q").setSelectionRange(caret, caret); }
@@ -351,23 +395,72 @@ function drawPharmacy(it, plan, design) {
 
 const parseAges = () => state.ages.split(/[^0-9]+/).filter(Boolean).map(Number).filter((a) => a <= 120).slice(0, 12);
 
+const starterOn = (name) => Object.keys(STARTERS[name]).every((id) => state.care[id]);
+
+/** Examples stack: turning one off leaves anything another active example still needs. */
+function toggleStarter(name) {
+  const bundle = STARTERS[name];
+  if (!starterOn(name)) {
+    for (const [id, qty] of Object.entries(bundle)) state.care[id] = Math.max(state.care[id] || 0, qty);
+    return Object.keys(bundle);
+  }
+  const others = Object.keys(STARTERS).filter((n) => n !== name && starterOn(n));
+  for (const id of Object.keys(bundle)) {
+    const needed = Math.max(0, ...others.map((n) => STARTERS[n][id] || 0));
+    if (needed) state.care[id] = needed; else delete state.care[id];
+  }
+  return [];
+}
+
+/** Briefly light up the lines that just changed, so a tap visibly lands somewhere. */
+function flash(ids) {
+  for (const id of ids) $("cart").querySelector(`[data-line="${id}"]`)?.classList.add("flash");
+}
+
 function drawCart() {
   const list = Object.entries(state.care);
+  $("care-count").textContent = list.length || "";
+  for (const b of $("starters").querySelectorAll("[data-starter]")) b.setAttribute("aria-pressed", String(starterOn(b.dataset.starter)));
   $("cart").innerHTML = list.length
-    ? list.map(([id, qty]) => `<li><span>${esc(items.get(id).name)}</span><span class="step"><button type="button" data-step="-1" data-id="${id}" aria-label="One fewer: ${esc(items.get(id).name)}">−</button><output aria-label="Times a year">${qty}</output><button type="button" data-step="1" data-id="${id}" aria-label="One more: ${esc(items.get(id).name)}">+</button></span></li>`).join("")
+    ? list.map(([id, qty]) => `<li data-line="${id}"><span>${esc(items.get(id).name)}</span><span class="step"><button type="button" data-step="-1" data-id="${id}" aria-label="One fewer: ${esc(items.get(id).name)}">−</button><output aria-label="Times a year">${qty}</output><button type="button" data-step="1" data-id="${id}" aria-label="One more: ${esc(items.get(id).name)}">+</button></span></li>`).join("")
     : `<li class="muted">No care added. Plans are ranked by premium alone.</li>`;
+}
+
+const keepName = (k) => k.name || k.clinic;
+const sameKeep = (a, b) => (a.npi ? a.npi === b.npi : !b.npi && a.clinic === b.clinic);
+const isKept = (clinicName) => state.keep.some((k) => k.clinic === clinicName);
+
+function toggleKeep(entry) {
+  const at = state.keep.findIndex((k) => sameKeep(k, entry));
+  if (at >= 0) state.keep.splice(at, 1); else state.keep.push(entry);
+}
+
+/** The doctor list is large, so fetch it only when someone starts looking. A failure retries on the next keystroke. */
+let loadingDoctors = null;
+function loadDoctors() {
+  if (doctors || loadingDoctors) return;
+  loadingDoctors = load("doctors").then((d) => { doctors = d; drawKeep(); }, () => {}).finally(() => { loadingDoctors = null; });
 }
 
 function drawKeep() {
   const root = $("keep");
-  if (state.keep !== null) {
-    root.innerHTML = `<p>Showing only insurers that list <strong>${esc(clinics[state.keep].n)}</strong>.</p><button type="button" class="link" data-keep="">Remove</button>`;
-    return;
+  if (!root.querySelector("input")) {
+    root.innerHTML = `<ul class="kept"></ul><label for="keep-q">Add a doctor, clinic, or hospital</label>
+      <input id="keep-q" type="search" autocomplete="off" placeholder="Swedish, Polyclinic, or a doctor's name" /><ul class="options"></ul>
+      <label class="check" id="keep-all-row"><input id="keep-all" type="checkbox" ${ui.keepAll ? "checked" : ""} /> Only show plans that cover all of them</label>`;
   }
-  if (!root.querySelector("input")) root.innerHTML = `<label for="keep-q">Doctor's group, clinic, or hospital</label><input id="keep-q" type="search" autocomplete="off" placeholder="Swedish, Polyclinic, ZoomCare" /><ul class="options"></ul>`;
-  const q = ui.keepQuery.trim().toLowerCase();
-  const found = q.length < 3 ? [] : clinics.map((c, i) => ({ c, i })).filter(({ c }) => c.n.toLowerCase().includes(q)).slice(0, 20);
-  root.querySelector(".options").innerHTML = found.map(({ c, i }) => `<li><button type="button" data-keep="${i}">${esc(c.n)}${c.c ? ` <span class="muted">${esc(c.c)}</span>` : ""}</button></li>`).join("") || (q.length < 3 ? "" : `<li class="muted small">No clinic by that name. Try the name on your bill.</li>`);
+  root.querySelector(".kept").innerHTML = state.keep.map((k, i) => `<li><span>✓ ${esc(keepName(k))}</span><button type="button" class="link" data-drop="${i}" aria-label="Remove ${esc(keepName(k))}">Remove</button></li>`).join("");
+  $("keep-all-row").hidden = !state.keep.length;
+
+  const words = ui.keepQuery.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  const ready = words.join("").length >= 3;
+  const hit = (text) => words.every((w) => text.toLowerCase().includes(w));
+  const places = ready ? clinics.map((c, i) => ({ c, i })).filter(({ c }) => hit(c.n)).slice(0, 12) : [];
+  const people = ready && doctors ? doctors.doctors.filter((d) => hit(d[1])).slice(0, 25) : [];
+  const option = (data, on, name, detail) => `<li><button type="button" ${data} aria-pressed="${on}"><span>${esc(name)}${detail ? `<br /><small class="muted">${esc(detail)}</small>` : ""}</span><span class="mark">${on ? "✓ Added" : "+ Add"}</span></button></li>`;
+  root.querySelector(".options").innerHTML = places.map(({ c, i }) => option(`data-keep="${i}"`, isKept(c.n), c.n, c.c)).join("")
+    + people.map((d) => option(`data-keep data-npi="${d[0]}"`, state.keep.some((k) => k.npi === d[0]), d[1], doctors.places[d[2]])).join("")
+    || (ready ? `<li class="muted small">${doctors ? "No match. Try just a last name, or the name on your bill." : "Looking up doctors…"}</li>` : "");
 }
 
 function helpLine(help) {
@@ -384,40 +477,55 @@ function helpLine(help) {
 function drawChoose() {
   save();
   drawCart();
+  ui.peek = "";
   const root = $("plans");
   const ages = parseAges();
   if (!ages.length) { root.innerHTML = `<div class="panel"><h2>Enter at least one age</h2><p>Premiums depend on the age of everyone you're covering.</p></div>`; return; }
   const basket = Object.entries(state.care).map(([id, qty]) => ({ item: item(id), qty }));
   const income = state.income === "" ? null : Number(state.income);
   const { help, rows: all } = E.rankPlans(book, basket, { ages, income, size: state.size }, { fees: care.facility, level: state.level });
-  const keep = state.keep === null ? ~0 : clinics[state.keep].in;
-  const rows = all
-    .filter((r) => (!state.metal || r.plan.metal === state.metal) && keep & (1 << carrierIndex[r.plan.carrier]))
+  const kept = state.keep.map((k) => ({ name: keepName(k), bits: k.npi ? k.in : clinics[clinicByName.get(k.clinic)].in }));
+  const inLevel = all
+    .filter((r) => !state.metal || r.plan.metal === state.metal)
+    .map((r) => ({ ...r, kept: kept.map((k) => ({ ...k, how: covers(k.bits, r.plan.carrier) })) }))
+    .map((r) => ({ ...r, missing: r.kept.filter((k) => !k.how).length }));
+  const keepsAll = inLevel.filter((r) => !r.missing);
+  const fewest = Math.min(...inLevel.map((r) => r.missing));
+  const rows = (!ui.keepAll ? inLevel : keepsAll.length ? keepsAll : inLevel.filter((r) => r.missing === fewest))
     .sort((a, b) => a[state.sort] - b[state.sort] || a.total - b.total);
 
   const head = `<div class="toolbar">
-      <label>Sort by <select id="sort">${[["total", "Expected cost"], ["worst", "Worst-case cost"], ["monthly", "Monthly premium"]].map(([v, t]) => `<option value="${v}" ${state.sort === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+      <label>Sort by <select id="sort">${[["total", "Expected cost"], ["best", "Best-case cost"], ["worst", "Worst-case cost"], ["monthly", "Monthly premium"]].map(([v, t]) => `<option value="${v}" ${state.sort === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
       <label>Level <select id="metal">${[["", "All"], ["Bronze", "Bronze"], ["Silver", "Silver"], ["Gold", "Gold"]].map(([v, t]) => `<option value="${v}" ${state.metal === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
       <label>Clinics <select id="level">${[["low", "Low-priced"], ["mid", "Typical"], ["high", "High-priced"]].map(([v, t]) => `<option value="${v}" ${state.level === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
     </div>`;
-  if (!rows.length) { root.innerHTML = `${head}<div class="panel"><h2>No plans match</h2><p>${state.keep !== null ? "None of these insurers list that clinic. Remove it or change the level." : "Change the level to see more plans."}</p></div>`; return; }
+  if (!rows.length) { root.innerHTML = `${head}<div class="panel"><h2>No plans match</h2><p>Change the level to see more plans.</p></div>`; return; }
 
   const best = rows[0];
-  const worstChoice = rows.reduce((a, b) => (b.total > a.total ? b : a));
-  const reason = { total: "costs least for the year you described", worst: "costs least if you have a very bad year", monthly: "has the lowest monthly premium" }[state.sort];
+  const sortKey = state.sort === "monthly" ? "total" : state.sort;
+  const reason = { total: "costs least for the year you described", best: "costs least if you use the lowest-priced clinics", worst: "costs least if you have a very bad year", monthly: "has the lowest monthly premium" }[state.sort];
   const family = ages.length > 1 && basket.length ? `<p class="small muted">Care is priced as if one person uses it all. Spread across a family, you may owe more because each person has their own deductible.</p>` : "";
   const shown = ui.morePlans ? rows : rows.slice(0, 8);
 
+  ui.peek = `${planLabel(best.plan)} · ${usd0(best[sortKey])}`;
+  drawPeek();
   root.innerHTML = `<div class="panel best">
       <h2>${esc(planLabel(best.plan))} ${reason}</h2>
-      <p class="big">${usd0(best.total)} <span>for all of 2027</span></p>
-      <p>${usd0(best.monthly)} a month in premiums, plus about ${usd0(best.care)} for care.${rows.length > 1 ? ` The most expensive match costs ${usd0(worstChoice.total - best.total)} more.` : ""}</p>
+      <p class="big">${usd0({ best: best.best, worst: best.worst }[state.sort] ?? best.total)} <span>${{ best: "best case for 2027", worst: "worst case for 2027" }[state.sort] || "for all of 2027"}</span></p>
+      <p>${usd0(best.monthly)} a month in premiums, plus ${state.sort === "worst" ? `at most ${usd0(best.worst - best.premium)}` : `about ${usd0(state.sort === "best" ? best.best - best.premium : best.care)}`} for care.${rows.length > 1 ? ` The most expensive match costs ${usd0(Math.max(...rows.map((r) => r[sortKey])) - best[sortKey])} more.` : ""}</p>
+      ${kept.length && ui.keepAll && !keepsAll.length ? `<p class="note">No ${state.metal || ""} plan covers all ${kept.length} of your doctors and clinics. These cover the most: ${kept.length - fewest} of ${kept.length}.</p>` : ""}
       ${helpLine(help)}${family}
     </div>${head}
     ${shown.map(planRow).join("")}
     ${rows.length > shown.length ? `<button type="button" class="link" data-all>Show all ${plural(rows.length, "plan")}</button>` : ""}
-    <p class="small muted">Worst case is a year of premiums plus the plan's out-of-pocket limit: the most you'd pay for in-network care.</p>
+    <p class="small muted">Best case prices your care at the lowest-priced clinics. Worst case is a year of premiums plus the plan's out-of-pocket limit: the most you'd pay for in-network care.</p>
     <div class="panel" style="margin-top:16px"><p>Ready to enroll? Final prices and sign-up are on <a href="https://www.wahealthplanfinder.org">Washington Healthplanfinder</a>.</p><button type="button" class="link" id="share">Copy a link to this comparison</button> <span id="share-done" role="status" class="small muted"></span></div>`;
+}
+
+/** On small screens the results sit below the form, so keep the current winner in view. */
+function drawPeek() {
+  $("peek").hidden = !ui.peek || ui.plansSeen || state.mode !== "choose";
+  $("peek").innerHTML = `<span>${esc(ui.peek || "")}</span><b>See plans ↓</b>`;
 }
 
 function planRow(r) {
@@ -426,11 +534,12 @@ function planRow(r) {
   const fig = (label, n, cls = "") => `<div class="fig ${cls}"><small>${label}</small>${usd0(n)}</div>`;
   const notes = [design.stale, plan.csr === "unknown" && r.design === book.designs[plan.design] && state.income !== "" ? "If your income qualifies for Silver savings, this plan's costs would be lower than shown." : ""].filter(Boolean);
   return `<details class="plan"><summary>
-      <div><b>${esc(planLabel(plan))}</b><br /><span class="small muted">${esc(tags)}</span></div>
-      ${fig("Premium/mo", r.monthly)}${fig("Your care", r.care)}${fig("Year total", r.total, "total")}${fig("Worst case", r.worst)}
+      <div><b>${esc(planLabel(plan))}</b><br /><span class="small muted">${esc(tags)}${r.kept.length ? ` · ${r.missing ? `keeps ${r.kept.length - r.missing} of ${r.kept.length}` : r.kept.length > 1 ? `keeps all ${r.kept.length}` : "keeps yours"}` : ""}</span></div>
+      ${fig("Premium/mo", r.monthly)}${fig("Your care", r.care)}${fig("Best case", r.best)}${fig("Expected", r.total, "total")}${fig("Worst case", r.worst)}
     </summary><div class="body">
       <p class="small">Deductible ${usd0(design.deductible)}${design.rx_deductible ? ` (plus ${usd0(design.rx_deductible)} for drugs)` : ""} · Out-of-pocket limit ${usd0(design.oop_max)} · <a href="${esc(design.source)}">Benefit summary</a></p>
       ${run.lines.length ? `<table class="lines"><tbody>${run.lines.map((l) => `<tr><th scope="row">${esc(l.item.name)} <span class="muted">×${l.qty}</span></th><td>${usd(l.owe)}</td></tr>`).join("")}<tr class="total"><th scope="row">Your share of care</th><td>${usd(run.owe)}</td></tr></tbody></table>` : ""}
+      ${r.kept.length ? `<h3 style="margin-top:14px">Your doctors and clinics</h3><ul class="ticks">${r.kept.map((k) => `<li class="${k.how ? "yes" : "no"}">${esc(k.name)}${k.how ? (k.how === "bluecard" ? " <span class=\"muted\">via BlueCard, confirm with Regence</span>" : "") : " <span class=\"muted\">not listed</span>"}</li>`).join("")}</ul>` : ""}
       ${notes.map((n) => `<p class="note" style="margin-top:10px">${esc(n)}</p>`).join("")}
       <p style="margin:14px 0 0"><button type="button" class="btn" data-use="${plan.id}">See bills and clinics on this plan</button></p>
     </div></details>`;
@@ -444,6 +553,7 @@ function drawAbout() {
     <li><strong>Clinic prices</strong> come from the rate files insurers must publish by federal law. We matched them to ${plural(meta.clinics, "King County clinic")} and suppliers, giving ${meta.prices.toLocaleString("en-US")} prices as of ${day}.</li>
     <li><strong>Plans and premiums</strong> are the ${meta.plans} King County plans and 2027 rates approved by the <a href="https://www.insurance.wa.gov/insurance-resources/health-insurance/health-insurance-coverage/individual-and-family-health-plans-premiums">state insurance commissioner</a>.</li>
     <li><strong>Your share</strong> follows each plan's official benefit summary: deductible, copays, coinsurance, and yearly limit.</li>
+    <li><strong>2026 and 2027</strong> use the same price files, the latest insurers have published. Contracts often change in January, so 2027 prices may shift.</li>
     <li><strong>Tax credits</strong> use the 2027 IRS table. Healthplanfinder makes the final decision.</li>
   </ul>
   <h3>Where it can be wrong</h3>
@@ -459,14 +569,18 @@ function drawMode() {
   for (const b of document.querySelectorAll("[data-mode]")) b.setAttribute("aria-pressed", String(b.dataset.mode === state.mode));
   $("have").hidden = state.mode !== "have";
   $("choose").hidden = state.mode !== "choose";
-  if (state.mode === "have") drawHave(); else { drawKeep(); drawChoose(); }
+  if (state.mode === "have") { drawPeek(); drawHave(); } else { drawKeep(); drawChoose(); }
 }
 
 function fillInputs() {
-  $("plan").innerHTML = meta.carriers.map((c) => `<optgroup label="${esc(c.full)}">${book.plans.filter((p) => p.carrier === c.id).sort((a, b) => a.name.localeCompare(b.name)).map((p) => `<option value="${p.id}">${esc(c.name)} ${esc(p.name)}</option>`).join("")}</optgroup>`).join("");
-  $("plan").value = state.plan;
-  $("csr").value = state.csr;
-  $("spent").value = state.spent || "";
+  const now = mine();
+  const { plans } = books[state.year];
+  for (const b of document.querySelectorAll("#year [data-year]")) b.setAttribute("aria-pressed", String(Number(b.dataset.year) === state.year));
+  $("plan").innerHTML = meta.carriers.filter((c) => plans.some((p) => p.carrier === c.id)).map((c) => `<optgroup label="${esc(c.full)}">${plans.filter((p) => p.carrier === c.id).sort((a, b) => a.name.localeCompare(b.name)).map((p) => `<option value="${p.id}">${esc(c.name)} ${esc(p.name)}</option>`).join("")}</optgroup>`).join("");
+  $("plan").value = now.plan;
+  $("csr").value = now.csr;
+  $("spent").value = now.spent || "";
+  $("oop").value = now.oop || "";
   $("zip").value = state.zip;
   $("ages").value = state.ages;
   $("income").value = state.income;
@@ -478,9 +592,23 @@ function wire() {
     const mode = e.target.closest("[data-mode]")?.dataset.mode;
     if (mode) { state.mode = mode; drawMode(); }
   });
-  $("plan").addEventListener("change", (e) => { state.plan = e.target.value; if (planById(state.plan).csr !== "standard") { state.csr = ""; $("csr").value = ""; } drawHave(); });
-  $("csr").addEventListener("change", (e) => { state.csr = e.target.value; drawHave(); });
-  $("spent").addEventListener("input", (e) => { state.spent = Math.max(0, Number(e.target.value) || 0); drawHave(); });
+  $("plan").addEventListener("change", (e) => { setMine({ plan: e.target.value }); $("year-note").textContent = ""; if (myPlan().plan.csr !== "standard") { setMine({ csr: "" }); $("csr").value = ""; } drawHave(); });
+  $("csr").addEventListener("change", (e) => { setMine({ csr: e.target.value }); drawHave(); });
+  for (const id of ["spent", "oop"]) $(id).addEventListener("input", (e) => { setMine({ [id]: Math.max(0, Number(e.target.value) || 0) }); drawHave(); });
+  $("have").addEventListener("click", (e) => {
+    const year = Number(e.target.closest("[data-year]")?.dataset.year);
+    if (!year || year === state.year) return;
+    state.year = year;
+    if (!state.mine[year]) {
+      // Start from the same plan if it's sold in both years, or the insurer's same-named one.
+      const was = myPlan(year === 2026 ? 2027 : 2026).plan;
+      const same = planById(was.id, year) || books[year].plans.find((p) => p.carrier === was.carrier && p.name === was.name);
+      $("year-note").textContent = same ? "" : `${carrier(was.carrier).name} doesn't sell ${was.name} in King County for ${year}. Choose a ${year} plan.`;
+      if (same) setMine({ plan: same.id }, year);
+    } else $("year-note").textContent = "";
+    fillInputs(); drawHave();
+    if (!$("year").contains(document.activeElement)) $("plan").focus();
+  });
   $("zip").addEventListener("input", (e) => { state.zip = e.target.value.trim(); if (!zips[state.zip]) ui.miles = ""; drawHave(); });
   $("where").addEventListener("input", (e) => { if (e.target.id === "clinic-q") { ui.clinicQuery = e.target.value; ui.moreClinics = 0; drawHave(); } });
   $("where").addEventListener("change", (e) => {
@@ -489,7 +617,7 @@ function wire() {
   });
   $("where").addEventListener("click", (e) => {
     const id = e.target.closest("[data-clinic]")?.dataset.clinic;
-    if (id) { const i = Number(id); state.clinic = state.clinic === i ? null : i; drawHave().then(() => document.querySelector(`[data-clinic="${i}"]`)?.focus()); }
+    if (id) { const i = Number(id); const { n } = clinics[i]; state.clinic = state.clinic === n ? null : n; drawHave().then(() => document.querySelector(`[data-clinic="${i}"]`)?.focus()); }
     if (e.target.closest("[data-more]")) { ui.moreClinics += 24; drawHave(); }
     if (e.target.closest("[data-retry]")) drawHave();
   });
@@ -502,10 +630,11 @@ function wire() {
   });
   $("income").addEventListener("input", (e) => { state.income = e.target.value; drawChoose(); });
   $("size").addEventListener("input", (e) => { state.size = Math.min(12, Math.max(1, Number(e.target.value) || 1)); drawChoose(); });
-  $("starters").innerHTML = [...Object.keys(STARTERS), "Clear"].map((n) => `<button type="button" class="chip" data-starter="${n}">${n}</button>`).join("");
+  $("starters").innerHTML = [...Object.keys(STARTERS), ].map((n) => `<button type="button" class="chip big" data-starter="${n}" aria-pressed="false">${n}</button>`).join("") + `<button type="button" class="link" data-clear>Clear all</button>`;
   $("starters").addEventListener("click", (e) => {
     const name = e.target.closest("[data-starter]")?.dataset.starter;
-    if (name) { state.care = { ...(STARTERS[name] || {}) }; drawOptions("choose"); drawChoose(); }
+    if (name) { const changed = toggleStarter(name); drawOptions("choose"); drawChoose(); flash(changed); }
+    if (e.target.closest("[data-clear]")) { state.care = {}; drawOptions("choose"); drawChoose(); }
   });
   $("cart").addEventListener("click", (e) => {
     const b = e.target.closest("[data-step]");
@@ -513,22 +642,32 @@ function wire() {
     const { id, step } = b.dataset;
     const qty = Math.min(365, (state.care[id] || 0) + Number(step));
     if (qty > 0) state.care[id] = qty; else delete state.care[id];
-    drawOptions("choose"); drawChoose();
+    drawOptions("choose"); drawChoose(); flash([id]);
     $("cart").querySelector(`[data-id="${id}"][data-step="${step}"]`)?.focus();
   });
-  $("keep").addEventListener("input", (e) => { ui.keepQuery = e.target.value; drawKeep(); });
+  $("keep").addEventListener("input", (e) => { if (e.target.id === "keep-q") { ui.keepQuery = e.target.value; loadDoctors(); drawKeep(); } });
   $("keep").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-keep]");
-    if (!b) return;
-    state.keep = b.dataset.keep === "" ? null : Number(b.dataset.keep);
-    ui.keepQuery = ""; $("keep").innerHTML = ""; drawKeep(); drawChoose();
+    const add = e.target.closest("[data-keep]");
+    const drop = e.target.closest("[data-drop]");
+    if (add) {
+      const { keep, npi } = add.dataset;
+      if (npi) { const d = doctors.doctors.find((x) => x[0] === npi); toggleKeep({ npi, name: d[1], in: d[3] }); }
+      else toggleKeep({ clinic: clinics[Number(keep)].n });
+    } else if (drop) state.keep.splice(Number(drop.dataset.drop), 1);
+    else return;
+    drawKeep(); drawChoose();
+    if (add) $("keep-q").focus();
   });
+  $("keep").addEventListener("change", (e) => { if (e.target.id === "keep-all") { ui.keepAll = e.target.checked; drawChoose(); } });
+  $("keep").addEventListener("focusin", (e) => { if (e.target.id === "keep-q") loadDoctors(); });
+  new IntersectionObserver(([seen]) => { ui.plansSeen = seen.isIntersecting; drawPeek(); }).observe($("plans"));
   $("plans").addEventListener("change", (e) => { if (["sort", "metal", "level"].includes(e.target.id)) { const { id } = e.target; state[id] = e.target.value; drawChoose(); $(id).focus(); } });
   $("plans").addEventListener("click", async (e) => {
     const use = e.target.closest("[data-use]")?.dataset.use;
     if (use) {
       const { csr } = E.financialHelp(book.plans, { ages: parseAges(), income: state.income === "" ? null : Number(state.income), size: state.size });
-      state.plan = use; state.csr = (planById(use).csr === "standard" && csr) || ""; state.clinic = null; state.mode = "have"; state.spent = 0;
+      state.year = 2027; setMine({ plan: use, csr: (planById(use).csr === "standard" && csr) || "", spent: 0, oop: 0 });
+      state.clinic = null; state.mode = "have";
       const first = Object.keys(state.care)[0];
       if (first) state.item = first;
       fillInputs(); drawOptions("have"); drawMode(); scrollTo({ top: 0, behavior: "smooth" });
@@ -544,12 +683,14 @@ function wire() {
 
 try {
   let clinicRows;
-  [book, care, clinicRows, zips, meta] = await Promise.all(["plans", "services", "clinics", "zips", "meta"].map(load));
+  [books, care, clinicRows, zips, meta] = await Promise.all(["plans", "services", "clinics", "zips", "meta"].map(load));
+  book = books[2027]; // the only year still for sale
   clinics = clinicRows;
+  clinicByName = new Map(clinics.map((c, i) => [c.n, i]));
   carrierIndex = Object.fromEntries(meta.carriers.map((c, i) => [c.id, i]));
   items = new Map([...care.services, ...care.drugs].map((it) => [it.id, it]));
   let raw = null;
-  try { raw = location.hash.length > 1 ? JSON.parse(decodeURIComponent(location.hash.slice(1))) : JSON.parse(localStorage.getItem(STORE)); } catch { /* a broken link or blocked storage just means defaults */ }
+  try { raw = location.hash.startsWith("#%7B") ? JSON.parse(decodeURIComponent(location.hash.slice(1))) : JSON.parse(localStorage.getItem(STORE)); } catch { /* a broken link or blocked storage just means defaults */ }
   restore(raw);
   ui.group.have = items.get(state.item).group;
   $("status").hidden = true;

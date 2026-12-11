@@ -1,4 +1,4 @@
-"""Approved 2027 premiums, read from the rate schedules insurers filed with the state.
+"""Approved premiums, read from the rate schedules insurers filed with the state.
 
 Source: Washington Office of the Insurance Commissioner, "2027 plan rates" PDFs.
 """
@@ -11,20 +11,23 @@ import subprocess
 from functools import cache
 from pathlib import Path
 
-FILINGS = Path(__file__).with_name("king_county_2027_filings.json")
+
+def filings_path(year: int) -> Path:
+    return Path(__file__).with_name(f"king_county_{year}_filings.json")
 
 OIC_PAGE = "https://www.insurance.wa.gov/insurance-resources/health-insurance/health-insurance-coverage/individual-and-family-health-plans-premiums"
 
 CARRIER_BY_ISSUER = {
     "53732": "bridgespan", "18581": "chpw", "61836": "ambetter", "80473": "kaiser", "84481": "molina",
     "49831": "premera", "87718": "regence", "62650": "uhc", "12435": "wellpoint",
+    "38498": "lifewise",
 }
 
 
 @cache
-def king_county_filings() -> list[dict]:
-    """Every 2027 plan sold to King County residents on Washington Healthplanfinder."""
-    return json.loads(FILINGS.read_text(encoding="utf-8"))
+def king_county_filings(year: int = 2027) -> list[dict]:
+    """Every plan that year sold to King County residents on Washington Healthplanfinder."""
+    return json.loads(filings_path(year).read_text(encoding="utf-8"))
 
 
 def _field(block: str, label: str) -> str:
@@ -52,7 +55,8 @@ def parse_rate_schedule(text: str) -> list[dict]:
             "id": plan_id,
             "carrier": CARRIER_BY_ISSUER[plan_id[:5]],
             "name": _field(block, "Plan Name"),
-            "metal": _field(block, "Metal Level"),
+            # Kaiser's 2026 filing repeats the plan name in the metal field.
+            "metal": next(m for m in ("Catastrophic", "Bronze", "Silver", "Gold") if m in _field(block, "Metal Level")),
             "standard": not _field(block, "Plan Type").startswith("Non-"),
             "premiums": [ages[a] for a in range(14, 65)],
         })

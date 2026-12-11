@@ -1,9 +1,9 @@
 # BenefitPredict
 
-**See your medical bill before you get care.** For people on (or choosing) a 2027 King County, WA marketplace plan.
+**See your medical bill before you get care.** For people on (or choosing) a King County, WA marketplace plan.
 
-- **I have a plan:** pick a service, medicine, or piece of equipment. Get a predicted explanation of benefits and a list of the clinics that charge least on your plan.
-- **I'm choosing a plan:** enter ages, income, and the care you expect. Every plan is ranked by what the whole year would cost.
+- **I have a plan (2026 or 2027):** pick a service, medicine, or piece of equipment. Get a predicted explanation of benefits and a list of the clinics that charge least on your plan.
+- **I'm choosing a plan (2027):** enter ages, income, and the care you expect. Every plan is ranked by what the whole year would cost.
 
 It's a static site. Nothing people enter leaves their browser.
 
@@ -11,18 +11,20 @@ It's a static site. Nothing people enter leaves their browser.
 
 | What | Source |
 |---|---|
-| Clinic prices | Negotiated-rate files all 9 insurers must publish (Transparency in Coverage) |
+| Clinic prices | Negotiated-rate files all 10 insurers must publish (Transparency in Coverage) |
 | Clinic names, specialties, locations | Federal provider registry (NPPES) |
-| Plans and premiums | Rate schedules approved by the WA Insurance Commissioner: all 52 King County exchange plans |
-| Deductibles, copays, limits | Each plan's 2027 Summary of Benefits, linked in the app |
+| Plans and premiums | Rate schedules approved by the WA Insurance Commissioner: all 52 King County exchange plans for 2027 and 63 for 2026 |
+| Deductibles, copays, limits | Each plan's Summary of Benefits, linked in the app |
 | Tax credits | IRS Rev. Proc. 2026-26, plus Cascade Care Savings amounts |
 | Drug prices | CMS pharmacy cost survey (NADAC) plus $10 dispensing; cash prices from Cost Plus Drugs |
 
 ### Known limits
 
 - **Premera Preferred Gold and Bronze:** Premera hasn't posted 2027 benefit summaries. Copays and out-of-pocket limits are from 2026. The app says so.
-- **UHC Silver Copay Focus:** its income-based Silver variants aren't published, so it shows standard cost sharing.
+- **2026 and 2027 share one set of prices:** the latest files insurers have published. Contracts can change in January.
+- **Non-standard Silver plans** (such as UHC Silver Copay Focus): the income-based Silver variants aren't included, so they show standard cost sharing.
 - **Thin local data:** when an insurer lists fewer than 3 clinics for a service, its typical price is borrowed from the other insurers and marked as such. This is most common for UnitedHealthcare and CHPW.
+- **BlueCard:** Regence's individual plans also list Washington's BlueCard PPO, contracted by Premera. Those clinics and suppliers (such as Performance Home Medical) are tagged BlueCard and need confirming with Regence. They don't affect Regence's typical prices unless its own data is thin. BridgeSpan doesn't list this network.
 - **Hospital fees** (ER, births, scopes) are typical county amounts from Regence and CHPW files, not one hospital's price.
 - **Pharmacies can't be ranked.** Insurers don't publish usable pharmacy prices, and drug tiers are assumed (the user can change them).
 - **Rows an SBC doesn't spell out** (often chiropractic, acupuncture, allergy) use the closest match. See `assumed` in `benefits.py`.
@@ -53,7 +55,7 @@ python3 -m http.server 8000 --directory site      # view the site
 cargo build --release --manifest-path ingest/Cargo.toml
 uv run benefitpredict build-site                  # refresh data (about 8 GB of downloads, cached)
 uv run benefitpredict build-site --skip-rates     # rebuild without re-ingesting rate files
-uv run benefitpredict import-filings ./pdfs       # re-read premiums from the state's PDFs
+uv run benefitpredict import-filings ./pdfs --year 2027  # re-read premiums from the state's PDFs
 
 node --test tests/engine.test.mjs
 uv run --with pytest pytest

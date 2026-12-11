@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>BenefitPredict: see your medical bill before you get care</title>
-    <meta name="description" content="Predict what you'll owe for care, find the clinic that charges least on your plan, and pick the right 2027 King County marketplace plan. Free and private." />
+    <meta name="description" content="Predict what you'll owe for care, find the clinic that charges least on your plan, and pick the right King County marketplace plan. Free and private." />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%23155e4b'/><path d='M18 18h28M18 30h28M18 42h14' stroke='white' stroke-width='6' stroke-linecap='round'/></svg>" />
     <link rel="stylesheet" href="./styles.css" />
   </head>
@@ -12,7 +12,7 @@
     <header class="top">
       <div class="wrap">
         <p class="brand">BenefitPredict</p>
-        <p class="scope">King County, WA · 2027 marketplace plans</p>
+        <p class="scope">King County, WA · 2026 and 2027 marketplace plans</p>
       </div>
     </header>
 
@@ -26,7 +26,11 @@
 
       <!-- I have a plan -->
       <div id="have" hidden>
-        <section class="panel inputs" aria-label="Your plan">
+        <section class="panel" aria-label="Your plan">
+          <div class="year-row"><div class="segment" id="year" role="group" aria-label="Plan year">
+            <button type="button" data-year="2026">2026</button><button type="button" data-year="2027">2027</button>
+          </div><p id="year-note" role="status" class="small"></p></div>
+          <div class="inputs">
           <div class="field wide">
             <label for="plan">Your plan</label>
             <select id="plan"></select>
@@ -41,12 +45,18 @@
             </select>
           </div>
           <div class="field">
-            <label for="spent">Paid toward deductible this year</label>
+            <label for="spent">Deductible met so far</label>
             <div class="money"><input id="spent" type="number" min="0" step="50" inputmode="numeric" placeholder="0" /></div>
+          </div>
+          <div class="field">
+            <label for="oop">Out-of-pocket so far</label>
+            <div class="money"><input id="oop" type="number" min="0" step="50" inputmode="numeric" placeholder="0" aria-describedby="oop-hint" /></div>
+            <p class="hint" id="oop-hint">Includes copays. Both are on your insurer's site.</p>
           </div>
           <div class="field">
             <label for="zip">ZIP code</label>
             <input id="zip" inputmode="numeric" maxlength="5" placeholder="98101" autocomplete="postal-code" />
+          </div>
           </div>
         </section>
         <section class="panel" aria-label="Choose care">
@@ -81,18 +91,21 @@
             </div>
           </section>
           <section class="panel" aria-labelledby="care-h">
-            <h2 id="care-h">Care you expect in 2027</h2>
+            <h2 id="care-h">Care you expect in 2027 <span id="care-count" class="count"></span></h2>
+            <p class="small muted">Tap everything that fits. Tap again to remove it.</p>
             <div class="chips" id="starters" role="group" aria-label="Start from an example"></div>
             <ul id="cart" class="cart"></ul>
             <div id="choose-picker"></div>
           </section>
           <section class="panel" aria-labelledby="keep-h">
-            <h2 id="keep-h">Keep a clinic <span class="muted">(optional)</span></h2>
+            <h2 id="keep-h">Keep your doctors and clinics <span class="muted">(optional)</span></h2>
             <div id="keep"></div>
           </section>
         </div>
         <section id="plans" aria-live="polite" aria-label="Plans ranked by cost"></section>
       </div>
+
+      <a id="peek" class="peek" href="#plans" hidden></a>
 
       <section class="about" aria-labelledby="about-h">
         <h2 id="about-h">How the estimates work</h2>
