@@ -171,3 +171,17 @@ test("children are covered by Apple Health for Kids at lower incomes", () => {
   assert.deepEqual([low.kids, low.ages, low.stateAid], [1, [40, 38], 40]);
   assert.deepEqual([family(95000).kids, family(95000).ages.length], [0, 3]); // 348%
 });
+
+test("without federal credits, state savings also reach Cascade Bronze", () => {
+  const household = { ages: [40], income: 30000, size: 1, noFederal: true };
+  const { help, rows } = E.rankPlans(book, [], household);
+  assert.deepEqual([help.credit, help.csr, help.stateAid], [0, null, 185]);
+  const row = (id) => rows.find((r) => r.plan.id === id);
+  assert.deepEqual([row("87718WA2170015").savings.state, row("87718WA2170015").monthly], [185, 384.81]); // Regence Cascade Bronze
+  assert.equal(row("87718WA2170028").savings.state, 0, "Regence Bronze Basic 10K isn't a Cascade plan");
+  for (const r of rows) assert.equal(r.savings.state > 0, r.plan.standard && r.plan.carrier !== "wellpoint", r.plan.id);
+  // With federal credits, the same Bronze plan gets none.
+  const usual = E.rankPlans(book, [], { ...household, noFederal: false }).rows.find((r) => r.plan.id === "87718WA2170015");
+  assert.equal(usual.savings.state, 0);
+  assert.equal(E.financialHelp(book.plans, { ...household, income: 41000 }).stateAid, 0);
+});

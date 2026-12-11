@@ -27,7 +27,7 @@ let state = {
   ages: "40", income: "", size: 1, care: { ...STARTERS["Mostly healthy"] }, keep: [], sort: "total", metal: "", level: "mid",
 };
 // Things that reset on reload and never go in a shared link.
-const ui = { group: { have: "", choose: "" }, query: { have: "", choose: "" }, clinicQuery: "", miles: "", moreClinics: 0, morePlans: false, keepQuery: "", keepAll: true };
+const ui = { group: { have: "", choose: "" }, query: { have: "", choose: "" }, clinicQuery: "", miles: "", moreClinics: 0, morePlans: false, keepQuery: "", keepAll: true, noFederal: false };
 let books, book, care, items, clinics, clinicByName, zips, meta, carrierIndex;
 let doctors = null; // loaded the first time someone looks for one
 const priceCache = new Map();
@@ -470,6 +470,12 @@ function helpLine(help) {
 }
 
 function adultHelp(help) {
+  if (help.noFederal) {
+    const check = help.medicaid ? `<p class="note">At this income, check <a href="https://www.wahealthplanfinder.org">Washington Apple Health</a> first. If you qualify for it, you can't use these state savings.</p>` : "";
+    return check + (help.stateAid
+      ? `<p>Includes up to ${usd0(help.stateAid)} a month in state Cascade Care Savings on Cascade plans, Bronze included. No federal credits.</p>`
+      : `<p>State Cascade Care Savings stop at 250% of the poverty level, so these are full prices.</p>`);
+  }
   if (help.medicaid) return `<p class="note">At this income you likely qualify for free or very low-cost coverage through <a href="https://www.wahealthplanfinder.org">Washington Apple Health (Medicaid)</a>. The prices below are without financial help.</p>`;
   const parts = [];
   if (help.credit) parts.push(`an estimated ${usd0(help.credit)} monthly tax credit`);
@@ -488,7 +494,7 @@ function drawChoose() {
   if (!ages.length) { root.innerHTML = `<div class="panel"><h2>Enter at least one age</h2><p>Premiums depend on the age of everyone you're covering.</p></div>`; return; }
   const basket = Object.entries(state.care).map(([id, qty]) => ({ item: item(id), qty }));
   const income = state.income === "" ? null : Number(state.income);
-  const { help, rows: all } = E.rankPlans(book, basket, { ages, income, size: state.size }, { fees: care.facility, level: state.level });
+  const { help, rows: all } = E.rankPlans(book, basket, { ages, income, size: state.size, noFederal: ui.noFederal }, { fees: care.facility, level: state.level });
   const kept = state.keep.map((k) => ({ name: keepName(k), bits: k.npi ? k.in : clinics[clinicByName.get(k.clinic)].in }));
   const inLevel = all
     .filter((r) => !state.metal || r.plan.metal === state.metal)
@@ -536,7 +542,7 @@ function drawPeek() {
 /** Why a plan doesn't get state savings the household otherwise qualifies for. */
 function savingsNote({ plan, monthly, savings, help }) {
   if (!help.stateAid || savings.state || monthly === 0) return "";
-  const why = plan.metal === "Catastrophic" || plan.metal === "Bronze" ? "only Silver and Gold Cascade plans qualify"
+  const why = plan.metal === "Catastrophic" || plan.metal === "Bronze" ? (help.noFederal ? "only Cascade plans qualify" : "with federal credits, only Cascade Silver and Gold plans qualify")
     : !plan.standard ? "only Cascade plans qualify"
     : `${carrier(plan.carrier).name} doesn't offer a Cascade Bronze plan, which the state requires of insurers`;
   return `<p class="small muted">No Cascade Care Savings here: ${esc(why)}.</p>`;
@@ -554,7 +560,7 @@ function planRow(r) {
       <p class="small">Deductible ${usd0(design.deductible)}${design.rx_deductible ? ` (plus ${usd0(design.rx_deductible)} for drugs)` : ""} · Out-of-pocket limit ${usd0(design.oop_max)} · <a href="${esc(design.source)}">Benefit summary</a></p>
       ${r.savings.credit || r.savings.state ? `<table class="lines"><caption>Monthly premium</caption><tbody>
         <tr><th scope="row">Full price</th><td>${usd(r.savings.full)}</td></tr>
-        <tr><th scope="row">Federal tax credit</th><td>−${usd(r.savings.credit)}</td></tr>
+        ${r.savings.credit ? `<tr><th scope="row">Federal tax credit</th><td>−${usd(r.savings.credit)}</td></tr>` : ""}
         ${r.savings.state ? `<tr><th scope="row">Cascade Care Savings</th><td>−${usd(r.savings.state)}</td></tr>` : ""}
         <tr class="total"><th scope="row">You pay</th><td>${usd(r.monthly)}</td></tr></tbody></table>` : ""}
       ${savingsNote(r)}
@@ -575,7 +581,7 @@ function drawAbout() {
     <li><strong>Your share</strong> follows each plan's official benefit summary: deductible, copays, coinsurance, and yearly limit.</li>
     <li><strong>2026 and 2027</strong> use the same price files, the latest insurers have published. Contracts often change in January, so 2027 prices may shift.</li>
     <li><strong>Tax credits</strong> use the 2027 IRS table. Healthplanfinder makes the final decision.</li>
-    <li><strong>Cascade Care Savings</strong> is state help for incomes up to 250% of the poverty level, after federal credits: up to $35 a month per adult, or $20 above 200%. It applies only to Cascade Silver and Gold plans, and not to Wellpoint's. People who can't get federal credits, for example because of immigration status, may get up to $185 instead, including on Cascade Bronze. That isn't estimated here.</li>
+    <li><strong>Cascade Care Savings</strong> is state help for incomes up to 250% of the poverty level, after federal credits: up to $35 a month per adult, or $20 above 200%. It applies to Cascade Silver and Gold plans, but not Wellpoint's. People who can't get federal credits may get up to $185 each instead, and can also use it on Cascade Bronze. Some reasons for not getting credits, such as having an affordable job-based plan, rule out the state savings too.</li>
   </ul>
   <h3>Where it can be wrong</h3>
   <ul>
@@ -651,6 +657,7 @@ function wire() {
   });
   $("income").addEventListener("input", (e) => { state.income = e.target.value; drawChoose(); });
   $("size").addEventListener("input", (e) => { state.size = Math.min(12, Math.max(1, Number(e.target.value) || 1)); drawChoose(); });
+  $("no-federal").addEventListener("change", (e) => { ui.noFederal = e.target.checked; drawChoose(); });
   $("starters").innerHTML = [...Object.keys(STARTERS), ].map((n) => `<button type="button" class="chip big" data-starter="${n}" aria-pressed="false">${n}</button>`).join("") + `<button type="button" class="link" data-clear>Clear all</button>`;
   $("starters").addEventListener("click", (e) => {
     const name = e.target.closest("[data-starter]")?.dataset.starter;
@@ -686,7 +693,7 @@ function wire() {
   $("plans").addEventListener("click", async (e) => {
     const use = e.target.closest("[data-use]")?.dataset.use;
     if (use) {
-      const { csr } = E.financialHelp(book.plans, { ages: parseAges(), income: state.income === "" ? null : Number(state.income), size: state.size });
+      const { csr } = E.financialHelp(book.plans, { ages: parseAges(), income: state.income === "" ? null : Number(state.income), size: state.size, noFederal: ui.noFederal });
       state.year = 2027; setMine({ plan: use, csr: (planById(use).csr === "standard" && csr) || "", spent: 0, oop: 0 });
       state.clinic = null; state.mode = "have";
       const first = Object.keys(state.care)[0];

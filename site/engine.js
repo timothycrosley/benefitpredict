@@ -167,16 +167,18 @@ export function fullPremium(plan, ages) {
 
 /**
  * What help a household gets. `income` null means "don't count on any".
+ * `noFederal` is for people who can't get federal credits, such as many immigrants from 2027.
  * Returns { fpl, credit, csr, stateAid, medicaid, kids, ages }, where `ages` is who needs a
  * marketplace plan and `kids` is how many children Apple Health for Kids should cover instead.
  */
-export function financialHelp(plans, { ages: everyone, income, size }) {
-  const unknown = { fpl: null, credit: 0, csr: null, stateAid: 0, medicaid: false, kids: 0, ages: everyone };
+export function financialHelp(plans, { ages: everyone, income, size, noFederal = false }) {
+  const unknown = { fpl: null, credit: 0, csr: null, stateAid: 0, medicaid: false, kids: 0, ages: everyone, noFederal };
   if (income == null || !everyone.length) return unknown;
   const fpl = (income / povertyLine(Math.max(size || 1, everyone.length))) * 100;
   const ages = fpl <= KIDS_LIMIT ? everyone.filter((a) => a >= 19) : everyone;
   const none = { ...unknown, ages, kids: everyone.length - ages.length };
   if (!ages.length) return { ...none, fpl, ages: everyone };
+  if (noFederal) return { ...none, fpl, medicaid: fpl < 138, stateAid: fpl <= 250 ? 185 * ages.length : 0 };
   if (fpl < 138) return { ...none, fpl, medicaid: true };
   const share = expectedShare(fpl);
   if (share === null) return { ...none, fpl };
@@ -193,11 +195,17 @@ export function financialHelp(plans, { ages: everyone, income, size }) {
   };
 }
 
+/**
+ * Final 2027 Cascade Care Savings policy, section 4: Cascade Silver and Gold for everyone who qualifies,
+ * plus Cascade Bronze for people who can't get federal credits.
+ */
+export const getsStateAid = (plan, help) => Boolean(plan.state_aid || (help.noFederal && plan.standard && plan.metal === "Bronze"));
+
 export function netPremium(plan, ages, help) {
   const full = fullPremium(plan, ages);
   if (plan.metal === "Catastrophic") return full;
   const afterCredit = Math.max(0, full - help.credit);
-  return cents(plan.state_aid ? Math.max(0, afterCredit - help.stateAid) : afterCredit);
+  return cents(getsStateAid(plan, help) ? Math.max(0, afterCredit - help.stateAid) : afterCredit);
 }
 
 /** The plan's cost sharing once income-based Silver savings are applied. */
