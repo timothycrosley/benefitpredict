@@ -139,6 +139,8 @@ BY_YEAR = {
     2027: {"cascade": CASCADE, "csr": CASCADE_SILVER_CSR, "other": OTHER, "booklets": {}},
 }
 
+# The full policies. Their telehealth benefit covers "a remote Provider", not just one video service.
+_REG_ESSENTIAL_POLICY = "https://apis.regence.com/v1/publicdocuments/sales/individual/productId/{}/docType/OM/pdf?brand=blu"
 # Regence's brochures describe virtual care for every plan; its SBCs don't mention it.
 _REG_BROCHURE = {
     2026: "https://beonbrand.getbynder.com/m/4c5755ae6880c0f7/original/Consumer-Plan-Brochure-Regence-Individual-2026-WW.pdf",
@@ -147,19 +149,21 @@ _REG_BROCHURE = {
 
 
 def virtual_care(plan: dict, design: dict, year: int) -> dict | None:
-    """What a plan's own video service costs, where its documents say.
+    """What video visits cost on a plan, where its documents say.
 
     ``free`` lists the kinds of visit that cost $0 by video, ``copay`` any reduced copays. Free on-demand
     video doctors are for urgent needs, so on most plans they don't replace a regular doctor or therapist.
+    ``any_provider`` means any in-network doctor or therapist who offers video, not only the service in ``by``.
     Insurers with nothing documented (Molina, Premera, LifeWise, BridgeSpan) charge the in-person amount.
     """
     carrier, standard = plan["carrier"], plan["standard"]
     if carrier == "regence":
         source = _REG_BROCHURE[year]
         if plan["id"] == "87718WA2170004":  # Bronze Essential
-            return {"by": "Doctor On Demand", "free": ["pcp", "urgent", "mental"], "source": source}
+            policy = _REG_ESSENTIAL_POLICY.format({2026: "WMW30903", 2027: "WMW30942"}[year])
+            return {"by": "Doctor On Demand", "any_provider": True, "free": ["pcp", "urgent", "mental"], "source": policy}
         if standard and plan["metal"] == "Bronze" and year == 2027:
-            return {"by": "Doctor On Demand", "copay": {"pcp": 40}, "source": source}
+            return {"by": "Doctor On Demand", "any_provider": True, "copay": {"pcp": 40}, "source": source}
         return None
     if carrier == "kaiser":
         # HSA-style plans charge for video until the deductible is met.

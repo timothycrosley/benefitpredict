@@ -95,8 +95,13 @@
                 <input id="size" type="number" min="1" max="12" inputmode="numeric" />
               </div>
             </div>
-            <label class="check"><input id="pregnant" type="checkbox" /> Someone is pregnant</label>
-            <div id="pregnant-who" class="who" hidden><label for="pregnant-age">Which adult? (by age)</label><select id="pregnant-age"></select></div>
+            <label class="check"><input id="pregnant" type="checkbox" /> Someone is pregnant or recently gave birth</label>
+            <div id="pregnant-more" class="who" hidden>
+              <label for="pregnant-when">Pregnancy</label>
+              <select id="pregnant-when"><option value="now">Now</option><option value="ended">Ended in the past 12 months</option></select>
+              <p class="hint" id="pregnant-hint" hidden>Count the baby in "People on your tax return".</p>
+              <div id="pregnant-who" hidden><label for="pregnant-age">Which adult? (by age)</label><select id="pregnant-age"></select></div>
+            </div>
             <label class="check"><input id="no-federal" type="checkbox" aria-describedby="no-federal-hint" /> We can't get federal tax credits</label>
             <p class="hint" id="no-federal-hint">For example, because of immigration status. State savings may still apply. These two choices are never saved or added to shared links.</p>
           </section>
@@ -105,7 +110,7 @@
             <p class="small muted">Tap everything that fits. Tap again to remove it.</p>
             <div class="chips" id="starters" role="group" aria-label="Start from an example"></div>
             <label class="check"><input id="video" type="checkbox" aria-describedby="video-hint" /> I'd use video visits when they cost less</label>
-            <p class="hint" id="video-hint">Swaps in a plan's own video service for doctor visits, urgent care, and therapy where that's cheaper.</p>
+            <p class="hint" id="video-hint">Prices doctor visits, urgent care, and therapy by video on plans that charge less for it.</p>
             <ul id="cart" class="cart"></ul>
             <div id="choose-picker"></div>
           </section>

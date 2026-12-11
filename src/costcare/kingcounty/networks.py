@@ -32,6 +32,11 @@ NOT_IN_NETWORK: dict[str, tuple[str, tuple[str, ...]]] = {
         "https://www.lifewisewa.com/documents/050819_2026.pdf",
         ("UW Medicine", "Fred Hutchinson", "Virginia Mason", "EvergreenHealth", "Overlake", "Valley Medical Center", "MultiCare"),
     ),
+    # Missing from both its hospital list and its Find Care directory, checked December 2026.
+    "regence": (
+        "https://beonbrand.getbynder.com/m/272d1ebeceedbf3c/original/2026-WA-Network-Map-and-Fact-Sheet-IAFN-ICON-Digital.pdf",
+        ("UW Medicine", "Virginia Mason", "EvergreenHealth"),
+    ),
 }
 
 
@@ -48,5 +53,18 @@ def needs_referral(carrier: str, clinic: str) -> bool:
     return carrier == "kaiser" and not re.search(r"\b(kaiser|permanente)\b", clinic, re.I)
 
 
+# Regence's file has only a BlueCard price for some or all care at these. Its Find Care directory settles
+# which are really in network, so add a name only after looking it up there. Checked December 2026: local
+# equipment suppliers were listed; hospital systems, community clinics, and a mail-order supplier weren't.
+BLUECARD_CONFIRMED = r"^(performance home medical|lincare|bellevue healthcare|sound oxygen service|pacmed clinics)$"
+BLUECARD_ABSENT = r"^(aeroflow health|neighborcare health|navos)$"
+
+
+def bluecard_confirmed(clinic: str) -> bool:
+    return bool(re.search(BLUECARD_CONFIRMED, clinic, re.I))
+
+
 def out_of_network(carrier: str, clinic: str) -> bool:
+    if carrier == "bluecard":  # only Regence uses it
+        return bool(re.search(BLUECARD_ABSENT, clinic, re.I)) or out_of_network("regence", clinic)
     return carrier in NOT_IN_NETWORK and hospital_system(clinic) in NOT_IN_NETWORK[carrier][1]

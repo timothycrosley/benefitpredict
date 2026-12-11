@@ -223,6 +223,14 @@ test("scans and procedures carry a hospital price; free preventive care doesn't"
   for (const id of ["mammo", "colonoscopy", "pcp", "birth"]) assert.equal(item(id).hospital, undefined, id);
 });
 
+test("recently pregnant adults get Apple Health, without counting a born baby twice", () => {
+  const help = (over) => E.financialHelp(book.plans, { ages: [34, 33], income: 55000, size: 2, pregnantAge: 33, pregnancyEnded: true, ...over });
+  assert.equal(help({}).pregnant, false, "baby not counted yet");
+  const counted = help({ size: 3 });
+  assert.deepEqual([counted.pregnant, counted.ages], [true, [34]]);
+  assert.equal(help({ size: 3, income: 60000 }).pregnant, false);
+});
+
 test("pregnant adults get Apple Health up to 215%, counting the baby", () => {
   const help = (over) => E.financialHelp(book.plans, { ages: [34, 33], income: 55000, size: 2, pregnantAge: 33, ...over });
   // $55,000 is 254% for two people but 201% with the baby counted.
@@ -256,6 +264,10 @@ test("video visits swap in only where the plan's documents support it", () => {
   // Regence Bronze Essential: free video therapy instead of full price until a $9,000 deductible.
   assert.ok(year(essential, [["therapy", 45]], false).owe > 4000);
   assert.equal(year(essential, [["therapy", 45]], true).owe, 0);
+  assert.equal(year(essential, [["couples", 3]], true).owe, 0);
+  // Its policy covers video with any in-network provider; Ambetter's is its own service only.
+  assert.equal(plan(essential).virtual.any_provider, true);
+  assert.equal(plan("61836WA0050036").virtual.any_provider, undefined);
   // Regence Cascade Bronze: therapy is $1 twice, then $45, in person or by video. Primary care is $40 by video.
   assert.equal(year(cascade, [["therapy", 45]], true).owe, 2 + 43 * 45);
   assert.equal(year(cascade, [["therapy", 45]], false).owe, 2 + 43 * 45);

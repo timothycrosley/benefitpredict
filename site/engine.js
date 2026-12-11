@@ -126,10 +126,10 @@ export function priceFor(item, carrier, level = "mid") {
 }
 
 /** Visits that can usually be done by video, and the plan row each falls under. */
-const BY_VIDEO = { pcp: "pcp", pcp_new: "pcp", urgent: "urgent", therapy: "mental", therapy60: "mental", therapy_new: "mental", psych: "mental", psych_new: "mental" };
+const BY_VIDEO = { pcp: "pcp", pcp_new: "pcp", urgent: "urgent", therapy: "mental", therapy60: "mental", therapy_new: "mental", couples: "mental", psych: "mental", psych_new: "mental" };
 
 /**
- * The same care by video, if this plan's own video service makes it cheaper; otherwise the item unchanged.
+ * The same care by video, if this plan charges less for it; otherwise the item unchanged.
  * `willing` is whether the person would swap an in-person visit for video.
  */
 export function byVideo(plan, item, willing) {
@@ -206,19 +206,20 @@ export function fullPremium(plan, ages) {
 /**
  * What help a household gets. `income` null means "don't count on any".
  * `noFederal` is for people who can't get federal credits, such as many immigrants from 2027.
- * `pregnantAge` is the age of a pregnant adult, who can get Apple Health at a higher income.
+ * `pregnantAge` is the age of an adult who is pregnant or was in the past 12 months, who can get Apple Health at a higher income.
+ * `pregnancyEnded` means a born baby is already counted in `size`, so it isn't added again.
  * Returns { fpl, credit, csr, stateAid, medicaid, kids, pregnant, ages }, where `ages` is who needs a
  * marketplace plan (`nobodyLeft` if Apple Health could cover them all) and `kids` is how many children Apple Health for Kids should cover instead.
  */
-export function financialHelp(plans, { ages: everyone, income, size, noFederal = false, pregnantAge = null }) {
+export function financialHelp(plans, { ages: everyone, income, size, noFederal = false, pregnantAge = null, pregnancyEnded = false }) {
   const unknown = { fpl: null, credit: 0, csr: null, stateAid: 0, medicaid: false, kids: 0, pregnant: false, ages: everyone, nobodyLeft: false, noFederal };
   if (income == null || !everyone.length) return unknown;
   const fpl = (income / povertyLine(Math.max(size || 1, everyone.length))) * 100;
   const ages = everyone.filter((a) => a >= 19 || fpl > KIDS_LIMIT);
   const none = { ...unknown, ages, kids: everyone.length - ages.length };
   const who = pregnantAge === null ? -1 : ages.findIndex((a) => a === pregnantAge && a >= 19);
-  // The baby counts as a household member for pregnancy coverage.
-  if (who >= 0 && (income / povertyLine(Math.max(size || 1, everyone.length) + 1)) * 100 <= PREGNANCY_LIMIT) {
+  // An unborn baby counts as a household member for pregnancy coverage.
+  if (who >= 0 && (income / povertyLine(Math.max(size || 1, everyone.length) + (pregnancyEnded ? 0 : 1))) * 100 <= PREGNANCY_LIMIT) {
     none.pregnant = true;
     ages.splice(who, 1);
   }

@@ -19,7 +19,7 @@ from costcare.kingcounty.services import FACILITY_CODES, SERVICES, WHO, Service
 CARRIERS = ("ambetter", "bridgespan", "chpw", "kaiser", "molina", "premera", "regence", "uhc", "wellpoint", "lifewise")
 
 # Regence's individual plans also list Washington's BlueCard PPO, which Premera contracts. It brings in
-# suppliers Regence has no contract of its own with, such as Performance Home Medical.
+# suppliers Regence has no contract of its own with. ``networks.BLUECARD_CONFIRMED`` names those in network.
 BLUECARD = "bluecard"
 SOURCES = (*CARRIERS, BLUECARD)
 
@@ -222,7 +222,7 @@ class PriceBook:
             " SELECT org, carrier FROM n WHERE n < 0.1 * (SELECT max(m.n) FROM n m WHERE m.org = n.org)"
             " AND (SELECT max(m.n) FROM n m WHERE m.org = n.org) >= 20)"
         )
-        for carrier in CARRIERS:
+        for carrier in SOURCES:
             gone = [(org, carrier) for org, c in self.clinics.items() if out_of_network(carrier, c["name"])]
             if gone:
                 self.con.executemany("DELETE FROM g WHERE org = ? AND carrier = ?", gone)

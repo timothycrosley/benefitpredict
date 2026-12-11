@@ -12,7 +12,7 @@ from pathlib import Path
 from costcare.kingcounty import benefits
 from costcare.kingcounty.drugs import DRUGS, load_prices
 from costcare.kingcounty.filings import king_county_filings
-from costcare.kingcounty.networks import HOSPITAL_SYSTEMS, NOT_IN_NETWORK, hospital_system, needs_referral
+from costcare.kingcounty.networks import HOSPITAL_SYSTEMS, NOT_IN_NETWORK, bluecard_confirmed, hospital_system, needs_referral
 from costcare.kingcounty.prices import BLUECARD, CARRIERS, SOURCES, PriceBook, summarize, tidy_name
 from costcare.kingcounty.registry import in_king
 from costcare.kingcounty.services import GROUPS, SERVICES, Service
@@ -39,6 +39,8 @@ REFERRAL_BIT = len(SOURCES)
 
 
 def network_bit(carrier: str, clinic: str) -> int:
+    if carrier == BLUECARD and bluecard_confirmed(clinic):
+        carrier = "regence"
     return 1 << (REFERRAL_BIT if needs_referral(carrier, clinic) else SOURCES.index(carrier))
 
 
@@ -86,7 +88,7 @@ def drop_outliers(prices: dict[str, dict[str, float]]) -> dict[str, dict[str, fl
 def estimates(summary: dict[str, dict]) -> dict[str, dict]:
     """A price for every insurer. Thin data borrows the middle of the other insurers, marked ``est``."""
     summary = dict(summary)
-    summary.pop(BLUECARD, None)  # Regence lists BlueCard for other counties, not King
+    summary.pop(BLUECARD, None)  # only some of these are in network in King County
     solid = [v["mid"] for v in summary.values() if v["n"] >= MIN_CLINICS]
     fallback = round(statistics.median(solid or [v["mid"] for v in summary.values()]), 2)
     out = {}
@@ -132,6 +134,9 @@ def build(parquet_dir: Path, nadac_csv: Path, cost_plus_json: Path, zcta_txt: Pa
         for org in sorted(raw, key=size):  # larger groups overwrite smaller ones
             if _sells_equipment(book, org, s):
                 merged[lead[org]].update(raw[org])
+        for org, row in merged.items():
+            if BLUECARD in row and bluecard_confirmed(book.clinics[org]["name"]):
+                row.setdefault("regence", row.pop(BLUECARD))
         summary = summarize(merged)
         if not summary:
             raise RuntimeError(f"No prices at all for {s.id}")

@@ -123,6 +123,16 @@ def test_kaiser_outside_groups_need_a_referral():
     assert network_bit("kaiser", "Kaiser Permanente Washington") == 1 << SOURCES.index("kaiser")
 
 
+def test_bluecard_counts_for_regence_only_once_confirmed():
+    assert network_bit("bluecard", "Performance Home Medical") == 1 << SOURCES.index("regence")
+    for name in ("Lincare", "Bellevue Healthcare", "Sound Oxygen Service", "Pacmed Clinics"):
+        assert network_bit("bluecard", name) == 1 << SOURCES.index("regence")
+    for name in ("Aeroflow Health", "Harborview Medical Center", "Virginia Mason Medical Center", "EvergreenHealth", "Neighborcare Health", "Navos"):
+        assert out_of_network("bluecard", name) and not out_of_network("premera", name)
+    assert not out_of_network("bluecard", "Performance Home Medical")
+    assert network_bit("bluecard", "Some Other Supplier") == 1 << SOURCES.index("bluecard")
+
+
 def test_price_book_lists_only_clinics_that_do_the_work(tmp_path):
     """A dermatology office holding an MRI rate must not be listed for MRIs; nor a distant hospital."""
     con = duckdb.connect()
