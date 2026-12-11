@@ -8,8 +8,8 @@ const plural = (n, word) => `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" 
 
 const STORE = "benefitpredict.v2";
 const STARTERS = {
-  "Mostly healthy": { physical: 1, pcp: 2, panel: 1, rx_sertraline: 12 },
-  "Weekly therapy": { therapy: 45, pcp: 2, physical: 1, rx_escitalopram: 12 },
+  "Mostly healthy": { physical: 1, pcp: 2, panel: 1, rx_generic: 12 },
+  "Weekly therapy": { therapy: 45, pcp: 2, physical: 1 },
   "Knee injury": { specialist_new: 1, mri_knee: 1, pt_new: 1, pt: 12, injection: 1 },
   "Having a baby": { birth: 1, us_early: 1, us_20wk: 1, panel: 2, breast_pump: 1 },
   "Diabetes": { pcp: 4, a1c: 4, cgm: 12, rx_lantus: 12, rx_metformin: 12, rx_jardiance: 12 },
@@ -23,11 +23,11 @@ function enrolling(now = new Date()) {
 }
 
 let state = {
-  blueCard: false,  mode: enrolling() ? "choose" : "have", year: new Date().getFullYear() < 2027 ? 2026 : 2027, mine: {}, zip: "", item: "mri_knee", clinic: null, tier: {},
+  video: false,  blueCard: false,  mode: enrolling() ? "choose" : "have", year: new Date().getFullYear() < 2027 ? 2026 : 2027, mine: {}, zip: "", item: "mri_knee", clinic: null, tier: {},
   ages: "40", income: "", size: 1, care: { ...STARTERS["Mostly healthy"] }, keep: [], sort: "total", metal: "", level: "mid",
 };
 // Things that reset on reload and never go in a shared link.
-const ui = { group: { have: "", choose: "" }, query: { have: "", choose: "" }, clinicQuery: "", miles: "", moreClinics: 0, morePlans: false, keepQuery: "", keepAll: true, noFederal: false };
+const ui = { group: { have: "", choose: "" }, query: { have: "", choose: "" }, clinicQuery: "", miles: "", moreClinics: 0, morePlans: false, keepQuery: "", keepAll: true, noFederal: false, pregnant: false, pregnantAge: null };
 let books, book, care, items, clinics, clinicByName, zips, meta, carrierIndex;
 let doctors = null; // loaded the first time someone looks for one
 const priceCache = new Map();
@@ -62,10 +62,13 @@ function restore(raw) {
   if (!items.has(next.item)) next.item = state.item;
   if (!["have", "choose"].includes(next.mode)) next.mode = "have";
   if (!["low", "mid", "high"].includes(next.level)) next.level = "mid";
+  next.video = next.video === true;
   next.blueCard = next.blueCard === true;
   if (!["total", "best", "worst", "monthly"].includes(next.sort)) next.sort = "total";
   next.size = Math.min(12, Math.max(1, Number(next.size) || 1));
   next.care = Object.fromEntries(Object.entries(next.care || {}).filter(([id, n]) => items.has(id) && n > 0).map(([id, n]) => [id, Math.min(365, Math.round(n))]));
+  // The old "Mostly healthy" example assumed an antidepressant; swap it for the generic placeholder.
+  if (JSON.stringify(next.care) === '{"physical":1,"pcp":2,"panel":1,"rx_sertraline":12}') next.care = { ...STARTERS["Mostly healthy"] };
   next.tier = Object.fromEntries(Object.entries(next.tier || {}).filter(([id, t]) => items.has(id) && [1, 2, 3, 4].includes(t)));
   // Saved by name, not position: positions change whenever the data is rebuilt.
   if (!clinicByName.has(next.clinic)) next.clinic = null;
@@ -179,7 +182,7 @@ function explain(c, design) {
     case "insulin": return "Insulin is capped at $35 for a 30-day supply, with no deductible.";
     case "limit": return "You've reached your out-of-pocket limit for the year, so your plan covers the rest.";
     case "copay": if (c.row === "inpatient") return `The hospital copay is ${usd0(rule.copay)} a day. You don't need to meet the deductible first.`;
-      return c.copay === c.allowed && c.allowed ? `The price is below your ${usd0(rule.copay)} copay, so you pay the price.` : `Your plan charges a flat ${what} copay. You don't need to meet the deductible first.`;
+      return c.copay === c.allowed && c.allowed && c.copay < rule.copay ? `The price is below your ${usd0(rule.copay)} copay, so you pay the price.` : `Your plan charges a flat ${what} copay. You don't need to meet the deductible first.`;
     case "coinsurance": return `You pay ${Math.round(rule.coins * 100)}% of the price. You don't need to meet the deductible first.`;
     case "deductible": return `You haven't met your ${ded} deductible, so you pay the full negotiated price.`;
     case "split": return `Part of this finishes your ${ded} deductible. The rest is shared: ${describeRule({ ...rule, ded: false })}.`;
@@ -212,8 +215,9 @@ function myPlan(year = state.year) {
 /** The claims for the chosen care at a given price, from where the person stands today. */
 function predict(it, price, plan, design, { paid, met } = mine(), hospitalPrice = 0) {
   const year = E.newYear(design, { paid, deductible: met });
-  const free = it.benefit === "virtual" && plan.free_virtual;
-  const claims = E.visit(design, year, free ? { ...it, preventive: true } : it, price, it.facility ? care.facility[it.facility].typical : 0, hospitalPrice);
+  const used = E.byVideo(plan, it, false);
+  const free = Boolean(used.free);
+  const claims = E.visit(design, year, used, price, it.facility ? care.facility[it.facility].typical : 0, hospitalPrice);
   return { claims, year, free, owe: E.sum(claims, "owe") };
 }
 
@@ -276,6 +280,11 @@ function drawEob(it, plan, design, chosen) {
   if (claims.some((c) => design.assumed?.includes(c.row))) notes.push(`This plan's benefit summary doesn't spell out its ${ROW_NAMES[it.benefit]} share, so we used the closest match. Confirm it with ${carrier(plan.carrier).name}.`);
   if (!chosen && estimate?.est) notes.push(`${carrier(plan.carrier).name} hasn't published enough local prices for this, so the price is the middle of what other insurers pay.`);
   if (chosen?.blueCard) notes.push(BLUECARD_NOTE);
+  const video = E.byVideo(plan, it, true);
+  if (video.video) {
+    const cost = E.sum(E.visit(design, E.newYear(design, { paid: mine().paid, deductible: mine().met }), video, price), "owe");
+    if (cost < owe - 0.5) notes.unshift({ good: true, html: `<b>By video: ${cost ? usd(cost) : "free"}.</b> Use <a href="${esc(plan.virtual.source)}">${esc(plan.virtual.by)}</a> if a video visit works for you.` });
+  }
   if (atHospital && extra?.high >= 1) notes.unshift(`This is a hospital system. At the hospital or a hospital-owned site, expect a separate facility fee: ${extra.text} more for you. Ask if a freestanding site would avoid it.`);
   else if (atHospital && it.benefit === "lab") notes.unshift("This is a hospital system. Hospital labs often charge several times more than Labcorp or Quest, and some plans add a facility fee.");
   else if (atHospital && ["pcp", "specialist", "mental", "pt", "allergy"].includes(it.benefit)) notes.unshift("This is a hospital system. Some hospital-owned clinics add a facility fee to a visit. Ask before you book.");
@@ -297,7 +306,7 @@ function drawEob(it, plan, design, chosen) {
     <p class="small muted" style="margin:0">Out-of-pocket limit after this: ${usd0(year.oop)} of ${usd0(design.oop_max)}</p><div class="meter"><i style="width:${(year.oop / design.oop_max) * 100}%"></i></div>
     ${nextYear(it, owe)}
     ${[it.note, design.tip && ["lab", "xray", "imaging", "rx1"].includes(it.benefit) ? design.tip : ""].filter(Boolean).map((n) => `<p class="small">${esc(n)}</p>`).join("")}
-    ${notes.map((n) => `<p class="note">${esc(n)}</p>`).join("")}
+    ${notes.map((n) => n.good ? `<div class="later">${n.html}</div>` : `<p class="note">${esc(n)}</p>`).join("")}
     <details><summary>What to ask before you go</summary><ul class="ask">
       ${it.group === "rx"
         ? `<li>Ask ${esc(carrier(plan.carrier).name)} which tier this drug is on and whether it needs prior authorization.</li><li>Ask the pharmacist for the price with and without insurance.</li>`
@@ -342,9 +351,10 @@ function rateFor(row, carrierId) {
   return { price: row.at(-1), blueCard: true };
 }
 
-/** "direct", "bluecard", or null: how an insurer covers a clinic or doctor. `bits` has one bit per insurer. */
+/** "direct", "referral", "bluecard", or null: how an insurer covers a clinic or doctor. `bits` has one bit per insurer. */
 function covers(bits, carrierId) {
   if (bits & (1 << carrierIndex[carrierId])) return "direct";
+  if (carrierId === "kaiser" && bits & (1 << (meta.carriers.length + 1))) return "referral";
   return carrierId === "regence" && bits & (1 << meta.carriers.length) ? "bluecard" : null;
 }
 
@@ -413,12 +423,13 @@ function drawClinics(it, plan, design, priced, failed) {
     <ul class="rows">${shown.slice(0, 12 + ui.moreClinics).map((r) => {
       const c = r.clinic;
       const place = c.ships ? "Ships to you" : [r.site?.city || c.c, r.far !== null ? `${r.far < 1 ? "under 1" : Math.round(r.far)} mi` : ""].filter(Boolean).join(" · ");
-      return `<li><button type="button" class="clinic" data-clinic="${r.i}" aria-pressed="${state.clinic === c.n}"><b>${esc(c.n)}${r.yours ? ` <span class="tag">Yours</span>` : ""}${r.blueCard ? ` <span class="tag">BlueCard</span>` : ""}${c.h ? ` <span class="tag warn">Hospital</span>` : ""}</b><span class="amt">${usd(r.owe)}</span><small>${esc(place)}</small><small>${r.fee >= 1 ? `with ~${usd0(r.fee)} hospital fee` : Math.abs(r.owe - r.price) < 0.01 ? "full price" : `price ${usd(r.price)}`}</small></button></li>`;
+      return `<li><button type="button" class="clinic" data-clinic="${r.i}" aria-pressed="${state.clinic === c.n}"><b>${esc(c.n)}${r.yours ? ` <span class="tag">Yours</span>` : ""}${r.blueCard ? ` <span class="tag">BlueCard</span>` : ""}${plan.carrier === "kaiser" && !covers(c.in, "kaiser")?.startsWith("direct") ? ` <span class="tag">Referral</span>` : ""}${c.h ? ` <span class="tag warn">Hospital</span>` : ""}</b><span class="amt">${usd(r.owe)}</span><small>${esc(place)}</small><small>${r.fee >= 1 ? `with ~${usd0(r.fee)} hospital fee` : Math.abs(r.owe - r.price) < 0.01 ? "full price" : `price ${usd(r.price)}`}</small></button></li>`;
     }).join("")}</ul>
     ${shown.length ? "" : near.length ? `<p>No match for “${esc(ui.clinicQuery)}”. It may be out of network, or ${esc(name)} may not list its price.</p>` : ""}
     ${offNetwork(plan.carrier, ui.clinicQuery)}${cardToggle}
     ${shown.length > 12 + ui.moreClinics ? `<button type="button" class="link" data-more>Show more (${(shown.length - 12 - ui.moreClinics).toLocaleString("en-US")} left)</button>` : ""}
     ${shown.some((r) => r.blueCard) ? `<p class="small muted" style="margin:10px 0 0"><span class="tag">BlueCard</span> ${BLUECARD_NOTE}</p>` : ""}
+    ${plan.carrier === "kaiser" ? `<p class="note">Kaiser mostly uses its own clinics and covers outside specialists only with a referral. Start with Kaiser; don't book a place tagged Referral on your own.</p>` : ""}
     <p class="small muted" style="margin:10px 0 0">A listed price isn't proof a clinic is taking patients or is in your exact network. Confirm in ${find}.</p>
   </div>`;
   if (active === "clinic-q") { $("clinic-q").focus(); $("clinic-q").setSelectionRange(caret, caret); }
@@ -433,15 +444,31 @@ function drawPharmacy(it, plan, design) {
       <li><div class="clinic"><b>With your plan, in-network pharmacy</b><span class="amt">${usd(owe)}</span><small>${esc(describeRule(it.insulin ? { copay: E.INSULIN_CAP, ded: false } : it.preventive ? { copay: 0, ded: false } : design.rules[it.benefit]))}</small><small>30 days</small></div></li>
       ${it.cash ? `<li><div class="clinic"><b><a href="${esc(it.cash_url)}">Cost Plus Drugs</a>, paying cash</b><span class="amt">${usd(it.cash)}</span><small>By mail, shipping included. Doesn't count toward your deductible.</small><small>30 days</small></div></li>` : ""}
     </ul>
-    <p>${saves >= 2 ? `Paying cash saves about ${usd(saves)} a fill.` : saves > -2 && it.cash ? "The two cost about the same." : it.cash ? "Your plan is the better deal." : "No cash alternative on file for this one. Ask the pharmacist for a discount-card price."}</p>
-    <label for="tier">Drug tier on your plan</label>
+    <p>${saves >= 2 ? `Paying cash saves about ${usd(saves)} a fill.` : saves > -2 && it.cash ? "The two cost about the same." : it.cash ? "Your plan is the better deal." : it.any_generic ? "Pick your exact medicine to compare a cash price." : "No cash alternative on file for this one. Ask the pharmacist for a discount-card price."}</p>
+    ${it.any_generic ? "" : `<label for="tier">Drug tier on your plan</label>
     <select id="tier">${[1, 2, 3, 4].map((t) => `<option value="${t}" ${it.tier === t ? "selected" : ""}>Tier ${t}: ${ROW_NAMES[`rx${t}`]} (${describeRule(design.rules[`rx${t}`])})</option>`).join("")}</select>
-    <p class="hint">We assume the usual tier. Your plan's drug list may differ.</p>
-    <p class="small muted" style="margin-top:14px">Insurers haven't published usable pharmacy prices, so we can't rank pharmacies. The plan price is the national average pharmacy cost plus a $10 dispensing fee.</p>
+    <p class="hint">We assume the usual tier. Your plan's drug list may differ.</p>`}
+    <p class="small muted" style="margin-top:14px">Insurers haven't published usable pharmacy prices, so we can't rank pharmacies. ${it.any_generic ? "" : "The plan price is the national average pharmacy cost plus a $10 dispensing fee."}</p>
   </div>`;
 }
 
 // ------------------------------------------------------------------------------ I'm choosing a plan
+
+/** Care Apple Health would cover for someone who is pregnant. */
+const PREGNANCY_CARE = new Set(["birth", "csection", "us_early", "us_20wk", "breast_pump"]);
+
+/** Age of the pregnant adult, or null. With several adults, the person picks which one. */
+function pregnantAdult() {
+  if (!ui.pregnant) return null;
+  const adults = parseAges().filter((a) => a >= 19);
+  return adults.includes(ui.pregnantAge) ? ui.pregnantAge : adults[0] ?? null;
+}
+
+function drawPregnant() {
+  const adults = [...new Set(parseAges().filter((a) => a >= 19))];
+  $("pregnant-who").hidden = !ui.pregnant || adults.length < 2;
+  $("pregnant-age").innerHTML = adults.map((a) => `<option ${a === pregnantAdult() ? "selected" : ""}>${a}</option>`).join("");
+}
 
 const parseAges = () => state.ages.split(/[^0-9]+/).filter(Boolean).map(Number).filter((a) => a <= 120).slice(0, 12);
 
@@ -513,10 +540,14 @@ function drawKeep() {
     || (ready ? `<li class="muted small">${doctors ? "No match. Try just a last name, or the name on your bill." : "Looking up doctors…"}</li>` : "");
 }
 
-function helpLine(help) {
-  if (help.fpl === null) return "";
-  const kids = help.kids ? `<p class="note">At this income, ${help.kids === 1 ? "your child" : `your ${help.kids} children`} under 19 likely qualif${help.kids === 1 ? "ies" : "y"} for <a href="https://www.hca.wa.gov/free-or-low-cost-health-care/i-need-medical-dental-or-vision-care/children">Apple Health for Kids</a>, which is free or has a small monthly premium. These prices cover ${help.ages.length === 1 ? "only the adult" : "only the adults"}.</p>` : "";
-  return kids + adultHelp(help);
+function helpLine(help, skip = []) {
+  if (help.fpl === null) return ui.pregnant ? `<p class="note">Add your income above. Pregnant people can get free Apple Health at higher incomes than other adults.</p>` : "";
+  const kids = help.kids ? `<p class="note">At this income, ${help.kids === 1 ? "your child" : `your ${help.kids} children`} under 19 likely qualif${help.kids === 1 ? "ies" : "y"} for <a href="https://www.hca.wa.gov/free-or-low-cost-health-care/i-need-medical-dental-or-vision-care/children">Apple Health for Kids</a>, which is free or has a small monthly premium. ${help.nobodyLeft ? "The prices below are without financial help" : `These prices cover only the ${help.ages.length === 1 ? "adult" : "adults"}${help.pregnant ? " who need a plan" : ""}`}.</p>` : "";
+  const link = `<a href="https://www.hca.wa.gov/free-or-low-cost-health-care/i-need-medical-dental-or-vision-care/pregnant-individuals">Apple Health for pregnant individuals</a>`;
+  const pregnant = help.pregnant ? `<p class="note"><b>The pregnant adult likely qualifies for ${link}:</b> free coverage for the pregnancy and 12 months after, whatever their immigration status, with no work rules. Apply any time. ${!help.nobodyLeft ? `These prices leave them out${skip.length ? ", along with the pregnancy care in your list" : ""}.` : "Check that before buying a plan. The prices below are without financial help."}</p>`
+    : ui.pregnant && pregnantAdult() !== null ? `<p class="small">This income looks too high for ${link} (the limit is 215% of the poverty level, counting the baby).</p>` : "";
+  if (help.nobodyLeft) return pregnant + kids;
+  return pregnant + kids + adultHelp(help);
 }
 
 function adultHelp(help) {
@@ -526,7 +557,13 @@ function adultHelp(help) {
       ? `<p>Includes up to ${usd0(help.stateAid)} a month in state Cascade Care Savings on Cascade plans, Bronze included. No federal credits.</p>`
       : `<p>State Cascade Care Savings stop at 250% of the poverty level, so these are full prices.</p>`);
   }
-  if (help.medicaid) return `<p class="note">At this income you likely qualify for free or very low-cost coverage through <a href="https://www.wahealthplanfinder.org">Washington Apple Health (Medicaid)</a>. The prices below are without financial help.</p>`;
+  if (help.medicaid) {
+    const adults = `<a href="https://www.hca.wa.gov/free-or-low-cost-health-care/i-need-medical-dental-or-vision-care/individual-adults">Apple Health for Adults</a>`;
+    const rules = `<a href="https://www.hca.wa.gov/assets/free-or-low-cost/hr1-work-requirements-and-renewals-fact-sheet.pdf">Work rules</a>`;
+    return parseAges().some((a) => a < 14)
+      ? `<p class="note">At this income you likely qualify for free coverage through ${adults}. ${rules} start January 1, 2027, but parents and caretakers of a child under 14 are exempt. The prices below are without financial help.</p>`
+      : `<p class="note">At this income you may qualify for free coverage through ${adults}. ${rules} start January 1, 2027: most adults need at least $580 a month in household income, or 80 hours a month of work, school, or volunteering. Many people are exempt, including for health or disability. The prices below are without financial help.</p>`;
+  }
   const parts = [];
   if (help.credit) parts.push(`an estimated ${usd0(help.credit)} monthly tax credit`);
   if (help.stateAid) parts.push(`up to ${usd0(help.stateAid)} a month in state Cascade Care Savings, on Cascade Silver and Gold plans only`);
@@ -539,12 +576,17 @@ function drawChoose() {
   save();
   drawCart();
   ui.peek = "";
+  drawPregnant();
   const root = $("plans");
   const ages = parseAges();
   if (!ages.length) { root.innerHTML = `<div class="panel"><h2>Enter at least one age</h2><p>Premiums depend on the age of everyone you're covering.</p></div>`; return; }
-  const basket = Object.entries(state.care).map(([id, qty]) => ({ item: item(id), qty }));
   const income = state.income === "" ? null : Number(state.income);
-  const { help, rows: all } = E.rankPlans(book, basket, { ages, income, size: state.size, noFederal: ui.noFederal }, { fees: care.facility, level: state.level });
+  const pregnantAge = pregnantAdult();
+  // Apple Health would pay for the pregnancy, so leave that care out of everyone else's plan.
+  const covered = E.financialHelp(book.plans, { ages, income, size: state.size, noFederal: ui.noFederal, pregnantAge });
+  const skip = covered.pregnant && !covered.nobodyLeft ? Object.keys(state.care).filter((id) => PREGNANCY_CARE.has(id)) : [];
+  const basket = Object.entries(state.care).filter(([id]) => !skip.includes(id)).map(([id, qty]) => ({ item: item(id), qty }));
+  const { help, rows: all } = E.rankPlans(book, basket, { ages, income, size: state.size, noFederal: ui.noFederal, pregnantAge }, { fees: care.facility, level: state.level, video: state.video });
   const kept = state.keep.map((k) => ({ name: keepName(k), bits: k.npi ? k.in : clinics[clinicByName.get(k.clinic)].in }));
   const inLevel = all
     .filter((r) => !state.metal || r.plan.metal === state.metal)
@@ -575,7 +617,7 @@ function drawChoose() {
       <p class="big">${usd0({ best: best.best, worst: best.worst }[state.sort] ?? best.total)} <span>${{ best: "best case for 2027", worst: "worst case for 2027" }[state.sort] || "for all of 2027"}</span></p>
       <p>${usd0(best.monthly)} a month in premiums, plus ${state.sort === "worst" ? `at most ${usd0(best.worst - best.premium)}` : `about ${usd0(state.sort === "best" ? best.best - best.premium : best.care)}`} for care.${rows.length > 1 ? ` The most expensive match costs ${usd0(Math.max(...rows.map((r) => r[sortKey])) - best[sortKey])} more.` : ""}</p>
       ${kept.length && ui.keepAll && !keepsAll.length ? `<p class="note">No ${state.metal || ""} plan covers all ${kept.length} of your doctors and clinics. These cover the most: ${kept.length - fewest} of ${kept.length}.</p>` : ""}
-      ${helpLine(help)}${family}
+      ${helpLine(help, skip)}${family}
     </div>${head}
     <p class="small muted">Estimates from what you entered, not a recommendation. Confirm premiums, benefits, and your doctors before you enroll.</p>
     ${shown.map(planRow).join("")}
@@ -605,7 +647,7 @@ function planRow(r) {
   const fig = (label, n, cls = "") => `<div class="fig ${cls}"><small>${label}</small>${usd0(n)}</div>`;
   const notes = [design.stale, plan.csr === "unknown" && r.design === book.designs[plan.design] && state.income !== "" ? "If your income qualifies for Silver savings, this plan's costs would be lower than shown." : ""].filter(Boolean);
   return `<details class="plan"><summary>
-      <div><b>${esc(planLabel(plan))}</b><br /><span class="small muted">${esc(tags)}${r.kept.length ? ` · ${r.missing ? `keeps ${r.kept.length - r.missing} of ${r.kept.length}` : r.kept.length > 1 ? `keeps all ${r.kept.length}` : "keeps yours"}` : ""}${r.savings.state >= 1 ? ` <span class="tag">State savings</span>` : ""}</span></div>
+      <div><b>${esc(planLabel(plan))}</b><br /><span class="small muted">${esc(tags)}${r.kept.length ? ` · ${r.missing ? `keeps ${r.kept.length - r.missing} of ${r.kept.length}` : r.kept.length > 1 ? `keeps all ${r.kept.length}` : "keeps yours"}` : ""}${r.savings.state >= 1 ? ` <span class="tag">State savings</span>` : ""}${r.videoSaves >= 1 ? ` <span class="tag">Video saves ${usd0(r.videoSaves)}</span>` : ""}</span></div>
       ${fig("Premium/mo", r.monthly)}${fig("Your care", r.care)}${fig("Best case", r.best)}${fig("Expected", r.total, "total")}${fig("Worst case", r.worst)}
     </summary><div class="body">
       <p class="small">Deductible ${usd0(design.deductible)}${design.rx_deductible ? ` (plus ${usd0(design.rx_deductible)} for drugs)` : ""} · Out-of-pocket limit ${usd0(design.oop_max)} · <a href="${esc(design.source)}">Benefit summary</a></p>
@@ -615,8 +657,9 @@ function planRow(r) {
         ${r.savings.state ? `<tr><th scope="row">Cascade Care Savings</th><td>−${usd(r.savings.state)}</td></tr>` : ""}
         <tr class="total"><th scope="row">You pay</th><td>${usd(r.monthly)}</td></tr></tbody></table>` : ""}
       ${savingsNote(r)}
-      ${run.lines.length ? `<table class="lines"><caption>Care</caption><tbody>${run.lines.map((l) => `<tr><th scope="row">${esc(l.item.name)} <span class="muted">×${l.qty}</span></th><td>${usd(l.owe)}</td></tr>`).join("")}<tr class="total"><th scope="row">Your share of care</th><td>${usd(run.owe)}</td></tr></tbody></table>` : ""}
-      ${r.kept.length ? `<h3 style="margin-top:14px">Your doctors and clinics</h3><ul class="ticks">${r.kept.map((k) => `<li class="${k.how === "direct" ? "yes" : "no"}">${esc(k.name)}${k.how === "direct" ? "" : ` <span class="muted">${k.how ? "BlueCard only, likely out of network" : "not listed"}</span>`}</li>`).join("")}</ul>` : ""}
+      ${run.lines.length ? `<table class="lines"><caption>Care</caption><tbody>${run.lines.map((l) => `<tr><th scope="row">${esc(l.item.name)} <span class="muted">×${l.qty}</span>${l.item.video ? ` <span class="tag">Video</span>` : ""}</th><td>${usd(l.owe)}</td></tr>`).join("")}<tr class="total"><th scope="row">Your share of care</th><td>${usd(run.owe)}</td></tr></tbody></table>` : ""}
+      ${r.videoSaves >= 1 ? `<p class="small">Video visits are through <a href="${esc(plan.virtual.source)}">${esc(plan.virtual.by)}</a>, not your own doctor or therapist. This assumes every visit tagged Video can be done that way.</p>` : ""}
+      ${r.kept.length ? `<h3 style="margin-top:14px">Your doctors and clinics</h3><ul class="ticks">${r.kept.map((k) => `<li class="${k.how === "direct" ? "yes" : "no"}">${esc(k.name)}${k.how === "direct" ? "" : ` <span class="muted">${{ bluecard: "BlueCard only, likely out of network", referral: "only with a Kaiser referral" }[k.how] || "not listed"}</span>`}</li>`).join("")}</ul>` : ""}
       ${notes.map((n) => `<p class="note" style="margin-top:10px">${esc(n)}</p>`).join("")}
       <p style="margin:14px 0 0"><button type="button" class="btn" data-use="${plan.id}">See bills and clinics on this plan</button></p>
     </div></details>`;
@@ -636,6 +679,7 @@ function drawAbout() {
   </ul>
   <h3>Where it can be wrong</h3>
   <ul>
+    <li>Video savings count only what an insurer's documents spell out. Most free video care is for urgent needs; few plans include free therapy.</li>
     <li>Real visits can include extra codes, such as a lab test or a longer appointment.</li>
     <li>Hospital fees for emergencies, births, and procedures are county-wide estimates, not one hospital's price.</li>
     <li>We mark whole hospital systems. Some of their sites are freestanding and don't charge a facility fee; ask about the exact address.</li>
@@ -666,6 +710,7 @@ function fillInputs() {
   $("ages").value = state.ages;
   $("income").value = state.income;
   $("size").value = state.size;
+  $("video").checked = state.video;
 }
 
 function wire() {
@@ -714,6 +759,9 @@ function wire() {
   });
   $("income").addEventListener("input", (e) => { state.income = e.target.value; drawChoose(); });
   $("size").addEventListener("input", (e) => { state.size = Math.min(12, Math.max(1, Number(e.target.value) || 1)); drawChoose(); });
+  $("video").addEventListener("change", (e) => { state.video = e.target.checked; drawChoose(); });
+  $("pregnant").addEventListener("change", (e) => { ui.pregnant = e.target.checked; drawChoose(); });
+  $("pregnant-age").addEventListener("change", (e) => { ui.pregnantAge = Number(e.target.value); drawChoose(); });
   $("no-federal").addEventListener("change", (e) => { ui.noFederal = e.target.checked; drawChoose(); });
   $("starters").innerHTML = [...Object.keys(STARTERS), ].map((n) => `<button type="button" class="chip big" data-starter="${n}" aria-pressed="false">${n}</button>`).join("") + `<button type="button" class="link" data-clear>Clear all</button>`;
   $("starters").addEventListener("click", (e) => {
@@ -750,7 +798,7 @@ function wire() {
   $("plans").addEventListener("click", async (e) => {
     const use = e.target.closest("[data-use]")?.dataset.use;
     if (use) {
-      const { csr } = E.financialHelp(book.plans, { ages: parseAges(), income: state.income === "" ? null : Number(state.income), size: state.size, noFederal: ui.noFederal });
+      const { csr } = E.financialHelp(book.plans, { ages: parseAges(), income: state.income === "" ? null : Number(state.income), size: state.size, noFederal: ui.noFederal, pregnantAge: pregnantAdult() });
       state.year = 2027; setMine({ plan: use, csr: (planById(use).csr === "standard" && csr) || "", paid: 0, met: null });
       state.clinic = null; state.mode = "have";
       const first = Object.keys(state.care)[0];
@@ -759,8 +807,8 @@ function wire() {
     }
     if (e.target.closest("[data-all]")) { ui.morePlans = true; drawChoose(); }
     if (e.target.id === "share") {
-      const { mode, ages, income, size, care: list, keep, sort, metal, level } = state;
-      const link = `${location.href.split("#")[0]}#${encodeURIComponent(JSON.stringify({ mode, ages, income, size, care: list, keep, sort, metal, level }))}`;
+      const { mode, ages, income, size, care: list, keep, sort, metal, level, video } = state;
+      const link = `${location.href.split("#")[0]}#${encodeURIComponent(JSON.stringify({ mode, ages, income, size, care: list, keep, sort, metal, level, video }))}`;
       try { await navigator.clipboard.writeText(link); $("share-done").textContent = "Copied. The link includes the ages, income, and care you entered."; } catch { location.hash = link.split("#")[1]; $("share-done").textContent = "Copy the address from your browser's address bar."; }
     }
   });

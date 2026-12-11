@@ -95,14 +95,19 @@ export function claim(design, year, row, allowed, { days = 1, insulin = false, r
  * `hospitalPrice` is set when a scan or procedure is done at a hospital, which bills its own fee on top.
  */
 export function visit(design, year, item, price, fee = 0, hospitalPrice = 0) {
-  const opts = { insulin: Boolean(item.insulin) };
-  if (item.preventive) return [claim(design, year, "preventive", price)];
+  const opts = { insulin: Boolean(item.insulin), rule: item.rule };
+  if (item.preventive || item.free) return [claim(design, year, "preventive", price)];
   if (item.facility === "er") return [claim(design, year, "er", price + fee)];
   if (hospitalPrice) {
     // Some plans set a higher share at hospitals; the rest charge their outpatient facility share as well.
     const rule = design.hospital?.[item.benefit];
     if (rule) return [claim(design, year, item.benefit, Math.max(price, hospitalPrice), { rule })];
     return [claim(design, year, item.benefit, price), claim(design, year, "facility", hospitalPrice)];
+  }
+  if (item.any_generic) {
+    // We don't know the drug, so assume it costs at least the plan's flat generic copay.
+    const rule = design.rules[item.benefit];
+    if ("copay" in rule && !rule.ded) price = Math.max(price, rule.copay);
   }
   const claims = [claim(design, year, item.benefit, price, opts)];
   if (item.facility) {
@@ -120,22 +125,43 @@ export function priceFor(item, carrier, level = "mid") {
   return typeof item.price === "number" ? item.price : item.price[carrier][level];
 }
 
+/** Visits that can usually be done by video, and the plan row each falls under. */
+const BY_VIDEO = { pcp: "pcp", pcp_new: "pcp", urgent: "urgent", therapy: "mental", therapy60: "mental", therapy_new: "mental", psych: "mental", psych_new: "mental" };
+
+/**
+ * The same care by video, if this plan's own video service makes it cheaper; otherwise the item unchanged.
+ * `willing` is whether the person would swap an in-person visit for video.
+ */
+export function byVideo(plan, item, willing) {
+  const offer = plan.virtual;
+  if (!offer) return item;
+  if (item.benefit === "virtual") {
+    if (offer.free) return { ...item, free: true };
+    return offer.same_as ? { ...item, benefit: offer.same_as } : item;
+  }
+  const row = willing && BY_VIDEO[item.id];
+  if (!row) return item;
+  if (offer.free?.includes(row)) return { ...item, free: true, video: true };
+  if (offer.copay?.[row] != null) return { ...item, rule: { copay: offer.copay[row], ded: false }, video: true };
+  return item;
+}
+
 /**
  * Run a whole year of care. `care` is [{ item, qty }].
  * Visits are spread evenly over the year so deductibles fill up in a realistic order.
  */
-export function simulate(design, care, carrier, { level = "mid", fees = {}, freeVirtual = false, start } = {}) {
+export function simulate(plan, design, care, { level = "mid", fees = {}, video = false, start } = {}) {
   const year = newYear(design, start);
+  const swapped = care.map(({ item, qty }) => ({ item: byVideo(plan, item, video), qty }));
   const events = [];
-  care.forEach(({ item, qty }, order) => {
+  swapped.forEach(({ item, qty }, order) => {
     for (let i = 0; i < qty; i++) events.push({ item, order, when: (i + 0.5) / qty });
   });
   events.sort((a, b) => a.when - b.when || a.order - b.order);
-  const lines = care.map(({ item, qty }) => ({ item, qty, owe: 0, allowed: 0 }));
+  const lines = swapped.map(({ item, qty }) => ({ item, qty, owe: 0, allowed: 0 }));
   for (const { item, order } of events) {
-    const free = freeVirtual && item.benefit === "virtual";
     const fee = item.facility ? fees[item.facility].typical : 0;
-    const claims = visit(design, year, free ? { ...item, preventive: true } : item, priceFor(item, carrier, level), fee);
+    const claims = visit(design, year, item, priceFor(item, plan.carrier, level), fee);
     lines[order].owe = cents(lines[order].owe + sum(claims, "owe"));
     lines[order].allowed = cents(lines[order].allowed + sum(claims, "allowed"));
   }
@@ -149,6 +175,8 @@ export const povertyLine = (size) => 15960 + 5680 * (Math.max(1, size) - 1);
 
 /** Children under 19 qualify for Apple Health for Kids up to this share of the poverty line. */
 const KIDS_LIMIT = 317;
+/** Apple Health for Pregnant Individuals, any immigration status (HCA 19-0096, April 2026). */
+const PREGNANCY_LIMIT = 215;
 
 /** IRS Rev. Proc. 2026-26: share of income you're expected to pay for the benchmark plan. */
 const EXPECTED_SHARE = [
@@ -178,16 +206,24 @@ export function fullPremium(plan, ages) {
 /**
  * What help a household gets. `income` null means "don't count on any".
  * `noFederal` is for people who can't get federal credits, such as many immigrants from 2027.
- * Returns { fpl, credit, csr, stateAid, medicaid, kids, ages }, where `ages` is who needs a
- * marketplace plan and `kids` is how many children Apple Health for Kids should cover instead.
+ * `pregnantAge` is the age of a pregnant adult, who can get Apple Health at a higher income.
+ * Returns { fpl, credit, csr, stateAid, medicaid, kids, pregnant, ages }, where `ages` is who needs a
+ * marketplace plan (`nobodyLeft` if Apple Health could cover them all) and `kids` is how many children Apple Health for Kids should cover instead.
  */
-export function financialHelp(plans, { ages: everyone, income, size, noFederal = false }) {
-  const unknown = { fpl: null, credit: 0, csr: null, stateAid: 0, medicaid: false, kids: 0, ages: everyone, noFederal };
+export function financialHelp(plans, { ages: everyone, income, size, noFederal = false, pregnantAge = null }) {
+  const unknown = { fpl: null, credit: 0, csr: null, stateAid: 0, medicaid: false, kids: 0, pregnant: false, ages: everyone, nobodyLeft: false, noFederal };
   if (income == null || !everyone.length) return unknown;
   const fpl = (income / povertyLine(Math.max(size || 1, everyone.length))) * 100;
-  const ages = fpl <= KIDS_LIMIT ? everyone.filter((a) => a >= 19) : everyone;
+  const ages = everyone.filter((a) => a >= 19 || fpl > KIDS_LIMIT);
   const none = { ...unknown, ages, kids: everyone.length - ages.length };
-  if (!ages.length) return { ...none, fpl, ages: everyone };
+  const who = pregnantAge === null ? -1 : ages.findIndex((a) => a === pregnantAge && a >= 19);
+  // The baby counts as a household member for pregnancy coverage.
+  if (who >= 0 && (income / povertyLine(Math.max(size || 1, everyone.length) + 1)) * 100 <= PREGNANCY_LIMIT) {
+    none.pregnant = true;
+    ages.splice(who, 1);
+  }
+  // Everyone may have Apple Health. Still price plans for them, at full cost, in case they don't.
+  if (!ages.length) return { ...none, fpl, ages: everyone, nobodyLeft: true };
   if (noFederal) return { ...none, fpl, medicaid: fpl < 138, stateAid: fpl <= 250 ? 185 * ages.length : 0 };
   if (fpl < 138) return { ...none, fpl, medicaid: true };
   const share = expectedShare(fpl);
@@ -234,15 +270,16 @@ export function rankPlans({ plans, designs }, care, household, options = {}) {
     .filter((p) => canBuy(p, ages))
     .map((plan) => {
       const design = designFor(plan, designs, help.csr);
-      const run = simulate(design, care, plan.carrier, { ...options, freeVirtual: plan.free_virtual });
+      const run = simulate(plan, design, care, options);
       const monthly = netPremium(plan, ages, help);
       const premium = cents(monthly * 12);
       // Best case: the same care, all at clinics priced near the bottom of the insurer's range.
-      const thrifty = simulate(design, care, plan.carrier, { ...options, level: "low", freeVirtual: plan.free_virtual }).owe;
+      const thrifty = simulate(plan, design, care, { ...options, level: "low" }).owe;
       const full = fullPremium(plan, ages);
       const credit = plan.metal === "Catastrophic" ? 0 : cents(Math.min(full, help.credit));
       const savings = { full, credit, state: cents(full - credit - monthly) };
-      return { plan, design, run, monthly, savings, best: cents(premium + Math.min(thrifty, run.owe)), premium, care: run.owe, total: cents(premium + run.owe), worst: cents(premium + design.oop_max) };
+      const videoSaves = run.lines.some((l) => l.item.video) ? cents(simulate(plan, design, care, { ...options, video: false }).owe - run.owe) : 0;
+      return { plan, design, run, monthly, savings, videoSaves, best: cents(premium + Math.min(thrifty, run.owe)), premium, care: run.owe, total: cents(premium + run.owe), worst: cents(premium + design.oop_max) };
     })
     .sort((a, b) => a.total - b.total || a.worst - b.worst);
   return { help, rows };

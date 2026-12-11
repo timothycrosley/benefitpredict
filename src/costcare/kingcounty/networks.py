@@ -40,5 +40,13 @@ def hospital_system(clinic: str) -> str | None:
     return next((s for s, pattern in HOSPITAL_SYSTEMS.items() if re.search(pattern, clinic, re.I)), None)
 
 
+def needs_referral(carrier: str, clinic: str) -> bool:
+    """Kaiser pays outside groups mostly on referral, so a price in its file isn't open access.
+
+    Its 2027 benefit summary: the plan covers a specialist "only if you have a referral".
+    """
+    return carrier == "kaiser" and not re.search(r"\b(kaiser|permanente)\b", clinic, re.I)
+
+
 def out_of_network(carrier: str, clinic: str) -> bool:
     return carrier in NOT_IN_NETWORK and hospital_system(clinic) in NOT_IN_NETWORK[carrier][1]

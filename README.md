@@ -24,9 +24,11 @@ It's a static site. Nothing people enter leaves their browser.
 - **2026 and 2027 share one set of prices:** the latest files insurers have published. Contracts can change in January.
 - **Non-standard Silver plans** (such as UHC Silver Copay Focus): the income-based Silver variants aren't included, so they show standard cost sharing.
 - **Thin local data:** when an insurer lists fewer than 3 clinics for a service, its typical price is borrowed from the other insurers and marked as such. This is most common for UnitedHealthcare and CHPW.
-- **Networks:** rate files can list providers outside a plan's network. `networks.py` removes hospital systems missing from an insurer's published list (LifeWise leaves out UW Medicine and six others). Regence's BlueCard entries are hidden by default, since Regence lists that access for other counties, not King.
+- **Networks:** rate files can list providers outside a plan's network. `networks.py` removes hospital systems missing from an insurer's published list (LifeWise leaves out UW Medicine and six others). Kaiser's file lists outside groups it pays on referral, so those don't count as keeping your doctor. Regence's BlueCard entries are hidden by default, since Regence lists that access for other counties, not King.
+- **Video visits** count only what an insurer documents (`virtual_care` in `benefits.py`). Molina, Premera, LifeWise, and BridgeSpan have nothing cheaper on file.
 - **Hospital facility fees** on scans and procedures use typical prices from Regence and CHPW files plus the plan's outpatient facility share. Whole hospital systems are marked, so some freestanding sites are marked too.
 - **Cascade Care Savings** follow the final 2027 policy: Cascade Silver and Gold, plus Cascade Bronze for people who can't get federal credits. Insurers must also sell Cascade Bronze, so Wellpoint is excluded.
+- **Apple Health:** pregnant adults are left out of plan prices up to 215% of the poverty line, counting the baby. Adults under 138% see "likely" if they have a child under 14 and "may" otherwise, because of the 2027 work rules.
 - **Children under 19** are left out of plan prices at or below 317% of the poverty line, where Apple Health for Kids applies.
 - **Hospital fees** (ER, births, scopes) are typical county amounts from Regence and CHPW files, not one hospital's price.
 - **Pharmacies can't be ranked.** Insurers don't publish usable pharmacy prices, and drug tiers are assumed (the user can change them).

@@ -222,3 +222,59 @@ test("scans and procedures carry a hospital price; free preventive care doesn't"
   for (const id of ["us_abd", "mri_knee", "xray_chest", "biopsy", "echo"]) assert.ok(item(id).hospital.typical > 50, id);
   for (const id of ["mammo", "colonoscopy", "pcp", "birth"]) assert.equal(item(id).hospital, undefined, id);
 });
+
+test("pregnant adults get Apple Health up to 215%, counting the baby", () => {
+  const help = (over) => E.financialHelp(book.plans, { ages: [34, 33], income: 55000, size: 2, pregnantAge: 33, ...over });
+  // $55,000 is 254% for two people but 201% with the baby counted.
+  const yes = help();
+  assert.deepEqual([yes.pregnant, yes.ages], [true, [34]]);
+  assert.equal(help({ pregnantAge: null }).pregnant, false);
+  assert.equal(help({ income: 60000 }).pregnant, false); // 220%
+  assert.equal(help({ noFederal: true }).pregnant, true, "immigration status doesn't matter");
+  const alone = E.financialHelp(book.plans, { ages: [33], income: 30000, size: 1, pregnantAge: 33 });
+  assert.deepEqual([alone.pregnant, alone.nobodyLeft, alone.ages, alone.credit], [true, true, [33], 0]);
+  assert.ok(E.rankPlans(book, [], { ages: [33], income: 30000, size: 1, pregnantAge: 33 }).rows.length > 40, "still shows plans");
+});
+
+test("an everyday generic uses the plan's copay, or a typical price without one", () => {
+  const owe = (design) => E.visit(design, E.newYear(design), item("rx_generic"), item("rx_generic").price)[0].owe;
+  assert.equal(owe(bronze), 32);
+  assert.equal(owe(silver), 25);
+  assert.equal(owe(complete), 10);
+  assert.equal(owe(book.designs["87718WA2170028"]), item("rx_generic").price); // Bronze Basic 10K: full price until the deductible
+  assert.ok(item("rx_generic").price > 8 && item("rx_generic").price < 25);
+});
+
+test("video visits swap in only where the plan's documents support it", () => {
+  const plan = (id, b = book) => b.plans.find((p) => p.id === id);
+  const year = (id, care, video) => {
+    const p = plan(id);
+    return E.simulate(p, book.designs[p.design], care.map(([i, qty]) => ({ item: item(i), qty })), { fees: facility, video });
+  };
+  const essential = "87718WA2170004";
+  const cascade = "87718WA2170015";
+  // Regence Bronze Essential: free video therapy instead of full price until a $9,000 deductible.
+  assert.ok(year(essential, [["therapy", 45]], false).owe > 4000);
+  assert.equal(year(essential, [["therapy", 45]], true).owe, 0);
+  // Regence Cascade Bronze: therapy is $1 twice, then $45, in person or by video. Primary care is $40 by video.
+  assert.equal(year(cascade, [["therapy", 45]], true).owe, 2 + 43 * 45);
+  assert.equal(year(cascade, [["therapy", 45]], false).owe, 2 + 43 * 45);
+  assert.deepEqual([false, true].map((v) => year(cascade, [["pcp", 4]], v).owe), [92, 82]);
+  // Ambetter's free video doctors are for urgent needs, not therapy.
+  assert.equal(year("61836WA0050036", [["urgent", 1]], true).owe, 0);
+  assert.equal(year("61836WA0050036", [["therapy", 3]], true).owe, 47);
+  // UHC's Cascade plans charge their urgent care copay for video.
+  assert.equal(E.byVideo(plan("62650WA0020008"), item("virtual"), false).benefit, "urgent");
+  assert.equal(E.byVideo(plan("49831WA1940005"), item("therapy"), true).video, undefined);
+});
+
+test("being willing to use video never costs more", () => {
+  const care = ["pcp", "urgent", "therapy", "psych", "specialist", "mri_knee"].map((id) => ({ item: item(id), qty: 4 }));
+  for (const { plans, designs } of [book, book26]) {
+    for (const p of plans) {
+      const run = (video) => E.simulate(p, designs[p.design], care, { fees: facility, video }).owe;
+      // A free visit can leave more of the deductible to pay elsewhere, but never more than it saved.
+      assert.ok(run(true) <= run(false) + 0.01, p.id);
+    }
+  }
+});

@@ -12,7 +12,7 @@ from pathlib import Path
 from costcare.kingcounty import benefits
 from costcare.kingcounty.drugs import DRUGS, load_prices
 from costcare.kingcounty.filings import king_county_filings
-from costcare.kingcounty.networks import HOSPITAL_SYSTEMS, NOT_IN_NETWORK, hospital_system
+from costcare.kingcounty.networks import HOSPITAL_SYSTEMS, NOT_IN_NETWORK, hospital_system, needs_referral
 from costcare.kingcounty.prices import BLUECARD, CARRIERS, SOURCES, PriceBook, summarize, tidy_name
 from costcare.kingcounty.registry import in_king
 from costcare.kingcounty.services import GROUPS, SERVICES, Service
@@ -32,6 +32,14 @@ CARRIER_INFO = {
 
 # Below this many clinics an insurer's own "typical" price is too thin to trust.
 MIN_CLINICS = 3
+
+
+# Clinics and doctors carry one bit per insurer, then one for BlueCard and one for "Kaiser, by referral".
+REFERRAL_BIT = len(SOURCES)
+
+
+def network_bit(carrier: str, clinic: str) -> int:
+    return 1 << (REFERRAL_BIT if needs_referral(carrier, clinic) else SOURCES.index(carrier))
 
 
 def short_name(plan: dict) -> str:
@@ -55,8 +63,8 @@ def plan_rows(filings: list[dict], year: int = 2027) -> tuple[list[dict], dict[s
         # State premium help needs a Cascade Silver/Gold plan from an insurer that also sells Cascade Bronze.
         if f["standard"] and f["metal"] in ("Silver", "Gold") and f["carrier"] != "wellpoint":
             row["state_aid"] = True
-        if f["carrier"] in benefits.FREE_VIRTUAL and f["standard"]:
-            row["free_virtual"] = True
+        if video := benefits.virtual_care(f, design, year):
+            row["virtual"] = video
         if booklet := benefits.BY_YEAR[year]["booklets"].get(f["id"]):
             row["source"] = booklet
         plans.append(row)
@@ -166,7 +174,7 @@ def build(parquet_dir: Path, nadac_csv: Path, cost_plus_json: Path, zcta_txt: Pa
         mask = 0
         for other in by_name[c["name"].lower()]:
             for (carrier,) in book.con.execute("SELECT DISTINCT carrier FROM g WHERE org = ?", [other]).fetchall():
-                mask |= 1 << SOURCES.index(carrier)
+                mask |= network_bit(carrier, c["name"])
         row = {"n": c["name"], "in": mask}
         if hospital_system(c["name"]):
             row["h"] = 1
@@ -185,13 +193,13 @@ def build(parquet_dir: Path, nadac_csv: Path, cost_plus_json: Path, zcta_txt: Pa
     # Doctors by name, so people can check their own. [npi, name, clinic, insurers]; bits as in clinics.
     doctors, places = [], {}
     for npi, first, last, cred, org, carriers in book.con.execute(
-        "SELECT r.npi, r.first, r.last, r.cred, arg_max(o.org, o.n), list(DISTINCT g.carrier) FROM reg r JOIN g USING (npi)"
+        "SELECT r.npi, r.first, r.last, r.cred, arg_max(o.org, o.n), list(DISTINCT [g.carrier, g.org]) FROM reg r JOIN g USING (npi)"
         " JOIN (SELECT npi, org, count(DISTINCT carrier) n FROM g GROUP BY 1, 2) o USING (npi)"
         " WHERE r.kind = '1' AND r.king AND r.last <> '' GROUP BY ALL ORDER BY r.last, r.first"
     ).fetchall():
         title = re.sub(r"[^A-Za-z, -]", "", cred).strip(" ,")
         name = f"{tidy_name(first)} {tidy_name(last)}" + (f", {title}" if 0 < len(title) <= 12 else "")
-        doctors.append([npi, name, places.setdefault(book.clinics[org]["name"], len(places)), sum(1 << SOURCES.index(c) for c in carriers)])
+        doctors.append([npi, name, places.setdefault(book.clinics[org]["name"], len(places)), sum({network_bit(c, book.clinics[o]["name"]) for c, o in carriers})])
 
     prices, missing = load_prices(nadac_csv, cost_plus_json)
     drugs = [
@@ -205,6 +213,14 @@ def build(parquet_dir: Path, nadac_csv: Path, cost_plus_json: Path, zcta_txt: Pa
     old_plans, old_designs = plan_rows(king_county_filings(2026), 2026)
     for p in old_plans:
         del p["premiums"]
+    # For people with "some generic" rather than a named drug: the middle of our everyday generics.
+    everyday = [d["price"] for d in drugs if d["tier"] == 1 and not d.get("preventive")]
+    drugs.insert(0, {
+        "id": "rx_generic", "name": "Everyday generic prescription", "group": "rx", "benefit": "rx1", "per": "30-day fill", "tier": 1,
+        "price": round(statistics.median(everyday), 2), "any_generic": True, "words": "medicine medication pill tier 1 any common",
+        "note": "Uses your plan's generic copay if it has one. Otherwise it's a typical price for common generics. Pick your exact medicine for a closer estimate.",
+    })
+
     write("plans.json", {"2026": {"plans": old_plans, "designs": old_designs}, "2027": {"plans": plans, "designs": designs}})
     write("services.json", {"groups": GROUPS, "services": services_out, "drugs": drugs, "facility": book.facility_fees()})
     write("clinics.json", clinics)

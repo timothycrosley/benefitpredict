@@ -79,8 +79,8 @@ OTHER: dict[str, dict] = {
     "80473WA1000013": _design(2100, 7000, "$20* $40* $20* $0* $45* 20%* 20%* 20%* 20%* $40* $20* $20* $40* 20%* 20%* 20%* 20%* 20%* $20* 20%* 50%* 50%*", assumed=["pt", "allergy", "dme"], source=KP, hsa=True),
     "49831WA1940001": _design(1500, 6800, "$15 $45 $45 $15 $45 30%* 30%* 30%* 30%* $45 $15 $15 $45 30%* 30%* 30%* 30%* 30%* $10 30%* 45%* 50%*", first=[{"rows": ["pcp"], "count": 2, "copay": 1}], assumed=["virtual", "chiro", "acupuncture", "allergy"], stale="Premera has not posted a 2027 benefit summary for this plan. Its 2027 premium and deductible are confirmed; copays and the out-of-pocket limit are from 2026.", source="https://www.premera.com/documents/045675_2026.pdf"),
     "49831WA1940003": _design(6800, 8800, PREMERA_BRONZE, first=[{"rows": ["pcp"], "count": 2, "copay": 1}], assumed=["virtual", "chiro", "acupuncture", "allergy"], stale="Premera has not posted a 2027 benefit summary for this plan. Its 2027 premium and deductible are confirmed; copays and the out-of-pocket limit are from 2026.", source="https://www.premera.com/documents/045681_2026.pdf"),
-    "87718WA2170004": _design(9000, 12000, _flat("10%*", "$15 30%* 40%* 50%*"), first=[{"rows": ["pcp", "specialist", "urgent"], "count": 4, "copay": 60}], assumed=["virtual", "chiro", "acupuncture", "allergy"], source=REG.format("WMW30942")),
-    "87718WA2170028": _design(10000, 12000, _flat("50%*", "20%* 30%* 40%* 50%*"), assumed=["virtual", "chiro", "acupuncture", "allergy"], source=REG.format("WMW30973")),
+    "87718WA2170004": _design(9000, 12000, "10%* 10%* 10%* $0 " + " ".join(["10%*"] * 14) + " $15 30%* 40%* 50%*", first=[{"rows": ["pcp", "specialist", "urgent"], "count": 4, "copay": 60}], assumed=["allergy"], source=REG.format("WMW30942")),
+    "87718WA2170028": _design(10000, 12000, _flat("50%*", "20%* 30%* 40%* 50%*"), assumed=["allergy"], source=REG.format("WMW30973")),
     "62650WA0020005": _design(11750, 11750, "0%* 0%* 0%* $0 " + " ".join(["0%*"] * 18), assumed=["chiro", "acupuncture", "allergy"], source=UHC.format("62650WA0020005")),
     "62650WA0020006": _design(7600, 11500, "$40 $100 40% $0 $60 $1000* $30 40%* 40%* $100 $100 $100 $100 40%* 40%* 40%* 40%* 40%* $10 40%* 45%* 50%*", assumed=["chiro", "acupuncture", "allergy"], source=UHC.format("62650WA0020006"), hospital={"lab": rule("$150"), "xray": rule("50%*"), "imaging": rule("50%*")}, tip="Labs and scans at a hospital cost far more than at a free-standing center on this plan."),
     "62650WA0020017": _design(0, 11800, "$20 $40 $45 $0 $30 $900 $30 $65 $275 $50 $50 $50 $40 30% $400 $500 $0 $2500 $15 $85* 40%* 50%*", rx_deductible=3200, max_days=3, assumed=["chiro", "acupuncture", "allergy"], source=UHC.format("62650WA0020017"), hospital={"lab": rule("$110"), "xray": rule("$120"), "imaging": rule("$600"), "surgery": rule("$750")}, tip="Labs and scans at a hospital cost about twice what a free-standing center costs on this plan."),
@@ -123,8 +123,8 @@ OTHER_2026: dict[str, dict] = {
     "49831WA1940003": _design(6650, 8800, PREMERA_BRONZE, first=_TWO_PCP, assumed=["virtual", *_ALT], source="https://www.premera.com/documents/045681_2026.pdf"),
     "49831WA1940004": _design(4500, 7600, "$25 $65 $65 $25 $65 30%* 30%* 30%* 30%* $40 $25 $25 $65 30%* 30%* 30%* 30%* 30%* $15 30%* 45%* 50%*", first=_TWO_PCP, assumed=["virtual", *_ALT], source="https://www.premera.com/documents/045683_2026.pdf"),
     "49831WA1940008": _design(6800, 8400, _flat("40%*", "40%* 40%* 40%* 50%*"), assumed=["virtual", *_ALT], source="https://www.premera.com/documents/045690_2026.pdf"),
-    "87718WA2170004": _design(8500, 10150, _flat("10%*", "$20 30%* 40%* 50%*"), first=[{"rows": ["pcp", "specialist", "urgent"], "count": 4, "copay": 60}], assumed=["virtual", *_ALT], source=REG.format("WMW30903")),
-    "87718WA2170026": _design(7000, 8300, _flat("50%*", "20%* 30%* 40%* 50%*"), assumed=["virtual", *_ALT], source=REG.format("WMW30900")),
+    "87718WA2170004": _design(8500, 10150, "10%* 10%* 10%* $0 " + " ".join(["10%*"] * 14) + " $20 30%* 40%* 50%*", first=[{"rows": ["pcp", "specialist", "urgent"], "count": 4, "copay": 60}], assumed=["allergy"], source=REG.format("WMW30903")),
+    "87718WA2170026": _design(7000, 8300, _flat("50%*", "20%* 30%* 40%* 50%*"), assumed=["allergy"], source=REG.format("WMW30900")),
     "62650WA0020005": _design(10150, 10150, "0%* 0%* 0%* $0 " + " ".join(["0%*"] * 18), assumed=_ALT, source=UHC_2026.format("62650WA0020005")),
     "62650WA0020021": _design(6300, 8050, "$50* $100* $100* 0%* $75* 30%* 30%* 30%* 30%* $100* $100* $100* $100* 30%* 30%* 30%* 30%* 30%* $30* 35%* 45%* 50%*", assumed=_ALT, source=UHC_2026.format("62650WA0020021"), hospital={"lab": rule("50%*"), "xray": rule("50%*"), "imaging": rule("50%*"), "surgery": rule("50%*")}, tip="Labs and scans at a hospital cost more than at a free-standing center on this plan."),
     "62650WA0020017": _design(0, 9750, "$20 $40 $45 $0 $75 $900 $20 $65 $275 $50 $50 $50 $40 30% $400 $500 $0 $2500 $20 $85* 40%* 50%*", rx_deductible=2500, max_days=3, assumed=_ALT, source=UHC_2026.format("62650WA0020017"), hospital={"lab": rule("$110"), "xray": rule("$120"), "imaging": rule("$600"), "surgery": rule("$750")}, tip="Labs and scans at a hospital cost about twice what a free-standing center costs on this plan."),
@@ -139,8 +139,45 @@ BY_YEAR = {
     2027: {"cascade": CASCADE, "csr": CASCADE_SILVER_CSR, "other": OTHER, "booklets": {}},
 }
 
-# Insurers whose own virtual-care service is free on their standard plans (stated in plan documents).
-FREE_VIRTUAL = {"ambetter", "kaiser", "uhc"}
+# Regence's brochures describe virtual care for every plan; its SBCs don't mention it.
+_REG_BROCHURE = {
+    2026: "https://beonbrand.getbynder.com/m/4c5755ae6880c0f7/original/Consumer-Plan-Brochure-Regence-Individual-2026-WW.pdf",
+    2027: "https://beonbrand.getbynder.com/asset/fa4f6f26-58f5-4e14-8088-bc3466417dc5/Consumer-Plan-Brochure-Regence-Individual-2027-CC.pdf",
+}
+
+
+def virtual_care(plan: dict, design: dict, year: int) -> dict | None:
+    """What a plan's own video service costs, where its documents say.
+
+    ``free`` lists the kinds of visit that cost $0 by video, ``copay`` any reduced copays. Free on-demand
+    video doctors are for urgent needs, so on most plans they don't replace a regular doctor or therapist.
+    Insurers with nothing documented (Molina, Premera, LifeWise, BridgeSpan) charge the in-person amount.
+    """
+    carrier, standard = plan["carrier"], plan["standard"]
+    if carrier == "regence":
+        source = _REG_BROCHURE[year]
+        if plan["id"] == "87718WA2170004":  # Bronze Essential
+            return {"by": "Doctor On Demand", "free": ["pcp", "urgent", "mental"], "source": source}
+        if standard and plan["metal"] == "Bronze" and year == 2027:
+            return {"by": "Doctor On Demand", "copay": {"pcp": 40}, "source": source}
+        return None
+    if carrier == "kaiser":
+        # HSA-style plans charge for video until the deductible is met.
+        if not standard and design["rules"]["virtual"]["ded"]:
+            return None
+        return {"by": "Kaiser phone or video", "free": ["pcp", "urgent"], "source": KP if year == 2027 else KP_2026}
+    if carrier == "ambetter":
+        return {"by": "Ambetter Virtual 24/7 Care", "free": ["urgent"], "source": "https://www.ambetterhealth.com/en/wa/programs-savings/ambetter-telehealth/"}
+    if carrier == "chpw":
+        return {"by": "CHPW Virtual Care (MDLive)", "free": ["urgent"], "source": "https://individualandfamily.chpw.org/member-center/virtual-care/"}
+    if carrier == "wellpoint":
+        return {"by": "Wellpoint's Sydney Health app", "free": ["urgent"], "source": "https://www.wellpoint.com/wa/individual-family/aca-marketplace"}
+    if carrier == "uhc":
+        if standard:  # its Cascade SBCs charge the urgent care copay
+            return {"by": "UnitedHealthcare virtual visits", "same_as": "urgent", "source": UHC.format(plan["id"]) if year == 2027 else UHC_2026.format(plan["id"])}
+        if not design["rules"]["virtual"]["ded"]:
+            return {"by": "UnitedHealthcare virtual visits", "free": ["urgent"], "source": design["source"]}
+    return None
 
 
 def design_for(plan_id: str, name: str, metal: str, year: int = 2027) -> tuple[str, dict]:

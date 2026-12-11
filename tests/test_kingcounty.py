@@ -6,10 +6,10 @@ import duckdb
 import pytest
 
 from costcare.kingcounty import benefits
-from costcare.kingcounty.build import drop_outliers, estimates, plan_rows
+from costcare.kingcounty.build import drop_outliers, estimates, network_bit, plan_rows
 from costcare.kingcounty.filings import king_county_filings, parse_rate_schedule
-from costcare.kingcounty.networks import hospital_system, out_of_network
-from costcare.kingcounty.prices import CARRIERS, PriceBook, _modifier_rank, summarize, tidy_name
+from costcare.kingcounty.networks import hospital_system, needs_referral, out_of_network
+from costcare.kingcounty.prices import CARRIERS, SOURCES, PriceBook, _modifier_rank, summarize, tidy_name
 from costcare.kingcounty.registry import in_king
 from costcare.kingcounty.services import BY_ID, GROUPS, SERVICES, WHO
 
@@ -113,6 +113,14 @@ def test_published_hospital_lists_beat_rate_files():
         assert not out_of_network("lifewise", name), name
     assert hospital_system("Swedish Health Services") == "Swedish"
     assert hospital_system("Diagnostic Services") is None
+
+
+def test_kaiser_outside_groups_need_a_referral():
+    for name in ("Swedish Medical Group", "Pacmed Clinics", "Washington Gastroenterology"):
+        assert needs_referral("kaiser", name) and not needs_referral("premera", name)
+        assert network_bit("kaiser", name) == 1 << len(SOURCES)
+    assert not needs_referral("kaiser", "Kaiser Permanente Washington")
+    assert network_bit("kaiser", "Kaiser Permanente Washington") == 1 << SOURCES.index("kaiser")
 
 
 def test_price_book_lists_only_clinics_that_do_the_work(tmp_path):
