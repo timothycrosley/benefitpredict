@@ -145,3 +145,29 @@ test("LifeWise Cascade Complete Gold 2026, late in the year", () => {
   assert.equal(owe({ deductible: 400, oop: 6990 }, "specialist", 167), 10);
   assert.equal(owe({ deductible: 1000, oop: 7000 }, "dme", 261.55), 0);
 });
+
+test("Cascade Care Savings apply only to eligible Cascade Silver and Gold plans", () => {
+  const eligible = book.plans.filter((p) => p.state_aid);
+  for (const p of eligible) assert.ok(p.standard && ["Silver", "Gold"].includes(p.metal) && p.carrier !== "wellpoint", p.id);
+  assert.equal(eligible.length, 27); // 6 from Ambetter, 3 from each of the other seven
+  const household = { ages: [40], income: 28000, size: 1 }; // 175% of the poverty line
+  const { help, rows } = E.rankPlans(book, [], household);
+  assert.equal(help.stateAid, 35);
+  for (const r of rows) {
+    assert.ok(Math.abs(r.savings.full - r.savings.credit - r.savings.state - r.monthly) < 0.02, r.plan.id);
+    const left = r.savings.full - r.savings.credit;
+    assert.ok(Math.abs(r.savings.state - (r.plan.state_aid ? Math.min(35, left) : 0)) < 0.02, r.plan.id);
+  }
+});
+
+test("no Cascade Care Savings above 250% of the poverty line", () => {
+  const aid = (income) => E.financialHelp(book.plans, { ages: [40], income, size: 1 }).stateAid;
+  assert.deepEqual([31900, 32000, 39900, 40000].map(aid), [35, 20, 20, 0]);
+});
+
+test("children are covered by Apple Health for Kids at lower incomes", () => {
+  const family = (income) => E.financialHelp(book.plans, { ages: [40, 38, 6], income, size: 3 });
+  const low = family(60000); // 220%
+  assert.deepEqual([low.kids, low.ages, low.stateAid], [1, [40, 38], 40]);
+  assert.deepEqual([family(95000).kids, family(95000).ages.length], [0, 3]); // 348%
+});

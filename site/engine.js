@@ -137,6 +137,9 @@ export function simulate(design, care, carrier, { level = "mid", fees = {}, free
 /** 2026 federal poverty guideline, used for 2027 coverage. */
 export const povertyLine = (size) => 15960 + 5680 * (Math.max(1, size) - 1);
 
+/** Children under 19 qualify for Apple Health for Kids up to this share of the poverty line. */
+const KIDS_LIMIT = 317;
+
 /** IRS Rev. Proc. 2026-26: share of income you're expected to pay for the benchmark plan. */
 const EXPECTED_SHARE = [
   [0, 133, 2.15, 2.15],
@@ -164,12 +167,16 @@ export function fullPremium(plan, ages) {
 
 /**
  * What help a household gets. `income` null means "don't count on any".
- * Returns { fpl, credit, csr, stateAid, medicaid }.
+ * Returns { fpl, credit, csr, stateAid, medicaid, kids, ages }, where `ages` is who needs a
+ * marketplace plan and `kids` is how many children Apple Health for Kids should cover instead.
  */
-export function financialHelp(plans, { ages, income, size }) {
-  const none = { fpl: null, credit: 0, csr: null, stateAid: 0, medicaid: false };
-  if (income == null || !ages.length) return none;
-  const fpl = (income / povertyLine(Math.max(size || 1, ages.length))) * 100;
+export function financialHelp(plans, { ages: everyone, income, size }) {
+  const unknown = { fpl: null, credit: 0, csr: null, stateAid: 0, medicaid: false, kids: 0, ages: everyone };
+  if (income == null || !everyone.length) return unknown;
+  const fpl = (income / povertyLine(Math.max(size || 1, everyone.length))) * 100;
+  const ages = fpl <= KIDS_LIMIT ? everyone.filter((a) => a >= 19) : everyone;
+  const none = { ...unknown, ages, kids: everyone.length - ages.length };
+  if (!ages.length) return { ...none, fpl, ages: everyone };
   if (fpl < 138) return { ...none, fpl, medicaid: true };
   const share = expectedShare(fpl);
   if (share === null) return { ...none, fpl };
@@ -177,11 +184,12 @@ export function financialHelp(plans, { ages, income, size }) {
   const benchmark = silver[Math.min(1, silver.length - 1)];
   const credit = cents(Math.max(0, benchmark - (income * share) / 12));
   return {
+    ...none,
     fpl,
     credit,
     csr: fpl <= 150 ? "94" : fpl <= 200 ? "87" : fpl <= 250 ? "73" : null,
+    // Cascade Care Savings, per person. netPremium applies it only to eligible Cascade Silver and Gold plans.
     stateAid: credit > 0 ? (fpl <= 200 ? 35 : fpl <= 250 ? 20 : 0) * ages.length : 0,
-    medicaid: false,
   };
 }
 
@@ -203,16 +211,20 @@ export const canBuy = (plan, ages) => plan.metal !== "Catastrophic" || ages.ever
 /** Rank every plan by total yearly cost: premiums plus your share of care. */
 export function rankPlans({ plans, designs }, care, household, options = {}) {
   const help = financialHelp(plans, household);
+  const { ages } = help;
   const rows = plans
-    .filter((p) => canBuy(p, household.ages))
+    .filter((p) => canBuy(p, ages))
     .map((plan) => {
       const design = designFor(plan, designs, help.csr);
       const run = simulate(design, care, plan.carrier, { ...options, freeVirtual: plan.free_virtual });
-      const monthly = netPremium(plan, household.ages, help);
+      const monthly = netPremium(plan, ages, help);
       const premium = cents(monthly * 12);
       // Best case: the same care, all at clinics priced near the bottom of the insurer's range.
       const thrifty = simulate(design, care, plan.carrier, { ...options, level: "low", freeVirtual: plan.free_virtual }).owe;
-      return { plan, design, run, monthly, best: cents(premium + Math.min(thrifty, run.owe)), premium, care: run.owe, total: cents(premium + run.owe), worst: cents(premium + design.oop_max) };
+      const full = fullPremium(plan, ages);
+      const credit = plan.metal === "Catastrophic" ? 0 : cents(Math.min(full, help.credit));
+      const savings = { full, credit, state: cents(full - credit - monthly) };
+      return { plan, design, run, monthly, savings, best: cents(premium + Math.min(thrifty, run.owe)), premium, care: run.owe, total: cents(premium + run.owe), worst: cents(premium + design.oop_max) };
     })
     .sort((a, b) => a.total - b.total || a.worst - b.worst);
   return { help, rows };
