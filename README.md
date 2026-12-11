@@ -33,7 +33,8 @@ It's a static site. Nothing people enter leaves their browser.
 - **Apple Health:** adults who are pregnant, or were in the past 12 months, are left out of plan prices up to 215% of the poverty line, counting an unborn baby. After-Pregnancy Coverage ends 12 months after the month the pregnancy ended, but the whole year is left out. Adults under 138% see "likely" if they have a child under 14 and "may" otherwise, because of the 2027 work rules.
 - **Children under 19** are left out of plan prices at or below 317% of the poverty line, where Apple Health for Kids applies.
 - **Hospital fees** (ER, births, scopes) are typical county amounts from Regence and CHPW files, not one hospital's price.
-- **Pharmacies can't be ranked.** Insurers don't publish usable pharmacy prices, and drug tiers are assumed (the user can change them).
+- **Pharmacies can't be ranked.** Insurers don't publish usable pharmacy prices, so prices are national averages.
+- **Drug lists** are read from each insurer's PDF (`druglists.py`). Where the PDF is unclear, the site says so instead of guessing. Molina hadn't posted 2027 when this was built, so its October 2026 list stands in.
 - **Rows an SBC doesn't spell out** (often chiropractic, acupuncture, allergy) use the closest match. See `assumed` in `benefits.py`.
 
 ## How it's built
@@ -45,6 +46,8 @@ src/costcare/kingcounty/
   filings.py    premiums parsed from state PDFs
   registry.py   who and where (NPPES)
   prices.py     insurer files + registry -> price per clinic
+  medicines.py  common medicines, generic and brand
+  druglists.py  each insurer's drug list: tiers, prior authorization, step therapy
   drugs.py      prescription prices
   fetch.py      downloads; build.py writes site/data
 site/engine.js  the benefits math (pure functions)

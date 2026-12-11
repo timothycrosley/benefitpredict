@@ -303,3 +303,36 @@ test("Ambetter's Cascade Select plans use their own, smaller network", () => {
   assert.ok(covered("ambetter-select") < 0.8 * covered("ambetter"), "only part of PacMed");
   assert.ok(item("therapy").price["ambetter-select"].mid > 0);
 });
+
+test("medicines follow each plan's own drug list", () => {
+  const plan = (id) => book.plans.find((p) => p.id === id);
+  const byCarrier = (c) => book.plans.find((p) => p.carrier === c && p.metal === "Gold");
+  const regence = plan("87718WA2170013");
+  for (const { plans } of [book, book26]) for (const p of plans) assert.ok(item("rx_sertraline").on[p.drugs], p.id);
+  // Read by hand from Regence's 2027 list: Ozempic is tier 2 with prior authorization, Lipitor isn't listed.
+  assert.deepEqual(E.coverage(regence, item("rx_ozempic")), { tier: 2, pa: true, st: false, ql: true, limit: "1 pen/28 days" });
+  assert.deepEqual(E.coverage(regence, item("rx_atorvastatin_brand")), { out: true });
+  // CHPW uses step therapy for Ozempic instead; Wellpoint doesn't list it; UnitedHealthcare's tier 1 is free.
+  assert.equal(E.coverage(byCarrier("chpw"), item("rx_ozempic")).st, true);
+  assert.equal(E.coverage(byCarrier("wellpoint"), item("rx_ozempic")).out, true);
+  assert.equal(E.coverage(byCarrier("uhc"), item("rx_atorvastatin")).tier, 0);
+});
+
+test("an unlisted medicine is full price and counts toward nothing", () => {
+  const regence = book.plans.find((p) => p.id === "87718WA2170013");
+  const design = book.designs[regence.design];
+  const brand = item("rx_atorvastatin_brand");
+  const year = E.newYear(design);
+  const [c] = E.visit(design, year, E.asListed(regence, brand), brand.price);
+  assert.deepEqual([c.owe, c.planPays, c.why, year.oop, year.deductible], [brand.price, 0, "uncovered", 0, 0]);
+  // Comparing plans, the generic is filled instead when the plan covers that.
+  const swapped = E.asListed(regence, { ...brand, twinItem: item("rx_atorvastatin") }, true);
+  assert.deepEqual([swapped.id, swapped.insteadOf.id, swapped.uncovered], ["rx_atorvastatin", "rx_atorvastatin_brand", undefined]);
+  // Spending past the plan's limit on an uncovered medicine raises the worst case.
+  const household = { ages: [40], income: null, size: 1 };
+  const wegovy = [{ item: item("rx_wegovy"), qty: 12 }];
+  const row = E.rankPlans(book, wegovy, household, { fees: facility }).rows.find((r) => r.plan.id === regence.id);
+  assert.ok(row.worst > row.premium + row.design.oop_max + 12000);
+  // A tier someone set themselves wins.
+  assert.equal(E.asListed(regence, { ...brand, tierSet: true }).uncovered, undefined);
+});

@@ -10,7 +10,8 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from costcare.kingcounty import benefits
-from costcare.kingcounty.drugs import DRUGS, load_prices
+from costcare.kingcounty.druglists import LISTS, drug_coverage, list_for
+from costcare.kingcounty.drugs import load_drugs
 from costcare.kingcounty.filings import king_county_filings
 from costcare.kingcounty.networks import HOSPITAL_SYSTEMS, NOT_IN_NETWORK, bluecard_confirmed, hospital_system, needs_referral
 from costcare.kingcounty.prices import AMBETTER_SELECT, BLUECARD, CARRIERS, SOURCES, PriceBook, summarize, tidy_name
@@ -59,6 +60,7 @@ def plan_rows(filings: list[dict], year: int = 2027) -> tuple[list[dict], dict[s
         key, design = benefits.design_for(f["id"], f["name"], f["metal"], year)
         designs[key] = design
         row = {**f, "name": short_name(f), "design": key}
+        row["drugs"] = f"{list_for(f)}@{year}"
         if f["carrier"] == "ambetter" and "Cascade Select" in f["name"]:
             row["net"] = AMBETTER_SELECT
         if f["metal"] in ("Bronze", "Catastrophic") or design.get("hsa"):
@@ -112,7 +114,7 @@ def _sells_equipment(book: PriceBook, org: str, s: Service) -> bool:
     return bool(supplier) or len(book.clinics[org]["people"]) <= 12
 
 
-def build(parquet_dir: Path, nadac_csv: Path, cost_plus_json: Path, zcta_txt: Path, site: Path) -> dict:
+def build(parquet_dir: Path, druglists: Path, nadac_csv: Path, cost_plus_json: Path, zcta_txt: Path, site: Path) -> dict:
     out = site / "data"
     (out / "prices").mkdir(parents=True, exist_ok=True)
 
@@ -220,13 +222,10 @@ def build(parquet_dir: Path, nadac_csv: Path, cost_plus_json: Path, zcta_txt: Pa
         name = f"{tidy_name(first)} {tidy_name(last)}" + (f", {title}" if 0 < len(title) <= 12 else "")
         doctors.append([npi, name, places.setdefault(book.clinics[org]["name"], len(places)), sum({network_bit(c, book.clinics[o]["name"]) for c, o in carriers})])
 
-    prices, missing = load_prices(nadac_csv, cost_plus_json)
-    drugs = [
-        {"id": d.id, "name": d.name, "group": "rx", "benefit": f"rx{d.tier}", "per": "30-day fill", "tier": d.tier, **prices[d.id],
-         **({"words": d.words} if d.words else {}), **({"note": d.note} if d.note else {}),
-         **({"preventive": True} if d.preventive else {}), **({"insulin": True} if d.insulin else {})}
-        for d in DRUGS if d.id in prices
-    ]
+    drugs, missing = load_drugs(nadac_csv, cost_plus_json)
+    on_list = drug_coverage(druglists)
+    for d in drugs:
+        d["on"] = on_list[d["id"]]
 
     # 2026 plans can't be bought any more, so their premiums aren't needed.
     old_plans, old_designs = plan_rows(king_county_filings(2026), 2026)
@@ -241,7 +240,7 @@ def build(parquet_dir: Path, nadac_csv: Path, cost_plus_json: Path, zcta_txt: Pa
     })
 
     write("plans.json", {"2026": {"plans": old_plans, "designs": old_designs}, "2027": {"plans": plans, "designs": designs}})
-    write("services.json", {"groups": GROUPS, "services": services_out, "drugs": drugs, "facility": book.facility_fees()})
+    write("services.json", {"groups": GROUPS, "services": services_out, "drugs": drugs, "facility": book.facility_fees(), "lists": {f"{name}@{y}": url for name, years in LISTS.items() for y, url in years.items()}})
     write("clinics.json", clinics)
     write("doctors.json", {"places": list(places), "doctors": doctors})
     write("zips.json", zips)

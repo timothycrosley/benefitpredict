@@ -7,7 +7,9 @@ import pytest
 
 from costcare.kingcounty import benefits
 from costcare.kingcounty.build import drop_outliers, estimates, network_bit, plan_rows
+from costcare.kingcounty.druglists import list_for, look_up, short_code
 from costcare.kingcounty.filings import king_county_filings, parse_rate_schedule
+from costcare.kingcounty.medicines import MEDICINES
 from costcare.kingcounty.networks import hospital_system, needs_referral, out_of_network
 from costcare.kingcounty.prices import CARRIERS, SOURCES, PriceBook, _modifier_rank, summarize, tidy_name
 from costcare.kingcounty.registry import in_king
@@ -165,3 +167,39 @@ def test_price_book_lists_only_clinics_that_do_the_work(tmp_path):
     book = PriceBook(tmp_path, tmp_path / "registry.parquet")
     prices = book.service_prices(BY_ID["mri_knee"])
     assert {book.clinics[org]["name"]: row for org, row in prices.items()} == {"City Imaging": {"regence": 300.0}}
+
+
+def _covered(source, rows, key, kind="generic", text=""):
+    medicine = next(m for m in MEDICINES if m.key == key)
+    version = medicine.generic if kind == "generic" else medicine.brand
+    everything = " ".join([text, *(r[0] for r in rows)]).lower()
+    return short_code(look_up({"rows": rows, "text": everything}, source, medicine, kind, version))
+
+
+def test_drug_lists_tell_medicines_apart():
+    rows = [
+        ("amlodipine besylate-benazepril hcl", "2", ""), ("amlodipine besylate oral tablet 2.5 mg, 5 mg", "1", ""),
+        ("metformin hcl er oral tablet extended release 24 hour", "3", "PA"), ("metformin hcl oral tablet", "1", ""),
+        ("sertraline hcl oral capsule 150 mg", "4", "PA; QL"), ("sertraline hcl oral tablet", "1", ""),
+        ("OZEMPIC SUBCUTANEOUS PEN INJECTOR", "2", "PA; QL (1 pen/28 days)"), ("sildenafil citrate oral tablet 20 mg", "4", "PA"),
+        ("INFUSED THING", "M", ""),
+    ]
+    assert _covered("regence", rows, "amlodipine") == "1", "not the combination pill"
+    assert (_covered("regence", rows, "metformin"), _covered("regence", rows, "metformin_er")) == ("1", "3p")
+    assert _covered("regence", rows, "sertraline") == "1", "tablet, not the capsule"
+    assert _covered("regence", rows, "ozempic", "brand") == "2pq|1 pen/28 days"
+    assert _covered("regence", rows, "sildenafil") == "o", "listed only at the 20 mg strength"
+
+
+def test_drug_lists_only_say_no_when_sure():
+    generic = [("atorvastatin calcium tab 20 mg (Lipitor)", "1", "")]
+    assert _covered("regence", generic, "atorvastatin", "brand") == "-", "naming the brand beside its generic isn't coverage"
+    assert _covered("regence", [], "atorvastatin", "brand", text="LIPITOR oral tablet") == "?", "mentioned, but not in a row we could read"
+    assert _covered("ambetter", [("SUBOXONE", "NF", "")], "buprenorphine", "brand") == "-"
+
+
+def test_drug_list_tiers_match_copays():
+    row = [("sertraline hcl oral tablet", "2", "")]
+    assert [_covered(s, row, "sertraline") for s in ("regence", "uhc", "molina")] == ["2", "1", "1"], "some lists start at a $0 tier"
+    plans = {p["id"]: list_for(p) for p in king_county_filings(2026)}
+    assert plans["49831WA1940008"] == "premera-hsa" and plans["61836WA0050008"] == "ambetter" and plans["61836WA0050036"] == "ambetter-cascade"

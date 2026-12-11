@@ -96,6 +96,11 @@ export function claim(design, year, row, allowed, { days = 1, insulin = false, r
  */
 export function visit(design, year, item, price, fee = 0, hospitalPrice = 0) {
   const opts = { insulin: Boolean(item.insulin), rule: item.rule };
+  if (item.uncovered) {
+    // Not on the drug list: the plan pays nothing, and it counts toward nothing. Pay cash if that's cheaper.
+    const owe = cents(Math.min(price, item.cash ?? price));
+    return [{ row: item.benefit, allowed: owe, deductible: 0, copay: 0, coinsurance: 0, owe, planPays: 0, why: "uncovered" }];
+  }
   if (item.preventive || item.free) return [claim(design, year, "preventive", price)];
   if (item.facility === "er") return [claim(design, year, "er", price + fee)];
   if (hospitalPrice) {
@@ -125,6 +130,35 @@ export function priceFor(item, carrier, level = "mid") {
   return typeof item.price === "number" ? item.price : item.price[carrier][level];
 }
 
+/**
+ * How a plan's drug list covers a medicine: { tier, pa, st, ql, limit }, or { out } if it isn't listed,
+ * or { unsure }, { other } (only in other strengths or forms), or { medical }. Null if we have no list for it.
+ */
+export function coverage(plan, item) {
+  const code = item.on?.[plan.drugs];
+  if (!code) return null;
+  const special = { "-": "out", "?": "unsure", o: "other", m: "medical" }[code[0]];
+  if (special) return { [special]: true };
+  const [head, limit] = code.split("|");
+  return { tier: Number(head[0]), pa: head.includes("p"), st: head.includes("s"), ql: head.includes("q"), limit };
+}
+
+/**
+ * A medicine as this plan covers it: its real tier, free if preventive, or full price if it isn't listed.
+ * With `swap`, an unlisted brand is filled as its generic (or the reverse) when the plan lists that instead.
+ */
+export function asListed(plan, item, swap = false) {
+  const found = item.tierSet ? null : coverage(plan, item);
+  if (!found) return item;
+  if (found.out) {
+    const twin = swap && item.twinItem && coverage(plan, item.twinItem);
+    if (twin && twin.tier != null) return { ...asListed(plan, item.twinItem), insteadOf: item };
+    return { ...item, found, uncovered: true, preventive: false };
+  }
+  if (found.tier == null) return { ...item, found };
+  return found.tier ? { ...item, found, benefit: `rx${found.tier}` } : { ...item, found, preventive: true };
+}
+
 /** Visits that can usually be done by video, and the plan row each falls under. */
 const BY_VIDEO = { pcp: "pcp", pcp_new: "pcp", urgent: "urgent", therapy: "mental", therapy60: "mental", therapy_new: "mental", couples: "mental", psych: "mental", psych_new: "mental" };
 
@@ -152,7 +186,7 @@ export function byVideo(plan, item, willing) {
  */
 export function simulate(plan, design, care, { level = "mid", fees = {}, video = false, start } = {}) {
   const year = newYear(design, start);
-  const swapped = care.map(({ item, qty }) => ({ item: byVideo(plan, item, video), qty }));
+  const swapped = care.map(({ item, qty }) => ({ item: asListed(plan, byVideo(plan, item, video), true), qty }));
   const events = [];
   swapped.forEach(({ item, qty }, order) => {
     for (let i = 0; i < qty; i++) events.push({ item, order, when: (i + 0.5) / qty });
@@ -280,7 +314,7 @@ export function rankPlans({ plans, designs }, care, household, options = {}) {
       const credit = plan.metal === "Catastrophic" ? 0 : cents(Math.min(full, help.credit));
       const savings = { full, credit, state: cents(full - credit - monthly) };
       const videoSaves = run.lines.some((l) => l.item.video) ? cents(simulate(plan, design, care, { ...options, video: false }).owe - run.owe) : 0;
-      return { plan, design, run, monthly, savings, videoSaves, best: cents(premium + Math.min(thrifty, run.owe)), premium, care: run.owe, total: cents(premium + run.owe), worst: cents(premium + design.oop_max) };
+      return { plan, design, run, monthly, savings, videoSaves, best: cents(premium + Math.min(thrifty, run.owe)), premium, care: run.owe, total: cents(premium + run.owe), worst: cents(premium + design.oop_max + sum(run.lines.filter((l) => l.item.uncovered), "owe")) };
     })
     .sort((a, b) => a.total - b.total || a.worst - b.worst);
   return { help, rows };

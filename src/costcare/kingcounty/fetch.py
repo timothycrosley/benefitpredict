@@ -19,6 +19,7 @@ import duckdb
 import httpx
 
 from costcare.carriers import get_carrier
+from costcare.kingcounty.druglists import LISTS
 from costcare.kingcounty.prices import AMBETTER_SELECT
 from costcare.kingcounty.registry import NPPES_PAGE, build_registry
 from costcare.kingcounty.services import all_codes
@@ -162,4 +163,14 @@ def fetch_reference(log: Log) -> dict[str, Path]:
             archive = download_mrf(ZCTA, folder / "zcta.zip")
             with zipfile.ZipFile(archive) as zf:
                 zips.write_bytes(zf.read(next(n for n in zf.namelist() if n.endswith(".txt"))))
-    return {"nadac_csv": nadac, "cost_plus_json": cost_plus, "zcta_txt": zips}
+        druglists = get_raw_dir() / "druglists"
+        druglists.mkdir(exist_ok=True)
+        for name, years in LISTS.items():
+            for year, url in years.items():
+                if not (pdf := druglists / f"{name}_{year}.pdf").exists():
+                    log(f"{name} drug list, {year}")
+                    body = client.get(url).raise_for_status().content
+                    if not body.startswith(b"%PDF"):
+                        raise RuntimeError(f"{url} isn't a PDF any more")
+                    pdf.write_bytes(body)
+    return {"druglists": druglists, "nadac_csv": nadac, "cost_plus_json": cost_plus, "zcta_txt": zips}

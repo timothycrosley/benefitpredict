@@ -159,6 +159,9 @@ button:active { transform: scale(.96); }
 .kept li { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-bottom: 1px solid var(--line); }
 .ticks li { padding: 2px 0; }
 .ticks .yes::before { content: "✓ "; color: var(--brand); font-weight: 700; }
+.ticks .maybe::before { content: "! "; color: var(--owe); font-weight: 700; }
+.ticks.drug { margin: 12px 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 6px; }
+.ticks.drug li { padding: 4px 0; }
 .ticks .no::before { content: "✕ "; color: var(--owe); font-weight: 700; }
 .check { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 8px 0 0; font-weight: 400; }
 .check input { width: 22px; min-height: 22px; height: 22px; accent-color: var(--brand); }
