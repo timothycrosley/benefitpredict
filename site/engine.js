@@ -161,7 +161,7 @@ export function simulate(plan, design, care, { level = "mid", fees = {}, video =
   const lines = swapped.map(({ item, qty }) => ({ item, qty, owe: 0, allowed: 0 }));
   for (const { item, order } of events) {
     const fee = item.facility ? fees[item.facility].typical : 0;
-    const claims = visit(design, year, item, priceFor(item, plan.carrier, level), fee);
+    const claims = visit(design, year, item, priceFor(item, plan.net || plan.carrier, level), fee);
     lines[order].owe = cents(lines[order].owe + sum(claims, "owe"));
     lines[order].allowed = cents(lines[order].allowed + sum(claims, "allowed"));
   }

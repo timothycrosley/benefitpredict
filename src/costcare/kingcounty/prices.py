@@ -16,7 +16,9 @@ from costcare.kingcounty.networks import out_of_network
 from costcare.kingcounty.registry import NATIONAL
 from costcare.kingcounty.services import FACILITY_CODES, SERVICES, WHO, Service
 
-CARRIERS = ("ambetter", "bridgespan", "chpw", "kaiser", "molina", "premera", "regence", "uhc", "wellpoint", "lifewise")
+# One entry per network, not per company: Ambetter's Cascade Select plans have a smaller network than its others.
+AMBETTER_SELECT = "ambetter-select"
+CARRIERS = ("ambetter", "bridgespan", "chpw", "kaiser", "molina", "premera", "regence", "uhc", "wellpoint", "lifewise", AMBETTER_SELECT)
 
 # Regence's individual plans also list Washington's BlueCard PPO, which Premera contracts. It brings in
 # suppliers Regence has no contract of its own with. ``networks.BLUECARD_CONFIRMED`` names those in network.
@@ -226,6 +228,16 @@ class PriceBook:
             gone = [(org, carrier) for org, c in self.clinics.items() if out_of_network(carrier, c["name"])]
             if gone:
                 self.con.executemany("DELETE FROM g WHERE org = ? AND carrier = ?", gone)
+
+    def unpriced(self, carrier: str) -> set[str]:
+        """Groups an insurer lists in its network without a price for any care we cover.
+
+        Regence does this for PacMed, Swedish, and Providence, and UnitedHealthcare for most of its network.
+        """
+        links = " UNION ALL ".join(f"SELECT '{d.name}' src, provider_group_id pg FROM '{d}/rate_providers.parquet'" for d in self._sources(carrier))
+        return {org for (org,) in self.con.execute(
+            f"SELECT g.org FROM g LEFT JOIN (SELECT DISTINCT * FROM ({links})) l USING (src, pg) WHERE g.carrier = ? GROUP BY 1 HAVING count(l.pg) = 0", [carrier]
+        ).fetchall()}
 
     def practices(self, who: str) -> set[str]:
         """Clinics that really do this kind of care, not just employ (or misfile) one stray provider.

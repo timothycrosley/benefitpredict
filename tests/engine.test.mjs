@@ -290,3 +290,16 @@ test("being willing to use video never costs more", () => {
     }
   }
 });
+
+test("Ambetter's Cascade Select plans use their own, smaller network", () => {
+  const { carriers } = load("meta");
+  const { places, doctors } = load("doctors");
+  const bit = (id) => 1 << carriers.findIndex((c) => c.id === id);
+  for (const { plans } of [book, book26]) {
+    for (const p of plans) assert.equal(p.net === "ambetter-select", p.carrier === "ambetter" && p.name.includes("Cascade Select"), p.id);
+  }
+  const pacmed = doctors.filter((d) => places[d[2]] === "Pacmed Clinics");
+  const covered = (id) => pacmed.filter((d) => d[3] & bit(id)).length;
+  assert.ok(covered("ambetter-select") < 0.8 * covered("ambetter"), "only part of PacMed");
+  assert.ok(item("therapy").price["ambetter-select"].mid > 0);
+});

@@ -32,10 +32,11 @@ NOT_IN_NETWORK: dict[str, tuple[str, tuple[str, ...]]] = {
         "https://www.lifewisewa.com/documents/050819_2026.pdf",
         ("UW Medicine", "Fred Hutchinson", "Virginia Mason", "EvergreenHealth", "Overlake", "Valley Medical Center", "MultiCare"),
     ),
-    # Missing from both its hospital list and its Find Care directory, checked December 2026.
+    # Missing from both its hospital list and the provider groups its rate file tags "Washington Individual
+    # Connect Network". Its Find Care directory agreed on the first three, checked December 2026.
     "regence": (
         "https://beonbrand.getbynder.com/m/272d1ebeceedbf3c/original/2026-WA-Network-Map-and-Fact-Sheet-IAFN-ICON-Digital.pdf",
-        ("UW Medicine", "Virginia Mason", "EvergreenHealth"),
+        ("UW Medicine", "Virginia Mason", "EvergreenHealth", "Fred Hutchinson", "Overlake", "Valley Medical Center", "MultiCare"),
     ),
 }
 
@@ -53,10 +54,10 @@ def needs_referral(carrier: str, clinic: str) -> bool:
     return carrier == "kaiser" and not re.search(r"\b(kaiser|permanente)\b", clinic, re.I)
 
 
-# Regence's file has only a BlueCard price for some or all care at these. Its Find Care directory settles
-# which are really in network, so add a name only after looking it up there. Checked December 2026: local
-# equipment suppliers were listed; hospital systems, community clinics, and a mail-order supplier weren't.
-BLUECARD_CONFIRMED = r"^(performance home medical|lincare|bellevue healthcare|sound oxygen service|pacmed clinics)$"
+# For clinics, Regence's own file says who is in Individual Connect, and its Find Care directory agreed every
+# time we checked. Equipment suppliers are the exception: the directory lists local ones the file reaches only
+# through BlueCard. Add a name after looking it up there. A mail-order supplier wasn't listed (December 2026).
+BLUECARD_CONFIRMED = r"^(performance home medical|lincare|bellevue healthcare|sound oxygen service)$"
 BLUECARD_ABSENT = r"^(aeroflow health|neighborcare health|navos)$"
 
 

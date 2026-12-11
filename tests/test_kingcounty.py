@@ -18,7 +18,7 @@ def test_every_filed_plan_has_benefits():
     # Counts match the state's "2027 Exchange plans by county" table for King County.
     plans, designs = plan_rows(king_county_filings())
     assert len(plans) == 52
-    assert {p["carrier"] for p in plans} == set(CARRIERS) - {"lifewise"}, "LifeWise left King County for 2027"
+    assert {p["carrier"] for p in plans} == set(CARRIERS) - {"lifewise", "ambetter-select"}, "LifeWise left King County for 2027"
     for p in plans:
         assert p["design"] in designs
         assert p["premiums"] == sorted(p["premiums"]), "premiums rise with age"
@@ -27,7 +27,7 @@ def test_every_filed_plan_has_benefits():
 def test_every_2026_plan_has_benefits():
     plans, designs = plan_rows(king_county_filings(2026), 2026)
     assert len(plans) == 63
-    assert {p["carrier"] for p in plans} == set(CARRIERS)
+    assert {p["carrier"] for p in plans} == set(CARRIERS) - {"ambetter-select"}
     assert all(p["design"] in designs for p in plans)
 
 
@@ -125,10 +125,11 @@ def test_kaiser_outside_groups_need_a_referral():
 
 def test_bluecard_counts_for_regence_only_once_confirmed():
     assert network_bit("bluecard", "Performance Home Medical") == 1 << SOURCES.index("regence")
-    for name in ("Lincare", "Bellevue Healthcare", "Sound Oxygen Service", "Pacmed Clinics"):
+    for name in ("Lincare", "Bellevue Healthcare", "Sound Oxygen Service"):
         assert network_bit("bluecard", name) == 1 << SOURCES.index("regence")
-    for name in ("Aeroflow Health", "Harborview Medical Center", "Virginia Mason Medical Center", "EvergreenHealth", "Neighborcare Health", "Navos"):
+    for name in ("Aeroflow Health", "Harborview Medical Center", "Virginia Mason Medical Center", "EvergreenHealth", "Neighborcare Health", "Navos", "MultiCare", "Overlake Medical Clinics"):
         assert out_of_network("bluecard", name) and not out_of_network("premera", name)
+    assert network_bit("bluecard", "Pacmed Clinics") == 1 << SOURCES.index("bluecard")
     assert not out_of_network("bluecard", "Performance Home Medical")
     assert network_bit("bluecard", "Some Other Supplier") == 1 << SOURCES.index("bluecard")
 

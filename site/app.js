@@ -32,6 +32,8 @@ let books, book, care, items, clinics, clinicByName, zips, meta, carrierIndex;
 let doctors = null; // loaded the first time someone looks for one
 const priceCache = new Map();
 
+/** Which network's prices and doctors apply. Most insurers have one; Ambetter's Cascade Select plans differ. */
+const net = (plan) => plan.net || plan.carrier;
 const carrier = (id) => meta.carriers[carrierIndex[id]];
 const planById = (id, year = 2027) => books[year].plans.find((p) => p.id === id);
 
@@ -243,7 +245,7 @@ async function drawHave() {
     try { table = await clinicPrices(it.id); } catch { failed = true; }
     if (token !== drawToken) return; // something newer is already drawing
   }
-  const mine = (table || []).map((r) => ({ i: r[0], ...rateFor(r, plan.carrier) })).filter((r) => r.price);
+  const mine = (table || []).map((r) => ({ i: r[0], ...rateFor(r, net(plan)) })).filter((r) => r.price);
   const chosen = mine.find((r) => clinics[r.i].n === state.clinic);
   if (!chosen) state.clinic = null;
   drawEob(it, plan, design, chosen);
@@ -283,12 +285,12 @@ function videoCost(it, plan, design, price, owe) {
 }
 
 function drawEob(it, plan, design, chosen) {
-  const price = chosen ? chosen.price : E.priceFor(it, plan.carrier);
+  const price = chosen ? chosen.price : E.priceFor(it, net(plan));
   const atHospital = Boolean(chosen && clinics[chosen.i].h);
   const extra = hospitalExtra(it, price, plan, design);
   const { claims, year, free } = predict(it, price, plan, design, mine(), atHospital && it.hospital ? it.hospital.typical : 0);
   const owe = E.sum(claims, "owe");
-  const estimate = typeof it.price === "object" ? it.price[plan.carrier] : null;
+  const estimate = typeof it.price === "object" ? it.price[net(plan)] : null;
   const titles = claims.length > 1 ? ["Doctor's bill", it.facility ? care.facility[it.facility].label : "Hospital facility fee (typical)"] : [""];
   const place = chosen ? state.clinic : it.group === "rx" ? "Estimated pharmacy price" : "Typical King County price";
   const codes = (it.codes || []).join(", ");
@@ -299,8 +301,9 @@ function drawEob(it, plan, design, chosen) {
   if (claims.some((c) => design.assumed?.includes(c.row))) notes.push(`This plan's benefit summary doesn't spell out its ${ROW_NAMES[it.benefit]} share, so we used the closest match. Confirm it with ${carrier(plan.carrier).name}.`);
   if (!chosen && estimate?.est) notes.push(`${carrier(plan.carrier).name} hasn't published enough local prices for this, so the price is the middle of what other insurers pay.`);
   if (chosen?.blueCard) notes.push(covers(clinics[chosen.i].in, plan.carrier) === "direct"
-    ? "Regence lists this group directly for other care, but has only a BlueCard price for this. Ask whether the person you'd see is in the Individual Connect network."
-    : BLUECARD_NOTE);
+    ? "This group is in Regence's network, but Regence has only a BlueCard price for this care. Ask for the price, and whether the person you'd see is in Individual Connect."
+    : blueCardNote(it));
+  if (chosen?.est) notes.push(`This clinic is in ${carrier(plan.carrier).name}'s network, but its price there isn't published. This estimate is ${chosen.est.from === "BlueCard" ? "its BlueCard price, the best match we have" : "the middle of what other insurers pay the same clinic"}. Published prices there run from ${usd0(chosen.est.low)} to ${usd0(chosen.est.high)}, so ask before you go.`);
   const video = videoCost(it, plan, design, price, owe);
   if (atHospital && extra?.high >= 1) notes.unshift(`This is a hospital system. At the hospital or a hospital-owned site, expect a separate facility fee: ${extra.text} more for you. Ask if a freestanding site would avoid it.`);
   else if (atHospital && it.benefit === "lab") notes.unshift("This is a hospital system. Hospital labs often charge several times more than Labcorp or Quest, and some plans add a facility fee.");
@@ -346,12 +349,14 @@ function nextYear(it, owe, inPerson = false) {
   const reset = "Your deductible and out-of-pocket limit start over on January 1, 2027.";
   if (!state.mine[2027]) return `<p class="small">${reset} <button type="button" class="link" data-year="2027">Pick your 2027 plan</button> to compare.</p>`;
   const { plan, design } = myPlan(2027);
-  const later = E.sum(predict(it, E.priceFor(it, plan.carrier), plan, design, { paid: 0, met: null }).claims, "owe");
+  const later = E.sum(predict(it, E.priceFor(it, net(plan)), plan, design, { paid: 0, met: null }).claims, "owe");
   const gap = later - owe;
   return `<div class="later"><p><b>If you wait until January:</b> about ${usd(later)}${inPerson ? " in person" : ""} on ${esc(planLabel(plan))}${gap > 1 ? `, ${usd(gap)} more than now` : gap < -1 ? `, ${usd(-gap)} less than now` : ", about the same"}.</p><p class="small muted">${reset} The January figure uses that plan's typical price.</p></div>`;
 }
 
-const BLUECARD_NOTE = "Regence's price file reaches this provider only through BlueCard. Some of these are in network in King County and some may not be. Look them up in Regence's directory, or call, before you go.";
+const blueCardNote = (it) => it.group === "dme"
+  ? "Regence's price file reaches this supplier only through BlueCard. The local suppliers we checked were in network, but a mail-order one wasn't. Look yours up in Regence's directory before you order."
+  : "This provider isn't on Regence's list for Individual Connect, only BlueCard, which is for other counties. Expect it to be out of network here unless Regence's directory lists it.";
 
 /** Say plainly when a hospital system someone looks for isn't in their insurer's network. */
 function offNetwork(carrierId, query) {
@@ -365,11 +370,31 @@ function offNetwork(carrierId, query) {
     : `<p class="small muted">Left out because they aren't on ${list}: ${esc(off.systems.join(", "))}.</p>`;
 }
 
-/** What an insurer pays this clinic. Regence falls back to its BlueCard price, the last column. */
-function rateFor(row, carrierId) {
-  const direct = row[carrierIndex[carrierId] + 1];
-  if (direct || carrierId !== "regence") return { price: direct, blueCard: false };
-  return { price: row.at(-1), blueCard: true };
+// Networks that share a file, so one company's price isn't counted twice.
+const SAME_FILE = { "ambetter-select": "ambetter", bridgespan: "regence" };
+
+/**
+ * What an insurer pays this clinic, as { price, blueCard, est }. Some insurers list a group in their network but
+ * leave out its prices; those get an estimate, where `est` is { from, low, high }.
+ *
+ * For Regence that's the group's BlueCard price: with no Regence price published, BlueCard may be what it pays.
+ * At big groups with both prices published it's also closer than the middle of other insurers (6% off against 11%).
+ * Mental health can run high, but those groups have a Regence price of their own, so they may not be comparable.
+ */
+function rateFor(row, network) {
+  const at = (id) => row[carrierIndex[id] + 1];
+  if (at(network)) return { price: at(network) };
+  const card = row.at(-1);
+  if (clinics[row[0]].u & (1 << carrierIndex[network])) {
+    const others = meta.carriers.filter((c) => !(SAME_FILE[c.id] && at(SAME_FILE[c.id]))).map((c) => at(c.id)).filter(Boolean).sort((a, b) => a - b);
+    const regence = network === "regence" || network === "bridgespan";
+    const range = [...others, ...(regence && card ? [card] : [])];
+    const est = { low: Math.min(...range), high: Math.max(...range) };
+    if (regence && card) return { price: card, est: { ...est, from: "BlueCard" } };
+    const mid = others.length / 2;
+    if (others.length >= 3) return { price: Math.round(50 * (others[Math.floor(mid)] + others[Math.ceil(mid) - 1])) / 100, est: { ...est, from: "others" } };
+  }
+  return network === "regence" ? { price: card, blueCard: true } : { price: 0 };
 }
 
 /** "direct", "referral", "bluecard", or null: how an insurer covers a clinic or doctor. `bits` has one bit per insurer. */
@@ -394,7 +419,7 @@ function drawClinics(it, plan, design, priced, failed) {
   const name = carrier(plan.carrier).name;
   const cards = priced.filter((r) => r.blueCard).length;
   if (!state.blueCard) priced = priced.filter((r) => !r.blueCard);
-  const cardToggle = cards ? `<label class="check"><input id="bluecard" type="checkbox" ${state.blueCard ? "checked" : ""} /> Also show ${plural(cards, "BlueCard provider")}${it.group === "dme" ? ". The local suppliers we checked were in network, but confirm yours" : ", not confirmed in network"}</label>` : "";
+  const cardToggle = cards ? `<label class="check"><input id="bluecard" type="checkbox" ${state.blueCard ? "checked" : ""} /> Also show ${plural(cards, "BlueCard provider")}${it.group === "dme" ? ". The local suppliers we checked were in network, but confirm yours" : ", likely out of network"}</label>` : "";
   const find = `<a href="${esc(carrier(plan.carrier).find)}">${esc(name)}'s directory</a>`;
   if (failed) {
     root.innerHTML = `<div class="panel"><h2>Where to go</h2><p>Clinic prices didn't load. Check your connection and <button type="button" class="link" data-retry>try again</button>.</p></div>`;
@@ -444,12 +469,12 @@ function drawClinics(it, plan, design, priced, failed) {
     <ul class="rows">${shown.slice(0, 12 + ui.moreClinics).map((r) => {
       const c = r.clinic;
       const place = c.ships ? "Ships to you" : [r.site?.city || c.c, r.far !== null ? `${r.far < 1 ? "under 1" : Math.round(r.far)} mi` : ""].filter(Boolean).join(" · ");
-      return `<li><button type="button" class="clinic" data-clinic="${r.i}" aria-pressed="${state.clinic === c.n}"><b>${esc(c.n)}${r.yours ? ` <span class="tag">Yours</span>` : ""}${r.blueCard ? ` <span class="tag">BlueCard</span>` : ""}${plan.carrier === "kaiser" && !covers(c.in, "kaiser")?.startsWith("direct") ? ` <span class="tag">Referral</span>` : ""}${c.h ? ` <span class="tag warn">Hospital</span>` : ""}</b><span class="amt">${usd(r.owe)}</span><small>${esc(place)}</small><small>${r.fee >= 1 ? `with ~${usd0(r.fee)} hospital fee` : Math.abs(r.owe - r.price) < 0.01 ? "full price" : `price ${usd(r.price)}`}</small></button></li>`;
+      return `<li><button type="button" class="clinic" data-clinic="${r.i}" aria-pressed="${state.clinic === c.n}"><b>${esc(c.n)}${r.yours ? ` <span class="tag">Yours</span>` : ""}${r.blueCard ? ` <span class="tag">BlueCard</span>` : ""}${r.est ? ` <span class="tag">Estimated</span>` : ""}${plan.carrier === "kaiser" && !covers(c.in, "kaiser")?.startsWith("direct") ? ` <span class="tag">Referral</span>` : ""}${c.h ? ` <span class="tag warn">Hospital</span>` : ""}</b><span class="amt">${usd(r.owe)}</span><small>${esc(place)}</small><small>${r.fee >= 1 ? `with ~${usd0(r.fee)} hospital fee` : Math.abs(r.owe - r.price) < 0.01 ? "full price" : `price ${usd(r.price)}`}</small></button></li>`;
     }).join("")}</ul>
     ${shown.length ? "" : near.length ? `<p>No match for “${esc(ui.clinicQuery)}”. It may be out of network, or ${esc(name)} may not list its price.</p>` : ""}
     ${offNetwork(plan.carrier, ui.clinicQuery)}${cardToggle}
     ${shown.length > 12 + ui.moreClinics ? `<button type="button" class="link" data-more>Show more (${(shown.length - 12 - ui.moreClinics).toLocaleString("en-US")} left)</button>` : ""}
-    ${shown.some((r) => r.blueCard) ? `<p class="small muted" style="margin:10px 0 0"><span class="tag">BlueCard</span> ${BLUECARD_NOTE} See <a href="https://beonbrand.getbynder.com/m/272d1ebeceedbf3c/original/2026-WA-Network-Map-and-Fact-Sheet-IAFN-ICON-Digital.pdf">Regence's county list</a>.</p>` : ""}
+    ${shown.some((r) => r.blueCard) ? `<p class="small muted" style="margin:10px 0 0"><span class="tag">BlueCard</span> ${blueCardNote(it)} See <a href="https://beonbrand.getbynder.com/m/272d1ebeceedbf3c/original/2026-WA-Network-Map-and-Fact-Sheet-IAFN-ICON-Digital.pdf">Regence's county list</a>.</p>` : ""}
     ${plan.carrier === "kaiser" ? `<p class="note">Kaiser mostly uses its own clinics and covers outside specialists only with a referral. Start with Kaiser; don't book a place tagged Referral on your own.</p>` : ""}
     <p class="small muted" style="margin:10px 0 0">A listed price isn't proof a clinic is taking patients or is in your exact network. Confirm in ${find}.</p>
   </div>`;
@@ -618,7 +643,7 @@ function drawChoose() {
   const kept = state.keep.map((k) => ({ name: keepName(k), bits: k.npi ? k.in : clinics[clinicByName.get(k.clinic)].in }));
   const inLevel = all
     .filter((r) => !state.metal || r.plan.metal === state.metal)
-    .map((r) => ({ ...r, help, kept: kept.map((k) => ({ ...k, how: covers(k.bits, r.plan.carrier) })) }))
+    .map((r) => ({ ...r, help, kept: kept.map((k) => ({ ...k, how: covers(k.bits, net(r.plan)) })) }))
     .map((r) => ({ ...r, missing: r.kept.filter((k) => k.how !== "direct").length }));
   const keepsAll = inLevel.filter((r) => !r.missing);
   const fewest = Math.min(...inLevel.map((r) => r.missing));

@@ -7,7 +7,9 @@ Delete a file from ``~/.cache/costcare/raw`` to refresh it. Insurers republish m
 from __future__ import annotations
 
 import datetime as dt
+import json
 import re
+import shutil
 import zipfile
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -17,6 +19,7 @@ import duckdb
 import httpx
 
 from costcare.carriers import get_carrier
+from costcare.kingcounty.prices import AMBETTER_SELECT
 from costcare.kingcounty.registry import NPPES_PAGE, build_registry
 from costcare.kingcounty.services import all_codes
 from costcare.warehouse import download_mrf, get_parquet_dir, get_raw_dir, run_rust_ingest
@@ -75,6 +78,23 @@ def _merge(parts: list[Path], out: Path) -> None:
         con.execute(f"COPY ({union}) TO '{out}/{table}.parquet' (FORMAT parquet)")
 
 
+def split_ambetter(raw: Path) -> None:
+    """Ambetter puts two networks in one file and tags each provider group. Give each network its own folder."""
+    tags = {g["provider_group_id"]: g["network_name"] for g in json.loads(raw.read_bytes())["provider_references"]}
+    both = get_parquet_dir() / "kc_ambetter"
+    select = get_parquet_dir() / f"kc_{AMBETTER_SELECT}"
+    select.mkdir(exist_ok=True)
+    for table in ("rates", "rate_providers"):
+        shutil.copy(both / f"{table}.parquet", select / f"{table}.parquet")
+    con = duckdb.connect()
+    con.execute(f"CREATE TABLE everyone AS SELECT * FROM '{both}/providers.parquet'")
+    for folder, tag in ((both, "Exchange WA"), (select, "Washington Cascade Care Select")):
+        ids = [i for i, names in tags.items() if tag in names]
+        if not ids:
+            raise RuntimeError(f"Ambetter's file no longer tags a network {tag!r}")
+        con.execute(f"COPY (SELECT * FROM everyone WHERE provider_group_id IN (SELECT unnest(?))) TO '{folder}/providers.parquet' (FORMAT parquet)", [ids])
+
+
 def fetch_rates(log: Log) -> None:
     codes = all_codes()
     for carrier, urls in rate_file_urls().items():
@@ -101,6 +121,8 @@ def fetch_rates(log: Log) -> None:
             continue
         if len(files) == 1:
             run_rust_ingest(files[0], target, codes=codes)
+            if carrier == "ambetter":
+                split_ambetter(files[0])
             continue
         scratch = get_parquet_dir() / "parts" / carrier
         with ThreadPoolExecutor(8) as pool:

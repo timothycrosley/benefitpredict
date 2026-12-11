@@ -13,7 +13,7 @@ from costcare.kingcounty import benefits
 from costcare.kingcounty.drugs import DRUGS, load_prices
 from costcare.kingcounty.filings import king_county_filings
 from costcare.kingcounty.networks import HOSPITAL_SYSTEMS, NOT_IN_NETWORK, bluecard_confirmed, hospital_system, needs_referral
-from costcare.kingcounty.prices import BLUECARD, CARRIERS, SOURCES, PriceBook, summarize, tidy_name
+from costcare.kingcounty.prices import AMBETTER_SELECT, BLUECARD, CARRIERS, SOURCES, PriceBook, summarize, tidy_name
 from costcare.kingcounty.registry import in_king
 from costcare.kingcounty.services import GROUPS, SERVICES, Service
 
@@ -28,6 +28,7 @@ CARRIER_INFO = {
     "uhc": ("UnitedHealthcare", "UnitedHealthcare of Oregon", "https://www.uhc.com/find-a-doctor"),
     "wellpoint": ("Wellpoint", "Wellpoint Washington", "https://www.wellpoint.com/find-care"),
     "lifewise": ("LifeWise", "LifeWise Health Plan of Washington", "https://www.lifewise.com/"),
+    AMBETTER_SELECT: ("Ambetter", "Ambetter Cascade Select", "https://www.ambetterhealth.com/en/wa/find-a-doctor/"),
 }
 
 # Below this many clinics an insurer's own "typical" price is too thin to trust.
@@ -58,6 +59,8 @@ def plan_rows(filings: list[dict], year: int = 2027) -> tuple[list[dict], dict[s
         key, design = benefits.design_for(f["id"], f["name"], f["metal"], year)
         designs[key] = design
         row = {**f, "name": short_name(f), "design": key}
+        if f["carrier"] == "ambetter" and "Cascade Select" in f["name"]:
+            row["net"] = AMBETTER_SELECT
         if f["metal"] in ("Bronze", "Catastrophic") or design.get("hsa"):
             row["hsa"] = True
         if f["metal"] == "Silver":
@@ -89,7 +92,7 @@ def estimates(summary: dict[str, dict]) -> dict[str, dict]:
     """A price for every insurer. Thin data borrows the middle of the other insurers, marked ``est``."""
     summary = dict(summary)
     summary.pop(BLUECARD, None)  # only some of these are in network in King County
-    solid = [v["mid"] for v in summary.values() if v["n"] >= MIN_CLINICS]
+    solid = [v["mid"] for c, v in summary.items() if c != AMBETTER_SELECT and v["n"] >= MIN_CLINICS] or [v["mid"] for v in summary.values() if v["n"] >= MIN_CLINICS]
     fallback = round(statistics.median(solid or [v["mid"] for v in summary.values()]), 2)
     out = {}
     for c in CARRIERS:
@@ -167,6 +170,9 @@ def build(parquet_dir: Path, nadac_csv: Path, cost_plus_json: Path, zcta_txt: Pa
         if in_king(parts[0]):
             zips[parts[0]] = [round(float(parts[-2]), 4), round(float(parts[-1]), 4)]
 
+    # Kaiser is left out: groups it doesn't price are seen by referral anyway.
+    unpriced = {c: book.unpriced(c) for c in CARRIERS if c != "kaiser"}
+    members = set(book.con.execute("SELECT DISTINCT org, carrier FROM g").fetchall())
     clinics = []
     for org in index:
         sites: Counter = Counter()
@@ -183,6 +189,14 @@ def build(parquet_dir: Path, nadac_csv: Path, cost_plus_json: Path, zcta_txt: Pa
         row = {"n": c["name"], "in": mask}
         if hospital_system(c["name"]):
             row["h"] = 1
+        # Same bits again for insurers that list this clinic in their network but left its prices out.
+        missing_price = 0
+        for carrier, orgs in unpriced.items():
+            listed = [o for o in by_name[c["name"].lower()] if (o, carrier) in members]
+            if listed and all(o in orgs for o in listed):
+                missing_price |= 1 << SOURCES.index(carrier)
+        if missing_price:
+            row["u"] = missing_price
         if sites:
             (zip5, addr, city), _ = sites.most_common(1)[0]
             # Doctors often register a home or past office; a real site has a clinic record or several doctors.
