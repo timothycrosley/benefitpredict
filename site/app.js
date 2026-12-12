@@ -1,3 +1,4 @@
+import { comparisonData, householdError, parseAges } from "./inputs.js";
 import * as E from "./engine.js";
 
 const $ = (id) => document.getElementById(id);
@@ -43,14 +44,17 @@ const mine = (year = state.year) => ({ plan: DEFAULT_PLAN, csr: "", paid: 0, met
 function setMine(change, year = state.year) { state.mine[year] = { ...mine(year), ...change }; }
 const planLabel = (p) => `${carrier(p.carrier).name} ${p.name}`;
 
+let remember = false;
 function save() {
-  try { localStorage.setItem(STORE, JSON.stringify(state)); } catch { /* private browsing: just don't remember */ }
+  if (!remember) return;
+  try { localStorage.setItem(STORE, JSON.stringify({ ...state, remember: true })); } catch { /* private browsing: just don't remember */ }
 }
 
 /** Only accept known keys with sane values, since links can be edited by hand. */
 function restore(raw) {
+  if (!raw || typeof raw !== "object") return;
   const next = { ...state };
-  for (const key of Object.keys(state)) if (raw && key in raw && (raw[key] === null || typeof raw[key] === typeof state[key] || state[key] === null)) next[key] = raw[key];
+  for (const key of Object.keys(state)) if (raw && key in raw && (raw[key] !== null && (typeof raw[key] === typeof state[key] || state[key] === null))) next[key] = raw[key];
   if (raw && typeof raw.plan === "string" && !raw.mine) next.mine = { 2027: { plan: raw.plan, csr: raw.csr, spent: raw.spent } }; // saved before 2026 was added
   next.year = next.year === 2026 ? 2026 : 2027;
   const dollars = (n) => Math.min(99999, Math.max(0, Number(n) || 0));
@@ -67,8 +71,10 @@ function restore(raw) {
   next.byVideo = next.byVideo !== false;
   next.blueCard = next.blueCard === true;
   if (!["total", "best", "worst", "monthly"].includes(next.sort)) next.sort = "total";
+  if (!["Bronze", "Silver", "Gold", "Catastrophic"].includes(next.metal)) next.metal = "";
+  if (!Number.isFinite(Number(next.income))) next.income = "";
   next.size = Math.min(12, Math.max(1, Number(next.size) || 1));
-  next.care = Object.fromEntries(Object.entries(next.care || {}).filter(([id, n]) => items.has(id) && n > 0).map(([id, n]) => [id, Math.min(365, Math.round(n))]));
+  next.care = Object.fromEntries(Object.entries(next.care || {}).filter(([id, n]) => items.has(id) && Number.isFinite(n) && n >= 1).map(([id, n]) => [id, Math.min(365, Math.round(n))]));
   // The old "Mostly healthy" example assumed an antidepressant; swap it for the generic placeholder.
   if (JSON.stringify(next.care) === '{"physical":1,"pcp":2,"panel":1,"rx_sertraline":12}') next.care = { ...STARTERS["Mostly healthy"] };
   next.tier = Object.fromEntries(Object.entries(next.tier || {}).filter(([id, t]) => items.has(id) && [1, 2, 3, 4].includes(t)));
@@ -110,7 +116,11 @@ function drawPicker(where) {
   root.querySelector("input").addEventListener("input", (e) => { ui.query[where] = e.target.value; drawOptions(where); });
   root.addEventListener("click", (e) => {
     const group = e.target.closest("[data-group]")?.dataset.group;
-    if (group) { ui.group[where] = ui.group[where] === group ? "" : group; drawOptions(where); }
+    if (group) {
+      ui.group[where] = !ui.query[where] && ui.group[where] === group ? "" : group;
+      ui.query[where] = $(`${where}-q`).value = "";
+      drawOptions(where);
+    }
     const id = e.target.closest("[data-item]")?.dataset.item;
     if (!id) return;
     if (where === "have") {
@@ -118,7 +128,7 @@ function drawPicker(where) {
       drawOptions(where); drawHave();
       if (matchMedia("(max-width: 900px)").matches) $("eob").scrollIntoView({ behavior: "smooth" });
     } else {
-      state.care[id] = (state.care[id] || 0) + 1;
+      state.care[id] = Math.min(365, (state.care[id] || 0) + 1);
       drawOptions(where); drawChoose(); flash([id]);
       root.querySelector(`[data-item="${id}"]`)?.focus();
     }
@@ -233,11 +243,22 @@ function predict(it, price, plan, design, { paid, met } = mine(), hospitalPrice 
 let drawToken = 0;
 
 async function drawHave() {
-  save();
   const token = ++drawToken;
   const { plan, design } = myPlan();
   const it = item(state.item);
   $("csr-field").hidden = plan.csr !== "standard";
+  $("zip-hint").textContent = state.zip && !zips[state.zip] ? "Use a King County ZIP to filter by distance." : "";
+  const { paid, met } = mine();
+  const error = !$("paid").validity.valid || !$("met").validity.valid
+    ? "Enter nonnegative amounts for spending and deductible."
+    : met > paid ? "Deductible met can’t exceed what you’ve paid. Check both amounts." : "";
+  $("spending-error").hidden = !error;
+  $("spending-error").textContent = error;
+  if (error) {
+    $("standing").textContent = $("eob").textContent = $("where").textContent = "";
+    return;
+  }
+  save();
   drawStanding(design);
 
   let table = null;
@@ -246,12 +267,12 @@ async function drawHave() {
     try { table = await clinicPrices(it.id); } catch { failed = true; }
     if (token !== drawToken) return; // something newer is already drawing
   }
-  const mine = (table || []).map((r) => ({ i: r[0], ...rateFor(r, net(plan)) })).filter((r) => r.price);
-  const chosen = mine.find((r) => clinics[r.i].n === state.clinic);
-  if (!chosen) state.clinic = null;
+  const prices = (table || []).map((r) => ({ i: r[0], ...rateFor(r, net(plan)) })).filter((r) => r.price);
+  const chosen = prices.find((r) => clinics[r.i].n === state.clinic && (!r.blueCard || state.blueCard));
+  if (!chosen && !failed && state.clinic) { state.clinic = null; save(); }
   drawEob(it, plan, design, chosen);
   if (it.group === "rx") drawPharmacy(it, plan, design);
-  else drawClinics(it, plan, design, mine, failed);
+  else drawClinics(it, plan, design, prices, failed);
 }
 
 /** Show how the one number someone typed counts toward both the deductible and the yearly limit. */
@@ -467,7 +488,7 @@ function drawClinics(it, plan, design, priced, failed) {
         ${[["", "Any"], ["5", "5 miles"], ["10", "10 miles"], ["25", "25 miles"]].map(([v, t]) => `<option value="${v}" ${ui.miles === v ? "selected" : ""}>${t}</option>`).join("")}
       </select></div>
     </div>
-    ${zips[state.zip] ? "" : `<p class="hint">Enter a King County ZIP code above to sort by distance.</p>`}
+    ${zips[state.zip] ? "" : `<p class="hint">Enter a King County ZIP code above to filter by distance.</p>`}
     <ul class="rows">${shown.slice(0, 12 + ui.moreClinics).map((r) => {
       const c = r.clinic;
       const place = c.ships ? "Ships to you" : [r.site?.city || c.c, r.far !== null ? `${r.far < 1 ? "under 1" : Math.round(r.far)} mi` : ""].filter(Boolean).join(" · ");
@@ -541,21 +562,19 @@ const PREGNANCY_CARE = new Set(["birth", "csection", "us_early", "us_20wk", "bre
 /** Age of the adult who is or was recently pregnant, or null. With several adults, the person picks which one. */
 function pregnantAdult() {
   if (!ui.pregnant) return null;
-  const adults = parseAges().filter((a) => a >= 19);
+  const adults = parseAges(state.ages).filter((a) => a >= 19);
   return adults.includes(ui.pregnantAge) ? ui.pregnantAge : adults[0] ?? null;
 }
 
 function drawPregnant() {
-  const adults = [...new Set(parseAges().filter((a) => a >= 19))];
+  const adults = [...new Set(parseAges(state.ages).filter((a) => a >= 19))];
   $("pregnant-more").hidden = !ui.pregnant;
   $("pregnant-who").hidden = adults.length < 2;
   $("pregnant-hint").hidden = !ui.pregnancyEnded;
   $("pregnant-age").innerHTML = adults.map((a) => `<option ${a === pregnantAdult() ? "selected" : ""}>${a}</option>`).join("");
 }
 
-const household = () => ({ ages: parseAges(), income: state.income === "" ? null : Number(state.income), size: state.size, noFederal: ui.noFederal, pregnantAge: pregnantAdult(), pregnancyEnded: ui.pregnancyEnded });
-
-const parseAges = () => state.ages.split(/[^0-9]+/).filter(Boolean).map(Number).filter((a) => a <= 120).slice(0, 12);
+const household = () => ({ ages: parseAges(state.ages), income: state.income === "" ? null : Number(state.income), size: state.size, noFederal: ui.noFederal, pregnantAge: pregnantAdult(), pregnancyEnded: ui.pregnancyEnded });
 
 const starterOn = (name) => Object.keys(STARTERS[name]).every((id) => state.care[id]);
 
@@ -601,7 +620,8 @@ function toggleKeep(entry) {
 let loadingDoctors = null;
 function loadDoctors() {
   if (doctors || loadingDoctors) return;
-  loadingDoctors = load("doctors").then((d) => { doctors = d; drawKeep(); }, () => {}).finally(() => { loadingDoctors = null; });
+  ui.doctorError = false;
+  loadingDoctors = load("doctors").then((d) => { doctors = d; drawKeep(); }, () => { ui.doctorError = true; drawKeep(); }).finally(() => { loadingDoctors = null; });
 }
 
 function drawKeep() {
@@ -622,7 +642,7 @@ function drawKeep() {
   const option = (data, on, name, detail) => `<li><button type="button" ${data} aria-pressed="${on}"><span>${esc(name)}${detail ? `<br /><small class="muted">${esc(detail)}</small>` : ""}</span><span class="mark">${on ? "✓ Added" : "+ Add"}</span></button></li>`;
   root.querySelector(".options").innerHTML = places.map(({ c, i }) => option(`data-keep="${i}"`, isKept(c.n), c.n, c.c)).join("")
     + people.map((d) => option(`data-keep data-npi="${d[0]}"`, state.keep.some((k) => k.npi === d[0]), d[1], doctors.places[d[2]])).join("")
-    || (ready ? `<li class="muted small">${doctors ? "No match. Try just a last name, or the name on your bill." : "Looking up doctors…"}</li>` : "");
+    || (ready ? `<li class="muted small">${doctors ? "No match. Try just a last name, or the name on your bill." : ui.doctorError ? "Couldn’t load doctors. Edit your search to retry." : "Looking up doctors…"}</li>` : "");
 }
 
 function helpLine(help, skip = []) {
@@ -650,7 +670,7 @@ function adultHelp(help) {
   if (help.medicaid) {
     const adults = `<a href="https://www.hca.wa.gov/free-or-low-cost-health-care/i-need-medical-dental-or-vision-care/individual-adults">Apple Health for Adults</a>`;
     const rules = `<a href="https://www.hca.wa.gov/assets/free-or-low-cost/hr1-work-requirements-and-renewals-fact-sheet.pdf">Work rules</a>`;
-    return parseAges().some((a) => a < 14)
+    return parseAges(state.ages).some((a) => a < 14)
       ? `<p class="note">At this income you likely qualify for free coverage through ${adults}. ${rules} start January 1, 2027, but parents and caretakers of a child under 14 are exempt. The prices below are without financial help.</p>`
       : `<p class="note">At this income you may qualify for free coverage through ${adults}. ${rules} start January 1, 2027: most adults need at least $580 a month in household income, or 80 hours a month of work, school, or volunteering. Many people are exempt, including for health or disability. The prices below are without financial help.</p>`;
   }
@@ -662,14 +682,20 @@ function adultHelp(help) {
   return `<p>${help.fpl > 400 ? "This income is above the limit for tax credits, so these are full prices." : "At this income and age, the benchmark plan is already considered affordable, so there's no tax credit."}</p>`;
 }
 
+const selected = new Set();
+let ranked = [];
 function drawChoose() {
-  save();
   drawCart();
   ui.peek = "";
   drawPregnant();
   const root = $("plans");
-  const ages = parseAges();
-  if (!ages.length) { root.innerHTML = `<div class="panel"><h2>Enter at least one age</h2><p>Premiums depend on the age of everyone you're covering.</p></div>`; return; }
+  const ages = parseAges(state.ages);
+  const error = householdError(ages, $("size").value, $("income").validity.valid);
+  $("input-error").hidden = !error;
+  $("input-error").textContent = error;
+  if (error) { drawPeek(); root.innerHTML = ""; return; }
+
+  save();
   // Apple Health would pay for the pregnancy, so leave that care out of everyone else's plan.
   const covered = E.financialHelp(book.plans, household());
   const skip = covered.pregnant && !covered.nobodyLeft ? Object.keys(state.care).filter((id) => PREGNANCY_CARE.has(id)) : [];
@@ -685,35 +711,52 @@ function drawChoose() {
   const rows = (!ui.keepAll ? inLevel : keepsAll.length ? keepsAll : inLevel.filter((r) => r.missing === fewest))
     .sort((a, b) => a[state.sort] - b[state.sort] || a.total - b.total);
 
-  const head = `<div class="toolbar">
+  ranked = rows;
+  for (const id of selected) if (!rows.some(r => r.plan.id === id)) selected.delete(id);
+  const head = `<div class="rank-title"><h2>${plural(rows.length, "plan")}</h2>
+      <button class="compare" id="compare" disabled>Compare selected</button>
+      <button class="link" id="share">Share</button></div>
+    <div class="toolbar">
       <label>Sort by <select id="sort">${[["total", "Expected cost"], ["best", "Best-case cost"], ["worst", "Worst-case cost"], ["monthly", "Monthly premium"]].map(([v, t]) => `<option value="${v}" ${state.sort === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
-      <label>Level <select id="metal">${[["", "All"], ["Bronze", "Bronze"], ["Silver", "Silver"], ["Gold", "Gold"]].map(([v, t]) => `<option value="${v}" ${state.metal === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+      <label>Level <select id="metal">${[["", "All"], ["Bronze", "Bronze"], ["Silver", "Silver"], ["Gold", "Gold"], ["Catastrophic", "Catastrophic"]].map(([v, t]) => `<option value="${v}" ${state.metal === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
       <label>Clinics <select id="level">${[["low", "Low-priced"], ["mid", "Typical"], ["high", "High-priced"]].map(([v, t]) => `<option value="${v}" ${state.level === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
     </div>`;
-  if (!rows.length) { root.innerHTML = `${head}<div class="panel"><h2>No plans match</h2><p>Change the level to see more plans.</p></div>`; return; }
+  if (!rows.length) { drawPeek(); root.innerHTML = `${head}<div class="panel"><h2>No plans match</h2><p>Change the level to see more plans.</p></div>`; return; }
 
   const best = rows[0];
-  const sortKey = state.sort === "monthly" ? "total" : state.sort;
-  const reason = { total: "costs least for the year you described", best: "costs least if you use the lowest-priced clinics", worst: "costs least if you have a very bad year", monthly: "has the lowest monthly premium" }[state.sort];
+  const reason = { total: "Lowest expected cost", best: "Lowest best-case cost", worst: "Lowest worst-case cost", monthly: "Lowest monthly premium" }[state.sort];
+  const annual = best[state.sort === "monthly" ? "total" : state.sort];
+  const careCost = annual - best.premium;
+  const scenario = { best: "best case", worst: "worst case" }[state.sort] || "estimated";
   const family = ages.length > 1 && basket.length ? `<p class="small muted">Care is priced as if one person uses it all. Spread across a family, you may owe more because each person has their own deductible.</p>` : "";
-  const shown = ui.morePlans ? rows : rows.slice(0, 8);
+  const shown = rows.filter((r, i) => ui.morePlans || i < 8 || selected.has(r.plan.id));
 
-  ui.peek = `${planLabel(best.plan)} · ${usd0(best[sortKey])}`;
+  ui.peek = `${planLabel(best.plan)} · ${usd0(annual)}/yr`;
   drawPeek();
   root.innerHTML = `<div class="panel best">
-      <h2>${esc(planLabel(best.plan))} ${reason}</h2>
-      <p class="big">${usd0({ best: best.best, worst: best.worst }[state.sort] ?? best.total)} <span>${{ best: "best case for 2027", worst: "worst case for 2027" }[state.sort] || "for all of 2027"}</span></p>
-      <p>${usd0(best.monthly)} a month in premiums, plus ${state.sort === "worst" ? `at most ${usd0(best.worst - best.premium)}` : `about ${usd0(state.sort === "best" ? best.best - best.premium : best.care)}`} for care.${rows.length > 1 ? ` The most expensive match costs ${usd0(Math.max(...rows.map((r) => r[sortKey])) - best[sortKey])} more.` : ""}</p>
-      ${best.videoSaves >= 1 ? `<p class="note">Counts on video visits. The price is for ${videoWith(best.plan)}. In person, this care would cost about ${usd0(best.videoSaves)} more. Uncheck video visits to compare without them.</p>` : ""}
+      <div class="overview">
+        <div>
+          <div class="eyebrow">${reason} · 2027</div>
+          <h2>${esc(planLabel(best.plan))}</h2>
+          <p class="big">${usd0(annual)} <span>/ year · ${scenario}</span></p>
+        </div>
+        <div class="breakdown">
+          <div class="ring" aria-hidden="true" style="--portion:${annual ? best.premium / annual * 100 : 0}%"></div>
+          <div><p>Premiums <b>${usd0(best.premium)}</b></p><p>Care <b>${usd0(careCost)}</b></p></div>
+        </div>
+      </div>
+      <div class="overview-foot">${usd(best.monthly)}/mo premium${best.videoSaves >= 1 && state.sort !== "worst" ? ` · Video care uses ${videoWith(best.plan)}` : ""}</div>
+      ${best.design.stale ? `<p class="note">${esc(best.design.stale)}</p>` : ""}
       ${unlisted(best.run).length ? `<p class="note">This plan's drug list leaves out ${esc(unlisted(best.run).map((l) => l.item.name).join(" and "))}. The price includes paying for it in full.</p>` : ""}
       ${kept.length && ui.keepAll && !keepsAll.length ? `<p class="note">No ${state.metal || ""} plan covers all ${kept.length} of your doctors and clinics. These cover the most: ${kept.length - fewest} of ${kept.length}.</p>` : ""}
       ${helpLine(help, skip)}${family}
     </div>${head}
-    <p class="small muted">Estimates from what you entered, not a recommendation. Confirm premiums, benefits, and your doctors before you enroll.</p>
+
     ${shown.map(planRow).join("")}
     ${rows.length > shown.length ? `<button type="button" class="link" data-all>Show all ${plural(rows.length, "plan")}</button>` : ""}
-    <p class="small muted">Best case prices your care at the lowest-priced clinics. Worst case is a year of premiums plus the plan's out-of-pocket limit: the most you'd pay for in-network care.</p>
-    <div class="panel" style="margin-top:16px"><p>Ready to enroll? Final prices and sign-up are on <a href="https://www.wahealthplanfinder.org">Washington Healthplanfinder</a>.</p><button type="button" class="link" id="share">Copy a link to this comparison</button> <span id="share-done" role="status" class="small muted"></span></div>`;
+    <p class="small muted">Best case prices your care at the lowest-priced clinics. Worst case adds the individual out-of-pocket limit and listed uncovered medicines to annual premiums. Family costs can be higher.</p>
+    <div class="panel" style="margin-top:16px"><p>Ready to enroll? Final prices and sign-up are on <a href="https://www.wahealthplanfinder.org">Washington Healthplanfinder</a>.</p></div>`;
+  updateSelection();
 }
 
 /** On small screens the results sit below the form, so keep the current winner in view. */
@@ -742,13 +785,15 @@ function drugTags({ found, uncovered, insteadOf }) {
 function planRow(r) {
   const { plan, design, run } = r;
   const tags = [plan.metal, plan.hsa && "HSA-eligible"].filter(Boolean).join(" · ");
-  const fig = (label, n, cls = "") => `<div class="fig ${cls}"><small>${label}</small>${usd0(n)}</div>`;
+  const fig = (label, n, key) => `<div class="fig ${key === state.sort ? "total" : ""}"><small>${label}</small>${usd0(n)}</div>`;
   const notes = [design.stale, plan.csr === "unknown" && r.design === book.designs[plan.design] && state.income !== "" ? "If your income qualifies for Silver savings, this plan's costs would be lower than shown." : ""].filter(Boolean);
-  return `<details class="plan"><summary>
+  return `<div class="plan-wrap">
+    <input type="checkbox" data-select="${plan.id}" aria-label="Compare ${esc(planLabel(plan))}" ${selected.has(plan.id) ? "checked" : ""}>
+    <details class="plan"><summary>
       <div><b>${esc(planLabel(plan))}</b><br /><span class="small muted">${esc(tags)}${r.kept.length ? ` · ${r.missing ? `keeps ${r.kept.length - r.missing} of ${r.kept.length}` : r.kept.length > 1 ? `keeps all ${r.kept.length}` : "keeps yours"}` : ""}${r.savings.state >= 1 ? ` <span class="tag">State savings</span>` : ""}${r.videoSaves >= 1 ? ` <span class="tag">Video saves ${usd0(r.videoSaves)}</span>` : ""}${unlisted(run).length ? ` <span class="tag warn">${unlisted(run).length === 1 ? `${esc(unlisted(run)[0].item.name.split(" ")[0])} not covered` : `${unlisted(run).length} medicines not covered`}</span>` : ""}</span></div>
-      ${fig("Premium/mo", r.monthly)}${fig("Your care", r.care)}${fig("Best case", r.best)}${fig("Expected", r.total, "total")}${fig("Worst case", r.worst)}
+      ${fig("Premium/mo", r.monthly, "monthly")}${fig("Your care", r.care)}${fig("Best case", r.best, "best")}${fig("Expected", r.total, "total")}${fig("Worst case", r.worst, "worst")}
     </summary><div class="body">
-      <p class="small">Deductible ${usd0(design.deductible)}${design.rx_deductible ? ` (plus ${usd0(design.rx_deductible)} for drugs)` : ""} · Out-of-pocket limit ${usd0(design.oop_max)} · <a href="${esc(design.source)}">Benefit summary</a></p>
+      <p class="small">Deductible ${usd0(design.deductible)}${design.rx_deductible ? ` (plus ${usd0(design.rx_deductible)} for drugs)` : ""} · Out-of-pocket limit ${usd0(design.oop_max)} · <a href="${esc(plan.source || design.source)}">Benefit summary</a></p>
       ${r.savings.credit || r.savings.state ? `<table class="lines"><caption>Monthly premium</caption><tbody>
         <tr><th scope="row">Full price</th><td>${usd(r.savings.full)}</td></tr>
         ${r.savings.credit ? `<tr><th scope="row">Federal tax credit</th><td>−${usd(r.savings.credit)}</td></tr>` : ""}
@@ -761,7 +806,7 @@ function planRow(r) {
       ${r.kept.length ? `<h3 style="margin-top:14px">Your doctors and clinics</h3><ul class="ticks">${r.kept.map((k) => `<li class="${k.how === "direct" ? "yes" : "no"}">${esc(k.name)}${k.how === "direct" ? "" : ` <span class="muted">${{ bluecard: "BlueCard only, check Regence's directory", referral: "only with a Kaiser referral" }[k.how] || "not listed"}</span>`}</li>`).join("")}</ul>` : ""}
       ${notes.map((n) => `<p class="note" style="margin-top:10px">${esc(n)}</p>`).join("")}
       <p style="margin:14px 0 0"><button type="button" class="btn" data-use="${plan.id}">See bills and clinics on this plan</button></p>
-    </div></details>`;
+    </div></details></div>`;
 }
 
 // ------------------------------------------------------------------------------ page
@@ -815,6 +860,15 @@ function fillInputs() {
 }
 
 function wire() {
+  $("privacy").onclick = privacySettings;
+  $("reset").onclick = () => {
+    modal("Reset your estimates?", `<p>This clears both calculators and any details saved in this browser.</p><button class="btn" id="confirm-reset">Clear and start over</button>`);
+    $("confirm-reset").onclick = () => {
+      try { localStorage.removeItem(STORE); } catch { /* storage blocked */ }
+      history.replaceState(null, "", location.pathname);
+      location.reload();
+    };
+  };
   document.querySelector(".modes").addEventListener("click", (e) => {
     const mode = e.target.closest("[data-mode]")?.dataset.mode;
     if (mode) { state.mode = mode; drawMode(); }
@@ -861,7 +915,7 @@ function wire() {
 
   $("ages").addEventListener("input", (e) => {
     state.ages = e.target.value;
-    const n = parseAges().length;
+    const n = parseAges(state.ages).length;
     if (n > state.size) { state.size = n; $("size").value = n; }
     drawChoose();
   });
@@ -902,8 +956,14 @@ function wire() {
   });
   $("keep").addEventListener("change", (e) => { if (e.target.id === "keep-all") { ui.keepAll = e.target.checked; drawChoose(); } });
   $("keep").addEventListener("focusin", (e) => { if (e.target.id === "keep-q") loadDoctors(); });
-  new IntersectionObserver(([seen]) => { ui.plansSeen = seen.isIntersecting; drawPeek(); }).observe($("plans"));
-  $("plans").addEventListener("change", (e) => { if (["sort", "metal", "level"].includes(e.target.id)) { const { id } = e.target; state[id] = e.target.value; drawChoose(); $(id).focus(); } });
+  new IntersectionObserver(([seen]) => { ui.plansSeen = seen.isIntersecting || seen.boundingClientRect.bottom < 0; drawPeek(); }).observe($("plans"));
+  $("plans").addEventListener("change", (e) => {
+    const id = e.target.dataset.select;
+    if (id) {
+      if (e.target.checked) selected.add(id); else selected.delete(id);
+      updateSelection();
+    }
+    if (["sort", "metal", "level"].includes(e.target.id)) { const { id } = e.target; state[id] = e.target.value; drawChoose(); $(id).focus(); } });
   $("plans").addEventListener("click", async (e) => {
     const use = e.target.closest("[data-use]")?.dataset.use;
     if (use) {
@@ -912,14 +972,15 @@ function wire() {
       state.clinic = null; state.mode = "have";
       const first = Object.keys(state.care)[0];
       if (first) state.item = first;
+      ui.query.have = $("have-q").value = ui.clinicQuery = "";
+      ui.group.have = items.get(state.item).group;
+      ui.moreClinics = 0;
+      $("year-note").textContent = "";
       fillInputs(); drawOptions("have"); drawMode(); scrollTo({ top: 0, behavior: "smooth" });
     }
     if (e.target.closest("[data-all]")) { ui.morePlans = true; drawChoose(); }
-    if (e.target.id === "share") {
-      const { mode, ages, income, size, care: list, keep, sort, metal, level, byVideo } = state;
-      const link = `${location.href.split("#")[0]}#${encodeURIComponent(JSON.stringify({ mode, ages, income, size, care: list, keep, sort, metal, level, byVideo }))}`;
-      try { await navigator.clipboard.writeText(link); $("share-done").textContent = "Copied. The link includes the ages, income, and care you entered."; } catch { location.hash = link.split("#")[1]; $("share-done").textContent = "Copy the address from your browser's address bar."; }
-    }
+    if (e.target.id === "compare") comparePlans();
+    if (e.target.id === "share") sharePlans();
   });
 }
 
@@ -933,12 +994,96 @@ try {
   items = new Map([...care.services, ...care.drugs].map((it) => [it.id, it]));
   for (const it of care.drugs) if (it.twin) it.twinItem = items.get(it.twin);
   let raw = null;
-  try { raw = location.hash.startsWith("#%7B") ? JSON.parse(decodeURIComponent(location.hash.slice(1))) : JSON.parse(localStorage.getItem(STORE)); } catch { /* a broken link or blocked storage just means defaults */ }
+  if (/^#%7b/i.test(location.hash)) {
+    try { raw = JSON.parse(decodeURIComponent(location.hash.slice(1))); } catch { /* use defaults */ }
+    history.replaceState(null, "", location.pathname);
+  } else {
+    try { raw = JSON.parse(localStorage.getItem(STORE)); remember = raw?.remember === true; } catch { /* storage unavailable */ }
+  }
   restore(raw);
+  if (raw?.keepAll === false) ui.keepAll = false;
   ui.group.have = items.get(state.item).group;
   $("status").hidden = true;
   fillInputs(); drawPicker("have"); drawPicker("choose"); drawAbout(); wire(); drawMode();
 } catch (err) {
   console.error(err);
-  $("status").textContent = "Prices didn't load. Check your connection and reload the page.";
+  $("status").hidden = false;
+  $("status").innerHTML = 'Prices didn’t load. Check your connection. <button class="link">Try again</button>';
+  $("status").querySelector("button").onclick = () => location.reload();
+}
+
+function modal(title, html) {
+  $("modal-title").textContent = title;
+  $("modal-content").innerHTML = html;
+  $("modal").showModal();
+}
+
+function privacySettings() {
+  modal("Your privacy", `<p>Calculations run in this browser. The site requests price files by service. Its host can log file requests and IP addresses.</p>
+    <label class="check"><input type="checkbox" id="remember" ${remember ? "checked" : ""}> Remember my details on this device</label>
+    <p class="small">This includes ages, income, care, providers, ZIP code and spending. Leave this off on shared devices. Turning it off removes previously saved details. Pregnancy and federal credit eligibility answers are never saved.</p>
+    <button class="link" id="forget">Remove saved details</button>
+    <p role="status" id="saved"></p><a href="./terms.html">Terms of use</a>`);
+  $("forget").onclick = () => {
+    $("remember").checked = false;
+    $("remember").dispatchEvent(new Event("change"));
+  };
+  $("remember").onchange = e => {
+    try {
+      if (e.target.checked) localStorage.setItem(STORE, JSON.stringify({ ...state, remember: true }));
+      else localStorage.removeItem(STORE);
+      remember = e.target.checked;
+      $("saved").textContent = remember ? "Saving enabled." : "Saved details removed.";
+    } catch {
+      e.target.checked = remember;
+      $("saved").textContent = "Browser storage is unavailable.";
+    }
+  };
+}
+
+function sharePlans() {
+  const data = comparisonData(state, ui.keepAll);
+  const link = `${location.origin}${location.pathname}#${encodeURIComponent(JSON.stringify(data))}`;
+  modal("Share these estimates", `<p>Anyone with the link can read the ages, household size, income, care and providers you entered.</p>
+    <p>Pregnancy and federal credit eligibility answers and side-by-side selections are excluded. Results may differ.</p>
+    <button class="btn" id="copy">Copy comparison link</button>
+    <p role="status" id="copied"></p><input id="manual" aria-label="Comparison link" readonly hidden>`);
+  $("copy").onclick = async () => {
+    const status = $("copied"), manual = $("manual");
+    try {
+      await navigator.clipboard.writeText(link);
+      status.textContent = "Link copied.";
+    } catch {
+      status.textContent = "Select and copy the link below.";
+      manual.hidden = false;
+      manual.value = link;
+      manual.select();
+    }
+  };
+}
+
+function updateSelection() {
+  const count = selected.size;
+  $("compare").textContent = count ? `Compare (${count}/3)` : "Compare selected";
+  $("compare").disabled = count < 2;
+  for (const box of $("plans").querySelectorAll("[data-select]")) box.disabled = count >= 3 && !box.checked;
+}
+
+function comparePlans() {
+  const plans = ranked.filter(r => selected.has(r.plan.id));
+  const row = (label, value) => `<tr><th scope="row">${label}</th>${plans.map(r => `<td>${value(r)}</td>`).join("")}</tr>`;
+  modal("Compare 2027 plans", `<div class="comparison" tabindex="0"><table>
+    <thead><tr><th>Plan</th>${plans.map(r => `<th scope="col">${esc(planLabel(r.plan))}</th>`).join("")}</tr></thead>
+    <tbody>
+      ${row("Expected year", r => usd0(r.total))}
+      ${row("Monthly premium", r => usd(r.monthly))}
+      ${row("Annual care", r => usd0(r.care))}
+      ${row("Deductible", r => usd0(r.design.deductible))}
+      ${row("Separate drug deductible", r => usd0(r.design.rx_deductible || 0))}
+      ${row("Individual limit", r => usd0(r.design.oop_max))}
+      ${row("Best case", r => usd0(r.best))}
+      ${row("Worst case", r => usd0(r.worst))}
+      ${state.keep.length ? row("Providers listed", r => `${r.kept.length - r.missing} of ${r.kept.length}`) : ""}
+      ${row("Benefits", r => `<a href="${esc(r.plan.source || r.design.source)}">Summary</a>`)}
+    </tbody></table></div><p class="small">Estimates use one person’s deductible and limit. Check coverage and network details before enrolling.</p>`);
 }

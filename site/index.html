@@ -5,70 +5,80 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>BenefitPredict: estimate your medical bill before you get care</title>
     <meta name="description" content="Predict what you'll owe for care, find the clinic that charges least on your plan, and pick the right King County marketplace plan. Free and private." />
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%23155e4b'/><path d='M18 18h28M18 30h28M18 42h14' stroke='white' stroke-width='6' stroke-linecap='round'/></svg>" />
+    <link rel="icon" href="./mark.svg" />
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
     <header class="top">
       <div class="wrap">
-        <p class="brand">BenefitPredict</p>
-        <p class="scope">King County, WA · 2026 and 2027 marketplace plans</p>
+        <p class="brand"><img src="./mark.svg" alt="" width="34" height="34"/>BenefitPredict</p>
+        <a href="#about-h"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 1 0 0 20M9 9a3 3 0 1 1 4 3q-1 .5-1 2m0 3h.01"/></svg>How it works</a>
+        <button id="privacy" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg>Privacy</button>
+        <button id="reset" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4v6h6M4 9a9 9 0 1 1 0 7"/></svg>Reset</button>
       </div>
     </header>
-
-    <aside class="notice" aria-label="Please note">
-      <p class="wrap"><strong>Free, best-effort estimates. Not a quote or a guarantee.</strong> Prices and networks can be wrong or out of date. Confirm with your insurer and provider before you get care or choose a plan. <a href="./terms.html">Terms</a></p>
-    </aside>
-
-    <main class="wrap">
-      <h1>Estimate your bill before you get care</h1>
-      <div class="modes" role="group" aria-label="What do you need?">
-        <button type="button" data-mode="choose"><strong>I'm choosing a plan</strong><span>Which plan costs least for the care I expect?</span></button>
-        <button type="button" data-mode="have"><strong>I have a plan</strong><span>What will this cost me, and who charges least?</span></button>
+    <div class="hero">
+      <div class="wrap">
+        <div class="location"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 22S4 14 4 10a8 8 0 1 1 16 0c0 4-8 12-8 12ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg>King County, WA</div>
+        <h1>What will care cost?</h1>
+        <p>Compare marketplace plans or estimate a bill on your current plan.</p>
+        <div class="modes" role="group" aria-label="What do you need?">
+          <button type="button" data-mode="choose"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h7v16H3zM14 4h7v16h-7zM6 9h1m10 0h1M6 13h1m10 0h1"/></svg>Compare plans</button>
+          <button type="button" data-mode="have"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v19l-4-2-3 2-3-2-4 2zM9 8h6m-6 4h6m-6 4h3"/></svg>Estimate a bill</button>
+        </div>
       </div>
+    </div>
+    <main class="wrap">
+      <aside class="notice"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 1 0 0 20M12 11v5m0-9v.5"/></svg><span>Estimates only. Confirm prices and coverage with your insurer and provider. <a href="./terms.html">Terms</a></span></aside>
+      <noscript>Enable JavaScript to calculate estimates in your browser.</noscript>
       <p id="status" role="status">Loading prices…</p>
 
       <!-- I have a plan -->
-      <div id="have" hidden>
-        <section class="panel" aria-label="Your plan">
-          <div class="year-row"><div class="segment" id="year" role="group" aria-label="Plan year">
-            <button type="button" data-year="2026">2026</button><button type="button" data-year="2027">2027</button>
-          </div><p id="year-note" role="status" class="small"></p></div>
-          <div class="inputs">
-          <div class="field wide">
-            <label for="plan">Your plan</label>
-            <select id="plan"></select>
-          </div>
-          <div class="field" id="csr-field">
-            <label for="csr">Silver savings level</label>
-            <select id="csr">
-              <option value="">None</option>
-              <option value="73">Silver 73</option>
-              <option value="87">Silver 87</option>
-              <option value="94">Silver 94</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="paid">You've paid this year</label>
-            <div class="money"><input id="paid" type="number" min="0" step="50" inputmode="numeric" placeholder="0" aria-describedby="paid-hint" /></div>
-            <p class="hint" id="paid-hint">For covered care, with copays. Not premiums.</p>
-          </div>
-          <div class="field">
-            <label for="zip">ZIP code</label>
-            <input id="zip" inputmode="numeric" maxlength="5" placeholder="98101" autocomplete="postal-code" />
-          </div>
-          </div>
-          <div id="standing" class="standing" aria-live="polite"></div>
-          <details id="met-field"><summary>My deductible shows a different amount</summary>
-            <div class="met"><label for="met">Deductible met so far</label>
-            <div class="money"><input id="met" type="number" min="0" step="50" inputmode="numeric" aria-describedby="met-hint" /></div>
-            <p class="hint" id="met-hint">On some plans, flat copays count toward the yearly limit but not the deductible. If your insurer's site shows a lower deductible amount, enter it here.</p></div>
-          </details>
-        </section>
-        <section class="panel" aria-label="Choose care">
-          <div id="have-picker"></div>
-        </section>
-        <div class="split">
+      <div id="have" class="split" hidden>
+        <div>
+          <section class="panel" aria-label="Your plan">
+            <div class="year-row"><h2>Plan year</h2><div class="segment" id="year" role="group" aria-label="Plan year">
+              <button type="button" data-year="2026">2026</button><button type="button" data-year="2027">2027</button>
+            </div><p id="year-note" role="status" class="small"></p></div>
+            <div class="inputs">
+            <div class="field wide">
+              <label for="plan">Your plan</label>
+              <select id="plan"></select>
+            </div>
+            <div class="field" id="csr-field">
+              <label for="csr">Silver savings level</label>
+              <select id="csr">
+                <option value="">None</option>
+                <option value="73">Silver 73</option>
+                <option value="87">Silver 87</option>
+                <option value="94">Silver 94</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="paid">You've paid this year</label>
+              <div class="money"><input id="paid" type="number" min="0" step="any" inputmode="decimal" placeholder="0" aria-describedby="paid-hint" /></div>
+              <p class="hint" id="paid-hint">For covered care, with copays. Not premiums.</p>
+            </div>
+            <div class="field">
+              <label for="zip">ZIP code</label>
+              <input id="zip" inputmode="numeric" maxlength="5" placeholder="98101" autocomplete="postal-code" aria-describedby="zip-hint" />
+              <p class="hint" id="zip-hint"></p>
+            </div>
+            </div>
+            <p class="note" id="spending-error" role="alert" hidden></p>
+            <div id="standing" class="standing" aria-live="polite"></div>
+            <details id="met-field"><summary>My deductible shows a different amount</summary>
+              <div class="met"><label for="met">Deductible met so far</label>
+              <div class="money"><input id="met" type="number" min="0" step="any" inputmode="decimal" aria-describedby="met-hint" /></div>
+              <p class="hint" id="met-hint">On some plans, flat copays count toward the yearly limit but not the deductible. If your insurer's site shows a lower deductible amount, enter it here.</p></div>
+            </details>
+          </section>
+          <section class="panel" aria-label="Choose care">
+            <h2>Choose care</h2>
+            <div id="have-picker"></div>
+          </section>
+        </div>
+        <div>
           <section id="eob" aria-live="polite" aria-label="Predicted explanation of benefits"></section>
           <section id="where" aria-label="Where to go"></section>
         </div>
@@ -78,23 +88,26 @@
       <div id="choose" class="split choose" hidden>
         <div>
           <section class="panel" aria-labelledby="who-h">
-            <h2 id="who-h">Who needs coverage?</h2>
+            <h2 id="who-h"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM2 21v-2a7 5 0 0 1 14 0v2M16 5a4 4 0 0 1 0 7m2 3q4 1 4 6"/></svg>Your household</h2>
             <div class="inputs">
               <div class="field">
-                <label for="ages">Ages</label>
+                <label for="ages">Ages to cover</label>
                 <input id="ages" inputmode="text" placeholder="40, 38, 6" aria-describedby="ages-hint" />
-                <p class="hint" id="ages-hint">On January 1, separated by commas</p>
+                <p class="hint" id="ages-hint">On Jan 1, comma-separated</p>
+              </div>
+              <div class="field">
+                <label for="size">Household size</label>
+                <input id="size" type="number" min="1" max="12" inputmode="numeric" aria-describedby="size-hint" />
+                <p class="hint" id="size-hint">People on your tax return</p>
               </div>
               <div class="field">
                 <label for="income">Yearly household income</label>
-                <div class="money"><input id="income" type="number" min="0" step="1000" inputmode="numeric" placeholder="Optional" aria-describedby="income-hint" /></div>
-                <p class="hint" id="income-hint">To estimate tax credits</p>
-              </div>
-              <div class="field">
-                <label for="size">People on your tax return</label>
-                <input id="size" type="number" min="1" max="12" inputmode="numeric" />
+                <div class="money"><input id="income" type="number" min="0" step="any" inputmode="decimal" placeholder="Optional" aria-describedby="income-hint" /></div>
+                <p class="hint" id="income-hint">Used to estimate tax credits and savings</p>
               </div>
             </div>
+            <p class="note" id="input-error" role="alert" hidden></p>
+            <details id="eligibility"><summary>Pregnancy &amp; tax credit eligibility</summary>
             <label class="check"><input id="pregnant" type="checkbox" /> Someone is pregnant or recently gave birth</label>
             <div id="pregnant-more" class="who" hidden>
               <label for="pregnant-when">Pregnancy</label>
@@ -104,10 +117,11 @@
             </div>
             <label class="check"><input id="no-federal" type="checkbox" aria-describedby="no-federal-hint" /> We can't get federal tax credits</label>
             <p class="hint" id="no-federal-hint">For example, because of immigration status. State savings may still apply. These two choices are never saved or added to shared links.</p>
+            </details>
           </section>
           <section class="panel" aria-labelledby="care-h">
-            <h2 id="care-h">Care you expect in 2027 <span id="care-count" class="count"></span></h2>
-            <p class="small muted">Tap everything that fits. Tap again to remove it.</p>
+            <h2 id="care-h"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4v6a5 5 0 0 0 10 0V4M3 4h4m6 0h4M10 15a5 5 0 0 0 10 0v-3m2-2a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Expected care in 2027 <span id="care-count" class="count"></span></h2>
+            <p class="small muted">Choose examples or add individual services below.</p>
             <div class="chips" id="starters" role="group" aria-label="Start from an example"></div>
             <label class="check"><input id="video" type="checkbox" aria-describedby="video-hint" /> I'd use video visits when they cost less</label>
             <p class="hint" id="video-hint">Prices doctor visits, urgent care, and therapy by video on plans that charge less for it.</p>
@@ -139,10 +153,14 @@
 
     <footer class="wrap foot">
       <p>Made in Seattle by <a href="https://timothycrosley.com">Timothy Crosley</a>.</p>
-      <p>Nothing you enter leaves this device. No accounts, no tracking. <a href="https://github.com/timothycrosley/benefitpredict">Source code and data</a></p>
+      <p>Estimates run in your browser. No accounts, no tracking. <a href="https://github.com/timothycrosley/benefitpredict">Source code and data</a></p>
       <p>Estimates only, provided as is with no warranty. Not insurance, medical, or legal advice. BenefitPredict is independent and not run by any insurer or the state.</p>
       <p><a href="./terms.html">Terms of use</a> · <a href="https://github.com/timothycrosley/benefitpredict/issues/new?template=wrong-estimate.yml">Report a wrong price or network</a></p>
     </footer>
+    <dialog id="modal" aria-labelledby="modal-title">
+      <form method="dialog"><h2 id="modal-title"></h2><button aria-label="Close">×</button></form>
+      <div id="modal-content"></div>
+    </dialog>
     <script type="module" src="./app.js"></script>
   </body>
 </html>

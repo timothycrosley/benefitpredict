@@ -5,7 +5,7 @@
 - **I have a plan (2026 or 2027):** pick a service, medicine, or piece of equipment. Get a predicted explanation of benefits and a list of the clinics that charge least on your plan.
 - **I'm choosing a plan (2027):** enter ages, income, and the care you expect. Every plan is ranked by what the whole year would cost.
 
-It's a static site. Nothing people enter leaves their browser.
+It's a static site. Calculations run locally. The host can see requests for service-specific price files. Comparison links contain household and care details.
 
 ## Where the numbers come from
 
@@ -67,7 +67,7 @@ uv run benefitpredict build-site                  # refresh data (about 8 GB of 
 uv run benefitpredict build-site --skip-rates     # rebuild without re-ingesting rate files
 uv run benefitpredict import-filings ./pdfs --year 2027  # re-read premiums from the state's PDFs
 
-node --test tests/engine.test.mjs
+node --test tests/*.test.mjs
 uv run --with pytest pytest
 ```
 
