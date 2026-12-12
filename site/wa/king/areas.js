@@ -12,10 +12,14 @@ const states = {
   SC: "South Carolina", SD: "South Dakota", TN: "Tennessee", TX: "Texas", VT: "Vermont",
   WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming",
 };
-export const destinations = Object.entries(states).filter(([code]) => code !== "WA")
-  .sort((a, b) => a[1].localeCompare(b[1]));
+export function travelDestinations(data, plans, year) {
+  const documented = new Set(plans.flatMap(plan => areaInfo(data, plan, year)?.outside ?? []));
+  return Object.entries(states)
+    .filter(([code]) => code !== "WA" && documented.has(code))
+    .sort((a, b) => a[1].localeCompare(b[1]));
+}
 
-export function travelStates(value) {
+export function travelStates(value, destinations) {
   const allowed = new Set(destinations.map(([code]) => code));
   return Array.isArray(value) ? [...new Set(value.filter(code => allowed.has(code)))] : [];
 }

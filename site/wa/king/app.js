@@ -1,5 +1,5 @@
 import { complaintGuide, complaintSummary } from "./complaints.js";
-import { areaInfo, areaResults, areaLeads, destinations, matchesTravel, travelStates } from "./areas.js";
+import { areaInfo, areaResults, areaLeads, travelDestinations, matchesTravel, travelStates } from "./areas.js";
 import { appealRoute } from "./appeals.js";
 import { finderMatch, listed, localStores, searchStores, storeKey, storeLabel } from "./pharmacies.js";
 import { breastBenefit, breastLaw, colonLaw, directory, isCascadeSelect, pharmacyLeads, pharmacyRoutes, planHighlights, regenceVideoBenefit, topics } from "./coverage.js";
@@ -43,7 +43,7 @@ let state = {
 };
 // Session controls. Only the pregnancy selection can be saved locally.
 const ui = { group: { have: "", choose: "" }, query: { have: "", choose: "" }, clinicQuery: "", miles: "", moreClinics: 0, morePlans: false, keepQuery: "", keepAll: true, noFederal: false, pregnant: false, pregnantAge: null, pregnancyEnded: false };
-let books, book, care, items, clinics, clinicByName, zips, meta, carrierIndex;
+let books, book, destinations, care, items, clinics, clinicByName, zips, meta, carrierIndex;
 let pharmacies, stores, finders, areas, leads, complaints;
 let doctors = null; // loaded the first time someone looks for one
 const priceCache = new Map();
@@ -76,7 +76,7 @@ function restore(raw) {
   const next = { ...state };
   for (const key of Object.keys(state)) if (raw && key in raw && (raw[key] !== null && (typeof raw[key] === typeof state[key] || state[key] === null))) next[key] = raw[key];
   if (raw && typeof raw.plan === "string" && !raw.mine) next.mine = { 2027: { plan: raw.plan, csr: raw.csr, spent: raw.spent } }; // saved before 2026 was added
-  next.travel = travelStates(next.travel);
+  next.travel = travelStates(next.travel, destinations);
   next.year = next.year === 2026 ? 2026 : 2027;
   const dollars = (n) => Math.min(99999, Math.max(0, Number(n) || 0));
   next.mine = Object.fromEntries([2026, 2027].filter((y) => planById(next.mine?.[y]?.plan, y)).map((y) => {
@@ -844,9 +844,9 @@ function travelFilter() {
   const chosen = state.travel;
   const options = destinations.filter(([code]) => !chosen.includes(code));
   return `<section class="travel-filter" aria-label="Travel">
-    <label for="travel">States I visit often</label>
-    <select id="travel" aria-describedby="travel-note" ${areas ? "" : "disabled"}>
-      <option value="">${!areas ? "Data unavailable" : chosen.length ? "Add another state" : "Add a state"}</option>
+    <label for="travel">Nearby states I spend time in</label>
+    <select id="travel" aria-describedby="travel-note" ${options.length ? "" : "disabled"}>
+      <option value="">${!areas ? "Data unavailable" : !options.length ? "No more states" : chosen.length ? "Add another state" : "Add a state"}</option>
       ${options.map(([code, name]) => `<option value="${code}">${esc(name)}</option>`).join("")}
     </select>
     ${chosen.length ? `<div class="chips">${chosen.map(code => {
@@ -860,7 +860,7 @@ function travelFilter() {
 
 function changeTravel(next) {
   const top = $("travel").getBoundingClientRect().top;
-  state.travel = travelStates(next);
+  state.travel = travelStates(next, destinations);
   drawChoose();
   const field = $("travel");
   field.focus({ preventScroll: true });
@@ -1283,6 +1283,7 @@ try {
   for (const s of pharmacies?.rows || []) s.finders = finders?.matches[storeKey(s)];
   stores = new Map((pharmacies?.rows || []).map(s => [storeKey(s), s]));
   book = books[2027]; // the only year still for sale
+  destinations = travelDestinations(areas, book.plans, 2027);
   clinics = clinicRows;
   clinicByName = new Map(clinics.map((c, i) => [c.n, i]));
   carrierIndex = Object.fromEntries(meta.carriers.map((c, i) => [c.id, i]));

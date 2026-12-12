@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { areaInfo, areaLeads, areaResults, matchesArea, destinations, matchesTravel, travelStates } from "../site/wa/king/areas.js";
+import { areaInfo, areaLeads, areaResults, matchesArea, travelDestinations, matchesTravel, travelStates } from "../site/wa/king/areas.js";
 
 const load = name => JSON.parse(readFileSync(new URL(`../site/wa/king/data/${name}.json`, import.meta.url)));
 const data = load("areas"), books = load("plans");
@@ -57,9 +57,15 @@ test("possible locations are shown separately without counting them as network m
 });
 
 test("travel requires documented care in every destination, scoped to the plan year", () => {
-  assert.equal(destinations.length, 50); // 49 other states and DC
-  assert.deepEqual(travelStates(["UT", "UT", "WA", "ZZ", "OR", null]), ["UT", "OR"]);
-  assert.deepEqual(travelStates("CA"), []);
+  const destinations = travelDestinations(data, books[2027].plans, 2027);
+  const codes = destinations.map(([code]) => code);
+  assert.ok(codes.includes("CA") && codes.includes("ND"));
+  assert.ok(!codes.includes("WA") && !codes.includes("AZ"));
+  assert.ok(!travelDestinations(data, books[2026].plans, 2026).some(([code]) => code === "ND"));
+  assert.deepEqual(travelDestinations(null, books[2027].plans, 2027), []);
+  assert.deepEqual(travelDestinations(data, books[2027].plans.filter(p => p.carrier === "ambetter"), 2027), []);
+  assert.deepEqual(travelStates(["UT", "UT", "WA", "AZ", "ZZ", "OR", null], destinations), ["UT", "OR"]);
+  assert.deepEqual(travelStates("CA", destinations), []);
   const find = id => books[2027].plans.find(p => p.carrier === id);
   assert.ok(matchesTravel(data, find("regence"), 2027, ["UT", "ND"]));
   assert.ok(!matchesTravel(data, find("regence"), 2027, ["UT", "CA"]));
