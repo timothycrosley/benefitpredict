@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Run in a review branch. Use a new local cache for each snapshot.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+cache=${1:?Supply a dedicated national cache directory}
+uv run --frozen python scripts/national.py "$cache" --download
+uv run --frozen python scripts/national_inputs.py "$cache"
+uv run --frozen python scripts/national_rx.py "$cache/mr" --download
+uv run --frozen python scripts/national_pharmacies.py "$cache" --download
+uv run --frozen python scripts/national_clinicians.py "$cache" --download
+uv run scripts/national_places.py "$cache" "$cache" --raw "$cache"
+cargo build --release --manifest-path ingest/Cargo.toml
+uv run --frozen python scripts/national_rates.py "$cache" --raw "$cache" --download
+python3 scripts/national_report.py > "$cache/us-coverage.md"
+uv run --with pytest pytest -q tests/test_national.py
+node --test tests/national.test.mjs
+cp "$cache/us-coverage.md" docs/us-coverage.md

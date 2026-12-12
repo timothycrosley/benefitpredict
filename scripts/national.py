@@ -13,6 +13,11 @@ import zipfile
 from collections import defaultdict
 from pathlib import Path
 
+if __package__:
+    from .national_evidence import claims
+else:
+    from national_evidence import claims
+
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "site/us"
 CMS = "https://www.cms.gov"
@@ -20,14 +25,137 @@ GRA = CMS + "/cciio/programs-and-initiatives/health-insurance-market-reforms/{}-
 GAZ = "2025_Gaz_counties_national.zip"
 STATES = dict(
     zip(
-        "AK AL AR AZ CA CO CT DC DE FL GA HI IA ID IL IN KS KY LA MA MD ME MI MN MO MS MT NC ND NE NH NJ NM NV NY OH OK OR PA RI SC SD TN TX UT VA VT WA WI WV WY".split(),
-        "Alaska|Alabama|Arkansas|Arizona|California|Colorado|Connecticut|District of Columbia|Delaware|Florida|Georgia|Hawaii|Iowa|Idaho|Illinois|Indiana|Kansas|Kentucky|Louisiana|Massachusetts|Maryland|Maine|Michigan|Minnesota|Missouri|Mississippi|Montana|North Carolina|North Dakota|Nebraska|New Hampshire|New Jersey|New Mexico|Nevada|New York|Ohio|Oklahoma|Oregon|Pennsylvania|Rhode Island|South Carolina|South Dakota|Tennessee|Texas|Utah|Virginia|Vermont|Washington|Wisconsin|West Virginia|Wyoming".split(
-            "|"
-        ),
+        [
+            "AK",
+            "AL",
+            "AR",
+            "AZ",
+            "CA",
+            "CO",
+            "CT",
+            "DC",
+            "DE",
+            "FL",
+            "GA",
+            "HI",
+            "IA",
+            "ID",
+            "IL",
+            "IN",
+            "KS",
+            "KY",
+            "LA",
+            "MA",
+            "MD",
+            "ME",
+            "MI",
+            "MN",
+            "MO",
+            "MS",
+            "MT",
+            "NC",
+            "ND",
+            "NE",
+            "NH",
+            "NJ",
+            "NM",
+            "NV",
+            "NY",
+            "OH",
+            "OK",
+            "OR",
+            "PA",
+            "RI",
+            "SC",
+            "SD",
+            "TN",
+            "TX",
+            "UT",
+            "VA",
+            "VT",
+            "WA",
+            "WI",
+            "WV",
+            "WY",
+        ],
+        [
+            "Alaska",
+            "Alabama",
+            "Arkansas",
+            "Arizona",
+            "California",
+            "Colorado",
+            "Connecticut",
+            "District of Columbia",
+            "Delaware",
+            "Florida",
+            "Georgia",
+            "Hawaii",
+            "Iowa",
+            "Idaho",
+            "Illinois",
+            "Indiana",
+            "Kansas",
+            "Kentucky",
+            "Louisiana",
+            "Massachusetts",
+            "Maryland",
+            "Maine",
+            "Michigan",
+            "Minnesota",
+            "Missouri",
+            "Mississippi",
+            "Montana",
+            "North Carolina",
+            "North Dakota",
+            "Nebraska",
+            "New Hampshire",
+            "New Jersey",
+            "New Mexico",
+            "Nevada",
+            "New York",
+            "Ohio",
+            "Oklahoma",
+            "Oregon",
+            "Pennsylvania",
+            "Rhode Island",
+            "South Carolina",
+            "South Dakota",
+            "Tennessee",
+            "Texas",
+            "Utah",
+            "Virginia",
+            "Vermont",
+            "Washington",
+            "Wisconsin",
+            "West Virginia",
+            "Wyoming",
+        ],
         strict=True,
     )
 )
-SBE = "CA CO CT DC GA ID IL KY ME MD MA MN NV NJ NM NY PA RI VT VA".split()
+SBE = [
+    "CA",
+    "CO",
+    "CT",
+    "DC",
+    "GA",
+    "ID",
+    "IL",
+    "KY",
+    "ME",
+    "MD",
+    "MA",
+    "MN",
+    "NV",
+    "NJ",
+    "NM",
+    "NY",
+    "PA",
+    "RI",
+    "VT",
+    "VA",
+]
 SERVICES = {
     "Primary Care Visit to Treat an Injury or Illness": "Primary care",
     "Specialist Visit": "Specialist",
@@ -41,6 +169,10 @@ SERVICES = {
 
 
 def sources():
+    yield (
+        "transparency-in-coverage-puf.zip",
+        "https://download.cms.gov/marketplace-puf/2027/transparency-in-coverage-puf.zip",
+    )
     yield (
         GAZ,
         "https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2025_Gazetteer/"
@@ -121,7 +253,16 @@ def geography(cache):
     counties["CT"] = {
         f"09{i * 2 + 1:03}": n.replace("_", " ") + " County"
         for i, n in enumerate(
-            "Fairfield Hartford Litchfield Middlesex New_Haven New_London Tolland Windham".split()
+            [
+                "Fairfield",
+                "Hartford",
+                "Litchfield",
+                "Middlesex",
+                "New_Haven",
+                "New_London",
+                "Tolland",
+                "Windham",
+            ]
         )
     }
     areas = {}
@@ -129,12 +270,14 @@ def geography(cache):
         if state == "WA":
             continue
         page = (cache / "gra" / state.lower()).read_text()
-        table = re.search(r"<table\b.*?</table>", page, re.S | re.I)[0]
+        table = re.search(r"<table\b.*?</table>", page, re.DOTALL | re.IGNORECASE)[0]
         ids, prefixes = {}, {}
-        for tr in re.findall("<tr[^>]*>(.*?)</tr>", table, re.S | re.I):
+        for tr in re.findall("<tr[^>]*>(.*?)</tr>", table, re.DOTALL | re.IGNORECASE):
             cells = [
                 " ".join(html.unescape(re.sub("<[^>]+>", "", c)).split())
-                for c in re.findall("<td[^>]*>(.*?)</td>", tr, re.S | re.I)
+                for c in re.findall(
+                    "<td[^>]*>(.*?)</td>", tr, re.DOTALL | re.IGNORECASE
+                )
             ]
             if not cells or not (m := re.search(r"(\d+)$", cells[0])):
                 continue
@@ -160,18 +303,18 @@ def geography(cache):
 
 
 # Spelling differences between the CMS tables and Census names.
-ALIASES = dict(
-    sanbernadino="sanbernardino",
-    heralson="haralson",
-    vermillion="vermilion",
-    kosclusko="kosciusko",
-    deleware="delaware",
-    davless="daviess",
-    dubols="dubois",
-    chautaugua="chautauqua",
-    trail="traill",
-    galia="gallia",
-)
+ALIASES = {
+    "sanbernadino": "sanbernardino",
+    "heralson": "haralson",
+    "vermillion": "vermilion",
+    "kosclusko": "kosciusko",
+    "deleware": "delaware",
+    "davless": "daviess",
+    "dubols": "dubois",
+    "chautaugua": "chautauqua",
+    "trail": "traill",
+    "galia": "gallia",
+}
 
 
 def money(s):
@@ -210,21 +353,21 @@ def service_areas(records, counties):
     return result
 
 
-def read_plans(files, companies, counties, areas, year, federal, ratings):
+def read_plans(files, companies, counties, areas, year, federal, ratings, evidence):
     service = service_areas(files("service-area", "serviceareas"), counties)
     networks = {
-        (r["issuerid"], r["networkid"]): r["networkname"]
-        for r in files("network", "networks")
+        (r["issuerid"], r["networkid"]): r for r in files("network", "networks")
     }
     plans = {}
+    variants = defaultdict(dict)
     locations = defaultdict(dict)
     for r in files("plan-attributes", "plans"):
         if (
             r["marketcoverage"] != "Individual"
             or r["dentalonlyplan"] != "No"
-            or not r["planid"].endswith("-01")
+            or r["planid"][-2:] not in ("01", "04", "05", "06")
             or r["childonlyoffering"] == "Allows Child-Only"
-            or re.search(r"child[ -]?only", r["planmarketingname"], re.I)
+            or re.search(r"child[ -]?only", r["planmarketingname"], re.IGNORECASE)
             or r["qhpnonqhptypeid"] not in ("Both", "On the Exchange")
         ):
             continue
@@ -237,20 +380,22 @@ def read_plans(files, companies, counties, areas, year, federal, ratings):
             or companies.get((state, issuer))
             or "Issuer " + issuer
         )
-        plan = dict(
-            id=pid,
-            name=r["planmarketingname"],
-            issuer=name,
-            type=r["plantype"],
-            metal=r["metallevel"],
-            network=networks.get((issuer, r["networkid"]), ""),
-            examples=examples(r),
-            rating=ratings.get((year, state, issuer, r["plantype"])),
-            hsa=r["ishsaeligible"] == "Yes",
-            referral=r["isreferralrequiredforspecialist"],
-            rates={},
-            benefits={},
-        )
+        suffix = r["planid"][-2:]
+        network = networks.get((issuer, r["networkid"]), {})
+        plan = {
+            "id": pid,
+            "name": r["planmarketingname"],
+            "issuer": name,
+            "type": r["plantype"],
+            "metal": r["metallevel"],
+            "network": network.get("networkname", ""),
+            "examples": examples(r),
+            "rating": ratings.get((year, state, issuer, r["plantype"])),
+            "hsa": r["ishsaeligible"] == "Yes",
+            "referral": r["isreferralrequiredforspecialist"],
+            "rates": {},
+            "benefits": {},
+        }
         for field, key in [
             ("ded", "dedinntier1individual"),
             ("max", "inntier1individualmoop"),
@@ -264,6 +409,23 @@ def read_plans(files, companies, counties, areas, year, federal, ratings):
         ]:
             if r[k].lower().startswith(("https://", "http://")):
                 plan.setdefault("links", {})[label] = r[k]
+        if year == 2027:
+            plan["ehb"] = float(r["ehbpercenttotalpremium"])
+            if pid in evidence:
+                plan["claims"] = evidence[pid]
+        if network.get("networkurl", "").startswith(("https://", "http://")):
+            plan.setdefault("links", {})["Find providers"] = network["networkurl"]
+        if suffix != "01":
+            if year == 2027:
+                assert plan["metal"] == "Silver"
+                variants[pid][suffix] = {
+                    key: plan[key]
+                    for key in ["max", "ded", "examples", "benefits", "hsa"]
+                }
+                variants[pid][suffix]["summary"] = plan.get("links", {}).get(
+                    "Summary of benefits"
+                )
+            continue
         assert pid not in plans
         plans[pid] = plan
         entries = service[issuer, r["serviceareaid"]]
@@ -273,23 +435,32 @@ def read_plans(files, companies, counties, areas, year, federal, ratings):
             if fips not in counties[state]:
                 raise ValueError((state, fips, pid))
             locations[fips][pid] = sorted(zips) if zips else None
+    for pid, options in variants.items():
+        assert set(options) == {"04", "05", "06"}
+        plans[pid]["variants"] = options
     if federal:
         for r in files("benefits-and-cost-sharing", ""):
             pid = r["standardcomponentid"]
             label = SERVICES.get(r["benefitname"])
-            if pid in plans and label and r["planid"].endswith("-01"):
+            suffix = r["planid"][-2:]
+            target = (
+                plans.get(pid) if suffix == "01" else variants.get(pid, {}).get(suffix)
+            )
+            if target and label:
                 parts = [r["copayinntier1"], r["coinsinntier1"]]
                 cost = " + ".join(v for v in parts if v and v != "Not Applicable")
                 if r["iscovered"] == "Not Covered":
                     cost = "Not covered"
                 if cost:
-                    plans[pid]["benefits"][label] = cost
+                    target["benefits"][label] = cost
     for r in files("rate", "rates"):
         pid = r["planid"]
         if pid not in plans:
             continue
         age = r["age"].replace("64 and over", "64")
-        if (age.isdigit() and int(age) < 18) or age == "0-14":
+        if age == "0-14":
+            age = "14"
+        if year != 2027 and age.isdigit() and int(age) < 18:
             continue
         if not age and pid[5:7] in ("NY", "VT"):
             age = "flat"
@@ -314,7 +485,9 @@ def read_plans(files, companies, counties, areas, year, federal, ratings):
                     prices[code] = (
                         [rates["flat"]]
                         if "flat" in rates
-                        else [rates[str(i)] for i in range(18, 65)]
+                        else [
+                            rates[str(i)] for i in range(14 if year == 2027 else 18, 65)
+                        ]
                     )
             if not prices:
                 print("missing rate", fips, pid, area, list(plan["rates"]))
@@ -333,6 +506,7 @@ def build(cache, out):
         (r["state"], r["issuerid"]): r["company"]
         for r in rows(cache / "urr.zip", "wksh1")
     }
+    evidence = claims(cache)
     ratings = {}
     for year, col in [(2026, "globalrate"), (2027, "globalrating")]:
         for row in rows(cache / f"qrs{year}.zip"):
@@ -353,13 +527,13 @@ def build(cache, out):
         federal = "plan-attributes" in name
         year = 2027 if name == "plan-attributes-puf.zip" else 2026
 
-        def files(kind, match):
+        def files(kind, match, federal=federal, name=name):
             if federal:
                 return rows(cache / name.replace("plan-attributes", kind))
             return rows(cache / name, match)
 
         for fips, plans in read_plans(
-            files, companies, counties, areas, year, federal, ratings
+            files, companies, counties, areas, year, federal, ratings, evidence
         ):
             state = plans[0]["id"][5:7]
             # Identical county listings share a static file, never a statewide download.
@@ -368,7 +542,7 @@ def build(cache, out):
             ).hexdigest()[:16]
             file = out / state / (key + ".json")
             if file not in generated:
-                save(file, dict(year=year, plans=plans))
+                save(file, {"year": year, "plans": plans})
                 generated.add(file)
             index[state][fips] = [counties[state][fips], areas[fips], key]
         print(name, sum(map(len, index.values())), flush=True)

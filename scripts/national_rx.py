@@ -1,0 +1,166 @@
+"""Read reviewed, public CMS formulary endpoints and publish exact plan/year matches."""
+
+import argparse
+import hashlib
+import json
+import subprocess
+from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+US = Path(__file__).resolve().parents[1] / "site/us"
+SOURCES = Path(__file__).with_name("national_formularies.txt").read_text().splitlines()
+
+
+def filename(cache, url):
+    return cache / (
+        url.split("/")[-1]
+        if url.startswith("https://api.centene.com/")
+        else hashlib.sha256(url.encode()).hexdigest()[:20] + ".json"
+    )
+
+
+def download(cache, url):
+    path = filename(cache, url)
+    if path.exists():
+        return
+    tmp = path.with_suffix(".download")
+    cmd = [
+        "curl",
+        "-fsSL",
+        "--proto",
+        "=https",
+        "--compressed",
+        "--max-time",
+        "650",
+        "--max-filesize",
+        "1350000000",
+        url,
+        "-o",
+        str(tmp),
+    ]
+    if subprocess.run(cmd, check=False).returncode == 0:
+        tmp.replace(path)
+    else:
+        print("Unavailable", url, flush=True)
+
+
+def normalize(drug, entry):
+    # Keep product strengths and formulations separate. Do not infer missing flags.
+    name = " ".join(str(drug.get("drug_name") or "").split())
+    if not name:
+        return
+    tier = str(entry.get("drug_tier") or "Tier unknown").replace("_", " ")
+    flags = "".join(
+        "1" if entry.get(k) is True else "0" if entry.get(k) is False else "?"
+        for k in ("prior_authorization", "step_therapy", "quantity_limit")
+    )
+    return (name, tier, flags)
+
+
+def extract(path, plans):
+    if path.stat().st_size > 500_000_000:
+        import ijson
+
+        def stream():
+            with path.open("rb") as f:
+                yield from ijson.items(f, "item")
+
+        data = stream()
+    else:
+        data = json.loads(path.read_bytes())
+        if not isinstance(data, list):
+            raise ValueError("Expected a drug list")
+    result = defaultdict(set)
+    for drug in data:
+        if not isinstance(drug, dict):
+            continue
+        for entry in drug.get("plans") or []:
+            if not isinstance(entry, dict):
+                continue
+            pid = entry.get("plan_id")
+            if pid not in plans or not isinstance(entry.get("years"), list):
+                continue
+            if str(plans[pid]) not in map(str, entry["years"]):
+                continue
+            value = normalize(drug, entry)
+            if value:
+                result[pid].add(value)
+    return result
+
+
+def publish(cache, out):
+    plans = {}
+    for path in (US / "data").glob("??/*.json"):
+        obj = json.loads(path.read_text())
+        for p in obj["plans"]:
+            plans[p["id"]] = obj["year"]
+    grouped = defaultdict(set)
+    links = defaultdict(set)
+    for url in SOURCES:
+        path = filename(cache, url)
+        if not path.exists():
+            print("Missing", url, flush=True)
+            continue
+        try:
+            items = extract(path, plans)
+        except (ValueError, UnicodeError) as e:
+            print("Skipped", url, e, flush=True)
+            continue
+        for pid, values in items.items():
+            grouped[pid].update(values)
+            links[pid].add(url)
+    out.mkdir(exist_ok=True, parents=True)
+    mapping = defaultdict(dict)
+    files = set()
+    for pid, values in sorted(grouped.items()):
+        # Union duplicate rows, keeping conflicting limits visible.
+        rules = sorted({(tier, flags) for _, tier, flags in values})
+        codes = {r: i for i, r in enumerate(rules)}
+        rows = [[n, codes[t, f]] for n, t, f in sorted(values)]
+        data = (
+            json.dumps(
+                {
+                    "rules": rules,
+                    "rows": rows,
+                    "sources": sorted(links[pid]),
+                    "year": plans[pid],
+                },
+                separators=(",", ":"),
+                ensure_ascii=False,
+            )
+            + "\n"
+        )
+        key = hashlib.sha256(data.encode()).hexdigest()[:16]
+        mapping[pid[5:7]][pid] = key
+        if key not in files:
+            (out / (key + ".json")).write_text(data)
+            files.add(key)
+    for state in {pid[5:7] for pid in plans}:
+        (out / (state + ".json")).write_text(
+            json.dumps(mapping[state], separators=(",", ":")) + "\n"
+        )
+    for path in out.glob("????????????????.json"):
+        if path.stem not in files and all(c in "0123456789abcdef" for c in path.stem):
+            path.unlink()
+    print(
+        len(grouped),
+        "plans in",
+        sum(bool(m) for m in mapping.values()),
+        "states",
+        len(files),
+        "files",
+    )
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("cache", type=Path)
+    ap.add_argument("--out", type=Path, default=US / "rx")
+    ap.add_argument("--download", action="store_true")
+    args = ap.parse_args()
+    if args.download:
+        args.cache.mkdir(parents=True, exist_ok=True)
+        with ThreadPoolExecutor(4) as pool:
+            list(pool.map(lambda url: download(args.cache, url), SOURCES))
+    publish(args.cache, args.out)

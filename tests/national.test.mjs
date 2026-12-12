@@ -3,33 +3,95 @@ import test from 'node:test';
 import { localPlans, price, sortBy } from '../site/us/compare.mjs';
 
 const plan = {
-  id:'one', rates:{1:[50025],2:Array.from({length:47},(_,i)=>40000+i)},
-  examples:[2000,null,500], ded:[1200,300], max:[5000,1000],
+  id: 'one',
+  rates: { 1: [50025], 2: Array.from({ length: 47 }, (_, i) => 40000 + i) },
+  examples: [2000, null, 500],
+  ded: [1200, 300],
+  max: [5000, 1000],
 };
 
-test('Uses exact monthly cents, adds one care example and combines separate spending limits',()=>{
-  const row = price(plan,'1',40,0);
-  assert.equal(row.total,800300);
-  assert.equal(row.max,6000);
-  assert.equal(row.ded,1200);
-  assert.equal(price(plan,'2',18,-1).premium,40000);
-  assert.equal(price(plan,'2',82,-1).premium,40046);
+test('Uses exact monthly cents, adds one care example and combines separate spending limits', () => {
+  const row = price(plan, '1', 40, 0);
+  assert.equal(row.total, 800300);
+  assert.equal(row.max, 6000);
+  assert.equal(row.ded, 1200);
+  assert.equal(price(plan, '2', 18, -1).premium, 40000);
+  assert.equal(price(plan, '2', 82, -1).premium, 40046);
 });
 
-test('Does not substitute another area or treat missing examples as free',()=>{
-  const noRate = price(plan,'3',40,0);
-  const noExample = price(plan,'1',40,1);
-  assert.equal(noRate.total,null);
-  assert.equal(noExample.total,null);
-  assert.equal([noRate,noExample,price(plan,'1',40,2)].sort(sortBy('total'))[0].total,650300);
+test('Does not substitute another area or treat missing examples as free', () => {
+  const noRate = price(plan, '3', 40, 0);
+  const noExample = price(plan, '1', 40, 1);
+  assert.equal(noRate.total, null);
+  assert.equal(noExample.total, null);
+  assert.equal([noRate, noExample, price(plan, '1', 40, 2)].sort(sortBy('total'))[0].total, 650300);
 });
 
-test('ZIP prefixes select prices and complete ZIPs restrict partial county plans',()=>{
-  const partial = {...plan,zips:['90012']};
-  const find = zip=>localPlans([plan,partial],{'900':'1','910':'2'},zip,40,-1);
-  assert.equal(find('90012').length,2);
-  assert.equal(find('90013').length,1);
-  assert.equal(find('91001')[0].premium,40022);
-  assert.deepEqual(find('900'),[]);
-  assert.deepEqual(find('98101'),[]);
+test('ZIP prefixes select prices and complete ZIPs restrict partial county plans', () => {
+  const partial = { ...plan, zips: ['90012'] };
+  const find = (zip) => localPlans([plan, partial], { 900: '1', 910: '2' }, zip, 40, -1);
+  assert.equal(find('90012').length, 2);
+  assert.equal(find('90013').length, 1);
+  assert.equal(find('91001')[0].premium, 40022);
+  assert.deepEqual(find('900'), []);
+  assert.deepEqual(find('98101'), []);
+});
+
+import { premiumFor, federal2027, applySavings, estimateCare, estimateVisit } from '../site/us/compare.mjs';
+
+test('2027 age bands charge the oldest three under 21 and all adults 21+', () => {
+  const rates = Array.from({ length: 51 }, (_, i) => 1000 + i);
+  assert.equal(premiumFor(rates, [0, 3, 17, 20, 37, 68]), 1000 + 1003 + 1006 + 1023 + 1050);
+  assert.equal(premiumFor(rates, [14]), 1000);
+  assert.equal(premiumFor([null, ...rates.slice(1)], [35, 12]), null);
+  assert.equal(premiumFor(undefined, [31]), null);
+});
+
+test('Credit uses the local EHB benchmark and only the correct Silver design', () => {
+  const silver = {
+    ...plan,
+    metal: 'Silver',
+    ehb: 0.9,
+    links: {},
+    variants: { '05': { examples: [100, 200, 300], ded: [100], max: [2000], summary: 'summary' } },
+  };
+  const rows = [50000, 60000, 80000].map((premium) => ({ plan: silver, premium }));
+  const aid = federal2027(rows, 'TX', 1, 31920);
+  assert.equal(aid.variant, '05');
+  assert.equal(aid.credit, Math.round(54000 - (31920 * 6.78) / 12));
+  const reduced = applySavings(rows[0], { ...aid, credit: 50000 }, 0);
+  assert.equal(reduced.ded, 100);
+  assert.equal(reduced.premium, 5000);
+  assert.equal(reduced.total, 70000);
+  assert.equal(reduced.plan.links['Summary of benefits'], 'summary');
+  const cat = applySavings({ plan: { ...plan, metal: 'Catastrophic' }, premium: 10000 }, aid, -1);
+  assert.equal(cat.discount, 0);
+  assert.equal(federal2027(rows, 'TX', 1, 63841), null);
+  assert.equal(federal2027(rows, 'HI', 2, 24890).percent, 100);
+  assert.equal(federal2027(rows, 'AK', 2, 27050).percent, 100);
+  assert.equal(federal2027(rows.slice(0, 1), 'TX', 1, 35000), null);
+});
+
+test('Bill engine caps visits, accounts for prior balances, and leaves unclear rules unpriced', () => {
+  assert.equal(estimateVisit('No Charge after deductible', 300, 100, 500).owe, 100);
+  assert.equal(estimateVisit('$30.00 Copay after deductible', 150, 100, 500).owe, 130);
+  assert.equal(estimateVisit('20.00% Coinsurance after deductible', 150, 100, 500).owe, 110);
+  assert.equal(estimateVisit('$20.00', 12, 100, 500).owe, 12);
+  assert.equal(estimateVisit('50.00%', 150, 100, 500).owe, 75);
+  assert.equal(estimateVisit('150%', 150, 100, 500), null);
+  assert.equal(estimateVisit('Not covered', 250, 0, 0), null);
+  assert.equal(estimateVisit('$30 + 20% Coinsurance', 250, 100, 500), null);
+  const p = {
+    ded: [100, 25],
+    max: [120, 50],
+    benefits: { Imaging: '20% Coinsurance after deductible', 'Generic drugs': 'No Charge after deductible' },
+  };
+  const items = [
+    { service: 'Imaging', allowed: 200 },
+    { service: 'Imaging', allowed: 200 },
+    { service: 'Generic drugs', allowed: 100 },
+  ];
+  assert.equal(estimateCare(p, items).owe, 145);
+  assert.equal(estimateCare(p, items, 100, 100).owe, 45);
+  assert.equal(estimateCare(p, [{ service: 'Emergency room', allowed: 500 }]), null);
 });

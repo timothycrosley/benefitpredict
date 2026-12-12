@@ -1,14 +1,99 @@
-import { localPlans, sortBy } from './compare.mjs';
+import { localPlans, sortBy, applySavings, federal2027, estimateCare } from './compare.mjs';
 
-const $ = id => document.getElementById(id);
-const state = $('state'), county = $('county'), zip = $('zip'), age = $('age');
-const filters = { company:'issuer', metal:'metal', type:'type' };
+const $ = (id) => document.getElementById(id);
+const state = $('state'),
+  county = $('county'),
+  zip = $('zip'),
+  age = $('age');
+const filters = { company: 'issuer', metal: 'metal', type: 'type' };
 const states = {};
-let counties = {}, plans = [], area, request = 0, limit = 12;
-const dollars = new Intl.NumberFormat('en-US', {style:'currency',currency:'USD',maximumFractionDigits:0});
-const cents = new Intl.NumberFormat('en-US', {style:'currency',currency:'USD'});
-const amount = n => n == null ? 'Check plan' : dollars.format(n);
-const monthly = n => n == null ? 'Unavailable' : cents.format(n/100);
+const medicines = new Map();
+let reference = null;
+let active = 'results',
+  priced = [],
+  basket = [],
+  selected = new Set(),
+  onlySelected = false,
+  yearNow;
+let placesModule,
+  rxModule,
+  networks = new Map();
+function mode(id) {
+  active = id;
+  for (const btn of $('modes').children) {
+    const chosen = btn.dataset.mode === id;
+    btn.setAttribute('aria-pressed', String(chosen));
+    $(btn.dataset.mode).hidden = !chosen;
+  }
+  if (id === 'estimate') showRates();
+  if (id === 'directory')
+    import('./places.js')
+      .then((m) => {
+        placesModule = m;
+        if (active === id && county.value)
+          m.start(county.value, priced, (label, ids) => {
+            networks.set(label, ids);
+            resetFilters();
+            onlySelected = false;
+            mode('results');
+            render();
+            $('modes').scrollIntoView({ block: 'start' });
+          });
+      })
+      .catch(() => {
+        $('placesStatus').textContent = 'Directory unavailable. Please reload.';
+      });
+  if (id === 'medicines' && !priced.length) {
+    rxModule?.clear();
+    $('drugStatus').textContent = 'Check your household details first.';
+  }
+  if (id === 'medicines')
+    import('./rx.js')
+      .then((m) => {
+        rxModule = m;
+        if (active === id && priced.length)
+          m.start(state.value, county.value, yearNow, priced, (name, summary) => {
+            medicines.set(name, summary);
+            mode('results');
+            render();
+            $('medList').scrollIntoView({ block: 'nearest' });
+          });
+      })
+      .catch(() => {
+        $('drugStatus').textContent = 'Drug lists unavailable. Please reload.';
+      });
+}
+for (const btn of $('modes').children) btn.onclick = () => mode(btn.dataset.mode);
+function resetLocation() {
+  networks.clear();
+  medicines.clear();
+  selected.clear();
+  onlySelected = false;
+  priced = [];
+  basket = [];
+  mode('results');
+  placesModule?.clear();
+  rxModule?.clear();
+  if ($('scenario').value === '-2') $('scenario').value = '-1';
+  $('scenario').querySelector('[value="-2"]').disabled = true;
+  reference = null;
+  $('after').checked = false;
+  for (const id of ['met', 'paid', 'allowed', 'share']) $(id).value = '';
+}
+
+let counties = {},
+  plans = [],
+  area,
+  request = 0,
+  limit = 12;
+const dollars = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  maximumFractionDigits: 0,
+});
+const cents = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+const amount = (n) => (n == null ? 'Check plan' : dollars.format(n));
+const monthly = (n) => (n == null ? 'Unavailable' : cents.format(n / 100));
 
 function element(tag, text, cls) {
   const node = document.createElement(tag);
@@ -17,45 +102,179 @@ function element(tag, text, cls) {
   return node;
 }
 
-function metric(label,value) {
+function metric(label, value) {
   const div = element('div');
-  div.append(element('dt',label),element('dd',value));
+  div.append(element('dt', label), element('dd', value));
   return div;
 }
 
-function card({plan:p,premium,care,total,ded,max},scenario) {
-  const article = element('article',null,'panel');
-  const meta = [p.issuer,p.metal,p.type,p.hsa && 'HSA eligible'].filter(Boolean);
-  article.append(element('p',meta.join(' · '),'meta'),element('h3',p.name));
-  const metrics = element('dl',null,'metrics');
-  metrics.append(metric('Annual estimate',total == null ? 'Unavailable' : amount(total/100)),
-    metric('Premium / month',monthly(premium)),metric('Medical deductible',amount(ded)),
-    metric('Out-of-pocket limit',amount(max)));
+function card({ plan: p, premium, care, total, ded, max, discount }, scenario) {
+  const article = element('article', null, 'panel');
+  const meta = [p.issuer, p.metal, p.type, p.hsa && 'HSA eligible'].filter(Boolean);
+  article.append(element('p', meta.join(' · '), 'meta'), element('h3', p.name));
+  if (discount || p.suffix)
+    article.append(
+      element(
+        'p',
+        [
+          discount && monthly(discount) + ' monthly credit applied',
+          p.suffix && 'Silver ' + { '04': 73, '05': 87, '06': 94 }[p.suffix] + ' savings',
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        'applied',
+      ),
+    );
+  const metrics = element('dl', null, 'metrics');
+  metrics.append(
+    metric('Annual estimate', total == null ? 'Unavailable' : amount(total / 100)),
+    metric('Premium / month', monthly(premium)),
+    metric('Medical deductible', amount(ded)),
+    metric('Out-of-pocket limit', amount(max)),
+  );
   article.append(metrics);
-  if (scenario >= 0) article.append(element('p',care == null ? 'Care example unavailable for this plan.' : 'Example care cost · '+amount(care),'small'));
-  if (premium == null) article.append(element('p','No matching premium for this rating area. Verify availability and price with the marketplace.','small'));
+  for (const [name, summary] of medicines) {
+    const line = element('p', name + ' · ', 'small');
+    const entries = summary.get(p.id);
+    if (!entries) line.append('Coverage unverified');
+    else
+      for (const [tier, flags] of entries) {
+        line.append(tier + ' ');
+        for (const [i, text] of ['Preapproval required', 'Step therapy', 'Quantity limit'].entries())
+          if (flags[i] === '1') line.append(element('span', text, 'flag'));
+        if (flags.includes('?')) line.append('Check restrictions');
+      }
+    article.append(line);
+  }
+  if (scenario === -2)
+    article.append(
+      element('p', care == null ? 'Check plan rules for your care.' : 'Your care · ' + amount(care), 'small'),
+    );
+  if (scenario >= 0)
+    article.append(
+      element(
+        'p',
+        care == null ? 'Care example unavailable for this plan.' : 'Example care cost · ' + amount(care),
+        'small',
+      ),
+    );
+  if (premium == null)
+    article.append(
+      element(
+        'p',
+        'No matching premium for this rating area. Verify availability and price with the marketplace.',
+        'small',
+      ),
+    );
   const details = element('details');
-  details.append(element('summary','Benefits and network'),
-    element('p',p.network || 'Check network with insurer'),element('p','Plan ID '+p.id+'-01 · Specialist referral required? '+p.referral,'small'));
-  if (p.rating) details.append(element('p','CMS quality rating · '+p.rating+'/5 for this insurer’s '+p.type+' group in '+state.value+'. This rating can cover several plans.'));
+  details.append(
+    element('summary', 'Benefits and network'),
+    element('p', p.network || 'Check network with insurer'),
+    element(
+      'p',
+      'Plan ID ' + p.id + '-' + (p.suffix || '01') + ' · Specialist referral required? ' + p.referral,
+      'small',
+    ),
+  );
+  if (p.rating)
+    details.append(
+      element(
+        'p',
+        'CMS quality rating · ' +
+          p.rating +
+          '/5 for this insurer’s ' +
+          p.type +
+          ' group in ' +
+          state.value +
+          '. This rating can cover several plans.',
+      ),
+    );
   const benefits = element('dl');
-  if (p.ded.length === 2) benefits.append(metric('Separate drug deductible',amount(p.ded[1])));
-  if (p.max.length === 2) benefits.append(metric('Medical / drug limits',p.max.map(amount).join(' / ')));
-  for (const [name,value] of Object.entries(p.benefits)) benefits.append(metric(name,value));
-  details.append(benefits,element('p',p.links ? 'First in-network tier. Visit limits and exceptions may apply. Review the plan documents.' : 'Confirm visit copays, prescriptions and providers with the insurer.','hint'));
-  for (const [name,url] of Object.entries(p.links || {})) {
-    const link = element('a',name+' ↗');
+  if (p.ded.length === 2) benefits.append(metric('Separate drug deductible', amount(p.ded[1])));
+  if (p.max.length === 2) benefits.append(metric('Medical / drug limits', p.max.map(amount).join(' / ')));
+  for (const [name, value] of Object.entries(p.benefits)) benefits.append(metric(name, value));
+  details.append(
+    benefits,
+    element(
+      'p',
+      p.links
+        ? 'First in-network tier. Visit limits and exceptions may apply. Review the plan documents.'
+        : 'Confirm visit copays, prescriptions and providers with the insurer.',
+      'hint',
+    ),
+  );
+  for (const [name, url] of Object.entries(p.links || {})) {
+    const link = element('a', name + ' ↗');
     link.href = url;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
     details.append(link);
   }
   article.append(details);
+  if (p.claims) {
+    const evidence = element('details');
+    evidence.append(element('summary', 'Claims and appeals'));
+    for (const [key, label] of [
+      ['denied', 'In-network claims denied'],
+      ['internal', 'Internal claim appeals overturned'],
+      ['external', 'External claim appeals overturned'],
+    ]) {
+      if (!p.claims[key]) continue;
+      const [num, den] = p.claims[key];
+      evidence.append(
+        element(
+          'p',
+          label +
+            ' · ' +
+            ((100 * num) / den).toFixed(1) +
+            '% (' +
+            num.toLocaleString() +
+            ' of ' +
+            den.toLocaleString() +
+            ')',
+        ),
+      );
+    }
+    evidence.append(
+      element(
+        'p',
+        'Historical insurer totals from the 2027 CMS transparency file. Denials include processing errors and may later be paid. These figures cannot predict your claim. Missing counts may be suppressed or unavailable.',
+        'hint',
+      ),
+    );
+    if (p.claims.policy) {
+      const link = element('a', 'Insurer claims policy ↗');
+      link.href = p.claims.policy;
+      evidence.append(link);
+    }
+    article.append(evidence);
+  }
+  const actions = element('div', null, 'actions');
+  const check = element('input');
+  check.type = 'checkbox';
+  check.checked = selected.has(p.id);
+  check.setAttribute('aria-label', 'Compare ' + p.name);
+  const label = element('label', null, 'check');
+  label.append(check, 'Compare');
+  check.onchange = () => {
+    if (check.checked) selected.add(p.id);
+    else selected.delete(p.id);
+    if (!selected.size) onlySelected = false;
+    if (onlySelected) render();
+    else showSelections();
+  };
+  actions.append(label);
+  {
+    const btn = element('button', 'Estimate care costs', 'secondary');
+    btn.onclick = () => openBill(p.id);
+    actions.append(btn);
+  }
+  article.append(actions);
   return article;
 }
 
 function hide(message) {
-  $('results').hidden = true;
+  $('workspace').hidden = true;
   $('status').textContent = message;
   $('cards').replaceChildren();
 }
@@ -66,38 +285,362 @@ function render() {
   const postal = $('zipField').hidden ? '' : zip.value.trim();
   if (!$('zipField').hidden && !/^\d{5}$/.test(postal))
     return hide('Enter your five-digit ZIP to check local plans and prices.');
-  if (typeof area !== 'string' && !area[postal.slice(0,3)])
+  if (typeof area !== 'string' && !area[postal.slice(0, 3)])
     return hide('This ZIP prefix is outside the published rating areas. Check the county and ZIP.');
   const scenario = +$('scenario').value;
-  const local = localPlans(plans,area,postal,age.valueAsNumber,scenario);
+  yearNow = states[state.value][1];
+  const family = yearNow === 2027;
+  $('household').hidden = !family;
+  const others =
+    family && $('ages').value.trim()
+      ? $('ages')
+          .value.split(',')
+          .map((x) => (/^\s*\d{1,3}\s*$/.test(x) ? Number(x) : NaN))
+      : [];
+  const ages = [age.valueAsNumber, ...others];
+  const invalidAge = ages.some((n) => !Number.isInteger(n) || n > 120);
+  const size = $('size').value ? Number($('size').value) : ages.length;
+  const useAid = family && $('aid').checked;
+  $('incomeFields').hidden = !useAid;
+  const invalidAid =
+    useAid &&
+    (!Number.isInteger(size) ||
+      size < ages.length ||
+      size > 99 ||
+      !$('income').value ||
+      !$('income').validity.valid);
+  let local = invalidAge || invalidAid ? [] : localPlans(plans, area, postal, ages, scenario);
+  const help =
+    useAid && !invalidAid && !invalidAge
+      ? federal2027(local, state.value, size, Number($('income').value))
+      : null;
+  const message = invalidAge
+    ? 'Check the ages. Use whole numbers from 0 to 120 separated by commas.'
+    : invalidAid
+      ? 'Enter annual income and a household size at least as large as the number enrolling.'
+      : !useAid
+        ? ''
+        : !help
+          ? 'No federal savings applied. Check eligibility and coverage options with the marketplace.'
+          : 'Estimated federal credit up to ' +
+            monthly(help.credit) +
+            '/month.' +
+            (help.variant ? ' Silver plans include estimated cost-sharing reductions.' : '') +
+            (help.percent <= 138 ? ' Check Medicaid eligibility before relying on these prices.' : '');
+  $('savings').hidden = !message;
+  $('savings').textContent = message;
+  if (help) local = local.map((row) => applySavings(row, help, scenario));
+  if (scenario === -2) {
+    const items = basket.flatMap((item) => Array(item.qty).fill(item));
+    local = local.map((row) => {
+      const care = estimateCare(row.plan, items)?.owe ?? null;
+      return {
+        ...row,
+        care,
+        total: care == null || row.premium == null ? null : row.premium * 12 + Math.round(care * 100),
+      };
+    });
+  }
+  priced = local;
+  $('workspace').hidden = false;
+  $('custom').hidden = !plans.some((p) => Object.keys(p.benefits).length);
+
+  $('basket').hidden = scenario !== -2;
+  $('basket').replaceChildren();
+  for (const [i, item] of basket.entries()) {
+    const line = element('p', null, 'small');
+    const remove = element('button', 'Remove', 'secondary');
+    remove.onclick = () => {
+      basket.splice(i, 1);
+      if (!basket.length) {
+        $('scenario').value = '-1';
+        $('scenario').querySelector('[value="-2"]').disabled = true;
+      }
+      render();
+    };
+    const minus = element('button', '−', 'secondary');
+    const plus = element('button', '+', 'secondary');
+    minus.setAttribute('aria-label', 'Decrease ' + item.service);
+    plus.setAttribute('aria-label', 'Increase ' + item.service);
+    minus.disabled = item.qty <= 1;
+    plus.disabled = item.qty >= 365;
+    minus.onclick = () => {
+      item.qty--;
+      render();
+    };
+    plus.onclick = () => {
+      item.qty++;
+      render();
+    };
+    line.append(
+      item.qty +
+        ' × ' +
+        item.service +
+        ' at ' +
+        cents.format(item.allowed) +
+        (item.reference ? ' (Ambetter ' + item.reference + ')' : '') +
+        ' ',
+      element('br'),
+      minus,
+      plus,
+      remove,
+    );
+    $('basket').append(line);
+  }
+  const ids = new Set(priced.map((row) => row.plan.id));
+  selected = new Set([...selected].filter((id) => ids.has(id)));
+  if (!selected.size) onlySelected = false;
+  showSelections();
+  updateBillPlans();
+  mode(active);
   $('status').textContent = '';
-  $('results').hidden = false;
-  $('description').textContent = scenario < 0 ? '12 months of premiums. Care costs are excluded.'
-    : '12 months of premiums plus the plan’s standardized example. Your actual costs may differ.';
-  const matches = local.filter(({plan:p}) =>
-    (!$('hsa').checked || p.hsa) && ($('cat').checked || p.metal !== 'Catastrophic') &&
-    Object.entries(filters).every(([id,key]) => !$(id).value || $(id).value === p[key]));
+
+  $('description').textContent =
+    scenario === -2
+      ? 'Your quotes are applied in order for one person, starting at zero. Prices may vary between plans.'
+      : scenario < 0
+        ? '12 months of premiums. Care costs are excluded.'
+        : '12 months of premiums plus the plan’s standardized example. Your actual costs may differ.';
+  $('medList').hidden = !medicines.size;
+  $('medList').replaceChildren(
+    'Prescription rules only. Adding medicines here does not change your estimate.',
+  );
+  for (const name of medicines.keys()) {
+    const row = element('div', name + ' ');
+    const remove = element('button', 'Remove', 'secondary');
+    remove.onclick = () => {
+      medicines.delete(name);
+      render();
+    };
+    row.append(remove);
+    $('medList').append(row);
+  }
+  $('store').hidden = !networks.size || onlySelected;
+  $('store').replaceChildren(
+    'Only plans listing all of these. Other plans may also participate. Confirm with the insurer.',
+  );
+  for (const label of networks.keys()) {
+    const remove = element('button', 'Remove', 'secondary');
+    remove.onclick = () => {
+      networks.delete(label);
+      render();
+    };
+    const choice = element('div');
+    choice.append(label + ' ', remove);
+    $('store').append(choice);
+  }
+  const matches = local.filter(({ plan: p }) =>
+    onlySelected
+      ? selected.has(p.id)
+      : [...networks.values()].every((ids) => ids.includes(p.id)) &&
+        (!$('hsa').checked || p.hsa) &&
+        ($('cat').checked || p.metal !== 'Catastrophic') &&
+        Object.entries(filters).every(([id, key]) => !$(id).value || $(id).value === p[key]),
+  );
   matches.sort(sortBy($('sort').value));
-  $('filters').querySelector('summary').textContent = 'Filter plans' + (matches.length < local.length && ($('hsa').checked || Object.keys(filters).some(id=>$(id).value)) ? ' · Active' : '');
-  $('count').textContent = matches.length + (matches.length===1?' plan':' plans');
-  $('notice').textContent = !local.length ? 'No listings match this ZIP. Check your county and marketplace.'
-    : !matches.length ? 'Try clearing the filters.'
-    : matches.some(row => row.total == null) ? 'Some prices or examples are unavailable. Missing values are excluded from the annual estimate ranking.' : '';
-  $('cards').replaceChildren(...matches.slice(0,limit).map(row => card(row,scenario)));
+  $('filters').querySelector('summary').textContent =
+    'Filter plans' +
+    (matches.length < local.length && ($('hsa').checked || Object.keys(filters).some((id) => $(id).value))
+      ? ' · Active'
+      : '');
+  $('count').textContent = matches.length + (matches.length === 1 ? ' plan' : ' plans');
+  $('notice').textContent =
+    invalidAge || invalidAid
+      ? ''
+      : !local.length
+        ? 'No listings match this ZIP. Check your county and marketplace.'
+        : !matches.length
+          ? 'Try clearing the filters.'
+          : matches.some((row) => row.total == null)
+            ? 'Some prices or examples are unavailable. Missing values are excluded from the annual estimate ranking.'
+            : '';
+  const best = matches.slice().sort(sortBy('total'))[0];
+  $('custom').disabled = !best;
+  $('custom').onclick = () => openBill(best?.plan.id);
+  $('leader').hidden = best?.total == null || onlySelected;
+  if (best?.total != null) {
+    const link = element('button', 'Estimate care costs →', 'secondary');
+    link.onclick = () => openBill(best.plan.id);
+    $('leader').replaceChildren(
+      element(
+        'div',
+        scenario === -1 ? 'Lowest priced annual premium' : 'Lowest priced annual estimate',
+        'eyebrow',
+      ),
+      element('h2', best.plan.name),
+      element('strong', amount(best.total / 100) + ' / year'),
+      element(
+        'p',
+        monthly(best.premium) +
+          ' monthly premium' +
+          (scenario === -1 ? ' · Care costs excluded' : ' · ' + amount(best.care) + ' for care') +
+          ' · ' +
+          yearNow,
+        'small',
+      ),
+      link,
+    );
+  }
+  $('cards').replaceChildren(...matches.slice(0, limit).map((row) => card(row, scenario)));
   $('more').hidden = matches.length <= limit;
 }
 
+function showSelections() {
+  $('selection').hidden = !selected.size;
+  $('compare').textContent = onlySelected ? 'Back to results' : 'Compare selected (' + selected.size + ')';
+}
+$('compare').onclick = () => {
+  onlySelected = !onlySelected;
+  limit = onlySelected ? selected.size : 12;
+  render();
+};
+$('clearSelection').onclick = () => {
+  onlySelected = false;
+  selected.clear();
+  render();
+};
+
+function openBill(id) {
+  if (!id) return;
+  if ($('billPlan').value !== id) clearQuote();
+  $('billPlan').value = id;
+  bill();
+  mode('estimate');
+  $('modes').scrollIntoView({ block: 'start' });
+  $('billPlan').focus({ preventScroll: true });
+}
+function updateBillPlans() {
+  const prev = $('billPlan').value;
+  const options = priced
+    .slice()
+    .sort(sortBy('total'))
+    .map(({ plan: p }) => new Option(p.issuer + ' · ' + p.name, p.id));
+  $('billPlan').replaceChildren(...options);
+  if (prev && !options.some((o) => o.value === prev)) clearQuote();
+  if (options.some((o) => o.value === prev)) $('billPlan').value = prev;
+  bill();
+}
+function clearQuote() {
+  reference = null;
+  $('allowed').value = $('share').value = $('met').value = $('paid').value = '';
+  $('after').checked = false;
+}
+function showRates() {
+  const p = priced.find((row) => row.plan.id === $('billPlan').value)?.plan;
+  $('rates').hidden = true;
+  import('./rates.js')
+    .then((m) =>
+      m.display(county.value, p, $('service').value, (amount, code) => {
+        reference = code;
+        $('allowed').value = amount;
+        bill();
+        $('bill').scrollIntoView({ block: 'nearest' });
+      }),
+    )
+    .catch(() => {});
+}
+function bill() {
+  const p = priced.find((row) => row.plan.id === $('billPlan').value)?.plan;
+  const service = $('service');
+  const old = service.value;
+  const manual = !Object.keys(p?.benefits || {}).length;
+  $('manual').hidden = !manual;
+  $('addVisit').hidden = manual;
+  const choices = manual
+    ? [
+        'Primary care',
+        'Specialist',
+        'Outpatient mental health',
+        'Generic drugs',
+        'Lab tests',
+        'Imaging',
+        'Urgent care',
+        'Emergency room',
+      ]
+    : Object.keys(p.benefits).sort();
+  if (service.length !== choices.length || choices.some((k, i) => service.options[i].value !== k))
+    service.replaceChildren(...choices.map((k) => new Option(k, k)));
+  if (p) service.value = p.benefits[old] ? old : p.benefits['Primary care'] ? 'Primary care' : service.value;
+  $('rateUsed').textContent = reference
+    ? 'Using Ambetter’s county benchmark for ' +
+      reference +
+      '. Change the price above to use a personal quote.'
+    : '';
+  const percent = $('method').value === 'percent';
+  $('share').max = percent ? '100' : '1000000';
+  const custom =
+    $('share').value && $('share').validity.valid
+      ? (percent ? $('share').value + '% Coinsurance' : '$' + $('share').value) +
+        ($('after').checked ? ' after deductible' : '')
+      : null;
+  const rule = manual ? custom : p?.benefits[service.value];
+  $('rule').textContent = rule ? 'First in-network tier · ' + rule : '';
+  $('billNote').textContent =
+    'Use a quote from the insurer or clinic. Check special rules for early visits and separately billed services.';
+  $('addVisit').disabled = true;
+  const allowed = Number($('allowed').value),
+    met = Number($('met').value),
+    paid = Number($('paid').value);
+  if (
+    !p ||
+    !rule ||
+    !$('allowed').value ||
+    ['allowed', 'met', 'paid', 'visits'].some((id) => !$(id).validity.valid)
+  ) {
+    $('bill').textContent = !p
+      ? 'Check the household inputs.'
+      : 'Enter the negotiated price to see your estimate.';
+    return;
+  }
+  const item = { service: service.value, allowed, qty: +$('visits').value, reference };
+  const result = estimateCare(
+    manual ? { ...p, benefits: { [service.value]: rule } } : p,
+    Array(item.qty).fill(item),
+    met,
+    paid,
+  );
+  $('bill').textContent = result
+    ? 'You’d owe about ' +
+      cents.format(result.owe) +
+      ' · ' +
+      cents.format(result.parts.reduce((a, b) => a + b.deductible, 0)) +
+      ' toward the deductible.'
+    : 'This rule needs individual review. Check the benefit summary.';
+  $('addVisit').disabled = !result;
+  return item;
+}
+for (const id of ['met', 'paid', 'visits', 'method', 'share', 'after']) $(id).oninput = bill;
+$('allowed').oninput = () => {
+  reference = null;
+  bill();
+};
+for (const id of ['billPlan', 'service'])
+  $(id).onchange = () => {
+    clearQuote();
+    bill();
+    showRates();
+  };
+$('addVisit').onclick = () => {
+  const item = bill();
+  if (!item || $('addVisit').disabled) return;
+  basket.push(item);
+  $('scenario').querySelector('[value="-2"]').disabled = false;
+  $('scenario').value = '-2';
+  mode('results');
+  render();
+  $('modes').scrollIntoView({ block: 'start' });
+};
 function resetFilters() {
-  for (const [id,key] of Object.entries(filters)) {
-    const values = [...new Set(plans.map(p => p[key]))].sort();
-    $(id).replaceChildren(new Option('All',''), ...values.map(v => new Option(v,v)));
+  for (const [id, key] of Object.entries(filters)) {
+    const values = [...new Set(plans.map((p) => p[key]))].sort();
+    $(id).replaceChildren(new Option('All', ''), ...values.map((v) => new Option(v, v)));
   }
   $('cat').checked = $('hsa').checked = false;
   limit = 12;
 }
 
 async function load(file) {
-  const response = await fetch('./data/'+file+'.json');
+  const response = await fetch('./data/' + file + '.json');
   if (!response.ok) throw new Error(file);
   return response.json();
 }
@@ -105,22 +648,43 @@ async function load(file) {
 async function selectCounty() {
   const current = ++request;
   plans = [];
+  resetLocation();
   zip.value = '';
   $('zipField').hidden = true;
   const id = county.value;
-  history.replaceState(null,'','#'+state.value+(id?'/'+id:''));
+  history.replaceState(null, '', '#' + state.value + (id ? '/' + id : ''));
   hide(id ? 'Loading plans…' : 'Choose a county to see its plans.');
   if (!id) return;
-  const [name,region,file] = counties[id];
+  const [name, region, file] = counties[id];
   try {
-    const data = await load(state.value+'/'+file);
+    const data = await load(state.value + '/' + file);
     if (current !== request) return;
     if (data.year !== states[state.value][1]) throw new Error('Year mismatch');
     area = region;
     plans = data.plans;
-    $('zipField').hidden = typeof area === 'string' && !plans.some(p => p.zips);
-    document.title = name+', '+state.value+' · '+data.year+' plans · BenefitPredict';
+    $('zipField').hidden = typeof area === 'string' && !plans.some((p) => p.zips);
+    document.title = name + ', ' + state.value + ' · ' + data.year + ' plans · BenefitPredict';
     resetFilters();
+    $('presets').hidden = true;
+    if (data.year === 2027)
+      import('./rates.js')
+        .then((m) => m.presets(id))
+        .then((options) => {
+          if (current !== request || !options.length) return;
+          $('presets').hidden = false;
+          $('presetsList').replaceChildren();
+          for (const [label, items] of options) {
+            const btn = element('button', '+ ' + label, 'secondary');
+            btn.onclick = () => {
+              basket.push(...items.map((item) => ({ ...item })));
+              $('scenario').querySelector('[value="-2"]').disabled = false;
+              $('scenario').value = '-2';
+              render();
+            };
+            $('presetsList').append(btn);
+          }
+        })
+        .catch(() => {});
     render();
   } catch {
     if (current === request) hide('Could not load plans. Try reselecting your county.');
@@ -132,31 +696,42 @@ async function selectState(wanted) {
   const code = state.value;
   if (code === 'WA') return location.assign('../wa/');
   plans = [];
+  resetLocation();
   document.title = 'Compare US marketplace plans · BenefitPredict';
   county.disabled = true;
-  county.replaceChildren(new Option('Choose a county',''));
+  county.replaceChildren(new Option('Choose a county', ''));
   $('zipField').hidden = $('year').hidden = $('areaLink').hidden = true;
-  history.replaceState(null,'','#'+code);
+  history.replaceState(null, '', '#' + code);
   hide(code ? 'Loading counties…' : 'Choose your state to get started.');
   if (!code) return;
   try {
     const data = await load(code);
     if (current !== request) return;
     counties = data;
-    const [name,year] = states[code];
+    const [name, year] = states[code];
     $('year').hidden = $('areaLink').hidden = false;
-    $('year').className = year===2026 ? 'archive' : '';
-    $('year').replaceChildren(element('strong',name+' · '+year+(year===2026?' historical plans':' marketplace plans')));
-    if (year===2026) {
-      const link = element('a','Check 2027 plans on your marketplace ↗');
+    $('year').className = year === 2026 ? 'archive' : '';
+    $('year').replaceChildren(
+      element('strong', name + ' · ' + year + (year === 2026 ? ' historical plans' : ' marketplace plans')),
+    );
+    $('year').append(element('span', 'Data built Dec 12, 2026 · Source dates vary', 'hint'));
+    if (year === 2026) {
+      const link = element('a', 'Check 2027 plans on your marketplace ↗');
       link.href = 'https://www.healthcare.gov/marketplace-in-your-state/';
-      $('year').append(' — These rates apply only to 2026. ',link);
+      $('year').append('These rates apply only to 2026. ', link);
     }
-    $('areaLink').href='https://www.cms.gov/cciio/programs-and-initiatives/health-insurance-market-reforms/'+code.toLowerCase()+'-gra';
-    for (const [id,[label]] of Object.entries(data).sort((a,b)=>a[1][0].localeCompare(b[1][0])))
-      county.add(new Option(label,id));
+    $('areaLink').href =
+      'https://www.cms.gov/cciio/programs-and-initiatives/health-insurance-market-reforms/' +
+      code.toLowerCase() +
+      '-gra';
+    for (const [id, [label]] of Object.entries(data).sort((a, b) => a[1][0].localeCompare(b[1][0])))
+      county.add(new Option(label, id));
     county.disabled = false;
-    county.value = Object.hasOwn(data,wanted) ? wanted : county.options.length===2 ? county.options[1].value : '';
+    county.value = Object.hasOwn(data, wanted)
+      ? wanted
+      : county.options.length === 2
+        ? county.options[1].value
+        : '';
     await selectCounty();
   } catch {
     if (current === request) hide('Could not load counties. Try reselecting your state.');
@@ -166,17 +741,42 @@ async function selectState(wanted) {
 if (matchMedia('(max-width:800px)').matches) $('filters').open = false;
 state.onchange = () => selectState();
 county.onchange = selectCounty;
-for (const id of ['age','zip','scenario','sort','company','metal','type','cat','hsa'])
-  $(id).oninput = () => { limit=12; render(); };
-$('more').onclick = () => { limit+=12; render(); };
-$('reset').onclick = () => { resetFilters(); render(); };
+for (const id of [
+  'age',
+  'ages',
+  'size',
+  'income',
+  'aid',
+  'zip',
+  'scenario',
+  'sort',
+  'company',
+  'metal',
+  'type',
+  'cat',
+  'hsa',
+])
+  $(id).oninput = () => {
+    limit = 12;
+    render();
+  };
+$('more').onclick = () => {
+  limit += 12;
+  render();
+};
+$('reset').onclick = () => {
+  networks.clear();
+  onlySelected = false;
+  resetFilters();
+  render();
+};
 
 try {
-  Object.assign(states,await load('states'));
-  for (const [code,[name,year]] of Object.entries(states).sort((a,b)=>a[1][0].localeCompare(b[1][0])))
-    state.add(new Option(name+' · '+year,code));
-  const [code,id] = location.hash.slice(1).split('/');
-  state.value = Object.hasOwn(states,code) ? code : '';
+  Object.assign(states, await load('states'));
+  for (const [code, [name, year]] of Object.entries(states).sort((a, b) => a[1][0].localeCompare(b[1][0])))
+    state.add(new Option(name + ' · ' + year, code));
+  const [code, id] = location.hash.slice(1).split('/');
+  state.value = Object.hasOwn(states, code) ? code : '';
   await selectState(id);
 } catch {
   hide('State directory unavailable. Please reload the page.');

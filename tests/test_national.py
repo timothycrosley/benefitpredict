@@ -3,7 +3,7 @@
 import json
 import re
 
-from scripts.national import SITE, STATES, SBE, service_areas
+from scripts.national import SBE, SITE, STATES, service_areas
 
 
 def test_national_catalog():
@@ -41,7 +41,10 @@ def test_national_catalog():
                 assert p["rating"] in (None, 1, 2, 3, 4, 5)
                 assert p["rates"] or p["id"].startswith("93689CA")
                 for prices in p["rates"].values():
-                    assert len(prices) in (1, 47) and min(prices) > 0
+                    assert (
+                        len(prices) in ((51,) if year == 2027 else (1, 47))
+                        and min(prices) > 0
+                    )
                 assert len(p["examples"]) == 3
                 assert all(v is None or v > 0 for v in p["examples"])
                 assert all(re.fullmatch("[0-9]{5}", z) for z in p["zips"] or [])
@@ -54,14 +57,14 @@ def test_national_catalog():
 
 
 def test_partial_service_areas_union_only_within_same_issuer():
-    row = dict(
-        issuerid="1",
-        serviceareaid="A",
-        coverentirestate="false",
-        county="Los Angeles - 06037",
-        partialcounty="true",
-        zipcode="90001, 90002",
-    )
+    row = {
+        "issuerid": "1",
+        "serviceareaid": "A",
+        "coverentirestate": "false",
+        "county": "Los Angeles - 06037",
+        "partialcounty": "true",
+        "zipcode": "90001, 90002",
+    }
     data = service_areas(
         [
             row,
@@ -72,3 +75,45 @@ def test_partial_service_areas_union_only_within_same_issuer():
     )
     assert data["1", "A"]["06037"] == {"90001", "90002", "90003"}
     assert data["2", "A"]["06037"] is None
+
+
+def test_us_network_and_pricing_integrity():
+    references = json.loads((SITE / "prices/index.json").read_text())
+    covered = set(references["counties"])
+    assert len(covered) > 1000
+    assert covered == {p.stem for p in (SITE / "prices").glob("[0-9]????.json")}
+    for name in (SITE / "data").glob("??.json"):
+        rx = json.loads((SITE / "rx" / name.name).read_text())
+        ids = set()
+        for fips, (_, _, key) in json.loads(name.read_text()).items():
+            data = json.loads((SITE / "data" / name.stem / (key + ".json")).read_text())
+            sites = json.loads((SITE / "places" / (fips + ".json")).read_text())
+            doctors = json.loads((SITE / "places" / fips / "index.json").read_text())
+            assert all(
+                (SITE / "places" / fips / (g + ".json")).is_file()
+                for g in doctors["groups"]
+            )
+            for group in sites["matches"] + doctors.get("matches", []):
+                assert all(pid[5:7] == name.stem for pid in group)
+            for site in sites["sites"]:
+                if isinstance(site[6], int):
+                    assert sites["matches"][site[6]]
+            for plan in data["plans"]:
+                ids.add(plan["id"])
+                if data["year"] == 2027:
+                    assert 0 < plan["ehb"] <= 1
+                    if plan["metal"] == "Silver":
+                        assert set(plan["variants"]) == {"04", "05", "06"}
+                    assert "Find providers" in plan["links"]
+            if fips in covered:
+                ref = json.loads((SITE / "prices" / (fips + ".json")).read_text())
+                assert set(ref["products"]) <= {p["id"][:10] for p in data["plans"]}
+                for code, (mid, count, lo, hi) in ref["prices"].items():
+                    assert code in references["codes"]
+                    assert count > 0 and 0 < mid < 10001 and 0 < lo <= hi
+        assert set(rx) <= ids
+        for key in set(rx.values()):
+            file = json.loads((SITE / "rx" / (key + ".json")).read_text())
+            assert file["year"] == data["year"] and file["rows"]
+            assert all(re.fullmatch("[01?]{3}", flag) for _, flag in file["rules"])
+            assert all(0 <= rule < len(file["rules"]) for _, rule in file["rows"])
