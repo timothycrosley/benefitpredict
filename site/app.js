@@ -949,14 +949,21 @@ function planRow(r) {
 
 // ------------------------------------------------------------------------------ page
 
+function formatDate(iso) {
+  return new Date(iso + "T12:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+
 function drawAbout() {
+  $("cost-date").dateTime = meta.built;
+  $("cost-date").textContent = formatDate(meta.built);
+  $("freshness").hidden = false;
   const day = new Date(`${meta.built}T12:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
   $("about").innerHTML = `<ul>
-    <li><strong>Clinic prices</strong> come from the rate files insurers must publish by federal law. We matched them to ${plural(meta.clinics, "King County clinic")} and suppliers, giving ${meta.prices.toLocaleString("en-US")} prices as of ${day}.</li>
+    <li><strong>Clinic prices</strong> come from the rate files insurers must publish by federal law. We matched them to ${plural(meta.clinics, "King County clinic")} and suppliers, giving ${meta.prices.toLocaleString("en-US")} prices. The cost data was built on ${day}. Individual source files may be older.</li>
     <li><strong>Plans and premiums</strong> are the ${meta.plans} King County plans and 2027 rates approved by the <a href="https://www.insurance.wa.gov/insurance-resources/health-insurance/health-insurance-coverage/individual-and-family-health-plans-premiums">state insurance commissioner</a>.</li>
     <li><strong>Your share</strong> follows each plan's official benefit summary: deductible, copays, coinsurance, and yearly limit.</li>
     <li><strong>Medicines</strong> use each plan's own drug list for its tier, prior authorization, step therapy, and quantity limits. Prices are the national average pharmacy cost, for both generics and brands.</li>
-    <li><strong>Pharmacies</strong> come from the <a href="${ambetterSource}">Ambetter facility files</a> and <a href="${directory(2027)}">CHPW Cascade Select directory</a>. Kaiser locations need plan confirmation. Unverified stores may still participate. Pharmacy choices filter plans without changing drug prices.</li>
+    <li><strong>Pharmacies</strong> come from the <a href="${ambetterSource}">Ambetter facility files</a> ${pharmacies ? `(${formatDate(pharmacies.updated)})` : ""} and the CHPW Cascade Select directories ${[2026, 2027].map(y => `<a href="${directory(y)}">${y}</a>${pharmacies?.chpwUpdated ? ` (${formatDate(pharmacies.chpwUpdated[y])})` : ""}`).join(" and ")}. Kaiser locations need plan confirmation. Unverified stores may still participate. Pharmacy choices filter plans without changing drug prices.</li>
     <li><strong>2026 and 2027</strong> use the same price files, the latest insurers have published. Contracts often change in January, so 2027 prices may shift.</li>
     <li><strong>Tax credits</strong> use the 2027 IRS table. Healthplanfinder makes the final decision.</li>
     <li><strong>Cascade Care Savings</strong> is state help for incomes up to 250% of the poverty level, after federal credits: up to $35 a month per adult, or $20 above 200%. It applies to Cascade Silver and Gold plans, but not Wellpoint's. People who can't get federal credits may get up to $185 each instead, and can also use it on Cascade Bronze. Some reasons for not getting credits, such as having an affordable job-based plan, rule out the state savings too.</li>
@@ -1404,8 +1411,8 @@ function networkGuide(plan, year) {
   const others = [...new Set(plans.map(p => p.carrier))];
   return `<div class="guide-note">
     ${plan ? pharmacyRoute(plan.carrier) : `<details><summary>All insurer pharmacy lookups</summary>${others.map(pharmacyRoute).join("")}</details>`}
-    ${pharmacies && (!plan || isCascadeSelect(plan)) ? `<p><a href="${directory(year)}" target="_blank" rel="noopener noreferrer">CHPW Cascade Select ↗</a> · Nov 2, 2026</p>` : ""}
-    ${pharmacies && (!plan || plan.carrier === "ambetter") ? `<p><a href="${ambetterSource}" target="_blank" rel="noopener noreferrer">Ambetter facility directory ↗</a> · ${esc(pharmacies.updated)}</p>` : ""}
+    ${pharmacies && (!plan || isCascadeSelect(plan)) ? `<p><a href="${directory(year)}" target="_blank" rel="noopener noreferrer">CHPW Cascade Select ↗</a>${pharmacies.chpwUpdated ? " · " + formatDate(pharmacies.chpwUpdated[year]) : ""}</p>` : ""}
+    ${pharmacies && (!plan || plan.carrier === "ambetter") ? `<p><a href="${ambetterSource}" target="_blank" rel="noopener noreferrer">Ambetter facility directory ↗</a> · ${formatDate(pharmacies.updated)}</p>` : ""}
     ${!plan || plan.carrier === "kaiser" ? "<p>Kaiser locations are shown for reference. Check your specific plan with Kaiser.</p>" : ""}
     Confirm the exact store, drug and supply with the insurer. Some listings are for mail order, specialty care or patients of a specific facility.
   </div>`;

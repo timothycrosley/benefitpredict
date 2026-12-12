@@ -64,6 +64,8 @@ python3 -m http.server 8000 --directory site      # view the site
 
 cargo build --release --manifest-path ingest/Cargo.toml
 uv run benefitpredict build-site                  # refresh data (about 8 GB of downloads, cached)
+uv run benefitpredict refresh-pharmacies         # refresh only directories (about 7 GB, requires Poppler)
+uv run benefitpredict build-site --pharmacies     # include directories in the full build
 uv run benefitpredict build-site --skip-rates     # rebuild without re-ingesting rate files
 uv run benefitpredict import-filings ./pdfs --year 2027  # re-read premiums from the state's PDFs
 
@@ -97,21 +99,14 @@ The comparison matches individual stores, independently of medical provider netw
 
 **Ambetter** provides [machine-readable facility data](https://www.ambetterhealth.com/en/wa/json-file-directory/). The importer streams all facility files, keeps Washington pharmacies in the site's King County ZIP list, and matches each record's HIOS plan IDs and years to the local catalog. These listings include specialty, hospital, and mail-order pharmacies. They do not establish walk-in access or prices. Multiple NPIs can refer to one store. Directory rows are joined on ZIP with matching name and address, or matching phone and street. Review ambiguous suites and aliases manually.
 
-**Kaiser** facility links in `scripts/pharmacies.py` identify locations to check. They don't count toward plan matches. Other insurers have lookup links in the guide.
+**Kaiser** facility links in `src/costcare/kingcounty/pharmacies.py` identify locations to check. They don't count toward plan matches. Other insurers have lookup links in the guide.
 
-To refresh, download both CHPW PDFs and run the following with Poppler installed. The script checks that both years match before emitting the shared file. Review the directory dates, county boundaries, addresses, page links and 90-day legend before replacing the file. If the years diverge, split the lookup by year.
+### Monthly refresh
 
-```bash
-python scripts/chpw_pharmacies.py 2026.pdf 2027.pdf > /tmp/chpw-pharmacies.json
-diff -u site/data/chpw-pharmacies.json /tmp/chpw-pharmacies.json
-```
+Run `uv run benefitpredict refresh-pharmacies` from the project root with Poppler's `pdftotext` available. Use `--out` for another site folder with existing plan and ZIP data. The command downloads both CHPW PDFs and the Ambetter facility files into temporary storage. It reads publication dates from the sources and replaces `site/data/pharmacies.json` only after validation.
 
-Download the Ambetter facility files into a fresh directory (about 7 GB in December 2026). Check the index link against Ambetter's site when refreshing. Compare the generated locations and plan sets with the previous snapshot before replacing `site/data/pharmacies.json`. The web app loads only the compact local file.
+The **Refresh pharmacy directories** workflow runs on the fifth of each month at 14:17 UTC on the default branch. You can also run it manually. Review the `pharmacy-directory` artifact and commit the updated JSON to include it in the next deployment. The workflow has read-only repository access. Kaiser facility links still require manual review.
 
-```bash
-folder=$(mktemp -d)
-curl -fsSL https://apitest.centene.com/ambetter/reference/cms-data-index.json -o "$folder/index.json"
-jq -r '.provider_urls[] | select(startswith("https://api.centene.com/ambetter/reference/provider_facility_"))' "$folder/index.json" |
-  xargs -n 1 -P 4 curl -fSs --retry 3 --output-dir "$folder" -O
-uv run python scripts/pharmacies.py 2026.pdf 2027.pdf "$folder" > "$folder/pharmacies.json"
-```
+If CHPW listings diverge across years, split the shared lookup before importing. Investigate older dates, missing files or plans, and location count drops over 10% before updating the baseline. Review the 90-day supply legend and aliases when directory layouts change.
+
+The homepage shows the cost dataset build date from `meta.json`. Cached sources may be older. A pharmacy-only refresh changes only the pharmacy dates in the guide and the source notes.

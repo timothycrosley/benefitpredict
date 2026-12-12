@@ -1,0 +1,27 @@
+name: Refresh pharmacy directories
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 14 5 * *'
+
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - run: uv run --frozen benefitpredict refresh-pharmacies
+      - run: node --test tests/*.test.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pharmacy-directory
+          path: site/data/pharmacies.json
+          if-no-files-found: error

@@ -212,9 +212,22 @@ def sync_carriers(
             )
 
 
+@app.command("refresh-pharmacies")
+def refresh_pharmacies(
+    out: Annotated[str, typer.Option("--out", "-o", help="Website folder")] = "site",
+) -> None:
+    """Refresh CHPW and Ambetter pharmacy listings without rebuilding medical rates."""
+    from pathlib import Path
+
+    from costcare.kingcounty.pharmacies import refresh
+
+    refresh(Path(out), console.print)
+
+
 @app.command("build-site")
 def build_site(
     out: Annotated[str, typer.Option("--out", "-o", help="Website folder")] = "site",
+    pharmacies: Annotated[bool, typer.Option("--pharmacies", help="Also download pharmacy directories")] = False,
     skip_rates: Annotated[bool, typer.Option("--skip-rates", help="Reuse insurer rate files already ingested")] = False,
 ) -> None:
     """Download sources, match prices to King County clinics, and write the website's data files."""
@@ -228,6 +241,8 @@ def build_site(
     if not skip_rates:
         fetch_rates(console.print)
     meta = build(get_parquet_dir(), site=Path(out), **reference)
+    if pharmacies:
+        refresh_pharmacies(out)
     console.print(
         f"[green]Wrote {out}/data[/green]: {meta['plans']} plans, {meta['services']} services, {meta['drugs']} drugs, "
         f"{meta['clinics']:,} clinics, {meta['prices']:,} prices."

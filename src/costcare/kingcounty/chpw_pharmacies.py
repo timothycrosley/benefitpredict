@@ -1,13 +1,19 @@
 """Extract King County listings from CHPW Cascade Select PDFs using Poppler."""
 
-import json
+from datetime import datetime
 import re
 import subprocess
-import sys
-from pathlib import Path
 
 
-def extract(pdf, *, phones=False):
+def updated(pdf):
+    text = subprocess.check_output(["pdftotext", "-f", "1", "-l", "4", pdf, "-"], text=True)
+    match = re.search(r"directory was updated on\s+(\d+/\d+/\d{4})", text, re.I)
+    if not match:
+        raise ValueError("Missing CHPW directory update date")
+    return datetime.strptime(match[1], "%m/%d/%Y").date().isoformat()
+
+
+def extract(pdf):
     # Read down each column. Some addresses and names wrap across columns or pages.
     columns = []
     for x in (35, 223, 411):
@@ -43,15 +49,8 @@ def extract(pdf, *, phones=False):
                         if not name or not re.fullmatch(r"98\d{3}", zipcode):
                             raise ValueError((name, address, city, zipcode))
                         row = (name, address, city, zipcode, page, pending[street - 1].endswith("*"))
-                        rows.append((*row, re.sub(r"\D", "", line)) if phones else row)
+                        rows.append((*row, re.sub(r"\D", "", line)))
                         pending = []
                     else:
                         pending.append(line)
     raise ValueError("Could not locate King County directory boundaries")
-
-
-if __name__ == "__main__":
-    rows = extract(Path(sys.argv[1]))
-    if rows != extract(Path(sys.argv[2])):
-        raise ValueError("Directories differ. Use separate files and year-specific lookups.")
-    print("[\n" + ",\n".join(map(json.dumps, rows)) + "\n]")

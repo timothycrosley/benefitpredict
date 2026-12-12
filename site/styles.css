@@ -222,7 +222,10 @@ svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width:
 .hero .wrap { position: relative; isolation: isolate; padding-top: 34px; }
 .hero .wrap::after { content: ""; position: absolute; inset: 0 auto 0 44%; width: max(69%, calc(50vw + 6%)); background: url(./sound.svg) left bottom / 100% 100% no-repeat; z-index: -1; }
 .location, .eyebrow { font-size: 12px; text-transform: uppercase; font-weight: 750; letter-spacing: 1.65px; }
-.location { color: #096c60; gap: 5px; }
+.location { color: #096c60; gap: 5px; flex-wrap: wrap; }
+#freshness { margin-left: 6px; padding: 4px 10px; color: inherit; border: 1px solid currentColor; border-radius: 18px; font-size: 13px; letter-spacing: 0; text-transform: none; font-weight: 600; text-decoration: none; }
+#freshness:hover { text-decoration: underline; }
+@media (max-width: 440px) { #freshness { margin-left: 0; } .location { max-width: 230px; } }
 .location svg { width: 17px; }
 .hero h1 { font: 500 clamp(40px,4.5vw,62px)/1.09 Georgia,serif; letter-spacing: -.05em; margin: 9px 0; }
 .hero p { font-size: 17px; margin-bottom: 29px; }
