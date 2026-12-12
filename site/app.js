@@ -988,32 +988,48 @@ function formatDate(iso) {
   return new Date(iso + "T12:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
+// Switch views in place so private calculator input stays in memory.
+const calculatorTitle = document.title;
+function showPage() {
+  const reading = location.hash === "#about-h";
+  if (reading === !$("methodology").hidden) return;
+  for (const id of ["calculator", "calculator-hero", "how-link", "reset", "method-footer"]) $(id).hidden = reading;
+  $("return-link").hidden = $("methodology").hidden = !reading;
+  document.title = reading ? "How estimates work · BenefitPredict" : calculatorTitle;
+  $(reading ? "method-title" : "calculator-title").focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+}
+
 function drawAbout() {
   $("cost-date").dateTime = meta.built;
   $("cost-date").textContent = formatDate(meta.built);
   $("freshness").hidden = false;
   const day = new Date(`${meta.built}T12:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
-  $("about").innerHTML = `<ul>
-    <li><strong>Clinic prices</strong> come from the rate files insurers must publish by federal law. We matched them to ${plural(meta.clinics, "King County clinic")} and suppliers, giving ${meta.prices.toLocaleString("en-US")} prices. The cost data was built on ${day}. Individual source files may be older.</li>
+  $("about").innerHTML = `<p class="data-stamp">Cost data as of ${day} · Individual source files may be older.</p>
+  <section class="panel"><h2>Prices and coverage</h2><ul>
+    <li><strong>Clinic prices</strong> come from the rate files insurers must publish by federal law. We matched them to ${plural(meta.clinics, "King County clinic")} and suppliers, giving ${meta.prices.toLocaleString("en-US")} prices.</li>
     <li><strong>Plans and premiums</strong> are the ${meta.plans} King County plans and 2027 rates approved by the <a href="https://www.insurance.wa.gov/insurance-resources/health-insurance/health-insurance-coverage/individual-and-family-health-plans-premiums">state insurance commissioner</a>.</li>
-    <li><strong>Your share</strong> follows each plan's official benefit summary: deductible, copays, coinsurance, and yearly limit.</li>
+    <li><strong>Your share</strong> follows each plan's official benefit summary, including the deductible, copays, coinsurance and yearly limit.</li>
     <li><strong>Medicines</strong> use each plan's own drug list for its tier, prior authorization, step therapy, and quantity limits. Prices are the national average pharmacy cost, for both generics and brands.</li>
     <li><strong>Pharmacies</strong> come from the <a href="${ambetterSource}">Ambetter facility files</a> ${pharmacies ? `(${formatDate(pharmacies.updated)})` : ""} and the CHPW Cascade Select directories ${[2026, 2027].map(y => `<a href="${directory(y)}">${y}</a>${pharmacies?.chpwUpdated ? ` (${formatDate(pharmacies.chpwUpdated[y])})` : ""}`).join(" and ")}. Other pharmacy finders show possible matches that need confirmation for the plan and year. Unverified stores may still participate. Pharmacy choices filter plans without changing drug prices.</li>
     <li><strong>2026 and 2027</strong> use the same price files, the latest insurers have published. Contracts often change in January, so 2027 prices may shift.</li>
+  </ul></section>
+  <section class="panel"><h2>Savings and rewards</h2><ul>
     <li><strong>Tax credits</strong> use the 2027 IRS table. Healthplanfinder makes the final decision.</li>
-    <li><strong>Cascade Care Savings</strong> is state help for incomes up to 250% of the poverty level, after federal credits: up to $35 a month per adult, or $20 above 200%. It applies to Cascade Silver and Gold plans, but not Wellpoint's. People who can't get federal credits may get up to $185 each instead, and can also use it on Cascade Bronze. Some reasons for not getting credits, such as having an affordable job-based plan, rule out the state savings too.</li>
-  </ul>
-  <h3>Where it can be wrong</h3>
+    <li><strong>Cascade Care Savings</strong> is state help for incomes up to 250% of the poverty level, after federal credits. It provides up to $35 a month per adult, or $20 above 200%. It applies to Cascade Silver and Gold plans, but not Wellpoint's. People who can't get federal credits may get up to $185 each instead, and can also use it on Cascade Bronze. Some reasons for not getting credits, such as having an affordable job-based plan, rule out the state savings too.</li>
+    <li><strong>Rewards</strong> reduce annual estimates only if you opt in. We count gift cards and credits at face value for eligible household members. Check activity requirements and deadlines with the insurer.</li>
+  </ul></section>
+  <section class="panel"><h2>What can change your bill</h2>
   <ul>
-    <li>Video savings count only what an insurer's documents spell out. Most free video care is for urgent needs; few plans include free therapy.</li>
-    <li>Drug lists are read from insurers' PDFs and can change during the year. Prior authorization means it might be approved, not that it will be.</li>
+    <li>Video savings depend on the visit type and provider. Some plans limit discounts to their own virtual care service.</li>
+    <li>Drug lists are read from insurers' PDFs and can change during the year. If a medicine requires preapproval, the insurer decides whether to cover it.</li>
     <li>Real visits can include extra codes, such as a lab test or a longer appointment.</li>
     <li>Hospital fees for emergencies, births, and procedures are county-wide estimates, not one hospital's price.</li>
-    <li>We mark whole hospital systems. Some of their sites are freestanding and don't charge a facility fee; ask about the exact address.</li>
+    <li>We mark whole hospital systems. Some of their sites are freestanding and don't charge a facility fee. Ask about the exact address.</li>
     <li>Rate files sometimes list providers who aren't in a plan's network. We remove the hospital systems an insurer's own list leaves out, where it publishes one, but always confirm before you book.</li>
     <li>Data is thin for some insurers. UnitedHealthcare and CHPW publish few local prices, so more of their estimates borrow from other insurers.</li>
     <li>Out-of-network care isn't covered by these plans except in emergencies, and isn't estimated here.</li>
-  </ul>`;
+  </ul></section>`;
 }
 
 function drawMode() {
@@ -1222,6 +1238,8 @@ try {
   ui.group.have = items.get(state.item).group;
   $("status").hidden = true;
   fillInputs(); drawPicker("have"); drawPicker("choose"); drawAbout(); wire(); drawMode();
+  window.addEventListener("hashchange", showPage);
+  showPage();
 } catch (err) {
   console.error(err);
   $("status").hidden = false;

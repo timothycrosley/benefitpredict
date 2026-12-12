@@ -8,19 +8,20 @@
     <link rel="icon" href="./mark.svg" />
     <link rel="stylesheet" href="./styles.css" />
   </head>
-  <body>
+  <body id="home">
     <header class="top">
       <div class="wrap">
-        <p class="brand"><img src="./mark.svg" alt="" width="34" height="34"/>BenefitPredict</p>
-        <a href="#about-h"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 1 0 0 20M9 9a3 3 0 1 1 4 3q-1 .5-1 2m0 3h.01"/></svg>How it works</a>
+        <p class="brand"><a href="#home" aria-label="BenefitPredict home"><img src="./mark.svg" alt="" width="34" height="34"/>BenefitPredict</a></p>
+        <a id="how-link" href="#about-h"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 1 0 0 20M9 9a3 3 0 1 1 4 3q-1 .5-1 2m0 3h.01"/></svg>How it works</a>
+        <a id="return-link" href="#home" hidden>← Calculator</a>
         <button id="privacy" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg>Privacy</button>
         <button id="reset" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4v6h6M4 9a9 9 0 1 1 0 7"/></svg>Reset</button>
       </div>
     </header>
-    <div class="hero">
+    <div class="hero" id="calculator-hero">
       <div class="wrap">
         <div class="location"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 22S4 14 4 10a8 8 0 1 1 16 0c0 4-8 12-8 12ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg>King County, WA <a id="freshness" href="#about-h" hidden>Cost data as of <time id="cost-date"></time></a></div>
-        <h1>What will care cost?</h1>
+        <h1 id="calculator-title" tabindex="-1">What will care cost?</h1>
         <p>Compare marketplace plans or estimate a bill on your current plan.</p>
         <div class="modes" role="group" aria-label="What do you need?">
           <button type="button" data-mode="choose"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h7v16H3zM14 4h7v16h-7zM6 9h1m10 0h1M6 13h1m10 0h1"/></svg>Compare plans</button>
@@ -28,7 +29,7 @@
         </div>
       </div>
     </div>
-    <main class="wrap">
+    <main class="wrap" id="calculator">
       <div class="resources">
         <nav aria-label="Coverage guides" id="guides" hidden>
           <button type="button" data-guide="highlights"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 2 3 6.5 7 1-5 5 1.2 7-6.2-3.4-6.2 3.4 1.2-7-5-5 7-1Z"/></svg>Plan highlights</button>
@@ -154,11 +155,6 @@
 
       <a id="peek" class="peek" href="#plans" hidden></a>
 
-      <section class="about" aria-labelledby="about-h">
-        <h2 id="about-h">How the estimates work</h2>
-        <div id="about"></div>
-      </section>
-
       <aside class="support" aria-labelledby="support-h">
         <h2 id="support-h">Want to support projects like this?</h2>
         <p>BenefitPredict is free. If it helped, buy one of my educational games for kids, set in real Seattle neighborhoods. Each is free to try, then $4.99 once. No ads or subscriptions.</p>
@@ -166,11 +162,18 @@
       </aside>
     </main>
 
+    <main class="wrap about" id="methodology" hidden>
+      <div class="eyebrow">King County, WA</div>
+      <h1 id="method-title" tabindex="-1">How the estimates work</h1>
+      <p class="muted">We combine insurer prices with plan benefits and the care you select. Confirm your coverage and price before booking.</p>
+      <div id="about"></div>
+      <a class="btn" href="#home">Back to calculator</a>
+    </main>
     <footer class="wrap foot">
       <p>Made in Seattle by <a href="https://timothycrosley.com">Timothy Crosley</a>.</p>
       <p>Estimates run in your browser. No accounts, no tracking. <a href="https://github.com/timothycrosley/benefitpredict">Source code and data</a></p>
       <p>Estimates only, provided as is with no warranty. Not insurance, medical, or legal advice. BenefitPredict is independent and not run by any insurer or the state.</p>
-      <p><a href="./terms.html">Terms of use</a> · <a href="https://github.com/timothycrosley/benefitpredict/issues/new?template=wrong-estimate.yml">Report a wrong price or network</a></p>
+      <p><span id="method-footer"><a href="#about-h">How estimates work</a> · </span><a href="./terms.html">Terms of use</a> · <a href="https://github.com/timothycrosley/benefitpredict/issues/new?template=wrong-estimate.yml">Report a wrong price or network</a></p>
     </footer>
     <dialog id="modal" aria-labelledby="modal-title">
       <form method="dialog"><h2 id="modal-title"></h2><button aria-label="Close">×</button></form>
