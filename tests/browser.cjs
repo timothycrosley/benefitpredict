@@ -58,6 +58,22 @@ async function exercise(browser, width, colorScheme) {
   await page.click("[data-mode=choose]");
   await checkCareSearch(page,"choose");
   await audit(page,"Compare");
+  await page.selectOption("#insurer","regence");
+  assert.equal(await page.locator("details.plan").count(),6);
+  await page.check("#hsaOnly");
+  assert.equal(await page.locator("details.plan").count(),3);
+  assert.match(await page.innerText(".best h2"),/Regence/);
+  for (const row of await page.locator("details.plan > summary").allInnerTexts()) {
+    assert.match(row,/Regence/);
+    assert.match(row,/HSA-eligible/);
+  }
+  await page.selectOption("#metal","Silver");
+  await page.waitForSelector("#clear-company-hsa");
+  assert.equal(await page.locator(".best").count(),0);
+  await page.click("#clear-company-hsa");
+  assert.equal(await page.inputValue("#metal"),"Silver");
+  assert.equal(await page.inputValue("#insurer"),"");
+  assert.equal(await page.isChecked("#hsaOnly"),false);
   for (const metal of ["Gold", "Bronze"]) {
     await page.selectOption("#metal",metal);
     const recommended = await page.innerText(".best h2");

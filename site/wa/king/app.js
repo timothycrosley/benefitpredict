@@ -12,8 +12,8 @@ import { breastBenefit, breastLaw, colonLaw, directory, isCascadeSelect, pharmac
 import { authorizationGuide } from "./authorizations.js";
 import { currentDoctors } from "./providers.js";
 import { rewardProgram } from "./rewards.js";
-import { privateComparison, evidence, matches, hsaEstimate, reconcile, crossing } from "./insights.js?v=32d58601eb";
-import { householdError, parseAges } from "./inputs.js";
+import { privateComparison, evidence, matches, hsaEstimate, reconcile, crossing } from "./insights.js?v=005d817ad8";
+import { householdError, parseAges } from "./inputs.js?v=17dc044e63";
 import * as E from "./engine.js?v=9abafd7d94";
 
 const pricingNote = "This insurer has prices from fewer than three local clinics for each listed service. We estimate those prices using other insurers’ rates and apply this plan’s cost-sharing rules.";
@@ -45,7 +45,7 @@ let comparison;
 let state = {
   customRewards: false, caps: {}, swap: false, denied: false,
   byVideo: true, rewards: false, blueCard: false,  mode: enrolling() ? "choose" : "have", year: new Date().getFullYear() < 2027 ? 2026 : 2027, mine: {}, zip: "", item: "mri_knee", clinic: null, tier: {},
-  family: cleanFamily(null, {}), ages: "40", income: "", size: 1, care: { ...quick["Mostly healthy"] }, keep: [], travel: [], listedOnly: false, includeFinders: false, sort: "total", metal: "", level: "mid",
+  family: cleanFamily(null, {}), ages: "40", income: "", size: 1, care: { ...quick["Mostly healthy"] }, keep: [], travel: [], listedOnly: false, includeFinders: false, sort: "total", metal: "", insurer: "", hsaOnly: false, level: "mid",
 };
 // Session controls. Only the pregnancy selection can be saved locally.
 const ui = { group: { have: "", choose: "" }, query: { have: "", choose: "" }, clinicQuery: "", miles: "", moreClinics: 0, morePlans: false, keepQuery: "", keepAll: true, noFederal: false, pregnant: false, pregnantAge: null, pregnancyEnded: false };
@@ -107,6 +107,7 @@ function restore(raw) {
   next.blueCard = next.blueCard === true;
   if (!["total", "best", "worst", "monthly", "fit"].includes(next.sort)) next.sort = "total";
   if (!["Bronze", "Silver", "Gold", "Catastrophic"].includes(next.metal)) next.metal = "";
+  if (!book.plans.some(p => p.carrier === next.insurer)) next.insurer = "";
   if (!Number.isFinite(Number(next.income))) next.income = "";
   next.size = Math.min(12, Math.max(1, Number(next.size) || 1));
   next.care = Object.fromEntries(Object.entries(next.care || {}).filter(([id, n]) => items.has(id) && Number.isFinite(n) && n >= 1).map(([id, n]) => [id, Math.min(365, Math.round(n))]));
@@ -1102,7 +1103,11 @@ function drawChoose() {
   const { help, rows: all } = E.rankPlans(book, basket, household(), options);
   const selectedStores = state.keep.filter(k => k.pharmacy).map(k => stores.get(k.pharmacy));
   const kept = state.keep.filter(k => !k.pharmacy).map((k) => ({ name: keepName(k), bits: k.npi ? k.in : clinics[clinicByName.get(k.clinic)].in }));
+  const insurers = meta.carriers.filter(c => book.plans.some(p => p.carrier === c.id))
+    .sort((a,b) => a.name.localeCompare(b.name));
   const inLevel = all
+    .filter(r => !state.insurer || r.plan.carrier === state.insurer)
+    .filter(r => !state.hsaOnly || r.plan.hsa)
     .filter(r => matchesTravel(areas, r.plan, 2027, state.travel))
     .filter((r) => !state.metal || r.plan.metal === state.metal)
     .map(r => ({ ...r, stores: selectedStores, finderCount: selectedStores.filter(s => !listed(pharmacies, s, r.plan, 2027) && finderMatch(s, r.plan.carrier)).length, listedCount: selectedStores.filter(s => listed(pharmacies, s, r.plan, 2027)).length }))
@@ -1133,9 +1138,15 @@ function drawChoose() {
       <label>Sort by <select id="sort">${[["total", "Estimated cost"], ["fit", "Most matches"], ["best", "Best-case cost"], ["worst", "Worst-case cost"], ["monthly", "Monthly premium"]].map(([v, t]) => `<option value="${v}" ${state.sort === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
       <label>Level <select id="metal">${[["", "All"], ["Bronze", "Bronze"], ["Silver", "Silver"], ["Gold", "Gold"], ["Catastrophic", "Catastrophic"]].map(([v, t]) => `<option value="${v}" ${state.metal === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
       <label>Clinics <select id="level">${[["low", "Low-priced"], ["mid", "Typical"], ["high", "High-priced"]].map(([v, t]) => `<option value="${v}" ${state.level === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+      <label>Insurance company
+        <select id="insurer"><option value="">All insurers</option>
+          ${insurers.map(c => `<option value="${esc(c.id)}" ${state.insurer === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}
+        </select>
+      </label>
+      <label class="check"><input id="hsaOnly" type="checkbox" ${state.hsaOnly ? "checked" : ""}> HSA-eligible plans only</label>
     </div>
     ${travelFilter()}`;
-  if (!rows.length) { drawPeek(); root.innerHTML = `${head}<div class="panel"><h2>No plans match</h2><p>${state.travel.length ? "We couldn’t verify routine care in every selected state with these filters. Other plans may offer care there. Remove a state or check the insurer’s directory." : state.listedOnly ? "No plan at this level has confirmed listings for every pharmacy you chose. Turn off the pharmacy filter to include unverified plans." : "Change the level to see more plans."}</p></div>`; return; }
+  if (!rows.length) { drawPeek(); root.innerHTML = `${head}<div class="panel"><h2>No plans match</h2><p>${state.insurer || state.hsaOnly ? "Try another insurer, level or HSA setting." : state.travel.length ? "We couldn’t verify routine care in every selected state with these filters. Other plans may offer care there. Remove a state or check the insurer’s directory." : state.listedOnly ? "No plan at this level has confirmed listings for every pharmacy you chose. Turn off the pharmacy filter to include unverified plans." : "Change the level to see more plans."}</p>${state.insurer || state.hsaOnly ? '<button class="link" type="button" id="clear-company-hsa">Clear insurer and HSA filters</button>' : ""}</div>`; return; }
 
   const best = rows[0];
   const eligible = rows.find(r => r.plan.hsa);
@@ -1154,7 +1165,7 @@ function drawChoose() {
   root.innerHTML = `<div class="panel best">
       <div class="overview">
         <div>
-          <div class="eyebrow">${help.medicareCheck || help.medicaid || help.nobodyLeft ? "Illustrative estimate" : reason} · 2027</div>
+          <div class="eyebrow">${help.medicareCheck || help.medicaid || help.nobodyLeft ? "Illustrative estimate" : reason} · 2027${state.insurer || state.hsaOnly ? " · Filtered results" : ""}</div>
           <h2>${esc(planLabel(best.plan))}</h2>
           <p class="big">${usd0(annual)} <span>/ ${best.months === 12 ? "year" : best.months+" months"} · ${scenario}</span></p>
         </div>
@@ -1622,8 +1633,21 @@ function wire() {
       if (e.target.checked) selected.add(id); else selected.delete(id);
       updateSelection();
     }
-    if (["sort", "metal", "level"].includes(e.target.id)) { const { id } = e.target; state[id] = e.target.value; drawChoose(); $(id).focus(); } });
+    if (["sort", "metal", "level", "insurer", "hsaOnly"].includes(e.target.id)) {
+      const { id } = e.target;
+      state[id] = id === "hsaOnly" ? e.target.checked : e.target.value;
+      drawChoose();
+      $(id).focus();
+    }
+  });
   $("plans").addEventListener("click", async (e) => {
+    if (e.target.id === "clear-company-hsa") {
+      state.insurer = "";
+      state.hsaOnly = false;
+      drawChoose();
+      $("insurer").focus();
+      return;
+    }
     if (e.target.closest("[data-clear-travel]")) return changeTravel([]);
     const removeState = e.target.closest("[data-remove-state]")?.dataset.removeState;
     if (removeState) return changeTravel(state.travel.filter(code => code !== removeState));

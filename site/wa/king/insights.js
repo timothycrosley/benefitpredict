@@ -1,4 +1,4 @@
-import { comparisonData } from "./inputs.js";
+import { comparisonData } from "./inputs.js?v=17dc044e63";
 
 export function privateComparison(state, keepAll, fields) {
   const result = comparisonData(state, keepAll);

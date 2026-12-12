@@ -291,6 +291,7 @@ h2 { font-size: 21px; letter-spacing: -.55px; }
 .compare { font-size: 14px; border: 1px solid var(--brand); border-radius: 8px; color: var(--brand); padding: 8px 14px; background: var(--panel); font-weight: 600; }
 .compare:disabled { color: var(--muted); border-color: var(--line); cursor: default; }
 .toolbar { display: grid; grid-template-columns: 1.4fr 1fr 1.1fr; gap: 12px; }
+.toolbar label.check { display: flex; grid-column: 2/-1; align-self: end; color: var(--ink); font-size: 14px; }
 .toolbar label { display: block; color: var(--muted); font-size: 13px; }
 .toolbar select { display: block; margin-top: 4px; width: 100%; font-size: 14px; color: var(--ink); font-weight: 500; min-height: 40px; padding: 6px; }
 .plan-wrap { position: relative; }

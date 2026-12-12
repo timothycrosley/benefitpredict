@@ -31,3 +31,9 @@ test("only active travel filters are included in comparison links", () => {
   assert.deepEqual(comparisonData({ travel: ["OR", "UT"] }, true).travel, ["OR", "UT"]);
   assert.equal("travel" in comparisonData({ travel: [] }, true), false);
 });
+
+test("insurer and HSA filters survive a comparison link", () => {
+  const result = comparisonData({ insurer:"regence", hsaOnly:true },true);
+  assert.equal(result.insurer,"regence");
+  assert.equal(result.hsaOnly,true);
+});
