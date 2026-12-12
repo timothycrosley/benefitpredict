@@ -31,7 +31,7 @@ let state = {
   byVideo: true, rewards: false, blueCard: false,  mode: enrolling() ? "choose" : "have", year: new Date().getFullYear() < 2027 ? 2026 : 2027, mine: {}, zip: "", item: "mri_knee", clinic: null, tier: {},
   ages: "40", income: "", size: 1, care: { ...STARTERS["Mostly healthy"] }, keep: [], listedOnly: false, includeFinders: false, sort: "total", metal: "", level: "mid",
 };
-// Things that reset on reload and never go in a shared link.
+// Session controls. Only the pregnancy selection can be saved locally.
 const ui = { group: { have: "", choose: "" }, query: { have: "", choose: "" }, clinicQuery: "", miles: "", moreClinics: 0, morePlans: false, keepQuery: "", keepAll: true, noFederal: false, pregnant: false, pregnantAge: null, pregnancyEnded: false };
 let books, book, care, items, clinics, clinicByName, zips, meta, carrierIndex;
 let pharmacies, stores, finders;
@@ -50,9 +50,14 @@ function setMine(change, year = state.year) { state.mine[year] = { ...mine(year)
 const planLabel = (p) => `${carrier(p.carrier).name} ${p.name}`;
 
 let remember = false;
+function storeDetails() {
+  const pregnancy = ui.pregnant ? { age: pregnantAdult(), ended: ui.pregnancyEnded } : undefined;
+  localStorage.setItem(STORE, JSON.stringify({ ...state, remember: true, pregnancy }));
+}
+
 function save() {
   if (!remember) return;
-  try { localStorage.setItem(STORE, JSON.stringify({ ...state, remember: true })); } catch { /* private browsing: just don't remember */ }
+  try { storeDetails(); } catch { /* private browsing: just don't remember */ }
 }
 
 /** Only accept known keys with sane values, since links can be edited by hand. */
@@ -624,6 +629,8 @@ function pregnantAdult() {
 
 function drawPregnant() {
   const adults = [...new Set(parseAges(state.ages).filter((a) => a >= 19))];
+  $("pregnant").checked = ui.pregnant;
+  $("pregnant-when").value = ui.pregnancyEnded ? "ended" : "now";
   $("pregnant-more").hidden = !ui.pregnant;
   $("pregnant-who").hidden = adults.length < 2;
   $("pregnant-hint").hidden = !ui.pregnancyEnded;
@@ -1237,6 +1244,13 @@ try {
     try { raw = JSON.parse(localStorage.getItem(STORE)); remember = raw?.remember === true; } catch { /* storage unavailable */ }
   }
   restore(raw);
+  // Only restore sensitive answers from an opted-in local save, never from a URL.
+  if (remember && typeof raw?.pregnancy?.ended === "boolean") {
+    ui.pregnant = true;
+    ui.pregnancyEnded = raw.pregnancy.ended;
+    ui.pregnantAge = raw.pregnancy.age;
+    $("eligibility").open = true;
+  }
   if (raw?.keepAll === false) ui.keepAll = false;
   ui.group.have = items.get(state.item).group;
   $("status").hidden = true;
@@ -1301,7 +1315,7 @@ function showAppeals() {
 function privacySettings() {
   modal("Your privacy", `<p>Calculations run in this browser. The site requests price files by service. Its host can log file requests and IP addresses.</p>
     <label class="check"><input type="checkbox" id="remember" ${remember ? "checked" : ""}> Remember my details on this device</label>
-    <p class="small">This includes ages, income, care, providers, pharmacies, ZIP code and spending. Leave this off on shared devices. Turning it off removes previously saved details. Pregnancy and federal credit eligibility answers are never saved.</p>
+    <p class="small">This includes ages, income, pregnancy selection, care, providers, pharmacies, ZIP code and spending. Leave this off on shared devices. Turning it off removes previously saved details. The federal tax credit eligibility answer is never saved.</p>
     <button class="link" id="forget">Remove saved details</button>
     <p role="status" id="saved"></p><a href="./terms.html">Terms of use</a>`);
   $("forget").onclick = () => {
@@ -1310,7 +1324,7 @@ function privacySettings() {
   };
   $("remember").onchange = e => {
     try {
-      if (e.target.checked) localStorage.setItem(STORE, JSON.stringify({ ...state, remember: true }));
+      if (e.target.checked) storeDetails();
       else localStorage.removeItem(STORE);
       remember = e.target.checked;
       $("saved").textContent = remember ? "Saving enabled." : "Saved details removed.";
