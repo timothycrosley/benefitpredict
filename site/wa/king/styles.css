@@ -126,6 +126,10 @@ details > summary { cursor: pointer; min-height: 32px; font-weight: 600; font-si
 .clinic { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; text-align: left; border: 0; border-top: 1px solid var(--line); background: none; padding: 10px 8px; }
 .clinic:hover { background: var(--tint); }
 .clinic[aria-pressed="true"] { background: var(--tint); box-shadow: inset 3px 0 0 var(--brand); }
+#eob { scroll-margin-top: 12px; }
+.clinic-instructions { margin: 10px 0; }
+.clinic-feedback { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 10px; padding: 0 10px; font-size: 14px; color: var(--muted); }
+.clinic[aria-pressed="true"] + .clinic-feedback { background: var(--tint); color: var(--brand); box-shadow: inset 3px 0 0 var(--brand); font-weight: 600; }
 .clinic b { font-weight: 600; overflow-wrap: anywhere; }
 .clinic .amt { font-family: var(--num); font-weight: 700; text-align: right; }
 .clinic small { color: var(--muted); font-size: 13px; }

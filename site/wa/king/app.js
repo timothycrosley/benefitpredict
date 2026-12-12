@@ -551,6 +551,13 @@ function nearest(clinic) {
     .sort((a, b) => a.miles - b.miles)[0] || null;
 }
 
+function clinicFeedback(selected) {
+  return `<div class="clinic-feedback">
+    <span>${selected ? "✓ Used in the estimate above" : "Back to the typical King County price"}</span>
+    <button type="button" class="link" data-view-estimate>View estimate ↑</button>
+  </div>`;
+}
+
 function drawClinics(it, plan, design, priced, failed) {
   const root = $("where");
   const name = carrier(plan.carrier).name;
@@ -604,10 +611,13 @@ function drawClinics(it, plan, design, priced, failed) {
       </select></div>
     </div>
     ${zips[state.zip] ? "" : `<p class="hint">Enter a King County ZIP code above to filter by distance.</p>`}
+    <p class="hint clinic-instructions">Select a ${it.group === "dme" ? "supplier" : "clinic"} to update the estimate above. Select it again to use the typical King County price.</p>
     <ul class="rows">${shown.slice(0, 12 + ui.moreClinics).map((r) => {
       const c = r.clinic;
       const place = c.ships ? "Ships to you" : [r.site?.city || c.c, r.far !== null ? `${r.far < 1 ? "under 1" : Math.round(r.far)} mi` : ""].filter(Boolean).join(" · ");
-      return `<li><button type="button" class="clinic" data-clinic="${r.i}" aria-pressed="${state.clinic === c.n}"><b>${esc(c.n)}${r.yours ? ` <span class="tag">Yours</span>` : ""}${r.blueCard ? ` <span class="tag">BlueCard</span>` : ""}${r.est ? ` <span class="tag">Estimated</span>` : ""}${plan.carrier === "kaiser" && !covers(c.in, "kaiser")?.startsWith("direct") ? ` <span class="tag">Referral</span>` : ""}${c.h ? ` <span class="tag warn">Hospital</span>` : ""}</b><span class="amt">${usd(r.owe)}</span><small>${esc(place)}</small><small>${r.fee >= 1 ? `with ~${usd0(r.fee)} hospital fee` : Math.abs(r.owe - r.price) < 0.01 ? "full price" : `price ${usd(r.price)}`}</small></button>${clinicEvidence(community,c)}</li>`;
+      return `<li><button type="button" class="clinic" data-clinic="${r.i}" aria-pressed="${state.clinic === c.n}"><b>${esc(c.n)}${r.yours ? ` <span class="tag">Yours</span>` : ""}${r.blueCard ? ` <span class="tag">BlueCard</span>` : ""}${r.est ? ` <span class="tag">Estimated</span>` : ""}${plan.carrier === "kaiser" && !covers(c.in, "kaiser")?.startsWith("direct") ? ` <span class="tag">Referral</span>` : ""}${c.h ? ` <span class="tag warn">Hospital</span>` : ""}</b><span class="amt">${usd(r.owe)}</span><small>${esc(place)}</small><small>${r.fee >= 1 ? `with ~${usd0(r.fee)} hospital fee` : Math.abs(r.owe - r.price) < 0.01 ? "full price" : `price ${usd(r.price)}`}</small></button>
+        ${state.clinic === c.n ? clinicFeedback(true) : ""}
+        ${clinicEvidence(community,c)}</li>`;
     }).join("")}</ul>
     ${shown.length ? "" : near.length ? `<p>No match for “${esc(ui.clinicQuery)}”. It may be out of network, or ${esc(name)} may not list its price.</p>` : ""}
     ${offNetwork(plan.carrier, ui.clinicQuery)}${cardToggle}
@@ -1508,8 +1518,29 @@ function wire() {
     if (e.target.id === "tier") { if (e.target.value) state.tier[tierKey(state.item)] = Number(e.target.value); else delete state.tier[tierKey(state.item)]; drawHave().then(() => $("tier").focus()); }
   });
   $("where").addEventListener("click", (e) => {
-    const id = e.target.closest("[data-clinic]")?.dataset.clinic;
-    if (id) { const i = Number(id); const { n } = clinics[i]; state.clinic = state.clinic === n ? null : n; drawHave().then(() => document.querySelector(`[data-clinic="${i}"]`)?.focus()); }
+    if (e.target.closest("[data-view-estimate]")) {
+      const estimate = $("eob");
+      estimate.setAttribute("tabindex", "-1");
+      estimate.focus({ preventScroll: true });
+      estimate.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+      return;
+    }
+    const button = e.target.closest("[data-clinic]");
+    if (button) {
+      const i = Number(button.dataset.clinic);
+      const top = button.getBoundingClientRect().top;
+      state.clinic = state.clinic === clinics[i].n ? null : clinics[i].n;
+      drawHave().then(() => {
+        const row = $("where").querySelector(`[data-clinic="${i}"]`);
+        if (!row || state.mode !== "have") return;
+        if (!state.clinic) row.insertAdjacentHTML("afterend", clinicFeedback(false));
+        // The estimate and the previously selected row can both change height.
+        row.focus({ preventScroll: true });
+        scrollBy({ top: row.getBoundingClientRect().top - top, behavior: "instant" });
+        row.nextElementSibling.scrollIntoView({ block: "nearest", behavior: "instant" });
+      });
+      return;
+    }
     if (e.target.closest("[data-more]")) { ui.moreClinics += 24; drawHave(); }
     if (e.target.closest("[data-retry]")) drawHave();
   });

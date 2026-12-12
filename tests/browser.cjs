@@ -146,6 +146,24 @@ async function exercise(browser, width, colorScheme) {
   await page.click("#bill-form .btn");
   assert.match(await page.textContent("#bill-form [role=status]"),/add up/);
   await audit(page,"Bill");
+  const clinics = page.locator("#where [data-clinic]");
+  for (const index of [2, 6]) {
+    const choice = clinics.nth(index);
+    const name = await choice.locator("b").evaluate(b => b.firstChild.textContent.trim());
+    const price = await choice.locator(".amt").innerText();
+    await choice.click();
+    await page.waitForSelector("#where .clinic-feedback");
+    assert.equal(await choice.getAttribute("aria-pressed"), "true");
+    assert.ok((await page.innerText("#eob header")).includes(name));
+    assert.equal(await page.locator("#eob .owe strong").first().innerText(), price);
+    assert.equal(await page.locator("[data-view-estimate]").count(), 1);
+  }
+  await audit(page,"Selected clinic");
+  await page.click("[data-view-estimate]");
+  assert.ok(await page.locator("#eob:focus").count());
+  await clinics.nth(6).click();
+  await page.waitForSelector("#where .clinic-feedback:has-text('Back to')");
+  assert.match(await page.innerText("#eob header"), /Typical King County price/);
   await page.click('#eob [data-community="guide"]');
   await page.selectOption("#local-hospital","500051");
   assert.match(await page.textContent("#local-detail"),/Overlake/);
