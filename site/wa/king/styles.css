@@ -584,7 +584,7 @@ dialog:has(.example-guide) { padding-bottom: 0; }
 .priorities button { border: 1px solid var(--line); background: var(--panel); padding: 10px; border-radius: 12px; text-align: left; color: var(--ink); }
 .priorities button span { display: block; font-weight: 700; color: var(--brand); }
 .priorities button:hover { background: var(--tint); }
-#modal-content textarea { width: 100%; font: inherit; border: 1px solid var(--field); padding: 12px; border-radius: 8px; color: var(--ink); background: var(--bg); }
+#saving-appeal textarea, #modal-content textarea { width: 100%; font: inherit; border: 1px solid var(--field); padding: 12px; border-radius: 8px; color: var(--ink); background: var(--bg); }
 #manual { width: 100%; margin: 8px 0; }
 .comparison { max-height: 54vh; }
 .comparison thead th { position: sticky; top: 0; z-index: 2; }
@@ -636,3 +636,8 @@ dialog:has(.example-guide) { padding-bottom: 0; }
 .local-list button.link, .center { padding: 12px 0; border-top: 1px solid var(--line); font-size: 15px; }
 .local-list small { color: var(--muted); }
 dialog:has(.community) { width: min(94%, 640px); }
+
+.appeal-evidence { margin-bottom: 12px; }
+.appeal-evidence a { font-size: 14px; }
+:is(#saving-appeal, #dialog-appeal) select { font-weight: normal; }
+:is(#saving-appeal, #dialog-appeal) textarea { display: block; margin: 12px 0; resize: vertical; }

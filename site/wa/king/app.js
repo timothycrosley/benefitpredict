@@ -5,7 +5,7 @@ import { hospitalGuide, centerGuide, clinicEvidence, linkedHospital } from "./co
 import { installScenarios, surveyGroup, surveySamples, quick, groups, examples, yearLabels, searchExamples, CareExamples, restoreExamples } from "./examples.js";
 import { complaintGuide, complaintSummary } from "./complaints.js";
 import { areaInfo, areaResults, areaLeads, travelDestinations, matchesTravel, travelStates } from "./areas.js";
-import { appealRoute } from "./appeals.js";
+import { appealRoute, appealDocument, appealIssues, appealLetter, documentAccess } from "./appeals.js?v=5f49ba2ef3";
 import { regencePage } from "./regence.js?v=c4bdce58c7";
 import { regenceLocation, finderMatch, listed, localStores, searchStores, storeKey, storeLabel } from "./pharmacies.js?v=8c0cd82bba";
 import { breastBenefit, breastLaw, colonLaw, directory, isCascadeSelect, pharmacyLeads, pharmacyRoutes, planHighlights, regenceVideoBenefit, topics } from "./coverage.js?v=3961eaf3e4";
@@ -1392,6 +1392,7 @@ function drawSavings() {
   const { plan } = myPlan();
   const label = planLabel(plan) + " · " + state.year;
   $("saving-plan-name").textContent = label;
+  drawAppealHelp($("saving-appeal"));
   const v = plan.virtual;
   const free = v?.free?.map(row => ROW_NAMES[row] + "s") || [];
   const offer = free.length ? "$0 by video for " + new Intl.ListFormat("en").format(free) + ". "
@@ -1727,6 +1728,43 @@ function modal(title, html) {
   $("modal").scrollTop = 0;
 }
 
+function drawAppealHelp(root, initial = "medical") {
+  const { plan, design } = myPlan();
+  const label = planLabel(plan) + " · " + state.year;
+  const doc = appealDocument(plan, state.year, design, marketplace);
+  const benefitLink = doc ? [doc.label, doc.url] : documentAccess[plan.carrier];
+  const link = (text, url) => `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(text)} ↗</a>`;
+  root.innerHTML = `<div class="saving-tip">
+      <strong>${esc(label)}</strong><br>
+      ${[benefitLink && link(...benefitLink), care.lists[plan.drugs] && link("Drug list", care.lists[plan.drugs])].filter(Boolean).join(" · ")}
+      <p class="small">Use the policy in effect on the date of care. ${!doc ? "We don’t have this plan’s own benefit document. " : ""}Get the full policy or Evidence of Coverage from your insurer’s member portal or the number on your card. Check your exact benefit version, limits and exclusions before quoting it.</p>
+    </div>
+    <p>Quote the section and page that support your request. Explain how your records meet each requirement and what you want corrected. Cite a law only if it fits the facts.</p>
+    <label>What are you disputing?
+      <select>${Object.entries(appealIssues).map(([id, issue]) => `<option value="${id}">${esc(issue.label)}</option>`).join("")}</select>
+    </label>
+    <div class="appeal-evidence" aria-live="polite"></div>
+    <details class="topic"><summary>Sample appeal letter</summary>
+      <p class="small">Copy this into a private document. Replace the brackets, remove anything that doesn’t apply and use your insurer’s required form or secure channel.</p>
+      <textarea readonly rows="10" aria-label="Sample appeal letter"></textarea>
+      <button type="button" class="btn">Copy letter</button> <span role="status"></span>
+    </details>`;
+  const picker = root.querySelector("select");
+  const field = root.querySelector("textarea");
+  const status = root.querySelector('[role="status"]');
+  picker.value = initial;
+  function update() {
+    const issue = appealIssues[picker.value];
+    root.querySelector(".appeal-evidence").innerHTML = `<p>${esc(issue.evidence)}</p>
+      ${issue.laws.map(([name,url]) => link(name,url)).join(" · ")}`;
+    field.value = appealLetter(label, picker.value);
+    status.textContent = "";
+  }
+  picker.onchange = update;
+  root.querySelector("button").onclick = () => copyText(field, status);
+  update();
+}
+
 function showAppeals() {
   const { plan } = myPlan();
   const route = appealRoute(plan, state.year);
@@ -1751,11 +1789,11 @@ function showAppeals() {
     <details class="topic"><summary>My insurer denied care, a drug or payment</summary>
       <p>Ask the insurer for the reason in writing, the policy provision and the records it relied on. Ask your clinician for supporting notes or a letter of medical necessity. For a drug, ask your prescriber about prior authorization or a formulary exception.</p>
       <p>Use the member appeal process above. Include the claim or authorization number, date of care, denial, relevant records and the decision you want changed. Keep copies, call reference numbers and proof of submission.</p>
-      <blockquote>“I’m appealing the decision dated [date] for [service]. I believe the plan covers it because [reason]. Please review the attached evidence and send me a written decision.”</blockquote>
+      <div id="dialog-appeal"></div>
       ${link("https://www.insurance.wa.gov/insurance-resources/health-insurance/appealing-health-insurance-denial/how-appeal-health-insurance-denial", "Washington appeal guide")}
     </details>
     <details class="topic"><summary>I got a surprise out-of-network bill</summary>
-      <p>Emergency care and some services at in-network facilities may have special protections. Ask the insurer and billing office to review the charge under surprise billing rules and confirm your in-network share. If unresolved, contact the state insurance commissioner.</p>
+      <p>Emergency care and some services at in-network facilities may have special protections. Ask the insurer and billing office to review the charge under Washington’s Balance Billing Protection Act (RCW 48.49.020) and the federal No Surprises Act and confirm your in-network share. If unresolved, contact the state insurance commissioner.</p>
       ${link("https://www.insurance.wa.gov/insurance-resources/health-insurance/how-health-insurance-works/what-consumers-need-know-about-surprise-or-balance-billing", "Washington surprise billing protections")}
     </details>
     <details class="topic"><summary>My appeal failed or the insurer isn’t responding</summary>
@@ -1766,6 +1804,7 @@ function showAppeals() {
     </details>
     <p class="small muted">Send claim details only through official channels. Never post medical or insurance information in a public site report.</p>
   </div>`);
+  drawAppealHelp($("dialog-appeal"), state.mode === "save" ? $("saving-appeal").querySelector("select").value : "medical");
 }
 
 function privacySettings() {
@@ -1905,10 +1944,10 @@ function checkBill(e) {
   form.querySelector('[role=status]').textContent = `${diff === 0 ? "Patient share matches the estimate." : `Patient share is ${usd(Math.abs(diff)/100)} ${diff < 0 ? "below" : "above"} the estimate.`} ${notes.join(" ") || "No arithmetic issues found."} A difference alone doesn’t prove an error. Use the appeal guide below to request a review.`;
 }
 
-async function copyText(field) {
+async function copyText(field, status = $("copied")) {
   field.select();
-  try { await navigator.clipboard.writeText(field.value); $("copied").textContent = "Copied."; }
-  catch { $("copied").textContent = "Select the text and copy it manually."; }
+  try { await navigator.clipboard.writeText(field.value); status.textContent = "Copied."; }
+  catch { status.textContent = "Select the text and copy it manually."; }
 }
 
 function sharePlans() {

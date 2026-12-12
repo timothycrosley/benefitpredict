@@ -7,7 +7,7 @@
     <title>BenefitPredict: estimate your medical bill before you get care</title>
     <meta name="description" content="Compare King County marketplace plans, estimate your share of care and explore clinic prices. Free, open source and calculated in your browser." />
     <link rel="icon" href="./mark.svg" />
-    <link rel="stylesheet" href="./styles.css?v=29c5c65c1c" />
+    <link rel="stylesheet" href="./styles.css?v=e278d662d8" />
     <link rel="stylesheet" href="./family.css" />
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://benefitpredict.org/wa/king/">
@@ -303,11 +303,13 @@
           <section class="panel">
             <h2 id="saving-bills" tabindex="-1">Question a bill or a denial</h2>
             <p><strong>Check the math.</strong> Compare the provider’s itemized bill with the insurer’s explanation of benefits. Match dates, services, payments and your share. Ask the billing office to correct duplicate or inaccurate charges and the insurer to reprocess the claim if needed.</p>
-            <p><strong>Protect your appeal deadline.</strong> If your plan denied coverage, ask for the reason in writing. Follow the notice to file an internal appeal with the relevant plan language and your clinician’s supporting records. Keep copies and don’t wait for a billing correction if a deadline is approaching.</p>
+            <p><strong>Protect your appeal deadline.</strong> Follow the denial notice even while billing checks a mistake. Under <a target="_blank" rel="noopener noreferrer" href="https://app.leg.wa.gov/Wac/default.aspx?cite=284-43-3030">Washington’s internal review rule</a>, the insurer must accept a request received within 180 days of your receipt of the decision. File promptly and keep proof of delivery.</p>
+            <h3>Build your appeal around the denial reason</h3>
+            <div id="saving-appeal"></div>
+            <button class="link" data-appeal>Find this insurer’s filing instructions →</button>
             <h3>If the insurer says no again</h3>
-            <p>Read the final notice for your right to an <a target="_blank" rel="noopener noreferrer" href="https://www.insurance.wa.gov/insurance-resources/health-insurance/appealing-health-insurance-denial/how-appeal-health-insurance-denial">independent external review</a>. Ask about expedited review right away if waiting could seriously harm your health.</p>
+            <p>Read the final notice for your right to an <a target="_blank" rel="noopener noreferrer" href="https://www.insurance.wa.gov/insurance-resources/health-insurance/appealing-health-insurance-denial/how-appeal-health-insurance-denial">independent external review</a> under <a href="https://app.leg.wa.gov/RCW/default.aspx?cite=48.43.535" target="_blank" rel="noopener noreferrer">RCW 48.43.535</a>. Ask about expedited review right away if waiting could seriously harm your health.</p>
             <div class="saving-tip"><strong>46% of denials that reached independent medical review were overturned</strong> in a <a target="_blank" rel="noopener noreferrer" href="https://pubmed.ncbi.nlm.nih.gov/41370722/">2019–2023 study of four states</a>. In Washington, <a target="_blank" rel="noopener noreferrer" href="https://www.beckerspayer.com/research-analysis/health-plans-losing-nearly-half-of-cases-that-reach-independent-medical-review-study/">more than two-thirds were upheld</a>. These figures cover only cases that reached external review. They can’t predict your outcome.</div>
-            <button class="link" data-appeal>See appeal steps for this plan →</button>
             <h3>When the bill is accurate but unaffordable</h3>
             <p>Ask the hospital about <a target="_blank" rel="noopener noreferrer" href="https://www.atg.wa.gov/charitycare">Washington hospital financial assistance</a>. You may qualify even with insurance. Ask whether separately billed doctors offer assistance too.</p>
           </section>
@@ -344,6 +346,6 @@
       <form method="dialog"><h2 id="modal-title"></h2><button aria-label="Close">×</button></form>
       <div id="modal-content"></div>
     </dialog>
-    <script type="module" src="./app.js?v=0f06103a93"></script>
+    <script type="module" src="./app.js?v=f7edcdb53c"></script>
   </body>
 </html>

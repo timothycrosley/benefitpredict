@@ -179,6 +179,17 @@ async function exercise(browser, width, colorScheme) {
   assert.ok(!requests.some(u=>u.includes("/prices/")));
   await page.click("[data-mode=save]");
   await audit(page,"Savings");
+  await page.selectOption("#saving-appeal select","drug");
+  await page.click("#saving-appeal summary");
+  assert.match(await page.inputValue("#saving-appeal textarea"), /48.43.420/);
+  await page.selectOption("#saving-appeal select","preventive");
+  assert.match(await page.inputValue("#saving-appeal textarea"), /147.130/);
+  await audit(page,"Appeal letter");
+  await page.click("#save [data-appeal]");
+  await page.locator("#modal summary").filter({hasText:"My insurer denied"}).click();
+  assert.equal(await page.inputValue("#dialog-appeal select"),"preventive");
+  await audit(page,"Appeal instructions");
+  await page.click("#modal form button");
   await page.click('#save [data-community="centers"]');
   await page.fill("#center-q","Seattle");
   await page.check("#center-fixed");

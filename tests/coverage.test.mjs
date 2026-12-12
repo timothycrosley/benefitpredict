@@ -1,4 +1,4 @@
-import { appealRoute } from "../site/wa/king/appeals.js";
+import { appealDocument, appealLetter, appealRoute, documentAccess } from "../site/wa/king/appeals.js";
 import { annualReward, rewardProgram } from "../site/wa/king/rewards.js";
 import { regencePage } from "../site/wa/king/regence.js";
 import { regenceLocation, finderMatch, listed, localStores, searchStores, storeKey } from "../site/wa/king/pharmacies.js";
@@ -277,4 +277,21 @@ test("Regence store evidence stays tied to the location and separate from plan l
       assert.ok(!listed(network,store,plan,year));
     }
   }
+});
+
+test("appeal documents use the correct issuer and policy year", () => {
+  const marketplace = data("marketplace");
+  for (const year of [2026,2027]) {
+    for (const plan of books[year].plans) {
+      const design = books[year].designs[plan.design];
+      const doc = appealDocument(plan,year,design,marketplace);
+      assert.ok((doc?.url || documentAccess[plan.carrier]?.[1])?.startsWith("https://"));
+      if (plan.carrier === "regence") assert.match(doc.url,/docType\/OM\/pdf/);
+      if (plan.carrier !== "chpw" && doc) assert.doesNotMatch(doc.url,/chpw\.org/);
+      assert.equal(appealDocument(plan,year === 2026 ? 2027 : 2026,design,marketplace), null);
+    }
+  }
+  assert.match(appealLetter("Example","medical"), /WAC 284-43-3070/);
+  assert.match(appealLetter("Example","surprise"), /RCW 48.49.020/);
+  assert.doesNotMatch(appealLetter("Example","cost"), /RCW|WAC|Surprises/);
 });
