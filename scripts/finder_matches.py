@@ -72,6 +72,8 @@ def regence_matches(folder, rows):
                 if exact and re.fullmatch(r"\d{5}", query) and item.get("name"):
                     if query == store["zip"] or not isinstance(results.get(key), dict):
                         results[key] = {"name": item["name"], "npi": item["id"], "zipSearch": query}
+                        if item.get("longitude") and item.get("latitude"):
+                            results[key]["point"] = [float(item["longitude"]), float(item["latitude"])]
                 else:
                     results.setdefault(key, True)
     return results

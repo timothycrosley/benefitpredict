@@ -4,6 +4,7 @@
 
 - **I have a plan (2026 or 2027):** pick a service, medicine, or piece of equipment. Get a predicted explanation of benefits and a list of the clinics that charge least on your plan.
 - **I'm choosing a plan (2027):** enter ages, income, and the care you expect. Every plan is ranked by what the whole year would cost.
+- **Find care** compares estimated costs by clinic area and maps local pharmacies, hospitals and community clinics. See the [map build and data notes](scripts/basemap.md).
 
 It's a static site. Calculations run locally. The bill calculator downloads one combined clinic price file. The host can log file requests and IP addresses. Comparison links omit personal inputs by default. Review the optional fields before sharing.
 

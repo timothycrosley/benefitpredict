@@ -642,3 +642,54 @@ dialog:has(.community) { width: min(94%, 640px); }
 .appeal-evidence a { font-size: 14px; }
 :is(#saving-appeal, #dialog-appeal) select { font-weight: normal; }
 :is(#saving-appeal, #dialog-appeal) textarea { display: block; margin: 12px 0; resize: vertical; }
+
+/* Find care */
+#place-types { margin-top: 0; }
+.map-fields { display:flex; flex-wrap:wrap; gap:8px 12px }
+.map-fields label { flex:1 1 96px; min-width:0 }
+.map-fields label:nth-child(2), .map-fields label:nth-child(3) { flex:3 1 200px }
+.map-fields label:nth-child(4) { flex:2 1 160px }
+.map-fields :is(input,select) { display:block; margin-top:4px; font-weight:400; text-overflow:ellipsis }
+.map-header { display:flex; align-items:center; gap:12px; margin:12px 0; font-size:14px }
+#map-count { margin-right:auto }
+.map-grid { display:grid; grid-template-columns:minmax(0,1.8fr) minmax(300px,1fr); gap:16px }
+#map-frame { position:relative; isolation:isolate; overflow:hidden; background:#e5efed; height:500px; border-radius:12px; color:#122f32 }
+#map-base, #map-pins { position:absolute; inset:0 }
+#map-pins { pointer-events:none }
+#map-fit { position:absolute; top:10px; left:10px; background:white; font-weight:600 }
+#map-pins .pin { position:absolute; transform:translate(-50%,-50%); pointer-events:auto; color:white; background:#046454; border-radius:20px; padding:4px 8px; border:2px solid white; min-width:32px; min-height:32px; box-shadow:0 2px 5px #17333950; font-size:13px; font-weight:700 }
+#map-pins .mid { background:#365780 }
+#map-pins .high { background:#944319 }
+#map-pins .pin:is(:hover,:focus,[aria-pressed=true]) { outline:3px solid #142938; z-index:1 }
+#map-key { margin-top:6px; color:var(--muted) }
+#map-key b:first-of-type { color:var(--brand) }
+#map-key b:nth-of-type(2) { color:var(--owe) }
+#map-list { max-height:530px; overflow:auto; overflow-wrap:anywhere }
+.map-row { border-bottom:1px solid var(--line) }
+.map-row > button { display:block; text-align:left; width:100%; border:none; background:none; padding:12px; font-size:15px }
+.map-row > button:is(:hover,[aria-expanded=true]), .place-detail { background:var(--tint) }
+.map-row > button:focus-visible { outline-offset:-3px }
+.map-row b { float:right; color:var(--brand); margin-left:6px }
+.map-row span { display:block; font-size:14px; color:var(--muted) }
+.place-detail { padding:0 12px 12px; display:flex; flex-wrap:wrap; gap:6px 16px; font-size:14px }
+.place-detail p, #map-source { margin-bottom:0 }
+.list-only .map-grid, .no-map .map-grid { display:block }
+.list-only #map-pane,.no-map #map-key { display:none }
+.no-map #map-frame { height:auto; padding:10px }
+@media(max-width:880px) { .modes button { padding-inline:8px } }
+@media(max-width:760px) {
+  .map-grid { display:block }
+  #map-frame { height:clamp(285px,46vh,420px) }
+  #map-list { max-height:390px }
+  #map-toggle { flex-shrink:0 }
+  #map-pane { margin-bottom:12px }
+  .map-fields label:nth-child(2) { flex-basis:56% }
+  .map-fields label:nth-child(3), .map-fields label:nth-child(4) { flex-basis:100% }
+  #find { padding:14px }
+  #place-types .chip { padding-inline:10px }
+}
+@media(max-width:620px) {
+  .modes { display:grid; grid-template-columns:1fr 1fr }
+  .modes button { font-size:14px; padding:10px 1px; border-radius:10px; min-height:44px }
+  .modes svg { display:none }
+}

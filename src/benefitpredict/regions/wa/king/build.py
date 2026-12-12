@@ -117,6 +117,42 @@ def _sells_equipment(book: PriceBook, org: str, s: Service) -> bool:
     return bool(supplier) or len(book.clinics[org]["people"]) <= 12
 
 
+# Census 2025 Gazetteer, Washington places (INTPTLAT, INTPTLONG rounded to 4 decimals).
+# https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2025_Gazetteer/2025_gaz_place_53.txt
+# Reviewed city points for large rural ZIPs where the ZIP point is far outside
+# town, and cities with clinic groups reporting only a non-geographic ZIP.
+CITY_POINTS = {
+    "Bothell": [47.7735, -122.2044],
+    "Carnation": [47.6442, -121.9007],
+    "Enumclaw": [47.2022, -121.9890],
+    "Kirkland": [47.6967, -122.2042],
+    "Maple Valley": [47.3671, -122.0348],
+    "North Bend": [47.4880, -121.7688],
+    "Seattle": [47.6193, -122.3515],
+    "Snoqualmie": [47.5432, -121.8686],
+}
+RURAL_ZIPS = {"98014", "98022", "98038", "98045", "98065"}
+
+
+def clinic_locations(clinics: list[dict], zips: dict) -> dict:
+    """Map-only overrides for area markers. Never infer individual offices or change distance estimates."""
+    towns = defaultdict(set)
+    candidates = RURAL_ZIPS.copy()
+    for clinic in clinics:
+        sites = clinic.get("z", {})
+        if not any(code in zips for code in sites):
+            candidates.update(sites)
+        for code, town in sites.items():
+            towns[code].add(town)
+    points = {}
+    for code in sorted(candidates):
+        if len(towns[code]) == 1:
+            town = next(iter(towns[code]))
+            if town in CITY_POINTS:
+                points[code] = CITY_POINTS[town]
+    return points
+
+
 def build(parquet_dir: Path, druglists: Path, nadac_csv: Path, cost_plus_json: Path, zcta_txt: Path, site: Path) -> dict:
     out = site / "data"
     (out / "prices").mkdir(parents=True, exist_ok=True)
@@ -248,6 +284,7 @@ def build(parquet_dir: Path, druglists: Path, nadac_csv: Path, cost_plus_json: P
     write("clinics.json", clinics)
     write("doctors.json", {"places": list(places), "doctors": doctors})
     write("zips.json", zips)
+    write("clinic-locations.json", clinic_locations(clinics, zips))
     meta = {
         "built": dt.date.today().isoformat(), "year": 2027, "carriers": [{"id": c, "name": CARRIER_INFO[c][0], "full": CARRIER_INFO[c][1], "find": CARRIER_INFO[c][2]} for c in CARRIERS],
         "plans": len(plans), "clinics": len(clinics), "doctors": len(doctors), "services": len(services_out), "drugs": len(drugs), "prices": sum(n for c, n in coverage.items() if c != BLUECARD),

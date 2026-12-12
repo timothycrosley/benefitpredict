@@ -40,6 +40,7 @@ def inventory(folder):
         for carrier in areas["years"][year]["networks"]:
             counts[f"Medical network document · {year} · {carrier}"] = 1
     for name, label, fields, stamp in (
+        ("locations", "Address matches", ["centers", "hospitals", "pharmacies"], "checked"),
         ("community", "Health centers", ["centers", "hospitals"], "centersDate"),
         ("practices", "CMS clinicians", ["people"], "released"),
         ("marketplace", "Exchange examples", ["examples"], "checked"),

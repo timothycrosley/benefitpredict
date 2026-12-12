@@ -44,6 +44,7 @@ jobs:
             site/wa/king/data/rx-identity.json
             site/wa/king/data/doctors.json
             site/wa/king/data/clinics.json
+            site/wa/king/data/clinic-locations.json
             site/wa/king/data/clinic-prices.json
             site/wa/king/data/prices/*.json
             site/wa/king/data/plans.json
@@ -77,6 +78,7 @@ jobs:
           uv run --frozen python scripts/marketplace.py
           uv run --frozen python scripts/marketplace.py --check
           uv run --frozen python scripts/community.py --clinicians
+          uv run --frozen python scripts/locations.py
           uv run --frozen python scripts/hospital_prices.py
           uv run --frozen python scripts/meps.py
       - name: Check source dates and inventory changes

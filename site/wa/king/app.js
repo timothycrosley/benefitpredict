@@ -101,7 +101,7 @@ function restore(raw) {
     return [y, { ...progress, plan: m.plan, csr: ["73", "87", "94"].includes(m.csr) ? m.csr : "", paid, met: met === null ? null : Math.min(paid, dollars(met)) }];
   }));
   if (!items.has(next.item)) next.item = state.item;
-  if (!["have", "choose", "save"].includes(next.mode)) next.mode = "have";
+  if (!["have", "choose", "save", "find"].includes(next.mode)) next.mode = "have";
   if (!["low", "mid", "high"].includes(next.level)) next.level = "mid";
   next.byVideo = next.byVideo !== false;
   next.blueCard = next.blueCard === true;
@@ -131,7 +131,7 @@ function item(id) {
 }
 
 async function load(name) {
-  const res = await fetch(`./data/${name}.json`, { cache: ["pharmacy-finders", "services", "rx-identity", "meta"].includes(name) ? "no-cache" : "default" });
+  const res = await fetch(`./data/${name}.json`, { cache: ["locations", "clinic-locations", "pharmacy-finders", "services", "rx-identity", "meta"].includes(name) ? "no-cache" : "default" });
   if (!res.ok) throw new Error(`${name}: ${res.status}`);
   return res.json();
 }
@@ -604,6 +604,7 @@ function drawClinics(it, plan, design, priced, failed) {
   root.innerHTML = `<div class="panel">
     <h2>${it.group === "dme" ? "Who charges least for it" : "Compare clinic costs and quality"}</h2>
     <p>${headline}</p>
+    <button class="link" data-open-map>See clinic prices on a map →</button>
     ${it.group !== "dme" ? `<p class="small"><a href="https://www.wahealthcarecompare.com/provider-quality-search" target="_blank" rel="noreferrer">Compare practice ratings ↗</a> · <button class="link" data-community="guide">See hospital ratings</button></p>` : ""}
     <div class="filters">
       <div><label for="clinic-q">Find a ${it.group === "dme" ? "supplier" : "clinic"}</label><input id="clinic-q" type="search" autocomplete="off" value="${esc(ui.clinicQuery)}" placeholder="Name or city" /></div>
@@ -1420,12 +1421,73 @@ function drawSavings() {
   }
 }
 
+function resetCareSearch() {
+  ui.group.have = items.get(state.item).group;
+  ui.query.have = $("have-q").value = ui.clinicQuery = "";
+  ui.moreClinics = 0;
+  drawOptions("have");
+}
+
+let findView, findToken = 0;
+async function drawFind() {
+  const token = ++findToken;
+  const { plan, design } = myPlan();
+  const current = items.get(state.item);
+  const service = current.clinics ? current : items.get("mri_knee");
+  $("map-year").value = state.year;
+  $("map-plan").innerHTML = $("plan").innerHTML;
+  $("map-plan").value = plan.id;
+  $("map-zip").value = state.zip;
+  const services = care.services.filter(s => s.clinics).sort((a,b) => a.name.localeCompare(b.name));
+  $("map-care").innerHTML = services.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join("");
+  $("map-care").value = service.id;
+  save();
+  try {
+    const { createFinder } = await import("./find.js?v=49e4820379");
+    if (token !== findToken || state.mode !== "find") return;
+    findView ??= createFinder({ load, esc, usd, usd0, zips, miles:E.miles, community, pharmacies, storeKey,
+      storeStatus, listed, finderMatch, clinicEvidence, estimate(id, name) {
+        state.item = id;
+        state.clinic = name;
+        state.mode = "have";
+        resetCareSearch();
+        drawMode();
+        $("eob").tabIndex = -1;
+        $("eob").focus();
+        $("eob").scrollIntoView({block:"start"});
+      } });
+    const year = state.year;
+    findView({ plan, year, service, current, openClinics:ui.openClinics, directory:carrier(plan.carrier).find, yearNote:$("year-note").textContent,
+      async prices() {
+        const {paid, met} = mine();
+        if (met > paid || !$("paid").validity.valid || !$("met").validity.valid ||
+            renderProgress(design, mine(), service, ROW_NAMES, year + ":" + plan.id + ":" + mine().csr)) {
+          throw new Error("Check your spending in Estimate care costs before comparing prices.");
+        }
+        const table = await clinicPrices(service.id);
+        return table.flatMap(row => {
+          const clinic = clinics[row[0]];
+          const rate = rateFor(row, net(plan));
+          if (!rate.price || rate.blueCard || clinic.ships) return [];
+          const fee = clinic.h && service.hospital ? service.hospital.typical : 0;
+          const owe = predict(service, rate.price, plan, design, mine(), fee).owe;
+          return [{ clinic, owe, fee, rate, referral: covers(clinic.in, net(plan)) === "referral" }];
+        });
+      }
+    });
+    ui.openClinics = false;
+  } catch {
+    $("map-count").textContent = "Find care couldn’t load. Refresh to try again.";
+  }
+}
+
 function drawMode() {
   $("steps").hidden = state.mode !== "choose";
   for (const b of document.querySelectorAll("[data-mode]")) b.setAttribute("aria-pressed", String(b.dataset.mode === state.mode));
-  for (const mode of ["have", "choose", "save"]) $(mode).hidden = state.mode !== mode;
+  for (const mode of ["have", "choose", "save", "find"]) $(mode).hidden = state.mode !== mode;
   drawPeek();
   if (state.mode === "save") { drawSavings(); save(); }
+  else if (state.mode === "find") drawFind();
   else if (state.mode === "have") drawHave();
   else { drawKeep(); drawChoose(); }
 }
@@ -1467,6 +1529,14 @@ function wire() {
     }
   });
   document.addEventListener("click", event => {
+    if (event.target.closest("[data-open-map]")) {
+      ui.openClinics = true;
+      state.mode = "find";
+      drawMode();
+      document.querySelector("[data-mode=find]").focus();
+      $("find").scrollIntoView();
+      return;
+    }
     const section = event.target.closest("[data-community]")?.dataset.community;
     if (section === "centers") return centerGuide(community,modal);
     if (section) return hospitalGuide(community,modal,section,household());
@@ -1496,13 +1566,28 @@ function wire() {
     const mode = e.target.closest("[data-mode]")?.dataset.mode;
     if (mode) { state.mode = mode; drawMode(); }
   });
-  $("plan").addEventListener("change", (e) => { setMine({ plan: e.target.value, firstVisits: [], visits: {}, rxDeductible: 0 }); $("year-note").textContent = ""; if (!["standard", "limits"].includes(myPlan().plan.csr)) { setMine({ csr: "" }); $("csr").value = ""; } drawHave(); });
+  function changePlan(id) {
+    $("plan").value = id;
+    setMine({ plan:id, firstVisits:[], visits:{}, rxDeductible:0 });
+    $("year-note").textContent = "";
+    if (!["standard","limits"].includes(myPlan().plan.csr)) {
+      setMine({ csr:"" });
+      $("csr").value = "";
+    }
+  }
+  $("plan").addEventListener("change", e => { changePlan(e.target.value); drawHave(); });
   $("csr").addEventListener("change", (e) => { setMine({ csr: e.target.value, rxDeductible: 0, firstVisits: [] }); drawHave(); });
   const dollars = (e) => Math.max(0, Number(e.target.value) || 0);
   $("paid").addEventListener("input", (e) => { setMine({ paid: dollars(e) }); drawHave(); });
   $("met").addEventListener("input", (e) => { setMine({ met: e.target.value === "" ? null : dollars(e) }); drawHave(); });
   $("have").addEventListener("click", (e) => {
     const year = Number(e.target.closest("[data-year]")?.dataset.year);
+    if (!year || year === state.year) return;
+    changeYear(year);
+    drawHave();
+    if (!$("year").contains(document.activeElement)) $("plan").focus();
+  });
+  function changeYear(year) {
     if (!year || year === state.year) return;
     state.year = year;
     if (!state.mine[year]) {
@@ -1512,9 +1597,24 @@ function wire() {
       $("year-note").textContent = same ? "" : `${carrier(was.carrier).name} doesn't sell ${was.name} in King County for ${year}. Choose a ${year} plan.`;
       if (same) setMine({ plan: same.id }, year);
     } else $("year-note").textContent = "";
-    fillInputs(); drawHave();
-    if (!$("year").contains(document.activeElement)) $("plan").focus();
-  });
+    fillInputs();
+  }
+  $("map-year").onchange = e => { changeYear(Number(e.target.value)); drawFind(); };
+  $("map-plan").onchange = e => {
+    changePlan(e.target.value);
+    drawFind();
+  };
+  $("map-care").onchange = e => {
+    state.item = e.target.value;
+    state.clinic = null;
+    resetCareSearch();
+    drawFind();
+  };
+  $("map-zip").oninput = e => {
+    state.zip = $("zip").value = e.target.value.trim();
+    if (!zips[state.zip]) ui.miles = "";
+    save();
+  };
   $("zip").addEventListener("input", (e) => { state.zip = e.target.value.trim(); if (!zips[state.zip]) ui.miles = ""; drawHave(); });
   $("eob").addEventListener("click", (e) => {
     const id = e.target.closest("[data-item]")?.dataset.item; // the generic or brand twin
@@ -1833,6 +1933,7 @@ function showAppeals() {
 
 function privacySettings() {
   modal("Your privacy", `<p>Calculations run in this browser. Clinic prices download together, so the request doesn’t name the service. Its host can log file requests and IP addresses.</p>
+    <p>Map searches and distance calculations stay in your browser. Selecting Directions opens Google Maps with the facility address.</p>
     <label class="check"><input type="checkbox" id="remember" ${remember ? "checked" : ""}> Remember my details on this device</label>
     <p class="small">This includes ages, income, pregnancy selection, selected examples, care assignments, timing, reward settings, care, providers, pharmacies, travel states, ZIP code and spending. Leave this off on shared devices. Turning it off removes previously saved details. The federal tax credit eligibility answer is never saved.</p>
     <button class="link" id="forget">Remove saved details</button>

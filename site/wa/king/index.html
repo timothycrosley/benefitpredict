@@ -7,7 +7,7 @@
     <title>BenefitPredict: estimate your medical bill before you get care</title>
     <meta name="description" content="Compare King County marketplace plans, estimate your share of care and explore clinic prices. Free, open source and calculated in your browser." />
     <link rel="icon" href="./mark.svg" />
-    <link rel="stylesheet" href="./styles.css?v=674f0320a2" />
+    <link rel="stylesheet" href="./styles.css?v=5af18c0a2c" />
     <link rel="stylesheet" href="./family.css" />
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://benefitpredict.org/wa/king/">
@@ -31,10 +31,11 @@
       <div class="wrap">
         <div class="location"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 22S4 14 4 10a8 8 0 1 1 16 0c0 4-8 12-8 12ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg>King County, WA <a id="freshness" href="#about-h" hidden>Cost data built <time id="cost-date"></time></a></div>
         <h1 id="calculator-title" tabindex="-1">What will care cost?</h1>
-        <p>Compare marketplace plans, estimate care costs or find ways to save.</p>
+        <p>Compare plans, estimate costs, find care nearby and learn how to save.</p>
         <div class="modes" role="group" aria-label="What do you need?">
           <button type="button" data-mode="choose"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h7v16H3zM14 4h7v16h-7zM6 9h1m10 0h1M6 13h1m10 0h1"/></svg>Compare 2027 plans</button>
           <button type="button" data-mode="have"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v19l-4-2-3 2-3-2-4 2zM9 8h6m-6 4h6m-6 4h3"/></svg><span>Estimate care costs</span></button>
+          <button type="button" data-mode="find"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>Find care</button>
           <button type="button" data-mode="save"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15 8h-4.5a2 2 0 0 0 0 4h3a2 2 0 0 1 0 4H9m3-10v2m0 8v2"/></svg>Save money</button>
         </div>
       </div>
@@ -216,6 +217,41 @@
         <section id="plans" aria-live="polite" aria-label="Plans ranked by cost"></section>
       </div>
 
+      <section id="find" class="panel" hidden aria-label="Find care in King County">
+        <div class="chips" id="place-types" role="group" aria-label="Places">
+          <button class="chip" data-kind="clinics">Clinic prices</button>
+          <button class="chip" data-kind="pharmacies">Pharmacies</button>
+          <button class="chip" data-kind="hospitals">Hospitals</button>
+          <button class="chip" data-kind="centers">Community clinics</button>
+        </div>
+        <div class="map-fields">
+          <label>Plan year<select id="map-year"><option>2026</option><option>2027</option></select></label>
+          <label>Plan<select id="map-plan"></select></label>
+          <label>In-person care<select id="map-care"></select></label>
+          <label>Search places<input type="search" id="map-query" placeholder="Name, city or ZIP"></label>
+          <label>Your ZIP<input id="map-zip" maxlength="5" inputmode="numeric" placeholder="98101"></label>
+          <label>Distance<select id="map-radius"><option value="">Any</option><option value="5">5 miles</option><option value="10">10 miles</option><option value="25">25 miles</option></select></label>
+        </div>
+        <label class="check" hidden><input type="checkbox" id="map-matches"> Only plan listings and insurer finder matches</label>
+        <p class="small" id="map-note"></p>
+        <div class="map-header">
+          <strong id="map-count" role="status"></strong>
+          <button class="link" id="map-reset">Show all</button>
+          <button class="chip" id="map-toggle">List view</button>
+        </div>
+        <div class="map-grid">
+          <div id="map-pane">
+            <div id="map-frame">
+              <div id="map-base"></div>
+              <div id="map-pins"></div>
+              <button id="map-fit" class="chip">Fit results</button>
+            </div>
+            <div class="small" id="map-key"></div>
+          </div>
+          <div id="map-list" tabindex="0" role="region" aria-label="Matching locations"></div>
+        </div>
+        <p class="small muted" id="map-source"></p>
+      </section>
       <section id="save" class="saving-layout" aria-labelledby="saving-title" hidden>
         <div class="panel saving-menu">
           <h2 id="saving-title">Ways to save on care</h2>
@@ -346,6 +382,6 @@
       <form method="dialog"><h2 id="modal-title"></h2><button aria-label="Close">×</button></form>
       <div id="modal-content"></div>
     </dialog>
-    <script type="module" src="./app.js?v=53b74023f6"></script>
+    <script type="module" src="./app.js?v=ca7288ba19"></script>
   </body>
 </html>
