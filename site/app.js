@@ -780,13 +780,18 @@ function helpLine(help, skip = []) {
   return pregnant + kids + adultHelp(help);
 }
 
+function appliedSavings({ savings, plan, help }) {
+  const reductions = [];
+  if (savings.credit > 0) reductions.push(`${usd0(savings.credit)} federal tax credit`);
+  if (savings.state > 0) reductions.push(`${Number.isInteger(savings.state) ? usd0(savings.state) : usd(savings.state)} in Cascade Care Savings`);
+  const premium = reductions.length ? `<div>Monthly premium includes an estimated ${reductions.join(" and ")}.</div>` : "";
+  const care = help.csr && plan.csr === "standard" ? `<div>Care costs include Silver ${help.csr} savings.</div>` : "";
+  return premium + care;
+}
+
 function adultHelp(help) {
-  if (help.noFederal) {
-    const check = help.medicaid ? `<p class="note">At this income, check <a href="https://www.wahealthplanfinder.org">Washington Apple Health</a> first. If you qualify for it, you can't use these state savings.</p>` : "";
-    return check + (help.stateAid
-      ? `<p>Includes up to ${usd0(help.stateAid)} a month in state Cascade Care Savings on Cascade plans, Bronze included. No federal credits.</p>`
-      : `<p>State Cascade Care Savings stop at 250% of the poverty level, so these are full prices.</p>`);
-  }
+  if (help.noFederal && !help.stateAid) return `<p class="small">Your income is above the Cascade Care Savings limit. Prices reflect full premiums.</p>`;
+  if (help.medicaid && help.noFederal) return `<p class="note">Check <a href="https://www.wahealthplanfinder.org">Washington Apple Health</a> first. If you qualify for it, you can't use state savings.</p>`;
   if (help.medicaid) {
     const adults = `<a href="https://www.hca.wa.gov/free-or-low-cost-health-care/i-need-medical-dental-or-vision-care/individual-adults">Apple Health for Adults</a>`;
     const rules = `<a href="https://www.hca.wa.gov/assets/free-or-low-cost/hr1-work-requirements-and-renewals-fact-sheet.pdf">Work rules</a>`;
@@ -794,12 +799,19 @@ function adultHelp(help) {
       ? `<p class="note">At this income you likely qualify for free coverage through ${adults}. ${rules} start January 1, 2027, but parents and caretakers of a child under 14 are exempt. The prices below are without financial help.</p>`
       : `<p class="note">At this income you may qualify for free coverage through ${adults}. ${rules} start January 1, 2027: most adults need at least $580 a month in household income, or 80 hours a month of work, school, or volunteering. Many people are exempt, including for health or disability. The prices below are without financial help.</p>`;
   }
-  const parts = [];
-  if (help.credit) parts.push(`an estimated ${usd0(help.credit)} monthly tax credit`);
-  if (help.stateAid) parts.push(`up to ${usd0(help.stateAid)} a month in state Cascade Care Savings, on Cascade Silver and Gold plans only`);
-  const csr = help.csr ? ` You also qualify for Silver ${help.csr} savings, which lower the deductible and copays on Silver plans only.` : "";
-  if (parts.length) return `<p>Includes ${parts.join(" and ")}.${csr}</p>`;
+  if (help.credit || help.stateAid) return "";
   return `<p>${help.fpl > 400 ? "This income is above the limit for tax credits, so these are full prices." : "At this income and age, the benchmark plan is already considered affordable, so there's no tax credit."}</p>`;
+}
+
+function householdSavings(help) {
+  if (!help.stateAid && !help.csr) return "";
+  const levels = help.noFederal ? "Bronze, Silver and Gold" : "Silver and Gold";
+  return `<section class="household-savings" aria-labelledby="savings-title">
+    <h3 id="savings-title">Savings your household may qualify for</h3>
+    ${help.stateAid ? `<p><b>Cascade Care Savings</b> · Up to ${usd0(help.stateAid)} a month on eligible Cascade ${levels} plans.</p>` : ""}
+    ${help.csr ? `<p><b>Silver ${help.csr}</b> · Lower deductibles and copays on Silver plans only.</p>` : ""}
+    <p class="muted">Each estimate already includes the savings we could apply to that plan.</p>
+  </section>`;
 }
 
 const selected = new Set();
@@ -842,6 +854,8 @@ function drawChoose() {
   const head = `<div class="rank-title"><h2>${plural(rows.length, "plan")}</h2>
       <button class="compare" id="compare" disabled>Compare selected</button>
       <button class="link" id="share">Share</button></div>
+    ${householdSavings(help)}
+    ${helpLine(help, skip)}
     ${selectedStores.length ? `<p class="small">${storeFilter
       ? `<button type="button" class="link" id="toggle-stores">${storeFilter}</button>`
       : "No plans in these results list every pharmacy you chose. Check with the insurer."}</p>` : ""}
@@ -860,7 +874,7 @@ function drawChoose() {
   const gross = best.gross[key];
   const careCost = gross - best.premium;
   const scenario = { best: "best case", worst: "worst case" }[state.sort] || "estimated";
-  const family = ages.length > 1 && basket.length ? `<p class="small muted">Care is priced as if one person uses it all. Spread across a family, you may owe more because each person has their own deductible.</p>` : "";
+  const family = help.ages.length > 1 && basket.length ? `<p class="small muted">Care is priced as if one person uses it all. Spread across a family, you may owe more because each person has their own deductible.</p>` : "";
   const shown = rows.filter((r, i) => ui.morePlans || i < 8 || selected.has(r.plan.id));
 
   ui.peek = `${planLabel(best.plan)} · ${usd0(annual)}/yr`;
@@ -878,7 +892,10 @@ function drawChoose() {
             ${annual < gross ? `<p class="reward-line">Est. rewards <b>−${usd0(gross - annual)}</b></p>` : ""}</div>
         </div>
       </div>
-      <div class="overview-foot">${usd(best.monthly)}/mo premium${best.videoSaves >= 1 && state.sort !== "worst" ? ` · Video care uses ${videoWith(best.plan)}` : ""}</div>
+      <div class="overview-foot">${usd(best.monthly)}/mo premium${best.videoSaves >= 1 && state.sort !== "worst" ? ` · Video care uses ${videoWith(best.plan)}` : ""}
+        ${appliedSavings(best)}
+        ${!help.nobodyLeft && (help.kids || help.pregnant) ? `<div>Estimate covers ${plural(help.ages.length, "adult")}. See Apple Health eligibility below.</div>` : ""}
+      </div>
       ${best.stores.length ? `<p class="store-summary">${storeSummary(best)}</p>` : ""}
       ${highlightPreview(best.plan, 2027)}
       ${approvalNotice(best.plan, E.preapprovals(best))}
@@ -887,7 +904,7 @@ function drawChoose() {
       ${unlisted(best.run).length ? `<p class="note unlisted">This plan's drug list leaves out ${esc(unlisted(best.run).map((l) => l.item.name).join(" and "))}. The price includes paying for it in full.</p>` : ""}
       ${kept.length && ui.keepAll && !keepsAll.length ? `<p class="note">No matching plan lists all your doctors and clinics. Showing the closest matches (${kept.length - fewest} of ${kept.length}).</p>` : ""}
       ${state.rewards ? `<p class="small">Annual totals include estimated rewards where eligible. Check activity requirements before you enroll.</p>` : ""}
-      ${helpLine(help, skip)}${family}
+      ${family}
     </div>${head}
 
     ${shown.map(planRow).join("")}
@@ -904,14 +921,6 @@ function drawPeek() {
 }
 
 /** Why a plan doesn't get state savings the household otherwise qualifies for. */
-function savingsNote({ plan, monthly, savings, help }) {
-  if (!help.stateAid || savings.state || monthly === 0) return "";
-  const why = plan.metal === "Catastrophic" || plan.metal === "Bronze" ? (help.noFederal ? "only Cascade plans qualify" : "with federal credits, only Cascade Silver and Gold plans qualify")
-    : !plan.standard ? "only Cascade plans qualify"
-    : `${carrier(plan.carrier).name} doesn't offer a Cascade Bronze plan, which the state requires of insurers`;
-  return `<p class="small muted">No Cascade Care Savings here: ${esc(why)}.</p>`;
-}
-
 /** Medicines in the basket this plan's drug list leaves out. */
 const unlisted = (run) => run.lines.filter((l) => l.item.uncovered);
 
@@ -944,7 +953,7 @@ function planRow(r) {
   return `<div class="plan-wrap">
     <input type="checkbox" data-select="${plan.id}" aria-label="Compare ${esc(planLabel(plan))}" ${selected.has(plan.id) ? "checked" : ""}>
     <details class="plan"><summary>
-      <div><b>${esc(planLabel(plan))}</b><br /><span class="small muted">${esc(tags)}${r.kept.length ? ` · ${r.missing ? `keeps ${r.kept.length - r.missing} of ${r.kept.length}` : r.kept.length > 1 ? `keeps all ${r.kept.length}` : "keeps yours"}` : ""}${r.savings.state >= 1 ? ` <span class="tag">State savings</span>` : ""}${r.videoSaves >= 1 ? ` <span class="tag">Video saves ${usd0(r.videoSaves)}</span>` : ""}${approvals.length ? ` <span class="tag warn">Preapproval required · ${approvals.length}</span>` : ""}${unlisted(run).length ? ` <span class="tag unlisted">${unlisted(run).length === 1 ? `${esc(unlisted(run)[0].item.name.split(" ")[0])} not on list` : `${unlisted(run).length} medicines not on list`}</span>` : ""}</span>${r.stores.length ? `<span class="benefit-label${r.listedCount < r.stores.length ? " pending" : ""}">${storeSummary(r)}</span>` : ""}${r.total < r.gross.total ? `<span class="benefit-label">${esc(r.program.name)} · −${usd0(r.gross.total - r.total)} estimated</span>` : highlights.length ? `<span class="benefit-label">${esc(highlights[0].label)}</span>` : ""}</div>
+      <div><b>${esc(planLabel(plan))}</b><br /><span class="small muted">${esc(tags)}${r.kept.length ? ` · ${r.missing ? `keeps ${r.kept.length - r.missing} of ${r.kept.length}` : r.kept.length > 1 ? `keeps all ${r.kept.length}` : "keeps yours"}` : ""}${r.savings.state > 0 ? ` <span class="tag">State savings</span>` : ""}${r.help.csr && plan.csr === "standard" ? ` <span class="tag">Silver ${r.help.csr}</span>` : ""}${r.videoSaves >= 1 ? ` <span class="tag">Video saves ${usd0(r.videoSaves)}</span>` : ""}${approvals.length ? ` <span class="tag warn">Preapproval required · ${approvals.length}</span>` : ""}${unlisted(run).length ? ` <span class="tag unlisted">${unlisted(run).length === 1 ? `${esc(unlisted(run)[0].item.name.split(" ")[0])} not on list` : `${unlisted(run).length} medicines not on list`}</span>` : ""}</span>${r.stores.length ? `<span class="benefit-label${r.listedCount < r.stores.length ? " pending" : ""}">${storeSummary(r)}</span>` : ""}${r.total < r.gross.total ? `<span class="benefit-label">${esc(r.program.name)} · −${usd0(r.gross.total - r.total)} estimated</span>` : highlights.length ? `<span class="benefit-label">${esc(highlights[0].label)}</span>` : ""}</div>
       ${fig("Premium/mo", r.monthly, "monthly")}${fig("Your care", r.care)}${fig("Best case", r.best, "best")}${fig("Expected", r.total, "total")}${fig("Worst case", r.worst, "worst")}
     </summary><div class="body">
       ${approvalNotice(plan, approvals)}
@@ -959,7 +968,6 @@ function planRow(r) {
         ${r.savings.credit ? `<tr><th scope="row">Federal tax credit</th><td>−${usd(r.savings.credit)}</td></tr>` : ""}
         ${r.savings.state ? `<tr><th scope="row">Cascade Care Savings</th><td>−${usd(r.savings.state)}</td></tr>` : ""}
         <tr class="total"><th scope="row">You pay</th><td>${usd(r.monthly)}</td></tr></tbody></table>` : ""}
-      ${savingsNote(r)}
       ${run.lines.length ? `<table class="lines"><caption>Care</caption><tbody>${run.lines.map((l) => `<tr><th scope="row">${esc(l.item.name)} <span class="muted">×${l.qty}</span>${l.item.video ? ` <span class="tag">Video</span>` : ""}${drugTags(l.item)}</th><td>${usd(l.owe)}</td></tr>`).join("")}<tr class="total"><th scope="row">Your share of care</th><td>${usd(run.owe)}</td></tr></tbody></table>` : ""}
       ${r.videoSaves >= 1 ? `<p class="small">The video price is for ${videoWith(plan)}. This assumes every visit tagged Video can be done that way.</p>` : ""}
       ${run.lines.some((l) => l.item.found) ? `<p class="small">Medicines use ${listLink(plan, "this plan's drug list")}. A missing preapproval flag doesn’t confirm unrestricted coverage. Anything not on the list is at full price and doesn't count toward your limits.</p>` : ""}
