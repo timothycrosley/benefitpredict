@@ -10,7 +10,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from benefitpredict.regions.wa.king import benefits
-from benefitpredict.regions.wa.king.druglists import LISTS, drug_coverage, list_for
+from benefitpredict.regions.wa.king.druglists import LISTS, drug_coverage, list_dates, list_for
 from benefitpredict.regions.wa.king.drugs import load_drugs
 from benefitpredict.regions.wa.king.filings import marketplace_filings
 from benefitpredict.regions.wa.king.networks import HOSPITAL_SYSTEMS, NOT_IN_NETWORK, bluecard_confirmed, hospital_system, needs_referral
@@ -67,6 +67,8 @@ def plan_rows(filings: list[dict], year: int = 2027) -> tuple[list[dict], dict[s
             row["hsa"] = True
         if f["metal"] == "Silver":
             row["csr"] = "standard" if f["standard"] else "unknown"
+            if year == 2026 and f["id"] in benefits.SILVER_LIMITS_2026:
+                row["csr"] = "limits"
         # State premium help needs a Cascade Silver/Gold plan from an insurer that also sells Cascade Bronze.
         if f["standard"] and f["metal"] in ("Silver", "Gold") and f["carrier"] != "wellpoint":
             row["state_aid"] = True
@@ -77,6 +79,7 @@ def plan_rows(filings: list[dict], year: int = 2027) -> tuple[list[dict], dict[s
         plans.append(row)
     for level, design in benefits.BY_YEAR[year]["csr"].items():
         designs[f"silver{level}"] = design
+    benefits.add_limits(designs, year)
     return plans, designs
 
 
@@ -132,6 +135,7 @@ def build(parquet_dir: Path, druglists: Path, nadac_csv: Path, cost_plus_json: P
     lead = {org: max(orgs, key=size) for orgs in by_name.values() for org in orgs}
 
     index: dict[str, int] = {}
+    clinic_prices = {}
     services_out, coverage = [], Counter()
     for s in SERVICES:
         raw = drop_outliers(book.service_prices(s))
@@ -163,9 +167,11 @@ def build(parquet_dir: Path, druglists: Path, nadac_csv: Path, cost_plus_json: P
                 i = index.setdefault(org, len(index))
                 table.append([i, *(prices.get(c, 0) for c in SOURCES)])
                 coverage.update(prices.keys())
+            clinic_prices[s.id] = table
             write(f"prices/{s.id}.json", table)
         services_out.append(row)
 
+    write("clinic-prices.json", clinic_prices)
     zips = {}
     for line in zcta_txt.read_text(encoding="utf-8").splitlines()[1:]:
         parts = [p.strip() for p in line.replace("|", "\t").split("\t")]
@@ -227,10 +233,8 @@ def build(parquet_dir: Path, druglists: Path, nadac_csv: Path, cost_plus_json: P
     for d in drugs:
         d["on"] = on_list[d["id"]]
 
-    # 2026 plans can't be bought any more, so their premiums aren't needed.
+    # Keep historical premiums for year-over-year comparisons.
     old_plans, old_designs = plan_rows(marketplace_filings(2026), 2026)
-    for p in old_plans:
-        del p["premiums"]
     # For people with "some generic" rather than a named drug: the middle of our everyday generics.
     everyday = [d["price"] for d in drugs if d["tier"] == 1 and not d.get("preventive")]
     drugs.insert(0, {
@@ -240,7 +244,7 @@ def build(parquet_dir: Path, druglists: Path, nadac_csv: Path, cost_plus_json: P
     })
 
     write("plans.json", {"2026": {"plans": old_plans, "designs": old_designs}, "2027": {"plans": plans, "designs": designs}})
-    write("services.json", {"groups": GROUPS, "services": services_out, "drugs": drugs, "facility": book.facility_fees(), "lists": {f"{name}@{y}": url for name, years in LISTS.items() for y, url in years.items()}})
+    write("services.json", {"groups": GROUPS, "services": services_out, "drugs": drugs, "facility": book.facility_fees(), "listDates": list_dates(druglists), "lists": {f"{name}@{y}": url for name, years in LISTS.items() for y, url in years.items()}})
     write("clinics.json", clinics)
     write("doctors.json", {"places": list(places), "doctors": doctors})
     write("zips.json", zips)

@@ -48,3 +48,19 @@ def test_snapshot_survives_bad_refresh(monkeypatch, tmp_path):
     with pytest.raises(ValueError):
         source.refresh(target)
     assert target.read_text() == old
+
+
+def test_time_averages_use_request_type_counts_and_withhold_single_carrier(monkeypatch):
+    monkeypatch.setattr(source, "SERVICES", {"73721": "MRI"})
+    monkeypatch.setattr(source, "DRUGS", {})
+    row = {"Year": "2024", "Request": source.HIGH_VOLUME, "Service category": "Outpatient Med-Surg",
+           "Code": "73721", "Carrier": "A", "Approval rate": "0.5", "Number of requests per code": "100",
+           "Standard - Number of requests": "10", "Standard - Avg response time": "12",
+           "Expedited - Number of requests": "90", "Expedited - Avg response time": "1"}
+    other = {**row, "Carrier": "B", "Standard - Number of requests": "30",
+             "Standard - Avg response time": "4", "Expedited - Number of requests": ""}
+    example, = source.authorizations([row, other])["examples"]
+    assert example["standard"] == {"requests": 40, "hours": 6}
+    assert "expedited" not in example
+    with pytest.raises(ValueError):
+        source.authorizations([row, {**other, "Standard - Avg response time": "-1"}])

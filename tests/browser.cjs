@@ -1,0 +1,118 @@
+// Start a static server for site/ before running. See README for dependencies.
+const assert = require("node:assert/strict");
+const { chromium } = require("playwright");
+const axe = require.resolve("axe-core/axe.min.js");
+const origin = process.env.TEST_ORIGIN || "http://127.0.0.1:8123";
+
+async function audit(page, view) {
+  const result = await page.evaluate(async () => {
+    const report = await window.axe.run({runOnly:{type:"tag",values:["wcag2a","wcag2aa","wcag21aa"]}});
+    return {
+      overflow: document.documentElement.scrollWidth - innerWidth,
+      issues: report.violations.map(v => [v.id,v.nodes[0].target,v.nodes[0].failureSummary]),
+    };
+  });
+  assert.deepEqual(result, {overflow:0,issues:[]}, view+" "+JSON.stringify(result));
+}
+
+async function exercise(browser, width, colorScheme) {
+  const page = await browser.newPage({viewport:{width,height:820},colorScheme,reducedMotion:"reduce"});
+  page.setDefaultTimeout(6000);
+  const errors = [], requests = [];
+  page.on("pageerror", e => errors.push(e.message));
+  page.on("request", r => requests.push(r.url()));
+  await page.goto(origin);
+  await page.waitForSelector("#status",{state:"hidden"});
+  assert.match(page.url(), /\/wa\/king\//);
+  await page.addScriptTag({path:axe});
+  await page.click("[data-mode=choose]");
+  await audit(page,"Compare");
+  await page.focus("#top-plans");
+  await page.keyboard.press("Enter");
+  assert.equal(await page.locator("#compare-table thead th").count(),4);
+  await audit(page,"Plan table");
+  await page.check("#differences");
+  assert.ok(await page.locator("#compare-table .different:visible").count());
+  await page.click("details:has(#crossing) > summary");
+  await page.click("#crossing");
+  assert.match(await page.textContent("#cross-result"),/additional/);
+  await page.keyboard.press("Escape");
+  assert.equal(await page.evaluate(()=>document.activeElement.id),"top-plans");
+  await page.click("#renew");
+  await page.selectOption("#previous", {index:1});
+  assert.match(await page.textContent("#renewal-cost"),/2026/);
+  await page.fill("#previous-payment","240");
+  await page.click("#alternatives");
+  assert.equal(await page.inputValue("#previous-payment"),"240");
+  assert.match(await page.textContent("#renewal-cost"),/After aid/);
+  await page.keyboard.press("Escape");
+  await page.fill("#size","2");
+  await page.fill("#ages","34,36");
+  await page.fill("#income","83050");
+  await page.selectOption("[data-assign=pcp]","split");
+  await page.click("#eligibility summary");
+  await page.check("#pregnant");
+  await page.selectOption("#pregnant-when","ended");
+  await page.check("#rewards");
+  await page.selectOption("#reward-mode","custom");
+  await page.fill("[data-cap=regence]","35");
+  await page.click("#privacy");
+  await page.check("#remember");
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await page.waitForSelector("#status",{state:"hidden"});
+  await page.addScriptTag({path:axe});
+  assert.ok(await page.isChecked("#pregnant"));
+  assert.equal(await page.inputValue("#pregnant-when"),"ended");
+  assert.equal(await page.inputValue("[data-cap=regence]"),"35");
+  assert.equal(await page.inputValue("[data-assign=pcp]"),"split");
+  await page.click("#share");
+  const shared = async () => JSON.parse(decodeURIComponent(new URL(await page.inputValue("#manual")).hash.slice(1)));
+  assert.deepEqual((await shared()).care,{physical:1});
+  assert.equal((await shared()).income,"");
+  await page.click("details:has(#manual) > summary");
+  await page.check("[data-share=ages]");
+  await page.check("[data-share=income]");
+  assert.equal(Number((await shared()).income),83050);
+  assert.ok(!("pregnancy" in await shared()));
+  await page.keyboard.press("Escape");
+  await page.click("[data-mode=have]");
+  await page.click(".bill-review summary");
+  for (const [key,v] of Object.entries({charge:500,allowed:420,paid:100,deductible:90,share:100})) {
+    await page.fill(`#bill-form [name=${key}]`,String(v));
+  }
+  await page.click("#bill-form .btn");
+  assert.match(await page.textContent("#bill-form [role=status]"),/add up/);
+  await audit(page,"Bill");
+  assert.ok(requests.some(u=>u.endsWith("clinic-prices.json")));
+  assert.ok(!requests.some(u=>u.includes("/prices/")));
+  await page.click("[data-mode=save]");
+  await audit(page,"Savings");
+  await page.click("#how-link");
+  await page.waitForSelector(".quality-row");
+  await page.selectOption("#quality-year","2026");
+  await page.locator(".quality-row summary").filter({hasText:"LifeWise"}).first().waitFor();
+  await audit(page,"Method");
+  assert.deepEqual(errors,[]);
+  await page.close();
+}
+
+(async()=>{
+  const browser = await chromium.launch({executablePath:process.env.CHROME_BIN});
+  try {
+    await exercise(browser,1280,"light");
+    await exercise(browser,375,"dark");
+    const page = await browser.newPage();
+    page.setDefaultTimeout(6000);
+    await page.route("**/data/services.json",r=>r.abort());
+    await page.goto(origin);
+    await page.waitForSelector("#status button");
+    await page.unroute("**/data/services.json");
+    await page.route("**/data/pharmacies.json",r=>r.abort());
+    await page.click("#status button");
+    await page.waitForSelector("#status",{state:"hidden"});
+    await page.click("[data-mode=choose]");
+    await page.waitForSelector("#top-plans");
+    console.log("Desktop, mobile, accessibility and data recovery checks passed");
+  } finally { await browser.close(); }
+})().catch(err=>{console.error(err);process.exitCode=1;});

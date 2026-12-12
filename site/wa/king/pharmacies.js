@@ -7,10 +7,16 @@ const normalize = text => text.toLowerCase().replace(/wal[- ]mart/g, "walmart").
 
 export function searchStores(rows, query) {
   const words = query.split(/\s+/).map(normalize).filter(Boolean);
-  return rows.filter(s => {
-    const text = normalize([storeLabel(s), s.alias, s.npi, "pharmacy"].join(" "));
-    return words.every(w => text.includes(w));
-  });
+  if (!words.length) return query.trim() ? [] : rows;
+  // Prefer the name people will see on the sign over a match in an alias.
+  const direct = [], aliases = [];
+  for (const store of rows) {
+    const fields = [store.name, store.street, store.city, store.zip, store.npi, "pharmacy"].filter(Boolean).map(normalize);
+    const missing = words.filter(word => !fields.some(field => field.includes(word)));
+    if (!missing.length) direct.push(store);
+    else if (store.alias && missing.every(word => normalize(store.alias).includes(word))) aliases.push(store);
+  }
+  return [...direct, ...aliases];
 }
 
 // A missing directory entry is never evidence of exclusion.
@@ -28,7 +34,7 @@ export function finderMatch(store, carrier) {
 export function localStores(data, plan, year, extended) {
   return data.rows.filter(s => {
     if (extended) return s.ninety && (!plan || listed(data, s, plan, year) && isCascadeSelect(plan));
-    if (!plan) return s.page || s.kaiser || data.networks[s.network]?.some(key => key.startsWith(year + ":"));
+    if (!plan) return s.page || s.kaiser || Object.keys(s.finders || {}).length || data.networks[s.network]?.some(key => key.startsWith(year + ":"));
     return finderMatch(s, plan.carrier) || listed(data, s, plan, year);
   });
 }

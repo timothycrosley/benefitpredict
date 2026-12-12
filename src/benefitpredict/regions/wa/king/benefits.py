@@ -80,7 +80,7 @@ def _premera_2027(code: str, kind: str = "SBC") -> str:
 
 # Non-standard plans, keyed by HIOS plan id.
 OTHER: dict[str, dict] = {
-    "61836WA0050008": _design(1450, 7500, "$15 $35 $15 $0 $35 20%* $15 20%* 20%* 20%* $15 $15 $35 20%* 20%* 20%* 20%* 20%* $15 $30 25%* 30%*", assumed=["chiro", "acupuncture", "allergy"], source=AMB.format("61836WA0050008", "01"), tip="A short list of preferred generics costs $3 instead of $15."),
+    "61836WA0050008": _design(1450, 9500, "$15 $35 $15 $0 $35 20%* $15 20%* 20%* 20%* $15 $15 $35 20%* 20%* 20%* 20%* 20%* $15 $30 25%* 30%*", assumed=["chiro", "acupuncture", "allergy"], source=AMB.format("61836WA0050008", "01"), tip="A short list of preferred generics costs $3 instead of $15."),
     "80473WA0540001": _design(12000, 12000, _flat("$0*", "$0* $0* $0* $0*"), first=[{"rows": ["pcp", "mental"], "count": 3, "copay": 0}], source=KP, catastrophic=True),
     "80473WA1000017": _design(5500, 8550, "40%* 40%* 40%* $0* 40%* 40%* 40%* 40%* 40%* 40%* 40%* 40%* 40%* 40%* 40%* 40%* 40%* 40%* 50%* 50%* 50%* 50%*", assumed=["pt", "allergy", "dme"], source=KP),
     "80473WA1000020": _design(6500, 11000, "$50 $90 $50 $0 $90 40%* $85 $90 40%* $90 $50 $50 $90 40%* $0* $950* 40%* 40%* $30 40%* 50%* 50%*", assumed=["pt", "allergy", "dme"], source=KP),
@@ -218,3 +218,46 @@ def design_for(plan_id: str, name: str, metal: str, year: int = 2027) -> tuple[s
         raise KeyError(f"No {year} benefits on file for {plan_id} {name}")
     key = "vital" if "Vital" in name else "complete" if "Complete" in name else metal.lower()
     return key, rules["cascade"][key]
+
+
+# CMS 2026 Washington SBE public-use files, WAPlans05052026.csv. Rows -04/-05/-06,
+# in-network tier 1 individual deductible, MOOP, and separate drug deductible.
+# WABenefits publishes visit limits but no copay schedule for these variants.
+WA_PUF = "https://www.cms.gov/files/zip/washingtonsbepuf2026.zip"
+SILVER_LIMITS_2026 = {
+    "38498WA0320004": [(3000, 7100, 0), (700, 2500, 0), (100, 1000, 0)],
+    "49831WA1940004": [(4350, 6500, 0), (600, 2800, 0), (300, 800, 0)],
+    "61836WA0050007": [(7450, 7450, 0), (2650, 2650, 0), (800, 800, 0)],
+    "62650WA0020017": [(0, 8100, 1700), (0, 3150, 1500), (0, 1100, 150)],
+    "80473WA1000001": [(2500, 7600, 0), (600, 3000, 0), (50, 2000, 0)],
+}
+
+
+def add_limits(designs: dict, year: int) -> None:
+    """Enrich copies only. Keep the original SBC tables immutable across builds."""
+    if year == 2026:
+        for key, variants in SILVER_LIMITS_2026.items():
+            if key in designs:
+                for level, (ded, oop, rx) in zip(("73", "87", "94"), variants, strict=True):
+                    designs[f"{key}-{level}"] = {
+                        **designs[key], "deductible": ded, "oop_max": oop,
+                        "rx_deductible": rx, "limits_source": WA_PUF, "partial_csr": True,
+                    }
+    for key, design in designs.items():
+        # 2026 WAPlans family tiers. For 2027, Kaiser’s Enrollment Guide
+        # (including Cascade CSR), Premera and Ambetter SBCs, and Regence
+        # schedules all double both limits. Kaiser HSA Gold aggregates the
+        # deductible. Flag unverified 2027 UHC nonstandard limits as modeled.
+        designs[key] = {
+            **design,
+            "family": {
+                "deductible": design["deductible"] * 2,
+                "oop": design["oop_max"] * 2,
+                "rxDeductible": design.get("rx_deductible", 0) * 2,
+                "aggregate": key == "80473WA1000013",
+                "estimated": year == 2027 and key.startswith("62650"),
+            },
+            # WAC 284-43-5642 and WA 2026 SBE WABenefits: outpatient rehab (combined)
+            # and chiropractic. 2027 Premera and Regence schedules agree.
+            "visits": {"pt": 25, "chiro": 10},
+        }

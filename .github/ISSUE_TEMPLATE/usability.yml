@@ -1,0 +1,25 @@
+name: Suggest an improvement
+description: Tell us where you got stuck or what would help you compare plans
+title: "Site feedback — "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This report is public. Use fictional details. Leave out names, health information, addresses, account numbers, comparison links and screenshots of real estimates.
+  - type: textarea
+    id: goal
+    attributes:
+      label: What were you trying to do?
+      placeholder: I wanted to compare two plans on a phone.
+    validations:
+      required: true
+  - type: textarea
+    id: experience
+    attributes:
+      label: What happened and what would help?
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser, if relevant

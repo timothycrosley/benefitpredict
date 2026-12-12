@@ -1,0 +1,113 @@
+name: Review monthly data
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 14 8 * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: monthly-data
+  cancel-in-progress: false
+
+jobs:
+  pharmacies:
+    uses: ./.github/workflows/refresh-pharmacies.yml
+  areas:
+    uses: ./.github/workflows/refresh-areas.yml
+  complaints:
+    uses: ./.github/workflows/refresh-complaints.yml
+
+  # Use an isolated, high-capacity Linux runner for the multi-GB rate files.
+  rates:
+    if: github.ref == 'refs/heads/main' && vars.RATE_RUNNER != ''
+    runs-on: ${{ vars.RATE_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v5
+      - name: Rebuild rates, doctors, formularies, drug prices and city leads
+        run: |
+          export BENEFITPREDICT_CACHE_DIR="$(mktemp -d)"
+          cargo build --locked --release --manifest-path ingest/Cargo.toml
+          uv run --frozen benefitpredict build-site --area-leads
+      - uses: actions/upload-artifact@v4
+        with:
+          name: marketplace-prices
+          path: |
+            site/wa/king/data/meta.json
+            site/wa/king/data/services.json
+            site/wa/king/data/doctors.json
+            site/wa/king/data/clinics.json
+            site/wa/king/data/clinic-prices.json
+            site/wa/king/data/prices/*.json
+            site/wa/king/data/plans.json
+            site/wa/king/data/zips.json
+            site/wa/king/data/area-leads.json
+          if-no-files-found: error
+
+  review:
+    needs: [areas, complaints, pharmacies, rates]
+    if: >-
+      always() && needs.areas.result == 'success' && needs.complaints.result == 'success' &&
+      needs.pharmacies.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.rates.result)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: cp -r site/wa/king/data "$RUNNER_TEMP/previous"
+      - uses: actions/download-artifact@v4
+        with:
+          path: site/wa/king/data
+          merge-multiple: true
+      - name: Check source dates and inventory changes
+        run: |
+          if [[ '${{ needs.rates.result }}' == skipped ]]; then
+            echo "::warning::Rates, drugs and provider data were not rebuilt. Configure RATE_RUNNER."
+            echo "**Rates, drugs and provider data were not rebuilt.**" > review.md
+          fi
+          python3 scripts/snapshot_qa.py "$RUNNER_TEMP/previous" site/wa/king/data >> review.md
+      - name: Monitor public member and authorization links
+        run: uv run --frozen python scripts/check_sources.py >> review.md
+      - if: always()
+        run: cat review.md >> "$GITHUB_STEP_SUMMARY"
+      - run: node --test tests/*.test.mjs
+      - run: uv run --frozen --with pytest python -m pytest -q
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reviewed-candidate
+          path: |
+            review.md
+            site/wa/king/data/**/*.json
+
+  propose:
+    needs: review
+    if: always() && needs.review.result == 'success' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: reviewed-candidate
+      - name: Open a draft pull request for human review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add -- 'site/wa/king/data/*.json'
+          if git diff --cached --quiet; then exit 0; fi
+          branch="data/wa-king-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          git switch -c "$branch"
+          git -c user.name=github-actions[bot] -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Refresh King County marketplace data"
+          git push origin "$branch"
+          gh pr create --draft --base main --head "$branch" --title "Review King County data $(date -u +%F)" --body-file review.md

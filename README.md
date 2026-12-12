@@ -5,7 +5,7 @@
 - **I have a plan (2026 or 2027):** pick a service, medicine, or piece of equipment. Get a predicted explanation of benefits and a list of the clinics that charge least on your plan.
 - **I'm choosing a plan (2027):** enter ages, income, and the care you expect. Every plan is ranked by what the whole year would cost.
 
-It's a static site. Calculations run locally. The host can see requests for service-specific price files. Comparison links contain household, travel and care details.
+It's a static site. Calculations run locally. The bill calculator downloads one combined clinic price file. The host can log file requests and IP addresses. Comparison links omit personal inputs by default. Review the optional fields before sharing.
 
 ## Where the numbers come from
 
@@ -22,7 +22,7 @@ It's a static site. Calculations run locally. The host can see requests for serv
 
 - **Premera Preferred Gold and Bronze** use the [2027 on-exchange booklets](https://www.premera.com/visitor/summary-benefits-coverage/individual). Primary care estimates assume a designated PCP.
 - **2026 and 2027 share one set of prices:** the latest files insurers have published. Contracts can change in January.
-- **Non-standard Silver plans** (such as UHC Silver Copay Focus): the income-based Silver variants aren't included, so they show standard cost sharing.
+- **Nonstandard Silver plans** use published 2026 limits where available with estimated base copays and coinsurance. UHC Silver Copay Focus 2027 uses base cost sharing when reduced terms are unavailable.
 - **Thin local data:** when an insurer lists fewer than 3 clinics for a service, its typical price is borrowed from the other insurers and marked as such. This is most common for UnitedHealthcare and CHPW.
 - **Networks:** rate files can list providers outside a plan's network. `networks.py` removes hospital systems missing from an insurer's published list (LifeWise leaves out UW Medicine and six others). Kaiser's file lists outside groups it pays on referral, so those don't count as keeping your doctor. Regence's BlueCard-only entries are hidden by default, except local equipment suppliers its directory confirms (`BLUECARD_CONFIRMED`).
 - **Missing prices:** some insurers list a group in network without its prices: PacMed, Swedish, and Providence at Regence, and most groups at UnitedHealthcare. The site tags these Estimated. For Regence it uses the group's BlueCard price. Other insurers use the middle of what other insurers pay the group.
@@ -34,7 +34,7 @@ It's a static site. Calculations run locally. The host can see requests for serv
 - **Children under 19** are left out of plan prices at or below 317% of the poverty line, where Apple Health for Kids applies.
 - **Hospital fees** (ER, births, scopes) are typical county amounts from Regence and CHPW files, not one hospital's price.
 - **Pharmacies can't be ranked.** Insurers don't publish usable pharmacy prices, so prices are national averages.
-- **Drug lists** are read from each insurer's PDF (`druglists.py`). Where the PDF is unclear, the site says so instead of guessing. Molina hadn't posted 2027 when this was built, so its October 2026 list stands in.
+- **Drug lists** are read from each insurer's PDF (`druglists.py`). Where the PDF is unclear, the site says so instead of guessing. Check Molina’s January 2027 edition when refreshing. Its server can return an HTML challenge in place of a PDF.
 - **Rows an SBC doesn't spell out** (often chiropractic, acupuncture, allergy) use the closest match. See `assumed` in `benefits.py`.
 
 ## Regions and URLs
@@ -131,7 +131,11 @@ The comparison matches individual stores, independently of medical provider netw
 
 Run `uv run benefitpredict refresh-pharmacies` from the project root with Poppler's `pdftotext` available. Use `--out` for another site folder with existing plan and ZIP data. The command downloads both CHPW PDFs and the Ambetter facility files into temporary storage. It reads publication dates from the sources and replaces `site/wa/king/data/pharmacies.json` only after validation.
 
-The **Refresh pharmacy directories** workflow runs on the fifth of each month at 14:17 UTC on the default branch. You can also run it manually. Review the `pharmacy-directory` artifact and commit the updated JSON to include it in the next deployment. The workflow has read-only repository access. Kaiser facility links still require manual review.
+The [monthly review](.github/workflows/monthly.yml) runs on the eighth at 14:17 UTC. It refreshes pharmacies, matches finders to the new directory, checks medical networks and enrollment areas, and imports complaint and preapproval statistics. Run it on demand from Actions or trigger individual collectors to get just their artifacts. Only the final job on main can push a data branch and open a draft pull request. Enable **Allow GitHub Actions to create and approve pull requests** in repository settings. If disabled, download `reviewed-candidate` from the run and review manually. No automatic merge occurs.
+
+For rates, doctors, registry city leads, ZIPs, drug prices and formularies, set repository variable `RATE_RUNNER` to the label of a dedicated, ephemeral Linux runner with Cargo, Poppler and ample disk for the raw files and Parquet output (allow 100 GB). The main branch job uses an empty cache for each run. With no runner configured, the workflow skips these sources and flags them in the review. The area job checks every published plan’s premiums by age, metal tier, carrier and standard status against state filings. Changes block the draft for review. Benefit rules, Kaiser facility links and insurer-specific guidance require separate manual review.
+
+The job compares source dates and counts using `python3 scripts/snapshot_qa.py PREVIOUS_DATA PROPOSED_DATA`. Missing or older dates, missing inventory or counts down over 10% block a draft. Investigate the run summary and individual collector artifacts before accepting source changes. The advisory monitor in `scripts/check_sources.py` reports inaccessible member resource links and changes to the reviewed CHPW authorization PDF. Check flagged pages manually, as some sources block automated requests. Review the proposed dates and coverage by insurer, then merge the checked draft to deploy.
 
 If CHPW listings diverge across years, split the shared lookup before importing. Investigate older dates, missing files or plans, and location count drops over 10% before updating the baseline. Review the 90-day supply legend and aliases when directory layouts change.
 
@@ -152,4 +156,24 @@ The optional travel filter requires documented non-emergency care in every selec
 
 For insurers without a verified medical directory, use `build-site --area-leads` after a rate update, or run `refresh-area-leads` with local source files. Cities with at least three primary care clinicians in both the rate files and federal provider registry are leads only. These files are too large for the monthly directory job.
 
-The [complaints workflow](.github/workflows/refresh-complaints.yml) runs monthly too. See [sources and limitations](scripts/complaints.md) for how complaints differ from preapproval decisions and claim denials. Both workflows upload snapshots for review. Check the changes and commit reviewed files before publishing.
+The [complaints workflow](.github/workflows/refresh-complaints.yml) runs monthly too. See [sources and limitations](scripts/complaints.md) for how complaints differ from preapproval decisions and claim denials. The combined workflow runs the Node and Python tests against the proposed snapshots before opening a draft.
+
+## Comparison and release checks
+
+Run the site from the repository root with `python3 -m http.server 8123 --bind 127.0.0.1 --directory site`. In another terminal run the following checks.
+
+```sh
+node --test tests/*.test.mjs
+uv run --with pytest pytest -q
+export TEST_DEPS="$(mktemp -d)"
+npm install --prefix "$TEST_DEPS" --ignore-scripts playwright@1.56.1 axe-core@4.10.3
+export NODE_PATH="$TEST_DEPS/node_modules"
+"$TEST_DEPS/node_modules/.bin/playwright" install chromium
+node tests/browser.cjs
+```
+
+Use Node 22. Set `CHROME_BIN` for an existing Chrome installation. The browser suite covers desktop, mobile, keyboard operation, opt-in saves, link redaction, comparison tools, bill reconciliation, request privacy, recovery from missing data and automated accessibility checks. To rebuild the social card using the original local artwork, run `node scripts/preview.cjs` with the same dependencies.
+
+The cost calculator keeps current household subsidies fixed when testing additional care. The previous-year tool uses matched ages and months and compares full premiums unless the visitor enters their actual net payment. Its replacement suggestions respect current filters and prioritize matches, then proximity to the old deductible and limit. These are estimates. HSA illustrations use the [2027 IRS limits](https://www.irs.gov/irb/2026-25_irb) and stay separate from rankings.
+
+See the [draft community post and release checklist](docs/reddit.md).

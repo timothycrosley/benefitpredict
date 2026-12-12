@@ -19,7 +19,7 @@ import duckdb
 import httpx
 
 from benefitpredict.carriers import get_carrier
-from benefitpredict.regions.wa.king.druglists import LISTS
+from benefitpredict.regions.wa.king.druglists import LISTS, list_pdf
 from benefitpredict.regions.wa.king.prices import AMBETTER_SELECT
 from benefitpredict.regions.wa.king.registry import NPPES_PAGE, build_registry
 from benefitpredict.regions.wa.king.services import all_codes
@@ -167,7 +167,7 @@ def fetch_reference(log: Log) -> dict[str, Path]:
         druglists.mkdir(exist_ok=True)
         for name, years in LISTS.items():
             for year, url in years.items():
-                if not (pdf := druglists / f"{name}_{year}.pdf").exists():
+                if not (pdf := list_pdf(druglists, name, year)).exists():
                     log(f"{name} drug list, {year}")
                     body = client.get(url).raise_for_status().content
                     if not body.startswith(b"%PDF"):

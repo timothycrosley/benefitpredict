@@ -132,7 +132,7 @@ details > summary { cursor: pointer; min-height: 32px; font-weight: 600; font-si
 .btn { min-height: 44px; padding: 8px 18px; border: 0; border-radius: 8px; background: var(--brand); color: var(--on-brand); font-weight: 600; }
 
 /* Feedback: every tap should look like it landed */
-button { transition: background-color .12s, border-color .12s, transform .08s; }
+button { transition: transform .08s; }
 button:active { transform: scale(.96); }
 .chip:hover, .step button:hover { background: var(--tint); }
 .chip[aria-pressed="true"]:hover { background: var(--brand); }
@@ -193,8 +193,6 @@ button:active { transform: scale(.96); }
 .about .data-stamp { color: var(--brand); background: var(--tint); font-size: 14px; padding: 12px 16px; border-radius: 12px; margin: 18px 0; }
 .about ul { padding: 0; margin: 0; list-style: none; }
 .about li + li { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
-.support { background: var(--tint); border-radius: var(--radius); padding: 20px; margin-top: 28px; max-width: 760px; }
-.support p:last-child { margin: 0; }
 a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .foot { color: var(--muted); font-size: 14px; padding-block: 20px 40px; }
 
@@ -557,4 +555,51 @@ dialog:has(.example-guide) { padding-bottom: 0; }
 @media (max-width: 460px) {
   .modes button { font-size: 13px; line-height: 1.25; padding: 12px 2px; }
   .saving-topics h2 { font-size: 19px; }
+}
+
+/* Comparison tools and data notes */
+.start-here { color: var(--muted); margin: 0 0 14px; }
+#steps { display: none; }
+#reward-settings, .bill-review[open], #hsa[open], #renewal[open] { padding: 14px; background: var(--bg); border-radius: 12px; }
+#hsa, #rx-options, .bill-review, #modal-content details, .best details, .quality-row { margin-block: 12px; }
+.mini-grid, .priorities[open] { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.mini-grid label { display: flex; flex-direction: column; justify-content: end; }
+.mini-grid input, #previous-payment, #caps input, #reward-settings select, #modal-content select, #quality-year { width: 100%; margin-block: 5px; }
+#bill-form .btn, #crossing { margin: 10px 10px 0 0; }
+.best summary { color: inherit; font-weight: 650; }
+.best details { font-size: 14px; margin-bottom: 0; }
+.launch { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-block: 14px; }
+.priorities { border-bottom: 1px solid var(--line); padding: 2px 0 14px; }
+.priorities summary, .priorities p { grid-column: 1 / -1; }
+.priorities button { border: 1px solid var(--line); background: var(--panel); padding: 10px; border-radius: 12px; text-align: left; color: var(--ink); }
+.priorities button span { display: block; font-weight: 700; color: var(--brand); }
+.priorities button:hover { background: var(--tint); }
+#modal-content textarea { width: 100%; font: inherit; border: 1px solid var(--field); padding: 12px; border-radius: 8px; color: var(--ink); background: var(--bg); }
+#manual { width: 100%; margin: 8px 0; }
+.comparison { max-height: 54vh; }
+.comparison thead th { position: sticky; top: 0; z-index: 2; }
+.comparison thead th:first-child { z-index: 3; }
+.comparison tbody .different th { border-left: 3px solid var(--brand); }
+#compare-table.differences tbody tr:not(.different) { display: none; }
+.quality-row { border-bottom: 1px solid var(--line); padding: 10px 0; }
+#quality-table, #quality-year { margin-block: 10px; }
+.rank-title { flex-wrap: wrap; }
+@media (max-width: 900px) {
+  #steps:not([hidden]) { display: flex; position: sticky; top: 0; justify-content: space-between; z-index: 4; background: var(--bg); padding: 10px 0; font-size: clamp(11px,3.3vw,15px); font-weight: 650; }
+  #choose :is(h2,.toolbar), #plans { scroll-margin-top: 52px; }
+  #choose { padding-bottom: 60px; }
+}
+@media (max-width: 480px) {
+  .comparison th, .comparison td { min-width: 110px; padding: 7px; }
+  .comparison th:first-child { min-width: 92px; max-width: 92px; overflow-wrap: anywhere; }
+  dialog:has(.comparison) { padding: 14px; }
+  .launch, .priorities button { font-size: 14px; }
+}
+@media print {
+  body:has(dialog[open] #compare-table) > :not(dialog), #modal form, #modal .launch, #modal-content > details { display: none !important; }
+  html, body, dialog[open], dialog .comparison { overflow: visible; position: static; max-height: none; height: auto; width: 100%; max-width: none; border: 0; padding: 0; margin: 0; }
+  dialog::backdrop { background: transparent; }
+  .comparison th, .comparison td { min-width: 0; position: static !important; padding: 5px; }
+  .comparison tr { break-inside: avoid; }
+  .comparison table { font-size: 11px; }
 }

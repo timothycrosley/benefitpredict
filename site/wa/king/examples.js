@@ -1,6 +1,8 @@
 // Illustrative annual budgets. These are editable examples, not clinical schedules.
 export const quick = {
-  "Mostly healthy": { physical: 1, pcp: 2, panel: 1, rx_generic: 12 },
+  "Mostly healthy": { physical: 1, pcp: 2, panel: 1 },
+  "Preventive only": { physical: 1 },
+  "One regular prescription": { rx_generic: 12 },
   "Weekly therapy": { therapy: 45, pcp: 2, physical: 1 },
   "Knee injury": { specialist_new: 1, mri_knee: 1, pt_new: 1, pt: 12, injection: 1 },
   "Having a baby": { birth: 1, us_early: 1, us_20wk: 1, panel: 2, breast_pump: 1 },

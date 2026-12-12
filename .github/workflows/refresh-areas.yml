@@ -1,8 +1,7 @@
 name: Refresh medical networks and enrollment counties
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '32 14 6 * *'
+  workflow_call:
 
 permissions:
   contents: read

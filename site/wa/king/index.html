@@ -5,9 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="canonical" href="https://benefitpredict.org/wa/king/" />
     <title>BenefitPredict: estimate your medical bill before you get care</title>
-    <meta name="description" content="Predict what you'll owe for care, find the clinic that charges least on your plan, and pick the right King County marketplace plan. Free and private." />
+    <meta name="description" content="Compare King County marketplace plans, estimate your share of care and explore clinic prices. Free, open source and calculated in your browser." />
     <link rel="icon" href="./mark.svg" />
     <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./family.css" />
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://benefitpredict.org/wa/king/">
+    <meta property="og:title" content="BenefitPredict · King County, WA">
+    <meta property="og:description" content="Compare marketplace plans using your expected care, explore local clinic prices and check a bill.">
+    <meta property="og:image" content="https://benefitpredict.org/wa/king/preview.png">
+    <meta property="og:image:alt" content="BenefitPredict. What will care cost in King County, Washington?">
+    <meta name="twitter:card" content="summary_large_image">
   </head>
   <body id="home">
     <header class="top">
@@ -21,12 +29,12 @@
     </header>
     <div class="hero" id="calculator-hero">
       <div class="wrap">
-        <div class="location"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 22S4 14 4 10a8 8 0 1 1 16 0c0 4-8 12-8 12ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg>King County, WA <a id="freshness" href="#about-h" hidden>Cost data as of <time id="cost-date"></time></a></div>
+        <div class="location"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 22S4 14 4 10a8 8 0 1 1 16 0c0 4-8 12-8 12ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg>King County, WA <a id="freshness" href="#about-h" hidden>Cost data built <time id="cost-date"></time></a></div>
         <h1 id="calculator-title" tabindex="-1">What will care cost?</h1>
         <p>Compare marketplace plans, estimate a bill or find ways to save.</p>
         <div class="modes" role="group" aria-label="What do you need?">
-          <button type="button" data-mode="choose"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h7v16H3zM14 4h7v16h-7zM6 9h1m10 0h1M6 13h1m10 0h1"/></svg>Compare plans</button>
-          <button type="button" data-mode="have"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v19l-4-2-3 2-3-2-4 2zM9 8h6m-6 4h6m-6 4h3"/></svg>Estimate a bill</button>
+          <button type="button" data-mode="choose"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h7v16H3zM14 4h7v16h-7zM6 9h1m10 0h1M6 13h1m10 0h1"/></svg>Compare 2027 plans</button>
+          <button type="button" data-mode="have"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v19l-4-2-3 2-3-2-4 2zM9 8h6m-6 4h6m-6 4h3"/></svg><span>Estimate a <span id="bill-year">2026</span> bill</span></button>
           <button type="button" data-mode="save"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15 8h-4.5a2 2 0 0 0 0 4h3a2 2 0 0 1 0 4H9m3-10v2m0 8v2"/></svg>Save money</button>
         </div>
       </div>
@@ -80,6 +88,7 @@
             </div>
             <p class="note" id="spending-error" role="alert" hidden></p>
             <div id="standing" class="standing" aria-live="polite"></div>
+            <div id="progress-fields" class="small" hidden></div>
             <details id="met-field"><summary>My deductible shows a different amount</summary>
               <div class="met"><label for="met">Deductible met so far</label>
               <div class="money"><input id="met" type="number" min="0" step="any" inputmode="decimal" aria-describedby="met-hint" /></div>
@@ -98,15 +107,19 @@
       </div>
 
       <!-- I'm choosing a plan -->
+      <nav id="steps" aria-label="Jump to comparison step" hidden>
+        <a href="#who-h">Household</a><a href="#care-h">Care</a><a href="#keep-h">Network</a><a href="#plans">Plans</a><a href="#filters">Filters</a>
+      </nav>
       <div id="choose" class="split choose" hidden>
         <div>
           <section class="panel" aria-labelledby="who-h">
             <h2 id="who-h"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM2 21v-2a7 5 0 0 1 14 0v2M16 5a4 4 0 0 1 0 7m2 3q4 1 4 6"/></svg>Your household</h2>
+            <div class="start-here small"><span id="demo">Example for one 40-year-old. </span>Enter your household and care to compare premiums plus bills. <button type="button" class="link" id="profiles">Try an example ↗</button></div>
             <div class="inputs">
               <div class="field">
                 <label for="ages">Ages to cover</label>
                 <input id="ages" inputmode="text" placeholder="40, 38, 6" aria-describedby="ages-hint" />
-                <p class="hint" id="ages-hint">On Jan 1, comma-separated</p>
+                <p class="hint" id="ages-hint">At coverage start, comma-separated</p>
               </div>
               <div class="field">
                 <label for="size">Household size</label>
@@ -114,13 +127,24 @@
                 <p class="hint" id="size-hint">People on your tax return</p>
               </div>
               <div class="field">
-                <label for="income">Yearly household income</label>
+                <label for="income">2027 household income (MAGI)</label>
                 <div class="money"><input id="income" type="number" min="0" step="any" inputmode="decimal" placeholder="Optional" aria-describedby="income-hint" /></div>
-                <p class="hint" id="income-hint">Used to estimate tax credits and savings</p>
+                <p class="hint" id="income-hint">Use expected annual <a target="_blank" rel="noopener noreferrer" href="https://www.healthcare.gov/income-and-household-information/how-to-report/">modified adjusted gross income</a>. Leave blank for full prices.</p>
               </div>
             </div>
             <p class="note" id="input-error" role="alert" hidden></p>
-            <details id="eligibility"><summary>Pregnancy &amp; tax credit eligibility</summary>
+            <div id="medicare" class="note" hidden>Someone is 65 or older. Remove anyone on <a href="https://www.healthcare.gov/medicare/" target="_blank" rel="noopener noreferrer">Medicare</a> from Ages to cover. Keep tax household members in Household size. We hold back savings until you confirm.
+              <label class="check"><input id="medicare-clear" type="checkbox"> Nobody listed has Medicare or qualifies for premium-free Part A</label>
+            </div>
+            <p class="hint"><a id="enrollment-date" href="https://www.wahealthplanfinder.org/us/en/home-page.html" target="_blank" rel="noopener noreferrer"></a></p>
+            <details id="coverage-period"><summary>Starting after January?</summary>
+              <label for="months">Coverage starts in 2027</label><select id="months"></select>
+              <p class="hint">We count premiums through December. Enter only care expected during coverage. Deductibles and spending limits stay at yearly amounts. Confirm any rewards for a partial year.</p>
+            </details>
+            <p id="partial-year" class="note" hidden>Partial year selected. Check the number of visits and prescription fills below.</p>
+            <details id="eligibility"><summary>Pregnancy, job coverage &amp; tax credits</summary>
+            <label class="check"><input id="employer" type="checkbox"> Everyone listed has an affordable job-based offer meeting minimum value</label>
+            <p class="hint">This turns off estimated premium savings. <a href="https://www.healthcare.gov/glossary/affordable-coverage/" target="_blank" rel="noopener noreferrer">Check affordability</a> separately for family members. For mixed eligibility, list only those needing marketplace coverage. Keep the full tax household size. This answer stays in this session.</p>
             <label class="check"><input id="pregnant" type="checkbox" /> Someone is pregnant or recently gave birth</label>
             <p class="hint">Turn on “Remember my details” in Privacy to save this selection on this device. Shared links leave it out.</p>
             <div id="pregnant-more" class="who" hidden>
@@ -149,13 +173,37 @@
             <div id="selected-examples" class="chips" hidden></div>
             <label class="check"><input id="video" type="checkbox" aria-describedby="video-hint" /> I'd use video visits when they cost less</label>
             <p class="hint" id="video-hint">Uses lower video rates for eligible primary care, urgent care and mental health visits. Other specialist visits keep their usual rates.</p>
-            <label class="check"><input id="rewards" type="checkbox" aria-describedby="rewards-hint" /> I plan to earn all available rewards</label>
+            <details id="rx-options"><summary>Prescription assumptions</summary>
+              <label class="check"><input type="checkbox" id="swap"> Allow listed brand or generic alternatives</label>
+              <label class="check"><input type="checkbox" id="denied"> Price restricted or uncertain prescriptions without coverage</label>
+              <p class="hint">Includes preapproval, step therapy, age restrictions, unclear coverage and medical-benefit drugs. Quantity limits alone don’t trigger this scenario. Confirm substitutions with your prescriber. Full-price estimates can differ from pharmacy quotes.</p>
+            </details>
+            <label class="check"><input id="rewards" type="checkbox" aria-describedby="rewards-hint" /> Include rewards in my estimate</label>
+            <div id="reward-settings" hidden>
+              <label for="reward-mode">Rewards to count</label>
+              <select id="reward-mode"><option value="all">Maximum estimated rewards</option><option value="custom">Only what I expect to earn</option></select>
+              <div id="caps" hidden></div>
+            </div>
             <p class="hint" id="rewards-hint">Subtract estimated rewards from annual costs. Premiums and bills stay the same.</p>
             <details class="reward-help"><summary>How rewards are estimated</summary>
               <p>We count gift cards and credits at face value for covered members, up to the annual cost. We use $100 per eligible member if a program publishes no clear amount. Plans without a verified program get no deduction.</p>
               <p>We assume all age-eligible activities apply. Check screening eligibility, deadlines and redemption rules. Activities may have costs that aren’t in your estimate. Program terms can change.</p>
               <button type="button" class="link" data-guide="highlights" data-topic="rewards">Compare reward programs</button>
             </details>
+            <details id="hsa"><summary>Estimate HSA savings</summary>
+              <p class="small">If eligible for all of 2027, enter annual amounts. Deposits are still your money. Only the estimated income tax reduction is a saving. Rankings stay unchanged.</p>
+              <div class="mini-grid">
+                <label>Your deductible deposit ($)<input type="number" min="0" id="deposit"></label>
+                <label>Employer deposit ($)<input type="number" min="0" id="employer-funds"></label>
+                <label>Opening balance ($)<input type="number" min="0" id="balance"></label>
+                <label>Marginal federal rate (%)<input type="number" min="0" max="100" id="rate"></label>
+              </div>
+              <p class="hint">Includes employer funds in the $4,500 self-only or $9,000 family limit. Excludes catch-up contributions, partial-year adjustments and payroll tax effects. Check other coverage, Medicare and eligibility first. <a href="https://www.irs.gov/irb/2026-25_irb">2027 limits</a> · <a href="https://www.irs.gov/publications/p969">IRS eligibility</a></p>
+              <p id="hsa-result" class="small" role="status"></p>
+            </details>
+            <label class="check" id="facility-choice" hidden><input type="checkbox" id="hospital-scenario"> Include hospital fees for eligible tests and procedures</label>
+            <p class="small later" id="assign-hint" hidden>Who needs each service? Choose a person or split repeated visits evenly. Any extra visits go to the first people listed.</p>
+            <p class="note" id="assignment-reset" hidden>Covered ages changed. Please review who uses each service.</p>
             <ul id="cart" class="cart"></ul>
             <div id="choose-picker"></div>
           </section>
@@ -243,11 +291,6 @@
 
       <a id="peek" class="peek" href="#plans" hidden></a>
 
-      <aside class="support" aria-labelledby="support-h">
-        <h2 id="support-h">Want to support projects like this?</h2>
-        <p>BenefitPredict is free. If it helped, buy one of my educational games for kids, set in real Seattle neighborhoods. Each is free to try, then $4.99 once. No ads or subscriptions.</p>
-        <p><a class="btn" href="https://pnw.kids">See the games at pnw.kids</a></p>
-      </aside>
     </main>
 
     <main class="wrap about" id="methodology" hidden>
@@ -269,6 +312,7 @@
       <p>Made in Seattle by <a href="https://timothycrosley.com">Timothy Crosley</a>.</p>
       <p>Estimates run in your browser. No accounts, no tracking. <a href="https://github.com/timothycrosley/benefitpredict">Fully open source on GitHub</a></p>
       <p>Estimates only, provided as is with no warranty. Not insurance, medical, or legal advice. BenefitPredict is independent and not run by any insurer or the state.</p>
+      <p><button type="button" class="link" id="feedback">Prepare feedback</button> · <a href="#contribute">Open source &amp; contributions</a> · <a href="https://pnw.kids">Seattle games by the creator</a></p>
       <p><span id="method-footer"><a href="#about-h">How estimates work</a> · </span><a href="./terms.html">Terms of use</a> · <a href="https://github.com/timothycrosley/benefitpredict/issues/new?template=wrong-estimate.yml">Report a wrong price or network</a></p>
     </footer>
     <dialog id="modal" aria-labelledby="modal-title">

@@ -3,6 +3,7 @@ import argparse
 import csv
 import io
 import json
+import math
 import re
 from collections import defaultdict
 from datetime import datetime
@@ -62,6 +63,7 @@ def authorizations(rows):
     rows = list(rows)
     year = max(int(r["Year"]) for r in rows)
     groups = defaultdict(list)
+    times = defaultdict(list)
     for r in rows:
         if int(r["Year"]) != year or r["Request"] != HIGH_VOLUME:
             continue
@@ -80,6 +82,18 @@ def authorizations(rows):
             raise ValueError(f"Invalid prior authorization data for {key}")
         if requests:
             groups[key].append((requests, rate, r["Carrier"]))
+            # Each response type has its own denominator. Blank values may mean
+            # the insurer did not report a time for this request type.
+            for kind in ("Standard", "Expedited"):
+                count = int(r.get(f"{kind} - Number of requests") or 0)
+                hours = r.get(f"{kind} - Avg response time")
+                if count < 0 or count > requests:
+                    raise ValueError(f"Review {kind} counts for {key}")
+                if count and hours:
+                    value = float(hours)
+                    if value < 0 or not math.isfinite(value):
+                        raise ValueError(f"Review {kind} time for {key}")
+                    times[key, kind].append((count, value, r["Carrier"]))
     examples = []
     for key in [*SERVICES.values(), *DRUGS]:
         rows = groups[key]
@@ -89,6 +103,12 @@ def authorizations(rows):
             raise ValueError(f"Review limited or missing data for {key} in {year}")
         rate = sum(n * r for n, r, _ in rows) / total
         examples.append(dict(name=key, requests=total, approvedPercent=round(100 * rate, 1), carriers=carriers))
+        for kind in ("Standard", "Expedited"):
+            observations = times[key, kind]
+            if len({carrier for _, _, carrier in observations}) >= 2:
+                n = sum(count for count, _, _ in observations)
+                mean = sum(count * hours for count, hours, _ in observations) / n
+                examples[-1][kind.lower()] = dict(requests=n, hours=round(mean, 1))
     return dict(year=year, examples=examples)
 
 

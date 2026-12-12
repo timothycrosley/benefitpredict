@@ -68,3 +68,11 @@ def test_registry_leads_exclude_inactive_and_non_primary_clinicians():
         b'"4","PORTLAND","OR","207Q00000X",""\n'
     )
     assert list(addresses(rows, {b"1", b"2", b"3"})) == [(b"1", ("WA", "Seattle"))]
+
+
+def test_rate_schedule_monitor_detects_partial_and_changed_filings():
+    row = dict(id="a", premiums=[100, 125], carrier="regence", metal="Gold", standard=True)
+    areas.verify_rates("2027", [row], [dict(row)])
+    for changed in ([], [dict(row, id="b")], [row, row], [dict(row, premiums=[100, 126])], [dict(row, metal="Silver")]):
+        with pytest.raises(ValueError):
+            areas.verify_rates("2027", [row], changed)

@@ -27,6 +27,7 @@ export function complaintGuide(data, plan = null) {
   if (!data) return `<div class="guide"><p>Data unavailable. Check the state sources directly.</p><p>${source} · ${approvals}</p></div>`;
   const selected = entry(data, plan);
   const { years, businesses, approval } = data;
+  const time = record => record ? `<b>${esc(record.hours.toFixed(1))} h</b><br><small class="muted">${esc(record.requests.toLocaleString("en-US"))} requests</small>` : "—";
   const history = plan ? `<div class="guide-note">${selected
     ? `<b>${esc(selected.name)}</b><p>${years.map((year, i) => `${esc(year)} · <b>${esc(selected.counts[i] ?? "—")}</b>`).join(" &nbsp; ")}</p>
        ${caveats[plan.carrier] ? `<p>${caveats[plan.carrier]}</p>` : ""}`
@@ -51,6 +52,12 @@ export function complaintGuide(data, plan = null) {
       <tbody>${approval.examples.map(r => `<tr><th scope="row">${esc(r.name)}<br><small class="muted">${esc(r.carriers)} insurers</small></th><td>${esc(r.requests.toLocaleString("en-US"))}</td><td>${esc(r.approvedPercent.toFixed(1))}%</td></tr>`).join("")}</tbody></table>
       <p>${approvals}</p>
     </details>
+    ${approval.examples.some(r => r.standard || r.expedited) ? `<details class="topic"><summary>How long did preapproval take in ${esc(approval.year)}?</summary>
+      <p>Average hours for selected requests across Washington insurers. Each average uses the request counts for that type of review. A dash means too little data. Your plan’s timeline may differ.</p>
+      <table class="lines"><thead><tr><th scope="col">Care</th><th scope="col">Standard</th><th scope="col">Expedited</th></tr></thead>
+      <tbody>${approval.examples.map(r => `<tr><th scope="row">${esc(r.name)}</th><td>${time(r.standard)}</td><td>${time(r.expedited)}</td></tr>`).join("")}</tbody></table>
+      <p>Expedited reviews are for urgent requests. Ask your care team which process applies. ${approvals}</p>
+    </details>` : ""}
     <details class="topic"><summary>Where can I check denied claims?</summary>
       <p>We couldn’t verify a comparable claim denial rate for these Washington marketplace plans. The ${link("https://www.insurance.wa.gov/complaint-comparison-tool", "state complaint comparison tool")} covers auto, homeowners and business insurance.</p>
       <p>For a disputed denial, search by insurer, year and outcome. Only cases sent for independent review appear, so the results can’t tell you how often a plan denies claims.</p>

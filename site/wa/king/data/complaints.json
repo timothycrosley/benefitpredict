@@ -95,67 +95,155 @@
         "name": "Echocardiogram",
         "requests": 46863,
         "approvedPercent": 93.8,
-        "carriers": 7
+        "carriers": 7,
+        "standard": {
+          "requests": 45355,
+          "hours": 5.8
+        },
+        "expedited": {
+          "requests": 292,
+          "hours": 1.9
+        }
       },
       {
         "name": "CPAP device",
         "requests": 43544,
         "approvedPercent": 97.2,
-        "carriers": 9
+        "carriers": 9,
+        "standard": {
+          "requests": 42823,
+          "hours": 27.0
+        },
+        "expedited": {
+          "requests": 721,
+          "hours": 2.4
+        }
       },
       {
         "name": "Lower limb joint MRI",
         "requests": 33167,
         "approvedPercent": 86.3,
-        "carriers": 8
+        "carriers": 8,
+        "standard": {
+          "requests": 32754,
+          "hours": 10.0
+        },
+        "expedited": {
+          "requests": 411,
+          "hours": 6.3
+        }
       },
       {
         "name": "Brain MRI",
         "requests": 22235,
         "approvedPercent": 92.2,
-        "carriers": 7
+        "carriers": 7,
+        "standard": {
+          "requests": 21799,
+          "hours": 8.9
+        },
+        "expedited": {
+          "requests": 436,
+          "hours": 7.3
+        }
       },
       {
         "name": "Abdominal and pelvic CT",
         "requests": 21485,
         "approvedPercent": 93.2,
-        "carriers": 5
+        "carriers": 5,
+        "standard": {
+          "requests": 21328,
+          "hours": 8.8
+        },
+        "expedited": {
+          "requests": 157,
+          "hours": 2.8
+        }
       },
       {
         "name": "Lower back MRI",
         "requests": 20865,
         "approvedPercent": 85.7,
-        "carriers": 6
+        "carriers": 6,
+        "standard": {
+          "requests": 20709,
+          "hours": 10.6
+        },
+        "expedited": {
+          "requests": 156,
+          "hours": 7.2
+        }
       },
       {
         "name": "Semaglutide",
         "requests": 18505,
         "approvedPercent": 46.9,
-        "carriers": 14
+        "carriers": 14,
+        "standard": {
+          "requests": 16610,
+          "hours": 30.2
+        },
+        "expedited": {
+          "requests": 1895,
+          "hours": 8.6
+        }
       },
       {
         "name": "Tirzepatide",
         "requests": 8119,
         "approvedPercent": 35.2,
-        "carriers": 13
+        "carriers": 13,
+        "standard": {
+          "requests": 7261,
+          "hours": 22.6
+        },
+        "expedited": {
+          "requests": 858,
+          "hours": 15.3
+        }
       },
       {
         "name": "Lisdexamfetamine",
         "requests": 3266,
         "approvedPercent": 46.0,
-        "carriers": 5
+        "carriers": 5,
+        "standard": {
+          "requests": 2890,
+          "hours": 45.5
+        },
+        "expedited": {
+          "requests": 376,
+          "hours": 7.6
+        }
       },
       {
         "name": "Dupilumab",
         "requests": 1886,
         "approvedPercent": 79.5,
-        "carriers": 8
+        "carriers": 8,
+        "standard": {
+          "requests": 1504,
+          "hours": 22.7
+        },
+        "expedited": {
+          "requests": 382,
+          "hours": 7.5
+        }
       },
       {
         "name": "Empagliflozin",
         "requests": 1451,
         "approvedPercent": 84.9,
-        "carriers": 6
+        "carriers": 6,
+        "standard": {
+          "requests": 1179,
+          "hours": 10.0
+        },
+        "expedited": {
+          "requests": 272,
+          "hours": 2.8
+        }
       }
     ]
   }

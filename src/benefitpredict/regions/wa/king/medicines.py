@@ -206,8 +206,8 @@ MEDICINES: list[Medicine] = [
     M("valacyclovir", "500 mg", 30, V("Valacyclovir", "VALACYCLOVIR HCL 500 MG TABLET"), V("Valtrex", "VALTREX 500 MG CAPLET"), strength=500, words="herpes cold sore", cost_plus=("Valacyclovir", "500mg", "Tablet", 30)),
     M("oseltamivir", "75 mg, 10 capsules", 10, V("Oseltamivir", "OSELTAMIVIR PHOS 75 MG CAPSULE"), V("Tamiflu", "TAMIFLU 75 MG CAPSULE"), form="cap", strength=75, words="flu influenza"),
     M("paxlovid", "5-day pack", 30, None, V("Paxlovid", "PAXLOVID 300-100 MG DOSE PACK"), words="covid"),
-    M("prep", "200/300 mg", 30, V("PrEP, generic Truvada", "EMTRICITABINE-TENOFOVIR DISOPROXIL FUMARATE 200-300 MG TAB", r"=emtricitabine[- ]teno\w*( df|\s+disoproxil)?(?!.*alaf)"), V("Truvada", "TRUVADA 200 MG-300 MG TABLET"), strength=300, words="hiv prevention", note="The generic is free as preventive care for HIV prevention.", preventive=True),
-    M("descovy", "200/25 mg", 30, None, V("Descovy", "DESCOVY 200-25 MG TABLET"), strength=25, words="hiv prevention prep", note="Free for HIV prevention if generic Truvada isn't right for you. Ask about an exception."),
+    M("prep", "200/300 mg", 30, V("PrEP, generic Truvada", "EMTRICITABINE-TENOFOVIR DISOPROXIL FUMARATE 200-300 MG TAB", r"=emtricitabine[- ]teno\w*( df|\s+disoproxil)?(?!.*alaf)"), V("Truvada", "TRUVADA 200 MG-300 MG TABLET"), strength=300, words="hiv prevention", note="Ask your plan how to get preventive coverage for HIV prevention (PrEP).", preventive=True),
+    M("descovy", "200/25 mg", 30, None, V("Descovy", "DESCOVY 200-25 MG TABLET"), strength=25, words="hiv prevention prep", note="If generic Truvada isn't right for you, ask about a preventive coverage exception."),
     M("biktarvy", "50/200/25 mg", 30, None, V("Biktarvy", "BIKTARVY 50-200-25 MG TABLET"), strength=50, words="hiv treatment", tiers=(1, 4)),
     # Reproductive and urologic
     M("birth_control", "0.25-0.035 mg", 28, V("Birth control pill, generic Ortho-Cyclen", "NORG-ETHIN ESTRA 0.25-0.035 MG", r"=(sprintec|estarylla|mono-linyah|previfem|norgestimate)"), words="contraceptive oral contraception sprintec", preventive=True),
@@ -236,5 +236,5 @@ MEDICINES: list[Medicine] = [
     M("rinvoq", "15 mg", 30, None, V("Rinvoq", "RINVOQ ER 15 MG TABLET"), release="any", strength=15, words="arthritis eczema specialty upadacitinib", note=_CARD, tiers=(1, 4)),
     M("otezla", "30 mg, twice daily", 60, None, V("Otezla", "OTEZLA 30 MG TABLET"), strength=30, words="psoriasis specialty apremilast", note=_CARD, tiers=(1, 4)),
     M("xeljanz", "5 mg, twice daily", 60, V("Tofacitinib", "TOFACITINIB 5 MG TABLET"), V("Xeljanz", "XELJANZ 5 MG TABLET", r"xeljanz(?! xr)"), strength=5, words="arthritis colitis specialty", tiers=(4, 4)),
-    M("varenicline", "1 mg, twice daily", 60, V("Varenicline", "VARENICLINE 1 MG TABLET"), strength=1, words="quit smoking chantix", note="Free as preventive care to help you quit smoking.", preventive=True),
+    M("varenicline", "1 mg, twice daily", 60, V("Varenicline", "VARENICLINE 1 MG TABLET"), strength=1, words="quit smoking chantix", note="Check preventive coverage and treatment limits for quitting smoking.", preventive=True),
 ]

@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 import httpx
 import ijson
 
-from .filings import OIC_PAGE
+from .filings import OIC_PAGE, parse_rate_schedule
 from .pharmacies import download, facility_urls
 
 
@@ -151,18 +151,38 @@ def networks(year, get_text):
     return groups
 
 
+def verify_rates(year, plans, filings):
+    """Fail closed when a filing changes. Benefit details need review before a plan can be added."""
+    expected = {p["id"]: p for p in plans}
+    checked = set()
+    for row in filings:
+        pid = row["id"]
+        if pid in checked or pid not in expected:
+            raise ValueError(f"Review new or duplicate King County plan for {year} {pid}")
+        for key in ("premiums", "carrier", "metal", "standard"):
+            if row[key] != expected[pid][key]:
+                raise ValueError(f"Review changed {key} for {year} {pid}")
+        checked.add(pid)
+    if checked != expected.keys():
+        raise ValueError(f"Missing {year} rates for {sorted(expected.keys() - checked)}")
+
+
 def build(books, index, get_text):
     result = {}
     for year, book in books.items():
         wanted = {p["id"] for p in book["plans"]}
         plans = {}
+        filings = []
         links = re.findall(rf'href="(/sites/default/files/[^"]+\.pdf)"[^>]*>\s*{year} plan rates', index)
         for href in links:
             url = "https://www.insurance.wa.gov" + href
-            for pid, counties in enrollment(get_text(url), year, wanted):
+            text = get_text(url)
+            filings.extend(parse_rate_schedule(text))
+            for pid, counties in enrollment(text, year, wanted):
                 if pid in plans:
                     raise ValueError(f"Duplicate {year} schedule for {pid}")
                 plans[pid] = dict(sold=counties, filing=url)
+        verify_rates(year, book["plans"], filings)
         if set(plans) != wanted:
             raise ValueError(f"Missing {year} schedules: {wanted - plans.keys()}")
         result[year] = dict(plans=plans, networks=networks(year, get_text))

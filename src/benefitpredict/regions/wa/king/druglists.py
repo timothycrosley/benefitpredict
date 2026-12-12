@@ -20,7 +20,7 @@ WELLPOINT = "https://fm.formularynavigator.com/FBO/143/{}_Select_4_Tier_WA_IND.p
 MOLINA = "https://www.molinahealthcare.com/-/media/Project/PWS/Healthcare/PDF/PDF/IFP/WA/MHWA-MARKETPLACE-FORMULARY-EN-508.pdf"
 KAISER = "https://healthy.kaiserpermanente.org/content/dam/kporg/final/documents/formularies/wa/if-sg-drug-formulary-wa-en.pdf"
 
-# list id -> year -> PDF. Molina hadn't posted 2027 when this was built, so its 2026 list stands in.
+# list id -> year -> PDF.
 LISTS: dict[str, dict[int, str]] = {
     "ambetter-cascade": {2026: AMBETTER.format("2026-wa-cascade-formulary.pdf"), 2027: AMBETTER.format("2027-wa-cascade-formulary.pdf")},
     "ambetter": {2026: AMBETTER.format("2026-wa-formulary.pdf"), 2027: AMBETTER.format("2027-wa-formulary.pdf")},
@@ -28,7 +28,7 @@ LISTS: dict[str, dict[int, str]] = {
     "chpw": {y: CHPW.format(y) for y in (2026, 2027)},
     "kaiser": {2026: KAISER, 2027: KAISER},  # one list, November 2026 through 2027
     "lifewise": {2026: "https://www.lifewisewa.com/documents/052167_2026.pdf"},
-    "molina": {2026: MOLINA, 2027: MOLINA},
+    "molina": {2026: MOLINA, 2027: "https://www.molinahealthcare.com/-/media/project/pws/healthcare/pdf/pdf/ifp/wa/materials/formulary/2027/english/WAFormulary27.pdf"},
     "premera": {y: f"https://www.premera.com/documents/062278_{y}.pdf" for y in (2026, 2027)},
     "premera-hsa": {y: f"https://www.premera.com/documents/052145_{y}.pdf" for y in (2026, 2027)},
     "regence": {y: PRIME.format(y=y, c="RBW") for y in (2026, 2027)},
@@ -212,6 +212,8 @@ def look_up(drug_list: dict, source: str, medicine, kind: str, version) -> dict:
         form = re.compile(_FORMS[medicine.form])
         rows = [r for r in rows if form.search(r[0]) or not (_ANY_FORM.search(r[0]) or (medicine.form in _NOT_ORAL and re.search(r"\boral\b", r[0])))]
         rows = [r for r in rows if medicine.form not in ("tab", "cap") or medicine.release == "any" or bool(_EXTENDED.search(r[0])) == (medicine.release == "er") or not _ANY_FORM.search(r[0])]
+    if medicine.form == "inhaler":
+        rows = [r for r in rows if not re.search(r"nebul|inhalation solution", r[0])]
     if medicine.strength:
         rows = [r for r in rows if not _doses(r[0]) or medicine.strength in _doses(r[0])]
     tiers = _TIERS.get(source, _PLAIN)
@@ -219,7 +221,19 @@ def look_up(drug_list: dict, source: str, medicine, kind: str, version) -> dict:
     if covered:
         flags = [(tier, {f: bool(re.search(rf"\b{f}\b", n)) for f in ("PA", "ST", "QL")}, n) for tier, n in covered]
         tier, best, note = min(flags, key=lambda f: (f[1]["PA"], f[1]["ST"], f[0], f[1]["QL"]))
-        out = {"tier": 0 if "$0" in note else tier, **{k.lower(): True for k, v in best.items() if v}}
+        out = {"tier": tier, **{k.lower(): True for k, v in best.items() if v}}
+        # Cost-sharing exceptions are not a substitute for the ordinary tier.
+        # Only apply age alone when the restriction is stated in full.
+        age = re.search(r"(?:PREV for ages |\$0 copay for members (?:between )?ages (?:of )?)(\d+)(?:-| to )(\d+)(?: years)?[ .]*$", note, re.I)
+        if age:
+            out["conditional"] = f"{age[1]}-{age[2]}"
+        elif "$0" in note or "PREV " in note:
+            if "$0" in note and all(x.strip() in {"DO", "$0", "QL", "PA", "ST"} for x in note.split(";")):
+                out["tier"] = 0
+            else:
+                out["conditional"] = "prep" if re.search(r"\b(?:PrEP|HIV)\b|pre-exposure", note, re.I) else "verify"
+        if re.search(r"\bAGE\s*\(", note):
+            out["age_limit"] = True
         limit = re.search(r"QL ?\(([^()]{3,40})\)", note)
         return out | ({"limit": re.sub(r"\s+", " ", limit[1]).strip()} if limit else {})
     if any(t in _MEDICAL for _, t, _ in rows):
@@ -244,12 +258,32 @@ def list_for(plan: dict) -> str:
 
 
 def short_code(found: dict) -> str:
-    """``look_up``'s answer in a few characters for the website: tier and restrictions, then any quantity limit."""
+    """``look_up``'s answer in a few characters for the website: tier and restrictions, then optional quantity and preventive conditions."""
     for key, mark in (("out", "-"), ("unsure", "?"), ("other", "o"), ("medical", "m")):
         if key in found:
             return mark
-    flags = "".join(mark for key, mark in (("pa", "p"), ("st", "s"), ("ql", "q")) if found.get(key))
-    return f"{found['tier']}{flags}" + (f"|{found['limit']}" if found.get("limit") else "")
+    flags = "".join(mark for key, mark in (("pa", "p"), ("st", "s"), ("ql", "q"), ("age_limit", "a")) if found.get(key))
+    return "|".join([f"{found['tier']}{flags}", found.get("limit", ""), found.get("conditional", "")]).rstrip("|")
+
+
+def list_pdf(folder: Path, source: str, year: int) -> Path:
+    # The old molina_2027.pdf cache entry contains a 2026 placeholder.
+    suffix = "_jan" if (source, year) == ("molina", 2027) else ""
+    return folder / f"{source}_{year}{suffix}.pdf"
+
+
+def list_version(text: str, year: int) -> str:
+    """Only quote explicit dates. A 2027 formulary may be current as of 2026."""
+    match = re.search(
+        r"\b(effective(?: as of)?|as of) ((?:[a-z]{3,9}\.? (?:\d{1,2},? )?|\d{1,2}[/-](?:\d{1,2}[/-])?)20\d{2})\b",
+        text[:8000], re.I,
+    )
+    return f"{match[1].lower()} {match[2].title()}" if match else f"{year} edition"
+
+
+def list_dates(folder: Path) -> dict[str, str]:
+    return {f"{source}@{year}": list_version(load_list(list_pdf(folder, source, year))["text"], year)
+            for source, years in LISTS.items() for year in years}
 
 
 def drug_coverage(folder: Path) -> dict[str, dict[str, str]]:
@@ -257,7 +291,9 @@ def drug_coverage(folder: Path) -> dict[str, dict[str, str]]:
     out: dict[str, dict[str, str]] = {}
     for source, years in LISTS.items():
         for year in years:
-            drug_list = load_list(folder / f"{source}_{year}.pdf")
+            drug_list = load_list(list_pdf(folder, source, year))
+            if (source, year) == ("molina", 2027) and "2027" not in drug_list["text"][:2000]:
+                raise ValueError("Unexpected Molina 2027 formulary. Check the document year before publishing.")
             for medicine in MEDICINES:
                 for id_, kind, version in medicine.versions():
                     out.setdefault(id_, {})[f"{source}@{year}"] = short_code(look_up(drug_list, source, medicine, kind, version))

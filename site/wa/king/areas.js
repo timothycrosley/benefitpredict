@@ -48,11 +48,11 @@ export function areaInfo(data, plan, year) {
   const info = { ...filing, cities, counties, outside, source: group?.source, summary: unknown, detail: "", category: "" };
   if (group?.page) info.source += "#page=" + group.page;
   if (plan.carrier === "regence" && group) {
-    info.summary = "Select networks in WA, " + outside.join(", ");
+    info.summary = "Regional networks in WA, " + outside.join(", ");
     info.detail = "Use Individual Connect in western Washington, Idaho, Oregon and Utah. In parts of eastern Washington, check the BlueCard PPO network." +
       (outside.includes("ND") ? " North Dakota uses Preferred Blue PPO." : "") + " Verify the exact provider with Regence before booking.";
   } else if (plan.carrier === "kaiser" && group) {
-    info.summary = "Visiting care in other Kaiser regions";
+    info.summary = "Visiting care at Kaiser facilities in " + outside.length + " other regions";
     info.detail = "Kaiser says visiting members can usually get routine and specialty care at participating facilities in parts of " + names(outside) + ". Check your plan and destination with Member Services before traveling.";
   } else if (plan.carrier === "chpw" && group) {
     info.category = "Primary care";
@@ -80,6 +80,8 @@ export function matchesArea(info, input, enrollment) {
   const codes = [...info.outside];
   if (info.counties.length || info.cities.WA || info.outside.length) codes.push("WA");
   if (states[query.toUpperCase()]) return codes.includes(query.toUpperCase());
+  const exactState = Object.keys(states).find(code => states[code].toLowerCase() === query);
+  if (exactState) return codes.includes(exactState);
   if (codes.some(code => starts(states[code] || code))) return true;
   return info.counties.some(starts) || Object.values(info.cities).some(list => list.some(starts));
 }
@@ -128,6 +130,7 @@ export function areaResults(data, year, plans, carriers, input, enrollment, esc)
     return `<section class="area-result"><h3>${esc(carrier.name)}${choice}</h3>
       ${titles.length > 1 ? list("Plans", titles) : ""}
       ${network}
+      ${!enrollment && info.outside.length ? `<p class="small"><b>Outside WA</b> · ${esc(names(info.outside))}</p>` : ""}
       ${enrollment ? `<p><strong>Sold in ${sold.length} Washington counties</strong></p><p>${esc(sold.join(", "))}</p>
         ${link(info.filing, "State filing")}` : `<p><strong>${esc(summary)}</strong></p>
         <p>${esc(detail || "We haven’t verified a location list for this plan. Ask the insurer about the exact address and service before scheduling.")}</p>

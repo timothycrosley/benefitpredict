@@ -16,13 +16,15 @@ const cents = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
  * and the out-of-pocket limit together. `deductible` overrides how much of it counted toward the
  * deductible, since copays often count only toward the limit.
  */
-export function newYear(design, { paid = 0, deductible = null } = {}) {
-  const total = Math.max(paid, deductible ?? 0);
+export function newYear(design, { paid = 0, met = null, deductible = met, rxDeductible = 0, firstVisits = [], visits = {} } = {}) {
+  const rx = Math.min(design.rx_deductible || 0, Math.max(0, rxDeductible));
+  const total = Math.max(paid, (deductible ?? 0) + rx);
   return {
-    deductible: Math.min(deductible ?? total, design.deductible),
-    rxDeductible: 0,
+    deductible: Math.min(deductible ?? (total - rx), design.deductible),
+    rxDeductible: rx,
     oop: Math.min(total, design.oop_max),
-    firstVisits: (design.first || []).map(() => 0),
+    firstVisits: (design.first || []).map((offer, i) => Math.max(0, Math.min(offer.count, firstVisits[i] || 0))),
+    visits: { ...visits },
   };
 }
 
@@ -99,6 +101,15 @@ export function claim(design, year, row, allowed, { days = 1, insulin = false, r
  */
 export function visit(design, year, item, price, fee = 0, hospitalPrice = 0) {
   const opts = { insulin: Boolean(item.insulin), rule: item.rule };
+  const limit = design.visits?.[item.benefit];
+  if (limit && !item.free && !item.preventive) {
+    const count = year.visits[item.benefit] || 0;
+    if (count >= limit) {
+      const owe = cents(price);
+      return [{ row: item.benefit, allowed: owe, deductible: 0, copay: 0, coinsurance: 0, owe, planPays: 0, why: "visitLimit" }];
+    }
+    year.visits[item.benefit] = count + 1;
+  }
   if (item.uncovered) {
     // Not on the drug list: the plan pays nothing, and it counts toward nothing. Pay cash if that's cheaper.
     const owe = cents(Math.min(price, item.cash ?? price));
@@ -146,25 +157,35 @@ export function coverage(plan, item) {
   if (!code) return null;
   const special = { "-": "out", "?": "unsure", o: "other", m: "medical" }[code[0]];
   if (special) return { [special]: true };
-  const [head, limit] = code.split("|");
-  return { tier: Number(head[0]), pa: head.includes("p"), st: head.includes("s"), ql: head.includes("q"), limit };
+  const [head, limit, condition] = code.split("|");
+  const found = { tier: Number(head[0]), pa: head.includes("p"), st: head.includes("s"), ql: head.includes("q"), limit: limit || undefined };
+  if (head.includes("a")) found.ageLimit = true;
+  if (/^\d+-\d+$/.test(condition)) {
+    found.freeAges = condition.split("-").map(Number);
+    found.conditional = "$0 for ages " + found.freeAges.join("–");
+  } else if (condition === "prep") found.conditional = "$0 for qualifying HIV prevention (PrEP)";
+  else if (condition || (item.preventive && found.tier)) found.conditional = "$0 may apply for qualifying preventive use";
+  return found;
 }
 
 /**
  * A medicine as this plan covers it: its real tier, free if preventive, or full price if it isn't listed.
  * With `swap`, an unlisted brand is filled as its generic (or the reverse) when the plan lists that instead.
  */
-export function asListed(plan, item, swap = false) {
+export function asListed(plan, item, swap = false, { age, denied = false } = {}) {
   if (item.id === "mammo_dx") return { ...item, noChargeExam: breastBenefit(plan).noCharge };
-  const found = item.tierSet ? null : coverage(plan, item);
+  if (item.tierSet) return { ...item, preventive: false };
+  const found = coverage(plan, item) ?? (item.group === "rx" ? { unsure: true } : null);
   if (!found) return item;
   if (found.out) {
     const twin = swap && item.twinItem && coverage(plan, item.twinItem);
-    if (twin && twin.tier != null) return { ...asListed(plan, item.twinItem), insteadOf: item };
+    if (twin && twin.tier != null) return { ...asListed(plan, item.twinItem, false, { age, denied }), insteadOf: item };
     return { ...item, found, uncovered: true, preventive: false };
   }
-  if (found.tier == null) return { ...item, found };
-  return found.tier ? { ...item, found, benefit: `rx${found.tier}` } : { ...item, found, preventive: true };
+  found.risk = Boolean(found.tier == null || found.pa || found.st || found.ageLimit);
+  if (denied && found.risk) return { ...item, found, uncovered: true, preventive: false };
+  const qualifies = found.freeAges && Number.isInteger(age) && age >= found.freeAges[0] && age <= found.freeAges[1];
+  return { ...item, found, benefit: found.tier ? `rx${found.tier}` : item.benefit, preventive: found.tier === 0 || Boolean(qualifies) };
 }
 
 /** Visits that can usually be done by video, and the plan row each falls under. */
@@ -188,26 +209,60 @@ export function byVideo(plan, item, willing) {
   return item;
 }
 
-/**
- * Run a whole year of care. `care` is [{ item, qty }].
- * Visits are spread evenly over the year so deductibles fill up in a realistic order.
- */
-export function simulate(plan, design, care, { level = "mid", fees = {}, video = false, start } = {}) {
-  const year = newYear(design, start);
-  const swapped = care.map(({ item, qty }) => ({ item: asListed(plan, byVideo(plan, item, video), true), qty }));
+/** Annual limits actually available to this household. */
+export function familyLimits(design, count) {
+  if (count > 1 && design.family) return design.family;
+  const multiplier = count > 1 ? 2 : 1;
+  return { deductible: multiplier * design.deductible, rxDeductible: multiplier * (design.rx_deductible || 0),
+    oop: multiplier * design.oop_max, estimated: count > 1 };
+}
+
+// Cap each person's remaining deductible and liability at what the whole family still owes.
+// Using the person's actual balance as the baseline keeps uncovered care out of both ledgers.
+function currentDesign(design, year, family, totals) {
+  const remaining = (key, individual) => Math.min(individual, cents(year[key] + family[key] - totals[key]));
+  return { ...design, deductible: remaining("deductible", family.aggregate ? family.deductible : design.deductible),
+    rx_deductible: remaining("rxDeductible", design.rx_deductible || 0),
+    oop_max: remaining("oop", design.oop_max) };
+}
+
+/** Evenly space each person's visits and fills. Ties retain the order of the basket. */
+export function simulate(plan, design, care, options = {}) {
+  const { level = "mid", fees = {}, video = false, start, ages = [undefined], swap = true, denied = false, hospital = false } = options;
+  const people = ages.map((age, index) => ({ age, year: newYear(design, index === 0 ? start : undefined), owe: 0 }));
+  const family = familyLimits(design, people.length);
+  const { deductible, rxDeductible, oop } = people[0].year;
+  const totals = { deductible, rxDeductible, oop };
   const events = [];
-  swapped.forEach(({ item, qty }, order) => {
-    for (let i = 0; i < qty; i++) events.push({ item, order, when: (i + 0.5) / qty });
+  const lines = care.map(({ item, qty, person = 0 }, order) => {
+    if (!people[person]) person = 0;
+    const used = asListed(plan, byVideo(plan, item, video), swap, { age: people[person].age, denied });
+    for (let i = 0; i < qty; i++) events.push({ order, when: (i + 0.5) / qty });
+    return { item: used, qty, person, owe: 0, allowed: 0, beyondLimit: 0, uncovered: 0 };
   });
   events.sort((a, b) => a.when - b.when || a.order - b.order);
-  const lines = swapped.map(({ item, qty }) => ({ item, qty, owe: 0, allowed: 0 }));
-  for (const { item, order } of events) {
-    const fee = item.facility ? fees[item.facility].typical : 0;
-    const claims = visit(design, year, item, priceFor(item, plan.net || plan.carrier, level), fee);
-    lines[order].owe = cents(lines[order].owe + sum(claims, "owe"));
-    lines[order].allowed = cents(lines[order].allowed + sum(claims, "allowed"));
+  const feeKey = level === "mid" ? "typical" : level;
+  for (const { order } of events) {
+    const line = lines[order];
+    const { item, person } = line;
+    const member = people[person];
+    const { year } = member;
+    const facility = fees[item.facility];
+    const fee = item.facility ? facility[feeKey] ?? facility.typical : 0;
+    const hospitalFee = hospital && item.hospital ? item.hospital[feeKey] ?? item.hospital.typical : 0;
+    const effective = people.length === 1 ? design : currentDesign(design, year, family, totals);
+    const before = { ...year };
+    const claims = visit(effective, year, item, priceFor(item, plan.net || plan.carrier, level), fee, hospitalFee);
+    for (const key of ["deductible", "rxDeductible", "oop"]) totals[key] = cents(totals[key] + year[key] - before[key]);
+    const owe = sum(claims, "owe");
+    if (claims[0].why === "visitLimit") line.beyondLimit++;
+    if (item.uncovered || claims[0].why === "visitLimit") line.uncovered = cents(line.uncovered + owe);
+    member.owe = cents(member.owe + owe);
+    line.owe = cents(line.owe + owe);
+    line.allowed = cents(line.allowed + sum(claims, "allowed"));
   }
-  return { lines, year, owe: cents(lines.reduce((t, l) => t + l.owe, 0)) };
+  return { lines, people, year: people.length === 1 ? people[0].year : totals,
+    uncovered: sum(lines, "uncovered"), owe: sum(lines, "owe") };
 }
 
 // ---------------------------------------------------------------- premiums and financial help
@@ -253,8 +308,11 @@ export function fullPremium(plan, ages) {
  * Returns { fpl, credit, csr, stateAid, medicaid, kids, pregnant, ages }, where `ages` is who needs a
  * marketplace plan (`nobodyLeft` if Apple Health could cover them all) and `kids` is how many children Apple Health for Kids should cover instead.
  */
-export function financialHelp(plans, { ages: everyone, income, size, noFederal = false, pregnantAge = null, pregnancyEnded = false }) {
+export function financialHelp(plans, { ages: everyone, income, size, noFederal = false, pregnantAge = null, pregnancyEnded = false, employer = false, medicareClear = false }) {
   const unknown = { fpl: null, credit: 0, csr: null, stateAid: 0, medicaid: false, kids: 0, pregnant: false, ages: everyone, nobodyLeft: false, noFederal };
+  // Age alone does not determine Medicare eligibility. Withhold aid until the
+  // visitor confirms that everyone listed needs a Marketplace plan.
+  if (!medicareClear && everyone.some(age => age >= 65)) return { ...unknown, medicareCheck: true };
   if (income == null || !everyone.length) return unknown;
   const fpl = (income / povertyLine(Math.max(size || 1, everyone.length))) * 100;
   const ages = everyone.filter((a) => a >= 19 || fpl > KIDS_LIMIT);
@@ -267,8 +325,12 @@ export function financialHelp(plans, { ages: everyone, income, size, noFederal =
   }
   // Everyone may have Apple Health. Still price plans for them, at full cost, in case they don't.
   if (!ages.length) return { ...none, fpl, ages: everyone, nobodyLeft: true };
-  if (noFederal) return { ...none, fpl, medicaid: fpl < 138, stateAid: fpl <= 250 ? 185 * ages.length : 0 };
-  if (fpl < 138) return { ...none, fpl, medicaid: true };
+  // Older adults have different Medicaid pathways. Do not present the adult
+  // expansion screening threshold as an eligibility determination for them.
+  if (fpl <= 138 && ages.some(age => age >= 65)) return { ...none, fpl, seniorCheck: true };
+  if (employer) return { ...none, fpl, employer, medicaid: fpl <= 138 };
+  if (noFederal) return { ...none, fpl, medicaid: fpl <= 138, stateAid: fpl <= 250 ? 185 * ages.length : 0 };
+  if (fpl <= 138) return { ...none, fpl, medicaid: true };
   const share = expectedShare(fpl);
   if (share === null) return { ...none, fpl };
   const silver = plans.filter((p) => p.metal === "Silver").map((p) => fullPremium(p, ages)).sort((a, b) => a - b);
@@ -299,6 +361,7 @@ export function netPremium(plan, ages, help) {
 
 /** The plan's cost sharing once income-based Silver savings are applied. */
 export function designFor(plan, designs, csr) {
+  if (csr && plan.csr === "limits") return designs[`${plan.design}-${csr}`] || designs[plan.design];
   return designs[csr && plan.csr === "standard" ? `silver${csr}` : plan.design];
 }
 
@@ -309,13 +372,17 @@ export const canBuy = (plan, ages) => plan.metal !== "Catastrophic" || ages.ever
 export function rankPlans({ plans, designs }, care, household, options = {}) {
   const help = financialHelp(plans, household);
   const { ages } = help;
+  options = { ...options, ages };
+  const months = Math.min(12, Math.max(1, Math.round(options.months || 12)));
   const rows = plans
     .filter((p) => canBuy(p, ages))
     .map((plan) => {
       const design = designFor(plan, designs, help.csr);
       const run = simulate(plan, design, care, options);
       const monthly = netPremium(plan, ages, help);
-      const premium = cents(monthly * 12);
+      const premium = cents(monthly * months);
+      const family = familyLimits(design, ages.length);
+      const high = simulate(plan, design, care, { ...options, level: "high" }).owe;
       // Best case: the same care, all at clinics priced near the bottom of the insurer's range.
       const thrifty = simulate(plan, design, care, { ...options, level: "low" }).owe;
       const full = fullPremium(plan, ages);
@@ -323,15 +390,15 @@ export function rankPlans({ plans, designs }, care, household, options = {}) {
       const savings = { full, credit, state: cents(full - credit - monthly) };
       const videoSaves = run.lines.some((l) => l.item.video) ? cents(simulate(plan, design, care, { ...options, video: false }).owe - run.owe) : 0;
       const program = rewardProgram(plan, Number(plan.drugs?.split("@")[1]));
-      const reward = options.rewards === true ? annualReward(program, ages) : 0;
+      const reward = options.rewards === true ? Math.max(0, Math.min(annualReward(program, ages), options.rewardCaps?.[plan.carrier] ?? Infinity)) : 0;
       const gross = {
         best: cents(premium + Math.min(thrifty, run.owe)),
         total: cents(premium + run.owe),
-        worst: cents(premium + design.oop_max + sum(run.lines.filter(l => l.item.uncovered), "owe")),
+        worst: cents(premium + family.oop + run.uncovered),
       };
       const net = amount => cents(Math.max(0, amount - reward));
       return {
-        plan, design, run, monthly, savings, videoSaves, premium, care: run.owe, program, reward, gross,
+        plan, design, run, monthly, months, family, high: net(premium + high), savings, videoSaves, premium, care: run.owe, program, reward, gross,
         best: net(gross.best), total: net(gross.total), worst: net(gross.worst),
       };
     })
