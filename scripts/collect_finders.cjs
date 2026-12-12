@@ -13,7 +13,7 @@ const byPath = suffix => r => new URL(r.url()).pathname.endsWith(suffix) && r.st
 async function regence(page) {
   await page.goto("https://www.shop.regence.com/individual/pharmacy", {waitUntil: "domcontentloaded"});
   const input = page.locator("#pac-input");
-  for (const zip of searches(areas + " 98125 98199 98116 98104 98188 98058 98055 98074 98007 98040 98034 98072 98070 98019 98045 98014 98028 98092")) {
+  for (const zip of searches(areas + " 98103 98125 98199 98116 98104 98188 98058 98055 98074 98007 98040 98034 98072 98070 98019 98045 98014 98028 98092")) {
     await input.fill(zip);
     const place = page.locator(".pac-item").filter({hasText:zip}).filter({hasText:/, WA/}).first();
     await place.waitFor();

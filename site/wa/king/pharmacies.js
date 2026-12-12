@@ -26,8 +26,15 @@ export function listed(data, store, plan, year) {
   return plan.carrier === "ambetter" && Boolean(data.networks[store.network]?.includes(year + ":" + plan.id));
 }
 
+// Require the same pharmacy ID after a directory refresh, even at an unchanged address.
+export function regenceLocation(store) {
+  const record = store.finders?.regence;
+  return record?.npi && store.npi?.split(", ").includes(record.npi) ? record : null;
+}
+
 // These are carrier searches without an exact plan-year match.
 export function finderMatch(store, carrier) {
+  if (carrier === "regence" && store.finders?.regence?.npi) return Boolean(regenceLocation(store));
   return carrier === "kaiser" ? Boolean(store.kaiser) : Boolean(store.finders?.[carrier]);
 }
 

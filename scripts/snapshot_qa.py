@@ -29,6 +29,9 @@ def inventory(folder):
         counts[f"Prices · {carrier}"] = total
     for carrier, total in Counter(c for row in finders["matches"].values() for c in row).items():
         counts[f"Finder · {carrier}"] = total
+    exact = sum(isinstance(hit.get("regence"), dict) for hit in finders["matches"].values())
+    if exact:
+        counts["Regence · matching pharmacy ID and street"] = exact
     for carrier, places in leads["cities"].items():
         counts[f"Possible cities · {carrier}"] = sum(map(len, places.values()))
     for year, plans in read("plans").items():

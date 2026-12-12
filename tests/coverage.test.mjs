@@ -1,6 +1,7 @@
 import { appealRoute } from "../site/wa/king/appeals.js";
 import { annualReward, rewardProgram } from "../site/wa/king/rewards.js";
-import { finderMatch, listed, localStores, searchStores, storeKey } from "../site/wa/king/pharmacies.js";
+import { regencePage } from "../site/wa/king/regence.js";
+import { regenceLocation, finderMatch, listed, localStores, searchStores, storeKey } from "../site/wa/king/pharmacies.js";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -260,4 +261,20 @@ test("all marketplace plans have a member appeal route with year-specific Regenc
   assert.match(appealRoute(bronze, 2027).booklet, /WMW30970.*#page=68$/);
   assert.equal(appealRoute(bronze, 2028).deadlineDays, undefined);
   assert.equal(appealRoute({ carrier: "unknown" }, 2027), null);
+});
+
+test("Regence store evidence stays tied to the location and separate from plan listings", () => {
+  const network = dataWithFinders();
+  const store = network.rows.find(s => s.street === "859 NE NORTHGATE WAY" && s.zip === "98125");
+  const record = regenceLocation(store);
+  assert.equal(record.npi, "1407863301");
+  assert.match(record.name, /WALGREENS #0*4157/);
+  assert.equal(finderMatch({...store, npi:"9999999999"}, "regence"), false);
+  assert.equal(regenceLocation({...store, finders:{regence:true}}), null);
+  for (const year of [2026,2027]) {
+    for (const plan of books[year].plans.filter(p => p.carrier === "regence")) {
+      assert.match(regencePage(plan,year,"pharmacy"), /WMW\d+.*#page=\d+$/);
+      assert.ok(!listed(network,store,plan,year));
+    }
+  }
 });

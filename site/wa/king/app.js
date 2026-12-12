@@ -6,8 +6,9 @@ import { installScenarios, surveyGroup, surveySamples, quick, groups, examples, 
 import { complaintGuide, complaintSummary } from "./complaints.js";
 import { areaInfo, areaResults, areaLeads, travelDestinations, matchesTravel, travelStates } from "./areas.js";
 import { appealRoute } from "./appeals.js";
-import { finderMatch, listed, localStores, searchStores, storeKey, storeLabel } from "./pharmacies.js";
-import { breastBenefit, breastLaw, colonLaw, directory, isCascadeSelect, pharmacyLeads, pharmacyRoutes, planHighlights, regenceVideoBenefit, topics } from "./coverage.js";
+import { regencePage } from "./regence.js?v=c4bdce58c7";
+import { regenceLocation, finderMatch, listed, localStores, searchStores, storeKey, storeLabel } from "./pharmacies.js?v=8c0cd82bba";
+import { breastBenefit, breastLaw, colonLaw, directory, isCascadeSelect, pharmacyLeads, pharmacyRoutes, planHighlights, regenceVideoBenefit, topics } from "./coverage.js?v=3961eaf3e4";
 import { authorizationGuide } from "./authorizations.js";
 import { currentDoctors } from "./providers.js";
 import { rewardProgram } from "./rewards.js";
@@ -129,7 +130,7 @@ function item(id) {
 }
 
 async function load(name) {
-  const res = await fetch(`./data/${name}.json`);
+  const res = await fetch(`./data/${name}.json`, { cache: name === "pharmacy-finders" ? "no-cache" : "default" });
   if (!res.ok) throw new Error(`${name}: ${res.status}`);
   return res.json();
 }
@@ -893,8 +894,9 @@ function storeNetworks(s, year) {
   const names = [];
   if (s.page) names.push("CHPW Cascade Select");
   if (pharmacies.networks[s.network]?.some(id => id.startsWith(year + ":"))) names.push("Ambetter");
-  const more = finderNames(s).map(id => carrier(id).name);
-  return [names.length ? "Listed by " + names.join(", ") : "", more.length ? "Verify with " + more.join(", ") : ""].filter(Boolean).join(" · ");
+  const regence = regenceLocation(s);
+  const more = finderNames(s).filter(id => id !== "regence" || !regence).map(id => carrier(id).name);
+  return [names.length ? "Listed by " + names.join(", ") : "", regence ? "In Regence’s pharmacy finder" : "", more.length ? "Verify with " + more.join(", ") : ""].filter(Boolean).join(" · ");
 }
 
 function finderNames(s) {
@@ -935,7 +937,20 @@ function drawStores() {
     + "Only Ambetter and CHPW Cascade Select have plan-specific listings. Other stores may participate. Confirm the location, drug and preferred pricing before enrolling.";
 }
 
+function regenceListing(s) {
+  const record = regenceLocation(s);
+  if (!record) return "";
+  return `<a href="${pharmacyRoutes.regence[0]}" target="_blank" rel="noopener noreferrer">Listed in Regence’s finder ↗</a>
+    <small class="muted">${esc(record.name)} · Search ZIP ${esc(record.zipSearch)} · ${formatDate(finders.checked)}</small>`;
+}
+
+function regenceNetwork(plan, year) {
+  const url = regencePage(plan, year, "pharmacy");
+  return url ? `<a href="${url}" target="_blank" rel="noopener noreferrer">Your policy describes a nationwide network with over 1,200 Washington pharmacies ↗</a>` : "";
+}
+
 function storeStatus(s, plan, year) {
+  if (plan.carrier === "regence" && regenceLocation(s)) return regenceListing(s);
   const confirmed = listed(pharmacies, s, plan, year);
   const chpw = isCascadeSelect(plan);
   let url = pharmacyRoutes[plan.carrier][0];
@@ -1169,8 +1184,13 @@ function drugTags({ found, uncovered, insteadOf, cash }, qty) {
 function storeSummary(r) {
   const remaining = r.stores.length - r.listedCount - r.finderCount;
   if (r.stores.length === 1) {
+    if (r.plan.carrier === "regence" && regenceLocation(r.stores[0])) return "Listed in Regence’s pharmacy finder";
     if (r.finderCount) return "Pharmacy finder match · verify plan";
     return remaining ? "Pharmacy unverified" : "✓ Pharmacy listed";
+  }
+  if (r.plan.carrier === "regence") {
+    const count = r.stores.filter(regenceLocation).length;
+    if (count) return `${count} of ${r.stores.length} pharmacies listed in Regence’s finder`;
   }
   return ["Pharmacies", r.listedCount && r.listedCount + " listed", r.finderCount && r.finderCount + " to verify", remaining && remaining + " unknown"].filter(Boolean).join(" · ");
 }
@@ -1211,7 +1231,8 @@ function planRow(r) {
       ${r.videoSaves >= 1 ? `<p class="small">${videoTerms(plan, false)} This assumes every visit tagged Video can be done that way.</p>` : ""}
       ${run.lines.some((l) => l.item.found) ? `<p class="small">Medicines use ${listLink(plan, "this plan's drug list")}. A missing preapproval flag doesn’t confirm unrestricted coverage. Cash prices and uncovered fills don’t count toward your limits in this estimate.</p>` : ""}
       ${r.stores.length ? `<h3>Your pharmacies</h3><ul class="ticks">${r.stores.map(s =>
-        `<li class="${listed(pharmacies, s, plan, 2027) ? "yes" : "maybe"}">${esc(storeLabel(s))} · ${storeStatus(s, plan, 2027)}</li>`).join("")}</ul>` : ""}
+        `<li class="${listed(pharmacies, s, plan, 2027) ? "yes" : plan.carrier === "regence" && regenceLocation(s) ? "" : "maybe"}">${esc(storeLabel(s))} · ${storeStatus(s, plan, 2027)}</li>`).join("")}</ul>` : ""}
+      ${plan.carrier === "regence" && r.stores.some(regenceLocation) ? `<p class="small">${pharmacyRoutes.regence[1]} ${regenceNetwork(plan, 2027)}</p>` : ""}
       ${r.kept.length ? `<h3 style="margin-top:14px">Your doctors and clinics</h3><ul class="ticks">${r.kept.map((k) => `<li class="${k.how === "direct" ? "yes" : "no"}">${esc(k.name)}${k.how === "direct" ? " · Likely match, confirm" : ` <span class="muted">${{ bluecard: "BlueCard only, check Regence's directory", referral: "only with a Kaiser referral" }[k.how] || "No match in rate files"}</span>`}</li>`).join("")}</ul>` : ""}
       ${notes.map((n) => `<p class="note" style="margin-top:10px">${esc(n)}</p>`).join("")}
       <p style="margin:14px 0 0"><button type="button" class="btn" data-use="${plan.id}">See bills and clinics on this plan</button></p>
@@ -2148,9 +2169,10 @@ function showGuide(kind, planId, topic) {
 }
 
 function finderLinks(s, plan) {
-  const ids = finderNames(s).filter(id => !plan || plan.carrier === id);
-  if (!ids.length) return "";
-  return `<div class="finder-links">Finder matches · verify plan
+  const regence = !plan || plan.carrier === "regence" ? regenceListing(s) : "";
+  const ids = finderNames(s).filter(id => (!plan || plan.carrier === id) && !(regence && id === "regence"));
+  if (!ids.length) return regence;
+  return `${regence}<div class="finder-links">Finder matches · verify plan
     <div>${ids.map(id => `<a href="${esc(finderUrl(s, id))}" target="_blank" rel="noopener noreferrer">${esc(carrier(id).name)} ↗</a>`).join(" ")}</div></div>`;
 }
 
@@ -2168,11 +2190,11 @@ function networkGuide(plan, year) {
   const plans = books[year].plans;
   const others = [...new Set(plans.map(p => p.carrier))];
   return `<div class="guide-note">
-    ${plan ? pharmacyRoute(plan.carrier) : `<details><summary>All insurer pharmacy lookups</summary>${others.map(pharmacyRoute).join("")}</details>`}
+    ${plan ? pharmacyRoute(plan.carrier) + regenceNetwork(plan, year) : `<details><summary>All insurer pharmacy lookups</summary>${others.map(pharmacyRoute).join("")}</details>`}
     ${pharmacies && (!plan || isCascadeSelect(plan)) ? `<p><a href="${directory(year)}" target="_blank" rel="noopener noreferrer">CHPW Cascade Select ↗</a>${pharmacies.chpwUpdated ? " · " + formatDate(pharmacies.chpwUpdated[year]) : ""}</p>` : ""}
     ${pharmacies && (!plan || plan.carrier === "ambetter") ? `<p><a href="${ambetterSource}" target="_blank" rel="noopener noreferrer">Ambetter facility directory ↗</a> · ${formatDate(pharmacies.updated)}</p>` : ""}
     ${!plan && finders ? `<p>Regence, BridgeSpan and UnitedHealthcare finders checked ${formatDate(finders.checked)}. Wellpoint Base West directory dated ${formatDate(finders.wellpointPublished)}.</p>` : ""}
-    ${!plan || (!isCascadeSelect(plan) && plan.carrier !== "ambetter") ? "<p>Finder matches are partial. They don’t confirm your plan or year.</p>" : ""}
+    ${!plan || (!isCascadeSelect(plan) && !["ambetter", "regence"].includes(plan.carrier)) ? "<p>Finder matches are partial. They don’t confirm your plan or year.</p>" : ""}
     Confirm the store, prescription and supply before enrolling.
   </div>`;
 }

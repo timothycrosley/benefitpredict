@@ -55,6 +55,28 @@ def wellpoint(pdf):
     return datetime.strptime(published, "%B %d, %Y").date().isoformat(), locations
 
 
+def regence_matches(folder, rows):
+    results = {}
+    for path in sorted(folder.glob("reg-*.json")):
+        for item in json.loads(path.read_text()):
+            address = item["address"]
+            if address["state"] == "WA":
+                store = match(rows, address["postalCode"], address["line"][0], item["id"])
+                if not store:
+                    continue
+                key = "|".join((store["name"], store["street"], store["zip"]))
+                query = path.stem.removeprefix("reg-")
+                # Prefer a search for this store's ZIP. Preserve weaker hits as leads only.
+                exact = (item["id"] in store.get("npi", "").split(", ")
+                         and normalize(store["street"]) == normalize(address["line"][0]))
+                if exact and re.fullmatch(r"\d{5}", query) and item.get("name"):
+                    if query == store["zip"] or not isinstance(results.get(key), dict):
+                        results[key] = {"name": item["name"], "npi": item["id"], "zipSearch": query}
+                else:
+                    results.setdefault(key, True)
+    return results
+
+
 def compile_matches(folder, rows, checked):
     matches = {}
 
@@ -66,11 +88,8 @@ def compile_matches(folder, rows, checked):
     published, locations = wellpoint(folder / "wp.pdf")
     for zipcode, street, page in locations:
         add(match(rows, zipcode, street), "wellpoint", page)
-    for path in sorted(folder.glob("reg-*.json")):
-        for item in json.loads(path.read_text()):
-            address = item["address"]
-            if address["state"] == "WA":
-                add(match(rows, address["postalCode"], address["line"][0], item["id"]), "regence")
+    for key, evidence in regence_matches(folder, rows).items():
+        matches.setdefault(key, {})["regence"] = evidence
     for path in sorted(folder.glob("uhc*.json")):
         for item in json.loads(path.read_text()):
             add(match(rows, item["zip"], item["addressLine1"], item["npi"]), "uhc")

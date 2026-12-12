@@ -108,7 +108,7 @@ export const pharmacyRoutes = {
   lifewise: ["https://lifewise.healthsparq.com/healthsparq/public/", "Choose your LifeWise network and look for a participating pharmacy. Walgreens Specialty Pharmacy and Accredo have separate rules.", "https://www.lifewise.com/specialty-pharmacy/"],
   molina: ["https://molina.sapphirethreesixtyfive.com/", "Choose Washington and Marketplace coverage, then search for a pharmacy."],
   premera: ["https://premera.healthsparq.com/healthsparq/public/#/one/insurerCode=PREMERA_I&brandCode=PREMERAWA", "Choose the Washington individual plan network. If the pharmacy is missing, use the pharmacy locator number on your member card."],
-  regence: ["https://www.shop.regence.com/individual/pharmacy", "The Regence finder used a 2026 Oregon plan code for Seattle searches. Confirm your Washington plan and preferred pricing directly."],
+  regence: ["https://www.shop.regence.com/individual/pharmacy", "Regence describes its finder results as in network. The Seattle search used a 2026 Oregon plan code, so confirm your Washington plan and preferred pricing with Regence."],
   uhc: ["https://welcome.optumrx.com/rxexternal/external-pharmacy-locator?infoid=IEXNTWK&type=ClientPharmacy&var=IEXNTWK", "Use UnitedHealthcare’s Optum Rx Marketplace locator. Confirm the exact plan and year in your member account."],
   wellpoint: ["https://www.wellpoint.com/pharmacy/rx-networks", "Wellpoint publishes a Base West directory for Washington. Confirm your plan uses this network. Specialty pharmacies have a separate directory.", "https://file.wellpoint.com/BaseWest.pdf"],
 };
