@@ -1,0 +1,51 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { examples, groups, quick, CareExamples, restoreExamples, searchExamples } from "../site/wa/king/examples.js";
+import { rankPlans } from "../site/wa/king/engine.js";
+
+const load = name => JSON.parse(readFileSync(new URL(`../site/wa/king/data/${name}.json`, import.meta.url)));
+const { services, drugs, facility } = load("services");
+const items = new Map([...services, ...drugs].map(item => [item.id, item]));
+const book = load("plans")[2027];
+
+test("every example uses available services and produces finite yearly costs", () => {
+  assert.equal(Object.keys(examples).length, Object.keys(quick).length + Object.values(groups).flatMap(Object.keys).length);
+  for (const [name, lines] of Object.entries(examples)) {
+    const basket = Object.entries(lines).map(([id, qty]) => {
+      assert.ok(items.has(id) && Number.isInteger(qty) && qty > 0, name);
+      return { item: items.get(id), qty };
+    });
+    const { rows } = rankPlans(book, basket, { ages: [40], size: 1, income: null }, { fees: facility, level: "mid" });
+    assert.ok(rows.length && rows.every(r => Number.isFinite(r.total)), name);
+  }
+});
+
+test("search finds diagnoses and procedure names and respects category", () => {
+  const find = (q, category) => searchExamples(q, items, category).flatMap(([, names]) => names);
+  assert.ok(find("cardiologist").includes("Heart condition follow-ups"));
+  assert.ok(find("Crohn").includes("Inflammatory bowel disease follow-ups"));
+  assert.ok(find("colonoscopy").includes("Repeat colonoscopies and upper endoscopies"));
+  assert.deepEqual(find("colonoscopy", "Heart and circulation"), []);
+  assert.deepEqual(examples["Screening colonoscopy"], { colonoscopy: 1 });
+});
+
+test("removing an example preserves other examples, manual care and edits across reload", () => {
+  const cart = new CareExamples({ specialist: 1, urgent: 2 });
+  cart.toggle("Heart condition follow-ups");
+  const care = cart.toggle("Repeat colonoscopies and upper endoscopies");
+  assert.equal(care.specialist, 4);
+  assert.equal(care.endoscopy, 2);
+  cart.edit("echo", 0);
+  cart.edit("ekg", 3);
+  const restored = restoreExamples(cart.quantities(), JSON.parse(JSON.stringify(cart.snapshot())));
+  assert.deepEqual(restored.toggle("Heart condition follow-ups"), { specialist: 4, urgent: 2, ekg: 3, colonoscopy_dx: 2, endoscopy: 2 });
+  assert.deepEqual(restored.toggle("Repeat colonoscopies and upper endoscopies"), { specialist: 1, urgent: 2, ekg: 3 });
+});
+
+test("a single matching service never selects an unrelated example", () => {
+  const cart = restoreExamples({ therapy: 4 });
+  assert.equal(cart.active.size, 0);
+  assert.equal(cart.toggle("Monthly counseling").therapy, 12);
+  assert.equal(cart.toggle("Monthly counseling").therapy, 4);
+});

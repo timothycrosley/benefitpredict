@@ -134,8 +134,11 @@
           </section>
           <section class="panel" aria-labelledby="care-h">
             <h2 id="care-h"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4v6a5 5 0 0 0 10 0V4M3 4h4m6 0h4M10 15a5 5 0 0 0 10 0v-3m2-2a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Expected care in 2027 <span id="care-count" class="count"></span></h2>
-            <p class="small muted">Choose examples or add individual services below.</p>
+            <p class="small muted">Choose examples, then adjust how many times you expect each service this year.</p>
             <div class="chips" id="starters" role="group" aria-label="Start from an example"></div>
+            <button type="button" id="more-examples" aria-haspopup="dialog">More situations and conditions <span aria-hidden="true">→</span></button>
+            <p class="hint">Heart care, digestive issues, allergies and more</p>
+            <div id="selected-examples" class="chips" hidden></div>
             <label class="check"><input id="video" type="checkbox" aria-describedby="video-hint" /> I'd use video visits when they cost less</label>
             <p class="hint" id="video-hint">Uses lower video rates for eligible primary care, urgent care and mental health visits. Other specialist visits keep their usual rates.</p>
             <label class="check"><input id="rewards" type="checkbox" aria-describedby="rewards-hint" /> I plan to earn all available rewards</label>

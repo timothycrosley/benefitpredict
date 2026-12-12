@@ -1,3 +1,4 @@
+import { quick, groups, examples, searchExamples, CareExamples, restoreExamples } from "./examples.js";
 import { complaintGuide, complaintSummary } from "./complaints.js";
 import { areaInfo, areaResults, areaLeads, travelDestinations, matchesTravel, travelStates } from "./areas.js";
 import { appealRoute } from "./appeals.js";
@@ -22,14 +23,7 @@ try {
     localStorage.removeItem("benefitpredict.v2");
   }
 } catch { /* Storage may be blocked or full. */ }
-const STARTERS = {
-  "Mostly healthy": { physical: 1, pcp: 2, panel: 1, rx_generic: 12 },
-  "Weekly therapy": { therapy: 45, pcp: 2, physical: 1 },
-  "Knee injury": { specialist_new: 1, mri_knee: 1, pt_new: 1, pt: 12, injection: 1 },
-  "Having a baby": { birth: 1, us_early: 1, us_20wk: 1, panel: 2, breast_pump: 1 },
-  "Diabetes": { pcp: 4, a1c: 4, cgm: 12, rx_lantus: 12, rx_metformin: 12, rx_jardiance: 12 },
-  "Sleep apnea": { specialist: 2, cpap_kit: 4, pcp: 1, physical: 1 },
-};
+let careExamples;
 
 /** Open enrollment runs November 1 to January 15, when most visitors are picking a plan. */
 function enrolling(now = new Date()) {
@@ -39,7 +33,7 @@ function enrolling(now = new Date()) {
 
 let state = {
   byVideo: true, rewards: false, blueCard: false,  mode: enrolling() ? "choose" : "have", year: new Date().getFullYear() < 2027 ? 2026 : 2027, mine: {}, zip: "", item: "mri_knee", clinic: null, tier: {},
-  ages: "40", income: "", size: 1, care: { ...STARTERS["Mostly healthy"] }, keep: [], travel: [], listedOnly: false, includeFinders: false, sort: "total", metal: "", level: "mid",
+  ages: "40", income: "", size: 1, care: { ...quick["Mostly healthy"] }, keep: [], travel: [], listedOnly: false, includeFinders: false, sort: "total", metal: "", level: "mid",
 };
 // Session controls. Only the pregnancy selection can be saved locally.
 const ui = { group: { have: "", choose: "" }, query: { have: "", choose: "" }, clinicQuery: "", miles: "", moreClinics: 0, morePlans: false, keepQuery: "", keepAll: true, noFederal: false, pregnant: false, pregnantAge: null, pregnancyEnded: false };
@@ -62,7 +56,8 @@ const planLabel = (p) => `${carrier(p.carrier).name} ${p.name}`;
 let remember = false;
 function storeDetails() {
   const pregnancy = ui.pregnant ? { age: pregnantAdult(), ended: ui.pregnancyEnded } : undefined;
-  localStorage.setItem(STORE, JSON.stringify({ ...state, remember: true, pregnancy }));
+  const grouping = careExamples.snapshot();
+  localStorage.setItem(STORE, JSON.stringify({ ...state, remember: true, pregnancy, grouping }));
 }
 
 function save() {
@@ -97,7 +92,7 @@ function restore(raw) {
   next.size = Math.min(12, Math.max(1, Number(next.size) || 1));
   next.care = Object.fromEntries(Object.entries(next.care || {}).filter(([id, n]) => items.has(id) && Number.isFinite(n) && n >= 1).map(([id, n]) => [id, Math.min(365, Math.round(n))]));
   // The old "Mostly healthy" example assumed an antidepressant; swap it for the generic placeholder.
-  if (JSON.stringify(next.care) === '{"physical":1,"pcp":2,"panel":1,"rx_sertraline":12}') next.care = { ...STARTERS["Mostly healthy"] };
+  if (JSON.stringify(next.care) === '{"physical":1,"pcp":2,"panel":1,"rx_sertraline":12}') next.care = { ...quick["Mostly healthy"] };
   next.tier = Object.fromEntries(Object.entries(next.tier || {}).filter(([id, t]) => items.has(id.split(":")[2]) && [1, 2, 3, 4].includes(t)));
   // Saved by name, not position: positions change whenever the data is rebuilt.
   if (!clinicByName.has(next.clinic)) next.clinic = null;
@@ -153,6 +148,7 @@ function drawPicker(where) {
       if (matchMedia("(max-width: 900px)").matches) $("eob").scrollIntoView({ behavior: "smooth" });
     } else {
       state.care[id] = Math.min(365, (state.care[id] || 0) + 1);
+      careExamples.edit(id, state.care[id]);
       drawOptions(where); drawChoose(); flash([id]);
       root.querySelector(`[data-item="${id}"]`)?.focus();
     }
@@ -651,21 +647,53 @@ function drawPregnant() {
 
 const household = () => ({ ages: parseAges(state.ages), income: state.income === "" ? null : Number(state.income), size: state.size, noFederal: ui.noFederal, pregnantAge: pregnantAdult(), pregnancyEnded: ui.pregnancyEnded });
 
-const starterOn = (name) => Object.keys(STARTERS[name]).every((id) => state.care[id]);
-
-/** Examples stack: turning one off leaves anything another active example still needs. */
 function toggleStarter(name) {
-  const bundle = STARTERS[name];
-  if (!starterOn(name)) {
-    for (const [id, qty] of Object.entries(bundle)) state.care[id] = Math.max(state.care[id] || 0, qty);
-    return Object.keys(bundle);
-  }
-  const others = Object.keys(STARTERS).filter((n) => n !== name && starterOn(n));
-  for (const id of Object.keys(bundle)) {
-    const needed = Math.max(0, ...others.map((n) => STARTERS[n][id] || 0));
-    if (needed) state.care[id] = needed; else delete state.care[id];
-  }
-  return [];
+  state.care = careExamples.toggle(name);
+  drawOptions("choose");
+  drawChoose();
+  if (careExamples.active.has(name)) flash(Object.keys(examples[name]));
+}
+
+function showExamples() {
+  modal("More situations and conditions", `<div class="guide example-guide">
+    <p class="small">Use these examples to estimate costs. Your clinician can advise you on care.</p>
+    <p class="small muted">Shared services use the higher count. Adjust yearly totals and prescriptions in Expected care.</p>
+    <div class="example-fields">
+      <label>Find care<input type="search" id="example-search" placeholder="Try heart or colonoscopy" autocomplete="off"></label>
+      <label>Category<select id="example-group"><option value="">All categories</option>
+        ${Object.keys(groups).map(group => `<option>${esc(group)}</option>`).join("")}</select></label>
+    </div>
+    <div id="example-results"></div>
+    <div class="example-footer"><span class="small" role="status" id="example-status"></span>
+      <button type="button" class="btn" id="examples-done">Done</button></div>
+  </div>`);
+  const results = $("example-results");
+  const update = () => {
+    for (const button of results.querySelectorAll("[data-example]")) {
+      const selected = careExamples.active.has(button.dataset.example);
+      button.setAttribute("aria-pressed", String(selected));
+      button.querySelector("b").textContent = selected ? "✓ Added" : "+ Add";
+    }
+    $("example-status").textContent = plural(careExamples.active.size, "example") + " selected";
+  };
+  const render = () => {
+    const matches = searchExamples($("example-search").value, items, $("example-group").value);
+    results.innerHTML = matches.map(([group, names]) => `<section><h3>${esc(group)}</h3>
+      ${names.map(name => {
+        const lines = Object.entries(examples[name]).map(([id, qty]) => `${qty} × ${esc(items.get(id).name)}`);
+        return `<button type="button" class="example-option" data-example="${esc(name)}">
+          <strong>${esc(name)}</strong><b></b><span>${lines.join(" · ")}</span></button>`;
+      }).join("")}</section>`).join("") || '<p>No examples found. Try another term or add individual services in Expected care.</p>';
+    update();
+  };
+  $("example-search").oninput = render;
+  $("example-group").onchange = render;
+  $("examples-done").onclick = () => $("modal").close();
+  results.onclick = e => {
+    const button = e.target.closest("[data-example]");
+    if (button) { toggleStarter(button.dataset.example); update(); }
+  };
+  render();
 }
 
 /** Briefly light up the lines that just changed, so a tap visibly lands somewhere. */
@@ -676,7 +704,10 @@ function flash(ids) {
 function drawCart() {
   const list = Object.entries(state.care);
   $("care-count").textContent = list.length || "";
-  for (const b of $("starters").querySelectorAll("[data-starter]")) b.setAttribute("aria-pressed", String(starterOn(b.dataset.starter)));
+  for (const b of $("starters").querySelectorAll("[data-starter]")) b.setAttribute("aria-pressed", String(careExamples.active.has(b.dataset.starter)));
+  const more = [...careExamples.active.keys()].filter(name => !Object.hasOwn(quick, name));
+  $("selected-examples").innerHTML = more.map(name => `<button type="button" class="chip" data-remove-example="${esc(name)}" aria-label="Remove ${esc(name)}">${esc(name)} ×</button>`).join("");
+  $("selected-examples").hidden = !more.length;
   $("cart").innerHTML = list.length
     ? list.map(([id, qty]) => `<li data-line="${id}"><span>${esc(items.get(id).name)}${items.get(id).on ? `<br><button class="link small" type="button" data-drug-rules="${id}">Compare drug rules</button>` : ""}</span><span class="step"><button type="button" data-step="-1" data-id="${id}" aria-label="One fewer: ${esc(items.get(id).name)}">−</button><output aria-label="Times a year">${qty}</output><button type="button" data-step="1" data-id="${id}" aria-label="One more: ${esc(items.get(id).name)}">+</button></span></li>`).join("")
     : `<li class="muted">No care added. Plans are ranked by premium alone.</li>`;
@@ -1187,17 +1218,23 @@ function wire() {
   $("pregnant-when").addEventListener("change", (e) => { ui.pregnancyEnded = e.target.value === "ended"; drawChoose(); });
   $("pregnant-age").addEventListener("change", (e) => { ui.pregnantAge = Number(e.target.value); drawChoose(); });
   $("no-federal").addEventListener("change", (e) => { ui.noFederal = e.target.checked; drawChoose(); });
-  $("starters").innerHTML = [...Object.keys(STARTERS), ].map((n) => `<button type="button" class="chip big" data-starter="${n}" aria-pressed="false">${n}</button>`).join("") + `<button type="button" class="link" data-clear>Clear all</button>`;
+  $("starters").innerHTML = Object.keys(quick).map((n) => `<button type="button" class="chip big" data-starter="${n}" aria-pressed="false">${n}</button>`).join("") + `<button type="button" class="link" data-clear>Clear all</button>`;
+  $("more-examples").onclick = showExamples;
+  $("selected-examples").onclick = e => {
+    const button = e.target.closest("[data-remove-example]");
+    if (button) { toggleStarter(button.dataset.removeExample); $("more-examples").focus({ preventScroll: true }); }
+  };
   $("starters").addEventListener("click", (e) => {
     const name = e.target.closest("[data-starter]")?.dataset.starter;
-    if (name) { const changed = toggleStarter(name); drawOptions("choose"); drawChoose(); flash(changed); }
-    if (e.target.closest("[data-clear]")) { state.care = {}; drawOptions("choose"); drawChoose(); }
+    if (name) toggleStarter(name);
+    if (e.target.closest("[data-clear]")) { state.care = {}; careExamples = new CareExamples({}); drawOptions("choose"); drawChoose(); }
   });
   $("cart").addEventListener("click", (e) => {
     const b = e.target.closest("[data-step]");
     if (!b) return;
     const { id, step } = b.dataset;
     const qty = Math.min(365, (state.care[id] || 0) + Number(step));
+    careExamples.edit(id, qty);
     if (qty > 0) state.care[id] = qty; else delete state.care[id];
     drawOptions("choose"); drawChoose(); flash([id]);
     $("cart").querySelector(`[data-id="${id}"][data-step="${step}"]`)?.focus();
@@ -1297,6 +1334,7 @@ try {
     try { raw = JSON.parse(localStorage.getItem(STORE)); remember = raw?.remember === true; } catch { /* storage unavailable */ }
   }
   restore(raw);
+  careExamples = restoreExamples(state.care, remember ? raw?.grouping : null);
   // Only restore sensitive answers from an opted-in local save, never from a URL.
   if (remember && typeof raw?.pregnancy?.ended === "boolean") {
     ui.pregnant = true;
@@ -1368,7 +1406,7 @@ function showAppeals() {
 function privacySettings() {
   modal("Your privacy", `<p>Calculations run in this browser. The site requests price files by service. Its host can log file requests and IP addresses.</p>
     <label class="check"><input type="checkbox" id="remember" ${remember ? "checked" : ""}> Remember my details on this device</label>
-    <p class="small">This includes ages, income, pregnancy selection, care, providers, pharmacies, travel states, ZIP code and spending. Leave this off on shared devices. Turning it off removes previously saved details. The federal tax credit eligibility answer is never saved.</p>
+    <p class="small">This includes ages, income, pregnancy selection, selected examples, care, providers, pharmacies, travel states, ZIP code and spending. Leave this off on shared devices. Turning it off removes previously saved details. The federal tax credit eligibility answer is never saved.</p>
     <button class="link" id="forget">Remove saved details</button>
     <p role="status" id="saved"></p><a href="./terms.html">Terms of use</a>`);
   $("forget").onclick = () => {

@@ -506,3 +506,19 @@ dialog:has(.guide) form { position: sticky; top: 0; background: var(--panel); z-
 @media (max-width: 520px) {
   .travel-filter select { width: 100%; font-size: 16px; }
 }
+
+#more-examples { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 10px 12px; min-height: 44px; background: var(--tint); color: var(--brand); border: 0; border-radius: 8px; text-align: left; font-size: 15px; font-weight: 650; }
+#more-examples span { font-size: 19px; }
+#more-examples:hover { text-decoration: underline; }
+#selected-examples button { background: var(--tint); color: var(--brand); border-color: var(--brand); text-align: left; }
+dialog:has(.example-guide) { padding-bottom: 0; }
+.example-fields { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr)); }
+.example-fields label { margin: 0; }
+.example-fields input, .example-fields select { margin-top: 4px; width: 100%; }
+.example-guide h3 { font-size: 17px; margin: 20px 0 8px; }
+.example-option { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; border-radius: 10px; margin: 6px 0; padding: 12px; background: var(--panel); text-align: left; border: 1px solid var(--line); font-size: 15px; }
+.example-option b { color: var(--brand); font-size: 14px; }
+.example-option span { grid-column: 1/-1; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.example-option:hover, .example-option[aria-pressed="true"] { border-color: var(--brand); background: var(--tint); }
+.example-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; position: sticky; bottom: 0; background: var(--panel); border-top: 1px solid var(--line); padding: 12px 0; }
+.example-option { scroll-margin-block: 90px; }
