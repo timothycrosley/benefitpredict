@@ -20,7 +20,7 @@ It's a static site. Calculations run locally. The host can see requests for serv
 
 ### Known limits
 
-- **Premera Preferred Gold and Bronze:** Premera hasn't posted 2027 benefit summaries. Copays and out-of-pocket limits are from 2026. The app says so.
+- **Premera Preferred Gold and Bronze** use the [2027 on-exchange booklets](https://www.premera.com/visitor/summary-benefits-coverage/individual). Primary care estimates assume a designated PCP.
 - **2026 and 2027 share one set of prices:** the latest files insurers have published. Contracts can change in January.
 - **Non-standard Silver plans** (such as UHC Silver Copay Focus): the income-based Silver variants aren't included, so they show standard cost sharing.
 - **Thin local data:** when an insurer lists fewer than 3 clinics for a service, its typical price is borrowed from the other insurers and marked as such. This is most common for UnitedHealthcare and CHPW.

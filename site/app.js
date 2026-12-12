@@ -1,4 +1,4 @@
-import { breastBenefit, breastLaw, colonLaw, directory, isCascadeSelect, pharmacyLeads, pharmacyMatches, pharmacyRoutes, preventiveBenefits, topics } from "./coverage.js";
+import { breastBenefit, breastLaw, colonLaw, directory, isCascadeSelect, pharmacyLeads, pharmacyMatches, pharmacyRoutes, planHighlights, preventiveBenefits, topics } from "./coverage.js";
 import { comparisonData, householdError, parseAges } from "./inputs.js";
 import * as E from "./engine.js";
 
@@ -261,6 +261,11 @@ async function drawHave() {
   const token = ++drawToken;
   const { plan, design } = myPlan();
   const it = item(state.item);
+  const key = state.year + ":" + plan.id;
+  if (ui.benefitKey !== key) {
+    ui.benefitKey = key;
+    $("my-benefits").innerHTML = highlightPreview(plan, state.year);
+  }
   if (ui.pickerPlan !== plan.drugs) {
     ui.pickerPlan = plan.drugs;
     drawOptions("have");
@@ -788,6 +793,7 @@ function drawChoose() {
         </div>
       </div>
       <div class="overview-foot">${usd(best.monthly)}/mo premium${best.videoSaves >= 1 && state.sort !== "worst" ? ` · Video care uses ${videoWith(best.plan)}` : ""}</div>
+      ${highlightPreview(best.plan, 2027)}
       ${approvalNotice(best.plan, E.preapprovals(best))}
       ${state.care.mammo_dx ? breastNote(best.plan) : ""}
       ${best.design.stale ? `<p class="note">${esc(best.design.stale)}</p>` : ""}
@@ -834,17 +840,19 @@ function drugTags({ found, uncovered, insteadOf }) {
 function planRow(r) {
   const { plan, design, run } = r;
   const approvals = E.preapprovals(r);
+  const highlights = planHighlights(plan, 2027);
   const tags = [plan.metal, plan.hsa && "HSA-eligible"].filter(Boolean).join(" · ");
   const fig = (label, n, key) => `<div class="fig ${key === state.sort ? "total" : ""}"><small>${label}</small>${usd0(n)}</div>`;
   const notes = [design.stale, plan.csr === "unknown" && r.design === book.designs[plan.design] && state.income !== "" ? "If your income qualifies for Silver savings, this plan's costs would be lower than shown." : ""].filter(Boolean);
   return `<div class="plan-wrap">
     <input type="checkbox" data-select="${plan.id}" aria-label="Compare ${esc(planLabel(plan))}" ${selected.has(plan.id) ? "checked" : ""}>
     <details class="plan"><summary>
-      <div><b>${esc(planLabel(plan))}</b><br /><span class="small muted">${esc(tags)}${r.kept.length ? ` · ${r.missing ? `keeps ${r.kept.length - r.missing} of ${r.kept.length}` : r.kept.length > 1 ? `keeps all ${r.kept.length}` : "keeps yours"}` : ""}${r.savings.state >= 1 ? ` <span class="tag">State savings</span>` : ""}${r.videoSaves >= 1 ? ` <span class="tag">Video saves ${usd0(r.videoSaves)}</span>` : ""}${approvals.length ? ` <span class="tag warn">Preapproval required · ${approvals.length}</span>` : ""}${unlisted(run).length ? ` <span class="tag unlisted">${unlisted(run).length === 1 ? `${esc(unlisted(run)[0].item.name.split(" ")[0])} not on list` : `${unlisted(run).length} medicines not on list`}</span>` : ""}</span></div>
+      <div><b>${esc(planLabel(plan))}</b><br /><span class="small muted">${esc(tags)}${r.kept.length ? ` · ${r.missing ? `keeps ${r.kept.length - r.missing} of ${r.kept.length}` : r.kept.length > 1 ? `keeps all ${r.kept.length}` : "keeps yours"}` : ""}${r.savings.state >= 1 ? ` <span class="tag">State savings</span>` : ""}${r.videoSaves >= 1 ? ` <span class="tag">Video saves ${usd0(r.videoSaves)}</span>` : ""}${approvals.length ? ` <span class="tag warn">Preapproval required · ${approvals.length}</span>` : ""}${unlisted(run).length ? ` <span class="tag unlisted">${unlisted(run).length === 1 ? `${esc(unlisted(run)[0].item.name.split(" ")[0])} not on list` : `${unlisted(run).length} medicines not on list`}</span>` : ""}</span>${highlights.length ? `<span class="benefit-label">${esc(highlights[0].label)}</span>` : ""}</div>
       ${fig("Premium/mo", r.monthly, "monthly")}${fig("Your care", r.care)}${fig("Best case", r.best, "best")}${fig("Expected", r.total, "total")}${fig("Worst case", r.worst, "worst")}
     </summary><div class="body">
       ${approvalNotice(plan, approvals)}
       ${state.care.mammo_dx ? breastNote(plan) : ""}
+      ${highlights.length ? `<h3>Plan highlights</h3>${benefitList(highlights)}` : ""}
       <div class="plan-guides"><button class="link" data-guide="pharmacy" data-for-plan="${plan.id}">Find pharmacies</button>
         <button class="link" data-guide="preventive" data-for-plan="${plan.id}">Preventive benefits</button></div>
       <p class="small">Deductible ${usd0(design.deductible)}${design.rx_deductible ? ` (plus ${usd0(design.rx_deductible)} for drugs)` : ""} · Out-of-pocket limit ${usd0(design.oop_max)} · <a href="${esc(plan.source || design.source)}">Benefit summary</a></p>
@@ -1152,6 +1160,10 @@ function comparePlans() {
       ${row("Best case", r => usd0(r.best))}
       ${row("Worst case", r => usd0(r.worst))}
       ${state.keep.length ? row("Providers listed", r => `${r.kept.length - r.missing} of ${r.kept.length}`) : ""}
+      ${row("Plan highlights", r => {
+        const benefits = planHighlights(r.plan, 2027);
+        return benefits.length ? benefitList(benefits) : "No verified highlights yet";
+      })}
       ${row("Pharmacies", r => `<a href="${pharmacyRoutes[r.plan.carrier][0]}" target="_blank" rel="noopener noreferrer">Check network ↗</a>`)}
       ${row("Benefits", r => `<a href="${esc(r.plan.source || r.design.source)}">Summary</a>`)}
     </tbody></table></div><p class="small">Estimates use one person’s deductible and limit. Check coverage and network details before enrolling.</p>`);
@@ -1161,17 +1173,19 @@ function comparePlans() {
 let pharmacyRows;
 function showGuide(kind, planId, topic) {
   const pharmacy = kind === "pharmacy";
+  const highlights = kind === "highlights";
   const current = state.mode === "have";
   const year = current ? state.year : 2027;
-  modal(pharmacy ? "Find pharmacies" : "What counts as preventive care?", `
+  modal(pharmacy ? "Find pharmacies" : highlights ? "Plan highlights" : "What counts as preventive care?", `
     <div class="guide">
       <div class="guide-fields">
         <label>Year<select id="guide-year"><option>2026</option><option>2027</option></select></label>
         <label>Marketplace plan<select id="guide-plan"></select></label>
       </div>
       <div id="guide-benefits"></div>
-      <label for="guide-search">${pharmacy ? "Search local listings" : "Explore preventive care"}</label>
-      <input type="search" autocomplete="off" id="guide-search" placeholder="${pharmacy ? "Pharmacy, address, city or ZIP" : "Try vaccines, colonoscopy or blood tests"}">
+      ${highlights ? '<p class="small muted">Selected benefits with published sources. Other plans may also cover these services. Rewards aren’t deducted from estimates.</p>' : ""}
+      <label for="guide-search">${pharmacy ? "Search local listings" : highlights ? "Search benefits or plans" : "Explore preventive care"}</label>
+      <input type="search" autocomplete="off" id="guide-search" placeholder="${pharmacy ? "Pharmacy, address, city or ZIP" : highlights ? "Try travel, rewards or a plan name" : "Try vaccines, colonoscopy or blood tests"}">
       ${pharmacy ? '<label class="check"><input type="checkbox" id="ninety"> Only locations listed for 90-day supplies</label>' : ""}
       <p role="status" id="guide-count" class="small muted"></p>
       <div id="guide-results"></div>
@@ -1192,6 +1206,20 @@ function showGuide(kind, planId, topic) {
   function refresh() {
     const y = Number(yearSelect.value);
     const plan = planById(planSelect.value, y);
+    if (highlights) {
+      const words = search.value.toLowerCase().trim().split(/\s+/);
+      const matches = (plan ? [plan] : books[y].plans).map(p => {
+        const benefits = planHighlights(p, y).filter(h => {
+          const text = [planLabel(p), h.label, h.detail].join(" ").toLowerCase();
+          return words.every(w => text.includes(w));
+        });
+        return { p, benefits };
+      }).filter(entry => entry.benefits.length);
+      $("guide-count").textContent = matches.length ? `${plural(matches.length, "plan")} with verified highlights in ${y}` : "No verified highlights for this selection. Check the plan booklet.";
+      $("guide-results").innerHTML = !plan ? groupedBenefits(matches) : matches.map(({p, benefits}) =>
+        `<section class="benefit-group"><h3>${esc(planLabel(p))}</h3>${benefitList(benefits)}</section>`).join("");
+      return;
+    }
     const local = !plan || isCascadeSelect(plan);
     const selection = y + ":" + planSelect.value;
     const benefits = $("guide-benefits");
@@ -1230,13 +1258,16 @@ function showGuide(kind, planId, topic) {
       if ($("more-locations")) $("more-locations").onclick = () => { limit += 12; refresh(); };
     } else {
       const words = search.value.toLowerCase().trim().split(/\s+/);
+      const notes = plan ? planHighlights(plan, y) : [];
       const results = topics.filter(([title, eligible, other, , keywords]) =>
         words.every(w => [title, eligible, other, keywords].join(" ").toLowerCase().includes(w)));
       $("guide-count").textContent = results.length ? "General guidance for in-network care. Age, risk and timing matter." : "No topic found. Try a shorter search or ask your plan.";
       $("guide-results").innerHTML = results.map(([title, eligible, other, url, ids]) =>
         `<details class="topic" ${search.value || (current && ids.split(" ").includes(state.item)) ? "open" : ""}>
           <summary>${title}</summary><b>Often preventive</b><p>${eligible}</p>
-          <b>Check separately</b><p>${other}</p>
+          ${ids.startsWith("vaccine") && notes.some(h => h.topic === "vaccine") ? benefitList(notes.filter(h => h.topic === "vaccine"))
+            : `<b>Check separately</b><p>${other}</p>`}
+          ${ids.includes("colonoscopy") && notes.some(h => h.topic === "colonoscopy") ? benefitList(notes.filter(h => h.topic === "colonoscopy")) : ""}
           ${ids.includes("colonoscopy") ? `<p><a href="${colonLaw}" target="_blank" rel="noopener noreferrer">Washington law ↗</a> also requires coverage for qualifying high-risk people under 50. Confirm cost sharing and screening frequency.</p>` : ""}
           ${ids.includes("mammo_dx") ? `<a href="${breastLaw}" target="_blank" rel="noopener noreferrer">Washington law ↗</a> · ` : ""}
           <a href="${url}" target="_blank" rel="noopener noreferrer">Federal guidance ↗</a>
@@ -1268,23 +1299,59 @@ function networkGuide(plan, year) {
   </div>`;
 }
 
+function groupedBenefits(matches, compact = false) {
+  const groups = new Map();
+  for (const { p, benefits } of matches) {
+    for (const h of benefits) {
+      const key = JSON.stringify([h.label, h.detail]);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push({ p, h });
+    }
+  }
+  const ordered = [...groups.values()].sort((a, b) => a[0].h.label.localeCompare(b[0].h.label, "en", { numeric: true }));
+  return ordered.map(entries => {
+    const { label, detail } = entries[0].h;
+    const names = [...new Set(entries.map(({ p }) => carrier(p.carrier).name))];
+    const links = entries.map(({ p, h }) =>
+      `<a href="${esc(h.source)}" target="_blank" rel="noopener noreferrer">${esc(planLabel(p))} ↗</a>
+       ${h.extra ? `<a href="${esc(h.extra)}" target="_blank" rel="noopener noreferrer">Covered vaccines ↗</a>` : ""}`).join("<br>");
+    const plans = `${esc(names.join(", "))} · ${plural(entries.length, "plan")}`;
+    if (compact) return `<details class="benefit-sources"><summary>${esc(label)} · ${plans}</summary>
+      <p>${esc(detail)}</p>${links}</details>`;
+    return `<section class="benefit-group"><h3>${esc(label)}</h3><p>${esc(detail)}</p>
+      <details class="benefit-sources"><summary>${plans}</summary>${links}</details></section>`;
+  }).join("");
+}
+
+function benefitList(benefits) {
+  return `<ul class="benefit-list">${benefits.map(h => `<li><strong>${esc(h.label)}</strong>
+    <div>${esc(h.detail)} <a href="${esc(h.source)}" target="_blank" rel="noopener noreferrer">Source ↗</a>
+    ${h.extra ? `<a href="${esc(h.extra)}" target="_blank" rel="noopener noreferrer">Covered vaccines ↗</a>` : ""}</div></li>`).join("")}</ul>`;
+}
+
+function highlightPreview(plan, year) {
+  const highlights = planHighlights(plan, year);
+  if (!highlights.length) return "";
+  return `<button type="button" class="benefit-preview" data-guide="highlights" data-for-plan="${plan.id}">
+    <strong>${esc(highlights[0].label)}</strong>
+    <span>Plan highlights →</span></button>`;
+}
+
 function preventionGuide(plan, year) {
-  const notes = p => {
-    const info = preventiveBenefits(p, year);
-    if (!info) return "";
-    return `<p>${info.colon} <a href="${info.colonUrl}" target="_blank" rel="noopener noreferrer">Screening benefit ↗</a></p>
-      <p>${info.travel} <a href="${info.travelUrl}" target="_blank" rel="noopener noreferrer">Vaccine benefit ↗</a></p>`;
-  };
   if (plan) {
     const summary = plan.source || books[year].designs[plan.design].source;
+    const notes = planHighlights(plan, year).filter(h => h.topic);
     return `<div class="guide-note"><b>${year} · ${esc(planLabel(plan))}</b>
-      ${notes(plan) || "<p>We haven’t verified additional screening or travel vaccine benefits for this plan. Ask your insurer about the exact service.</p>"}
+      ${notes.length ? benefitList(notes) : "<p>We haven’t verified additional screening or travel vaccine benefits for this plan. Ask your insurer about the exact service.</p>"}
       <a href="${esc(summary)}" target="_blank" rel="noopener noreferrer">Benefit summary ↗</a></div>`;
   }
-  const verified = books[year].plans.filter(p => preventiveBenefits(p, year));
-  return `<div class="guide-note"><b>Earlier colon screening and travel vaccines</b>
-    <p>Select a plan above to check the details. We found specific guidance for ${plural(verified.length, "plan")} in ${year}.</p>
-    <details><summary>View verified plan notes</summary>${verified.map(p => `<details class="topic"><summary>${esc(planLabel(p))}</summary>${notes(p)}</details>`).join("")}</details></div>`;
+  const matches = books[year].plans.map(p => ({
+    p, benefits: planHighlights(p, year).filter(h => h.topic === "vaccine"),
+  }));
+  return `<div class="guide-note"><b>Travel vaccine benefits · ${year}</b>
+    ${groupedBenefits(matches, true)}
+    <p>Select a plan to check details and high-risk colon screening. Other plans may also offer coverage.</p>
+    ${year === 2027 ? '<p><a href="https://www.lifewise.com/navigator/" target="_blank" rel="noopener noreferrer">LifeWise left King County in 2027 ↗</a>. Choose 2026 to see its benefits.</p>' : ""}</div>`;
 }
 
 function showDrugRules(id) {

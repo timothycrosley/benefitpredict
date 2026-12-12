@@ -1,50 +1,95 @@
-// Plan IDs repeat across years. Never carry booklet findings into a new year.
-const booklets2026 = {
-  "38498WA0320001": "049025", "38498WA0320003": "049040", "38498WA0320004": "049028",
-  "38498WA0320010": "052232", "38498WA0320011": "052238", "38498WA0320012": "052243",
-  "38498WA0320016": "068483",
-  "49831WA1940001": "045605", "49831WA1940005": "052301", "49831WA1940006": "052303",
-  "49831WA1940007": "052309", "49831WA1940009": "068523",
-};
-
+// Match the plan and year together. HIOS IDs can be reused with different benefits.
 const chpw = "https://individualandfamily.chpw.org/wp-content/uploads/cascade-select/content";
 export const directory = year => `${chpw}/member/directory/${year}/CHPW_CS_RX011_Pharmacy_Directory.pdf`;
 export const isCascadeSelect = plan => plan.carrier === "chpw" && plan.name.startsWith("Cascade Select ");
-
-function booklet(plan, year, page) {
-  const doc = year === 2026 && booklets2026[plan.id];
-  if (!doc) return null;
-  const domain = plan.carrier === "lifewise" ? "lifewisewa" : "premera";
-  return `https://www.${domain}.com/documents/${doc}_2026.pdf#page=${page}`;
-}
-
 export const breastLaw = "https://app6.leg.wa.gov/rcw/default.aspx?cite=48.43.076";
 export const colonLaw = "https://apps.leg.wa.gov/rcw/default.aspx?cite=48.43.043";
+const regence = {
+  // Product document, expanded immunization coinsurance, definition page, diagnostic breast exam page.
+  "2026:87718WA2170004": ["WMW30903", 10, 24, 25],
+  "2026:87718WA2170026": ["WMW30900", 50, 25, 26],
+  "2027:87718WA2170004": ["WMW30942", 10, 23, 31],
+  "2027:87718WA2170028": ["WMW30973", 50, 23, 31],
+};
+const policy = code => `https://apis.regence.com/v1/publicdocuments/sales/individual/productId/${code}/docType/OM/pdf?brand=blu`;
+const matchesYear = (plan, year) => [2026, 2027].includes(year) && plan.drugs?.endsWith("@" + year);
+const hasBooklet = plan => ["lifewise", "premera"].includes(plan.carrier) && plan.source;
 
 // Assumes a covered, medically necessary in-network exam evaluating an abnormality.
-// For HSA plans, only waive cost sharing if the plan booklet confirms it.
 export function breastBenefit(plan) {
   const year = Number(plan.drugs?.split("@")[1]);
-  const source = booklet(plan, year, 35);
+  const product = regence[`${year}:${plan.id}`];
+  let source;
+  if (product) source = policy(product[0]) + "#page=" + product[3];
+  else if (matchesYear(plan, year) && hasBooklet(plan)) source = plan.source + "#page=" + (year === 2026 ? 35 : 79);
   return { noCharge: !plan.hsa || Boolean(source), source: source || breastLaw };
 }
 
 export function preventiveBenefits(plan, year) {
-  if (isCascadeSelect(plan) && [2026, 2027].includes(year)) {
+  if (!matchesYear(plan, year)) return null;
+  if (isCascadeSelect(plan)) {
     const url = `${chpw}/plan/${year}_Cascade_Select_Evidence_of_Coverage.pdf`;
     return {
       colon: "CHPW includes high-risk colorectal screening before age 45. Screening can include required consultation, prescribed bowel prep, anesthesia and polyp removal.",
+      travelLabel: "Travel vaccines at pharmacies",
       travel: "CHPW lists travel vaccines given by a pharmacist at a pharmacy under its prescription benefit. Confirm the specific vaccine and cost before booking.",
       colonUrl: url + "#page=41", travelUrl: url + "#page=49",
     };
   }
-  const url = booklet(plan, year, 71);
-  if (!url) return null;
+  const product = regence[`${year}:${plan.id}`];
+  if (product) {
+    const [code, rate, page] = product;
+    return {
+      travelLabel: `Travel vaccines · ${rate}% after deductible`,
+      travel: `For covered travel vaccines under expanded immunizations, you pay ${rate}% in network after your deductible. Confirm the vaccine with Regence.`,
+      travelUrl: policy(code) + "#page=7", definitionUrl: policy(code) + "#page=" + page,
+    };
+  }
+  if (!hasBooklet(plan)) return null;
   return {
     colon: "High-risk colorectal screening can qualify before age 45. The booklet includes screening colonoscopy, medically necessary anesthesia, and removal and testing of polyps found during screening.",
-    travel: "The booklet lists travel immunizations at a travel clinic or county health department at no charge, in or out of network. Confirm the exact vaccine and any separate consultation fee.",
-    colonUrl: url, travelUrl: url,
+    travelLabel: "$0 travel vaccines",
+    travel: "Travel immunizations cost $0 at a travel clinic or county health department, in or out of network. Confirm your vaccine and any separate consultation fee.",
+    colonUrl: plan.source + "#page=" + (year === 2026 ? 71 : 81),
+    travelUrl: plan.source + "#page=" + (year === 2026 ? 71 : 80),
   };
+}
+
+/** Sourced highlights are informational. They do not discount the annual estimate. */
+export function planHighlights(plan, year) {
+  if (!matchesYear(plan, year)) return [];
+  const highlights = [];
+  const add = (label, detail, source, topic, extra) => highlights.push({ label, detail, source, topic, extra });
+  const info = preventiveBenefits(plan, year);
+  if (info) add(info.travelLabel, info.travel, info.travelUrl, "vaccine", info.definitionUrl);
+  if (info?.colon) add("High-risk colon screening under 45", info.colon, info.colonUrl, "colonoscopy");
+  if (plan.id === "38498WA0320010" && year === 2026) {
+    add("$15 acupuncture visits", "Covered in-network office and clinic visits have a $15 copay with no deductible or visit limit. Other outpatient services can cost more.", plan.source + "#page=21");
+  }
+  const virtual = plan.virtual;
+  if (plan.carrier === "regence" && plan.id === "87718WA2170004" && virtual?.free?.includes("mental")) {
+    add("$0 telehealth", "Covered in-network telehealth visits have no deductible or coinsurance. Confirm your provider offers the visit virtually.", virtual.source + "#page=9");
+    add("Four $60 visits", "The first four eligible primary, specialist or urgent care visits share one annual limit. Virtual visits don’t use it.", virtual.source + "#page=7");
+  }
+  if (plan.carrier === "premera" && ["49831WA1940001", "49831WA1940003", "49831WA1940004"].includes(plan.id)) {
+    add("First two PCP visits $1 each", "The discount applies to visits with your designated primary care provider. Other providers may cost more.", plan.source + "#page=" + (year === 2026 ? 73 : 83));
+  }
+  if (plan.carrier === "kaiser" && virtual?.free?.includes("pcp")) {
+    add("$0 phone and video visits", "Kaiser lists no charge for covered phone and video visits. Separate tests or prescriptions may cost extra.", virtual.source + "#page=" + ({ Bronze: 12, Silver: plan.id === "80473WA1000001" ? 14 : 13, Gold: plan.name.includes("Vital") ? 14 : 15 }[plan.metal]));
+  }
+  if (plan.carrier === "ambetter") {
+    if (plan.id === "61836WA0050008") add("$3 preferred generics", "The retail copay applies to preferred generics only. Other generic drugs have a $15 retail copay.", `https://api.centene.com/SBC/${year}/61836WA0050008-01.pdf#page=3`);
+    add("$0 Virtual 24/7 Care", "Use Ambetter’s Virtual 24/7 Care service for eligible urgent visits.", virtual.source);
+    add("My Health Pays rewards", "Qualifying activities such as wellness visits can earn rewards. Eligibility and redemption rules apply.", "https://www.ambetterhealth.com/en/wa/programs-savings/my-health-pays/");
+  }
+  if (isCascadeSelect(plan)) {
+    add("$0 virtual urgent care", "Use CHPW Virtual Care through MDLive. Other virtual services can have cost sharing.", virtual.source);
+    if (year === 2027) add("Screening rewards", "MemberFirst offers gift cards for completing qualifying preventive screenings.", chpw + "/navigator/CS_MK328_OEP_Renewal_Guide_Flyer_2027.pdf#page=2", "screening");
+  }
+  if (plan.carrier === "molina" && year === 2026) {
+    add("$0 Teladoc virtual care", "Molina lists Teladoc virtual care at no extra cost. Check which visit types qualify.", "https://www.molinahealthcare.com/~/media/Molina/PublicWebsite/PDF/members/wa/en-US/Marketplace/2026/wabrochure2026.pdf#page=1");
+  }
+  return highlights;
 }
 
 // These are lookup routes, not proof that a particular store participates.

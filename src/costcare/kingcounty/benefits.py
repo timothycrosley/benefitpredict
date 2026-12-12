@@ -69,6 +69,15 @@ CASCADE_SILVER_CSR: dict[str, dict] = {
 
 PREMERA_BRONZE = "$50 $100* $75 $50 $100* 40%* 40%* 40%* 40%* $100* $50 $50 $100* 40%* 40%* 40%* 40%* 40%* $35 40%* 45%* 50%*"
 
+# Premera's on-exchange documents, indexed at
+# https://www.premera.com/visitor/summary-benefits-coverage/individual
+def _premera_2027(code: str, kind: str = "SBC") -> str:
+    return (
+        "https://apim.ag.prod.premera.net/api/v1.0/Document/Visitor/PBC%20WA/2027/"
+        f"MCA%20PBC%20WA%20Individual%20FINR%20{kind}%20with%20PBC%20WA%20On%20Exchange%20%28{code}%29.pdf"
+    )
+
+
 # Non-standard plans, keyed by HIOS plan id.
 OTHER: dict[str, dict] = {
     "61836WA0050008": _design(1450, 7500, "$15 $35 $15 $0 $35 20%* $15 20%* 20%* 20%* $15 $15 $35 20%* 20%* 20%* 20%* 20%* $15 $30 25%* 30%*", assumed=["chiro", "acupuncture", "allergy"], source=AMB.format("61836WA0050008", "01"), tip="A short list of preferred generics costs $3 instead of $15."),
@@ -77,8 +86,8 @@ OTHER: dict[str, dict] = {
     "80473WA1000020": _design(6500, 11000, "$50 $90 $50 $0 $90 40%* $85 $90 40%* $90 $50 $50 $90 40%* $0* $950* 40%* 40%* $30 40%* 50%* 50%*", assumed=["pt", "allergy", "dme"], source=KP),
     "80473WA1000002": _design(1000, 8000, "$10 $45 $10 $0 $45 30%* $40 $45 30%* $45 $10 $10 $45 30%* $0* $450* 30%* 30%* $10 $40 40%* 50%*", assumed=["pt", "allergy", "dme"], source=KP),
     "80473WA1000013": _design(2100, 7000, "$20* $40* $20* $0* $45* 20%* 20%* 20%* 20%* $40* $20* $20* $40* 20%* 20%* 20%* 20%* 20%* $20* 20%* 50%* 50%*", assumed=["pt", "allergy", "dme"], source=KP, hsa=True),
-    "49831WA1940001": _design(1500, 6800, "$15 $45 $45 $15 $45 30%* 30%* 30%* 30%* $45 $15 $15 $45 30%* 30%* 30%* 30%* 30%* $10 30%* 45%* 50%*", first=[{"rows": ["pcp"], "count": 2, "copay": 1}], assumed=["virtual", "chiro", "acupuncture", "allergy"], stale="Premera has not posted a 2027 benefit summary for this plan. Its 2027 premium and deductible are confirmed; copays and the out-of-pocket limit are from 2026.", source="https://www.premera.com/documents/045675_2026.pdf"),
-    "49831WA1940003": _design(6800, 8800, PREMERA_BRONZE, first=[{"rows": ["pcp"], "count": 2, "copay": 1}], assumed=["virtual", "chiro", "acupuncture", "allergy"], stale="Premera has not posted a 2027 benefit summary for this plan. Its 2027 premium and deductible are confirmed; copays and the out-of-pocket limit are from 2026.", source="https://www.premera.com/documents/045681_2026.pdf"),
+    "49831WA1940001": _design(1500, 7000, "$15 $45 $45 $15 $45 30%* 30%* 30%* 30%* $45 $45 $45 30%* 30%* 30%* 30%* 30%* 30%* $10 30%* 45%* 50%*", first=[{"rows": ["pcp"], "count": 2, "copay": 1}], assumed=["virtual"], source=_premera_2027("6adac2f2f1")),
+    "49831WA1940003": _design(6800, 9600, "$50 $100* $75 $50 $100* 40%* 40%* 40%* 40%* $100* 40%* 40%* 40%* 40%* 40%* 40%* 40%* 40%* $35 40%* 45%* 50%*", first=[{"rows": ["pcp"], "count": 2, "copay": 1}], assumed=["virtual"], source=_premera_2027("6adac2f476")),
     "87718WA2170004": _design(9000, 12000, "10%* 10%* 10%* $0 " + " ".join(["10%*"] * 14) + " $15 30%* 40%* 50%*", first=[{"rows": ["pcp", "specialist", "urgent"], "count": 4, "copay": 60}], assumed=["allergy"], source=REG.format("WMW30942")),
     "87718WA2170028": _design(10000, 12000, _flat("50%*", "20%* 30%* 40%* 50%*"), assumed=["allergy"], source=REG.format("WMW30973")),
     "62650WA0020005": _design(11750, 11750, "0%* 0%* 0%* $0 " + " ".join(["0%*"] * 18), assumed=["chiro", "acupuncture", "allergy"], source=UHC.format("62650WA0020005")),
@@ -131,12 +140,28 @@ OTHER_2026: dict[str, dict] = {
     "62650WA0020020": _design(500, 7500, "$10 $40 $35 $0 $50 $500* $10 $65* $300* $35* $35* $35* $40 45%* $300* $300* 0%* $1500* $3 $60 30%* 40%*", max_days=3, assumed=_ALT, source=UHC_2026.format("62650WA0020020"), hospital={"lab": rule("$65"), "xray": rule("$120*"), "surgery": rule("$450*")}, tip="Labs and scans at a hospital cost far more than at a free-standing center on this plan."),
 }
 
-# Plans with their own booklet for a standard design.
-BOOKLETS_2026 = {"38498WA0320010": "https://www.lifewisewa.com/documents/052232_2026.pdf"}
+# Carrier-specific booklets for coverage details that vary even on standard plans.
+BOOKLETS_2026 = {
+    **{f"38498WA032{suffix}": f"https://www.lifewisewa.com/documents/{doc}_2026.pdf" for suffix, doc in {
+        "0001": "049025", "0003": "049040", "0004": "049028", "0010": "052232",
+        "0011": "052238", "0012": "052241", "0016": "068483",
+    }.items()},
+    **{f"49831WA194{suffix}": f"https://www.premera.com/documents/{doc}_2026.pdf" for suffix, doc in {
+        "0001": "045605", "0003": "045606", "0004": "045607", "0005": "052300",
+        "0006": "052303", "0007": "052309", "0008": "045608", "0009": "068523",
+    }.items()},
+}
+BOOKLETS_2027 = {
+    f"49831WA194{suffix}": _premera_2027(code, "Medical%20Booklet")
+    for suffix, code in {
+        "0001": "6adac6b07f", "0003": "6adac6becf", "0005": "6adac6b051",
+        "0006": "6adac6b588", "0007": "6adac6ba9c", "0009": "6adac6be22",
+    }.items()
+}
 
 BY_YEAR = {
     2026: {"cascade": CASCADE_2026, "csr": CASCADE_SILVER_CSR_2026, "other": OTHER_2026, "booklets": BOOKLETS_2026},
-    2027: {"cascade": CASCADE, "csr": CASCADE_SILVER_CSR, "other": OTHER, "booklets": {}},
+    2027: {"cascade": CASCADE, "csr": CASCADE_SILVER_CSR, "other": OTHER, "booklets": BOOKLETS_2027},
 }
 
 # The full policies. Their telehealth benefit covers "a remote Provider", not just one video service.

@@ -203,3 +203,15 @@ def test_drug_list_tiers_match_copays():
     assert [_covered(s, row, "sertraline") for s in ("regence", "uhc", "molina")] == ["2", "1", "1"], "some lists start at a $0 tier"
     plans = {p["id"]: list_for(p) for p in king_county_filings(2026)}
     assert plans["49831WA1940008"] == "premera-hsa" and plans["61836WA0050008"] == "ambetter" and plans["61836WA0050036"] == "ambetter-cascade"
+
+
+def test_premera_2027_preferred_cost_sharing_and_sources():
+    plans, designs = plan_rows(king_county_filings())
+    gold, bronze = (designs[key] for key in ("49831WA1940001", "49831WA1940003"))
+    assert (gold["oop_max"], bronze["oop_max"]) == (7000, 9600)
+    assert gold["rules"]["acupuncture"] == benefits.rule("$45")
+    assert bronze["rules"]["chiro"] == benefits.rule("40%*")
+    assert gold["rules"]["allergy"] == benefits.rule("30%*")
+    for plan in plans:
+        if plan["carrier"] == "premera":
+            assert "/2027/" in plan["source"] and "Booklet" in plan["source"]

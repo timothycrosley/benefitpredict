@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import * as E from "../site/engine.js";
-import { breastBenefit, pharmacyLeads, pharmacyMatches, pharmacyRoutes, preventiveBenefits } from "../site/coverage.js";
+import { breastBenefit, pharmacyLeads, pharmacyMatches, pharmacyRoutes, planHighlights, preventiveBenefits } from "../site/coverage.js";
 
 const data = name => JSON.parse(readFileSync(new URL(`../site/data/${name}.json`, import.meta.url)));
 const books = data("plans");
@@ -63,7 +63,10 @@ test("qualifying diagnostic breast exams use state rules without changing screen
   assert.equal(E.simulate(silver, design, [{ item: exam, qty: 1 }]).owe, 0);
   const bronze = y => books[y].plans.find(p => p.id === "49831WA1940007");
   assert.equal(breastBenefit(bronze(2026)).noCharge, true);
-  assert.equal(breastBenefit(bronze(2027)).noCharge, false);
+  assert.equal(breastBenefit(bronze(2027)).noCharge, true);
+  assert.match(breastBenefit(bronze(2027)).source, /2027.*#page=79/);
+  const unverified = books[2027].plans.find(p => p.hsa && p.carrier === "ambetter");
+  assert.equal(breastBenefit(unverified).noCharge, false);
 });
 
 test("pharmacy examples stay separate from local matches and respect the plan year", () => {
@@ -93,4 +96,38 @@ test("drug comparisons preserve missing evidence and do not substitute a listed 
   const plans = [{ drugs: "a" }, { drugs: "b" }];
   const selected = { on: { a: "-" }, twinItem: { on: { a: "2p" } } };
   assert.deepEqual(E.formularyGroups(plans, selected).map(g => g.rule), [{ out: true }, null]);
+});
+
+test("all seven 2026 LifeWise plans and six 2027 Premera plans show $0 travel vaccines with location limits", () => {
+  for (const [year, carrier, count, page] of [[2026, "lifewise", 7, 71], [2027, "premera", 6, 80]]) {
+    const plans = books[year].plans.filter(p => p.carrier === carrier);
+    assert.equal(plans.length, count);
+    for (const plan of plans) {
+      const [travel] = planHighlights(plan, year);
+      assert.equal(travel.label, "$0 travel vaccines");
+      assert.match(travel.detail, /travel clinic or county health department/);
+      assert.equal(travel.source, plan.source + "#page=" + page);
+      assert.deepEqual(planHighlights(plan, year === 2026 ? 2027 : 2026), []);
+    }
+  }
+});
+
+test("no cost, pharmacy coverage and expanded vaccine coinsurance remain distinct", () => {
+  const notes = id => planHighlights(books[2027].plans.find(p => p.id === id), 2027);
+  assert.match(notes("87718WA2170004")[0].label, /10% after deductible/);
+  assert.match(notes("87718WA2170028")[0].label, /50% after deductible/);
+  assert.equal(notes("87718WA2170015").length, 0);
+  assert.equal(notes("18581WA0140002")[0].label, "Travel vaccines at pharmacies");
+  assert.equal(notes("61836WA0050008")[0].label, "$3 preferred generics");
+});
+
+test("every highlight is sourced and confined to the selected year", () => {
+  for (const [year, book] of Object.entries(books)) {
+    for (const p of book.plans) {
+      for (const h of planHighlights(p, Number(year))) {
+        assert.ok(h.label && h.detail && new URL(h.source).protocol === "https:");
+        assert.ok(!h.source.includes(year === "2026" ? "2027" : "2026"));
+      }
+    }
+  }
 });

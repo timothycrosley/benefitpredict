@@ -421,3 +421,26 @@ dialog:has(.guide) form { position: sticky; top: 0; background: var(--panel); z-
 .ticks.drug .unlisted { padding: 8px; border-radius: 6px; }
 .ticks.drug .unlisted::before { color: inherit; }
 .drug-rule .tag { font-size: 14px; padding: 2px 8px; }
+
+/* Plan-specific benefits */
+.benefit-preview { display: flex; align-items: center; justify-content: space-between; text-align: left; gap: 6px 12px; flex-wrap: wrap; width: 100%; padding: 10px 12px; margin-top: 10px; border: 0; border-radius: 9px; background: var(--tint); color: var(--brand); font-size: 14px; }
+.benefit-preview:hover span { text-decoration: underline; }
+.best .benefit-preview { background: #ffffff16; color: #d5fff2; }
+.benefit-label { display: block; color: var(--brand); font-size: 13px; font-weight: 600; margin-top: 4px; }
+.benefit-group { padding-block: 12px; border-top: 1px solid var(--line); }
+.benefit-list { padding: 0; margin: 8px 0 14px; list-style: none; font-size: 14px; }
+.benefit-list li { padding-left: 12px; border-left: 3px solid var(--brand); }
+.benefit-list li + li { margin-top: 12px; }
+.benefit-list strong { color: var(--brand); }
+.benefit-list a { white-space: nowrap; }
+.comparison .benefit-list { min-width: 170px; }
+.benefit-sources { margin-top: 10px; }
+.benefit-sources summary { color: var(--brand); }
+@media (max-width: 1160px) {
+  .resources { flex-direction: column; gap: 0; }
+  .notice { padding-top: 2px; }
+}
+@media (max-width: 520px) {
+  #guides { width: 100%; gap: 4px; align-items: stretch; }
+  #guides button { flex: 1; flex-direction: column; justify-content: center; gap: 2px; font-size: 12px; padding: 8px 0; }
+}
