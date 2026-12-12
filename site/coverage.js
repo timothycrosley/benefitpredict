@@ -48,6 +48,15 @@ export function preventiveBenefits(plan, year) {
   };
 }
 
+export function regenceVideoBenefit(plan) {
+  if (plan.id !== "87718WA2170004" || !plan.virtual?.free?.includes("mental")) return null;
+  return {
+    label: "$0 video visits for primary care, urgent care and behavioral health",
+    detail: "In-network video visits cost $0 for primary care, urgent care, mental health and substance use treatment. Other specialist visits have the usual cost sharing, even by video.",
+    source: plan.virtual.source + "#page=" + (plan.drugs.endsWith("@2026") ? 36 : 35),
+  };
+}
+
 export function planHighlights(plan, year) {
   if (!matchesYear(plan, year)) return [];
   const highlights = [];
@@ -59,8 +68,9 @@ export function planHighlights(plan, year) {
     add("$15 acupuncture visits", "Covered in-network office and clinic visits have a $15 copay with no deductible or visit limit. Other outpatient services can cost more.", plan.source + "#page=21");
   }
   const virtual = plan.virtual;
-  if (plan.carrier === "regence" && plan.id === "87718WA2170004" && virtual?.free?.includes("mental")) {
-    add("$0 telehealth", "Covered in-network telehealth visits have no deductible or coinsurance. Confirm your provider offers the visit virtually.", virtual.source + "#page=9");
+  const video = regenceVideoBenefit(plan);
+  if (video) {
+    highlights.push(video);
     add("Four $60 visits", "The first four eligible primary, specialist or urgent care visits share one annual limit. Virtual visits don’t use it.", virtual.source + "#page=7");
   }
   if (plan.carrier === "premera" && ["49831WA1940001", "49831WA1940003", "49831WA1940004"].includes(plan.id)) {

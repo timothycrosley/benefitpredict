@@ -1,5 +1,5 @@
 import { finderMatch, listed, localStores, searchStores, storeKey, storeLabel } from "./pharmacies.js";
-import { breastBenefit, breastLaw, colonLaw, directory, isCascadeSelect, pharmacyLeads, pharmacyRoutes, planHighlights, topics } from "./coverage.js";
+import { breastBenefit, breastLaw, colonLaw, directory, isCascadeSelect, pharmacyLeads, pharmacyRoutes, planHighlights, regenceVideoBenefit, topics } from "./coverage.js";
 import { comparisonData, householdError, parseAges } from "./inputs.js";
 import * as E from "./engine.js";
 
@@ -321,10 +321,13 @@ function hospitalExtra(it, price, plan, design) {
   return { low, typical, high, text: high - low < 5 ? `about ${usd0(typical)}` : `about ${usd0(low)} to ${usd0(high)}` };
 }
 
-/** Who the video price applies to: any in-network provider, or only the plan's own service. */
-const videoWith = ({ virtual: v }) => v.any_provider
-  ? `<a href="${esc(v.source)}">any in-network provider</a> who offers video, including ${esc(v.by)}`
-  : `visits through <a href="${esc(v.source)}">${esc(v.by)}</a> only, not your own doctor or therapist`;
+function videoTerms(plan, showScope = true) {
+  const v = plan.virtual;
+  const benefit = regenceVideoBenefit(plan);
+  if (benefit) return `${showScope ? benefit.detail + " " : ""}Use <a href="${esc(benefit.source)}">any in-network provider offering video</a>, including ${esc(v.by)}.`;
+  if (v.any_provider) return `The lower video price applies only to primary care with <a href="${esc(v.source)}">an in-network provider offering video</a>, including ${esc(v.by)}.`;
+  return `The video price applies only to visits through <a href="${esc(v.source)}">${esc(v.by)}</a>.`;
+}
 
 /** What this visit costs by video, or null if that isn't cheaper than `owe`. */
 function videoCost(it, plan, design, price, owe) {
@@ -379,8 +382,8 @@ function drawEob(it, plan, design, chosen) {
       <p class="owe"><span>You'd owe in person</span><strong>${usd(owe)}</strong></p>
       <p class="owe video"><span>You'd owe by video</span><strong>${usd(video)}</strong></p>
     </div>
-    <p>The video price is for ${videoWith(plan)}. Everything else on this page is for an in-person visit.</p>`}
-    ${free ? `<p>${esc(carrier(plan.carrier).name)}'s own virtual care service is free on this plan.</p>` : [...new Set(claims.map((c) => explain(c, design, it.group === "rx")))].map((t) => `<p>${esc(t)}</p>`).join("")}
+    <p>${videoTerms(plan)} Everything else on this page is for an in-person visit.</p>`}
+    ${free ? `<p>${regenceVideoBenefit(plan) ? videoTerms(plan) : `${esc(carrier(plan.carrier).name)}'s own virtual care service is free on this plan.`}</p>` : [...new Set(claims.map((c) => explain(c, design, it.group === "rx")))].map((t) => `<p>${esc(t)}</p>`).join("")}
     ${it.tierSet ? '<p class="note">This bill uses your tier override for this plan and year. The published drug list is shown below.</p>' : ""}
     ${it.group === "rx" ? drugStatus(it, plan, design) : ""}
     ${design.deductible ? `<p class="small muted" style="margin:14px 0 0">Deductible after this: ${usd0(used)} of ${usd0(design.deductible)}</p><div class="meter"><i style="width:${(used / design.deductible) * 100}%"></i></div>` : ""}
@@ -892,7 +895,7 @@ function drawChoose() {
             ${annual < gross ? `<p class="reward-line">Est. rewards <b>−${usd0(gross - annual)}</b></p>` : ""}</div>
         </div>
       </div>
-      <div class="overview-foot">${usd(best.monthly)}/mo premium${best.videoSaves >= 1 && state.sort !== "worst" ? ` · Video care uses ${videoWith(best.plan)}` : ""}
+      <div class="overview-foot">${usd(best.monthly)}/mo premium${best.videoSaves >= 1 && state.sort !== "worst" ? `<div>${videoTerms(best.plan)}</div>` : ""}
         ${appliedSavings(best)}
         ${!help.nobodyLeft && (help.kids || help.pregnant) ? `<div>Estimate covers ${plural(help.ages.length, "adult")}. See Apple Health eligibility below.</div>` : ""}
       </div>
@@ -969,7 +972,7 @@ function planRow(r) {
         ${r.savings.state ? `<tr><th scope="row">Cascade Care Savings</th><td>−${usd(r.savings.state)}</td></tr>` : ""}
         <tr class="total"><th scope="row">You pay</th><td>${usd(r.monthly)}</td></tr></tbody></table>` : ""}
       ${run.lines.length ? `<table class="lines"><caption>Care</caption><tbody>${run.lines.map((l) => `<tr><th scope="row">${esc(l.item.name)} <span class="muted">×${l.qty}</span>${l.item.video ? ` <span class="tag">Video</span>` : ""}${drugTags(l.item)}</th><td>${usd(l.owe)}</td></tr>`).join("")}<tr class="total"><th scope="row">Your share of care</th><td>${usd(run.owe)}</td></tr></tbody></table>` : ""}
-      ${r.videoSaves >= 1 ? `<p class="small">The video price is for ${videoWith(plan)}. This assumes every visit tagged Video can be done that way.</p>` : ""}
+      ${r.videoSaves >= 1 ? `<p class="small">${videoTerms(plan, false)} This assumes every visit tagged Video can be done that way.</p>` : ""}
       ${run.lines.some((l) => l.item.found) ? `<p class="small">Medicines use ${listLink(plan, "this plan's drug list")}. A missing preapproval flag doesn’t confirm unrestricted coverage. Anything not on the list is at full price and doesn't count toward your limits.</p>` : ""}
       ${r.stores.length ? `<h3>Your pharmacies</h3><ul class="ticks">${r.stores.map(s =>
         `<li class="${listed(pharmacies, s, plan, 2027) ? "yes" : "maybe"}">${esc(storeLabel(s))} · ${storeStatus(s, plan, 2027)}</li>`).join("")}</ul>` : ""}

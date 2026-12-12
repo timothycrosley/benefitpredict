@@ -265,6 +265,10 @@ test("video visits swap in only where the plan's documents support it", () => {
   assert.ok(year(essential, [["therapy", 45]], false).owe > 4000);
   assert.equal(year(essential, [["therapy", 45]], true).owe, 0);
   assert.equal(year(essential, [["couples", 3]], true).owe, 0);
+  for (const id of ["specialist", "specialist_new"]) {
+    assert.equal(E.byVideo(plan(essential), item(id), true).video, undefined);
+    assert.equal(year(essential, [[id, 1]], true).owe, year(essential, [[id, 1]], false).owe);
+  }
   // Its policy covers video with any in-network provider; Ambetter's is its own service only.
   assert.equal(plan(essential).virtual.any_provider, true);
   assert.equal(plan("61836WA0050036").virtual.any_provider, undefined);
