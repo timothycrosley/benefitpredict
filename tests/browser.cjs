@@ -60,6 +60,7 @@ async function exercise(browser, width, colorScheme) {
   await audit(page,"Compare");
   const support = page.locator('aside.support a.btn[href="https://pnw.kids"]');
   assert.ok(await support.isVisible());
+  assert.equal((await page.locator("aside.support").boundingBox()).width, (await page.locator("#choose").boundingBox()).width);
   assert.match(await support.innerText(), /pnw\.kids/);
   await page.selectOption("#insurer","regence");
   assert.equal(await page.locator("details.plan").count(),6);

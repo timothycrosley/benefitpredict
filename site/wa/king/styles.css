@@ -200,8 +200,14 @@ button:active { transform: scale(.96); }
 .about ul { padding: 0; margin: 0; list-style: none; }
 .about li + li { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
 a.btn { display: inline-flex; align-items: center; text-decoration: none; }
-.support { background: var(--tint); border-radius: var(--radius); padding: 20px; margin-top: 28px; max-width: 760px; }
+.support { background: var(--tint); border-radius: var(--radius); padding: 20px; margin-top: 28px; }
 .support p:last-child { margin: 0; }
+@media (min-width: 900px) {
+  .support { display: grid; grid-template-columns: 1fr auto; column-gap: 32px; padding: 24px; }
+  .support h2 { margin: 0 0 6px; }
+  .support p { margin: 0; }
+  .support p:last-child { grid-column: 2; grid-row: 1 / 3; align-self: center; }
+}
 .foot { color: var(--muted); font-size: 14px; padding-block: 20px 40px; }
 
 @media (max-width: 900px) {
