@@ -1,0 +1,69 @@
+{
+  "year": 2023,
+  "cohorts": [
+    {
+      "code": "I10",
+      "label": "High blood pressure",
+      "service": "pcp",
+      "n": 948,
+      "median": 1,
+      "p75": 2
+    },
+    {
+      "code": "E11",
+      "label": "Type 2 diabetes",
+      "service": "pcp",
+      "n": 681,
+      "median": 2,
+      "p75": 3
+    },
+    {
+      "code": "E78",
+      "label": "Cholesterol and lipid disorders",
+      "service": "pcp",
+      "n": 677,
+      "median": 1,
+      "p75": 2
+    },
+    {
+      "code": "M54",
+      "label": "Back pain",
+      "service": "pcp",
+      "n": 206,
+      "median": 1,
+      "p75": 2
+    },
+    {
+      "code": "J45",
+      "label": "Asthma",
+      "service": "pcp",
+      "n": 133,
+      "median": 1,
+      "p75": 2
+    },
+    {
+      "code": "I25",
+      "label": "Chronic ischemic heart disease · cardiology",
+      "service": "specialist",
+      "n": 200,
+      "median": 1,
+      "p75": 2
+    },
+    {
+      "code": "E03",
+      "label": "Hypothyroidism",
+      "service": "pcp",
+      "n": 102,
+      "median": 1,
+      "p75": 2
+    },
+    {
+      "code": "F41",
+      "label": "Anxiety disorders",
+      "service": "pcp",
+      "n": 167,
+      "median": 1,
+      "p75": 2
+    }
+  ]
+}

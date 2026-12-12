@@ -603,3 +603,26 @@ dialog:has(.example-guide) { padding-bottom: 0; }
   .comparison tr { break-inside: avoid; }
   .comparison table { font-size: 11px; }
 }
+
+/* Separate local evidence from the plan's own estimate. */
+#my-benefits details, .plan .body > details { margin-block: 12px; font-size: 14px; }
+.best .area-preview { display: block; width: 100%; padding: 8px 0; }
+.care-actions { display: flex; flex-wrap: wrap; gap: 6px 18px; padding-block: 12px; margin-block: 12px; border-block: 1px solid var(--line); }
+.care-actions button, .hospital-ref { text-align: left; font-size: 14px; }
+.hospital-ref { margin: 0 8px 10px; }
+.community { overflow-wrap: anywhere; }
+.community input:not([type=checkbox]), .community select { width: 100%; min-width: 0; margin-block: 5px; }
+.community label { display: block; }
+.community .check { display: flex; }
+.community ul { padding-inline-start: 18px; }
+.community li { margin: 12px 0; }
+.community h3 { margin: 18px 0 6px; }
+.community p, .community li { font-size: 15px; }
+.community .hint { font-size: 13px; }
+.local-head { padding: 14px; margin: 12px 0; background: var(--tint); border-radius: 12px; }
+.local-list button.link { display: flex; align-items: center; text-decoration: none; justify-content: space-between; gap: 14px; text-align: left; width: 100%; }
+.local-list button:hover span { text-decoration: underline; }
+.local-list button b { white-space: nowrap; }
+.local-list button.link, .center { padding: 12px 0; border-top: 1px solid var(--line); font-size: 15px; }
+.local-list small { color: var(--muted); }
+dialog:has(.community) { width: min(94%, 640px); }

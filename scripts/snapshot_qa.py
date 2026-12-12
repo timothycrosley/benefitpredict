@@ -36,6 +36,28 @@ def inventory(folder):
             counts[f"Plans · {year} · {carrier}"] = total
         for carrier in areas["years"][year]["networks"]:
             counts[f"Medical network document · {year} · {carrier}"] = 1
+    for name, label, fields, stamp in (
+        ("community", "Health centers", ["centers", "hospitals"], "centersDate"),
+        ("practices", "CMS clinicians", ["people"], "released"),
+        ("marketplace", "Exchange examples", ["examples"], "checked"),
+        ("hospital-prices", "Hospital prices", ["hospitals"], "checked"),
+        ("rx-identity", "FDA drug identities", ["drugs"], "ndcDate"),
+        ("meps", "MEPS", ["cohorts"], None),
+    ):
+        if not (folder / f"{name}.json").exists():
+            continue  # old snapshots can predate a source
+        data = read(name)
+        if stamp:
+            dates[label] = data[stamp]
+        for key in fields:
+            counts[f"{label} · {key}"] = len(data[key])
+        if name == "community":
+            dates.update({f"CMS · {k}": v for k, v in data["releases"].items()})
+            hospitals = data["hospitals"].values()
+            for field in ("stars", "tier", "fees", "survey", "safety", "infection"):
+                counts[f"Hospital records · {field}"] = sum(bool(h.get(field)) for h in hospitals)
+        if name == "rx-identity":
+            dates["Orange Book file"] = data["orangeFileDate"]
     return dates, counts
 
 

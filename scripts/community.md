@@ -1,0 +1,17 @@
+# Local care and hospital assistance
+
+Run `uv run --frozen python scripts/community.py --clinicians` from the repository root. Install Poppler's `pdftotext` first. Allow about 1.5 GB of scratch space. Use `--out DIRECTORY` to inspect a candidate without replacing site data. Local testing can reuse one download with `--cache DIRECTORY`. Always start a new refresh with an empty cache. Omitting `--clinicians` leaves practice hints untouched.
+
+## Linking records
+
+* [CMS hospital data](https://data.cms.gov/provider-data/dataset/xubh-q36u) establishes the county inventory. Use the certification number for overall ratings, HCAHPS survey stars, PSI 90 safety and C. difficile infection comparisons. Each measure has its own reporting window. One ID may cover several campuses. Unavailable results stay blank.
+* Review every addition to LINKS against the facility, state license, location and [hospital policy list](https://doh.wa.gov/data-and-statistical-reports/healthcare-washington/hospital-and-patient-data/hospital-policies). Both Swedish licenses share a policy. A shared policy does not merge their clinic fee filings. Only reviewed billing group names can open a profile directly. Never apply a hospital score to every clinician at a system.
+* [Washington facility fee reports](https://doh.wa.gov/data-and-statistical-reports/healthcare-washington/hospital-and-patient-data/hospital-financial-data/hospital-facility-fees) use the newest available workbook per license from 2024 onward. Read sections a and b of the first sheet. Counts measure historical clinic activity. No fee is inferred for a particular visit, and a missing report cannot establish zero charges.
+* [HRSA sites](https://data.hrsa.gov/DataDownload/DD_Files/Health_Center_Service_Delivery_and_LookAlike_Sites.csv) require active status and county FIPS 53033. Preserve site type and setting. A directory entry cannot guarantee availability.
+* [CMS clinician data](https://data.cms.gov/provider-data/dataset/mj5m-pzi6) is filtered to Washington, the existing ZIP list and NPIs already in doctors.json. Only distinct specialty and city pairs are retained. Search loads the whole local file when needed. Network membership, credential status and patient acceptance require separate confirmation.
+
+## Annual review
+
+Check the [state tier list](https://doh.wa.gov/sites/default/files/2022-10/HospitalTierListing.pdf), [state law](https://app.leg.wa.gov/rcw/default.aspx?cite=70.170.060) and [federal guidelines](https://aspe.hhs.gov/poverty-guidelines/) before updating the screen. The 2026 base is $15,960 plus $5,680 per additional person. The state bands for full, 75% and 50% assistance end at 300%, 350% and 400% for tier 1 and 200%, 250% and 300% for tier 2. Review these constants, copy and boundary tests together each year. A new tier for a reviewed facility stops the build. The browser keeps assistance inputs only in the open dialog. These potential discounts never change plan rankings.
+
+The [monthly workflow](../.github/workflows/monthly.yml) compares inventories and release dates with the previous snapshot. Inspect the diff even if counts stay level. The separate link check fingerprints the official CDC adult schedules and USPSTF A/B tables, including cell attributes. Changed content, markup or failed access calls for manual review before updating the hashes in check_sources.py. The monitor does not prescribe care.

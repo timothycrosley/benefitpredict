@@ -17,6 +17,12 @@ It's a static site. Calculations run locally. The bill calculator downloads one 
 | Deductibles, copays, limits | Each plan's Summary of Benefits, linked in the app |
 | Tax credits | IRS Rev. Proc. 2026-26, plus Cascade Care Savings amounts |
 | Drug prices | CMS pharmacy cost survey (NADAC) plus $10 dispensing; cash prices from Cost Plus Drugs |
+| Plan quality, member experience and standard examples | [CMS ratings, surveys and Washington exchange files](scripts/marketplace.md) |
+| Hospital quality, facility fee history, financial assistance, clinician specialties and community clinics | [CMS, Washington DOH and HRSA](scripts/community.md) |
+| Hospital cash and exchange disclosures | [Swedish and Overlake pilot](scripts/hospital_prices.md) |
+| Drug verification and editable visit examples | [FDA, RxNorm and AHRQ MEPS](scripts/rx_and_meps.md) |
+
+See the [public data review](scripts/data-sources.md) for the use and limits of each source. The [monthly review](.github/workflows/monthly.yml) refreshes the supporting files and tests a candidate before publication. Prescription identity checks require the full rate job with `RATE_RUNNER` configured. Without it, the workflow retains the last reviewed drug and price snapshots.
 
 ### Known limits
 

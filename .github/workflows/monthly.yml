@@ -34,12 +34,14 @@ jobs:
           export BENEFITPREDICT_CACHE_DIR="$(mktemp -d)"
           cargo build --locked --release --manifest-path ingest/Cargo.toml
           uv run --frozen benefitpredict build-site --area-leads
+          uv run --frozen python scripts/rx_identity.py
       - uses: actions/upload-artifact@v4
         with:
           name: marketplace-prices
           path: |
             site/wa/king/data/meta.json
             site/wa/king/data/services.json
+            site/wa/king/data/rx-identity.json
             site/wa/king/data/doctors.json
             site/wa/king/data/clinics.json
             site/wa/king/data/clinic-prices.json
@@ -68,6 +70,15 @@ jobs:
         with:
           path: site/wa/king/data
           merge-multiple: true
+      - name: Refresh plan evidence, hospitals, health centers and survey examples
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils
+          uv run --frozen python scripts/marketplace.py
+          uv run --frozen python scripts/marketplace.py --check
+          uv run --frozen python scripts/community.py --clinicians
+          uv run --frozen python scripts/hospital_prices.py
+          uv run --frozen python scripts/meps.py
       - name: Check source dates and inventory changes
         run: |
           if [[ '${{ needs.rates.result }}' == skipped ]]; then
