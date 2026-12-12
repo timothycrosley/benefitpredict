@@ -1,3 +1,5 @@
+import { breastBenefit } from "./coverage.js";
+
 /**
  * The benefits engine: turns a negotiated price plus a plan's rules into what you owe.
  * Pure functions, no DOM. Tested in tests/engine.test.mjs.
@@ -101,6 +103,10 @@ export function visit(design, year, item, price, fee = 0, hospitalPrice = 0) {
     const owe = cents(Math.min(price, item.cash ?? price));
     return [{ row: item.benefit, allowed: owe, deductible: 0, copay: 0, coinsurance: 0, owe, planPays: 0, why: "uncovered" }];
   }
+  if (item.noChargeExam) {
+    const exam = claim(design, year, "preventive", price + hospitalPrice);
+    return [{ ...exam, row: item.benefit, why: "breastExam" }];
+  }
   if (item.preventive || item.free) return [claim(design, year, "preventive", price)];
   if (item.facility === "er") return [claim(design, year, "er", price + fee)];
   if (hospitalPrice) {
@@ -148,6 +154,7 @@ export function coverage(plan, item) {
  * With `swap`, an unlisted brand is filled as its generic (or the reverse) when the plan lists that instead.
  */
 export function asListed(plan, item, swap = false) {
+  if (item.id === "mammo_dx") return { ...item, noChargeExam: breastBenefit(plan).noCharge };
   const found = item.tierSet ? null : coverage(plan, item);
   if (!found) return item;
   if (found.out) {
@@ -325,4 +332,9 @@ export function miles([aLat, aLon], [bLat, bLon]) {
   const rad = Math.PI / 180;
   const h = Math.sin(((bLat - aLat) * rad) / 2) ** 2 + Math.cos(aLat * rad) * Math.cos(bLat * rad) * Math.sin(((bLon - aLon) * rad) / 2) ** 2;
   return 7918 * Math.asin(Math.sqrt(h));
+}
+
+/** Check the actual priced drug (including substitutions) even after a manual tier change. */
+export function preapprovals({ plan, run }) {
+  return run.lines.filter(({ item }) => coverage(plan, item)?.pa).map(({ item }) => item);
 }

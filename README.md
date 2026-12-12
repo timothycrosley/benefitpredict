@@ -82,3 +82,18 @@ Estimates only, provided as is with no warranty. Not insurance, medical, or lega
 ## Support
 
 Made by [Timothy Crosley](https://timothycrosley.com). Want to support projects like this? Buy one of my educational games for kids at [pnw.kids](https://pnw.kids).
+
+## Coverage guides
+
+The drug list in `site/data/services.json` drives preapproval warnings. A missing flag does not establish unrestricted coverage. The bill estimator scopes manual tier changes to the plan, year and medicine. Annual comparisons use published tiers and check the priced medicine after any substitution.
+
+`site/coverage.js` links to insurer pharmacy tools and preventive benefit booklets. Check the year, plan ID and service setting before adding a note. The diagnostic mammogram estimate assumes a covered in-network exam evaluating an abnormality under [Washington’s breast examination rules](https://app6.leg.wa.gov/rcw/default.aspx?cite=48.43.076). For HSA plans without verified no-charge language it uses ordinary imaging rules and displays a warning.
+
+The local pharmacy search covers CHPW Cascade Select. Both the [2026 directory](https://individualandfamily.chpw.org/wp-content/uploads/cascade-select/content/member/directory/2026/CHPW_CS_RX011_Pharmacy_Directory.pdf) and [2027 directory](https://individualandfamily.chpw.org/wp-content/uploads/cascade-select/content/member/directory/2027/CHPW_CS_RX011_Pharmacy_Directory.pdf) were updated November 2, 2026. They have the same 226 distinct King County listings after removing duplicate name/address rows. The star in each directory indicates 90-day supply availability. Confirm the exact prescription with the pharmacy.
+
+To refresh, download both PDFs and run the following with Poppler installed. The script checks that both years match before emitting the shared file. Review the directory dates, county boundaries, addresses, page links and 90-day legend before replacing the file. If the years diverge, split the lookup by year.
+
+```bash
+python scripts/chpw_pharmacies.py 2026.pdf 2027.pdf > /tmp/chpw-pharmacies.json
+diff -u site/data/chpw-pharmacies.json /tmp/chpw-pharmacies.json
+```

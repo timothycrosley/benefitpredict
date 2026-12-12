@@ -370,3 +370,37 @@ dialog:has(.comparison) { width: min(95%,840px); }
   .modes button:hover { background: #ffffff18; }
   .modes [aria-pressed=true]:hover { background: var(--bg); }
 }
+
+/* Drug restrictions stay visible above the estimate and on collapsed plan rows. */
+.approval { margin: 14px 0; padding: 12px 16px; color: var(--warn); background: var(--warn-tint); border-radius: 9px; border-inline-start: 5px solid #db8b29; font-size: 14px; }
+.approval strong { display: block; font-size: 17px; }
+.approval p { margin: 2px 0 6px; font-weight: 600; }
+.approval a { color: inherit; }
+.alert-text { color: var(--warn); }
+
+.resources, #guides, #guides button, .plan-guides { display: flex; align-items: center; gap: 16px; }
+.resources { justify-content: space-between; flex-direction: row-reverse; }
+#guides button { background: none; border: 0; color: var(--brand); font-size: 14px; font-weight: 650; min-height: 44px; padding: 0; gap: 6px; }
+#guides button:hover { text-decoration: underline; }
+#guides svg { width: 18px; }
+dialog:has(.guide) { width: min(95%, 680px); max-height: 88dvh; padding-top: 0; }
+dialog:has(.guide) form { position: sticky; top: 0; background: var(--panel); z-index: 1; padding-block: 16px; border-bottom: 1px solid var(--line); }
+.guide-fields { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 12px; }
+.guide-fields select { font-weight: 400; font-size: 16px; }
+.guide-note, .prevention-tip { padding: 14px; background: var(--tint); border-radius: 10px; font-size: 14px; margin: 12px 0 18px; }
+.guide-note p { margin: 6px 0; }
+.topic, .locations li { padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.topic summary { font-size: 16px; min-height: 26px; }
+.topic[open] summary { color: var(--brand); margin-bottom: 8px; }
+#guide-count, #guide-results > p { margin-top: 12px; }
+.plan-guides { flex-wrap: wrap; }
+@media (max-width: 1000px) {
+  .resources { flex-direction: column; gap: 0; }
+  .notice { padding-top: 2px; }
+}
+@media (max-width: 520px) {
+  .guide-fields { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  #guides { gap: 12px; }
+  #guides button { font-size: 13px; }
+}
+.suggestions { font-size: 14px; border-left: 3px solid var(--brand); padding-left: 12px; margin-bottom: 12px; }
