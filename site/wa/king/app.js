@@ -421,7 +421,7 @@ function drawEob(it, plan, design, chosen) {
     <p>${videoTerms(plan)} Everything else on this page is for an in-person visit.</p>`}
     ${free ? `<p>${regenceVideoBenefit(plan) ? videoTerms(plan) : `${esc(carrier(plan.carrier).name)}'s own virtual care service is free on this plan.`}</p>` : [...new Set(claims.map((c) => explain(c, design, it.group === "rx")))].map((t) => `<p>${esc(t)}</p>`).join("")}
     ${it.tierSet ? '<p class="note">This bill uses your tier override for this plan and year. The published drug list is shown below.</p>' : ""}
-    ${it.group === "rx" ? drugStatus(it, plan, design) : ""}
+    ${it.group === "rx" && !it.any_generic ? drugStatus(it, plan, design) : ""}
     ${design.deductible ? `<p class="small muted" style="margin:14px 0 0">Deductible after this: ${usd0(used)} of ${usd0(design.deductible)}</p><div class="meter"><i style="width:${(used / design.deductible) * 100}%"></i></div>` : ""}
     ${design.rx_deductible ? `<p class="small muted">Drug deductible after this: ${usd0(year.rxDeductible)} of ${usd0(design.rx_deductible)}</p>` : ""}
     <p class="small muted" style="margin:0">Out-of-pocket limit after this: ${usd0(year.oop)} of ${usd0(design.oop_max)}</p><div class="meter"><i style="width:${(year.oop / design.oop_max) * 100}%"></i></div>
@@ -1960,7 +1960,7 @@ function comparePlans(plans = ranked.filter(r => selected.has(r.plan.id)), renew
       ${row("Data to check", r => caution(r) || "Confirm prices and coverage")}
       ${plans.some(r => hsaText(r)) ? row("HSA illustration", r => hsaText(r) || "—") : ""}
       ${plans[0].help.ages.length > 1 ? row("Family", r => familySummary(r)) : ""}
-      ${plans.some(r => r.run.lines.some(l => l.item.group === "rx")) ? row("Preapproval", r => {
+      ${plans.some(r => r.run.lines.some(l => l.item.group === "rx" && !l.item.any_generic)) ? row("Preapproval", r => {
         const names = E.preapprovals(r).map(d => esc(d.name));
         return names.length ? `<strong class="alert-text">Required for ${names.join(", ")}</strong>` : "None flagged. Check drug list.";
       }) : ""}

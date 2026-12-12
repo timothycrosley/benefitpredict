@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { evidence, matches } from "../site/wa/king/insights.js";
 import * as E from "../site/wa/king/engine.js";
 
 const load = (name) => JSON.parse(readFileSync(new URL(`../site/wa/king/data/${name}.json`, import.meta.url)));
@@ -242,6 +243,21 @@ test("pregnant adults get Apple Health up to 215%, counting the baby", () => {
   const alone = E.financialHelp(book.plans, { ages: [33], income: 30000, size: 1, pregnantAge: 33 });
   assert.deepEqual([alone.pregnant, alone.nobodyLeft, alone.ages, alone.credit], [true, true, [33], 0]);
   assert.ok(E.rankPlans(book, [], { ages: [33], income: 30000, size: 1, pregnantAge: 33 }).rows.length > 40, "still shows plans");
+});
+
+test("an everyday generic assumes coverage without a formulary warning or a verified match", () => {
+  for (const year of [book26, book]) for (const plan of year.plans) {
+    const generic = item("rx_generic");
+    const design = year.designs[plan.design];
+    const run = E.simulate(plan, design, [{item:generic, qty:12}], {denied:true});
+    const row = {plan, design, run, kept:[], missing:0, stores:[], listedCount:0};
+    assert.deepEqual(evidence(row).risk, []);
+    assert.deepEqual(matches(row), {count:0, total:0});
+    assert.equal(run.lines[0].item.benefit, "rx1");
+    assert.ok(!run.lines[0].item.uncovered);
+    const unknown = E.asListed(plan, {id:"unknown", group:"rx", benefit:"rx1"});
+    assert.equal(unknown.found.risk, true);
+  }
 });
 
 test("an everyday generic uses the plan's copay, or a typical price without one", () => {

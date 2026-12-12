@@ -174,6 +174,8 @@ export function coverage(plan, item) {
  */
 export function asListed(plan, item, swap = false, { age, denied = false } = {}) {
   if (item.id === "mammo_dx") return { ...item, noChargeExam: breastBenefit(plan).noCharge };
+  // The generic placeholder already models a covered tier 1 fill, with no specific drug to look up.
+  if (item.any_generic) return item;
   if (item.tierSet) return { ...item, preventive: false };
   const found = coverage(plan, item) ?? (item.group === "rx" ? { unsure: true } : null);
   if (!found) return item;

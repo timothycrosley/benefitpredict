@@ -39,7 +39,7 @@ export function evidence(row) {
 // Equal weight for each selected provider, pharmacy and prescription.
 // A missing data point is unconfirmed, never evidence of exclusion.
 export function matches(row) {
-  const drugs = row.run.lines.filter(l => l.item.group === "rx");
+  const drugs = row.run.lines.filter(l => l.item.group === "rx" && !l.item.any_generic);
   const exact = drugs.filter(({item: i}) => i.found && !i.insteadOf && !i.uncovered &&
     !["pa","st","ql","risk","unsure","other","medical","out"].some(k => i.found[k]));
   return {
