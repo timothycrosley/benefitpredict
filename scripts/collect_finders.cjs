@@ -25,8 +25,8 @@ async function regence(page) {
   }
 }
 
-async function bridge(page) {
-  for (const zip of searches(areas)) {
+async function bridge(page, zips = searches(areas)) {
+  for (const zip of zips) {
     await page.goto("https://www.myprime.com/v/BSH/COMMERCIAL/BSHEF4T/en/find-pharmacy.html", {waitUntil:"domcontentloaded"});
     const input = page.locator("#pharmacies-search-query");
     await input.waitFor();
@@ -49,11 +49,11 @@ async function bridge(page) {
   }
 }
 
-async function optum(page) {
-  for (const zip of searches("98101 98004 98003 98133 98052 98027 98002 98032 98022 98070")) {
+async function optum(page, zips = searches("98101 98004 98003 98133 98052 98027 98002 98032 98022 98070"), cities = {}) {
+  for (const zip of zips) {
     await page.goto("https://welcome.optumrx.com/rxexternal/external-pharmacy-locator?infoid=IEXNTWK&type=ClientPharmacy&var=IEXNTWK", {waitUntil:"domcontentloaded"});
     const input = page.locator("input[id^=address]:not([name=pharmacyName])").first();
-    const term = ({"98032": "Kent, WA", "98027": "Issaquah, WA", "98101": "98101"})[zip] || zip + " WA";
+    const term = cities[zip] || ({"98032": "Kent, WA", "98027": "Issaquah, WA", "98101": "98101"})[zip] || zip + " WA";
     await input.pressSequentially(term,{delay:80});
     await page.waitForTimeout(1500);
     await page.keyboard.press("ArrowDown");
@@ -72,7 +72,8 @@ async function optum(page) {
   }
 }
 
-(async () => {
+module.exports = {bridge, optum};
+if (require.main === module) (async () => {
   if (fs.readdirSync(folder).length) throw Error("Use an empty directory for a fresh snapshot");
   const browser = await chromium.launch({executablePath:process.env.CHROME_PATH});
   try {

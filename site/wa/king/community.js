@@ -21,7 +21,12 @@ export function linkedHospital(clinic) {
 }
 
 export function clinicEvidence(data, clinic) {
-  const id = linkedHospital(clinic);
+  const id = data?.county ? Object.keys(data.hospitals).find(key => {
+    const h = data.hospitals[key];
+    // Only identify a hospital when the billing name and a single local ZIP agree.
+    return clinic?.h && Object.keys(clinic.z || {}).length === 1 && clinic.z[h.zip] &&
+      [h.name, h.cmsName].some(name => name?.toUpperCase() === clinic.n.toUpperCase());
+  }) : linkedHospital(clinic);
   const h = data?.hospitals[id];
   if (!h) return "";
   return `<button type="button" class="link hospital-ref" data-community="${id}">Hospital profile · ${h.stars ? `${h.stars}/5 CMS stars` : "Unrated"}${h.fees?.visits ? " · Fee history" : ""} →</button>`;
@@ -78,8 +83,10 @@ export function hospitalGuide(data, modal, initial, household) {
   if (!data) return modal("Hospital help", `<p>Hospital data is unavailable. ${external(stateGuide,"Check financial assistance")} · ${external(cms("xubh-q36u"),"CMS quality data")}</p>`);
   const help = initial === "aid";
   const entries = Object.entries(data.hospitals).sort(([,a],[,b]) => a.name.localeCompare(b.name));
+  if (!entries.length) return modal("Hospital help", `<p>CMS lists no hospitals in ${esc(data.county)} County in this release. If you get care elsewhere, ask the hospital about its financial assistance policy.</p>
+    <p>${external(stateGuide,"Washington financial assistance")} · ${external("https://www.medicare.gov/care-compare/","Find nearby hospitals")}</p>`);
   modal(help ? "Help paying a hospital bill" : "Hospital quality and fees", `<div class="community">
-    <label>King County hospital<select id="local-hospital"><option value="">Choose a hospital</option>
+    <label>${esc(data.county || "King")} County hospital<select id="local-hospital"><option value="">Choose a hospital</option>
       ${entries.map(([k,h]) => `<option value="${k}">${esc(h.name)} · ${esc(h.city)}</option>`).join("")}</select></label>
     <div id="local-detail"></div>
     <p class="small">${external("https://www.wahealthcarecompare.com/provider-quality-search","Compare local practices")} · ${external("https://wahealthalliance.org/wp-content/artifacts/community-checkup/community-checkup.html","Community Checkup")} · ${external("https://www.wahealthcarecompare.com/procedures","Compare historical procedure costs")}</p>
@@ -126,9 +133,12 @@ export function hospitalGuide(data, modal, initial, household) {
 }
 
 export function centerGuide(data,modal) {
+  if (data?.county && !data.centers.length) return modal("Community health centers",
+    `<p>HRSA lists no active health center sites in ${esc(data.county)} County in this release. Look for nearby sites and ask about sliding fees before traveling.</p>
+    <p>${external("https://findahealthcenter.hrsa.gov/","Find nearby health centers")} · ${external("https://www.insurance.wa.gov/insurance-resources/health-insurance/health-insurance-coverage/health-clinics-and-hospital-care","More low-cost clinics")}</p>`);
   modal("Community health centers", `<div class="community">
     <p>Ask about sliding fees based on income and family size. Confirm services, hours, insurance and eligibility before traveling. School and mobile sites can have limited access.</p>
-    ${data ? `<label>Center, city or ZIP<input type="search" id="center-q" autocomplete="off" placeholder="Seattle or 98104"></label>
+    ${data ? `<label>Center, city or ZIP<input type="search" id="center-q" autocomplete="off" placeholder="${data.county ? esc(data.centers[0].city + " or " + data.centers[0].zip) : "Seattle or 98104"}"></label>
       <label class="check"><input type="checkbox" id="center-fixed"> Permanent freestanding sites only</label>
       <p role="status" id="center-count"></p><div id="center-list"></div>` : "Directory unavailable."}
     <p class="small">${external("https://findahealthcenter.hrsa.gov/","HRSA health center finder")} ${esc(data?.centersDate || "")} · ${external("https://www.insurance.wa.gov/insurance-resources/health-insurance/health-insurance-coverage/health-clinics-and-hospital-care","More low-cost clinics")}</p>

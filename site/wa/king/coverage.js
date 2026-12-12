@@ -23,7 +23,7 @@ export function breastBenefit(plan) {
   const product = regence[`${year}:${plan.id}`];
   let source;
   if (product) source = policy(product[0]) + "#page=" + product[1];
-  else if (matchesYear(plan, year) && hasBooklet(plan)) source = plan.source + "#page=" + (year === 2026 ? 35 : 79);
+  else if (matchesYear(plan, year) && hasBooklet(plan)) source = plan.source + "#page=" + (year === 2026 ? 35 : plan.carrier === "lifewise" ? 78 : 79);
   return { noCharge: !plan.hsa || Boolean(source), source: source || breastLaw };
 }
 
@@ -43,8 +43,8 @@ export function preventiveBenefits(plan, year) {
     colon: "High-risk colorectal screening can qualify before age 45. The booklet includes screening colonoscopy, medically necessary anesthesia, and removal and testing of polyps found during screening.",
     travelLabel: "$0 travel vaccines",
     travel: "Travel immunizations cost $0 at a travel clinic or county health department, in or out of network. Confirm your vaccine and any separate consultation fee.",
-    colonUrl: plan.source + "#page=" + (year === 2026 ? 71 : 81),
-    travelUrl: plan.source + "#page=" + (year === 2026 ? 71 : 80),
+    colonUrl: plan.source + "#page=" + (year === 2026 ? 71 : plan.carrier === "lifewise" ? 80 : 81),
+    travelUrl: plan.source + "#page=" + (year === 2026 ? 71 : plan.carrier === "lifewise" ? 79 : 80),
   };
 }
 
@@ -101,6 +101,8 @@ export function planHighlights(plan, year) {
 
 // These are lookup routes, not proof that a particular store participates.
 export const pharmacyRoutes = {
+  kaiser_nw: ["https://healthy.kaiserpermanente.org/learn/pharmacy/", "Choose Northwest and verify your plan and store with Kaiser."],
+  regence_or: ["https://www.shop.regence.com/individual/pharmacy", "Verify the exact Clark County plan and year with Regence."],
   ambetter: ["https://www.ambetterhealth.com/en/wa/resources/pharmacy-resources/", "Use Find a Provider for the exact Ambetter network. Express Scripts Pharmacy offers home delivery for eligible medicines."],
   bridgespan: ["https://www.myprime.com/v/BSH/COMMERCIAL/BSHEF4T/en/find-pharmacy.html", "BridgeSpan links to Prime’s Participating Network. Check which pharmacy network applies to your plan."],
   chpw: ["https://individualandfamily.chpw.org/member-center/member-resources/prescription-drug-coverage/", "Cascade Select lists participating locations below. Express Scripts Pharmacy also offers mail delivery. Some specialty drugs require a designated pharmacy."],
@@ -108,7 +110,7 @@ export const pharmacyRoutes = {
   lifewise: ["https://lifewise.healthsparq.com/healthsparq/public/", "Choose your LifeWise network and look for a participating pharmacy. Walgreens Specialty Pharmacy and Accredo have separate rules.", "https://www.lifewise.com/specialty-pharmacy/"],
   molina: ["https://molina.sapphirethreesixtyfive.com/", "Choose Washington and Marketplace coverage, then search for a pharmacy."],
   premera: ["https://premera.healthsparq.com/healthsparq/public/#/one/insurerCode=PREMERA_I&brandCode=PREMERAWA", "Choose the Washington individual plan network. If the pharmacy is missing, use the pharmacy locator number on your member card."],
-  regence: ["https://www.shop.regence.com/individual/pharmacy", "Regence describes its finder results as in network. The Seattle search used a 2026 Oregon plan code, so confirm your Washington plan and preferred pricing with Regence."],
+  regence: ["https://www.shop.regence.com/individual/pharmacy", "Regence describes its finder results as in network. The finder search used a 2026 Oregon plan code. Confirm your exact Washington plan and preferred pricing with Regence."],
   uhc: ["https://welcome.optumrx.com/rxexternal/external-pharmacy-locator?infoid=IEXNTWK&type=ClientPharmacy&var=IEXNTWK", "Use UnitedHealthcare’s Optum Rx Marketplace locator. Confirm the exact plan and year in your member account."],
   wellpoint: ["https://www.wellpoint.com/pharmacy/rx-networks", "Wellpoint publishes a Base West directory for Washington. Confirm your plan uses this network. Specialty pharmacies have a separate directory.", "https://file.wellpoint.com/BaseWest.pdf"],
 };

@@ -1,4 +1,4 @@
-import { baseMap } from "./map/base.js?v=8fdc93375f";
+import { baseMap } from "./map/base.js?v=9437757652";
 
 const $ = id => document.getElementById(id);
 const mobile = matchMedia("(max-width: 760px)");
@@ -29,7 +29,7 @@ export function createFinder({load,esc,usd,usd0,zips,miles,community,pharmacies,
       : Object.entries(community?.hospitals || {});
     return (records || []).map(([id,s]) => {
       const address = [s.street || s.address,s.city,"WA " + s.zip].join(", ");
-      const location = data?.[kind]?.[id];
+      const location = data?.[kind]?.[id] || s.point;
       let summary, action, priority = 0;
       if (kind === "pharmacies") {
         priority = listed(pharmacies,s,plan,year) ? 0 : finderMatch(s,plan.carrier) ? 1 : 2;
@@ -105,7 +105,7 @@ export function createFinder({load,esc,usd,usd0,zips,miles,community,pharmacies,
       </button>${selected===r ? `<div class="place-detail">${r.details}</div>` : ""}
     </div>`).join("") + (rows.length>limit ? '<button class="link" data-more>Show more places</button>' : "");
     if (!rows.length) list.textContent = !all.length ? "No local listings available here. Check the insurer’s directory." :
-      radius.value && !zips[zip.value] ? "Enter a King County ZIP or choose Any distance." : "No matches. Try another name or a wider distance.";
+      radius.value && !zips[zip.value] ? "Enter a local ZIP or choose Any distance." : "No matches. Try another name or a wider distance.";
   }
 
   function filter() {

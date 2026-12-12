@@ -42,8 +42,8 @@ def in_king(zip5: str) -> bool:
     return zip5[:3] in ("980", "981") and zip5 not in _NOT_KING
 
 
-def build_registry(nppes_zip: Path, out: Path) -> int:
-    """Stream the ~10 GB registry CSV once; keep King County providers and the national suppliers."""
+def build_registry(nppes_zip: Path, out: Path, *, statewide: bool = False) -> int:
+    """Stream the ~10 GB registry CSV once; keep local providers and national suppliers. The legacy king column marks local records."""
     rows: list[tuple] = []
     with zipfile.ZipFile(nppes_zip) as zf:
         name = next(n for n in zf.namelist() if re.search(r"npidata_pfile_\d+-\d+\.csv$", n, re.I))
@@ -52,6 +52,7 @@ def build_registry(nppes_zip: Path, out: Path) -> int:
             ix = {h: i for i, h in enumerate(next(reader))}
             col = lambda h: ix[h]  # noqa: E731
             c_zip = col("Provider Business Practice Location Address Postal Code")
+            c_state = col("Provider Business Practice Location Address State Name")
             c_org = col("Provider Organization Name (Legal Business Name)")
             c_dead, c_live = col("NPI Deactivation Date"), col("NPI Reactivation Date")
             tax = [ix[f"Healthcare Provider Taxonomy Code_{i}"] for i in range(1, 16)]
@@ -68,9 +69,10 @@ def build_registry(nppes_zip: Path, out: Path) -> int:
                 zip5 = r[c_zip][:5]
                 org = r[c_org].lower()
                 national = bool(org) and any(org.startswith(k) for k in NATIONAL)
-                if not (in_king(zip5) or national) or (r[c_dead] and not r[c_live]):
+                local = r[c_state] == "WA" if statewide else in_king(zip5)
+                if not (local or national) or (r[c_dead] and not r[c_live]):
                     continue
-                rows.append((*(r[i].strip() for i in keep), zip5, " ".join(r[i] for i in tax if r[i]), in_king(zip5)))
+                rows.append((*(r[i].strip() for i in keep), zip5, " ".join(r[i] for i in tax if r[i]), local))
     out.parent.mkdir(parents=True, exist_ok=True)
     con = duckdb.connect()
     con.execute(

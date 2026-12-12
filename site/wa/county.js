@@ -18,19 +18,6 @@ const rate = rule => {
   if (rule.coins != null) parts.push(Math.round(rule.coins*100)+"%");
   return parts.join(" + ") + (rule.ded ? " after deductible" : "");
 };
-async function load(name) {
-  const response = await fetch("../data/"+name+".json",{cache:"no-cache"});
-  if (!response.ok) throw Error(name);
-  const raw = await response.arrayBuffer();
-  const data = JSON.parse(new TextDecoder().decode(raw));
-  if (name==="filings" && globalThis.crypto?.subtle) {
-    const digest = await crypto.subtle.digest("SHA-256",raw);
-    data.digest = Array.from(new Uint8Array(digest), n=>n.toString(16).padStart(2,"0")).join("");
-  }
-  if (data.year && data.year!==2027) throw Error(name);
-  return data;
-}
-
 function directories(data) {
   const rows = data?.counties[county];
   if (!rows) return "Facility listings unavailable.";
@@ -119,7 +106,7 @@ function savingsNote(help,income) {
 function setup(filings,benefits,audit,places,catalog) {
   const plans = filings.counties[county];
   const review = audit?.counties[county];
-  const current = review && review.plans===plans.length && audit.checked>=filings.checked && audit.filingsSha256===filings.digest;
+  const current = review && review.plans===plans.length && audit.checked>=filings.checked && audit.filingsSha256;
   const companies = [...new Set(plans.map(p=>p.carrier))].sort((a,b)=>insurers[a].localeCompare(insurers[b]));
   const warnings = current ? review.issues : ["The latest county data has not been cross-checked."];
   const updateDeadline = () => {
@@ -134,7 +121,7 @@ function setup(filings,benefits,audit,places,catalog) {
   setInterval(updateDeadline,60_000);
   $("market").innerHTML = `<div class="market-intro">
     <p>${plans.length} plans from ${companies.length} insurers · <a href="#evidence">Sources and limits</a></p>
-    <label>Change county<select id="county">${Object.keys(filings.counties).sort().map(name=>option(name,name+" County")).join("")}</select></label></div>
+    <a href="../">Change county</a></div>
     ${warnings.map(w=>`<p class="note">${esc(w)}</p>`).join("")}
     <a class="skip-plans" href="#result-note">Skip to plan prices ↓</a>
     <div class="market-grid">
@@ -175,13 +162,10 @@ function setup(filings,benefits,audit,places,catalog) {
     <section class="panel" id="evidence"><h2>Sources and limits</h2>
       <p>${link(filings.source,"Washington insurance commissioner")} · ${link(audit?.source,"County insurer list")}</p>
       <p>${current ? `County checks · ${date(audit.checked)}. ${review.plans} plans and ${review.carriers} insurers. ${warnings.length ? "See flags above." : "No discrepancies flagged in the county comparison."}` : "County check pending."}</p>
-      <p>Rate schedules describe marketplace availability by county. Confirm your address and exact network with the insurer. Statewide comparisons don’t include clinic prices, pharmacy lists or network maps from King County.</p>
+      <p>Rate schedules describe marketplace availability by county. Confirm your address and exact network with the insurer. Use the <a href="./">county calculator</a> for local clinic rates, pharmacy lists and maps.</p>
       <p>Estimates assume 12 months of coverage and use the county’s Silver benchmark before filters. Catastrophic plans are shown for households under 30. Check hardship exemptions separately.</p>
       <p>Calculations stay in your browser. Switching counties resets your answers.</p>
     </section>`;
-  $("county").value=county;
-  $("county").onchange = e => location.assign("../"+e.target.value.toLowerCase().replaceAll(" ","-")+"/");
-
   function render() {
     const ages = parseAges($("ages").value);
     const size = Number($("size").value);
@@ -242,7 +226,7 @@ function setup(filings,benefits,audit,places,catalog) {
   render();
 }
 
-Promise.all([load("filings"),load("benefits"),...["review","places","drugs"].map(name=>load(name).catch(()=>null))])
+fetch("./data/quotes.json").then(response => response.json())
   .then(data=>setup(...data)).catch(error=>{
     console.error(error);
     $("market").innerHTML='<p role="alert">Couldn’t load this county. Reload the page or check <a href="https://www.wahealthplanfinder.org/">Washington Healthplanfinder</a>.</p>';

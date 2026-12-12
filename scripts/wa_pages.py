@@ -11,13 +11,28 @@ def slug(name):
 
 
 def page(county=""):
+    if not county:
+        return quote_page()
+    html = (ROOT / "king/index.html").read_text()
+    html = html.replace("King County", county + " County").replace('/wa/king/"', f'/wa/{slug(county)}/"')
+    html = html.replace('<body id="home">', f'<body id="home" data-county="{county}">')
+    html = html.replace('placeholder="98101"', 'placeholder="ZIP code"')
+    html = html.replace("BenefitPredict: estimate your medical bill before you get care", f"{county} County health plans and care costs · BenefitPredict")
+    for asset in ("mark.svg", "styles.css", "family.css", "app.js"):
+        html = html.replace(f'"./{asset}', f'"../king/{asset}')
+    return html.replace('<div id="choose-picker"></div>', '<div id="choose-picker"></div>\n            <p class="small"><a href="./quotes.html">Compare plans using your own price quotes →</a></p>')
+
+
+def quote_page(county=""):
     label = f"{county} County" if county else "Washington"
     path = slug(county) + "/" if county else ""
     prefix = "../" if county else "./"
     title = f"2027 health plans in {label}"
+    if county:
+        title = f"Compare quotes in {label}"
     content = '<p id="loading" role="status">Loading plan comparisons…</p>' if county else (
         '<p>Choose your home county to compare 2027 marketplace premiums and benefits. '
-        'King County also includes clinic prices, maps and provider searches.</p>'
+        'Explore local clinic prices, maps and provider directories.</p>'
         '<nav class="directory" aria-label="Washington counties">' +
         "".join(f'<a href="./{slug(c)}/">{c} <span aria-hidden="true">→</span></a>' for c in sorted(COUNTIES)) +
         '</nav>')
@@ -36,7 +51,7 @@ def page(county=""):
 <body class="state" data-county="{county}">
   <header class="top"><div class="wrap">
     <p class="brand"><a href="{prefix}"><img src="{prefix}king/mark.svg" alt="" width="34" height="34">BenefitPredict</a></p>
-    <a href="{prefix}">All counties</a>
+    {'<a href="./">Back to calculator</a>' if county else '<a href="./king/">King County</a>'}
   </div></header>
   <div class="banner"><div class="wrap">
     <div class="eyebrow">Washington · Individual and family plans</div>
@@ -60,6 +75,9 @@ def generate():
         directory = ROOT / slug(name)
         directory.mkdir(exist_ok=True)
         (directory / "index.html").write_text(page(name))
+        (directory / "quotes.html").write_text(quote_page(name))
+        terms = (ROOT / "king/terms.html").read_text().replace("/wa/king/", f"/wa/{slug(name)}/")
+        (directory / "terms.html").write_text(terms.replace('href="./mark', 'href="../king/mark').replace('href="./styles', 'href="../king/styles'))
 
 
 if __name__ == "__main__":

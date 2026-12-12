@@ -87,35 +87,36 @@ def project(coords):
     return 6378137 * np.column_stack([lon, np.arcsinh(np.tan(lat))])
 
 
-def features(cache):
+def features(
+    cache,
+    *,
+    bounds=BOUNDS,
+    counties=COUNTIES,
+    major=("Seattle", "Tacoma"),
+    regional=REGIONAL_CITIES,
+):
     data = defaultdict(list)
     names = defaultdict(list)
-    for county in COUNTIES:
+    for county in counties:
         with census(cache, "areawater", county) as reader:
-            for row in reader.iterShapeRecords(bbox=BOUNDS):
+            for row in reader.iterShapeRecords(bbox=bounds):
                 data["water"].append(shp.geometry.shape(row.shape))
     with census(cache, "arealm") as reader:
-        for row in reader.iterShapeRecords(bbox=BOUNDS):
+        for row in reader.iterShapeRecords(bbox=bounds):
             if row.record["MTFCC"].startswith("K218"):
                 data["parks"].append(shp.geometry.shape(row.shape))
     with census(cache, "place") as reader:
         for row in reader.iterRecords():
             x, y = float(row["INTPTLON"]), float(row["INTPTLAT"])
-            if not shp.contains_xy(shp.box(*BOUNDS), x, y):
+            if not shp.contains_xy(shp.box(*bounds), x, y):
                 continue
             name = row["NAME"]
-            rank = (
-                1
-                if name in ("Seattle", "Tacoma")
-                else 2
-                if name in REGIONAL_CITIES
-                else 3
-            )
+            rank = 1 if name in major else 2 if name in regional else 3
             names["place"].append({"name": name, "rank": rank})
             data["place"].append(shp.Point(x, y))
-    for county in COUNTIES:
+    for county in counties:
         with census(cache, "roads", county) as reader:
-            for row in reader.iterShapeRecords(bbox=BOUNDS):
+            for row in reader.iterShapeRecords(bbox=bounds):
                 kind = ROADS.get(row.record["MTFCC"])
                 if kind:
                     data[kind].append(shp.geometry.shape(row.shape))
@@ -126,7 +127,7 @@ def features(cache):
         shapes = shp.transform(items, project)
         if key != "place":
             shapes = shp.clip_by_rect(
-                shapes, *shp.transform(shp.box(*BOUNDS), project).bounds
+                shapes, *shp.transform(shp.box(*bounds), project).bounds
             )
         if key in ("water", "parks"):
             # Dissolve county seams in Puget Sound before zoom-dependent simplification.
@@ -142,6 +143,8 @@ def at_zoom(trees, zoom):
     pixel = mercantile.CE / (512 * 2**zoom)
     result = trees.copy()
     for kind in ("water", "parks"):
+        if kind not in trees:  # Some counties have no park landmarks.
+            continue
         shapes = trees[kind].geometries
         shapes = shapes[shp.area(shapes) > 4 * pixel**2]
         simplified = shp.simplify(shapes, pixel * 0.45, preserve_topology=False)
@@ -235,27 +238,31 @@ def verify(archive):
 
 def build(cache):
     trees, names = features(cache)
+    archive_map(OUTPUT, BOUNDS, (-122.26, 47.58, 10), trees, names, verify)
+
+
+def archive_map(output, bounds, center, trees, names, validate):
     header = {
         "tile_compression": Compression.GZIP,
         "tile_type": TileType.MVT,
-        "center_lon_e7": -1222600000,
-        "center_lat_e7": 475800000,
-        "center_zoom": 10,
+        "center_lon_e7": round(center[0] * 1e7),
+        "center_lat_e7": round(center[1] * 1e7),
+        "center_zoom": center[2],
     }
-    for k, v in zip(["min_lon_e7", "min_lat_e7", "max_lon_e7", "max_lat_e7"], BOUNDS):
+    for k, v in zip(["min_lon_e7", "min_lat_e7", "max_lon_e7", "max_lat_e7"], bounds):
         header[k] = round(v * 1e7)
     metadata = {
         "attribution": f"U.S. Census Bureau · TIGER/Line {YEAR}",
         "vector_layers": [{"id": k, "fields": v} for k, v in FIELDS.items()],
     }
-    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=OUTPUT.parent) as tmp:
-        archive = Path(tmp) / OUTPUT.name
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
+        archive = Path(tmp) / output.name
         with write(str(archive)) as writer:
             for zoom in ZOOMS:
                 print("Zoom", zoom, flush=True)
                 layers = at_zoom(trees, zoom)
-                tiles = mercantile.tiles(*BOUNDS, zooms=zoom)
+                tiles = mercantile.tiles(*bounds, zooms=zoom)
                 for tile_id, tile in sorted(
                     (zxy_to_tileid(t.z, t.x, t.y), t) for t in tiles
                 ):
@@ -264,8 +271,8 @@ def build(cache):
                         writer.write_tile(tile_id, data)
             writer.finalize(header, metadata)
         print(archive.stat().st_size, "bytes")
-        verify(archive)
-        archive.replace(OUTPUT)
+        validate(archive)
+        archive.replace(output)
 
 
 if __name__ == "__main__":

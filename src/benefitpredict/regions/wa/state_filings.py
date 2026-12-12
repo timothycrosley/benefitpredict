@@ -1,4 +1,4 @@
-"""Build county-level 2027 exchange rates from OIC individual rate schedules.
+"""Build county-level 2026 or 2027 exchange rates from OIC individual rate schedules.
 
 Run `uv run --frozen python -m benefitpredict.regions.wa.state_filings`.
 Use --cache DIR to retain an OIC snapshot and reparse without network access.
@@ -40,13 +40,14 @@ RATING_AREAS = {
 COUNTIES = {county: area for area, names in RATING_AREAS.items() for county in names}
 
 
-def schedule_urls(html: str) -> list[str]:
-    section = re.search(rf"<h2>{YEAR} plans</h2>(.*?)</table>", html, re.S | re.I)
+def schedule_urls(html: str, year: int = YEAR) -> list[str]:
+    section = re.search(rf"<h2>{year} plans</h2>(.*?)</table>", html, re.S | re.I)
     if not section:
-        raise ValueError(f"Missing OIC {YEAR} plan table")
+        raise ValueError(f"Missing OIC {year} plan table")
     paths = re.findall(r'href="(/sites/default/files/[^"]+\.pdf)"', section[1], re.I)
-    if len(set(paths)) != 13 or len(paths) != 13:
-        raise ValueError("Expected 13 OIC schedules including off-exchange issuers, review changes")
+    expected = {2026: 14, 2027: 13}[year]
+    if len(set(paths)) != expected or len(paths) != expected:
+        raise ValueError(f"Expected {expected} OIC schedules including off-exchange issuers, review changes")
     return [urljoin(OIC_PAGE, path) for path in paths]
 
 
@@ -87,7 +88,7 @@ def _premiums(block: str, plan_id: str, available: dict[int, list[str]]) -> dict
     return rates
 
 
-def parse_schedule(text: str, source: str) -> dict[str, list[dict]]:
+def parse_schedule(text: str, source: str, year: int = YEAR) -> dict[str, list[dict]]:
     """Return exchange plans by county. A plan ID can have different premiums across areas."""
     result: dict[str, list[dict]] = {}
     blocks = text.split("Plan Name:")[1:]
@@ -96,7 +97,7 @@ def parse_schedule(text: str, source: str) -> dict[str, list[dict]]:
     for body in blocks:
         block = "Plan Name:" + body
         plan_id = _field(block, "HIOS Plan ID")
-        if not re.fullmatch(r"\d{5}WA\d{7}", plan_id) or _field(block, "Effective Date") != f"1/1/{YEAR}":
+        if not re.fullmatch(r"\d{5}WA\d{7}", plan_id) or _field(block, "Effective Date") != f"1/1/{year}":
             raise ValueError(f"{plan_id}: invalid HIOS ID or effective date")
         exchange = _field(block, "Exchange Status").lower()
         if exchange == "outside the exchange":
@@ -110,6 +111,11 @@ def parse_schedule(text: str, source: str) -> dict[str, list[dict]]:
             "metal": _field(block, "Metal Level"), "standard": not _field(block, "Plan Type").startswith("Non-"),
             "source": source,
         }
+        # Kaiser's 2026 metal field sometimes repeats the entire product name.
+        if year == 2026 and plan_id.startswith("80473"):
+            match = re.search(r"\b(Gold|Silver|Bronze|Catastrophic)\b", plan["metal"])
+            if match:
+                plan["metal"] = match[1]
         if plan["metal"] not in ("Bronze", "Silver", "Gold", "Catastrophic"):
             raise ValueError(f"{plan_id}: unexpected metal")
         for area, names in available.items():
@@ -118,7 +124,7 @@ def parse_schedule(text: str, source: str) -> dict[str, list[dict]]:
     return result
 
 
-def build(folder: Path) -> dict:
+def build(folder: Path, year: int = YEAR) -> dict:
     folder.mkdir(parents=True, exist_ok=True)
     timestamps = []
 
@@ -132,10 +138,10 @@ def build(folder: Path) -> dict:
         return path
 
     counties = {county: [] for county in sorted(COUNTIES)}
-    for url in schedule_urls(fetch(OIC_PAGE, "oic.html").read_text()):
+    for url in schedule_urls(fetch(OIC_PAGE, "oic.html").read_text(), year):
         pdf = fetch(url, Path(urlsplit(url).path).name)
         text = subprocess.run(["pdftotext", "-layout", str(pdf), "-"], capture_output=True, text=True, check=True).stdout
-        for county, plans in parse_schedule(text, url).items():
+        for county, plans in parse_schedule(text, url, year).items():
             counties[county].extend(plans)
     for county, plans in counties.items():
         plans.sort(key=lambda row: row["id"])
@@ -145,7 +151,7 @@ def build(folder: Path) -> dict:
         raise ValueError("Unexpected issuer coverage")
     # Reprocessing cached inputs must not make old schedules look fresh.
     checked = datetime.fromtimestamp(min(timestamps), ZoneInfo("America/Los_Angeles")).date()
-    return {"year": YEAR, "checked": checked.isoformat(), "source": OIC_PAGE, "counties": counties}
+    return {"year": year, "checked": checked.isoformat(), "source": OIC_PAGE, "counties": counties}
 
 
 def main() -> None:

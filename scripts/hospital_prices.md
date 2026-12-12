@@ -13,6 +13,16 @@ Each hospital had 32 matching single-code services in the initial review. The Sw
 - For example, code 73721 has two distinct Swedish cash prices, $498.24 for the outpatient row and $1,015.68 for the combined setting. Overlake’s cash entries carry right-side or bilateral modifiers, so its unmodified cash price is missing.
 - A label containing “Exchange” does not identify a specific marketplace plan. No verified plan-year, network, location, units and billing-class crosswalk was available. The site keeps the hospital disclosure separate from personal estimates, clinic rankings and facility fees. A blank cash row means the pilot could not establish a match.
 
+## Additional Washington counties
+
+After generating county service catalogs, run `uv run --frozen python scripts/wa_hospital_prices.py`. This command skips King. It publishes one small `data/hospital-prices.json` per county and uses an empty hospital collection where there is no reviewed source. For a single run, `--cache DIRECTORY` retains the raw inputs. Start with an empty directory for a new refresh. Allow at least 3 GB of scratch space. The initial release processed 2,242,816,282 downloaded bytes.
+
+The [reviewed source registry](wa_charge_files.csv) pins each [Providence](https://www.providence.org/cms-hpt.txt) or [PeaceHealth](https://www.peacehealth.org/cms-hpt.txt) index location to its expected file host, Washington license and full set of disclosed addresses. Check those attributes and the file's geographic scope before adding a facility. The index location supplies the display name because multiple Providence hospitals report the same legal entity. Kadlec and Everett each cover two locations. Disclosed file licenses are independent of the charity care tier crosswalk. Do not join them by number.
+
+- The April 2026 Providence JSON files cover Benton, Lewis, Snohomish, Spokane, Stevens, Thurston and Walla Walla. They use the same parser as King. The two Stevens hospitals have only qualifying cash entries in this snapshot.
+- The March 2026 PeaceHealth CSV files cover Clark, Cowlitz, San Juan, Skagit and Whatcom. Keep only unmodified, single-code facility cash amounts for outpatient or combined settings. These files can be plain CSV or a one-member ZIP. No insurance rates are inferred from their commercial labels.
+- Review changes to release dates, source addresses, licenses, columns, code counts and knee MRI entries. The normal command validates all sources before writing. Files are capped at 280 MB each, with a 650 MB expanded limit for a compressed CSV. Prices are disclosure examples, separate from a visitor’s plan-specific estimates. Unlisted hospitals may publish prices in other formats.
+
 ## Network reports and reuse
 
 The [Washington network reporting rule](https://app.leg.wa.gov/WAC/default.aspx?cite=284-170-280), [OIC FAQ](https://www.insurance.wa.gov/sites/default/files/2024-09/network-access-reports-faq.pdf#page=2) and [June 2026 technical specification](https://www.insurance.wa.gov/sites/default/files/2025-03/network-access-provider-network-form-a-file-definition.pdf) describe the monthly report and its limits. The [additional FAQ](https://www.insurance.wa.gov/sites/default/files/2024-09/provider-network-form-a-project-faqs.pdf) explains that network names and individual and organization pairings matter.

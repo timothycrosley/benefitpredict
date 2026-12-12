@@ -68,7 +68,7 @@ def street_key(street):
     return tuple(parts[:3] if parts[1] in {"S", "W", "E", "N", "NE", "NW", "SE", "SW"} else parts[:2])
 
 
-def build(chpw, records):
+def build(chpw, records, *, kaiser=KAISER):
     rows = {}
     for name, street, city, zipcode, page, ninety, phone in chpw:
         row = rows.setdefault((name, street, zipcode), dict(
@@ -100,6 +100,10 @@ def build(chpw, records):
             and ((r["name"], r["street"]) == (p["name"], p["street"])
                  or (p["phone"] in r.get("phones", ()) and street_key(r["street"]) == street_key(p["street"])))
         ]
+        # Co-located pharmacies sometimes share a switchboard. Prefer the exact
+        # store name and address over an ambiguous phone/street match.
+        if len(matches) > 1:
+            matches = [r for r in matches if (r["name"], r["street"]) == (p["name"], p["street"])]
         if len(matches) == 1:
             row = matches[0]
             if p["name"] != row["name"]:
@@ -114,9 +118,10 @@ def build(chpw, records):
         else:
             row.update(npi=p["npi"], network=network)
 
-    for branch, street, city, zipcode, facility, department in KAISER:
+    for branch, street, city, zipcode, facility, department in kaiser:
         matches = [
             r for r in rows.values() if r["name"].startswith("KAISER")
+            and not re.search(r"\b(?:ONCOLOGY|INFUSION|IP)\b", r["name"])
             and (branch in r["name"] or branch == "CAPITOL HILL" and "CENTRAL SOUTH" in r["name"])
             and r["zip"] == zipcode and street_key(r["street"]) == street_key(street)
         ]

@@ -1,7 +1,17 @@
-import { regencePage } from "./regence.js";
+import { regencePage } from "./regence.js?v=c4bdce58c7";
 
 // Member routes for Washington individual coverage. Provider disputes use different forms.
 const routes = {
+  kaiser_nw: {
+    label: "Kaiser Northwest member support",
+    url: "https://healthy.kaiserpermanente.org/oregon-washington/support",
+    instructions: "Use the instructions in the denial notice or contact Northwest Member Services for the correct appeal form and deadline.",
+  },
+  regence_or: {
+    label: "Regence member sign-in",
+    url: "https://www.regence.com/",
+    instructions: "Follow the appeal instructions on your denial notice. Ask Member Services about your specific Clark County plan.",
+  },
   ambetter: {
     label: "Ambetter member forms",
     url: "https://www.ambetterhealth.com/en/wa/resources/handbooks-forms/",
@@ -64,6 +74,7 @@ export function appealDocument(plan, year, design, marketplace) {
   if (!plan.drugs?.endsWith("@" + year)) return null;
   const policy = regencePage(plan, year, "appeals")?.split("#")[0] || plan.source;
   if (policy) return { url: policy, label: "Plan booklet" };
+  if (plan.summary) return { url: plan.summary, label: "Plan summary" };
   const evidence = marketplace?.plans?.[year]?.[plan.id];
   const source = Number(year) === 2027 && evidence?.type && evidence.source;
   const ownSummary = plan.design === plan.id || design.source?.includes(plan.id)

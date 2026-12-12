@@ -1,6 +1,7 @@
 // Load the local archive once, even on static servers without HTTP range support.
 function asset(path, css = false) {
   return new Promise((resolve,reject) => {
+    path = new URL(path, import.meta.url).href;
     const el = document.createElement(css ? "link" : "script");
     if (css) { el.rel = "stylesheet"; el.href = path; }
     else el.src = path;
@@ -30,21 +31,23 @@ const layers = [
 ];
 
 export async function baseMap(container, redraw) {
+  const king = !document.body.dataset.county;
+  const file = king ? "king.pmtiles" : "county.pmtiles";
   const [blob] = await Promise.all([
-    fetch("./map/king.pmtiles").then(r => { if (!r.ok) throw Error("Missing map"); return r.blob(); }),
-    asset("./map/vendor/maplibre-gl.css", true), asset("./map/vendor/maplibre-gl.js"), asset("./map/vendor/pmtiles.js")
+    fetch("./map/" + file).then(r => { if (!r.ok) throw Error("Missing map"); return r.blob(); }),
+    asset("./vendor/maplibre-gl.css", true), asset("./vendor/maplibre-gl.js"), asset("./vendor/pmtiles.js")
   ]);
-  const archive = new pmtiles.PMTiles(new pmtiles.FileSource(new File([blob],"king.pmtiles")));
-  await archive.getHeader();
-  maplibregl.addProtocol("king", async ({url}) => {
-    const [z,x,y] = url.slice("king://".length).split("/").map(Number);
+  const archive = new pmtiles.PMTiles(new pmtiles.FileSource(new File([blob],file)));
+  const h = await archive.getHeader();
+  maplibregl.addProtocol("county", async ({url}) => {
+    const [z,x,y] = url.slice("county://".length).split("/").map(Number);
     return {data:(await archive.getZxy(z,x,y))?.data ?? new ArrayBuffer(0)};
   });
   const map = new maplibregl.Map({
-    container, center:[-122.26,47.59], zoom:10, minZoom:7, maxZoom:16,
-    maxBounds:[[-122.8,47],[-121,48]], attributionControl:false,
+    container, center:king ? [-122.26,47.59] : [h.centerLon,h.centerLat], zoom:king ? 10 : h.centerZoom, minZoom:h.minZoom, maxZoom:16,
+    maxBounds:king ? [[-122.8,47],[-121,48]] : [[h.minLon,h.minLat],[h.maxLon,h.maxLat]], attributionControl:false,
     dragRotate:false, pitchWithRotate:false, scrollZoom:false, cooperativeGestures:true,
-    style:{version:8,sources:{county:{type:"vector",tiles:["king://{z}/{x}/{y}"],minzoom:7,maxzoom:13}},layers}
+    style:{version:8,sources:{county:{type:"vector",tiles:["county://{z}/{x}/{y}"],minzoom:h.minZoom,maxzoom:h.maxZoom}},layers}
   });
   map.touchZoomRotate.disableRotation();
   map.addControl(new maplibregl.NavigationControl({showCompass:false}));

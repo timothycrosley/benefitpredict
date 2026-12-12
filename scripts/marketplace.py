@@ -118,9 +118,15 @@ def quality_data(archive, surveys, year):
 def type_source(plan):
     """Individually reviewed 2027 SBCs and booklets. Never infer from last year."""
     pid = plan["id"]
+    if pid in {"38498WA032" + s for s in ("0001", "0003", "0010", "0011", "0012", "0013", "0014", "0015", "0016", "0017")}:
+        return "EPO", plan["summary"]
+    if pid in {"23371WA1760001", "23371WA1760003", "23371WA1780003", "23371WA1780004",
+               "23371WA1940001", "23371WA1940002", "23371WA1940003", "23371WA1940004"}:
+        return "EPO", ("https://healthy.kaiserpermanente.org/content/dam/kporg/final/documents/"
+                       f"health-plan-documents/summary-of-benefits/nw/individual-family/2027/{pid}-01-en-2027.pdf")
     if pid in {"49831WA194" + s for s in ("0001", "0003", "0005", "0006", "0007", "0009")}:
         return "EPO", plan["source"]
-    if pid in {"61836WA005" + s for s in ("0008", "0016", "0017", "0018", "0022", "0036", "0037", "0038")}:
+    if pid in {"61836WA005" + s for s in ("0008", "0016", "0017", "0018", "0022", "0023", "0036", "0037", "0038")}:
         return "HMO", f"https://api.centene.com/SBC/2027/{pid}-01.pdf"
     if pid in {"80473WA100" + s for s in ("0002", "0005", "0006", "0011")}:
         return "HMO", ("https://healthy.kaiserpermanente.org/content/dam/kporg/final/documents/"
@@ -180,7 +186,7 @@ def examples(archive, book):
     return variants, types
 
 
-def validate(data, catalog):
+def validate(data, catalog, *, county=False):
     for source, url in SOURCES.items():
         meta = data["sources"][source]
         require(meta["url"] == url and re.fullmatch("[a-f0-9]{64}", meta["sha256"]), source)
@@ -205,7 +211,8 @@ def validate(data, catalog):
                 require(ref["type"] in ("HMO", "EPO", "PPO") and ref["source"] == SOURCES["wa2026"], pid)
         linked = [r for r in refs.values() if r["unit"]]
         rated = sum(units[r["unit"]]["ratings"][0] is not None for r in linked)
-        require((len(linked), rated) == {"2026": (56, 52), "2027": (45, 45)}[year], f"Review {year} CMS coverage change")
+        if not county:
+            require((len(linked), rated) == {"2026": (56, 52), "2027": (45, 45)}[year], f"Review {year} CMS coverage change")
         counts[year] = {"plans": len(refs), "linked": len(linked), "rated": rated, "typeMatched": sum(bool(r["type"]) for r in linked)}
 
     # Compare the published terms against each catalog design, including
@@ -226,7 +233,7 @@ def validate(data, catalog):
             design = old["designs"][design_key]
             combined = design["family"]
             ded, oop, rx = design["deductible"], design["oop_max"], design.get("rx_deductible", 0)
-            limits = {"deductible": [ded, combined["deductible"] if combined["aggregate"] else ded, combined["deductible"]],
+            limits = {"deductible": [ded, combined.get("perPersonDeductible", combined["deductible"]) if combined["aggregate"] else ded, combined["deductible"]],
                       "oop": [oop, oop, combined["oop"]], "rx": [rx, rx, combined["rxDeductible"]]}
             if suffix == "02":
                 limits = {k: [0, 0, 0] for k in limits}
@@ -239,12 +246,53 @@ def validate(data, catalog):
                 excess = sum(costs[:3]) - limits["oop"][0]
                 if excess > 0:
                     review[f"{key}/{name}"] = excess
-    require(expected == set(data["examples"]) and len(expected) == 235, "Review variant coverage")
-    require(review == REVIEW, f"Review published examples above limits: {review}")
+    require(expected == set(data["examples"]) and (county or len(expected) == 235), "Review variant coverage")
+    require(review == {k: v for k, v in REVIEW.items() if k.split("/")[0] in expected}, f"Review published examples above limits: {review}")
     return {**counts, "variants": len(expected), "examples": len(expected) * len(CASES), "aboveLimit": review}
 
 
-def build(catalog, folder=None):
+def verify_county_filings(archive, catalogs):
+    """Independently cross-check all local 2026 OIC products and premiums against CMS."""
+    source = DATA.parents[3] / "src/benefitpredict/regions/wa/wa_filings_2026.json"
+    rating_area = {}
+    for product in json.loads(source.read_text())["plans"]:
+        for number, region in product["areas"].items():
+            for name in region["counties"]:
+                slug = name.lower().replace(" ", "-")
+                require(rating_area.setdefault(slug, number) == number, f"Inconsistent area for {name}")
+    areas = {}
+    for row in csv_rows(archive, "WAServiceAreas"):
+        if row["DENTAL PLAN ONLY"] != "No" or row["MARKET COVERAGE"] != "Individual":
+            continue
+        area = areas.setdefault((row["ISSUER ID"], row["SERVICE AREA ID"]), set())
+        if row["COVER ENTIRE STATE"] == "true":
+            area.update(rating_area)
+        else:
+            require(row["PARTIAL COUNTY"] == "false", "Review partial county service area")
+            area.add(row["COUNTY NAME"].lower().replace(" ", "-"))
+    scope = {}
+    for row in csv_rows(archive, "WAPlans"):
+        if row["DENTAL ONLY PLAN"] == "No" and row["MARKET COVERAGE"] == "Individual":
+            pid = row["STANDARD COMPONENT ID"]
+            local = areas[row["ISSUER ID"], row["SERVICE AREA ID"]]
+            require(scope.setdefault(pid, local) == local, f"{pid}: inconsistent service areas")
+    rates = {}
+    for row in csv_rows(archive, "WARates"):
+        if row["PLAN ID"] in scope:
+            key = (row["PLAN ID"], row["RATING AREA ID"], row["AGE"])
+            unique(rates, key, float(row["INDIVIDUAL RATE"]))
+    ages = ["0-14", *map(str, range(15, 64)), "64 and over"]
+    for path, catalog in catalogs.items():
+        slug = path.parent.parent.name
+        plans = catalog["2026"]["plans"]
+        require({p["id"] for p in plans} == {pid for pid, region in scope.items() if slug in region},
+                f"{slug}: CMS 2026 service area mismatch")
+        for plan in plans:
+            key = plan["id"], f"Rating Area {rating_area[slug]}"
+            require(plan["premiums"] == [rates[*key, age] for age in ages], f"{slug}: CMS premium mismatch {key}")
+
+
+def build(catalog, folder=None, *, catalogs=None):
     result = {"sources": {}, "plans": {}, "units": {}}
 
     def archive(key):
@@ -260,6 +308,8 @@ def build(catalog, folder=None):
         return z
 
     with archive("wa2026") as wa:
+        if catalogs:
+            verify_county_filings(wa, catalogs)
         result["examples"], types = examples(wa, catalog["2026"])
     for year, book in catalog.items():
         with archive("survey" + year) as survey, archive("qrs" + year) as qrs:
@@ -271,27 +321,100 @@ def build(catalog, folder=None):
             refs[pid] = {"type": kind, "source": source, "unit": match_unit(units, pid, kind)}
         issuers = {pid[:5] for pid in refs}
         result["units"][year] = {k: u for k, u in units.items() if k[:5] in issuers}
-    result["audit"] = validate(result, catalog)
+    result["audit"] = validate(result, catalog, county=bool(catalogs))
     return result
+
+
+def write_snapshot(path, snapshot):
+    snapshot["checked"] = datetime.now(ZoneInfo("America/Los_Angeles")).date().isoformat()
+    with tempfile.NamedTemporaryFile("w", dir=path.parent, delete=False) as f:
+        json.dump(snapshot, f, separators=(",", ":"), sort_keys=True)
+    Path(f.name).chmod(0o644)
+    Path(f.name).replace(path)
+
+
+def county_snapshot(data, catalog):
+    """Preserve all reporting units for the county's issuers to detect ambiguous matches."""
+    subset = {"sources": data["sources"], "plans": {}, "units": {}}
+    for year, book in catalog.items():
+        ids = {p["id"] for p in book["plans"]}
+        issuers = {pid[:5] for pid in ids}
+        subset["plans"][year] = {pid: data["plans"][year][pid] for pid in ids}
+        subset["units"][year] = {k: u for k, u in data["units"][year].items() if k[:5] in issuers}
+        if year == "2026":
+            subset["examples"] = {k: v for k, v in data["examples"].items() if k.split("-")[0] in ids}
+    subset["audit"] = validate(subset, catalog, county=True)
+    return subset
+
+
+def counties(archives=None, check=False):
+    """Read CMS files once and validate every county before replacing any snapshots."""
+    root = DATA.parents[1]
+    names = json.loads((root / "data/filings.json").read_text())["counties"]
+    paths = [root / name.lower().replace(" ", "-") / "data/plans.json" for name in names]
+    require(len(paths) == 39, "Build all 39 county plan catalogs first")
+    union = {year: {"plans": {}, "designs": {}} for year in ("2026", "2027")}
+    catalogs = {}
+    for path in paths:
+        book = json.loads(path.read_text())
+        catalogs[path.with_name("marketplace.json")] = book
+        for year, group in book.items():
+            union[year]["plans"].update({p["id"]: p for p in group["plans"]})
+            union[year]["designs"].update(group["designs"])
+    for group in union.values():
+        group["plans"] = list(group["plans"].values())
+    if check:
+        full = {"plans": {}, "units": {}, "examples": {}}
+        for path, book in catalogs.items():
+            shard = json.loads(path.read_text())
+            require(validate(shard, book, county=True) == shard["audit"], f"Stale audit in {path}")
+            if path != SNAPSHOT:
+                require(full.setdefault("sources", shard["sources"]) == shard["sources"], f"Mixed sources in {path}")
+
+            full["examples"].update(shard["examples"])
+            for key in ("plans", "units"):
+                for year, rows in shard[key].items():
+                    full[key].setdefault(year, {}).update(rows)
+        audit = validate(full, union, county=True)
+        for path, book in catalogs.items():
+            if path == SNAPSHOT:
+                continue
+            shard = json.loads(path.read_text())
+            shard.pop("checked")
+            require(shard == county_snapshot(full, book), f"Inconsistent county slice in {path}")
+    else:
+        full = build(union, archives, catalogs=catalogs)
+        audit = full["audit"]
+    require(audit["variants"] == 319 and audit["examples"] == 957, "Review WA variant coverage")
+    for year, counts in (("2026", (86, 79, 75, 79)), ("2027", (81, 74, 74, 42))):
+        require(tuple(audit[year][k] for k in ("plans", "linked", "rated", "typeMatched")) == counts,
+                f"Review WA {year} reporting units")
+    if not check:
+        slices = {path: county_snapshot(full, book) for path, book in catalogs.items() if path != SNAPSHOT}
+        for path, data in slices.items():
+            write_snapshot(path, data)
+    return audit
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--counties", action="store_true", help="Build all non-King county snapshots")
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--archives", type=Path, help="Offline directory of <source key>.zip files")
     parser.add_argument("--output", type=Path, default=SNAPSHOT)
     args = parser.parse_args()
+    if args.counties:
+        if args.output != SNAPSHOT:
+            parser.error("--counties writes in each county directory and cannot take --output")
+        print(json.dumps(counties(args.archives, args.check), indent=2))
+        return
     catalog = json.loads((DATA / "plans.json").read_text())
     if args.check:
         snapshot = json.loads(args.output.read_text())
         require(validate(snapshot, catalog) == snapshot["audit"], "Stale audit counts")
     else:
         snapshot = build(catalog, args.archives)
-        snapshot["checked"] = datetime.now(ZoneInfo("America/Los_Angeles")).date().isoformat()
-        with tempfile.NamedTemporaryFile("w", dir=args.output.parent, delete=False) as f:
-            json.dump(snapshot, f, separators=(",", ":"), sort_keys=True)
-        Path(f.name).chmod(0o644)
-        Path(f.name).replace(args.output)
+        write_snapshot(args.output, snapshot)
     print(json.dumps(snapshot["audit"], indent=2))
 
 

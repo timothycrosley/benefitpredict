@@ -38,7 +38,29 @@ def report(data=DATA):
     yield ""
     yield "A missing record does not imply that care or coverage is unavailable."
     yield "The Kaiser Northwest and Regence Oregon plans link to drug references for manual confirmation."
-    yield "Local negotiated price comparisons, pharmacy searches and network maps remain limited to King County."
+    yield ""
+    yield "## Local pricing and directories"
+    yield ""
+    yield "Prices count clinic, service and network combinations, excluding tentative BlueCard rates. A provider may work at several locations. The rate files cannot confirm that every service is available at each office."
+    yield ""
+    yield "Local services count care items with at least one rate from a local network. Other items use statewide estimates outside King. An individual plan can have fewer matches. Pharmacy counts include finder leads that require confirmation. Initial JSON is the uncompressed data for a fresh comparison before loading doctors, clinic prices or maps."
+    yield ""
+    yield "| County | Prices | Clinic groups | Providers | Local services | Pharmacies | Hospital files | Initial JSON (KiB) |"
+    yield "|---|---:|---:|---:|---:|---:|---:|---:|"
+    startup = ("meta", "services", "plans", "zips", "clinics", "areas", "area-leads", "community",
+               "pharmacies", "pharmacy-finders", "marketplace", "complaints", "hospital-prices", "meps", "rx-identity")
+    for name in sorted(filings["counties"]):
+        folder = data.parent / name.lower().replace(" ", "-") / "data"
+        def local(key):
+            return json.loads((folder / (key + ".json")).read_text())
+        meta = local("meta")
+        services = local("services")["services"]
+        direct = sum(any(rate["n"] > 0 for rate in service["price"].values()) for service in services)
+        stores = len(local("pharmacies")["rows"])
+        files = len(local("hospital-prices")["hospitals"])
+        kib = sum((folder / (key + ".json")).stat().st_size for key in startup) / 1024
+        yield (f"| {name} | {meta['prices']:,} | {meta['clinics']:,} | {meta['doctors']:,} | "
+               f"{direct}/{len(services)} | {stores} | {files} | {kib:,.0f} |")
 
 
 if __name__ == "__main__":

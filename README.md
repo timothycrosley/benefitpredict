@@ -2,9 +2,9 @@
 
 **Compare 2027 health plans across Washington.** Start at the [county directory](site/wa/index.html) or use the full [King County calculator](site/wa/king/index.html).
 
-All 39 counties have filed premiums, benefit comparisons, household estimates and public facility listings. Outside King County, enter your own negotiated prices to model care. See [coverage by county](docs/wa-coverage.md) and the [independent review](docs/wa-county-review.md) for source checks and gaps.
+All 39 counties have local estimates, network searches and maps. Local prices can be sparse. The calculator flags estimates that use another insurer or a statewide benchmark. See [coverage by county](docs/wa-coverage.md) and the [independent review](docs/wa-county-review.md) for source checks and gaps.
 
-### King County tools
+### County tools
 
 - **I have a plan (2026 or 2027):** pick a service, medicine, or piece of equipment. Get a predicted explanation of benefits and a list of the clinics that charge least on your plan.
 - **I'm choosing a plan (2027):** enter ages, income, and the care you expect. Every plan is ranked by what the whole year would cost.
@@ -16,7 +16,7 @@ It's a static site. Calculations run locally. The bill calculator downloads one 
 
 | What | Source |
 |---|---|
-| Clinic prices | Negotiated-rate files all 10 insurers must publish (Transparency in Coverage) |
+| Clinic prices | Insurers’ published negotiated-rate files (Transparency in Coverage) |
 | Clinic names, specialties, locations | Federal provider registry (NPPES) |
 | Plans and premiums | Rate schedules approved by the WA Insurance Commissioner: all 52 King County exchange plans for 2027 and 63 for 2026 |
 | Deductibles, copays, limits | Each plan's Summary of Benefits, linked in the app |
@@ -24,7 +24,7 @@ It's a static site. Calculations run locally. The bill calculator downloads one 
 | Drug prices | CMS pharmacy cost survey (NADAC) plus $10 dispensing; cash prices from Cost Plus Drugs |
 | Plan quality, member experience and standard examples | [CMS ratings, surveys and Washington exchange files](scripts/marketplace.md) |
 | Hospital quality, facility fee history, financial assistance, clinician specialties and community clinics | [CMS, Washington DOH and HRSA](scripts/community.md) |
-| Hospital cash and exchange disclosures | [Swedish and Overlake pilot](scripts/hospital_prices.md) |
+| Hospital cash and exchange disclosures | [Hospital price disclosures](scripts/hospital_prices.md) |
 | Drug verification and editable visit examples | [FDA, RxNorm and AHRQ MEPS](scripts/rx_and_meps.md) |
 
 See the [public data review](scripts/data-sources.md) for the use and limits of each source. The [monthly review](.github/workflows/monthly.yml) refreshes the supporting files and tests a candidate before publication. Prescription identity checks require the full rate job with `RATE_RUNNER` configured. Without it, the workflow retains the last reviewed drug and price snapshots.
@@ -52,11 +52,11 @@ See the [public data review](scripts/data-sources.md) for the use and limits of 
 
 Serve the entire `site` directory. The homepage sends visitors to [King County, Washington](https://benefitpredict.org/wa/king/) and forwards query strings and fragments so older comparisons still open. GitHub Pages serves directory URLs with a trailing slash. The old terms URL also redirects. The calculator migrates the previous device settings once, only in King County.
 
-The statewide pages live at `/wa/<county>/` with hyphens in multiword names. Rebuild the routes with `uv run python scripts/wa_pages.py`. The statewide comparison never loads the King clinic price bundle. Switching counties clears the comparison inputs. See [statewide data instructions](docs/wa-data.md).
+The statewide pages live at `/wa/<county>/` with hyphens in multiword names. Rebuild the routes with `uv run python scripts/wa_pages.py`. Each page loads only its county’s data and shares the calculator code. Saved households are isolated by county. Doctor directories, detailed clinic prices and map tiles load on demand. See [statewide data instructions](docs/wa-data.md).
 
 Run `uv run benefitpredict regions` to see supported local rate builds. The regional build, filing import, pharmacy and location commands default to `--region wa/king`. The website commands write to `site/<state>/<county>/data`. Pass `--out` to point at another regional folder. Keep the region path in any future shared links. Downloaded files live in `~/.cache/benefitpredict` unless you set `BENEFITPREDICT_CACHE_DIR`.
 
-To add a market, register a lowercase state/county slug in `src/benefitpredict/regions/__init__.py` and implement its modules under that path (use underscores for hyphens in Python). Supply local filings, benefits, rate matching, directory sources and tests. Set up its corresponding static folder with a canonical URL and a distinct storage key. Review state programs, pricing rules and the regional copy before enabling that market. The pharmacy finder scripts and complaint sources currently cover Washington. Only King County has a full local rate build.
+To add a market, register a lowercase state/county slug in `src/benefitpredict/regions/__init__.py` and implement its modules under that path (use underscores for hyphens in Python). Supply local filings, benefits, rate matching, directory sources and tests. Set up its corresponding static folder with a canonical URL and a distinct storage key. Review state programs, pricing rules and the regional copy before enabling that market. The pharmacy finder scripts and complaint sources currently cover Washington. Washington has a dedicated statewide batch build that uses the same rate warehouse as King County.
 
 ## How it's built
 

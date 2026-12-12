@@ -43,3 +43,10 @@ def test_reporting_unit_is_scoped_by_issuer_state_and_type():
     assert cms.match_unit(units, "12345WA0010010", "EPO") == "12345-WA-EPO"
     assert cms.match_unit(units, "12345WA0010010", "PPO") is None
     assert cms.stars("CSR-I") is None and cms.stars("NG") is None
+
+
+def test_all_county_marketplace_slices():
+    audit = cms.counties(check=True)
+    assert audit["variants"] == 319
+    assert audit["2027"]["typeMatched"] == 42
+    assert audit["2026"]["rated"] == 75

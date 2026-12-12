@@ -27,12 +27,13 @@ def match(rows, zipcode, street, npi=None):
         return same[0]
 
 
-def wellpoint(pdf):
+def wellpoint(pdf, statewide=False):
     def pages(*args):
         return subprocess.check_output(["pdftotext", "-layout", *args, pdf, "-"], text=True).split("\f")
 
     text = pages()
-    numbers = [i for i, page in enumerate(text, 1) if "KING COUNTY, WA" in page.partition("\n")[0]]
+    heading = "COUNTY, WA" if statewide else "KING COUNTY, WA"
+    numbers = [i for i, page in enumerate(text, 1) if heading in page.partition("\n")[0]]
     first, last = min(numbers), max(numbers)
     header = text[first - 1]
     if "BASE NETWORK PHARMACY - WEST REGION" not in header:
@@ -46,7 +47,7 @@ def wellpoint(pdf):
         for page, part in enumerate(column, first):
             lines = [line.strip() for line in part.splitlines() if line.strip()]
             for i, line in enumerate(lines):
-                city = re.search(r", WA (98\d{3})$", line)
+                city = re.search(r", WA (9[89]\d{3})$", line)
                 if city:
                     for j in range(i - 1, max(-1, i - 4), -1):
                         if re.match(r"^\d+ ", lines[j]):
@@ -79,7 +80,7 @@ def regence_matches(folder, rows):
     return results
 
 
-def compile_matches(folder, rows, checked):
+def compile_matches(folder, rows, checked, statewide=False):
     matches = {}
 
     def add(store, carrier, value=True):
@@ -87,7 +88,7 @@ def compile_matches(folder, rows, checked):
             key = "|".join((store["name"], store["street"], store["zip"]))
             matches.setdefault(key, {})[carrier] = value
 
-    published, locations = wellpoint(folder / "wp.pdf")
+    published, locations = wellpoint(folder / "wp.pdf", statewide=statewide)
     for zipcode, street, page in locations:
         add(match(rows, zipcode, street), "wellpoint", page)
     for key, evidence in regence_matches(folder, rows).items():

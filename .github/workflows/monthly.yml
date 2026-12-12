@@ -35,6 +35,22 @@ jobs:
           cargo build --locked --release --manifest-path ingest/Cargo.toml
           uv run --frozen benefitpredict build-site --area-leads
           uv run --frozen python scripts/rx_identity.py
+          uv run --frozen python -m benefitpredict.regions.wa.county_plans
+          uv run --frozen python scripts/wa_kaiser_nw.py
+          uv run --frozen python scripts/wa_regence_or.py
+          uv run --frozen python -m benefitpredict.regions.wa.county_rates
+      - uses: actions/upload-artifact@v4
+        with:
+          name: county-prices
+          path: |
+            site/wa/*/data/clinic-prices.json
+            site/wa/*/data/clinics.json
+            site/wa/*/data/clinic-locations.json
+            site/wa/*/data/doctors.json
+            site/wa/*/data/meta.json
+            site/wa/*/data/services.json
+            site/wa/*/data/zips.json
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: marketplace-prices
@@ -69,8 +85,16 @@ jobs:
       - run: cp -r site/wa/king/data "$RUNNER_TEMP/previous"
       - uses: actions/download-artifact@v4
         with:
-          path: site/wa/king/data
-          merge-multiple: true
+          path: ${{ runner.temp }}/imports
+      - name: Place each reviewed input in its own county
+        run: |
+          for bundle in medical-network-areas pharmacy-directory pharmacy-finders washington-complaints; do
+            cp "$RUNNER_TEMP/imports/$bundle/"*.json site/wa/king/data/
+          done
+          if [[ '${{ needs.rates.result }}' == success ]]; then
+            cp -r "$RUNNER_TEMP/imports/marketplace-prices/." site/wa/king/data/
+            cp -r "$RUNNER_TEMP/imports/county-prices/." site/wa/
+          fi
       - name: Refresh plan evidence, hospitals, health centers and survey examples
         run: |
           sudo apt-get update
@@ -88,13 +112,25 @@ jobs:
           uv run --frozen python scripts/audit_wa_counties.py --cache "$RUNNER_TEMP/wa-rates" >> review.md
           uv run --frozen python -m benefitpredict.regions.wa.state_benefits
           uv run --frozen python scripts/wa_drugs.py
+          uv run --frozen python -m benefitpredict.regions.wa.county_plans
+          uv run --frozen python scripts/wa_bundles.py
+          uv run --frozen python scripts/wa_hospital_prices.py
+          uv run --frozen python scripts/marketplace.py --counties
+          uv run --frozen python scripts/marketplace.py --counties --check
+          uv run --frozen python scripts/wa_community.py --cache "$RUNNER_TEMP/community"
+      - name: Collect county pharmacy matches and refresh the coverage report
+        timeout-minutes: 120
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.62.1
+          npx playwright install --with-deps chromium
+          uv run --frozen python scripts/wa_pharmacies.py
           python3 scripts/wa_report.py > docs/wa-coverage.md
           cat docs/wa-coverage.md >> review.md
       - name: Check source dates and inventory changes
         run: |
           if [[ '${{ needs.rates.result }}' == skipped ]]; then
             echo "::warning::Rates, drugs and provider data were not rebuilt. Configure RATE_RUNNER."
-            echo "**Rates, drugs and provider data were not rebuilt.**" > review.md
+            echo "**Rates, drugs and provider data were not rebuilt.**" >> review.md
           fi
           python3 scripts/snapshot_qa.py "$RUNNER_TEMP/previous" site/wa/king/data >> review.md
       - name: Monitor public member and authorization links
@@ -110,7 +146,7 @@ jobs:
             review.md
             docs/wa-coverage.md
             site/wa/data/*.json
-            site/wa/king/data/**/*.json
+            site/wa/*/data/**/*.json
 
   propose:
     needs: review
@@ -128,7 +164,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git add -- docs/wa-coverage.md 'site/wa/king/data/*.json' 'site/wa/data/*.json'
+          git add -- docs/wa-coverage.md 'site/wa/*/data/*.json' 'site/wa/data/*.json'
           if git diff --cached --quiet; then exit 0; fi
           branch="data/wa-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           git switch -c "$branch"

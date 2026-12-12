@@ -29,7 +29,7 @@ export function evidence(row) {
   for (const {item} of lines) {
     const price = item.price?.[network];
     if (price?.est) borrowed.push(item.name);
-    else if (price && price.n < 10) sparse.push(`${item.name} (${price.n} rates)`);
+    else if (price && price.n < 10) sparse.push(`${item.name} (${price.n} ${price.n === 1 ? "rate" : "rates"})`);
     if (row.design.assumed?.includes(item.benefit)) assumed.push(item.name);
     if (item.found?.risk) risk.push(item.name);
   }

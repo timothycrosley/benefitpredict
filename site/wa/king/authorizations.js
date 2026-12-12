@@ -1,8 +1,10 @@
-import { isCascadeSelect } from "./coverage.js";
+import { isCascadeSelect } from "./coverage.js?v=83ccde5e16";
 
 // Member-specific eligibility and the service date matter. These links are
 // starting points for the office, never evidence of approval or an exclusion.
 const routes = {
+  kaiser_nw: ["Ask Kaiser Northwest member support", "https://healthy.kaiserpermanente.org/oregon-washington/support"],
+  regence_or: ["Regence preauthorization", "https://www.regence.com/provider/pre-authorization"],
   ambetter: ["Ambetter Washington preapproval lookup", "https://www.ambetterhealth.com/en/wa/provider-resources/manuals-and-forms/pre-auth/"],
   bridgespan: ["BridgeSpan preauthorization", "https://www.bridgespanhealth.com/provider/pre-authorization"],
   chpw: ["CHPW Individual & Family authorization lists", "https://individualandfamily.chpw.org/provider-center/prior-authorization/"],

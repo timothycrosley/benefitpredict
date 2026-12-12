@@ -48,6 +48,8 @@ async function checkCareSearch(page, mode) {
 async function checkCounties(browser) {
   const page = await browser.newPage({viewport:{width:375,height:820}});
   page.setDefaultTimeout(7000);
+  await page.clock.setFixedTime(new Date("2026-12-12T20:00:00Z"));
+
   const errors = [];
   page.on("pageerror",e=>errors.push(e.message));
   await page.goto(origin+"/wa/king/");
@@ -57,20 +59,57 @@ async function checkCounties(browser) {
   assert.equal(new Set(urls).size,39);
   await page.addScriptTag({path:axe});
   await audit(page,"Washington directory");
+  const downloads = [];
+  page.on("request", req=>downloads.push(req.url()));
   for (const url of urls) {
-    if (url.endsWith("/king/")) continue;
+    downloads.length = 0;
     await page.goto(url);
-    await page.waitForSelector(".county-plan");
-    assert.equal(await page.inputValue("#county"),await page.getAttribute("body","data-county"));
+    await page.waitForSelector(".best h2");
+    const name = await page.getAttribute("body","data-county") || "King";
+    assert.ok((await page.textContent(".county")).includes(name+" County"),url);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth - innerWidth),0,url);
-    assert.ok(await page.locator(".places article").count(),url);
+    assert.ok(!downloads.some(path=>/\.pmtiles|\/(?:doctors|practices|clinic-prices|quotes)\.json/.test(path)),url);
+    const json = downloads.filter(path=>path.includes("/data/"));
+    assert.ok(json.length >= 5 && json.every(path=>path.startsWith(url+"data/")), url);
+    const bytes = json.reduce((n,path)=>n + require("node:fs").statSync(
+      require("node:path").join(__dirname, "../site", new URL(path).pathname)).size,0);
+    assert.ok(bytes < 1800000, url+" loaded "+bytes+" bytes of initial JSON");
+    const modules = downloads.filter(path=>path.split("?")[0].endsWith(".js")).map(path=>path.split("?")[0]);
+    assert.equal(new Set(modules).size,modules.length,"Duplicate JS on "+url);
+    await page.click('#guides [data-guide="pharmacy"]');
+    await page.waitForSelector("#guide-count");
+    assert.doesNotMatch(await page.innerText("#modal-content"),/undefined|Invalid Date|NaN/);
+    if (name === "Wahkiakum") assert.match(await page.innerText("#guide-count"), /no local|don’t have local/i);
+    await page.keyboard.press("Escape");
+    await page.click("[data-mode=have]");
+    await page.waitForSelector("#eob .owe strong");
+    await page.click("[data-year='2027']");
+    await page.waitForSelector("#eob header");
+    assert.doesNotMatch(await page.innerText("#eob"),/undefined|NaN/);
+    if (name !== "King") assert.doesNotMatch(await page.innerText("body"),/King County price/);
+    assert.ok(downloads.filter(path=>path.includes("/data/")).every(path=>path.startsWith(url+"data/")),url);
   }
   for (const width of [375,1280]) {
     await page.setViewportSize({width,height:820});
     await page.goto(origin+"/wa/clark/");
-    await page.waitForSelector(".county-plan");
+    await page.waitForSelector(".best h2");
     await page.addScriptTag({path:axe});
     await page.fill("#income","32000");
+    await page.selectOption("#insurer","kaiser_nw");
+    await page.check("#hsaOnly");
+    await audit(page,"Clark County");
+    await page.click(".estimate-plan");
+    await page.waitForSelector("#eob .owe strong");
+    assert.match(await page.innerText("#eob header"),/Kaiser Northwest/);
+    await page.click("[data-mode=find]");
+    await page.click('[data-kind="hospitals"]');
+    await page.waitForSelector("#map-pins button");
+    assert.ok(downloads.some(url=>url.endsWith("/wa/clark/map/county.pmtiles")));
+    assert.ok(!downloads.some(url=>url.endsWith("/king.pmtiles")));
+    await page.click("[data-mode=choose]");
+    await page.click('a[href="./quotes.html"]');
+    await page.waitForSelector(".county-plan");
+    await page.addScriptTag({path:axe});
     await page.click("#add-quote");
     await page.fill(".price","230");
     await page.selectOption("#medicine","rx_pantoprazole_20");
@@ -79,10 +118,11 @@ async function checkCounties(browser) {
     assert.match(await page.innerText("#matches"),/Coverage unverified/);
     await page.click("#clear");
     await page.locator(".county-plan summary").first().click();
-    await audit(page,"Clark County");
-    await page.selectOption("#county","Grays Harbor");
-    await page.waitForURL("**/wa/grays-harbor/");
-    await page.waitForSelector(".county-plan");
+    await audit(page,"Clark County quotes");
+    await page.click('a[href="./"]');
+    await page.click(".county");
+    await page.click('a[href="./grays-harbor/"]');
+    await page.waitForSelector(".best h2");
     assert.equal(await page.inputValue("#income"),"");
   }
   assert.deepEqual(errors,[]);

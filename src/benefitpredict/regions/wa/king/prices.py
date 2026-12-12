@@ -110,6 +110,8 @@ def _modifier_rank(mods: str, wanted: str) -> int | None:
 class PriceBook:
     """Builds ``prices[service_id][clinic_id][carrier] = dollars``."""
 
+    sources = SOURCES
+
     def __init__(self, parquet_dir: Path, registry: Path):
         self.dir = parquet_dir
         self._practices: dict[str, set[str]] = {}
@@ -128,7 +130,7 @@ class PriceBook:
     def _load_groups(self) -> None:
         """Every (carrier, provider group, tax id, NPI) that touches a King County provider."""
         self.con.execute("CREATE TABLE grp(src VARCHAR, carrier VARCHAR, pg BIGINT, tin VARCHAR, bname VARCHAR, npi VARCHAR)")
-        for carrier in SOURCES:
+        for carrier in self.sources:
             for d in self._sources(carrier):
                 self.con.execute(
                     f"INSERT INTO grp SELECT DISTINCT '{d.name}', '{carrier}', p.provider_group_id,"
@@ -152,7 +154,7 @@ class PriceBook:
         """Forget groups based elsewhere, like a rural hospital with one remote radiologist in Seattle."""
         everyone = " UNION ".join(
             f"SELECT lpad(regexp_replace(tin, '[^0-9]', '', 'g'), 9, '0') org, npi FROM '{d}/providers.parquet'"
-            for carrier in SOURCES for d in self._sources(carrier)
+            for carrier in self.sources for d in self._sources(carrier)
         )
         national = " OR ".join(f"lower(r.org) LIKE '{k}%'" for k in NATIONAL)
         self.con.execute(
@@ -224,7 +226,10 @@ class PriceBook:
             " SELECT org, carrier FROM n WHERE n < 0.1 * (SELECT max(m.n) FROM n m WHERE m.org = n.org)"
             " AND (SELECT max(m.n) FROM n m WHERE m.org = n.org) >= 20)"
         )
-        for carrier in SOURCES:
+        self._apply_network_exclusions()
+
+    def _apply_network_exclusions(self) -> None:
+        for carrier in self.sources:
             gone = [(org, carrier) for org, c in self.clinics.items() if out_of_network(carrier, c["name"])]
             if gone:
                 self.con.executemany("DELETE FROM g WHERE org = ? AND carrier = ?", gone)
@@ -271,7 +276,7 @@ class PriceBook:
         """``{clinic: {carrier: dollars}}`` for one billing code, limited to the right specialty."""
         named = "'" + "','".join(self._sleep_clinics(who) or {"-"}) + "'"
         picked: dict[tuple[str, str], dict[int, list[tuple[float, int]]]] = defaultdict(lambda: defaultdict(list))
-        for carrier in SOURCES:
+        for carrier in self.sources:
             for d in self._sources(carrier):
                 rows = self.con.execute(
                     f"SELECT g.org, r.negotiated_rate, r.modifiers, r.service_codes, lower(r.billing_class), count(DISTINCT g.npi)"

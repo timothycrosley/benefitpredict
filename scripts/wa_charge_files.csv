@@ -1,0 +1,16 @@
+county,key,system,index_site,license,addresses,exchange
+benton,kadlec,providence,Kadlec Regional Medical Center,HAC.FS.00000161,"888 Swift Blvd, Richland, WA 99352|3290 W 19th Ave, Kennewick, WA 99337",1
+lewis,centralia,providence,Providence Centralia Hospital,HAC.FS.00000191,"914 S Scheuber Rd, Centralia, WA 98531",1
+spokane,holy-family,providence,Providence Holy Family Hospital,HAC.FS.00000139,"5633 N Lidgerwood, Spokane, WA 99208",1
+stevens,mount-carmel,providence,Providence Mount Carmel Hospital,HAC.FS.00000030,"982 E Columbia, Colville, WA 99114",0
+snohomish,everett,providence,Providence Regional Medical Center Everett - Colby Campus,HAC.FS.00000084,"1321 Colby Ave, Everett, WA 98201|916 Pacific Ave, Everett, WA 98201",1
+spokane,sacred-heart,providence,Providence Sacred Heart Medical Center and Children's Hospital,HAC.FS.00000162,"101 W 8th Ave, Spokane, WA 99204",1
+stevens,chewelah,providence,Providence St Joseph Hospital,HAC.FS.00000194,"500 E Webster, Chewelah, WA 99109",0
+walla-walla,st-mary,providence,Providence St Mary Medical Center,HAC.FS.00000050,"401 W Poplar St, Walla Walla, WA 99362",1
+thurston,st-peter,providence,Providence St Peter Hospital,HAC.FS.00000159,"413 Lilly Rd NE, Olympia, WA 98506",1
+snohomish,edmonds,providence,Swedish Edmonds Hospital,HAC.FS.60183546,"21601 76th Ave W, Edmonds, WA 98026",1
+whatcom,st-joseph,peacehealth,PeaceHealth St. Joseph Medical Center,00000145,"2901 Squalicum Pkwy,Bellingham,WA,98225",0
+san-juan,peace-island,peacehealth,PeaceHealth Peace Island Medical Center,60316803,"1117 Spring St,Friday Harbor,WA,98250",0
+cowlitz,st-john,peacehealth,PeaceHealth St. John Medical Center,00000026,"1615 Delaware St,Longview,WA,98632",0
+skagit,united-general,peacehealth,PeaceHealth United General Medical Center,60417818,"2000 Hospital Dr,Sedro Woolley,WA,98284",0
+clark,southwest,peacehealth,PeaceHealth Southwest Medical Center,60435729,"400 NE Mother Joseph Pl,Vancouver,WA,98664",0

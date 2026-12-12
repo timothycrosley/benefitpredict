@@ -140,11 +140,11 @@ def fee_counts(path):
     return counts["a"], counts["b"]
 
 
-def fee_reports(folder):
+def fee_reports(folder, licenses=None):
     index = download(folder, "fees.html", FEES).read_text()
     years = sorted(set(re.findall(r"/(20\d\d)-facility-fees", index)), reverse=True)
     result = {}
-    local = {number for number, _ in LINKS.values()}
+    local = {number for number, _ in LINKS.values()} if licenses is None else licenses
     for year in years:
         if year < "2024":
             break
@@ -174,6 +174,20 @@ def health_centers(path):
     if len(rows) < 100 or len(dates) != 1:
         raise ValueError("Check HRSA directory scope and dates")
     return dates.pop(), sorted(rows, key=lambda r: (r["type"] != "Permanent", r["setting"] != "Freestanding", r["city"], r["name"]))
+
+
+def add_measures(folder, meta, hospitals):
+    for dataset, (code, label) in MEASURES.items():
+        path = cms_file(folder, meta, dataset, dataset+".csv")
+        for r in csv_rows(path):
+            h = hospitals.get(r["Facility ID"])
+            if h is None or (r.get("Measure ID") or r.get("HCAHPS Measure ID")) != code:
+                continue
+            value = r.get("Patient Survey Star Rating") or r.get("Compared to National")
+            if value and value not in ("Not Available", "Not Applicable", "N/A"):
+                h[label] = dict(value=value, start=r["Start Date"], end=r["End Date"], source=dataset)
+        if not any(label in h for h in hospitals.values()):
+            raise ValueError(f"No local {label} data")
 
 
 def build(folder, meta):
@@ -208,17 +222,7 @@ def build(folder, meta):
         hospitals[ccn] = h
     if LINKS.keys() - hospitals.keys():
         raise ValueError("Review changed hospital identifiers")
-    for dataset, (code, label) in MEASURES.items():
-        path = cms_file(folder, meta, dataset, dataset+".csv")
-        for r in csv_rows(path):
-            h = hospitals.get(r["Facility ID"])
-            if h is None or (r.get("Measure ID") or r.get("HCAHPS Measure ID")) != code:
-                continue
-            value = r.get("Patient Survey Star Rating") or r.get("Compared to National")
-            if value and value not in ("Not Available", "Not Applicable", "N/A"):
-                h[label] = dict(value=value, start=r["Start Date"], end=r["End Date"], source=dataset)
-        if not any(label in h for h in hospitals.values()):
-            raise ValueError(f"No local {label} data")
+    add_measures(folder, meta, hospitals)
     date, centers = health_centers(download(folder, "centers.csv", HRSA))
     return dict(hospitals=hospitals, centers=centers, centersDate=date, tierDate=tier_date, tierSource=tier_url,
                 releases={key: meta[key]["released"] for key in ["xubh-q36u", *MEASURES]})
