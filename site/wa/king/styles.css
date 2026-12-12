@@ -335,12 +335,13 @@ dialog:has(.comparison) { width: min(95%,840px); }
   .plan .fig { text-align: left; }
   .plan > summary::after { top: 18px; }
 }
-@media (max-width: 1100px) {
-  .hero .wrap::after { left: 48%; width: 68%; background-size: auto 90%; }
+@media (min-width: 621px) and (max-width: 1100px) {
+  .hero .wrap { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .hero .wrap::after { grid-row: 1 / 4; bottom: 6px; left: 48%; width: 61%; background-size: contain; }
   .hero p { max-width: 46%; }
 }
 @media (max-width: 760px) {
-  .hero .wrap::after { left: 58%; background-size: auto 63%; }
+  .hero .wrap::after { left: 56%; width: 53%; }
   .hero p { max-width: 60%; font-size: 15px; }
   .top .wrap { gap: 14px; }
   .brand { font-size: 19px; gap: 5px; }
@@ -351,13 +352,19 @@ dialog:has(.comparison) { width: min(95%,840px); }
   .top svg { display: none; }
   .top button,.top a { font-size: 12px; }
   .brand { font-size: 17px; }
-  .hero .wrap { padding-top: 20px; }
-  .hero .wrap::after { left: 20%; bottom: 44px; width: 90%; background-size: 100% auto; }
+  /* Keep the skyline in its own row, even if the tab labels wrap. */
+  .hero .wrap { display: flex; flex-direction: column; padding-top: 20px; }
+  .hero .wrap::after {
+    position: static;
+    align-self: center;
+    width: 100vw;
+    height: min(25vw, 128px);
+    background-position: right bottom;
+    background-size: auto 100%;
+  }
   .hero h1 { font-size: clamp(32px,9.4vw,43px); }
   .hero p { margin-bottom: 8px; max-width: none; font-size: 14px; }
-  .modes { margin-top: 20vw; }
-  .modes button { flex: 1; font-size: 14px; padding: 13px 2px; gap: 5px; }
-  .modes svg { width: 16px; }
+  .modes { order: 1; margin-block: 8px; }
   .notice { align-items: start; padding: 12px 0; font-size: 12px; }
   .panel,.eob,dialog { padding: 16px; }
   .overview { align-items: start; flex-direction: column; gap: 10px; }
