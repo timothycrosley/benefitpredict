@@ -91,6 +91,12 @@ The drug list in `site/data/services.json` drives preapproval warnings. A missin
 
 `site/coverage.js` links to insurer pharmacy tools and preventive benefit booklets. Check the year, plan ID and service setting before adding a note. The diagnostic mammogram estimate assumes a covered in-network exam evaluating an abnormality under [Washington’s breast examination rules](https://app6.leg.wa.gov/rcw/default.aspx?cite=48.43.076). For HSA plans without verified no-charge language it uses ordinary imaging rules and displays a warning.
 
+### Annual rewards
+
+Comparison estimates exclude rewards by default. Opting in subtracts the estimated face value from each annual scenario before ranking, with a $0 floor. It leaves premiums, medical bills and subsidies unchanged. Review the insurer links and age rules in `site/rewards.js` when updating plan years. Some program pages are ongoing and may change during the year.
+
+Only covered members count. The model assumes the two oldest Regence adults are the policyholder and partner, counts adults for Ambetter, and assumes eligibility for all age-appropriate CHPW screenings. Actual eligibility and redemption restrictions vary. A documented program without a clear amount gets a $100 estimate per eligible member. An unknown program contributes $0.
+
 ### Pharmacy directories
 
 The comparison matches individual stores, independently of medical provider networks. Pharmacy filters are opt-in because an unverified store may participate. Always check drug-specific, specialty and supply rules.

@@ -263,6 +263,7 @@ h2 { font-size: 21px; letter-spacing: -.55px; }
 .breakdown p { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
 .breakdown p::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #7de2c1; }
 .breakdown p + p::before { background: #ffce85; }
+.breakdown p.reward-line::before { background: transparent; }
 .breakdown b { margin-left: auto; padding-left: 9px; }
 .overview-foot { font-size: 14px; color: #dcf8ee; border-top: 1px solid #ffffff40; margin-top: 18px; padding-top: 14px; }
 .best > p { margin: 12px 0 0; }
@@ -458,3 +459,7 @@ dialog:has(.guide) form { position: sticky; top: 0; background: var(--panel); z-
 .finder-links { margin: 8px 0; font-size: 13px; color: var(--muted); }
 .finder-links div { display: flex; flex-wrap: wrap; gap: 2px 14px; }
 .finder-links a { font-weight: 600; }
+
+.reward-help { margin-top: 8px; font-size: 14px; color: var(--muted); }
+.reward-help summary { color: var(--brand); cursor: pointer; font-weight: 600; }
+.reward-help[open] { padding: 12px; background: var(--tint); border-radius: 10px; }

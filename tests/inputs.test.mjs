@@ -23,5 +23,6 @@ test("the tax household must include everyone covered and income must be valid",
 test("comparison links omit spending, ZIP, eligibility answers and private browser settings", () => {
   const inputs = { ages: "40", income: "50000", size: 1, care: { pcp: 2 }, keep: [], sort: "best", metal: "", level: "mid", byVideo: true };
   const data = comparisonData({ ...inputs, zip: "98101", mine: { paid: 900 }, pregnant: true, noFederal: true, remember: true }, false);
+  assert.deepEqual(comparisonData({ ...inputs, rewards: true }, false), { ...data, rewards: true });
   assert.deepEqual(data, { ...inputs, mode: "choose", keepAll: false });
 });

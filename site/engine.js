@@ -1,3 +1,4 @@
+import { annualReward, rewardProgram } from "./rewards.js";
 import { breastBenefit } from "./coverage.js";
 
 /**
@@ -304,7 +305,7 @@ export function designFor(plan, designs, csr) {
 /** Catastrophic plans are only sold to people under 30 (or with a hardship exemption). */
 export const canBuy = (plan, ages) => plan.metal !== "Catastrophic" || ages.every((a) => a < 30);
 
-/** Rank every plan by total yearly cost: premiums plus your share of care. */
+/** Rank every plan by total yearly cost: premiums plus your share of care, less optional rewards. */
 export function rankPlans({ plans, designs }, care, household, options = {}) {
   const help = financialHelp(plans, household);
   const { ages } = help;
@@ -321,7 +322,18 @@ export function rankPlans({ plans, designs }, care, household, options = {}) {
       const credit = plan.metal === "Catastrophic" ? 0 : cents(Math.min(full, help.credit));
       const savings = { full, credit, state: cents(full - credit - monthly) };
       const videoSaves = run.lines.some((l) => l.item.video) ? cents(simulate(plan, design, care, { ...options, video: false }).owe - run.owe) : 0;
-      return { plan, design, run, monthly, savings, videoSaves, best: cents(premium + Math.min(thrifty, run.owe)), premium, care: run.owe, total: cents(premium + run.owe), worst: cents(premium + design.oop_max + sum(run.lines.filter((l) => l.item.uncovered), "owe")) };
+      const program = rewardProgram(plan, Number(plan.drugs?.split("@")[1]));
+      const reward = options.rewards === true ? annualReward(program, ages) : 0;
+      const gross = {
+        best: cents(premium + Math.min(thrifty, run.owe)),
+        total: cents(premium + run.owe),
+        worst: cents(premium + design.oop_max + sum(run.lines.filter(l => l.item.uncovered), "owe")),
+      };
+      const net = amount => cents(Math.max(0, amount - reward));
+      return {
+        plan, design, run, monthly, savings, videoSaves, premium, care: run.owe, program, reward, gross,
+        best: net(gross.best), total: net(gross.total), worst: net(gross.worst),
+      };
     })
     .sort((a, b) => a.total - b.total || a.worst - b.worst);
   return { help, rows };

@@ -1,5 +1,5 @@
 import { finderMatch, listed, localStores, searchStores, storeKey, storeLabel } from "./pharmacies.js";
-import { breastBenefit, breastLaw, colonLaw, directory, isCascadeSelect, pharmacyLeads, pharmacyRoutes, planHighlights, preventiveBenefits, topics } from "./coverage.js";
+import { breastBenefit, breastLaw, colonLaw, directory, isCascadeSelect, pharmacyLeads, pharmacyRoutes, planHighlights, topics } from "./coverage.js";
 import { comparisonData, householdError, parseAges } from "./inputs.js";
 import * as E from "./engine.js";
 
@@ -27,7 +27,7 @@ function enrolling(now = new Date()) {
 }
 
 let state = {
-  byVideo: true, blueCard: false,  mode: enrolling() ? "choose" : "have", year: new Date().getFullYear() < 2027 ? 2026 : 2027, mine: {}, zip: "", item: "mri_knee", clinic: null, tier: {},
+  byVideo: true, rewards: false, blueCard: false,  mode: enrolling() ? "choose" : "have", year: new Date().getFullYear() < 2027 ? 2026 : 2027, mine: {}, zip: "", item: "mri_knee", clinic: null, tier: {},
   ages: "40", income: "", size: 1, care: { ...STARTERS["Mostly healthy"] }, keep: [], listedOnly: false, includeFinders: false, sort: "total", metal: "", level: "mid",
 };
 // Things that reset on reload and never go in a shared link.
@@ -820,7 +820,7 @@ function drawChoose() {
   const covered = E.financialHelp(book.plans, household());
   const skip = covered.pregnant && !covered.nobodyLeft ? Object.keys(state.care).filter((id) => PREGNANCY_CARE.has(id)) : [];
   const basket = Object.entries(state.care).filter(([id]) => !skip.includes(id)).map(([id, qty]) => ({ item: item(id), qty }));
-  const { help, rows: all } = E.rankPlans(book, basket, household(), { fees: care.facility, level: state.level, video: state.byVideo });
+  const { help, rows: all } = E.rankPlans(book, basket, household(), { fees: care.facility, level: state.level, video: state.byVideo, rewards: state.rewards });
   const selectedStores = state.keep.filter(k => k.pharmacy).map(k => stores.get(k.pharmacy));
   const kept = state.keep.filter(k => !k.pharmacy).map((k) => ({ name: keepName(k), bits: k.npi ? k.in : clinics[clinicByName.get(k.clinic)].in }));
   const inLevel = all
@@ -855,8 +855,10 @@ function drawChoose() {
 
   const best = rows[0];
   const reason = { total: "Lowest expected cost", best: "Lowest best-case cost", worst: "Lowest worst-case cost", monthly: "Lowest monthly premium" }[state.sort];
-  const annual = best[state.sort === "monthly" ? "total" : state.sort];
-  const careCost = annual - best.premium;
+  const key = state.sort === "monthly" ? "total" : state.sort;
+  const annual = best[key];
+  const gross = best.gross[key];
+  const careCost = gross - best.premium;
   const scenario = { best: "best case", worst: "worst case" }[state.sort] || "estimated";
   const family = ages.length > 1 && basket.length ? `<p class="small muted">Care is priced as if one person uses it all. Spread across a family, you may owe more because each person has their own deductible.</p>` : "";
   const shown = rows.filter((r, i) => ui.morePlans || i < 8 || selected.has(r.plan.id));
@@ -871,8 +873,9 @@ function drawChoose() {
           <p class="big">${usd0(annual)} <span>/ year · ${scenario}</span></p>
         </div>
         <div class="breakdown">
-          <div class="ring" aria-hidden="true" style="--portion:${annual ? best.premium / annual * 100 : 0}%"></div>
-          <div><p>Premiums <b>${usd0(best.premium)}</b></p><p>Care <b>${usd0(careCost)}</b></p></div>
+          <div class="ring" aria-hidden="true" style="--portion:${gross ? best.premium / gross * 100 : 0}%"></div>
+          <div><p>Premiums <b>${usd0(best.premium)}</b></p><p>Care <b>${usd0(careCost)}</b></p>
+            ${annual < gross ? `<p class="reward-line">Est. rewards <b>−${usd0(gross - annual)}</b></p>` : ""}</div>
         </div>
       </div>
       <div class="overview-foot">${usd(best.monthly)}/mo premium${best.videoSaves >= 1 && state.sort !== "worst" ? ` · Video care uses ${videoWith(best.plan)}` : ""}</div>
@@ -883,6 +886,7 @@ function drawChoose() {
       ${best.design.stale ? `<p class="note">${esc(best.design.stale)}</p>` : ""}
       ${unlisted(best.run).length ? `<p class="note unlisted">This plan's drug list leaves out ${esc(unlisted(best.run).map((l) => l.item.name).join(" and "))}. The price includes paying for it in full.</p>` : ""}
       ${kept.length && ui.keepAll && !keepsAll.length ? `<p class="note">No matching plan lists all your doctors and clinics. Showing the closest matches (${kept.length - fewest} of ${kept.length}).</p>` : ""}
+      ${state.rewards ? `<p class="small">Annual totals include estimated rewards where eligible. Check activity requirements before you enroll.</p>` : ""}
       ${helpLine(help, skip)}${family}
     </div>${head}
 
@@ -940,10 +944,11 @@ function planRow(r) {
   return `<div class="plan-wrap">
     <input type="checkbox" data-select="${plan.id}" aria-label="Compare ${esc(planLabel(plan))}" ${selected.has(plan.id) ? "checked" : ""}>
     <details class="plan"><summary>
-      <div><b>${esc(planLabel(plan))}</b><br /><span class="small muted">${esc(tags)}${r.kept.length ? ` · ${r.missing ? `keeps ${r.kept.length - r.missing} of ${r.kept.length}` : r.kept.length > 1 ? `keeps all ${r.kept.length}` : "keeps yours"}` : ""}${r.savings.state >= 1 ? ` <span class="tag">State savings</span>` : ""}${r.videoSaves >= 1 ? ` <span class="tag">Video saves ${usd0(r.videoSaves)}</span>` : ""}${approvals.length ? ` <span class="tag warn">Preapproval required · ${approvals.length}</span>` : ""}${unlisted(run).length ? ` <span class="tag unlisted">${unlisted(run).length === 1 ? `${esc(unlisted(run)[0].item.name.split(" ")[0])} not on list` : `${unlisted(run).length} medicines not on list`}</span>` : ""}</span>${r.stores.length ? `<span class="benefit-label${r.listedCount < r.stores.length ? " pending" : ""}">${storeSummary(r)}</span>` : ""}${highlights.length ? `<span class="benefit-label">${esc(highlights[0].label)}</span>` : ""}</div>
+      <div><b>${esc(planLabel(plan))}</b><br /><span class="small muted">${esc(tags)}${r.kept.length ? ` · ${r.missing ? `keeps ${r.kept.length - r.missing} of ${r.kept.length}` : r.kept.length > 1 ? `keeps all ${r.kept.length}` : "keeps yours"}` : ""}${r.savings.state >= 1 ? ` <span class="tag">State savings</span>` : ""}${r.videoSaves >= 1 ? ` <span class="tag">Video saves ${usd0(r.videoSaves)}</span>` : ""}${approvals.length ? ` <span class="tag warn">Preapproval required · ${approvals.length}</span>` : ""}${unlisted(run).length ? ` <span class="tag unlisted">${unlisted(run).length === 1 ? `${esc(unlisted(run)[0].item.name.split(" ")[0])} not on list` : `${unlisted(run).length} medicines not on list`}</span>` : ""}</span>${r.stores.length ? `<span class="benefit-label${r.listedCount < r.stores.length ? " pending" : ""}">${storeSummary(r)}</span>` : ""}${r.total < r.gross.total ? `<span class="benefit-label">${esc(r.program.name)} · −${usd0(r.gross.total - r.total)} estimated</span>` : highlights.length ? `<span class="benefit-label">${esc(highlights[0].label)}</span>` : ""}</div>
       ${fig("Premium/mo", r.monthly, "monthly")}${fig("Your care", r.care)}${fig("Best case", r.best, "best")}${fig("Expected", r.total, "total")}${fig("Worst case", r.worst, "worst")}
     </summary><div class="body">
       ${approvalNotice(plan, approvals)}
+      ${state.rewards && r.program ? `<p class="note">${r.reward ? `${usd0(r.gross.total)} before rewards · ${usd0(r.reward)} in potential household rewards · ${usd0(r.total)} estimated yearly cost after rewards` : "No covered member meets the minimum age for these rewards."}</p>` : ""}
       ${state.care.mammo_dx ? breastNote(plan) : ""}
       ${highlights.length ? `<h3>Plan highlights</h3>${benefitList(highlights)}` : ""}
       <div class="plan-guides"><button class="link" data-guide="pharmacy" data-for-plan="${plan.id}">Find pharmacies</button>
@@ -1021,6 +1026,7 @@ function fillInputs() {
   $("ages").value = state.ages;
   $("income").value = state.income;
   $("size").value = state.size;
+  $("rewards").checked = state.rewards;
   $("video").checked = state.byVideo;
 }
 
@@ -1093,6 +1099,7 @@ function wire() {
   });
   $("income").addEventListener("input", (e) => { state.income = e.target.value; drawChoose(); });
   $("size").addEventListener("input", (e) => { state.size = Math.min(12, Math.max(1, Number(e.target.value) || 1)); drawChoose(); });
+  $("rewards").addEventListener("change", (e) => { state.rewards = e.target.checked; drawChoose(); });
   $("video").addEventListener("change", (e) => { state.byVideo = e.target.checked; drawChoose(); });
   $("pregnant").addEventListener("change", (e) => { ui.pregnant = e.target.checked; drawChoose(); });
   $("pregnant-when").addEventListener("change", (e) => { ui.pregnancyEnded = e.target.value === "ended"; drawChoose(); });
@@ -1275,7 +1282,9 @@ function comparePlans() {
   modal("Compare 2027 plans", `<div class="comparison" tabindex="0"><table>
     <thead><tr><th>Plan</th>${plans.map(r => `<th scope="col">${esc(planLabel(r.plan))}</th>`).join("")}</tr></thead>
     <tbody>
-      ${row("Expected year", r => usd0(r.total))}
+      ${state.rewards ? row("Before rewards", r => usd0(r.gross.total)) +
+        row("Estimated rewards", r => r.total < r.gross.total ? `−${usd0(r.gross.total - r.total)} · ${esc(r.program.name)}` : "None counted") : ""}
+      ${row(state.rewards ? "Year after rewards" : "Expected year", r => usd0(r.total))}
       ${plans.some(r => r.run.lines.some(l => l.item.group === "rx")) ? row("Preapproval", r => {
         const names = E.preapprovals(r).map(d => esc(d.name));
         return names.length ? `<strong class="alert-text">Required for ${names.join(", ")}</strong>` : "None flagged. Check drug list.";
@@ -1313,7 +1322,7 @@ function showGuide(kind, planId, topic) {
         <label>Marketplace plan<select id="guide-plan"></select></label>
       </div>
       <div id="guide-benefits"></div>
-      ${highlights ? '<p class="small muted">Selected benefits with published sources. Other plans may also cover these services. Rewards aren’t deducted from estimates.</p>' : ""}
+      ${highlights ? '<p class="small muted">Selected benefits with published sources. Other plans may also cover these services. To include rewards in annual estimates, select “I plan to earn all available rewards” when comparing plans.</p>' : ""}
       <label for="guide-search">${pharmacy ? "Search local listings" : highlights ? "Search benefits or plans" : "Explore preventive care"}</label>
       <input type="search" autocomplete="off" id="guide-search" placeholder="${pharmacy ? "Pharmacy, address, city or ZIP" : highlights ? "Try travel, rewards or a plan name" : "Try vaccines, colonoscopy or blood tests"}">
       ${pharmacy ? '<label class="check"><input type="checkbox" id="ninety"> Only CHPW locations listed for 90-day supplies</label>' : ""}
@@ -1471,8 +1480,7 @@ function groupedBenefits(matches, compact = false) {
     const { label, detail } = entries[0].h;
     const names = [...new Set(entries.map(({ p }) => carrier(p.carrier).name))];
     const links = entries.map(({ p, h }) =>
-      `<a href="${esc(h.source)}" target="_blank" rel="noopener noreferrer">${esc(planLabel(p))} ↗</a>
-       ${h.extra ? `<a href="${esc(h.extra)}" target="_blank" rel="noopener noreferrer">Covered vaccines ↗</a>` : ""}`).join("<br>");
+      `<a href="${esc(h.source)}" target="_blank" rel="noopener noreferrer">${esc(planLabel(p))} ↗</a>`).join("<br>");
     const plans = `${esc(names.join(", "))} · ${plural(entries.length, "plan")}`;
     if (compact) return `<details class="benefit-sources"><summary>${esc(label)} · ${plans}</summary>
       <p>${esc(detail)}</p>${links}</details>`;
@@ -1483,8 +1491,7 @@ function groupedBenefits(matches, compact = false) {
 
 function benefitList(benefits) {
   return `<ul class="benefit-list">${benefits.map(h => `<li><strong>${esc(h.label)}</strong>
-    <div>${esc(h.detail)} <a href="${esc(h.source)}" target="_blank" rel="noopener noreferrer">Source ↗</a>
-    ${h.extra ? `<a href="${esc(h.extra)}" target="_blank" rel="noopener noreferrer">Covered vaccines ↗</a>` : ""}</div></li>`).join("")}</ul>`;
+    <div>${esc(h.detail)} <a href="${esc(h.source)}" target="_blank" rel="noopener noreferrer">Source ↗</a></div></li>`).join("")}</ul>`;
 }
 
 function highlightPreview(plan, year) {

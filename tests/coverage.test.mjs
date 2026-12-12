@@ -1,3 +1,4 @@
+import { annualReward, rewardProgram } from "../site/rewards.js";
 import { finderMatch, listed, localStores, searchStores, storeKey } from "../site/pharmacies.js";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -152,11 +153,19 @@ test("all seven 2026 LifeWise plans and six 2027 Premera plans show $0 travel va
   }
 });
 
-test("no cost, pharmacy coverage and expanded vaccine coinsurance remain distinct", () => {
+test("Regence highlights Empower instead of travel vaccine coinsurance", () => {
+  for (const year of [2026, 2027]) {
+    const plans = books[year].plans.filter(p => p.carrier === "regence");
+    assert.equal(plans.length, 6);
+    for (const plan of plans) {
+      const notes = planHighlights(plan, year);
+      assert.match(notes[0].label, /Empower.*\$100/);
+      if (year === 2027) assert.match(notes[0].detail, /Well-Being Program/);
+      assert.ok(!notes.some(n => n.topic === "vaccine"));
+      assert.equal(rewardProgram(plan, year + 1), null);
+    }
+  }
   const notes = id => planHighlights(books[2027].plans.find(p => p.id === id), 2027);
-  assert.match(notes("87718WA2170004")[0].label, /10% after deductible/);
-  assert.match(notes("87718WA2170028")[0].label, /50% after deductible/);
-  assert.equal(notes("87718WA2170015").length, 0);
   assert.equal(notes("18581WA0140002")[0].label, "Travel vaccines at pharmacies");
   assert.equal(notes("61836WA0050008")[0].label, "$3 preferred generics");
 });
@@ -193,3 +202,41 @@ function dataWithFinders() {
   assert.ok(checked >= wellpointPublished);
   return { ...directory, rows: directory.rows.map(s => ({ ...s, finders: matches[storeKey(s)] })) };
 }
+
+test("rewards adjust annual rankings only when selected", () => {
+  const rank = options => E.rankPlans(books[2027], [], { ages: [40], income: null, size: 1 }, options).rows;
+  const original = rank();
+  const adjusted = rank({ rewards: true });
+  const expected = { regence: 100, chpw: 125, molina: 100, uhc: 275, ambetter: 500 };
+  for (const [i, row] of adjusted.entries()) {
+    const before = original.find(r => r.plan.id === row.plan.id);
+    assert.equal(before.reward, 0);
+    assert.equal(row.reward, expected[row.plan.carrier] ?? 0);
+    assert.equal(row.monthly, before.monthly);
+    assert.equal(row.care, before.care);
+    for (const key of ["best", "total", "worst"]) {
+      assert.equal(before[key], row.gross[key]);
+      assert.equal(Math.round((before[key] - row[key]) * 100), row.reward * 100);
+    }
+    if (i) assert.ok(adjusted[i - 1].total <= row.total);
+  }
+});
+
+test("reward estimates respect ages, member roles and documented programs", () => {
+  const program = carrier => rewardProgram(books[2027].plans.find(p => p.carrier === carrier), 2027);
+  assert.equal(annualReward(program("regence"), [12, 13, 20, 42, 45]), 250);
+  assert.equal(annualReward(program("chpw"), [20, 21, 39, 40]), 225);
+  assert.equal(annualReward(program("ambetter"), [17, 18]), 500);
+  assert.equal(annualReward({ minAge: 18 }, [17, 18]), 100);
+  assert.equal(annualReward(null, [40]), 0);
+  const { rows } = E.rankPlans(books[2027], [], { ages: [40, 38, 14], income: 60000, size: 3 }, { rewards: true });
+  assert.equal(rows.find(r => r.plan.carrier === "regence").reward, 200);
+});
+
+test("rewards cannot reduce a subsidized annual cost below zero", () => {
+  const { rows } = E.rankPlans(books[2027], [], { ages: [40], income: 30000, size: 1 }, { rewards: true });
+  const row = rows.find(r => r.gross.total > 0 && r.gross.total < r.reward);
+  assert.equal(row.total, 0);
+  assert.equal(row.best, 0);
+  assert.ok(row.worst > 0);
+});

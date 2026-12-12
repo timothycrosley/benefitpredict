@@ -1,3 +1,5 @@
+import { rewardLimit, rewardProgram } from "./rewards.js";
+
 // Match the plan and year together. HIOS IDs can be reused with different benefits.
 const chpw = "https://individualandfamily.chpw.org/wp-content/uploads/cascade-select/content";
 export const directory = year => `${chpw}/member/directory/${year}/CHPW_CS_RX011_Pharmacy_Directory.pdf`;
@@ -5,11 +7,11 @@ export const isCascadeSelect = plan => plan.carrier === "chpw" && plan.name.star
 export const breastLaw = "https://app6.leg.wa.gov/rcw/default.aspx?cite=48.43.076";
 export const colonLaw = "https://apps.leg.wa.gov/rcw/default.aspx?cite=48.43.043";
 const regence = {
-  // Product document, expanded immunization coinsurance, definition page, diagnostic breast exam page.
-  "2026:87718WA2170004": ["WMW30903", 10, 24, 25],
-  "2026:87718WA2170026": ["WMW30900", 50, 25, 26],
-  "2027:87718WA2170004": ["WMW30942", 10, 23, 31],
-  "2027:87718WA2170028": ["WMW30973", 50, 23, 31],
+  // Product document and diagnostic breast exam page.
+  "2026:87718WA2170004": ["WMW30903", 25],
+  "2026:87718WA2170026": ["WMW30900", 26],
+  "2027:87718WA2170004": ["WMW30942", 31],
+  "2027:87718WA2170028": ["WMW30973", 31],
 };
 const policy = code => `https://apis.regence.com/v1/publicdocuments/sales/individual/productId/${code}/docType/OM/pdf?brand=blu`;
 const matchesYear = (plan, year) => [2026, 2027].includes(year) && plan.drugs?.endsWith("@" + year);
@@ -20,7 +22,7 @@ export function breastBenefit(plan) {
   const year = Number(plan.drugs?.split("@")[1]);
   const product = regence[`${year}:${plan.id}`];
   let source;
-  if (product) source = policy(product[0]) + "#page=" + product[3];
+  if (product) source = policy(product[0]) + "#page=" + product[1];
   else if (matchesYear(plan, year) && hasBooklet(plan)) source = plan.source + "#page=" + (year === 2026 ? 35 : 79);
   return { noCharge: !plan.hsa || Boolean(source), source: source || breastLaw };
 }
@@ -36,15 +38,6 @@ export function preventiveBenefits(plan, year) {
       colonUrl: url + "#page=41", travelUrl: url + "#page=49",
     };
   }
-  const product = regence[`${year}:${plan.id}`];
-  if (product) {
-    const [code, rate, page] = product;
-    return {
-      travelLabel: `Travel vaccines · ${rate}% after deductible`,
-      travel: `For covered travel vaccines under expanded immunizations, you pay ${rate}% in network after your deductible. Confirm the vaccine with Regence.`,
-      travelUrl: policy(code) + "#page=7", definitionUrl: policy(code) + "#page=" + page,
-    };
-  }
   if (!hasBooklet(plan)) return null;
   return {
     colon: "High-risk colorectal screening can qualify before age 45. The booklet includes screening colonoscopy, medically necessary anesthesia, and removal and testing of polyps found during screening.",
@@ -55,13 +48,12 @@ export function preventiveBenefits(plan, year) {
   };
 }
 
-/** Sourced highlights are informational. They do not discount the annual estimate. */
 export function planHighlights(plan, year) {
   if (!matchesYear(plan, year)) return [];
   const highlights = [];
-  const add = (label, detail, source, topic, extra) => highlights.push({ label, detail, source, topic, extra });
+  const add = (label, detail, source, topic) => highlights.push({ label, detail, source, topic });
   const info = preventiveBenefits(plan, year);
-  if (info) add(info.travelLabel, info.travel, info.travelUrl, "vaccine", info.definitionUrl);
+  if (info) add(info.travelLabel, info.travel, info.travelUrl, "vaccine");
   if (info?.colon) add("High-risk colon screening under 45", info.colon, info.colonUrl, "colonoscopy");
   if (plan.id === "38498WA0320010" && year === 2026) {
     add("$15 acupuncture visits", "Covered in-network office and clinic visits have a $15 copay with no deductible or visit limit. Other outpatient services can cost more.", plan.source + "#page=21");
@@ -80,14 +72,19 @@ export function planHighlights(plan, year) {
   if (plan.carrier === "ambetter") {
     if (plan.id === "61836WA0050008") add("$3 preferred generics", "The retail copay applies to preferred generics only. Other generic drugs have a $15 retail copay.", `https://api.centene.com/SBC/${year}/61836WA0050008-01.pdf#page=3`);
     add("$0 Virtual 24/7 Care", "Use Ambetter’s Virtual 24/7 Care service for eligible urgent visits.", virtual.source);
-    add("My Health Pays rewards", "Qualifying activities such as wellness visits can earn rewards. Eligibility and redemption rules apply.", "https://www.ambetterhealth.com/en/wa/programs-savings/my-health-pays/");
   }
   if (isCascadeSelect(plan)) {
     add("$0 virtual urgent care", "Use CHPW Virtual Care through MDLive. Other virtual services can have cost sharing.", virtual.source);
-    if (year === 2027) add("Screening rewards", "MemberFirst offers gift cards for completing qualifying preventive screenings.", chpw + "/navigator/CS_MK328_OEP_Renewal_Guide_Flyer_2027.pdf#page=2", "screening");
   }
   if (plan.carrier === "molina" && year === 2026) {
     add("$0 Teladoc virtual care", "Molina lists Teladoc virtual care at no extra cost. Check which visit types qualify.", "https://www.molinahealthcare.com/~/media/Molina/PublicWebsite/PDF/members/wa/en-US/Marketplace/2026/wabrochure2026.pdf#page=1");
+  }
+  const program = rewardProgram(plan, year);
+  if (program) {
+    const limit = program.maximum == null ? "estimated" : "up to";
+    const note = { label: `${program.name}${program.name.endsWith("Rewards") ? "" : " rewards"} · ${limit} $${rewardLimit(program)}`, detail: program.detail, source: program.source, topic: program.topic };
+    if (plan.carrier === "regence") highlights.unshift(note);
+    else highlights.push(note);
   }
   return highlights;
 }
