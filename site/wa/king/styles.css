@@ -269,6 +269,10 @@ h2 { font-size: 21px; letter-spacing: -.55px; }
 .breakdown b { margin-left: auto; padding-left: 9px; }
 .overview-foot { font-size: 14px; color: #dcf8ee; border-top: 1px solid #ffffff40; margin-top: 18px; padding-top: 14px; }
 .best > p { margin: 12px 0 0; }
+.best .estimate-plan { margin-top: 16px; background: #9be6cf; color: #093e39; }
+.best .estimate-plan:hover { background: #c5f4e6; }
+.best .estimate-plan:focus-visible { outline-color: white; }
+@media (max-width: 540px) { .best .estimate-plan { width: 100%; } }
 .best .muted { color: #dcf8ee; }
 .best a { color: inherit; }
 .household-savings { margin: 0 0 14px; padding: 14px 16px; background: var(--tint); border-radius: 12px; font-size: 14px; }

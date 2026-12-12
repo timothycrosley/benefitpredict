@@ -27,6 +27,15 @@ async function exercise(browser, width, colorScheme) {
   await page.addScriptTag({path:axe});
   await page.click("[data-mode=choose]");
   await audit(page,"Compare");
+  for (const metal of ["Gold", "Bronze"]) {
+    await page.selectOption("#metal",metal);
+    const recommended = await page.innerText(".best h2");
+    await page.getByRole("button",{name:"Estimate care costs with this plan"}).click();
+    assert.equal(await page.innerText("#plan option:checked"),recommended);
+    assert.equal(await page.getAttribute('[data-year="2027"]',"aria-pressed"),"true");
+    await page.click("[data-mode=choose]");
+  }
+  await page.selectOption("#metal","");
   await page.click('#guides [data-guide="pharmacy"]');
   await page.selectOption("#guide-year","2027");
   await page.selectOption("#guide-plan","87718WA2170004");

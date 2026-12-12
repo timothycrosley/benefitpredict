@@ -1128,6 +1128,7 @@ function drawChoose() {
             ${annual < gross ? `<p>Before rewards <b>${usd0(gross)}</b></p><p class="reward-line">Est. rewards <b>−${usd0(gross - annual)}</b></p>` : ""}</div>
         </div>
       </div>
+      <button type="button" class="btn estimate-plan" data-use="${best.plan.id}">Estimate care costs with this plan <span aria-hidden="true">→</span></button>
       <div class="overview-foot">${usd(best.monthly)}/mo premium${best.videoSaves >= 1 && state.sort !== "worst" ? `<div>${videoTerms(best.plan)}</div>` : ""}
         ${appliedSavings(best)}
         ${!help.nobodyLeft && (help.kids || help.pregnant) ? `<div>Estimate covers ${plural(help.ages.length, "person").replace("persons","people")}. See Apple Health eligibility below.</div>` : ""}
@@ -1571,7 +1572,11 @@ function wire() {
     const use = e.target.closest("[data-use]")?.dataset.use;
     if (use) {
       const { csr } = E.financialHelp(book.plans, household());
-      state.year = 2027; setMine({ plan: use, firstVisits: [], visits: {}, rxDeductible: 0, csr: (planById(use).csr === "standard" && csr) || "", paid: 0, met: null });
+      state.year = 2027;
+      const savings = ["standard", "limits"].includes(planById(use).csr) && csr ? String(csr) : "";
+      if (mine().plan !== use || String(mine().csr) !== savings) {
+        setMine({ plan: use, firstVisits: [], visits: {}, rxDeductible: 0, csr: savings, paid: 0, met: null });
+      }
       state.clinic = null; state.mode = "have";
       const first = Object.keys(state.care)[0];
       if (first) state.item = first;
@@ -1579,7 +1584,9 @@ function wire() {
       ui.group.have = items.get(state.item).group;
       ui.moreClinics = 0;
       $("year-note").textContent = "";
-      fillInputs(); drawOptions("have"); drawMode(); scrollTo({ top: 0, behavior: "smooth" });
+      fillInputs(); drawOptions("have"); drawMode();
+      $("plan").focus({ preventScroll: true });
+      scrollTo({ top: 0, behavior: "smooth" });
     }
     if (e.target.id === "toggle-stores") {
       state.listedOnly = !state.listedOnly;
