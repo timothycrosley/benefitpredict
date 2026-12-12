@@ -58,6 +58,9 @@ async function exercise(browser, width, colorScheme) {
   await page.click("[data-mode=choose]");
   await checkCareSearch(page,"choose");
   await audit(page,"Compare");
+  const support = page.locator('aside.support a.btn[href="https://pnw.kids"]');
+  assert.ok(await support.isVisible());
+  assert.match(await support.innerText(), /pnw\.kids/);
   await page.selectOption("#insurer","regence");
   assert.equal(await page.locator("details.plan").count(),6);
   await page.check("#hsaOnly");
