@@ -404,3 +404,9 @@ dialog:has(.guide) form { position: sticky; top: 0; background: var(--panel); z-
   #guides button { font-size: 13px; }
 }
 .suggestions { font-size: 14px; border-left: 3px solid var(--brand); padding-left: 12px; margin-bottom: 12px; }
+
+#rules-count:not(:empty) { background: var(--tint); padding: 10px 14px; border-radius: 8px; font-weight: 650; }
+.drug-rule { padding: 15px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.drug-rule p { margin: 4px 0; }
+.drug-rule a { display: block; margin-top: 6px; }
+.drug-rule .warn { font-size: 14px; padding: 2px 8px; }

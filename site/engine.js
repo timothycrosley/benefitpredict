@@ -338,3 +338,15 @@ export function miles([aLat, aLon], [bLat, bLon]) {
 export function preapprovals({ plan, run }) {
   return run.lines.filter(({ item }) => coverage(plan, item)?.pa).map(({ item }) => item);
 }
+
+/** Compare one exact drug, without the annual estimator's brand/generic substitutions. */
+export function formularyGroups(plans, drug) {
+  const groups = new Map();
+  for (const plan of plans) {
+    if (!groups.has(plan.drugs)) {
+      groups.set(plan.drugs, { plans: [], rule: coverage(plan, drug) });
+    }
+    groups.get(plan.drugs).plans.push(plan);
+  }
+  return [...groups.values()];
+}

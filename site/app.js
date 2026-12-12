@@ -114,7 +114,8 @@ function drawPicker(where) {
     <div class="chips" role="group" aria-label="Type of care">
       ${Object.entries(care.groups).map(([id, name]) => `<button type="button" class="chip" data-group="${id}" aria-pressed="false">${esc(name)}</button>`).join("")}
     </div>
-    <ul class="options"></ul>`;
+    <ul class="options"></ul>
+    <button class="link" type="button" data-drug-rules="">Compare drug rules across plans</button>`;
   root.querySelector("input").addEventListener("input", (e) => { ui.query[where] = e.target.value; drawOptions(where); });
   root.addEventListener("click", (e) => {
     const group = e.target.closest("[data-group]")?.dataset.group;
@@ -167,6 +168,8 @@ function drawOptions(where) {
   const list = root.querySelector(".options");
   const found = query || group ? search(query, group) : [];
   const plan = where === "have" ? myPlan().plan : null;
+  const matches = found.filter(it => it.on);
+  root.querySelector("[data-drug-rules]").dataset.drugRules = matches.length === 1 ? matches[0].id : "";
   const picked = (id) => (where === "have" ? state.item === id : Boolean(state.care[id]));
   list.innerHTML = found.length
     ? found.map((it) => `<li><button type="button" data-item="${it.id}" aria-pressed="${picked(it.id)}"><span>${esc(it.name)}${plan && E.coverage(plan, it)?.pa ? ' <span class="tag warn">Preapproval required</span>' : ""}</span>${where === "choose" ? `<span class="mark">${state.care[it.id] ? `✓ ${state.care[it.id]}` : "+ Add"}</span>` : ""}</button></li>`).join("")
@@ -576,6 +579,7 @@ function drawPharmacy(it, plan, design) {
   const saves = it.cash ? owe - it.cash : 0;
   $("where").innerHTML = `<div class="panel">
     <h2>Ways to fill it</h2>
+    ${it.on ? `<button type="button" class="link" data-drug-rules="${it.id}">Compare drug rules across plans</button><br>` : ""}
     <button type="button" class="link" data-guide="pharmacy">Find pharmacies for ${esc(planLabel(plan))}</button>
     <ul class="rows">
       <li><div class="clinic"><b>${listed.uncovered ? "Without coverage" : E.coverage(plan, it)?.pa ? "With plan approval" : "At an in-network pharmacy"}</b><span class="amt">${usd(owe)}</span><small>${esc(listed.uncovered ? "not on the drug list" : describeRule(it.insulin ? { copay: E.INSULIN_CAP, ded: false } : listed.preventive ? { copay: 0, ded: false } : design.rules[listed.benefit]))}</small><small>30 days</small></div></li>
@@ -637,7 +641,7 @@ function drawCart() {
   $("care-count").textContent = list.length || "";
   for (const b of $("starters").querySelectorAll("[data-starter]")) b.setAttribute("aria-pressed", String(starterOn(b.dataset.starter)));
   $("cart").innerHTML = list.length
-    ? list.map(([id, qty]) => `<li data-line="${id}"><span>${esc(items.get(id).name)}</span><span class="step"><button type="button" data-step="-1" data-id="${id}" aria-label="One fewer: ${esc(items.get(id).name)}">−</button><output aria-label="Times a year">${qty}</output><button type="button" data-step="1" data-id="${id}" aria-label="One more: ${esc(items.get(id).name)}">+</button></span></li>`).join("")
+    ? list.map(([id, qty]) => `<li data-line="${id}"><span>${esc(items.get(id).name)}${items.get(id).on ? `<br><button class="link small" type="button" data-drug-rules="${id}">Compare drug rules</button>` : ""}</span><span class="step"><button type="button" data-step="-1" data-id="${id}" aria-label="One fewer: ${esc(items.get(id).name)}">−</button><output aria-label="Times a year">${qty}</output><button type="button" data-step="1" data-id="${id}" aria-label="One more: ${esc(items.get(id).name)}">+</button></span></li>`).join("")
     : `<li class="muted">No care added. Plans are ranked by premium alone.</li>`;
 }
 
@@ -903,6 +907,8 @@ function fillInputs() {
 function wire() {
   $("guides").hidden = false;
   document.addEventListener("click", event => {
+    const rules = event.target.closest("[data-drug-rules]");
+    if (rules) showDrugRules(rules.dataset.drugRules);
     const button = event.target.closest("[data-guide]");
     if (button) showGuide(button.dataset.guide, button.dataset.forPlan, button.dataset.topic);
   });
@@ -1268,4 +1274,53 @@ function preventionGuide(plan, year) {
   return `<div class="guide-note"><b>Earlier colon screening and travel vaccines</b>
     <p>Select a plan above to check the details. We found specific guidance for ${plural(verified.length, "plan")} in ${year}.</p>
     <details><summary>View verified plan notes</summary>${verified.map(p => `<details class="topic"><summary>${esc(planLabel(p))}</summary>${notes(p)}</details>`).join("")}</details></div>`;
+}
+
+function showDrugRules(id) {
+  const current = state.mode === "have";
+  const initial = id || (current ? state.item : Object.keys(state.care).find(key => items.get(key).on));
+  const drugs = care.drugs.filter(d => d.on).sort((a, b) => a.name.localeCompare(b.name));
+  modal("Compare drug rules", `<div class="guide">
+    <div class="guide-fields">
+      <label>Year<select id="rules-year"><option>2026</option><option>2027</option></select></label>
+      <label>Medicine and strength<select id="rules-drug"><option value="">Choose a medicine</option>
+        ${drugs.map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join("")}</select></label>
+    </div>
+    <p class="small muted">Checks the selected medicine without substituting a brand or generic. Plans sharing a drug list appear together. A missing flag doesn’t guarantee coverage.</p>
+    <div role="status" id="rules-count"></div>
+    <div id="rules-results"></div>
+    <p class="small"><a href="https://www.healthcare.gov/using-marketplace-coverage/prescription-medications/" target="_blank" rel="noopener noreferrer">How to request a drug exception or appeal ↗</a></p>
+  </div>`);
+  const year = $("rules-year"), medicine = $("rules-drug");
+  year.value = current ? state.year : 2027;
+  medicine.value = items.get(initial)?.on ? initial : "";
+  function render() {
+    const drug = items.get(medicine.value);
+    const groups = drug ? E.formularyGroups(books[year.value].plans, drug) : [];
+    const selected = current && year.value === String(state.year) ? mine().plan : null;
+    const includesCurrent = group => group.plans.some(plan => plan.id === selected);
+    groups.sort((a, b) => Number(includesCurrent(b)) - Number(includesCurrent(a))
+      || carrier(a.plans[0].carrier).name.localeCompare(carrier(b.plans[0].carrier).name));
+    const flagged = groups.filter(g => g.rule?.pa).length;
+    $("rules-count").textContent = drug ? `Preapproval flagged on ${flagged} of ${groups.length} drug lists` : "";
+    $("rules-results").innerHTML = groups.map(group => {
+      const { plans, rule } = group;
+      const first = plans[0];
+      const status = !rule || rule.unsure ? "Coverage unclear" : rule.out ? "Not on list"
+        : rule.medical ? "Check medical benefits" : rule.other ? "Other strengths or forms only"
+        : rule.tier === 0 ? "Preventive tier" : `Tier ${rule.tier}`;
+      return `<section class="drug-rule">
+        <h3>${esc(carrier(first.carrier).name)} ${includesCurrent(group) ? '<span class="tag">Your selected plan</span>' : ""}</h3>
+        <p class="small muted">${plans.map(p => esc(p.name)).join(" · ")}</p>
+        ${rule?.pa ? '<strong class="tag warn">Preapproval required</strong> ' : ""}
+        <b>${status}</b>
+        ${rule?.st ? "<p>Step therapy may require trying another medicine first.</p>" : ""}
+        ${rule?.ql ? `<p>Quantity limit${rule.limit ? " · " + esc(rule.limit) : " applies"}</p>` : ""}
+        ${first.drugs === "molina@2027" ? '<p class="alert-text">Uses the October 2026 list. Confirm 2027 rules.</p>' : ""}
+        <a href="${esc(care.lists[first.drugs])}" target="_blank" rel="noopener noreferrer">Verify in drug list ↗</a>
+      </section>`;
+    }).join("");
+  }
+  year.onchange = medicine.onchange = render;
+  render();
 }

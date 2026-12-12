@@ -72,3 +72,25 @@ test("pharmacy examples stay separate from local matches and respect the plan ye
   assert.deepEqual(pharmacyLeads(books[2027].plans, "Walgreens Specialty"), []);
   assert.deepEqual(pharmacyLeads(books[2026].plans, "98103"), []);
 });
+
+test("drug comparisons cover every plan exactly once and retain separate lists by year and product", () => {
+  const lists = data("services").lists;
+  for (const [year, book] of Object.entries(books)) {
+    const groups = E.formularyGroups(book.plans, drug);
+    assert.deepEqual(groups.flatMap(g => g.plans.map(p => p.id)).sort(), book.plans.map(p => p.id).sort());
+    for (const { plans, rule } of groups) {
+      assert.equal(new Set(plans.map(p => p.drugs)).size, 1);
+      assert.equal(new Set(plans.map(p => p.carrier)).size, 1);
+      assert.ok(plans[0].drugs.endsWith("@" + year));
+      assert.match(lists[plans[0].drugs], /^https:/);
+      assert.deepEqual(rule, E.coverage(plans[0], drug));
+    }
+    assert.equal(groups.filter(g => g.plans[0].carrier === "ambetter").length, 2);
+  }
+});
+
+test("drug comparisons preserve missing evidence and do not substitute a listed twin", () => {
+  const plans = [{ drugs: "a" }, { drugs: "b" }];
+  const selected = { on: { a: "-" }, twinItem: { on: { a: "2p" } } };
+  assert.deepEqual(E.formularyGroups(plans, selected).map(g => g.rule), [{ out: true }, null]);
+});
