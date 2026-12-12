@@ -23,10 +23,11 @@
       <div class="wrap">
         <div class="location"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 22S4 14 4 10a8 8 0 1 1 16 0c0 4-8 12-8 12ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg>King County, WA <a id="freshness" href="#about-h" hidden>Cost data as of <time id="cost-date"></time></a></div>
         <h1 id="calculator-title" tabindex="-1">What will care cost?</h1>
-        <p>Compare marketplace plans or estimate a bill on your current plan.</p>
+        <p>Compare marketplace plans, estimate a bill or find ways to save.</p>
         <div class="modes" role="group" aria-label="What do you need?">
           <button type="button" data-mode="choose"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h7v16H3zM14 4h7v16h-7zM6 9h1m10 0h1M6 13h1m10 0h1"/></svg>Compare plans</button>
           <button type="button" data-mode="have"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v19l-4-2-3 2-3-2-4 2zM9 8h6m-6 4h6m-6 4h3"/></svg>Estimate a bill</button>
+          <button type="button" data-mode="save"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15 8h-4.5a2 2 0 0 0 0 4h3a2 2 0 0 1 0 4H9m3-10v2m0 8v2"/></svg>Save money</button>
         </div>
       </div>
     </div>
@@ -166,6 +167,79 @@
         </div>
         <section id="plans" aria-live="polite" aria-label="Plans ranked by cost"></section>
       </div>
+
+      <section id="save" class="saving-layout" aria-labelledby="saving-title" hidden>
+        <div class="panel saving-menu">
+          <h2 id="saving-title">Ways to save on care</h2>
+          <nav aria-label="Savings topics">
+            <button data-jump="prevention">Preventive care</button>
+            <button data-jump="benefits">Plan benefits</button>
+            <button data-jump="prices">Clinics and facility fees</button>
+            <button data-jump="medicines">Prescriptions</button>
+            <button data-jump="bills">Bills and appeals</button>
+          </nav>
+          <div class="saving-plan">
+            <p class="small muted">Examples use the plan in Estimate a bill</p>
+            <strong id="saving-plan-name"></strong>
+            <button class="link" data-tool="have" data-focus="plan">Change plan or year</button>
+          </div>
+        </div>
+        <div class="saving-topics">
+          <section class="panel">
+            <h2 id="saving-prevention" tabindex="-1">Start with preventive care</h2>
+            <p>Preventing a serious illness or catching it early can spare you treatment and expense later. Marketplace plans generally cover recommended preventive services at <strong>$0 in network</strong>, even before you meet your deductible.</p>
+            <h3>Check which vaccines and screenings are due</h3>
+            <p>Review the <a target="_blank" rel="noopener noreferrer" href="https://www.cdc.gov/vaccines/imz-schedules/">CDC vaccine schedules for children and adults</a> with your clinician or pharmacist. Ask which routine vaccines are recommended for your age and risk factors and where your plan covers them at no cost. Travel vaccines can have different rules.</p>
+            <p>Use the <a target="_blank" rel="noopener noreferrer" href="https://www.uspreventiveservicestaskforce.org/uspstf/recommendation-topics/uspstf-a-and-b-recommendations">U.S. Preventive Services Task Force’s A and B recommendations</a> to check who should be screened and how often. Confirm eligibility with your plan.</p>
+            <div class="saving-tip"><strong>The reason for a test matters.</strong> A routine screening colonoscopy may cost $0. A <a target="_blank" rel="noopener noreferrer" href="https://www.cancer.org/cancer/types/colon-rectal-cancer/detection-diagnosis-staging/screening-coverage-laws.html">diagnostic colonoscopy</a> to investigate symptoms may count toward your deductible. Addressing a new problem at a checkup can also add a separate charge.</div>
+            <button class="link" data-guide="preventive">Check a test or vaccine on this plan →</button>
+            <h3>Make prevention part of your week</h3>
+            <p>Try a consistent sleep schedule, meals with more vegetables and whole grains, and regular movement that works for you. <a target="_blank" rel="noopener noreferrer" href="https://www.cdc.gov/chronic-disease/prevention/">CDC guidance on healthy habits</a></p>
+            <a class="small" href="https://www.healthcare.gov/coverage/preventive-care-benefits/">Marketplace preventive coverage rules ↗</a>
+          </section>
+
+          <section class="panel">
+            <h2 id="saving-benefits" tabindex="-1">Use the benefits you already pay for</h2>
+            <p>When video is appropriate, check the visit type and provider before booking. A $0 virtual urgent care visit doesn’t guarantee a free specialist appointment.</p>
+            <div class="saving-tip" id="saving-video"></div>
+            <p>Look for extra preventive benefits such as expanded immunizations or screening for higher-risk members. Some plans also offer rewards for completing eligible activities. Check the deadlines and how you can spend the reward.</p>
+            <button class="link" data-guide="highlights">See this plan’s highlights →</button>
+            <h3>When choosing coverage</h3>
+            <p>Compare a full year of premiums, visits and prescriptions. Enter household income to check estimated savings. Try a routine year and a year with more care, then check the worst-case total.</p>
+            <button class="link" data-tool="choose" data-focus="income">Compare yearly costs →</button>
+          </section>
+
+          <section class="panel">
+            <h2 id="saving-prices" tabindex="-1">Compare the same procedure at different clinics</h2>
+            <p>Even with the same insurance, two in-network clinics can charge very different prices. Ask for the billing code and compare your estimated share at the exact addresses you’re considering.</p>
+            <div class="saving-tip" id="saving-mri" hidden></div>
+            <h3>Ask about hospital facility fees</h3>
+            <p>For a scheduled MRI, ultrasound or procedure, ask whether a freestanding center is appropriate. A hospital outpatient department may add a <a target="_blank" rel="noopener noreferrer" href="https://app.leg.wa.gov/RCW/default.aspx?cite=70.01.040">facility fee</a>, even at an office away from the main hospital.</p>
+            <blockquote>“Is this location billed as hospital outpatient? Does the estimate include the facility, the scan and the doctor’s interpretation? Do I need preapproval or a referral?”</blockquote>
+            <p>Check the site and clinician with your insurer. In an emergency, get help immediately. Don’t delay care to compare prices.</p>
+            <button class="link" data-tool="have" data-focus="have-q">Estimate a bill and compare clinics →</button>
+          </section>
+
+          <section class="panel">
+            <h2 id="saving-medicines" tabindex="-1">Check prescriptions before the first fill</h2>
+            <p>Look up the exact drug, strength and form on the plan’s drug list. Check for preapproval, quantity limits or a requirement to try another drug first. Ask your prescriber about a covered <a target="_blank" rel="noopener noreferrer" href="https://www.healthcare.gov/glossary/generic-drugs/">generic</a> if cost is a concern.</p>
+            <p>Confirm the pharmacy is in network. Ask the pharmacist to compare 30-day and 90-day prices per month, and check with the insurer before paying cash if you want the purchase to count toward your deductible.</p>
+            <button class="link" data-guide="pharmacy">Check pharmacies for this plan →</button>
+          </section>
+
+          <section class="panel">
+            <h2 id="saving-bills" tabindex="-1">Question a bill or a denial</h2>
+            <p><strong>Check the math.</strong> Compare the provider’s itemized bill with the insurer’s explanation of benefits. Match dates, services, payments and your share. Ask the billing office to correct duplicate or inaccurate charges and the insurer to reprocess the claim if needed.</p>
+            <p><strong>Protect your appeal deadline.</strong> If your plan denied coverage, ask for the reason in writing. Follow the notice to file an internal appeal with the relevant plan language and your clinician’s supporting records. Keep copies and don’t wait for a billing correction if a deadline is approaching.</p>
+            <h3>If the insurer says no again</h3>
+            <p>Read the final notice for your right to an <a target="_blank" rel="noopener noreferrer" href="https://www.insurance.wa.gov/insurance-resources/health-insurance/appealing-health-insurance-denial/how-appeal-health-insurance-denial">independent external review</a>. Ask about expedited review right away if waiting could seriously harm your health.</p>
+            <div class="saving-tip"><strong>46% of denials that reached independent medical review were overturned</strong> in a <a target="_blank" rel="noopener noreferrer" href="https://pubmed.ncbi.nlm.nih.gov/41370722/">2019–2023 study of four states</a>. In Washington, <a target="_blank" rel="noopener noreferrer" href="https://www.beckerspayer.com/research-analysis/health-plans-losing-nearly-half-of-cases-that-reach-independent-medical-review-study/">more than two-thirds were upheld</a>. These figures cover only cases that reached external review. They can’t predict your outcome.</div>
+            <button class="link" data-appeal>See appeal steps for this plan →</button>
+            <h3>When the bill is accurate but unaffordable</h3>
+            <p>Ask the hospital about <a target="_blank" rel="noopener noreferrer" href="https://www.atg.wa.gov/charitycare">Washington hospital financial assistance</a>. You may qualify even with insurance. Ask whether separately billed doctors offer assistance too.</p>
+          </section>
+        </div>
+      </section>
 
       <a id="peek" class="peek" href="#plans" hidden></a>
 

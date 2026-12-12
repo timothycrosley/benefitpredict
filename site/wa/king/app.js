@@ -82,7 +82,7 @@ function restore(raw) {
     return [y, { plan: m.plan, csr: ["73", "87", "94"].includes(m.csr) ? m.csr : "", paid, met: met === null ? null : Math.min(paid, dollars(met)) }];
   }));
   if (!items.has(next.item)) next.item = state.item;
-  if (!["have", "choose"].includes(next.mode)) next.mode = "have";
+  if (!["have", "choose", "save"].includes(next.mode)) next.mode = "have";
   if (!["low", "mid", "high"].includes(next.level)) next.level = "mid";
   next.byVideo = next.byVideo !== false;
   next.blueCard = next.blueCard === true;
@@ -1120,11 +1120,33 @@ function drawAbout() {
   </ul></section>`;
 }
 
+function drawSavings() {
+  const { plan } = myPlan();
+  const label = planLabel(plan) + " · " + state.year;
+  $("saving-plan-name").textContent = label;
+  const v = plan.virtual;
+  const free = v?.free?.map(row => ROW_NAMES[row] + "s") || [];
+  const offer = free.length ? "$0 by video for " + new Intl.ListFormat("en").format(free) + ". "
+    : v?.copay?.pcp != null ? usd0(v.copay.pcp) + " for a primary care video visit. " : "";
+  $("saving-video").innerHTML = `<strong>${esc(label)}</strong><br>` +
+    (offer ? esc(offer) + videoTerms(plan, false) : "We haven’t confirmed a reduced video rate. Check the cost with the insurer before booking.");
+  const rates = items.get("mri_knee")?.price?.[net(plan)];
+  const example = $("saving-mri");
+  example.hidden = !rates || rates.est || rates.high <= rates.low;
+  if (!example.hidden) {
+    example.innerHTML = `<strong>Knee MRI · ${esc(label)}</strong><br>
+      ${usd0(rates.low)} to ${usd0(rates.high)} across King County clinics (10th to 90th percentile).
+      These are estimated negotiated prices before insurance pays its share. Hospital fees may be extra.`;
+  }
+}
+
 function drawMode() {
   for (const b of document.querySelectorAll("[data-mode]")) b.setAttribute("aria-pressed", String(b.dataset.mode === state.mode));
-  $("have").hidden = state.mode !== "have";
-  $("choose").hidden = state.mode !== "choose";
-  if (state.mode === "have") { drawPeek(); drawHave(); } else { drawKeep(); drawChoose(); }
+  for (const mode of ["have", "choose", "save"]) $(mode).hidden = state.mode !== mode;
+  drawPeek();
+  if (state.mode === "save") { drawSavings(); save(); }
+  else if (state.mode === "have") drawHave();
+  else { drawKeep(); drawChoose(); }
 }
 
 function fillInputs() {
@@ -1147,6 +1169,17 @@ function fillInputs() {
 
 function wire() {
   $("guides").hidden = false;
+  $("save").addEventListener("click", e => {
+    const button = e.target.closest("button");
+    if (!button) return;
+    const { jump, tool, focus } = button.dataset;
+    if (tool) { state.mode = tool; drawMode(); }
+    if (jump || focus) {
+      const destination = $(jump ? "saving-" + jump : focus);
+      destination.focus({ preventScroll: true });
+      destination.scrollIntoView({ block: jump ? "start" : "center" });
+    }
+  });
   document.addEventListener("click", event => {
     if (event.target.closest("[data-appeal]")) showAppeals();
     const rules = event.target.closest("[data-drug-rules]");
@@ -1514,7 +1547,7 @@ function showGuide(kind, planId, topic) {
   const geography = kind === "areas";
   const pharmacy = kind === "pharmacy";
   const highlights = kind === "highlights";
-  const current = state.mode === "have";
+  const current = state.mode !== "choose";
   const year = current ? state.year : 2027;
   modal(geography ? "Where to get care" : pharmacy ? "Find pharmacies" : highlights ? "Plan highlights" : "What counts as preventive care?", `
     <div class="guide">

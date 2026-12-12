@@ -522,3 +522,39 @@ dialog:has(.example-guide) { padding-bottom: 0; }
 .example-option:hover, .example-option[aria-pressed="true"] { border-color: var(--brand); background: var(--tint); }
 .example-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; position: sticky; bottom: 0; background: var(--panel); border-top: 1px solid var(--line); padding: 12px 0; }
 .example-option { scroll-margin-block: 90px; }
+
+/* Savings guide */
+.saving-layout { display: grid; grid-template-columns: minmax(250px, 1fr) minmax(0, 2.4fr); gap: 24px; align-items: start; }
+.saving-menu { position: sticky; top: 18px; }
+.saving-menu nav { display: grid; }
+.saving-menu nav button { padding: 11px 0; border: 0; background: none; color: var(--brand); font-size: 15px; font-weight: 600; text-align: left; }
+.saving-menu nav button::after { content: "↓"; float: right; }
+.saving-menu nav button:hover { text-decoration: underline; }
+.saving-plan { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 16px; }
+.saving-plan strong { display: block; }
+.saving-topics { display: grid; gap: 16px; line-height: 1.6; }
+.saving-topics .panel { margin: 0; }
+.saving-topics h2 { scroll-margin-top: 36px; font-size: 22px; }
+.saving-topics h3 { margin-top: 18px; }
+.saving-topics p:last-child { margin-bottom: 0; }
+.saving-tip, .saving-topics blockquote { background: var(--tint); padding: 14px 16px; margin: 14px 0; border-radius: 10px; }
+.saving-topics blockquote { border-left: 4px solid var(--brand); border-radius: 0 10px 10px 0; }
+.saving-layout .link { text-align: left; }
+@media (max-height: 560px) { .saving-menu { position: static; } }
+@media (max-width: 850px) {
+  .saving-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .saving-menu { position: static; }
+  .saving-menu nav { display: flex; flex-wrap: wrap; gap: 0 18px; }
+  .saving-menu nav button { font-size: 14px; padding-block: 9px; }
+  .saving-menu nav button::after { margin-left: 4px; }
+  .saving-plan { margin-top: 6px; padding-top: 10px; }
+  .saving-plan p { margin-bottom: 3px; }
+}
+@media (max-width: 720px) {
+  .modes button { padding-inline: 5px; }
+  .modes svg { display: none; }
+}
+@media (max-width: 460px) {
+  .modes button { font-size: 13px; line-height: 1.25; padding: 12px 2px; }
+  .saving-topics h2 { font-size: 19px; }
+}
