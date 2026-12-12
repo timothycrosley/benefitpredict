@@ -444,3 +444,11 @@ dialog:has(.guide) form { position: sticky; top: 0; background: var(--panel); z-
   #guides { width: 100%; gap: 4px; align-items: stretch; }
   #guides button { flex: 1; flex-direction: column; justify-content: center; gap: 2px; font-size: 12px; padding: 8px 0; }
 }
+
+#keep label[for="store-q"] { margin-top: 16px; }
+#store-help { margin: 6px 0 10px; }
+.store-summary { margin: 8px 0; font-size: 14px; }
+.locations a, .locations details, .locations button { display: block; margin-top: 5px; }
+.locations details { font-size: 14px; }
+.locations summary { color: var(--brand); }
+.benefit-label.pending { color: var(--muted); font-weight: 500; }

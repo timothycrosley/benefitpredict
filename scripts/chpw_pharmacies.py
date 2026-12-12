@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 
-def extract(pdf):
+def extract(pdf, *, phones=False):
     # Read down each column. Some addresses and names wrap across columns or pages.
     columns = []
     for x in (35, 223, 411):
@@ -42,7 +42,8 @@ def extract(pdf):
                         address = " ".join(pending[street:])
                         if not name or not re.fullmatch(r"98\d{3}", zipcode):
                             raise ValueError((name, address, city, zipcode))
-                        rows.append((name, address, city, zipcode, page, pending[street - 1].endswith("*")))
+                        row = (name, address, city, zipcode, page, pending[street - 1].endswith("*"))
+                        rows.append((*row, re.sub(r"\D", "", line)) if phones else row)
                         pending = []
                     else:
                         pending.append(line)

@@ -106,15 +106,6 @@ export const pharmacyRoutes = {
   wellpoint: ["https://www.wellpoint.com/pharmacy", "Choose Individual and Family Members, then find a pharmacy for your plan."],
 };
 
-export function pharmacyMatches(rows, query, extended) {
-  const words = query.toUpperCase().split(/\s+/).filter(Boolean);
-  return rows.filter(([name, address, city, zip, , ninety]) => {
-    if (extended && !ninety) return false;
-    const text = [name, address, city, zip].join(" ");
-    return words.every(word => text.includes(word));
-  });
-}
-
 const adults = "https://www.healthcare.gov/preventive-care-adults/";
 const women = "https://www.healthcare.gov/preventive-care-women/";
 const children = "https://www.healthcare.gov/preventive-care-children/";

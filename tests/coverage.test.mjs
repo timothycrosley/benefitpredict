@@ -1,12 +1,14 @@
+import { listed, localStores, searchStores, storeKey } from "../site/pharmacies.js";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import * as E from "../site/engine.js";
-import { breastBenefit, pharmacyLeads, pharmacyMatches, pharmacyRoutes, planHighlights, preventiveBenefits } from "../site/coverage.js";
+import { breastBenefit, pharmacyLeads, pharmacyRoutes, planHighlights, preventiveBenefits } from "../site/coverage.js";
 
 const data = name => JSON.parse(readFileSync(new URL(`../site/data/${name}.json`, import.meta.url)));
 const books = data("plans");
 const pharmacies = data("chpw-pharmacies");
+const directory = data("pharmacies");
 const { drugs, services } = data("services");
 const drug = drugs.find(d => d.id === "rx_ozempic");
 
@@ -48,9 +50,53 @@ test("directory preserves location, page and extended-supply flags", () => {
     assert.ok(page >= 24 && page <= 37);
     assert.equal(typeof extended, "boolean");
   }
-  assert.equal(pharmacyMatches(pharmacies, "98103 45th street clinic", true).length, 1);
-  assert.ok(pharmacyMatches(pharmacies, "walgreens auburn", true).length);
-  assert.equal(pharmacyMatches(pharmacies, "nonexistent", false).length, 0);
+  const rows = directory.rows.filter(s => s.page);
+  assert.equal(rows.length, pharmacies.length);
+  for (const [name, street, city, zip, page, ninety] of pharmacies) {
+    assert.ok(rows.some(s => s.name === name && s.street === street && s.city === city &&
+      s.zip === zip && s.page === page && s.ninety === ninety));
+  }
+  const extended = localStores(directory, null, 2027, true);
+  assert.equal(searchStores(extended, "98103 45th street clinic").length, 1);
+  assert.ok(searchStores(extended, "walgreens auburn").length);
+  assert.equal(searchStores(rows, "nonexistent").length, 0);
+});
+
+test("pharmacy listings require the exact marketplace plan and year", () => {
+  const [store] = searchStores(directory.rows, "walgreens burien 14656");
+  assert.ok(store.ninety);
+  assert.equal(store.npi, "1902811979");
+  for (const year of [2026, 2027]) {
+    const plans = books[year].plans;
+    const matches = plans.filter(p => listed(directory, store, p, year));
+    assert.equal(matches.length, year === 2027 ? 12 : 13);
+    assert.deepEqual(new Set(matches.map(p => p.carrier)), new Set(["ambetter", "chpw"]));
+    for (const p of matches) assert.equal(listed(directory, store, p, year === 2026 ? 2027 : 2026), false);
+    const ambetter = plans.find(p => p.carrier === "ambetter");
+    assert.equal(listed(directory, store, { ...ambetter, id: "different" }, year), false);
+    assert.equal(localStores(directory, ambetter, year, true).length, 0);
+    const kp = plans.find(p => p.carrier === "kaiser");
+    const locations = localStores(directory, kp, year, false);
+    assert.equal(locations.length, 10);
+    assert.ok(locations.every(s => s.kaiser && !listed(directory, s, kp, year)));
+  }
+});
+
+test("store keys distinguish branches and aliases resolve to a single location", () => {
+  const { rows, networks } = directory;
+  assert.equal(new Set(rows.map(storeKey)).size, rows.length);
+  assert.ok(searchStores(rows, "Walgreens").length > 10);
+  assert.deepEqual(searchStores(rows, "#03840"), searchStores(rows, "14656 ambaum"));
+  const [cvs] = searchStores(rows, "CVS 11668");
+  assert.equal(cvs.zip, "98058");
+  assert.ok(!cvs.page && networks[cvs.network].length);
+  assert.ok(!localStores(directory, null, 2027, true).includes(cvs));
+  for (const group of networks) {
+    for (const key of group) {
+      const [year, id] = key.split(":");
+      assert.ok(books[year].plans.some(p => p.carrier === "ambetter" && p.id === id));
+    }
+  }
 });
 
 test("qualifying diagnostic breast exams use state rules without changing screening classifications", () => {
