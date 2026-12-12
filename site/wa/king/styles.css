@@ -72,6 +72,8 @@ label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 4px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 .chip { min-height: 36px; padding: 5px 14px; border: 1px solid var(--field); border-radius: 18px; background: none; font-size: 14px; }
 .chip[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
+.search-feedback { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 5px; }
+.search-feedback .link { min-height: 36px; margin: 0; }
 .options { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 0 16px; margin: 0; padding: 0; list-style: none; max-height: 290px; overflow: auto; }
 .options button { width: 100%; min-height: 44px; text-align: left; padding: 8px 10px; border: 0; border-bottom: 1px solid var(--line); background: none; }
 .options button:hover { background: var(--tint); }

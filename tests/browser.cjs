@@ -15,6 +15,29 @@ async function audit(page, view) {
   assert.deepEqual(result, {overflow:0,issues:[]}, view+" "+JSON.stringify(result));
 }
 
+async function checkCareSearch(page, mode) {
+  const picker = page.locator(`#${mode}-picker`);
+  const input = picker.locator("input");
+  const categories = picker.locator(".chips");
+  const results = picker.locator(".options");
+  assert.ok(await categories.isVisible());
+  await input.fill("pa");
+  assert.ok(await categories.isHidden());
+  assert.ok(await results.locator("button").count() > 1);
+  const field = await input.boundingBox();
+  const first = await results.locator("button").first().boundingBox();
+  assert.ok(first.y - field.y - field.height < 55);
+  await input.fill("zzzmissing");
+  assert.match(await results.innerText(), /Nothing matches/);
+  await picker.locator("[data-browse]").click();
+  assert.equal(await input.inputValue(), "");
+  assert.ok(await categories.isVisible());
+  await input.fill("vaccine");
+  assert.ok(await results.locator("[data-topic=vaccines]").isVisible());
+  await input.fill("");
+  assert.ok(await categories.isVisible());
+}
+
 async function exercise(browser, width, colorScheme) {
   const page = await browser.newPage({viewport:{width,height:820},colorScheme,reducedMotion:"reduce"});
   page.setDefaultTimeout(6000);
@@ -26,6 +49,7 @@ async function exercise(browser, width, colorScheme) {
   assert.match(page.url(), /\/wa\/king\//);
   await page.addScriptTag({path:axe});
   await page.click("[data-mode=choose]");
+  await checkCareSearch(page,"choose");
   await audit(page,"Compare");
   for (const metal of ["Gold", "Bronze"]) {
     await page.selectOption("#metal",metal);
@@ -107,6 +131,7 @@ async function exercise(browser, width, colorScheme) {
   assert.ok(!("pregnancy" in await shared()));
   await page.keyboard.press("Escape");
   await page.click("[data-mode=have]");
+  await checkCareSearch(page,"have");
   await page.click(".bill-review summary");
   for (const [key,v] of Object.entries({charge:500,allowed:420,paid:100,deductible:90,share:100})) {
     await page.fill(`#bill-form [name=${key}]`,String(v));

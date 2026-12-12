@@ -152,9 +152,24 @@ function drawPicker(where) {
     <div class="chips" role="group" aria-label="Type of care">
       ${Object.entries(care.groups).map(([id, name]) => `<button type="button" class="chip" data-group="${id}" aria-pressed="false">${esc(name)}</button>`).join("")}
     </div>
+    <div class="search-feedback" hidden>
+      <span class="small muted" role="status"></span>
+      <button class="link small" type="button" data-browse>Browse categories</button>
+    </div>
     <ul class="options"></ul>
     <button class="link" type="button" data-drug-rules="">Compare drug rules across plans</button>`;
-  root.querySelector("input").addEventListener("input", (e) => { ui.query[where] = e.target.value; drawOptions(where); });
+  const input = root.querySelector("input");
+  function updateSearch() {
+    ui.query[where] = input.value;
+    drawOptions(where);
+    root.querySelector(".options").scrollTop = 0;
+  }
+  input.addEventListener("input", updateSearch);
+  root.querySelector("[data-browse]").onclick = () => {
+    input.value = "";
+    updateSearch();
+    (root.querySelector('[data-group][aria-pressed="true"]') || root.querySelector("[data-group]")).focus();
+  };
   root.addEventListener("click", (e) => {
     const group = e.target.closest("[data-group]")?.dataset.group;
     if (group) {
@@ -203,9 +218,12 @@ function drawOptions(where) {
   const root = $(`${where}-picker`);
   const query = ui.query[where].trim();
   const group = ui.group[where];
+  root.querySelector(".chips").hidden = Boolean(query);
   for (const b of root.querySelectorAll("[data-group]")) b.setAttribute("aria-pressed", String(!query && b.dataset.group === group));
   const list = root.querySelector(".options");
   const found = query || group ? search(query, group) : [];
+  const feedback = root.querySelector(".search-feedback");
+  feedback.hidden = !query;
   const plan = where === "have" ? myPlan().plan : null;
   const matches = found.filter(it => it.on);
   root.querySelector("[data-drug-rules]").dataset.drugRules = matches.length === 1 ? matches[0].id : "";
@@ -216,11 +234,13 @@ function drawOptions(where) {
   const picked = (id) => (where === "have" ? state.item === id : Boolean(state.care[id]));
   list.innerHTML = found.length
     ? found.map((it) => `<li><button type="button" data-item="${it.id}" aria-pressed="${picked(it.id)}"><span>${esc(it.name)}${restriction(it)}</span>${where === "choose" ? `<span class="mark">${state.care[it.id] ? `✓ ${state.care[it.id]}` : "+ Add"}</span>` : ""}</button></li>`).join("")
-    : query ? `<li class="muted small">Nothing matches “${esc(query)}” yet. Try a simpler word, or browse a category above.</li>` : "";
+    : query ? `<li class="muted small">Nothing matches “${esc(query)}” yet. Try a shorter search or browse categories.</li>` : "";
   if (/vaccin|immuni[sz]|flu shot|travel shot|shingles shot|tetanus shot/i.test(query)) {
     if (!found.length) list.innerHTML = "";
     list.insertAdjacentHTML("afterbegin", '<li><button type="button" class="link" data-guide="preventive" data-topic="vaccines">Check routine and travel vaccine coverage →</button></li>');
   }
+  const count = list.querySelectorAll("button").length;
+  feedback.querySelector("[role=status]").textContent = query ? plural(count, "result") : "";
 }
 
 // ------------------------------------------------------------------------------ I have a plan
