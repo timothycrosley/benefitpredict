@@ -11,9 +11,9 @@ import { breastBenefit, breastLaw, colonLaw, directory, isCascadeSelect, pharmac
 import { authorizationGuide } from "./authorizations.js";
 import { currentDoctors } from "./providers.js";
 import { rewardProgram } from "./rewards.js";
-import { privateComparison, evidence, matches, hsaEstimate, reconcile, crossing } from "./insights.js";
+import { privateComparison, evidence, matches, hsaEstimate, reconcile, crossing } from "./insights.js?v=32d58601eb";
 import { householdError, parseAges } from "./inputs.js";
-import * as E from "./engine.js";
+import * as E from "./engine.js?v=9abafd7d94";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);

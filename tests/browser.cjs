@@ -134,6 +134,11 @@ async function exercise(browser, width, colorScheme) {
     await page.waitForSelector("#status",{state:"hidden"});
     await page.click("[data-mode=choose]");
     await page.waitForSelector("#top-plans");
+    await page.click('#starters [data-starter="One regular prescription"]');
+    await page.waitForSelector('#cart [data-line="rx_generic"]');
+    await page.locator("details.plan > summary").first().click();
+    await page.locator("details.plan[open]").getByText(/Everyday generic prescription/).first().waitFor();
+    assert.doesNotMatch(await page.textContent("#plans"), /Check drug coverage|Drug coverage needs review|Check drug list/);
     console.log("Desktop, mobile, accessibility and data recovery checks passed");
   } finally { await browser.close(); }
 })().catch(err=>{console.error(err);process.exitCode=1;});
