@@ -637,6 +637,7 @@ function pregnantAdult() {
 
 function drawPregnant() {
   const adults = [...new Set(parseAges(state.ages).filter((a) => a >= 19))];
+  $("pregnancy-reminder").hidden = ui.pregnant || !(state.care.birth || state.care.csection);
   $("pregnant").checked = ui.pregnant;
   $("pregnant-when").value = ui.pregnancyEnded ? "ended" : "now";
   $("pregnant-more").hidden = !ui.pregnant;
@@ -826,7 +827,7 @@ function helpLine(help, skip = []) {
   if (help.fpl === null) return ui.pregnant ? `<p class="note">Add your income above. People who are pregnant, or were in the past 12 months, can get free Apple Health at higher incomes than other adults.</p>` : "";
   const kids = help.kids ? `<p class="note">At this income, ${help.kids === 1 ? "your child" : `your ${help.kids} children`} under 19 likely qualif${help.kids === 1 ? "ies" : "y"} for <a href="https://www.hca.wa.gov/free-or-low-cost-health-care/i-need-medical-dental-or-vision-care/children">Apple Health for Kids</a>, which is free or has a small monthly premium. ${help.nobodyLeft ? "The prices below are without financial help" : `These prices cover only the ${help.ages.length === 1 ? "adult" : "adults"}${help.pregnant ? ` who need${help.ages.length === 1 ? "s" : ""} a plan` : ""}`}.</p>` : "";
   const ended = ui.pregnancyEnded;
-  const link = `<a href="https://www.hca.wa.gov/free-or-low-cost-health-care/i-need-medical-dental-or-vision-care/pregnant-individuals">${ended ? "After-Pregnancy Coverage" : "Apple Health for pregnant individuals"}</a>`;
+  const link = `<a href="https://www.hca.wa.gov/free-or-low-cost-health-care/i-need-medical-dental-or-vision-care/${ended ? "after-pregnancy-coverage" : "pregnant-individuals"}">${ended ? "After-Pregnancy Coverage" : "Apple Health for pregnant individuals"}</a>`;
   const who = ended ? "The adult who was recently pregnant" : "The pregnant adult";
   const covers = ended
     ? "free Apple Health until 12 months after the month the pregnancy ended, even if they didn't have it while pregnant, whatever their immigration status. Apply any time before then. They'll need other coverage once it ends."
@@ -1216,6 +1217,11 @@ function wire() {
   $("size").addEventListener("input", (e) => { state.size = Math.min(12, Math.max(1, Number(e.target.value) || 1)); drawChoose(); });
   $("rewards").addEventListener("change", (e) => { state.rewards = e.target.checked; drawChoose(); });
   $("video").addEventListener("change", (e) => { state.byVideo = e.target.checked; drawChoose(); });
+  $("review-pregnancy").onclick = () => {
+    $("eligibility").open = true;
+    $("pregnant").focus({ preventScroll: true });
+    $("eligibility").scrollIntoView({ block: "center" });
+  };
   $("pregnant").addEventListener("change", (e) => { ui.pregnant = e.target.checked; drawChoose(); });
   $("pregnant-when").addEventListener("change", (e) => { ui.pregnancyEnded = e.target.value === "ended"; drawChoose(); });
   $("pregnant-age").addEventListener("change", (e) => { ui.pregnantAge = Number(e.target.value); drawChoose(); });
