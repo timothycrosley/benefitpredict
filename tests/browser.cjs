@@ -250,6 +250,18 @@ async function exercise(browser, width, colorScheme) {
   await page.click('[data-kind="centers"]');
   await page.waitForSelector("#map-list [data-row]");
   assert.ok(requests.filter(url=>url.startsWith("http")).every(url=>url.startsWith(origin+"/")));
+  await page.click("[data-mode=have]");
+  await page.fill("#have-q", "combined colonoscopy upper endoscopy");
+  await page.click('#have-picker [data-item="combined_scopes"]');
+  await page.waitForSelector("#scope-alternative");
+  assert.equal(await page.locator("#eob table.lines").count(),2);
+  assert.match(await page.innerText("#eob"),/one colonoscopy facility fee/);
+  await audit(page,"Combined scopes");
+  await page.click("[data-mode=choose]");
+  await page.fill("#choose-q","egd colonoscopy");
+  await page.click('#choose-picker [data-item="combined_scopes"]');
+  await page.waitForSelector('#cart [data-line="combined_scopes"]');
+  assert.match(await page.innerText("#scope-note"),/diagnostic scopes/);
   await page.click("#how-link");
   await page.waitForSelector(".quality-row");
   await page.selectOption("#quality-year","2026");

@@ -356,3 +356,24 @@ test("an unlisted medicine is full price and counts toward nothing", () => {
   // A tier someone set themselves wins.
   assert.equal(E.asListed(regence, { ...brand, tierSet: true }).uncovered, undefined);
 });
+
+test("same-day diagnostic scopes charge one facility proxy and respect spending limits", () => {
+  const pair = item("combined_scopes");
+  assert.deepEqual(pair.codes, ["45380", "43239"]);
+  assert.equal(pair.facility, "colonoscopy");
+  for (const plans of [book26, book]) {
+    for (const plan of plans.plans) {
+      const design = E.designFor(plan, plans.designs, null);
+      const price = E.priceFor(pair, plan.net || plan.carrier);
+      const fee = facility[pair.facility].typical;
+      const year = E.newYear(design);
+      const claims = E.visit(design, year, pair, price, fee);
+      assert.deepEqual(claims.map(c=>c.row), ["surgery", "facility"]);
+      assert.equal(E.sum(claims,"allowed"), Math.round(100*(price+fee))/100);
+      const extra = E.claim(design, {...year}, "facility", facility.endoscopy.typical);
+      assert.ok(E.sum(claims,"owe")+extra.owe <= design.oop_max+0.01);
+      const met = E.newYear(design, {paid:design.oop_max,met:design.deductible});
+      assert.equal(E.sum(E.visit(design,met,pair,price,fee),"owe"),0);
+    }
+  }
+});

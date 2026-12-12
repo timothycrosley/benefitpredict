@@ -49,6 +49,7 @@ export const groups = {
   "Digestion and GI care": {
     ...digestive,
     "Digestive symptoms and testing": { specialist_new: 1, specialist: 1, cbc: 1, cmp: 1, us_abd: 1 },
+    "Same-day colonoscopy and upper endoscopy": { combined_scopes: 1 },
     "Screening colonoscopy": { colonoscopy: 1 },
   },
   "Mental health": {
@@ -86,6 +87,7 @@ export const groups = {
 };
 
 const aliases = {
+  "Same-day colonoscopy and upper endoscopy": "combined scopes egd diagnostic biopsy together",
   "Heart condition follow-ups": "cardiology cardiologist cardiac afib arrhythmia",
   "High blood pressure": "hypertension",
   "Birth by C-section": "cesarean pregnancy baby",

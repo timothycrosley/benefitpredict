@@ -179,6 +179,12 @@ SERVICES: list[Service] = [
     _s("colonoscopy", "Screening colonoscopy", "procedure", "preventive", "gi", "45378", words="colon cancer screening gi", preventive=True, pos=_SCOPE_POS, per="procedure"),
     _s("colonoscopy_dx", "Diagnostic colonoscopy with biopsy", "procedure", "surgery", "gi", "45380", words="colon polyp gi symptoms", pos=_SCOPE_POS, facility="colonoscopy", per="procedure"),
     _s("endoscopy", "Upper endoscopy with biopsy", "procedure", "surgery", "gi", "43239", words="egd reflux ulcer stomach gi", pos=_SCOPE_POS, facility="endoscopy", per="procedure"),
+    # Estimate a single encounter using both professional rates. The facility
+    # proxy is the diagnostic colonoscopy fee, not a negotiated package price.
+    _s("combined_scopes", "Colonoscopy and upper endoscopy (same day)", "procedure", "surgery", "gi",
+       "45380 43239", pos=_SCOPE_POS, facility="colonoscopy", per="visit",
+       words="combined diagnostic with biopsy biopsies egd gi double bidirectional dual scopes same session together plus lower gastro gastroscopy",
+       note="Assumes two diagnostic scopes with biopsies during one visit. We add both doctor rates without a discount and use one colonoscopy facility fee. Anesthesia and pathology are extra if billed separately."),
     _s("ekg", "EKG", "procedure", "xray", "cardio", "93000", words="ecg heart rhythm", per="test"),
     _s("injection", "Cortisone injection (knee or shoulder)", "procedure", "surgery", "ortho", "20610", words="steroid joint shot"),
     _s("stitches", "Stitches for a small cut", "procedure", "urgent", "primary", "12001", words="sutures laceration wound", pos=("20", "11")),

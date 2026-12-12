@@ -153,7 +153,7 @@ export function createFinder({load,esc,usd,usd0,zips,miles,community,pharmacies,
       hospitals:"All local hospitals in our quality data. Select one to check ratings, fees and financial assistance.",
       centers:"Community clinics may offer lower fees based on income. Call to confirm services and eligibility."
     };
-    $("map-note").innerHTML = (usesPlan && yearNote ? esc(yearNote)+" " : "") + notes[kind] +
+    $("map-note").innerHTML = (usesPlan && yearNote ? esc(yearNote)+" " : "") + notes[kind] + (clinics && context.service.id==="combined_scopes" ? " "+esc(context.service.note) : "") +
       (usesPlan ? " Plan changes also update Estimate care costs. "+link(directory,"Provider directory") : " These locations aren’t filtered by insurance.");
     $("map-count").textContent = "Finding places…";
     all = results = groups = [];

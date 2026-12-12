@@ -2,7 +2,7 @@ import { cleanFamily, distribute, familyNote, familyOptions, familySummary, rend
 import { qualitySummary, qualityPanel as cmsQualityPanel, coverageExamples } from "./marketplace.js";
 import { hospitalPrices, networkReports } from "./hospital-prices.js";
 import { hospitalGuide, centerGuide, clinicEvidence, linkedHospital } from "./community.js";
-import { installScenarios, surveyGroup, surveySamples, quick, groups, examples, yearLabels, searchExamples, CareExamples, restoreExamples } from "./examples.js";
+import { installScenarios, surveyGroup, surveySamples, quick, groups, examples, yearLabels, searchExamples, CareExamples, restoreExamples } from "./examples.js?v=84c0b7dbc2";
 import { complaintGuide, complaintSummary } from "./complaints.js";
 import { areaInfo, areaResults, areaLeads, travelDestinations, matchesTravel, travelStates } from "./areas.js";
 import { appealRoute, appealDocument, appealIssues, appealLetter, documentAccess } from "./appeals.js?v=5f49ba2ef3";
@@ -131,7 +131,7 @@ function item(id) {
 }
 
 async function load(name) {
-  const res = await fetch(`./data/${name}.json`, { cache: ["locations", "clinic-locations", "pharmacy-finders", "services", "rx-identity", "meta"].includes(name) ? "no-cache" : "default" });
+  const res = await fetch(`./data/${name}.json`, { cache: ["clinic-prices", "locations", "clinic-locations", "pharmacy-finders", "services", "rx-identity", "meta"].includes(name) ? "no-cache" : "default" });
   if (!res.ok) throw new Error(`${name}: ${res.status}`);
   return res.json();
 }
@@ -292,11 +292,11 @@ function explain(c, design, rx = false) {
   }
 }
 
-function claimTable(c, design, title) {
+function claimTable(c, design, title, estimated = false) {
   const row = (cls, name, amount) => `<tr class="${cls}"><th scope="row">${name}</th><td>${amount}</td></tr>`;
   const rule = design.rules[c.row];
   return `<table class="lines">${title ? `<caption>${esc(title)}</caption>` : ""}<tbody>
-    ${row("", c.why === "uncovered" ? "Pharmacy price" : "Negotiated price", usd(c.allowed))}
+    ${row("", c.why === "uncovered" ? "Pharmacy price" : estimated ? "Estimated price" : "Negotiated price", usd(c.allowed))}
     ${row("", "Your plan pays", c.planPays ? `−${usd(c.planPays)}` : usd(0))}
     ${c.deductible ? row("sub", "Goes to your deductible", usd(c.deductible)) : ""}
     ${c.copay ? row("sub", "Copay", usd(c.copay)) : ""}
@@ -408,7 +408,8 @@ function drawEob(it, plan, design, chosen) {
   const { claims, year, free } = predict(it, price, plan, design, mine(), atHospital && it.hospital ? it.hospital.typical : 0);
   const owe = E.sum(claims, "owe");
   const estimate = typeof it.price === "object" ? it.price[net(plan)] : null;
-  const titles = claims.length > 1 ? ["Doctor's bill", it.facility ? care.facility[it.facility].label : "Hospital facility fee (typical)"] : [""];
+  const combined = it.id === "combined_scopes";
+  const titles = combined ? ["Doctor’s fees for both scopes", "One estimated facility fee"] : claims.length > 1 ? ["Doctor's bill", it.facility ? care.facility[it.facility].label : "Hospital facility fee (typical)"] : [""];
   const place = chosen ? state.clinic : it.group === "rx" ? "Estimated pharmacy price" : "Typical King County price";
   const codes = (it.codes || []).join(", ");
 
@@ -442,12 +443,15 @@ function drawEob(it, plan, design, chosen) {
     ${it.group !== "rx" && (it.preventive || topics.some(t => t[4].split(" ").includes(it.id))) ? `
       <div class="prevention-tip">${it.preventive ? "This estimate assumes you qualify for preventive coverage at an in-network provider." : "The reason for the visit can affect your cost."}
       <button type="button" class="link" data-guide="preventive">Check preventive benefits</button></div>` : ""}
-    ${claims.map((c, i) => claimTable(c, design, titles[i])).join("")}
+    ${combined ? `<div class="prevention-tip">${esc(it.note)} If the colonoscopy is preventive, ask how the two procedures will be billed. <button class="link" data-guide="preventive">Check preventive benefits</button></div>` : ""}
+    ${["colonoscopy_dx","endoscopy","colonoscopy"].includes(it.id) ? '<p><button class="link" data-item="combined_scopes">Estimate a same-day diagnostic colonoscopy and upper endoscopy →</button></p>' : ""}
+    ${claims.map((c, i) => claimTable(c, design, titles[i], combined)).join("")}
     ${video === null ? `<p class="owe"><span>You'd owe</span><strong>${usd(owe)}</strong></p>` : `<div class="either">
       <p class="owe"><span>You'd owe in person</span><strong>${usd(owe)}</strong></p>
       <p class="owe video"><span>You'd owe by video</span><strong>${usd(video)}</strong></p>
     </div>
     <p>${videoTerms(plan)} Everything else on this page is for an in-person visit.</p>`}
+    ${combined ? `<p class="small" id="scope-alternative">If the facility also billed the typical upper endoscopy fee of ${usd(care.facility.endoscopy.typical)}, your estimated total would be <strong>${usd(owe + E.claim(design, {...year}, "facility", care.facility.endoscopy.typical).owe)}</strong>. Ask whether your plan discounts the second scope or charges a separate copay.</p>` : ""}
     ${free ? `<p>${regenceVideoBenefit(plan) ? videoTerms(plan) : `${esc(carrier(plan.carrier).name)}'s own virtual care service is free on this plan.`}</p>` : [...new Set(claims.map((c) => explain(c, design, it.group === "rx")))].map((t) => `<p>${esc(t)}</p>`).join("")}
     ${it.tierSet ? '<p class="note">This bill uses your tier override for this plan and year. The published drug list is shown below.</p>' : ""}
     ${it.group === "rx" && !it.any_generic ? drugStatus(it, plan, design) : ""}
@@ -455,7 +459,7 @@ function drawEob(it, plan, design, chosen) {
     ${design.rx_deductible ? `<p class="small muted">Drug deductible after this: ${usd0(year.rxDeductible)} of ${usd0(design.rx_deductible)}</p>` : ""}
     <p class="small muted" style="margin:0">Out-of-pocket limit after this: ${usd0(year.oop)} of ${usd0(design.oop_max)}</p><div class="meter"><i style="width:${(year.oop / design.oop_max) * 100}%"></i></div>
     ${nextYear(it, owe, video !== null)}
-    ${[it.note, design.tip && ["lab", "xray", "imaging", "rx1"].includes(it.benefit) ? design.tip : ""].filter(Boolean).map((n) => `<p class="small">${esc(n)}</p>`).join("")}
+    ${[!combined && it.note, design.tip && ["lab", "xray", "imaging", "rx1"].includes(it.benefit) ? design.tip : ""].filter(Boolean).map((n) => `<p class="small">${esc(n)}</p>`).join("")}
     ${design.partial_csr ? `<p class="small"><a href="${esc(design.limits_source)}">CMS Washington benefit limits (ZIP)</a></p>` : ""}
     ${notes.map((n) => `<p class="note">${esc(n)}</p>`).join("")}
     <details><summary>What to ask before you go</summary><ul class="ask">
@@ -821,6 +825,12 @@ function flash(ids) {
 }
 
 function drawCart() {
+  const scopes = state.care.combined_scopes;
+  const separate = state.care.colonoscopy_dx || state.care.colonoscopy;
+  $("scope-note").hidden = !scopes && !(separate && state.care.endoscopy);
+  $("scope-note").textContent = scopes
+    ? items.get("combined_scopes").note + (separate || state.care.endoscopy ? " Separate scope entries count as additional visits. Remove any duplicates." : "")
+    : "These entries count as separate visits. For two diagnostic scopes at one visit, replace them with the same-day colonoscopy and upper endoscopy option.";
   const list = Object.entries(state.care);
   $("care-count").textContent = list.length || "";
   for (const b of $("starters").querySelectorAll("[data-starter]")) b.setAttribute("aria-pressed", String(careExamples.active.has(b.dataset.starter)));
@@ -1443,7 +1453,7 @@ async function drawFind() {
   $("map-care").value = service.id;
   save();
   try {
-    const { createFinder } = await import("./find.js?v=49e4820379");
+    const { createFinder } = await import("./find.js?v=4f209c03f9");
     if (token !== findToken || state.mode !== "find") return;
     findView ??= createFinder({ load, esc, usd, usd0, zips, miles:E.miles, community, pharmacies, storeKey,
       storeStatus, listed, finderMatch, clinicEvidence, estimate(id, name) {
@@ -1617,10 +1627,11 @@ function wire() {
   };
   $("zip").addEventListener("input", (e) => { state.zip = e.target.value.trim(); if (!zips[state.zip]) ui.miles = ""; drawHave(); });
   $("eob").addEventListener("click", (e) => {
-    const id = e.target.closest("[data-item]")?.dataset.item; // the generic or brand twin
+    const id = e.target.closest("[data-item]")?.dataset.item;
     if (!id) return;
     state.item = id;
-    drawOptions("have");
+    if (id === "combined_scopes") { state.clinic = null; resetCareSearch(); }
+    else drawOptions("have");
     drawHave().then(() => { $("eob").setAttribute("tabindex", "-1"); $("eob").focus({ preventScroll: true }); });
   });
   $("where").addEventListener("input", (e) => { if (e.target.id === "clinic-q") { ui.clinicQuery = e.target.value; ui.moreClinics = 0; drawHave(); } });
