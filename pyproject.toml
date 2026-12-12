@@ -1,5 +1,5 @@
 [project]
-name = "costcare"
+name = "benefitpredict"
 version = "0.1.0"
 description = "BenefitPredict: Open-source, best-effort healthcare cost prediction before your EOB"
 readme = "README.md"
@@ -19,8 +19,7 @@ dependencies = [
 ]
 
 [project.scripts]
-benefitpredict = "costcare.cli:app"
-costcare = "costcare.cli:app"
+benefitpredict = "benefitpredict.cli:app"
 
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14.0"]

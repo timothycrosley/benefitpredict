@@ -1,0 +1,162 @@
+{
+  "checked": "2026-12-11",
+  "years": [
+    2023,
+    2024,
+    2025
+  ],
+  "businesses": {
+    "ambetter": {
+      "name": "Ambetter from Coordinated Care",
+      "businessId": "265404",
+      "counts": [
+        10,
+        5,
+        14
+      ]
+    },
+    "chpw": {
+      "name": "Community Health Plan of Washington",
+      "businessId": "268920",
+      "counts": [
+        1,
+        1,
+        null
+      ]
+    },
+    "kaiser": {
+      "name": "Kaiser Permanente Washington",
+      "businessId": "71893",
+      "counts": [
+        null,
+        1,
+        1
+      ]
+    },
+    "lifewise": {
+      "name": "Lifewise Health Plan of Washington",
+      "businessId": "277377",
+      "counts": [
+        null,
+        null,
+        4
+      ]
+    },
+    "molina": {
+      "name": "Molina Healthcare",
+      "businessId": "258645",
+      "counts": [
+        11,
+        13,
+        10
+      ]
+    },
+    "premera": {
+      "name": "Premera Blue Cross",
+      "businessId": "106754",
+      "counts": [
+        17,
+        27,
+        13
+      ]
+    },
+    "regence": {
+      "name": "Regence Blue Shield",
+      "businessId": "89898",
+      "counts": [
+        14,
+        19,
+        13
+      ]
+    },
+    "uhc": {
+      "name": "United Healthcare",
+      "businessId": "211674",
+      "counts": [
+        26,
+        28,
+        35
+      ]
+    },
+    "wellpoint": {
+      "name": "Amerigroup/ WellPoint",
+      "businessId": "333356",
+      "counts": [
+        null,
+        2,
+        null
+      ]
+    }
+  },
+  "approval": {
+    "year": 2024,
+    "examples": [
+      {
+        "name": "Echocardiogram",
+        "requests": 46863,
+        "approvedPercent": 93.8,
+        "carriers": 7
+      },
+      {
+        "name": "CPAP device",
+        "requests": 43544,
+        "approvedPercent": 97.2,
+        "carriers": 9
+      },
+      {
+        "name": "Lower limb joint MRI",
+        "requests": 33167,
+        "approvedPercent": 86.3,
+        "carriers": 8
+      },
+      {
+        "name": "Brain MRI",
+        "requests": 22235,
+        "approvedPercent": 92.2,
+        "carriers": 7
+      },
+      {
+        "name": "Abdominal and pelvic CT",
+        "requests": 21485,
+        "approvedPercent": 93.2,
+        "carriers": 5
+      },
+      {
+        "name": "Lower back MRI",
+        "requests": 20865,
+        "approvedPercent": 85.7,
+        "carriers": 6
+      },
+      {
+        "name": "Semaglutide",
+        "requests": 18505,
+        "approvedPercent": 46.9,
+        "carriers": 14
+      },
+      {
+        "name": "Tirzepatide",
+        "requests": 8119,
+        "approvedPercent": 35.2,
+        "carriers": 13
+      },
+      {
+        "name": "Lisdexamfetamine",
+        "requests": 3266,
+        "approvedPercent": 46.0,
+        "carriers": 5
+      },
+      {
+        "name": "Dupilumab",
+        "requests": 1886,
+        "approvedPercent": 79.5,
+        "carriers": 8
+      },
+      {
+        "name": "Empagliflozin",
+        "requests": 1451,
+        "approvedPercent": 84.9,
+        "carriers": 6
+      }
+    ]
+  }
+}

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import * as E from "../site/engine.js";
+import * as E from "../site/wa/king/engine.js";
 
-const load = (name) => JSON.parse(readFileSync(new URL(`../site/data/${name}.json`, import.meta.url)));
+const load = (name) => JSON.parse(readFileSync(new URL(`../site/wa/king/data/${name}.json`, import.meta.url)));
 const { 2026: book26, 2027: book } = load("plans");
 const { services, drugs, facility } = load("services");
 const { silver, bronze, complete, vital, silver87 } = book.designs;

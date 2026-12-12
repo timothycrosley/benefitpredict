@@ -1,5 +1,5 @@
 [package]
-name = "costcare-ingest"
+name = "benefitpredict-ingest"
 version = "0.1.0"
 edition = "2021"
 description = "High-speed streaming Transparency in Coverage (TiC) MRF-to-Parquet ingestor"

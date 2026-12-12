@@ -1,0 +1,28 @@
+name: Refresh medical networks and enrollment counties
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '32 14 6 * *'
+
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - run: uv run --frozen benefitpredict refresh-areas
+      - run: uv run --with pytest pytest -q tests/test_areas.py
+      - run: node --test tests/areas.test.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: medical-network-areas
+          path: site/wa/king/data/areas.json
+          if-no-files-found: error

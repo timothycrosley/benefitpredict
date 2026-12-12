@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from costcare.kingcounty import pharmacies
+from benefitpredict.regions.wa.king import pharmacies
 
 
 @pytest.fixture

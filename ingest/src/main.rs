@@ -1,4 +1,4 @@
-//! costcare-ingest: High-speed streaming Transparency in Coverage (TiC) MRF-to-Parquet ingestor.
+//! benefitpredict-ingest: High-speed streaming Transparency in Coverage (TiC) MRF-to-Parquet ingestor.
 //!
 //! Streams .json, .json.gz, and .json.zip MRF files with constant memory (~50-150 MB)
 //! regardless of whether `provider_references` appears before or after `in_network`,
@@ -30,7 +30,7 @@ use zip::ZipArchive;
 const BATCH_SIZE: usize = 65_536;
 
 #[derive(Parser, Debug)]
-#[command(name = "costcare-ingest", about = "Stream TiC MRF JSON/GZ/ZIP into Zstd Parquet tables")]
+#[command(name = "benefitpredict-ingest", about = "Stream TiC MRF JSON/GZ/ZIP into Zstd Parquet tables")]
 struct Args {
     /// Path to input .json, .json.gz, or .json.zip MRF file
     #[arg(short, long)]

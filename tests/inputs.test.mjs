@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { comparisonData, householdError, parseAges } from "../site/inputs.js";
+import { comparisonData, householdError, parseAges } from "../site/wa/king/inputs.js";
 
 test("ages include newborns, repeated ages and whitespace-separated entries", () => {
   assert.deepEqual(parseAges(" 40, 40, 6 0 "), [40, 40, 6, 0]);
@@ -25,4 +25,9 @@ test("comparison links omit spending, ZIP, eligibility answers and private brows
   const data = comparisonData({ ...inputs, zip: "98101", mine: { paid: 900 }, pregnant: true, pregnancy: { age: 40, ended: true }, noFederal: true, remember: true }, false);
   assert.deepEqual(comparisonData({ ...inputs, rewards: true }, false), { ...data, rewards: true });
   assert.deepEqual(data, { ...inputs, mode: "choose", keepAll: false });
+});
+
+test("only active travel filters are included in comparison links", () => {
+  assert.deepEqual(comparisonData({ travel: ["OR", "UT"] }, true).travel, ["OR", "UT"]);
+  assert.equal("travel" in comparisonData({ travel: [] }, true), false);
 });

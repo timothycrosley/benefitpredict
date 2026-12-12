@@ -23,7 +23,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: pharmacy-directory
-          path: site/data/pharmacies.json
+          path: site/wa/king/data/pharmacies.json
           if-no-files-found: error
 
   finders:
@@ -48,5 +48,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: pharmacy-finders
-          path: site/data/pharmacy-finders.json
+          path: site/wa/king/data/pharmacy-finders.json
           if-no-files-found: error

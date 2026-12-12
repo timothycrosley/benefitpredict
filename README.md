@@ -5,7 +5,7 @@
 - **I have a plan (2026 or 2027):** pick a service, medicine, or piece of equipment. Get a predicted explanation of benefits and a list of the clinics that charge least on your plan.
 - **I'm choosing a plan (2027):** enter ages, income, and the care you expect. Every plan is ranked by what the whole year would cost.
 
-It's a static site. Calculations run locally. The host can see requests for service-specific price files. Comparison links contain household and care details.
+It's a static site. Calculations run locally. The host can see requests for service-specific price files. Comparison links contain household, travel and care details.
 
 ## Where the numbers come from
 
@@ -37,10 +37,18 @@ It's a static site. Calculations run locally. The host can see requests for serv
 - **Drug lists** are read from each insurer's PDF (`druglists.py`). Where the PDF is unclear, the site says so instead of guessing. Molina hadn't posted 2027 when this was built, so its October 2026 list stands in.
 - **Rows an SBC doesn't spell out** (often chiropractic, acupuncture, allergy) use the closest match. See `assumed` in `benefits.py`.
 
+## Regions and URLs
+
+Serve the entire `site` directory. The homepage sends visitors to [King County, Washington](https://benefitpredict.org/wa/king/) and forwards query strings and fragments so older comparisons still open. GitHub Pages serves directory URLs with a trailing slash. The old terms URL also redirects. The calculator migrates the previous device settings once, only in King County.
+
+Run `uv run benefitpredict regions` to see supported markets. The regional build, filing import, pharmacy and location commands default to `--region wa/king`. The website commands write to `site/<state>/<county>/data`. Pass `--out` to point at another regional folder. Keep the region path in any future shared links. Downloaded files live in `~/.cache/benefitpredict` unless you set `BENEFITPREDICT_CACHE_DIR`.
+
+To add a market, register a lowercase state/county slug in `src/benefitpredict/regions/__init__.py` and implement its modules under that path (use underscores for hyphens in Python). Supply local filings, benefits, rate matching, directory sources and tests. Set up its corresponding static folder with a canonical URL and a distinct storage key. Review state programs, pricing rules and the regional copy before enabling that market. The pharmacy finder scripts and complaint sources currently cover Washington. The site currently offers King County estimates only.
+
 ## How it's built
 
 ```
-src/costcare/kingcounty/
+src/benefitpredict/regions/wa/king/
   services.py   what people buy: plain-English services as bundles of billing codes
   benefits.py   cost sharing for every plan, transcribed from its SBC
   filings.py    premiums parsed from state PDFs
@@ -49,9 +57,9 @@ src/costcare/kingcounty/
   medicines.py  common medicines, generic and brand
   druglists.py  each insurer's drug list: tiers, prior authorization, step therapy
   drugs.py      prescription prices
-  fetch.py      downloads; build.py writes site/data
-site/engine.js  the benefits math (pure functions)
-site/app.js     the interface
+  fetch.py      downloads; build.py writes site/wa/king/data
+site/wa/king/engine.js  the benefits math (pure functions)
+site/wa/king/app.js     the interface
 ingest/         Rust converter for multi-GB rate files
 ```
 
@@ -64,6 +72,9 @@ python3 -m http.server 8000 --directory site      # view the site
 
 cargo build --release --manifest-path ingest/Cargo.toml
 uv run benefitpredict build-site                  # refresh data (about 8 GB of downloads, cached)
+uv run benefitpredict refresh-areas --region wa/king    # check filings and medical directories
+uv run benefitpredict refresh-area-leads         # use local NPPES and ingested provider files
+uv run python scripts/complaints.py              # Washington complaints and preapprovals
 uv run benefitpredict refresh-pharmacies         # refresh only directories (about 7 GB, requires Poppler)
 uv run benefitpredict build-site --pharmacies     # include directories in the full build
 uv run benefitpredict build-site --skip-rates     # rebuild without re-ingesting rate files
@@ -75,7 +86,7 @@ uv run --with pytest pytest
 
 The rest of the `benefitpredict` CLI queries one provider or billing code directly.
 
-Estimates only, provided as is with no warranty. Not insurance, medical, or legal advice, and not affiliated with any insurer or the state. See the [terms of use](site/terms.html).
+Estimates only, provided as is with no warranty. Not insurance, medical, or legal advice, and not affiliated with any insurer or the state. See the [terms of use](site/wa/king/terms.html).
 
 ## License
 
@@ -87,13 +98,13 @@ Made by [Timothy Crosley](https://timothycrosley.com). Want to support projects 
 
 ## Coverage guides
 
-The drug list in `site/data/services.json` drives preapproval warnings. A missing flag does not establish unrestricted coverage. The bill estimator scopes manual tier changes to the plan, year and medicine. Annual comparisons use published tiers and check the priced medicine after any substitution.
+The drug list in `site/wa/king/data/services.json` drives preapproval warnings. A missing flag does not establish unrestricted coverage. The bill estimator scopes manual tier changes to the plan, year and medicine. Annual comparisons use published tiers and check the priced medicine after any substitution.
 
-`site/coverage.js` links to insurer pharmacy tools and preventive benefit booklets. Check the year, plan ID and service setting before adding a note. The diagnostic mammogram estimate assumes a covered in-network exam evaluating an abnormality under [Washington’s breast examination rules](https://app6.leg.wa.gov/rcw/default.aspx?cite=48.43.076). For HSA plans without verified no-charge language it uses ordinary imaging rules and displays a warning.
+`site/wa/king/coverage.js` links to insurer pharmacy tools and preventive benefit booklets. Check the year, plan ID and service setting before adding a note. The diagnostic mammogram estimate assumes a covered in-network exam evaluating an abnormality under [Washington’s breast examination rules](https://app6.leg.wa.gov/rcw/default.aspx?cite=48.43.076). For HSA plans without verified no-charge language it uses ordinary imaging rules and displays a warning.
 
 ### Annual rewards
 
-Comparison estimates exclude rewards by default. Opting in subtracts the estimated face value from each annual scenario before ranking, with a $0 floor. It leaves premiums, medical bills and subsidies unchanged. Review the insurer links and age rules in `site/rewards.js` when updating plan years. Some program pages are ongoing and may change during the year.
+Comparison estimates exclude rewards by default. Opting in subtracts the estimated face value from each annual scenario before ranking, with a $0 floor. It leaves premiums, medical bills and subsidies unchanged. Review the insurer links and age rules in `site/wa/king/rewards.js` when updating plan years. Some program pages are ongoing and may change during the year.
 
 Only covered members count. The model assumes the two oldest Regence adults are the policyholder and partner, counts adults for Ambetter, and assumes eligibility for all age-appropriate CHPW screenings. Actual eligibility and redemption restrictions vary. A documented program without a clear amount gets a $100 estimate per eligible member. An unknown program contributes $0.
 
@@ -105,11 +116,11 @@ The comparison matches individual stores, independently of medical provider netw
 
 **Ambetter** provides [machine-readable facility data](https://www.ambetterhealth.com/en/wa/json-file-directory/). The importer streams all facility files, keeps Washington pharmacies in the site's King County ZIP list, and matches each record's HIOS plan IDs and years to the local catalog. These listings include specialty, hospital, and mail-order pharmacies. They do not establish walk-in access or prices. Multiple NPIs can refer to one store. Directory rows are joined on ZIP with matching name and address, or matching phone and street. Review ambiguous suites and aliases manually.
 
-**Kaiser** facility links in `src/costcare/kingcounty/pharmacies.py` identify locations to check. They don't count toward plan matches. Other insurers have lookup links in the guide.
+**Kaiser** facility links in `src/benefitpredict/regions/wa/king/pharmacies.py` identify locations to check. They don't count toward plan matches. Other insurers have lookup links in the guide.
 
 ### Monthly refresh
 
-Run `uv run benefitpredict refresh-pharmacies` from the project root with Poppler's `pdftotext` available. Use `--out` for another site folder with existing plan and ZIP data. The command downloads both CHPW PDFs and the Ambetter facility files into temporary storage. It reads publication dates from the sources and replaces `site/data/pharmacies.json` only after validation.
+Run `uv run benefitpredict refresh-pharmacies` from the project root with Poppler's `pdftotext` available. Use `--out` for another site folder with existing plan and ZIP data. The command downloads both CHPW PDFs and the Ambetter facility files into temporary storage. It reads publication dates from the sources and replaces `site/wa/king/data/pharmacies.json` only after validation.
 
 The **Refresh pharmacy directories** workflow runs on the fifth of each month at 14:17 UTC on the default branch. You can also run it manually. Review the `pharmacy-directory` artifact and commit the updated JSON to include it in the next deployment. The workflow has read-only repository access. Kaiser facility links still require manual review.
 
@@ -119,6 +130,17 @@ The homepage shows the cost dataset build date from `meta.json`. Cached sources 
 
 ### Supplemental pharmacy finders
 
-The monthly workflow also produces a separate `pharmacy-finders` artifact. It uses public searches in [Regence](https://www.shop.regence.com/individual/pharmacy), [BridgeSpan’s Prime locator](https://www.bridgespanhealth.com/member/members/drug-list) and [UnitedHealthcare’s Marketplace locator](https://www.uhc.com/member-resources/pharmacy-benefits/aca-marketplace-plans), plus [Wellpoint's Washington Base West directory](https://www.wellpoint.com/pharmacy/rx-networks). Review changes before updating `site/data/pharmacy-finders.json`. The collection and matching commands are in `.github/workflows/refresh-pharmacies.yml`. Use an empty scratch directory. The collector's `--sample` option checks just Seattle for development.
+The monthly workflow also produces a separate `pharmacy-finders` artifact. It uses public searches in [Regence](https://www.shop.regence.com/individual/pharmacy), [BridgeSpan’s Prime locator](https://www.bridgespanhealth.com/member/members/drug-list) and [UnitedHealthcare’s Marketplace locator](https://www.uhc.com/member-resources/pharmacy-benefits/aca-marketplace-plans), plus [Wellpoint's Washington Base West directory](https://www.wellpoint.com/pharmacy/rx-networks). Review changes before updating `site/wa/king/data/pharmacy-finders.json`. The collection and matching commands are in `.github/workflows/refresh-pharmacies.yml`. Use an empty scratch directory. The collector's `--sample` option checks just Seattle for development.
 
 These searches sample nearby stores. The app matches them to existing locations by NPI, ZIP and building number or by unambiguous street address and ZIP. A change to the saved store key drops the old match. Check the finder’s selected network and year when refreshing. On December 11, 2026, the Regence shopping finder used a 2026 Oregon code even after a Seattle ZIP and 2027 quote. These results only suggest stores to verify. The optional comparison filter includes them separately from plan-year listings. Premera, LifeWise and Molina have lookup links only.
+
+
+## Care locations and complaints
+
+The [monthly location workflow](.github/workflows/refresh-areas.yml) uses Poppler and downloads several GB of directory files. It matches state enrollment schedules by plan ID and year, checks same-year CMS network metadata when published and reads insurer network documents. The guide separates enrollment counties from care locations and distinguishes visiting programs, primary care, hospitals and individual facility listings. Ambetter addresses outside Washington need confirmation and stay outside the count.
+
+The optional travel filter requires documented non-emergency care in every selected destination. It uses the same plan year as the comparison. It excludes unverified leads and does not change local price estimates. A missing match can mean the source is incomplete. [Emergency care rules](https://www.healthcare.gov/using-marketplace-coverage/getting-emergency-care/) apply independently of this filter.
+
+For insurers without a verified medical directory, use `build-site --area-leads` after a rate update, or run `refresh-area-leads` with local source files. Cities with at least three primary care clinicians in both the rate files and federal provider registry are leads only. These files are too large for the monthly directory job.
+
+The [complaints workflow](.github/workflows/refresh-complaints.yml) runs monthly too. See [sources and limitations](scripts/complaints.md) for how complaints differ from preapproval decisions and claim denials. Both workflows upload snapshots for review. Check the changes and commit reviewed files before publishing.
