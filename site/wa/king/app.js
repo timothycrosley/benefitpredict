@@ -1078,11 +1078,17 @@ function formatDate(iso) {
 // Switch views in place so private calculator input stays in memory.
 const calculatorTitle = document.title;
 function showPage() {
-  const reading = location.hash === "#about-h";
-  if (reading === !$("methodology").hidden) return;
+  const contributing = location.hash === "#contribute";
+  const reading = contributing || location.hash === "#about-h";
+  if (!reading && $("methodology").hidden) return;
   for (const id of ["calculator", "calculator-hero", "how-link", "reset", "method-footer"]) $(id).hidden = reading;
   $("return-link").hidden = $("methodology").hidden = !reading;
   document.title = reading ? "How estimates work · BenefitPredict" : calculatorTitle;
+  if (contributing) {
+    $("contribute").focus({ preventScroll: true });
+    $("contribute").scrollIntoView({ block: "start" });
+    return;
+  }
   $(reading ? "method-title" : "calculator-title").focus({ preventScroll: true });
   window.scrollTo(0, 0);
 }

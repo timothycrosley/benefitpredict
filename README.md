@@ -88,6 +88,15 @@ The rest of the `benefitpredict` CLI queries one provider or billing code direct
 
 Estimates only, provided as is with no warranty. Not insurance, medical, or legal advice, and not affiliated with any insurer or the state. See the [terms of use](site/wa/king/terms.html).
 
+## Contributing
+
+We welcome corrections, clearer explanations, accessibility improvements and support for new counties. You can also [fork BenefitPredict](https://github.com/timothycrosley/benefitpredict/fork) to build your own version.
+
+- [Report an issue](https://github.com/timothycrosley/benefitpredict/issues/new/choose) with the plan year and a public source when relevant. Keep personal information, bills and comparison links out of public reports.
+- For a code or documentation change, create a branch in your fork and [run the site locally](#run-it). The checked-in data is enough for interface changes.
+- If you're adding a county, start with [Regions and URLs](#regions-and-urls). For data changes, include the source and explain how to reproduce the update.
+- Run the relevant tests and open a pull request against `main`. Describe what changed and how you checked it. Use fictional details in screenshots.
+
 ## License
 
 [MIT](LICENSE)
