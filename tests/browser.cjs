@@ -45,6 +45,50 @@ async function checkCareSearch(page, mode) {
   assert.ok(await categories.isVisible());
 }
 
+async function checkCounties(browser) {
+  const page = await browser.newPage({viewport:{width:375,height:820}});
+  page.setDefaultTimeout(7000);
+  const errors = [];
+  page.on("pageerror",e=>errors.push(e.message));
+  await page.goto(origin+"/wa/king/");
+  await page.click(".county");
+  await page.waitForSelector(".directory");
+  const urls = await page.locator(".directory a").evaluateAll(nodes=>nodes.map(a=>a.href));
+  assert.equal(new Set(urls).size,39);
+  await page.addScriptTag({path:axe});
+  await audit(page,"Washington directory");
+  for (const url of urls) {
+    if (url.endsWith("/king/")) continue;
+    await page.goto(url);
+    await page.waitForSelector(".county-plan");
+    assert.equal(await page.inputValue("#county"),await page.getAttribute("body","data-county"));
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth - innerWidth),0,url);
+    assert.ok(await page.locator(".places article").count(),url);
+  }
+  for (const width of [375,1280]) {
+    await page.setViewportSize({width,height:820});
+    await page.goto(origin+"/wa/clark/");
+    await page.waitForSelector(".county-plan");
+    await page.addScriptTag({path:axe});
+    await page.fill("#income","32000");
+    await page.click("#add-quote");
+    await page.fill(".price","230");
+    await page.selectOption("#medicine","rx_pantoprazole_20");
+    await page.selectOption("#carrier","kaiser_nw");
+    await page.check("#hsa");
+    assert.match(await page.innerText("#matches"),/Coverage unverified/);
+    await page.click("#clear");
+    await page.locator(".county-plan summary").first().click();
+    await audit(page,"Clark County");
+    await page.selectOption("#county","Grays Harbor");
+    await page.waitForURL("**/wa/grays-harbor/");
+    await page.waitForSelector(".county-plan");
+    assert.equal(await page.inputValue("#income"),"");
+  }
+  assert.deepEqual(errors,[]);
+  await page.close();
+}
+
 async function exercise(browser, width, colorScheme) {
   const page = await browser.newPage({viewport:{width,height:820},colorScheme,reducedMotion:"reduce"});
   page.setDefaultTimeout(6000);
@@ -288,6 +332,7 @@ async function exercise(browser, width, colorScheme) {
 (async()=>{
   const browser = await chromium.launch({executablePath:process.env.CHROME_BIN});
   try {
+    await checkCounties(browser);
     await exercise(browser,1280,"light");
     await exercise(browser,375,"dark");
     const page = await browser.newPage();

@@ -1,0 +1,218 @@
+{
+  "year": 2027,
+  "checked": "2026-12-12",
+  "source": "https://www.insurance.wa.gov/sites/default/files/2026-09/2027-exchange-plans-by-county.pdf#page=1",
+  "filingsSha256": "5e4278c357975e30ad5c21339a8c7ba79f573d054508dabdebee8c3d8ede3c39",
+  "documentsSha256": {
+    "https://www.insurance.wa.gov/sites/default/files/2026-09/2027-exchange-plans-by-county.pdf": "5ce68964d9b0311f13a040ea5188bf13c4abc03c57f0be98051c9e1dda2cea1c",
+    "https://www.insurance.wa.gov/sites/default/files/2026-09/bridgespan-ind-rate-2027_4.pdf": "d65aad9565a1f9f95a5f5f5bf5e54831427999fb0ffea037385f4bcd7700c66a",
+    "https://www.insurance.wa.gov/sites/default/files/2026-09/chpw-ind-rate-2027.pdf": "055d96e392f387730144f71e106befbeebd674b530fbcbeca98c0a1a8a0bf461",
+    "https://www.insurance.wa.gov/sites/default/files/2026-09/coordinated%20care-indv-rate.pdf": "cffc1703ea8ba765986ec0141c61cdf468f0502898fb55d8293aa100d094c990",
+    "https://www.insurance.wa.gov/sites/default/files/2026-09/kaisernw-ind-rate-2027.pdf": "436f36971b37d0075363be01950cf8cccf1c9374220669e4641926294991198b",
+    "https://www.insurance.wa.gov/sites/default/files/2026-09/kaiser-foundation-ind-rate-2027.pdf": "79d0ba9abdddfb8eaa6dadaf7360bc2b46af7f861bedcd381d7ea440d2739aed",
+    "https://www.insurance.wa.gov/sites/default/files/2026-09/lifewise-ind-rate-2027.pdf": "8195ec7b8c222b6eddc44ba8a21b6cb6663a4b793cb293167e6604558f07508b",
+    "https://www.insurance.wa.gov/sites/default/files/2026-09/molina-ind-rate-2027.pdf": "e6bba67a76c7f949d5bfd1f20e88b4363ebb6b59d03ea6154ab3747a86d706ef",
+    "https://www.insurance.wa.gov/sites/default/files/2026-09/premera-ind-rate-2027.pdf": "1a90ab8fa42da5d9e8b78e0a9ed6867716504e5c9b2676643ff8ee7eebf5808b",
+    "https://www.insurance.wa.gov/sites/default/files/2026-09/regence-oregon-ind-rate-2027.pdf": "c5d23def13ad9e8a8290736ef7b94770f4d2ce577ae9e259bbe790d88714504e",
+    "https://www.insurance.wa.gov/sites/default/files/2026-09/regence-blueshield-ind-rate-2027.pdf": "d8503076a3d9965b8a1aefa93b2fc0d9424b1ee73c8df3af899067daf09b2e2e",
+    "https://www.insurance.wa.gov/sites/default/files/2026-09/uhc-oregon-ind-rate-2027.pdf": "792a5aa98b7772d30320ad678b5f8919d185db723ba57874382ff9300d703ffa",
+    "https://www.insurance.wa.gov/sites/default/files/2026-09/wellpoint-ind-rate-2027.pdf": "e11ae94e9fce9e7bce0c38663a24ecac07217891cfe63e137eece792d7a752d2"
+  },
+  "counties": {
+    "Adams": {
+      "plans": 24,
+      "carriers": 4,
+      "issues": []
+    },
+    "Asotin": {
+      "plans": 24,
+      "carriers": 4,
+      "issues": []
+    },
+    "Benton": {
+      "plans": 41,
+      "carriers": 7,
+      "issues": []
+    },
+    "Chelan": {
+      "plans": 8,
+      "carriers": 2,
+      "issues": []
+    },
+    "Clallam": {
+      "plans": 26,
+      "carriers": 4,
+      "issues": []
+    },
+    "Clark": {
+      "plans": 35,
+      "carriers": 6,
+      "issues": []
+    },
+    "Columbia": {
+      "plans": 40,
+      "carriers": 7,
+      "issues": []
+    },
+    "Cowlitz": {
+      "plans": 21,
+      "carriers": 4,
+      "issues": []
+    },
+    "Douglas": {
+      "plans": 8,
+      "carriers": 2,
+      "issues": []
+    },
+    "Ferry": {
+      "plans": 25,
+      "carriers": 5,
+      "issues": []
+    },
+    "Franklin": {
+      "plans": 35,
+      "carriers": 6,
+      "issues": []
+    },
+    "Garfield": {
+      "plans": 20,
+      "carriers": 3,
+      "issues": []
+    },
+    "Grant": {
+      "plans": 21,
+      "carriers": 4,
+      "issues": []
+    },
+    "Grays Harbor": {
+      "plans": 35,
+      "carriers": 6,
+      "issues": []
+    },
+    "Island": {
+      "plans": 23,
+      "carriers": 3,
+      "issues": []
+    },
+    "Jefferson": {
+      "plans": 26,
+      "carriers": 4,
+      "issues": []
+    },
+    "King": {
+      "plans": 52,
+      "carriers": 9,
+      "issues": []
+    },
+    "Kitsap": {
+      "plans": 41,
+      "carriers": 7,
+      "issues": []
+    },
+    "Kittitas": {
+      "plans": 24,
+      "carriers": 4,
+      "issues": []
+    },
+    "Klickitat": {
+      "plans": 26,
+      "carriers": 5,
+      "issues": []
+    },
+    "Lewis": {
+      "plans": 47,
+      "carriers": 7,
+      "issues": []
+    },
+    "Lincoln": {
+      "plans": 27,
+      "carriers": 5,
+      "issues": []
+    },
+    "Mason": {
+      "plans": 36,
+      "carriers": 6,
+      "issues": []
+    },
+    "Okanogan": {
+      "plans": 10,
+      "carriers": 2,
+      "issues": []
+    },
+    "Pacific": {
+      "plans": 20,
+      "carriers": 3,
+      "issues": []
+    },
+    "Pend Oreille": {
+      "plans": 21,
+      "carriers": 4,
+      "issues": []
+    },
+    "Pierce": {
+      "plans": 59,
+      "carriers": 9,
+      "issues": []
+    },
+    "San Juan": {
+      "plans": 15,
+      "carriers": 3,
+      "issues": []
+    },
+    "Skagit": {
+      "plans": 28,
+      "carriers": 5,
+      "issues": []
+    },
+    "Skamania": {
+      "plans": 22,
+      "carriers": 4,
+      "issues": []
+    },
+    "Snohomish": {
+      "plans": 54,
+      "carriers": 9,
+      "issues": []
+    },
+    "Spokane": {
+      "plans": 53,
+      "carriers": 8,
+      "issues": []
+    },
+    "Stevens": {
+      "plans": 28,
+      "carriers": 5,
+      "issues": []
+    },
+    "Thurston": {
+      "plans": 56,
+      "carriers": 9,
+      "issues": []
+    },
+    "Wahkiakum": {
+      "plans": 18,
+      "carriers": 3,
+      "issues": []
+    },
+    "Walla Walla": {
+      "plans": 43,
+      "carriers": 7,
+      "issues": []
+    },
+    "Whatcom": {
+      "plans": 18,
+      "carriers": 3,
+      "issues": []
+    },
+    "Whitman": {
+      "plans": 38,
+      "carriers": 6,
+      "issues": []
+    },
+    "Yakima": {
+      "plans": 46,
+      "carriers": 8,
+      "issues": []
+    }
+  }
+}

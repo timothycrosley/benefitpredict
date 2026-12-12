@@ -239,7 +239,7 @@ svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width:
 .hero .wrap::after { content: ""; position: absolute; inset: 0 auto 0 44%; width: max(69%, calc(50vw + 6%)); background: url(./sound.svg) left bottom / 100% 100% no-repeat; z-index: -1; }
 .location, .eyebrow { font-size: 12px; text-transform: uppercase; font-weight: 750; letter-spacing: 1.65px; }
 .location { color: #096c60; gap: 5px; flex-wrap: wrap; }
-.county { display: inline-flex; align-items: center; gap: 5px; }
+.county { color: inherit; text-underline-offset: 3px; display: inline-flex; align-items: center; gap: 5px; }
 #freshness, #enrollment-deadline { margin-left: 6px; padding: 4px 10px; color: inherit; border: 1px solid currentColor; border-radius: 18px; font-size: 13px; letter-spacing: 0; text-transform: none; font-weight: 600; text-decoration: none; }
 #enrollment-deadline { background: #ffdc91; color: #493006; border-color: #ce902a; font-weight: 750; }
 #freshness:hover, #enrollment-deadline:hover { text-decoration: underline; }

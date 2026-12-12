@@ -1,6 +1,10 @@
 # BenefitPredict
 
-**Estimate your medical bill before you get care.** For people on (or choosing) a King County, WA marketplace plan.
+**Compare 2027 health plans across Washington.** Start at the [county directory](site/wa/index.html) or use the full [King County calculator](site/wa/king/index.html).
+
+All 39 counties have filed premiums, benefit comparisons, household estimates and public facility listings. Outside King County, enter your own negotiated prices to model care. See [coverage by county](docs/wa-coverage.md) and the [independent review](docs/wa-county-review.md) for source checks and gaps.
+
+### King County tools
 
 - **I have a plan (2026 or 2027):** pick a service, medicine, or piece of equipment. Get a predicted explanation of benefits and a list of the clinics that charge least on your plan.
 - **I'm choosing a plan (2027):** enter ages, income, and the care you expect. Every plan is ranked by what the whole year would cost.
@@ -48,9 +52,11 @@ See the [public data review](scripts/data-sources.md) for the use and limits of 
 
 Serve the entire `site` directory. The homepage sends visitors to [King County, Washington](https://benefitpredict.org/wa/king/) and forwards query strings and fragments so older comparisons still open. GitHub Pages serves directory URLs with a trailing slash. The old terms URL also redirects. The calculator migrates the previous device settings once, only in King County.
 
-Run `uv run benefitpredict regions` to see supported markets. The regional build, filing import, pharmacy and location commands default to `--region wa/king`. The website commands write to `site/<state>/<county>/data`. Pass `--out` to point at another regional folder. Keep the region path in any future shared links. Downloaded files live in `~/.cache/benefitpredict` unless you set `BENEFITPREDICT_CACHE_DIR`.
+The statewide pages live at `/wa/<county>/` with hyphens in multiword names. Rebuild the routes with `uv run python scripts/wa_pages.py`. The statewide comparison never loads the King clinic price bundle. Switching counties clears the comparison inputs. See [statewide data instructions](docs/wa-data.md).
 
-To add a market, register a lowercase state/county slug in `src/benefitpredict/regions/__init__.py` and implement its modules under that path (use underscores for hyphens in Python). Supply local filings, benefits, rate matching, directory sources and tests. Set up its corresponding static folder with a canonical URL and a distinct storage key. Review state programs, pricing rules and the regional copy before enabling that market. The pharmacy finder scripts and complaint sources currently cover Washington. The site currently offers King County estimates only.
+Run `uv run benefitpredict regions` to see supported local rate builds. The regional build, filing import, pharmacy and location commands default to `--region wa/king`. The website commands write to `site/<state>/<county>/data`. Pass `--out` to point at another regional folder. Keep the region path in any future shared links. Downloaded files live in `~/.cache/benefitpredict` unless you set `BENEFITPREDICT_CACHE_DIR`.
+
+To add a market, register a lowercase state/county slug in `src/benefitpredict/regions/__init__.py` and implement its modules under that path (use underscores for hyphens in Python). Supply local filings, benefits, rate matching, directory sources and tests. Set up its corresponding static folder with a canonical URL and a distinct storage key. Review state programs, pricing rules and the regional copy before enabling that market. The pharmacy finder scripts and complaint sources currently cover Washington. Only King County has a full local rate build.
 
 ## How it's built
 

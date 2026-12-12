@@ -1,0 +1,69 @@
+/* Washington county directory and comparison pages */
+.state .wrap { max-width: 1170px; }
+.state .top .wrap { display:flex; flex-wrap:wrap; gap:8px; }
+.state .brand { width:auto; }
+.banner { background:linear-gradient(105deg,var(--tint),var(--panel)); border-block-end:1px solid var(--line); }
+.banner .wrap { padding-block:27px; }
+.banner .eyebrow { color:var(--brand); }
+.banner h1 { font:500 clamp(32px,4vw,50px)/1.12 Georgia,serif; letter-spacing:-.04em; margin:8px 0; }
+#dates,.market-intro,.market-bar,.sources { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; }
+#dates { font-size:14px; }
+#dates a { background:#ffdc91; color:#493006; border-radius:20px; padding:5px 12px; font-weight:700; }
+#market { margin-top:22px; }
+.directory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); gap:12px; margin:20px 0; }
+.directory a { display:flex; justify-content:space-between; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px 16px; text-decoration:none; font-weight:650; }
+.directory a:hover { background:var(--tint); border-color:var(--brand); }
+.market-intro,.market-bar { justify-content:space-between; margin-bottom:14px; }
+.market-intro label { display:flex; gap:12px; align-items:center; }
+.market-intro select { width:auto; }
+.market-intro p { margin:0; }
+.market-grid { display:grid; grid-template-columns:minmax(290px,1fr) minmax(0,2fr); gap:24px; align-items:start; margin-bottom:18px; }
+.market-grid section, .market-grid label, .market-grid span { min-width:0; }
+.market-grid select,.market-grid input:not([type=checkbox]),#facility { display:block; margin-top:4px; font-weight:400; text-overflow:ellipsis; }
+.pair,.market-filters { display:grid; gap:10px; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.market-filters { grid-template-columns:1.4fr 1fr 1.2fr; }
+#result-note { padding:16px 20px; border-radius:14px; background:#0c514c; color:white; margin-bottom:16px; font-size:15px; }
+#result-note h2 { color:white; margin:0 0 5px; }
+.market-bar { margin:0; }
+.quote { padding:10px 0; border-top:1px solid var(--line); }
+.quote .pair { margin-top:6px; }
+.jump { display:inline-block; margin-bottom:12px; }
+.county-plan { border:1px solid var(--line); background:var(--panel); border-radius:12px; margin-bottom:10px; }
+.county-plan summary { display:grid; grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr)); align-items:center; padding:16px 27px 16px 16px; gap:12px; position:relative; border-radius:12px; }
+.county-plan summary::after { content:"⌄"; position:absolute; right:10px; top:13px; color:var(--brand); }
+.county-plan[open] summary::after { transform:rotate(180deg); }
+.county-plan summary::-webkit-details-marker { display:none; }
+.county-plan summary:hover,.county-plan[open] summary { background:var(--tint); }
+.county-plan summary span { font-size:13px; font-weight:400; color:var(--muted); overflow-wrap:anywhere; }
+.county-plan b,.county-plan strong { display:block; color:var(--ink); font-size:16px; line-height:1.35; }
+.county-plan b { font-variant-numeric:tabular-nums; }
+.county-plan summary span:last-of-type b { color:var(--brand); }
+.plan-body { padding:16px; font-size:15px; }
+.plan-body dl { margin:8px 0; }
+.plan-body dl div { display:flex; justify-content:space-between; gap:12px; border-top:1px solid var(--line); padding:5px 0; }
+.plan-body dd { margin:0; text-align:right; font-weight:600; }
+.sources { font-size:14px; }
+.drug-status { grid-column:1/-1; font-size:14px; font-weight:500; }
+.drug-status .note { display:inline-block; margin:4px; color:var(--warn); font-size:14px; }
+.places { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:8px 20px; max-height:360px; overflow:auto; }
+.places article { padding:10px 0; border-top:1px solid var(--line); font-size:14px; }
+.places a { margin-right:8px; }
+@media(max-width:1040px) {
+  .county-plan summary { grid-template-columns:repeat(3,minmax(0,1fr)); padding-right:16px; }
+  .county-plan .name { grid-column:1/-1; padding-right:15px; }
+}
+@media(max-width:780px) {
+  .market-grid { grid-template-columns:minmax(0,1fr); gap:8px; }
+  .market-filters { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .market-filters label:first-child { grid-column:1/-1; }
+  .market-intro label { flex:1 1 100%; justify-content:space-between; }
+  .state input,.state select { font-size:16px; }
+  .banner .wrap { padding-block:18px; }
+  .county-plan summary { gap:9px; padding:13px; }
+  .county-plan b { font-size:14px; }
+  .state .brand img { width:26px; height:26px; }
+}
+.skip-plans { display:none; }
+@media(max-width:780px) {
+  .skip-plans { display:inline-block; margin-bottom:14px; font-weight:600; }
+}
