@@ -1,0 +1,44 @@
+.wrap { max-width: 1180px; }
+.intro { background:var(--tint); padding:clamp(22px,4vw,44px) 0 22px; }
+.intro .eyebrow { color:var(--brand); }
+h1 { font: 500 clamp(32px,4.6vw,56px)/1.06 Georgia,serif; margin:10px 0; }
+.fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr)); gap:12px; margin-top:20px; }
+input,select { font-size:16px; font-weight:400; margin-top:5px; }
+#year,.info { margin-top:22px; }
+#year { padding:14px 18px; background:var(--tint); border-radius:12px; }
+#year.archive,#notice:not(:empty) { color:var(--warn); background:var(--warn-tint); }
+#notice:not(:empty) { padding:10px; }
+#status { margin:18px 0; }
+#results { display:grid; grid-template-columns:minmax(250px,310px) minmax(0,1fr); gap:22px; }
+.controls label { margin-top:14px; }
+.check { display:flex; align-items:center; gap:10px; }
+.check input { width:20px; height:20px; min-height:0; margin:0; }
+#description { margin-bottom:12px; }
+.bar { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px; }
+.bar h2 { margin:0; }
+.bar label { max-width:60%; }
+button { font-weight:650; background:var(--brand); color:var(--on-brand); padding:10px 15px; border-radius:9px; border:0; }
+#reset { margin-top:16px; color:var(--brand); background:var(--tint); }
+#cards .panel { margin-bottom:12px; overflow-wrap:anywhere; padding:18px; }
+#cards .meta { font-weight:600; color:var(--brand); font-size:14px; margin-bottom:4px; }
+#cards h3 { font-size:18px; line-height:1.25; }
+.metrics { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin:14px 0; }
+dl { margin:12px 0; }
+dt { font-size:13px; color:var(--muted); }
+dd { margin:0; font-variant-numeric:tabular-nums; font-weight:650; }
+.metrics dd { font-size:18px; }
+.metrics div:first-child dd,summary { color:var(--brand); }
+summary { cursor:pointer; font-weight:650; padding:8px 0; }
+details { border-top:1px solid var(--line); font-size:14px; }
+details dl div { display:flex; justify-content:space-between; gap:12px; padding:6px 0; border-bottom:1px solid var(--line); }
+details dd { text-align:right; }
+details a { display:inline-block; margin:6px 16px 6px 0; }
+footer { padding:8px 0 40px; }
+@media(max-width:800px) {
+  #results { display:block; }
+  .metrics { grid-template-columns:1fr 1fr; }
+  .panel { padding:16px; }
+  .top .wrap { flex-wrap:wrap; gap:4px; }
+  .top .brand { font-size:18px; }
+  .top .wrap>a { font-size:12px; }
+}

@@ -2,7 +2,9 @@
 
 **Compare 2027 health plans across Washington.** Start at the [county directory](site/wa/index.html) or use the full [King County calculator](site/wa/king/index.html).
 
-All 39 counties have local estimates, network searches and maps. Local prices can be sparse. The calculator flags estimates that use another insurer or a statewide benchmark. See [coverage by county](docs/wa-coverage.md) and the [independent review](docs/wa-county-review.md) for source checks and gaps.
+**National preview** — [Choose a state and county](site/us/index.html) to compare individual marketplace premiums and sample care costs. [Coverage and rebuild instructions](docs/national.md) explain which markets have 2027 data and which have 2026 historical data.
+
+All 39 Washington counties have local estimates, network searches and maps. Local prices can be sparse. The calculator flags estimates that use another insurer or a statewide benchmark. See [coverage by county](docs/wa-coverage.md) and the [independent review](docs/wa-county-review.md) for source checks and gaps.
 
 ### County tools
 

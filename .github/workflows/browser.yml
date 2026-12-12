@@ -26,3 +26,4 @@ jobs:
           trap 'kill "$server"' EXIT
           curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:8123/ > /dev/null
           node tests/browser.cjs
+          node tests/national-browser.cjs

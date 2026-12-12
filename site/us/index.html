@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Compare US marketplace plans · BenefitPredict</title>
+  <link rel="icon" href="../wa/king/mark.svg">
+  <link rel="stylesheet" href="../wa/king/styles.css">
+  <link rel="stylesheet" href="./national.css">
+  <script type="module" src="./national.js"></script>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <p class="brand"><a href="./"><img src="../wa/king/mark.svg" alt="" width="34" height="34">BenefitPredict</a></p>
+  <a href="../wa/">Washington calculator →</a>
+</div></header>
+<main>
+  <div class="intro"><div class="wrap">
+    <div class="eyebrow">US marketplace · Preview</div>
+    <h1>What would a year of coverage cost?</h1>
+    <p>Compare premiums and sample care costs for one adult. Start with your home county.</p>
+    <div class="fields">
+      <label>State or district<select id="state"><option value="">Choose a state</option></select></label>
+      <label>County or equivalent<select id="county" disabled><option value="">Choose a county</option></select></label>
+      <label id="zipField" hidden>Home ZIP code<input id="zip" inputmode="numeric" autocomplete="postal-code" maxlength="5"></label>
+      <label>Age at start of coverage<input id="age" type="number" min="18" max="120" value="40" required></label>
+    </div>
+  </div></div>
+  <div class="wrap">
+    <p id="year" hidden></p>
+    <p id="status" role="status">Loading state directory…</p>
+    <noscript>Enable JavaScript to compare plans.</noscript>
+    <div id="results" hidden>
+      <div class="controls">
+        <section class="panel">
+          <h2>Compare yearly costs</h2>
+          <label>Care example<select id="scenario">
+            <option value="-1">Premiums only</option>
+            <option value="0">Having a baby</option>
+            <option value="1">Managing diabetes</option>
+            <option value="2">A simple fracture</option>
+          </select></label>
+          <p id="description" class="hint"></p>
+          <p class="small">Prices use one adult’s base rate before discounts or tobacco surcharges. Actual care and eligibility vary.</p>
+          <details id="filters" open><summary>Filter plans</summary>
+          <label>Insurance company<select id="company"></select></label>
+          <label>Metal level<select id="metal"></select></label>
+          <label>Plan type<select id="type"></select></label>
+          <label class="check"><input type="checkbox" id="hsa"> HSA eligible in CMS file</label>
+          <label class="check"><input type="checkbox" id="cat"> Include catastrophic plans</label>
+          <p class="hint">Catastrophic coverage has <a href="https://www.healthcare.gov/choose-a-plan/catastrophic-health-plans/">eligibility restrictions</a>.</p>
+          <button id="reset" type="button">Clear filters</button>
+          </details>
+        </section>
+      </div>
+      <section>
+        <div class="bar"><h2 id="count" aria-live="polite"></h2><label>Sort by<select id="sort">
+          <option value="total">Annual estimate</option><option value="premium">Monthly premium</option>
+          <option value="ded">Medical deductible</option><option value="max">Out-of-pocket limit</option>
+        </select></label></div>
+        <p id="notice" class="small"></p>
+        <div id="cards"></div>
+        <button type="button" id="more">Show more plans</button>
+      </section>
+    </div>
+    <section class="panel info">
+      <h2>Before you choose</h2>
+      <p>Use <a href="https://www.healthcare.gov/marketplace-in-your-state/">your official marketplace</a> for current availability, financial help and enrollment. Check doctors and medications with the insurer.</p>
+      <details><summary>What’s included and where the data comes from</summary>
+        <p>The preview compares standard individual exchange plans using the first in-network tier. It excludes child-only coverage, dental-only plans, tax credits and reduced cost-sharing variants. The age starts at 40 and you can change it. Age 64 and older uses the oldest rate band.</p>
+        <p>Care examples add the deductible, copay, coinsurance and excluded amounts in a plan’s published coverage example to 12 monthly premiums. Each example stands alone. Missing figures and all-zero examples are left unpriced. A plan’s out-of-pocket limit excludes premiums and may exclude some services.</p>
+        <p>County and ZIP determine which listings and rating areas are shown. Where required, enter a ZIP in the selected county. We do not validate your address. Your age and ZIP stay in your browser.</p>
+        <p>Sources include the CMS <a href="https://www.cms.gov/marketplace/resources/data/public-use-files">federal exchange files</a>, <a href="https://www.cms.gov/marketplace/resources/data/state-based-public-use-files">state exchange files</a>, <a href="https://www.cms.gov/marketplace/resources/data/rate-review-data">rate review records</a> and <a href="https://www.cms.gov/marketplace/about/health-insurance-quality-initiatives/downloads">quality ratings</a>. The state files have fewer benefit details. <a id="areaLink" hidden>See rating areas</a></p>
+        <p>The <a href="../wa/">Washington calculator</a> also includes local provider rates, pharmacy search and personalized household estimates.</p>
+      </details>
+    </section>
+    <footer class="small"><a href="https://github.com/timothycrosley/benefitpredict">Open source on GitHub</a> · <a href="../wa/king/terms.html">Terms</a></footer>
+  </div>
+</main>
+</body>
+</html>
