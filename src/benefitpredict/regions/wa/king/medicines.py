@@ -169,6 +169,7 @@ MEDICINES: list[Medicine] = [
     M("epinephrine", "0.3 mg, 2 pens", 2, V("Epinephrine auto-injector", "EPINEPHRINE 0.3 MG AUTO-INJECT", r"epinephrine"), V("Auvi-Q", "AUVI-Q 0.3 MG AUTO-INJECTOR"), form="inj", strength=0.3, words="allergy anaphylaxis epipen"),
     # Stomach
     M("omeprazole", "20 mg", 30, V("Omeprazole", "OMEPRAZOLE DR 20 MG CAPSULE"), form="cap", release="any", strength=20, words="acid reflux heartburn gerd prilosec", note="Also sold over the counter.", cost_plus=("Omeprazole", "20mg", "Capsule", 30)),
+    M("pantoprazole_20", "20 mg", 30, V("Pantoprazole", "PANTOPRAZOLE SOD DR 20 MG TAB"), V("Protonix", "PROTONIX DR 20 MG TABLET"), release="any", strength=20, words="acid reflux heartburn gerd", cost_plus=("Pantoprazole", "20mg", "Tablet", 30)),
     M("pantoprazole", "40 mg", 30, V("Pantoprazole", "PANTOPRAZOLE SOD DR 40 MG TAB"), V("Protonix", "PROTONIX DR 40 MG TABLET"), release="any", strength=40, words="acid reflux heartburn gerd", cost_plus=("Pantoprazole", "40mg", "Tablet", 30)),
     M("esomeprazole", "40 mg", 30, V("Esomeprazole", "ESOMEPRAZOLE MAG DR 40 MG CAP"), V("Nexium", "NEXIUM DR 40 MG CAPSULE"), form="cap", release="any", strength=40, words="acid reflux heartburn gerd"),
     M("famotidine", "20 mg, twice daily", 60, V("Famotidine", "FAMOTIDINE 20 MG TABLET"), strength=20, words="acid reflux heartburn pepcid", note="Also sold over the counter.", cost_plus=("Famotidine", "20mg", "Tablet", 60)),

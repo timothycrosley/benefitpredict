@@ -130,7 +130,7 @@ function item(id) {
 }
 
 async function load(name) {
-  const res = await fetch(`./data/${name}.json`, { cache: name === "pharmacy-finders" ? "no-cache" : "default" });
+  const res = await fetch(`./data/${name}.json`, { cache: ["pharmacy-finders", "services", "rx-identity", "meta"].includes(name) ? "no-cache" : "default" });
   if (!res.ok) throw new Error(`${name}: ${res.status}`);
   return res.json();
 }
@@ -193,13 +193,19 @@ function drawPicker(where) {
   drawOptions(where);
 }
 
+// Keep the strength and unit together, including decimal doses like 2.5 mg.
+function searchText(text) {
+  return text.toLowerCase().replace(/(\d+(?:\.\d+)?)\s*(mcg|mg|ml|g)\b/g,
+    (_, dose, unit) => dose.replace(".", "point") + unit);
+}
+
 function search(query, group) {
-  const words = query.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  const words = searchText(query).split(/[^a-z0-9]+/).filter(Boolean);
   return [...items.values()]
     .filter((it) => (words.length ? true : !group || it.group === group))
     .map((it) => {
-      const name = it.name.toLowerCase();
-      const rest = `${it.words || ""} ${(it.codes || []).join(" ")} ${care.groups[it.group]}`.toLowerCase();
+      const name = searchText(it.name);
+      const rest = searchText(`${it.words || ""} ${(it.codes || []).join(" ")} ${care.groups[it.group]}`);
       let score = 0;
       for (const w of words) {
         const at = new RegExp(`(^|[^a-z0-9])${w}`);
