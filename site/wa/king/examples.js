@@ -8,6 +8,35 @@ export const quick = {
   "Sleep apnea": { specialist: 2, cpap_kit: 4, pcp: 1, physical: 1 },
 };
 
+// Keep established procedure names as keys so saved examples still reopen.
+const digestiveYears = [
+  ["Barrett’s esophagus", "Barrett’s esophagus with upper endoscopy",
+    { specialist: 1 }, { endoscopy: 1 }, "barretts barret esophageal surveillance egd"],
+  ["Inflammatory bowel disease", "Inflammatory bowel disease follow-ups",
+    { specialist: 4, cbc: 3, cmp: 3 }, { colonoscopy_dx: 1 }, "crohn crohns ulcerative colitis ibd"],
+  ["Acid reflux", "Acid reflux and upper endoscopy",
+    { specialist: 2, rx_generic: 12 }, { endoscopy: 1 }, "gerd egd"],
+  ["Ongoing GI care", "Repeat colonoscopies and upper endoscopies",
+    { specialist: 4 }, { colonoscopy_dx: 2, endoscopy: 2 }, "egd scopes gastroenterology gastroenterologist"],
+];
+
+const digestive = {};
+const alternate = new Map();
+const searchTerms = new Map();
+export const yearLabels = new Map();
+for (const [condition, procedure, visits, tests, keywords] of digestiveYears) {
+  const maintenance = condition + " · Maintenance year";
+  digestive[procedure] = { ...visits, ...tests };
+  digestive[maintenance] = visits;
+  alternate.set(procedure, maintenance);
+  alternate.set(maintenance, procedure);
+  yearLabels.set(procedure, condition + " · Procedure year");
+  yearLabels.set(maintenance, maintenance);
+  for (const name of [maintenance, procedure]) {
+    searchTerms.set(name, [condition, keywords, procedure, "maintenance procedure year"].join(" "));
+  }
+}
+
 export const groups = {
   "Heart and circulation": {
     "Heart condition follow-ups": { specialist: 4, ekg: 2, echo: 1, cmp: 2, lipid: 1 },
@@ -16,10 +45,8 @@ export const groups = {
     "High cholesterol": { pcp: 2, lipid: 2, rx_generic: 12 },
   },
   "Digestion and GI care": {
-    "Repeat colonoscopies and upper endoscopies": { specialist: 4, colonoscopy_dx: 2, endoscopy: 2 },
+    ...digestive,
     "Digestive symptoms and testing": { specialist_new: 1, specialist: 1, cbc: 1, cmp: 1, us_abd: 1 },
-    "Inflammatory bowel disease follow-ups": { specialist: 4, cbc: 3, cmp: 3, colonoscopy_dx: 1 },
-    "Acid reflux and upper endoscopy": { specialist: 2, endoscopy: 1, rx_generic: 12 },
     "Screening colonoscopy": { colonoscopy: 1 },
   },
   "Mental health": {
@@ -59,9 +86,6 @@ export const groups = {
 const aliases = {
   "Heart condition follow-ups": "cardiology cardiologist cardiac afib arrhythmia",
   "High blood pressure": "hypertension",
-  "Repeat colonoscopies and upper endoscopies": "egd scopes gastroenterology gastroenterologist",
-  "Inflammatory bowel disease follow-ups": "crohn crohns ulcerative colitis ibd",
-  "Acid reflux and upper endoscopy": "gerd egd",
   "Birth by C-section": "cesarean pregnancy baby",
   "Frequent sick visits": "kids children family",
   "Migraines with imaging": "headache neurology",
@@ -70,11 +94,12 @@ const aliases = {
 export const examples = { ...quick, ...Object.assign({}, ...Object.values(groups)) };
 
 export function searchExamples(query, items, category = "") {
-  const words = query.toLowerCase().trim().split(/\s+/);
+  const normalize = text => text.toLowerCase().replace(/['’]/g, "");
+  const words = normalize(query).trim().split(/\s+/);
   return Object.entries(groups).filter(([name]) => !category || name === category).map(([group, entries]) => {
     const names = Object.keys(entries).filter(name => {
-      const services = Object.keys(entries[name]).map(id => items.get(id).name);
-      const text = [group, name, aliases[name], ...services].join(" ").toLowerCase();
+      const services = Object.keys({ ...entries[name], ...entries[alternate.get(name)] }).map(id => items.get(id).name);
+      const text = normalize([group, name, aliases[name], searchTerms.get(name), ...services].join(" "));
       return words.every(word => text.includes(word));
     });
     return [group, names];
@@ -99,7 +124,18 @@ export class CareExamples {
   }
 
   toggle(name) {
-    if (!this.active.delete(name)) this.active.set(name, { ...examples[name] });
+    if (!this.active.delete(name)) {
+      const other = alternate.get(name);
+      const lines = { ...examples[name] };
+      if (this.active.has(other)) {
+        // Leave manually edited or removed shared visits alone when switching.
+        for (const id of Object.keys(lines)) {
+          if (examples[other][id] && !this.active.get(other)[id]) delete lines[id];
+        }
+        this.active.delete(other);
+      }
+      if (Object.keys(lines).length) this.active.set(name, lines);
+    }
     return this.quantities();
   }
 

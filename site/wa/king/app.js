@@ -1,4 +1,4 @@
-import { quick, groups, examples, searchExamples, CareExamples, restoreExamples } from "./examples.js";
+import { quick, groups, examples, yearLabels, searchExamples, CareExamples, restoreExamples } from "./examples.js";
 import { complaintGuide, complaintSummary } from "./complaints.js";
 import { areaInfo, areaResults, areaLeads, travelDestinations, matchesTravel, travelStates } from "./areas.js";
 import { appealRoute } from "./appeals.js";
@@ -679,10 +679,12 @@ function showExamples() {
   const render = () => {
     const matches = searchExamples($("example-search").value, items, $("example-group").value);
     results.innerHTML = matches.map(([group, names]) => `<section><h3>${esc(group)}</h3>
+      ${names.some(name => yearLabels.has(name)) ? `<p class="small muted">Choose one year per condition. Switching to maintenance removes that example’s scopes. Screening colonoscopy is separate.</p>
+        ${names.includes("Barrett’s esophagus with upper endoscopy") ? '<p class="small">For <a href="https://www.niddk.nih.gov/health-information/digestive-diseases/barretts-esophagus/diagnosis" target="_blank" rel="noopener noreferrer">Barrett’s surveillance</a>, choose a procedure year if you expect an upper endoscopy with biopsy.</p>' : ""}` : ""}
       ${names.map(name => {
         const lines = Object.entries(examples[name]).map(([id, qty]) => `${qty} × ${esc(items.get(id).name)}`);
         return `<button type="button" class="example-option" data-example="${esc(name)}">
-          <strong>${esc(name)}</strong><b></b><span>${lines.join(" · ")}</span></button>`;
+          <strong>${esc(yearLabels.get(name) || name)}</strong><b></b><span>${lines.join(" · ")}</span></button>`;
       }).join("")}</section>`).join("") || '<p>No examples found. Try another term or add individual services in Expected care.</p>';
     update();
   };
@@ -706,7 +708,7 @@ function drawCart() {
   $("care-count").textContent = list.length || "";
   for (const b of $("starters").querySelectorAll("[data-starter]")) b.setAttribute("aria-pressed", String(careExamples.active.has(b.dataset.starter)));
   const more = [...careExamples.active.keys()].filter(name => !Object.hasOwn(quick, name));
-  $("selected-examples").innerHTML = more.map(name => `<button type="button" class="chip" data-remove-example="${esc(name)}" aria-label="Remove ${esc(name)}">${esc(name)} ×</button>`).join("");
+  $("selected-examples").innerHTML = more.map(name => `<button type="button" class="chip" data-remove-example="${esc(name)}" aria-label="Remove ${esc(yearLabels.get(name) || name)}">${esc(yearLabels.get(name) || name)} ×</button>`).join("");
   $("selected-examples").hidden = !more.length;
   $("cart").innerHTML = list.length
     ? list.map(([id, qty]) => `<li data-line="${id}"><span>${esc(items.get(id).name)}${items.get(id).on ? `<br><button class="link small" type="button" data-drug-rules="${id}">Compare drug rules</button>` : ""}</span><span class="step"><button type="button" data-step="-1" data-id="${id}" aria-label="One fewer: ${esc(items.get(id).name)}">−</button><output aria-label="Times a year">${qty}</output><button type="button" data-step="1" data-id="${id}" aria-label="One more: ${esc(items.get(id).name)}">+</button></span></li>`).join("")
