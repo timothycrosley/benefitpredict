@@ -1,3 +1,4 @@
+import { appealRoute } from "../site/appeals.js";
 import { annualReward, rewardProgram } from "../site/rewards.js";
 import { finderMatch, listed, localStores, searchStores, storeKey } from "../site/pharmacies.js";
 import assert from "node:assert/strict";
@@ -239,4 +240,24 @@ test("rewards cannot reduce a subsidized annual cost below zero", () => {
   assert.equal(row.total, 0);
   assert.equal(row.best, 0);
   assert.ok(row.worst > 0);
+});
+
+test("all marketplace plans have a member appeal route with year-specific Regence instructions", () => {
+  for (const year of [2026, 2027]) {
+    for (const plan of books[year].plans) {
+      const route = appealRoute(plan, year);
+      assert.ok(route?.label, plan.id);
+      assert.equal(new URL(route.url).protocol, "https:");
+      if (plan.carrier === "regence") {
+        assert.equal(route.deadlineDays, 180);
+        assert.equal(route.booklet.split("#")[0], rewardProgram(plan, year).source.split("#")[0]);
+        assert.match(route.booklet, /#page=\d+$/);
+      } else assert.equal(route.deadlineDays, undefined);
+    }
+  }
+  const bronze = books[2026].plans.find(p => p.id === "87718WA2170015");
+  assert.match(appealRoute(bronze, 2026).booklet, /WMW30933.*#page=70$/);
+  assert.match(appealRoute(bronze, 2027).booklet, /WMW30970.*#page=68$/);
+  assert.equal(appealRoute(bronze, 2028).deadlineDays, undefined);
+  assert.equal(appealRoute({ carrier: "unknown" }, 2027), null);
 });

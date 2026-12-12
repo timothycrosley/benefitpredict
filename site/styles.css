@@ -472,3 +472,10 @@ dialog:has(.guide) form { position: sticky; top: 0; background: var(--panel); z-
 .reward-help { margin-top: 8px; font-size: 14px; color: var(--muted); }
 .reward-help summary { color: var(--brand); cursor: pointer; font-weight: 600; }
 .reward-help[open] { padding: 12px; background: var(--tint); border-radius: 10px; }
+
+.appeal-link { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; width: 100%; margin-top: 14px; padding: 12px 14px; border: 0; border-radius: 10px; background: var(--tint); color: var(--ink); font-size: 14px; text-align: left; }
+.appeal-link span { color: var(--brand); font-weight: 650; }
+.appeal-link:hover span { text-decoration: underline; }
+.appeal-guide h3 { margin: 20px 0 0; }
+.appeal-guide blockquote { margin: 12px 0; padding-left: 14px; border-left: 3px solid var(--brand); }
+.appeal-guide .topic p { margin: 10px 0; }

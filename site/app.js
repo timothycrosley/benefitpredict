@@ -1,3 +1,4 @@
+import { appealRoute } from "./appeals.js";
 import { finderMatch, listed, localStores, searchStores, storeKey, storeLabel } from "./pharmacies.js";
 import { breastBenefit, breastLaw, colonLaw, directory, isCascadeSelect, pharmacyLeads, pharmacyRoutes, planHighlights, regenceVideoBenefit, topics } from "./coverage.js";
 import { comparisonData, householdError, parseAges } from "./inputs.js";
@@ -399,7 +400,8 @@ function drawEob(it, plan, design, chosen) {
            <li>“Is there a separate facility fee?” Hospital-owned clinics often add one.</li>
            <li>Ask ${esc(carrier(plan.carrier).name)} whether you need prior authorization.</li>`}
     </ul></details>
-    <p class="small" style="margin:12px 0 0"><a href="${esc(plan.source || design.source)}">Official benefit summary</a>${plan.source || design.source.includes(plan.id) || plan.design === plan.id ? "" : " (standard design, the same at every insurer)"} · <a href="https://github.com/timothycrosley/benefitpredict/issues/new?template=wrong-estimate.yml">Report a problem</a></p>
+    <button type="button" class="appeal-link" data-appeal aria-haspopup="dialog">Wrong bill or denied claim? <span>See what to do →</span></button>
+    <p class="small" style="margin:12px 0 0"><a href="${esc(plan.source || design.source)}">Official benefit summary</a>${plan.source || design.source.includes(plan.id) || plan.design === plan.id ? "" : " (standard design, the same at every insurer)"} · <a href="https://github.com/timothycrosley/benefitpredict/issues/new?template=wrong-estimate.yml">Report a site error (public)</a></p>
   </article>`;
 }
 
@@ -1060,6 +1062,7 @@ function fillInputs() {
 function wire() {
   $("guides").hidden = false;
   document.addEventListener("click", event => {
+    if (event.target.closest("[data-appeal]")) showAppeals();
     const rules = event.target.closest("[data-drug-rules]");
     if (rules) showDrugRules(rules.dataset.drugRules);
     const button = event.target.closest("[data-guide]");
@@ -1252,6 +1255,47 @@ function modal(title, html) {
   $("modal-content").innerHTML = html;
   $("modal").showModal();
   $("modal").scrollTop = 0;
+}
+
+function showAppeals() {
+  const { plan } = myPlan();
+  const route = appealRoute(plan, state.year);
+  const link = (url, label) => `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${esc(label)} ↗</a>`;
+  modal("Bill corrections and appeals", `<div class="guide appeal-guide">
+    <p>Start with the plan you had on the date of care. A difference from this estimate alone doesn’t mean the bill is wrong.</p>
+    <div class="guide-note">
+      <b>${esc(planLabel(plan))} · ${state.year}</b>
+      <p>${esc(route?.instructions || "Follow the filing instructions on your denial notice or call the member number on your insurance card.")}</p>
+      ${route?.booklet ? `<p>File an internal appeal within <b>${route.deadlineDays} days</b> of receiving the original adverse decision.</p>` : ""}
+      ${route ? link(route.url, route.label) : ""}
+      ${route?.booklet ? `<p>${link(route.booklet, "Your plan’s appeal instructions (PDF)")}</p>` : ""}
+    </div>
+    <p class="small"><strong>Check the denial deadline now.</strong> Follow the notice even while seeking a correction or filing a complaint. If waiting could seriously jeopardize your health, call the insurer now to request an expedited review and ask your clinician to support it.</p>
+    <h3>What happened?</h3>
+    <details class="topic"><summary>The bill has a mistake or looks too high</summary>
+      <p>Ask the provider for an itemized bill. Compare the date, services, quantities and payments with the insurer’s explanation of benefits (EOB). The EOB shows your share of a processed claim.</p>
+      <p>For a duplicate charge, wrong code or missing payment, call the billing office. Ask for a correction, a resubmitted claim if needed and a written hold on collections while they investigate. Confirm any hold and due date.</p>
+      <p>If there’s no EOB, ask whether the provider billed the right plan. If the insurer used the wrong deductible or network rate, ask it to reprocess the claim and check your appeal deadline.</p>
+      ${link("https://www.cms.gov/initiatives/your-patient-rights/medical-bill-rights/get-help/guides-resources/check-your-bill-errors", "Federal bill checklist")}
+    </details>
+    <details class="topic"><summary>My insurer denied care, a drug or payment</summary>
+      <p>Ask the insurer for the reason in writing, the policy provision and the records it relied on. Ask your clinician for supporting notes or a letter of medical necessity. For a drug, ask your prescriber about prior authorization or a formulary exception.</p>
+      <p>Use the member appeal process above. Include the claim or authorization number, date of care, denial, relevant records and the decision you want changed. Keep copies, call reference numbers and proof of submission.</p>
+      <blockquote>“I’m appealing the decision dated [date] for [service]. I believe the plan covers it because [reason]. Please review the attached evidence and send me a written decision.”</blockquote>
+      ${link("https://www.insurance.wa.gov/insurance-resources/health-insurance/appealing-health-insurance-denial/how-appeal-health-insurance-denial", "Washington appeal guide")}
+    </details>
+    <details class="topic"><summary>I got a surprise out-of-network bill</summary>
+      <p>Emergency care and some services at in-network facilities may have special protections. Ask the insurer and billing office to review the charge under surprise billing rules and confirm your in-network share. If unresolved, contact the state insurance commissioner.</p>
+      ${link("https://www.insurance.wa.gov/insurance-resources/health-insurance/how-health-insurance-works/what-consumers-need-know-about-surprise-or-balance-billing", "Washington surprise billing protections")}
+    </details>
+    <details class="topic"><summary>My appeal failed or the insurer isn’t responding</summary>
+      <p><b>Denial upheld?</b> Check the final notice for independent external review eligibility, filing instructions and the deadline. In urgent cases, ask if you can request external review alongside your internal appeal.</p>
+      ${link("https://www.healthcare.gov/using-marketplace-coverage/appealing-insurance-company-decisions/", "External and urgent reviews")}
+      <p><b>Delays, mishandling or possible rule violations?</b> File a complaint with Washington’s Office of the Insurance Commissioner. A complaint doesn’t replace an appeal.</p>
+      ${link("https://www.insurance.wa.gov/complaints-appeals-fraud/complaints/file-complaint-or-check-your-complaint-status", "File a Washington insurance complaint")}
+    </details>
+    <p class="small muted">Send claim details only through official channels. Never post medical or insurance information in a public site report.</p>
+  </div>`);
 }
 
 function privacySettings() {

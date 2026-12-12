@@ -1,18 +1,4 @@
-// Each pair identifies the Washington policy booklet and PDF page for this plan year.
-const regence = {
-  "2026:87718WA2170004": ["WMW30903", 89],
-  "2026:87718WA2170013": ["WMW30921", 90],
-  "2026:87718WA2170014": ["WMW30927", 91],
-  "2026:87718WA2170015": ["WMW30933", 90],
-  "2026:87718WA2170026": ["WMW30900", 91],
-  "2026:87718WA2170027": ["WMW30924", 90],
-  "2027:87718WA2170004": ["WMW30942", 89],
-  "2027:87718WA2170013": ["WMW30958", 89],
-  "2027:87718WA2170014": ["WMW30964", 90],
-  "2027:87718WA2170015": ["WMW30970", 89],
-  "2027:87718WA2170027": ["WMW30961", 89],
-  "2027:87718WA2170028": ["WMW30973", 89],
-};
+import { regencePage } from "./regence.js";
 
 const programs = {
   ambetter: {
@@ -40,13 +26,13 @@ const programs = {
 
 export function rewardProgram(plan, year) {
   if (![2026, 2027].includes(year) || !plan.drugs?.endsWith("@" + year)) return null;
-  const policy = regence[year + ":" + plan.id];
-  if (plan.carrier === "regence" && policy) {
+  const policy = regencePage(plan, year, "rewards");
+  if (policy) {
     return {
       name: "Regence Empower", maximum: 100, minAge: 13,
       detail: (year === 2027 ? "The booklet calls this the Well-Being Program. " : "") +
         "The policyholder and enrolled spouse or partner can earn up to $100 each in gift cards for wellness activities. Other dependents age 13 or older can earn up to $25 each. We assume the two oldest adults are the policyholder and partner.",
-      source: `https://apis.regence.com/v1/publicdocuments/sales/individual/productId/${policy[0]}/docType/OM/pdf?brand=blu#page=${policy[1]}`,
+      source: policy,
       amount: (age, index) => age >= 18 && index < 2 ? 100 : 25,
     };
   }
