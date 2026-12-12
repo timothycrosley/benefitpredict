@@ -1,4 +1,4 @@
-import { listed, localStores, searchStores, storeKey } from "../site/pharmacies.js";
+import { finderMatch, listed, localStores, searchStores, storeKey } from "../site/pharmacies.js";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -171,3 +171,25 @@ test("every highlight is sourced and confined to the selected year", () => {
     }
   }
 });
+
+test("finder hits are separate from plan listings and 90-day evidence", () => {
+  const data = dataWithFinders();
+  for (const id of ["regence", "uhc", "bridgespan", "wellpoint"]) {
+    const plan = books[2027].plans.find(p => p.carrier === id);
+    const results = localStores(data, plan, 2027, false);
+    assert.ok(results.length > 0);
+    assert.ok(results.every(s => finderMatch(s, id) && !listed(data, s, plan, 2027)));
+    assert.equal(localStores(data, plan, 2027, true).length, 0);
+  }
+  const regence = books[2027].plans.find(p => p.carrier === "regence");
+  for (const chain of ["CVS", "Walgreens"]) {
+    assert.ok(searchStores(localStores(data, regence, 2027, false), chain).length);
+  }
+  assert.equal(finderMatch({ finders: { uhc: true } }, "regence"), false);
+});
+
+function dataWithFinders() {
+  const { matches, checked, wellpointPublished } = data("pharmacy-finders");
+  assert.ok(checked >= wellpointPublished);
+  return { ...directory, rows: directory.rows.map(s => ({ ...s, finders: matches[storeKey(s)] })) };
+}

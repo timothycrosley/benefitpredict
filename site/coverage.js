@@ -95,15 +95,15 @@ export function planHighlights(plan, year) {
 // These are lookup routes, not proof that a particular store participates.
 export const pharmacyRoutes = {
   ambetter: ["https://www.ambetterhealth.com/en/wa/resources/pharmacy-resources/", "Use Find a Provider for the exact Ambetter network. Express Scripts Pharmacy offers home delivery for eligible medicines."],
-  bridgespan: ["https://www.bridgespanhealth.com/provider/programs/pharmacy", "BridgeSpan uses Prime. Check the pharmacy search with your network selected."],
+  bridgespan: ["https://www.myprime.com/v/BSH/COMMERCIAL/BSHEF4T/en/find-pharmacy.html", "BridgeSpan links to Prime’s Participating Network. Check which pharmacy network applies to your plan."],
   chpw: ["https://individualandfamily.chpw.org/member-center/member-resources/prescription-drug-coverage/", "Cascade Select lists participating locations below. Express Scripts Pharmacy also offers mail delivery. Some specialty drugs require a designated pharmacy."],
   kaiser: ["https://healthy.kaiserpermanente.org/learn/pharmacy/", "Choose Washington and Pharmacy locations. Confirm your plan accepts the location before transferring a prescription."],
-  lifewise: ["https://www.lifewise.com/about-pharmacy/", "Use Find an in-network pharmacy or sign in for Express Scripts. For specialty medicines check Accredo or Walgreens Specialty Pharmacy separately from retail stores.", "https://www.lifewise.com/specialty-pharmacy/"],
+  lifewise: ["https://lifewise.healthsparq.com/healthsparq/public/", "Choose your LifeWise network and look for a participating pharmacy. Walgreens Specialty Pharmacy and Accredo have separate rules.", "https://www.lifewise.com/specialty-pharmacy/"],
   molina: ["https://molina.sapphirethreesixtyfive.com/", "Choose Washington and Marketplace coverage, then search for a pharmacy."],
-  premera: ["https://www.premera.com/wa/provider/pharmacy/pharmacy-services/mail-order-prescriptions/", "Use the participating pharmacy directory or the locator number on your member card. Ask about Express Scripts mail delivery."],
-  regence: ["https://www.shop.regence.com/individual/pharmacy", "Search by location. Check whether the store is preferred or simply in network, since prices can differ."],
-  uhc: ["https://www.uhc.com/individuals-families/aca-marketplace", "UnitedHealthcare gives Walgreens and Walmart as examples for Marketplace plans nationally. Confirm the Washington plan and store in the UHC app or myuhc.com/exchange."],
-  wellpoint: ["https://www.wellpoint.com/pharmacy", "Choose Individual and Family Members, then find a pharmacy for your plan."],
+  premera: ["https://premera.healthsparq.com/healthsparq/public/#/one/insurerCode=PREMERA_I&brandCode=PREMERAWA", "Choose the Washington individual plan network. If the pharmacy is missing, use the pharmacy locator number on your member card."],
+  regence: ["https://www.shop.regence.com/individual/pharmacy", "The Regence finder used a 2026 Oregon plan code for Seattle searches. Confirm your Washington plan and preferred pricing directly."],
+  uhc: ["https://welcome.optumrx.com/rxexternal/external-pharmacy-locator?infoid=IEXNTWK&type=ClientPharmacy&var=IEXNTWK", "Use UnitedHealthcare’s Optum Rx Marketplace locator. Confirm the exact plan and year in your member account."],
+  wellpoint: ["https://www.wellpoint.com/pharmacy/rx-networks", "Wellpoint publishes a Base West directory for Washington. Confirm your plan uses this network. Specialty pharmacies have a separate directory.", "https://file.wellpoint.com/BaseWest.pdf"],
 };
 
 const adults = "https://www.healthcare.gov/preventive-care-adults/";

@@ -1,4 +1,4 @@
-import { listed, localStores, searchStores, storeKey, storeLabel } from "./pharmacies.js";
+import { finderMatch, listed, localStores, searchStores, storeKey, storeLabel } from "./pharmacies.js";
 import { breastBenefit, breastLaw, colonLaw, directory, isCascadeSelect, pharmacyLeads, pharmacyRoutes, planHighlights, preventiveBenefits, topics } from "./coverage.js";
 import { comparisonData, householdError, parseAges } from "./inputs.js";
 import * as E from "./engine.js";
@@ -28,12 +28,12 @@ function enrolling(now = new Date()) {
 
 let state = {
   byVideo: true, blueCard: false,  mode: enrolling() ? "choose" : "have", year: new Date().getFullYear() < 2027 ? 2026 : 2027, mine: {}, zip: "", item: "mri_knee", clinic: null, tier: {},
-  ages: "40", income: "", size: 1, care: { ...STARTERS["Mostly healthy"] }, keep: [], listedOnly: false, sort: "total", metal: "", level: "mid",
+  ages: "40", income: "", size: 1, care: { ...STARTERS["Mostly healthy"] }, keep: [], listedOnly: false, includeFinders: false, sort: "total", metal: "", level: "mid",
 };
 // Things that reset on reload and never go in a shared link.
 const ui = { group: { have: "", choose: "" }, query: { have: "", choose: "" }, clinicQuery: "", miles: "", moreClinics: 0, morePlans: false, keepQuery: "", keepAll: true, noFederal: false, pregnant: false, pregnantAge: null, pregnancyEnded: false };
 let books, book, care, items, clinics, clinicByName, zips, meta, carrierIndex;
-let pharmacies, stores;
+let pharmacies, stores, finders;
 let doctors = null; // loaded the first time someone looks for one
 const priceCache = new Map();
 
@@ -685,7 +685,8 @@ function drawKeep() {
       <input id="store-q" type="search" autocomplete="off" placeholder="Pharmacy name, address, or ZIP" />
       <ul class="options" id="store-options"></ul>
       <p class="small muted" id="store-help" role="status"></p>
-      <label class="check" id="store-only-row"><input type="checkbox" id="store-only" /> Only show plans listing all my pharmacies</label>`;
+      <label class="check" id="store-only-row"><input type="checkbox" id="store-only" /> Only show plans listing all my pharmacies</label>
+      <label class="check" id="include-finders-row"><input type="checkbox" id="include-finders" /> Include finder matches that need verification</label>`;
   }
   root.querySelector(".kept").innerHTML = state.keep.map((k, i) => `<li><span>✓ ${esc(keepName(k))}</span><button type="button" class="link" data-drop="${i}" aria-label="Remove ${esc(keepName(k))}">Remove</button></li>`).join("");
   $("keep-all-row").hidden = !state.keep.some(k => !k.pharmacy);
@@ -711,15 +712,27 @@ function storeNetworks(s, year) {
   const names = [];
   if (s.page) names.push("CHPW Cascade Select");
   if (pharmacies.networks[s.network]?.some(id => id.startsWith(year + ":"))) names.push("Ambetter");
-  if (s.kaiser) names.push("Check with Kaiser");
-  return names.join(" · ");
+  const more = finderNames(s).map(id => carrier(id).name);
+  return [names.length ? "Listed by " + names.join(", ") : "", more.length ? "Verify with " + more.join(", ") : ""].filter(Boolean).join(" · ");
+}
+
+function finderNames(s) {
+  return Object.keys(pharmacyRoutes).filter(id => finderMatch(s, id));
+}
+
+function finderUrl(s, id) {
+  if (id === "kaiser") return s.kaiser;
+  if (id === "wellpoint") return "https://file.wellpoint.com/Base_West_Pharmacy_Nationwide_West_Region.pdf#page=" + s.finders.wellpoint;
+  return pharmacyRoutes[id][0];
 }
 
 function drawStores() {
   const input = $("store-q");
   const query = input.value.trim();
   const chosen = state.keep.filter(k => k.pharmacy);
-  if (!chosen.length) state.listedOnly = false;
+  if (!chosen.length) state.listedOnly = state.includeFinders = false;
+  $("include-finders-row").hidden = !chosen.length || !state.listedOnly;
+  $("include-finders").checked = state.includeFinders;
   $("store-only-row").hidden = !chosen.length;
   $("store-only").checked = state.listedOnly;
   input.disabled = !pharmacies;
@@ -737,7 +750,7 @@ function drawStores() {
       <span class="mark">${on ? "✓ Added" : "+ Add"}</span></button></li>`;
   }).join("");
   $("store-help").textContent = (query.length < 2 ? "" : hits.length ? plural(hits.length, "location") + ". " : "No match. Try a ZIP code. ")
-    + "2027 listings cover Ambetter and CHPW Cascade Select. Other plans may accept your store. Some locations only serve specific patients.";
+    + "Only Ambetter and CHPW Cascade Select have plan-specific listings. Other finder matches need confirmation for your plan.";
 }
 
 function storeStatus(s, plan, year) {
@@ -745,7 +758,9 @@ function storeStatus(s, plan, year) {
   const chpw = isCascadeSelect(plan);
   let url = pharmacyRoutes[plan.carrier][0];
   if (confirmed) url = chpw ? directory(year) + "#page=" + s.page : ambetterSource;
-  else if (plan.carrier === "kaiser" && s.kaiser) url = s.kaiser;
+  else if (finderMatch(s, plan.carrier)) {
+    return `<a href="${esc(finderUrl(s, plan.carrier))}" target="_blank" rel="noopener noreferrer">Finder match · verify plan ↗</a>`;
+  }
   const label = confirmed ? "Listed" + (chpw && s.ninety ? " · 90-day supply" : "") : "Unverified · check with insurer";
   return `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`;
 }
@@ -810,8 +825,8 @@ function drawChoose() {
   const kept = state.keep.filter(k => !k.pharmacy).map((k) => ({ name: keepName(k), bits: k.npi ? k.in : clinics[clinicByName.get(k.clinic)].in }));
   const inLevel = all
     .filter((r) => !state.metal || r.plan.metal === state.metal)
-    .map(r => ({ ...r, stores: selectedStores, listedCount: selectedStores.filter(s => listed(pharmacies, s, r.plan, 2027)).length }))
-    .filter(r => !state.listedOnly || r.listedCount === selectedStores.length)
+    .map(r => ({ ...r, stores: selectedStores, finderCount: selectedStores.filter(s => finderMatch(s, r.plan.carrier)).length, listedCount: selectedStores.filter(s => listed(pharmacies, s, r.plan, 2027)).length }))
+    .filter(r => !state.listedOnly || r.listedCount + (state.includeFinders ? r.finderCount : 0) === selectedStores.length)
     .map((r) => ({ ...r, help, kept: kept.map((k) => ({ ...k, how: covers(k.bits, net(r.plan)) })) }))
     .map((r) => ({ ...r, missing: r.kept.filter((k) => k.how !== "direct").length }));
   const keepsAll = inLevel.filter((r) => !r.missing);
@@ -822,7 +837,7 @@ function drawChoose() {
   ranked = rows;
   for (const id of selected) if (!rows.some(r => r.plan.id === id)) selected.delete(id);
   const storeMatches = rows.filter(r => r.listedCount === selectedStores.length).length;
-  const storeFilter = state.listedOnly ? "Include unverified plans"
+  const storeFilter = state.listedOnly ? "Show all pharmacy networks"
     : storeMatches ? `Show only ${plural(storeMatches, "plan")} listing ${selectedStores.length === 1 ? "my pharmacy" : "all my pharmacies"}` : "";
   const head = `<div class="rank-title"><h2>${plural(rows.length, "plan")}</h2>
       <button class="compare" id="compare" disabled>Compare selected</button>
@@ -830,6 +845,7 @@ function drawChoose() {
     ${selectedStores.length ? `<p class="small">${storeFilter
       ? `<button type="button" class="link" id="toggle-stores">${storeFilter}</button>`
       : "No plans in these results list every pharmacy you chose. Check with the insurer."}</p>` : ""}
+    ${state.listedOnly && state.includeFinders ? '<p class="small muted">Includes finder matches. Verify your plan before enrolling.</p>' : ""}
     <div class="toolbar">
       <label>Sort by <select id="sort">${[["total", "Expected cost"], ["best", "Best-case cost"], ["worst", "Worst-case cost"], ["monthly", "Monthly premium"]].map(([v, t]) => `<option value="${v}" ${state.sort === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
       <label>Level <select id="metal">${[["", "All"], ["Bronze", "Bronze"], ["Silver", "Silver"], ["Gold", "Gold"], ["Catastrophic", "Catastrophic"]].map(([v, t]) => `<option value="${v}" ${state.metal === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
@@ -906,9 +922,12 @@ function drugTags({ found, uncovered, insteadOf }) {
 }
 
 function storeSummary(r) {
-  const remaining = r.stores.length - r.listedCount;
-  if (r.stores.length === 1) return remaining ? "Pharmacy unverified" : "✓ Pharmacy listed";
-  return `Pharmacies · ${r.listedCount} listed${remaining ? " · " + remaining + " unverified" : ""}`;
+  const remaining = r.stores.length - r.listedCount - r.finderCount;
+  if (r.stores.length === 1) {
+    if (r.finderCount) return "Pharmacy finder match · verify plan";
+    return remaining ? "Pharmacy unverified" : "✓ Pharmacy listed";
+  }
+  return ["Pharmacies", r.listedCount && r.listedCount + " listed", r.finderCount && r.finderCount + " to verify", remaining && remaining + " unknown"].filter(Boolean).join(" · ");
 }
 
 function planRow(r) {
@@ -963,7 +982,7 @@ function drawAbout() {
     <li><strong>Plans and premiums</strong> are the ${meta.plans} King County plans and 2027 rates approved by the <a href="https://www.insurance.wa.gov/insurance-resources/health-insurance/health-insurance-coverage/individual-and-family-health-plans-premiums">state insurance commissioner</a>.</li>
     <li><strong>Your share</strong> follows each plan's official benefit summary: deductible, copays, coinsurance, and yearly limit.</li>
     <li><strong>Medicines</strong> use each plan's own drug list for its tier, prior authorization, step therapy, and quantity limits. Prices are the national average pharmacy cost, for both generics and brands.</li>
-    <li><strong>Pharmacies</strong> come from the <a href="${ambetterSource}">Ambetter facility files</a> ${pharmacies ? `(${formatDate(pharmacies.updated)})` : ""} and the CHPW Cascade Select directories ${[2026, 2027].map(y => `<a href="${directory(y)}">${y}</a>${pharmacies?.chpwUpdated ? ` (${formatDate(pharmacies.chpwUpdated[y])})` : ""}`).join(" and ")}. Kaiser locations need plan confirmation. Unverified stores may still participate. Pharmacy choices filter plans without changing drug prices.</li>
+    <li><strong>Pharmacies</strong> come from the <a href="${ambetterSource}">Ambetter facility files</a> ${pharmacies ? `(${formatDate(pharmacies.updated)})` : ""} and the CHPW Cascade Select directories ${[2026, 2027].map(y => `<a href="${directory(y)}">${y}</a>${pharmacies?.chpwUpdated ? ` (${formatDate(pharmacies.chpwUpdated[y])})` : ""}`).join(" and ")}. Other pharmacy finders show possible matches that need confirmation for the plan and year. Unverified stores may still participate. Pharmacy choices filter plans without changing drug prices.</li>
     <li><strong>2026 and 2027</strong> use the same price files, the latest insurers have published. Contracts often change in January, so 2027 prices may shift.</li>
     <li><strong>Tax credits</strong> use the 2027 IRS table. Healthplanfinder makes the final decision.</li>
     <li><strong>Cascade Care Savings</strong> is state help for incomes up to 250% of the poverty level, after federal credits: up to $35 a month per adult, or $20 above 200%. It applies to Cascade Silver and Gold plans, but not Wellpoint's. People who can't get federal credits may get up to $185 each instead, and can also use it on Cascade Bronze. Some reasons for not getting credits, such as having an affordable job-based plan, rule out the state savings too.</li>
@@ -1112,7 +1131,11 @@ function wire() {
     if (add) $(add.dataset.store ? "store-q" : "keep-q").focus({ preventScroll: true });
   });
   $("keep").addEventListener("change", e => {
-    if (e.target.id === "store-only") state.listedOnly = e.target.checked;
+    if (e.target.id === "store-only") {
+      state.listedOnly = e.target.checked;
+      state.includeFinders = false;
+      drawStores();
+    } else if (e.target.id === "include-finders") state.includeFinders = e.target.checked;
     else if (e.target.id === "keep-all") ui.keepAll = e.target.checked;
     else return;
     drawChoose();
@@ -1142,7 +1165,8 @@ function wire() {
     }
     if (e.target.id === "toggle-stores") {
       state.listedOnly = !state.listedOnly;
-      $("store-only").checked = state.listedOnly;
+      state.includeFinders = false;
+      drawStores();
       drawChoose();
       $("toggle-stores")?.focus();
     }
@@ -1154,11 +1178,13 @@ function wire() {
 
 try {
   let clinicRows;
-  [books, care, clinicRows, zips, meta, pharmacies] = await Promise.all([
+  [books, care, clinicRows, zips, meta, pharmacies, finders] = await Promise.all([
     ...["plans", "services", "clinics", "zips", "meta"].map(load),
     load("pharmacies").catch(() => null),
+    load("pharmacy-finders").catch(() => null),
   ]);
 
+  for (const s of pharmacies?.rows || []) s.finders = finders?.matches[storeKey(s)];
   stores = new Map((pharmacies?.rows || []).map(s => [storeKey(s), s]));
   book = books[2027]; // the only year still for sale
   clinics = clinicRows;
@@ -1324,7 +1350,7 @@ function showGuide(kind, planId, topic) {
         `<section class="benefit-group"><h3>${esc(planLabel(p))}</h3>${benefitList(benefits)}</section>`).join("");
       return;
     }
-    const local = pharmacies && (!plan || isCascadeSelect(plan) || ["ambetter", "kaiser"].includes(plan.carrier));
+    const local = pharmacies && (!plan || isCascadeSelect(plan) || plan.carrier === "ambetter" || pharmacies.rows.some(s => finderMatch(s, plan.carrier)));
     const selection = y + ":" + planSelect.value;
     const benefits = $("guide-benefits");
     if (benefits.dataset.selection !== selection) {
@@ -1343,7 +1369,8 @@ function showGuide(kind, planId, topic) {
       }
       const leads = !plan && !extended.checked ? pharmacyLeads(books[y].plans, search.value) : [];
       const hits = searchStores(localStores(pharmacies, plan, y, extended.checked), search.value);
-      $("guide-count").textContent = hits.length ? plural(hits.length, "location") : "No match. Check the insurer directory before ruling out a pharmacy.";
+      const partial = plan && !isCascadeSelect(plan) && plan.carrier !== "ambetter";
+      $("guide-count").textContent = hits.length ? plural(hits.length, "location") + (partial ? " in the finder · verify your plan" : "") : "No local match. Check the insurer before ruling out a pharmacy.";
       const examples = leads.length ? `<div class="suggestions"><b>Check these insurer references</b>
         <p>These examples don’t confirm a particular store or plan.</p>
         ${leads.map(pharmacyRoute).join("")}</div>` : "";
@@ -1357,7 +1384,7 @@ function showGuide(kind, planId, topic) {
           <div>${esc(s.street)}, ${esc(s.city)} ${s.zip}</div>
           ${chpw ? `<a href="${directory(y)}#page=${s.page}" target="_blank" rel="noopener noreferrer">CHPW Cascade Select · p. ${s.page} ↗</a>` : ""}
           ${ambetter ? `<a href="${ambetterSource}" target="_blank" rel="noopener noreferrer">Ambetter · NPI ${esc(s.npi)} ↗</a>` : ""}
-          ${s.kaiser && (!plan || plan.carrier === "kaiser") ? `<a href="${esc(s.kaiser)}" target="_blank" rel="noopener noreferrer">Kaiser location · verify plan ↗</a>` : ""}
+          ${extended.checked ? "" : finderLinks(s, plan)}
           ${matches.length && !plan ? `<details><summary>${plural(matches.length, "plan")} listing this location</summary>
             ${matches.map(p => esc(planLabel(p))).join("<br>")}</details>` : ""}
           ${!current && y === 2027 ? `<button type="button" class="link" data-add-store="${esc(key)}" aria-pressed="${on}">${on ? "✓ Added · Remove" : "+ Keep this pharmacy"}</button>` : ""}
@@ -1400,9 +1427,20 @@ function showGuide(kind, planId, topic) {
   changeYear(planId || (current ? mine().plan : ""));
 }
 
+function finderLinks(s, plan) {
+  const ids = finderNames(s).filter(id => !plan || plan.carrier === id);
+  if (!ids.length) return "";
+  return `<div class="finder-links">Finder matches · verify plan
+    <div>${ids.map(id => `<a href="${esc(finderUrl(s, id))}" target="_blank" rel="noopener noreferrer">${esc(carrier(id).name)} ↗</a>`).join(" ")}</div></div>`;
+}
+
 function pharmacyRoute(id) {
   const [url, hint, specialty] = pharmacyRoutes[id];
-  return `<p>${hint} <a href="${url}" target="_blank" rel="noopener noreferrer">${esc(carrier(id).name)} pharmacy information ↗</a>
+  const date = id === "wellpoint" && finders ? "Base West directory · " + formatDate(finders.wellpointPublished)
+    : finders && ["regence", "bridgespan", "uhc"].includes(id) ? "Finder checked " + formatDate(finders.checked)
+    : id === "kaiser" ? "Facility pages checked Dec 11, 2026 · verify plan"
+    : ["lifewise", "premera", "molina"].includes(id) ? "Insurer lookup only · no directory date verified" : "";
+  return `<p>${date ? `<b>${esc(carrier(id).name)} · ${date}</b><br>` : ""}${hint} <a href="${url}" target="_blank" rel="noopener noreferrer">${esc(carrier(id).name)} pharmacy information ↗</a>
       ${specialty ? `<a href="${specialty}" target="_blank" rel="noopener noreferrer">Specialty network ↗</a>` : ""}</p>`;
 }
 
@@ -1413,8 +1451,9 @@ function networkGuide(plan, year) {
     ${plan ? pharmacyRoute(plan.carrier) : `<details><summary>All insurer pharmacy lookups</summary>${others.map(pharmacyRoute).join("")}</details>`}
     ${pharmacies && (!plan || isCascadeSelect(plan)) ? `<p><a href="${directory(year)}" target="_blank" rel="noopener noreferrer">CHPW Cascade Select ↗</a>${pharmacies.chpwUpdated ? " · " + formatDate(pharmacies.chpwUpdated[year]) : ""}</p>` : ""}
     ${pharmacies && (!plan || plan.carrier === "ambetter") ? `<p><a href="${ambetterSource}" target="_blank" rel="noopener noreferrer">Ambetter facility directory ↗</a> · ${formatDate(pharmacies.updated)}</p>` : ""}
-    ${!plan || plan.carrier === "kaiser" ? "<p>Kaiser locations are shown for reference. Check your specific plan with Kaiser.</p>" : ""}
-    Confirm the exact store, drug and supply with the insurer. Some listings are for mail order, specialty care or patients of a specific facility.
+    ${!plan && finders ? `<p>Regence, BridgeSpan and UnitedHealthcare finders checked ${formatDate(finders.checked)}. Wellpoint Base West directory dated ${formatDate(finders.wellpointPublished)}.</p>` : ""}
+    ${!plan || (!isCascadeSelect(plan) && plan.carrier !== "ambetter") ? "<p>Finder matches are partial. They don’t confirm your plan or year.</p>" : ""}
+    Confirm the store, prescription and supply before enrolling.
   </div>`;
 }
 

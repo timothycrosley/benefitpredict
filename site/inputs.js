@@ -14,6 +14,6 @@ export function householdError(ages, size, incomeValid) {
 }
 
 /** Only the comparison inputs belong in a share URL, never the bill calculator or eligibility answers. */
-export function comparisonData({ ages, income, size, care, keep, listedOnly, sort, metal, level, byVideo }, keepAll) {
-  return { mode: "choose", ...(listedOnly ? { listedOnly } : {}), ages, income, size, care, keep, sort, metal, level, byVideo, keepAll };
+export function comparisonData({ ages, income, size, care, keep, listedOnly, includeFinders, sort, metal, level, byVideo }, keepAll) {
+  return { mode: "choose", ...(listedOnly ? { listedOnly, includeFinders: Boolean(includeFinders) } : {}), ages, income, size, care, keep, sort, metal, level, byVideo, keepAll };
 }

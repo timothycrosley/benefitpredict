@@ -110,3 +110,9 @@ The **Refresh pharmacy directories** workflow runs on the fifth of each month at
 If CHPW listings diverge across years, split the shared lookup before importing. Investigate older dates, missing files or plans, and location count drops over 10% before updating the baseline. Review the 90-day supply legend and aliases when directory layouts change.
 
 The homepage shows the cost dataset build date from `meta.json`. Cached sources may be older. A pharmacy-only refresh changes only the pharmacy dates in the guide and the source notes.
+
+### Supplemental pharmacy finders
+
+The monthly workflow also produces a separate `pharmacy-finders` artifact. It uses public searches in [Regence](https://www.shop.regence.com/individual/pharmacy), [BridgeSpan’s Prime locator](https://www.bridgespanhealth.com/member/members/drug-list) and [UnitedHealthcare’s Marketplace locator](https://www.uhc.com/member-resources/pharmacy-benefits/aca-marketplace-plans), plus [Wellpoint's Washington Base West directory](https://www.wellpoint.com/pharmacy/rx-networks). Review changes before updating `site/data/pharmacy-finders.json`. The collection and matching commands are in `.github/workflows/refresh-pharmacies.yml`. Use an empty scratch directory. The collector's `--sample` option checks just Seattle for development.
+
+These searches sample nearby stores. The app matches them to existing locations by NPI, ZIP and building number or by unambiguous street address and ZIP. A change to the saved store key drops the old match. Check the finder’s selected network and year when refreshing. On December 11, 2026, the Regence shopping finder used a 2026 Oregon code even after a Seattle ZIP and 2027 quote. These results only suggest stores to verify. The optional comparison filter includes them separately from plan-year listings. Premera, LifeWise and Molina have lookup links only.

@@ -455,3 +455,6 @@ dialog:has(.guide) form { position: sticky; top: 0; background: var(--panel); z-
 .locations details { font-size: 14px; }
 .locations summary { color: var(--brand); }
 .benefit-label.pending { color: var(--muted); font-weight: 500; }
+.finder-links { margin: 8px 0; font-size: 13px; color: var(--muted); }
+.finder-links div { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+.finder-links a { font-weight: 600; }

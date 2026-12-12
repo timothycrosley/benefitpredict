@@ -25,3 +25,28 @@ jobs:
           name: pharmacy-directory
           path: site/data/pharmacies.json
           if-no-files-found: error
+
+  finders:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - run: npm install --no-save playwright@1.62.1
+      - run: npx playwright install --with-deps chromium
+      - name: Collect supplemental pharmacy finder matches
+        run: |
+          folder=$(mktemp -d)
+          checked=$(TZ=America/Los_Angeles date +%F)
+          node scripts/collect_finders.cjs "$folder"
+          curl -fsSL --retry 3 https://file.wellpoint.com/Base_West_Pharmacy_Nationwide_West_Region.pdf -o "$folder/wp.pdf"
+          python3 scripts/finder_matches.py "$folder" --checked "$checked"
+      - run: node --test tests/*.test.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pharmacy-finders
+          path: site/data/pharmacy-finders.json
+          if-no-files-found: error

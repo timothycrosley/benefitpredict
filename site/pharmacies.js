@@ -20,10 +20,15 @@ export function listed(data, store, plan, year) {
   return plan.carrier === "ambetter" && Boolean(data.networks[store.network]?.includes(year + ":" + plan.id));
 }
 
+// These are carrier searches without an exact plan-year match.
+export function finderMatch(store, carrier) {
+  return carrier === "kaiser" ? Boolean(store.kaiser) : Boolean(store.finders?.[carrier]);
+}
+
 export function localStores(data, plan, year, extended) {
   return data.rows.filter(s => {
     if (extended) return s.ninety && (!plan || listed(data, s, plan, year) && isCascadeSelect(plan));
     if (!plan) return s.page || s.kaiser || data.networks[s.network]?.some(key => key.startsWith(year + ":"));
-    return plan.carrier === "kaiser" ? s.kaiser : listed(data, s, plan, year);
+    return finderMatch(s, plan.carrier) || listed(data, s, plan, year);
   });
 }
