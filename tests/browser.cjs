@@ -292,6 +292,7 @@ async function exercise(browser, width, colorScheme) {
     await exercise(browser,375,"dark");
     const page = await browser.newPage();
     page.setDefaultTimeout(6000);
+    await page.clock.setFixedTime(new Date("2027-01-01T07:59:00Z"));
     await page.route("**/data/services.json",r=>r.abort());
     await page.goto(origin);
     await page.waitForSelector("#status button");
@@ -302,6 +303,15 @@ async function exercise(browser, width, colorScheme) {
     await page.waitForSelector("#status",{state:"hidden"});
     await page.click("[data-mode=choose]");
     await page.waitForSelector("#top-plans");
+    const badge = page.locator("#enrollment-deadline");
+    assert.equal(await badge.innerText(), "Enroll by Dec 31 for Jan 1 coverage");
+    await page.clock.setFixedTime(new Date("2027-01-01T08:00:00Z"));
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    assert.equal(await badge.innerText(), "Enroll by Jan 15 for Feb 1 coverage");
+    await page.clock.setFixedTime(new Date("2027-01-16T08:00:00Z"));
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    assert.ok(await badge.isHidden());
+    assert.match(await page.innerText("#enrollment-date"), /special enrollment or Apple Health/);
     await page.click('#starters [data-starter="One regular prescription"]');
     await page.waitForSelector('#cart [data-line="rx_generic"]');
     await page.locator("details.plan > summary").first().click();

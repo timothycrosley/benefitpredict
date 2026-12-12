@@ -23,11 +23,16 @@ export function distribute(item, qty, target, count) {
   return [{ item, qty, person: Number.isInteger(target) && target >= 0 && target < count ? target : 0 }];
 }
 
-export function enrollmentDate(date = new Date()) {
+export function enrollmentDate(date = new Date(), compact = false) {
   const local = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Los_Angeles" }).format(date);
+  if (local >= "2026-11-01" && local <= "2027-01-15") {
+    const december = local <= "2026-12-31";
+    if (compact) return december ? "Enroll by Dec 31 for Jan 1 coverage" : "Enroll by Jan 15 for Feb 1 coverage";
+    return december ? "Pick a plan by Dec 31, 2026 for Jan 1 coverage, or by Jan 15, 2027 for Feb 1"
+      : "Pick a plan by Jan 15, 2027 for Feb 1 coverage";
+  }
+  if (compact) return "";
   if (local < "2026-11-01") return "Check 2027 enrollment dates";
-  if (local <= "2026-12-31") return "Pick a plan by Dec 31, 2026 for Jan 1 coverage, or by Jan 15, 2027 for Feb 1";
-  if (local <= "2027-01-15") return "Pick a plan by Jan 15, 2027 for Feb 1 coverage";
   if (local <= "2027-12-31") return "2027 open enrollment ended. Check special enrollment or Apple Health eligibility";
   return "These estimates use past plan years. Check current coverage";
 }
@@ -45,7 +50,6 @@ export function renderFamily(state, ui, help, items, skip) {
   field("medicare").hidden = !help.medicareCheck && !ui.medicareClear;
   field("medicare-clear").checked = !!ui.medicareClear;
   field("employer").checked = !!ui.employer;
-  field("enrollment-date").textContent = enrollmentDate();
   field("months").value = f.months;
   field("partial-year").hidden = f.months === 12;
   field("hospital-scenario").checked = f.hospital;

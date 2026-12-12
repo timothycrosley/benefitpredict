@@ -112,3 +112,14 @@ test("Ambetter Secure Care 5 follows the plan year’s own SBC spending limits",
   assert.equal(book.designs[id].oop_max, 9500);
   assert.equal(book.designs[id].family.oop, 19000);
 });
+
+test("hero shows only the active Washington enrollment deadline in Pacific time", () => {
+  const badge = iso => enrollmentDate(new Date(iso), true);
+  assert.equal(badge("2026-11-01T06:59Z"), "");
+  assert.equal(badge("2026-11-01T07:00Z"), "Enroll by Dec 31 for Jan 1 coverage");
+  assert.equal(badge("2027-01-01T07:59Z"), "Enroll by Dec 31 for Jan 1 coverage");
+  assert.equal(badge("2027-01-01T08:00Z"), "Enroll by Jan 15 for Feb 1 coverage");
+  assert.equal(badge("2027-01-16T07:59Z"), "Enroll by Jan 15 for Feb 1 coverage");
+  assert.equal(badge("2027-01-16T08:00Z"), "");
+  assert.equal(badge("2027-12-01T08:00Z"), "");
+});

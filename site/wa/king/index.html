@@ -7,7 +7,7 @@
     <title>BenefitPredict: estimate your medical bill before you get care</title>
     <meta name="description" content="Compare King County marketplace plans, estimate your share of care and explore clinic prices. Free, open source and calculated in your browser." />
     <link rel="icon" href="./mark.svg" />
-    <link rel="stylesheet" href="./styles.css?v=c330fd265c" />
+    <link rel="stylesheet" href="./styles.css?v=323ae73f37" />
     <link rel="stylesheet" href="./family.css" />
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://benefitpredict.org/wa/king/">
@@ -29,7 +29,11 @@
     </header>
     <div class="hero" id="calculator-hero">
       <div class="wrap">
-        <div class="location"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 22S4 14 4 10a8 8 0 1 1 16 0c0 4-8 12-8 12ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg>King County, WA <a id="freshness" href="#about-h" hidden>Cost data built <time id="cost-date"></time></a></div>
+        <div class="location">
+          <span class="county"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 22S4 14 4 10a8 8 0 1 1 16 0c0 4-8 12-8 12ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg>King County, WA</span>
+          <a id="freshness" href="#about-h" hidden>Cost data built <time id="cost-date"></time></a>
+          <a id="enrollment-deadline" href="https://www.wahealthplanfinder.org/us/en/home-page.html" target="_blank" rel="noopener noreferrer" hidden></a>
+        </div>
         <h1 id="calculator-title" tabindex="-1">What will care cost?</h1>
         <p>Compare plans, estimate costs, find care nearby and learn how to save.</p>
         <div class="modes" role="group" aria-label="What do you need?">
@@ -388,6 +392,6 @@
       <form method="dialog"><h2 id="modal-title"></h2><button aria-label="Close">×</button></form>
       <div id="modal-content"></div>
     </dialog>
-    <script type="module" src="./app.js?v=b611f18091"></script>
+    <script type="module" src="./app.js?v=210e3c9111"></script>
   </body>
 </html>

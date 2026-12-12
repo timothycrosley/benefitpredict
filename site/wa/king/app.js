@@ -1,4 +1,4 @@
-import { cleanFamily, distribute, familyNote, familyOptions, familySummary, renderFamily, renderProgress, wireFamily } from "./family.js";
+import { cleanFamily, distribute, enrollmentDate, familyNote, familyOptions, familySummary, renderFamily, renderProgress, wireFamily } from "./family.js?v=ecf9efa487";
 import { qualitySummary, qualityPanel as cmsQualityPanel, coverageExamples } from "./marketplace.js";
 import { hospitalPrices, networkReports } from "./hospital-prices.js";
 import { hospitalGuide, centerGuide, clinicEvidence, linkedHospital } from "./community.js";
@@ -34,6 +34,22 @@ try {
   }
 } catch { /* Storage may be blocked or full. */ }
 let careExamples;
+
+function updateEnrollment() {
+  const now = new Date();
+  const badge = $("enrollment-deadline");
+  const deadline = enrollmentDate(now, true);
+  badge.hidden = !deadline;
+  if (badge.textContent !== deadline) badge.textContent = deadline;
+  const hint = $("enrollment-date");
+  const full = enrollmentDate(now);
+  if (hint.textContent !== full) hint.textContent = full;
+}
+
+// Keep both notices current when someone leaves the calculator open overnight.
+updateEnrollment();
+document.addEventListener("visibilitychange", updateEnrollment);
+setInterval(updateEnrollment, 60_000);
 
 /** Open enrollment runs November 1 to January 15, when most visitors are picking a plan. */
 function enrolling(now = new Date()) {
