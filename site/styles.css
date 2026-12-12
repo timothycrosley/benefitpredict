@@ -11,6 +11,8 @@
   --tint: #e3f4ef;
   --owe: #9a3412;
   --owe-tint: #fdf0e6;
+  --unlisted: #a21b36;
+  --unlisted-tint: #ffecf0;
   --warn: #7a4b00;
   --warn-tint: #fff4d6;
   --radius: 16px;
@@ -29,6 +31,8 @@
     --tint: #20352d;
     --owe: #ffb088;
     --owe-tint: #37241a;
+    --unlisted: #ffafbb;
+    --unlisted-tint: #411a25;
     --warn: #f3cf83;
     --warn-tint: #352b13;
   }
@@ -409,4 +413,11 @@ dialog:has(.guide) form { position: sticky; top: 0; background: var(--panel); z-
 .drug-rule { padding: 15px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
 .drug-rule p { margin: 4px 0; }
 .drug-rule a { display: block; margin-top: 6px; }
-.drug-rule .warn { font-size: 14px; padding: 2px 8px; }
+.tag.unlisted, .note.unlisted, .drug .unlisted {
+  color: var(--unlisted);
+  background: var(--unlisted-tint);
+  border-color: currentColor;
+}
+.ticks.drug .unlisted { padding: 8px; border-radius: 6px; }
+.ticks.drug .unlisted::before { color: inherit; }
+.drug-rule .tag { font-size: 14px; padding: 2px 8px; }

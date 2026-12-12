@@ -170,9 +170,13 @@ function drawOptions(where) {
   const plan = where === "have" ? myPlan().plan : null;
   const matches = found.filter(it => it.on);
   root.querySelector("[data-drug-rules]").dataset.drugRules = matches.length === 1 ? matches[0].id : "";
+  const restriction = it => {
+    const rule = plan && E.coverage(plan, it);
+    return rule?.out ? drugTag("Not on drug list") : rule?.pa ? drugTag("Preapproval required") : "";
+  };
   const picked = (id) => (where === "have" ? state.item === id : Boolean(state.care[id]));
   list.innerHTML = found.length
-    ? found.map((it) => `<li><button type="button" data-item="${it.id}" aria-pressed="${picked(it.id)}"><span>${esc(it.name)}${plan && E.coverage(plan, it)?.pa ? ' <span class="tag warn">Preapproval required</span>' : ""}</span>${where === "choose" ? `<span class="mark">${state.care[it.id] ? `✓ ${state.care[it.id]}` : "+ Add"}</span>` : ""}</button></li>`).join("")
+    ? found.map((it) => `<li><button type="button" data-item="${it.id}" aria-pressed="${picked(it.id)}"><span>${esc(it.name)}${restriction(it)}</span>${where === "choose" ? `<span class="mark">${state.care[it.id] ? `✓ ${state.care[it.id]}` : "+ Add"}</span>` : ""}</button></li>`).join("")
     : query ? `<li class="muted small">Nothing matches “${esc(query)}” yet. Try a simpler word, or browse a category above.</li>` : "";
   if (/vaccin|immuni[sz]|flu shot|travel shot|shingles shot|tetanus shot/i.test(query)) {
     if (!found.length) list.innerHTML = "";
@@ -550,7 +554,7 @@ function drugStatus(it, plan, design) {
   const full = usd(Math.min(it.price, it.cash ?? it.price));
   const line = (cls, title, text) => `<li class="${cls}"><b>${title}</b> ${text}</li>`;
   const out = [];
-  if (found.out) out.push(line("no", "Not on this plan's drug list.", `You'd pay full price, about ${full}, unless ${esc(name)} approves an exception. Your prescriber can ask for one.`));
+  if (found.out) out.push(line("no unlisted", "Not on this plan's drug list.", `You'd pay full price, about ${full}, unless ${esc(name)} approves an exception. Your prescriber can ask for one.`));
   else if (found.medical) out.push(line("maybe", "Covered as medical care, not at the pharmacy.", "It's usually given in a clinic, so your cost follows those rules. This estimate may be off."));
   else if (found.other) out.push(line("maybe", "Listed only in other strengths or forms.", "Ask your prescriber which one the plan covers. This estimate uses the usual tier."));
   else if (found.unsure) out.push(line("maybe", "We couldn't confirm this one.", "The drug list mentions it, but not clearly. Check before you fill it. This estimate uses the usual tier."));
@@ -566,8 +570,8 @@ function drugStatus(it, plan, design) {
     const pair = [it, item(it.twin)].sort((a, b) => (a.kind === "brand") - (b.kind === "brand"));
     compare = `<table class="lines"><caption>Generic or brand</caption><tbody>${pair.map((d) => {
       const c = E.coverage(plan, d);
-      const tags = !c ? ["Check drug list"] : c.out ? ["Not on list"] : [c.pa && "Preapproval required", c.st && "Step therapy"].filter(Boolean);
-      return `<tr><th scope="row">${d.id === it.id ? esc(d.name) : `<button type="button" class="link" data-item="${d.id}">${esc(d.name)}</button>`}${tags.map((t) => ` <span class="tag ${t === "Preapproval required" ? "warn" : ""}">${t}</span>`).join("")}</th><td>${usd(predict(d, d.price, plan, design).owe)}</td></tr>`;
+      const tags = !c ? ["Check drug list"] : c.out ? ["Not on drug list"] : [c.pa && "Preapproval required", c.st && "Step therapy"].filter(Boolean);
+      return `<tr><th scope="row">${d.id === it.id ? esc(d.name) : `<button type="button" class="link" data-item="${d.id}">${esc(d.name)}</button>`}${tags.map(drugTag).join("")}</th><td>${usd(predict(d, d.price, plan, design).owe)}</td></tr>`;
     }).join("")}</tbody></table>`;
   }
   return `<ul class="ticks drug">${out.join("")}</ul>${compare}<p class="small muted">From ${listLink(plan, `${name}'s drug list`)}.${esc(stale)} Lists can change during the year.</p>`;
@@ -787,7 +791,7 @@ function drawChoose() {
       ${approvalNotice(best.plan, E.preapprovals(best))}
       ${state.care.mammo_dx ? breastNote(best.plan) : ""}
       ${best.design.stale ? `<p class="note">${esc(best.design.stale)}</p>` : ""}
-      ${unlisted(best.run).length ? `<p class="note">This plan's drug list leaves out ${esc(unlisted(best.run).map((l) => l.item.name).join(" and "))}. The price includes paying for it in full.</p>` : ""}
+      ${unlisted(best.run).length ? `<p class="note unlisted">This plan's drug list leaves out ${esc(unlisted(best.run).map((l) => l.item.name).join(" and "))}. The price includes paying for it in full.</p>` : ""}
       ${kept.length && ui.keepAll && !keepsAll.length ? `<p class="note">No ${state.metal || ""} plan covers all ${kept.length} of your doctors and clinics. These cover the most: ${kept.length - fewest} of ${kept.length}.</p>` : ""}
       ${helpLine(help, skip)}${family}
     </div>${head}
@@ -817,9 +821,14 @@ function savingsNote({ plan, monthly, savings, help }) {
 /** Medicines in the basket this plan's drug list leaves out. */
 const unlisted = (run) => run.lines.filter((l) => l.item.uncovered);
 
+function drugTag(text) {
+  const style = text === "Preapproval required" ? "warn" : text === "Not on drug list" ? "unlisted" : "";
+  return ` <span class="tag ${style}">${esc(text)}</span>`;
+}
+
 function drugTags({ found, uncovered, insteadOf }) {
   const tags = [insteadOf && `Instead of ${insteadOf.name.split(" ")[0]}`, uncovered && "Not on drug list", found?.pa && "Preapproval required", found?.st && "Step therapy", (found?.unsure || found?.other) && "Check drug list"];
-  return tags.filter(Boolean).map((t) => ` <span class="tag ${t === "Preapproval required" ? "warn" : ""}">${esc(t)}</span>`).join("");
+  return tags.filter(Boolean).map(drugTag).join("");
 }
 
 function planRow(r) {
@@ -831,7 +840,7 @@ function planRow(r) {
   return `<div class="plan-wrap">
     <input type="checkbox" data-select="${plan.id}" aria-label="Compare ${esc(planLabel(plan))}" ${selected.has(plan.id) ? "checked" : ""}>
     <details class="plan"><summary>
-      <div><b>${esc(planLabel(plan))}</b><br /><span class="small muted">${esc(tags)}${r.kept.length ? ` · ${r.missing ? `keeps ${r.kept.length - r.missing} of ${r.kept.length}` : r.kept.length > 1 ? `keeps all ${r.kept.length}` : "keeps yours"}` : ""}${r.savings.state >= 1 ? ` <span class="tag">State savings</span>` : ""}${r.videoSaves >= 1 ? ` <span class="tag">Video saves ${usd0(r.videoSaves)}</span>` : ""}${approvals.length ? ` <span class="tag warn">Preapproval required · ${approvals.length}</span>` : ""}${unlisted(run).length ? ` <span class="tag warn">${unlisted(run).length === 1 ? `${esc(unlisted(run)[0].item.name.split(" ")[0])} not covered` : `${unlisted(run).length} medicines not covered`}</span>` : ""}</span></div>
+      <div><b>${esc(planLabel(plan))}</b><br /><span class="small muted">${esc(tags)}${r.kept.length ? ` · ${r.missing ? `keeps ${r.kept.length - r.missing} of ${r.kept.length}` : r.kept.length > 1 ? `keeps all ${r.kept.length}` : "keeps yours"}` : ""}${r.savings.state >= 1 ? ` <span class="tag">State savings</span>` : ""}${r.videoSaves >= 1 ? ` <span class="tag">Video saves ${usd0(r.videoSaves)}</span>` : ""}${approvals.length ? ` <span class="tag warn">Preapproval required · ${approvals.length}</span>` : ""}${unlisted(run).length ? ` <span class="tag unlisted">${unlisted(run).length === 1 ? `${esc(unlisted(run)[0].item.name.split(" ")[0])} not on list` : `${unlisted(run).length} medicines not on list`}</span>` : ""}</span></div>
       ${fig("Premium/mo", r.monthly, "monthly")}${fig("Your care", r.care)}${fig("Best case", r.best, "best")}${fig("Expected", r.total, "total")}${fig("Worst case", r.worst, "worst")}
     </summary><div class="body">
       ${approvalNotice(plan, approvals)}
@@ -1133,6 +1142,8 @@ function comparePlans() {
         const names = E.preapprovals(r).map(d => esc(d.name));
         return names.length ? `<strong class="alert-text">Required for ${names.join(", ")}</strong>` : "None flagged. Check drug list.";
       }) : ""}
+      ${plans.some(r => unlisted(r.run).length) ? row("Not on drug list", r =>
+        unlisted(r.run).map(l => `<span class="tag unlisted">${esc(l.item.name)}</span>`).join(" ") || "—") : ""}
       ${row("Monthly premium", r => usd(r.monthly))}
       ${row("Annual care", r => usd0(r.care))}
       ${row("Deductible", r => usd0(r.design.deductible))}
@@ -1306,14 +1317,14 @@ function showDrugRules(id) {
     $("rules-results").innerHTML = groups.map(group => {
       const { plans, rule } = group;
       const first = plans[0];
-      const status = !rule || rule.unsure ? "Coverage unclear" : rule.out ? "Not on list"
+      const status = !rule || rule.unsure ? "Coverage unclear" : rule.out ? "Not on drug list"
         : rule.medical ? "Check medical benefits" : rule.other ? "Other strengths or forms only"
         : rule.tier === 0 ? "Preventive tier" : `Tier ${rule.tier}`;
       return `<section class="drug-rule">
         <h3>${esc(carrier(first.carrier).name)} ${includesCurrent(group) ? '<span class="tag">Your selected plan</span>' : ""}</h3>
         <p class="small muted">${plans.map(p => esc(p.name)).join(" · ")}</p>
         ${rule?.pa ? '<strong class="tag warn">Preapproval required</strong> ' : ""}
-        <b>${status}</b>
+        ${rule?.out ? drugTag(status) : `<b>${status}</b>`}
         ${rule?.st ? "<p>Step therapy may require trying another medicine first.</p>" : ""}
         ${rule?.ql ? `<p>Quantity limit${rule.limit ? " · " + esc(rule.limit) : " applies"}</p>` : ""}
         ${first.drugs === "molina@2027" ? '<p class="alert-text">Uses the October 2026 list. Confirm 2027 rules.</p>' : ""}
