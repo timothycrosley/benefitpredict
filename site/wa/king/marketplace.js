@@ -18,7 +18,7 @@ function quality(data, plan, year) {
 
 export function qualitySummary(data, plan, year) {
   const { match, unit } = quality(data, plan, year);
-  if (!unit) return data ? "No matching CMS rating" : "CMS data unavailable";
+  if (!unit) return data ? "No matching CMS rating" : "CMS ratings could not load";
   return `${match.type ? "Shared " + match.type + " rating" : "Issuer only"} · ${stars(unit.ratings[0])}`;
 }
 

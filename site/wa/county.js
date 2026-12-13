@@ -146,6 +146,7 @@ function setup(filings,benefits,audit,places,catalog) {
         <a class="jump" href="#facilities">Local hospitals and clinics ↓</a>
       </div>
       <section aria-label="Plan results">
+        <details class="ranking-info"><summary><span aria-hidden="true">ⓘ</span> How ranking works</summary><p>Yearly cost uses the prices and services entered. The ranking excludes network fit, plan quality and drug coverage.</p></details>
         <div id="result-note" tabindex="-1" role="status"></div>
         <div class="market-filters">
           <label>Insurer<select id="carrier"><option value="">All insurers</option>${companies.map(c=>option(c,insurers[c])).join("")}</select></label>

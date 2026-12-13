@@ -40,7 +40,7 @@ async function checkCareSearch(page, mode) {
   assert.equal(await input.inputValue(), "");
   assert.ok(await categories.isVisible());
   await input.fill("vaccine");
-  assert.ok(await results.locator("[data-topic=vaccines]").isVisible());
+  assert.ok(await results.locator("[data-guide=highlights][data-topic=vaccin]").isVisible());
   await input.fill("");
   assert.ok(await categories.isVisible());
 }
@@ -135,13 +135,16 @@ async function exercise(browser, width, colorScheme) {
   const errors = [], requests = [];
   page.on("pageerror", e => errors.push(e.message));
   page.on("request", r => requests.push(r.url()));
-  await page.goto(origin);
+  await page.goto(origin+"/wa/king/");
   await page.waitForSelector("#status",{state:"hidden"});
   assert.match(page.url(), /\/wa\/king\//);
   await page.addScriptTag({path:axe});
   await page.click("[data-mode=choose]");
   await checkCareSearch(page,"choose");
+  await page.click('#plans .ranking-info summary');
+  assert.match(await page.innerText('#plans .ranking-info'), /network fit, plan quality and whether your drugs are covered/);
   await audit(page,"Compare");
+  await page.click('#plans .ranking-info summary');
   if (width <= 620) {
     const hero = await page.locator(".hero .wrap").evaluate(el => {
       const skyline = getComputedStyle(el, "::after");
@@ -295,20 +298,17 @@ async function exercise(browser, width, colorScheme) {
   await page.waitForSelector("#aid-income",{state:"detached"});
   assert.ok(requests.some(u=>u.endsWith("clinic-prices.json")));
   assert.ok(!requests.some(u=>u.includes("/prices/")));
-  await page.click("[data-mode=save]");
-  await audit(page,"Savings");
-  await page.selectOption("#saving-appeal select","drug");
-  await page.click("#saving-appeal summary");
-  assert.match(await page.inputValue("#saving-appeal textarea"), /48.43.420/);
-  await page.selectOption("#saving-appeal select","preventive");
-  assert.match(await page.inputValue("#saving-appeal textarea"), /147.130/);
-  await audit(page,"Appeal letter");
-  await page.click("#save [data-appeal]");
+  assert.equal(await page.locator('[data-mode=save], [data-guide=preventive]').count(),0);
+  await page.click('#eob [data-appeal]');
   await page.locator("#modal summary").filter({hasText:"My insurer denied"}).click();
-  assert.equal(await page.inputValue("#dialog-appeal select"),"preventive");
-  await audit(page,"Appeal instructions");
+  await page.selectOption("#dialog-appeal select","drug");
+  await page.click("#dialog-appeal summary");
+  assert.match(await page.inputValue("#dialog-appeal textarea"), /48.43.420/);
+  await page.selectOption("#dialog-appeal select","preventive");
+  assert.match(await page.inputValue("#dialog-appeal textarea"), /147.130/);
+  await audit(page,"Appeal example");
   await page.click("#modal form button");
-  await page.click('#save [data-community="centers"]');
+  await page.click('#eob [data-community="centers"]');
   await page.fill("#center-q","Seattle");
   await page.check("#center-fixed");
   await page.waitForSelector("#center-list .center");
@@ -372,6 +372,27 @@ async function exercise(browser, width, colorScheme) {
 (async()=>{
   const browser = await chromium.launch({executablePath:process.env.CHROME_BIN});
   try {
+    for (const [width, colorScheme] of [[360, "light"], [1280, "dark"]]) {
+      const home = await browser.newPage({viewport:{width,height:800}, colorScheme});
+      home.setDefaultTimeout(6000);
+      await home.goto(origin);
+      await home.addScriptTag({path:axe});
+      assert.equal(await home.locator("#markets a").count(),51);
+      await audit(home,"National directory");
+      await home.fill("#search","zzzz");
+      assert.match(await home.innerText("#count"), /No matching state/);
+      await home.fill("#search","co");
+      assert.equal(await home.locator("#markets a:visible").count(),1);
+      await home.click('[data-code="CO"] a');
+      await home.waitForSelector("#previewDenver");
+      assert.equal(await home.inputValue("#state"),"CO");
+      await home.goto(origin);
+      await home.fill("#search","washington");
+      await home.click('[data-code="WA"] a');
+      await home.waitForSelector('a[href="./king/"]');
+      assert.match(home.url(),/\/wa\/$/);
+      await home.close();
+    }
     await checkCounties(browser);
     await exercise(browser,1280,"light");
     await exercise(browser,375,"dark");
@@ -379,7 +400,7 @@ async function exercise(browser, width, colorScheme) {
     page.setDefaultTimeout(6000);
     await page.clock.setFixedTime(new Date("2027-01-01T07:59:00Z"));
     await page.route("**/data/services.json",r=>r.abort());
-    await page.goto(origin);
+    await page.goto(origin+"/wa/king/");
     await page.waitForSelector("#status button");
     await page.unroute("**/data/services.json");
     await page.route("**/data/pharmacies.json",r=>r.abort());

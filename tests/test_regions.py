@@ -7,10 +7,12 @@ from benefitpredict.cli import app
 from benefitpredict.regions import DEFAULT_REGION, REGIONS, Region
 
 
-def test_default_market_matches_homepage():
+def test_default_market_reachable_from_homepage():
     region = REGIONS[DEFAULT_REGION]
     root = Path("site")
-    assert f'href="./{region.slug}/"' in (root / "index.html").read_text()
+    state, county = region.slug.split("/")
+    assert f'href="./{state}/"' in (root / "index.html").read_text()
+    assert f'href="./{county}/"' in (root / state / "index.html").read_text()
     assert (region.output() / "index.html").is_file()
     assert region.module("filings").filings_path(2027).is_file()
 

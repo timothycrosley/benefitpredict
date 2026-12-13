@@ -6,7 +6,7 @@ import { complaintGuide, complaintSummary } from "../site/wa/king/complaints.js"
 const data = JSON.parse(readFileSync(new URL("../site/wa/king/data/complaints.json", import.meta.url)));
 
 test("complaint history never attributes a brand count to an ambiguous insurer", () => {
-  assert.match(complaintSummary(null, {carrier: "kaiser"}), /unavailable/);
+  assert.match(complaintSummary(null, {carrier: "kaiser"}), /could not load/);
   assert.match(complaintSummary(data, {carrier: "bridgespan"}), /No verified/);
   for (const carrier of ["uhc", "molina", "wellpoint"]) {
     assert.equal(complaintSummary(data, {carrier}), "Brand data only");
@@ -32,7 +32,7 @@ test("state data explains scope, service counts, independent review and missing 
     assert.ok(row.requests >= row.carriers && row.carriers >= 2);
   }
   assert.match(complaintGuide(data), /Complaint history/);
-  assert.match(complaintGuide(null), /unavailable/);
+  assert.match(complaintGuide(null), /could not load/);
   const unsafe = structuredClone(data);
   unsafe.businesses.regence.name = "<script>";
   assert.ok(!complaintGuide(unsafe, {carrier: "regence"}).includes("<script>"));

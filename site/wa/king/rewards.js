@@ -18,7 +18,7 @@ const programs = {
   },
   chpw: {
     name: "MemberFirst", maximum: 125, minAge: 21, topic: "screening",
-    detail: "CHPW offers $50 for cervical screening from age 21. From age 40 it also offers $50 for breast screening and $25 for colorectal screening. Each qualifying screening can earn one gift card per year. Only count screenings recommended for you.",
+    detail: "CHPW offers $50 for cervical screening from age 21. From age 40 it also offers $50 for breast screening and $25 for colorectal screening. Each qualifying screening can earn one gift card per year. Actual rewards depend on qualifying services.",
     source: "https://individualandfamily.chpw.org/member-center/memberfirst-rewards/",
     amount: age => age >= 40 ? 125 : 50,
   },

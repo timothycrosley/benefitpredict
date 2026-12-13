@@ -8,8 +8,10 @@ from collections import Counter
 from pathlib import Path
 
 if __package__:
+    from .national_home import description
     from .national_levels import CENSUS, CMS, SOURCE, level, washington
 else:
+    from national_home import description
     from national_levels import CENSUS, CMS, SOURCE, level, washington
 
 US = Path(__file__).resolve().parents[1] / "site/us"
@@ -55,19 +57,6 @@ def report():
     selections = baseline["selections"]
     progress = Path(__file__).with_name("national_progress.md").read_text().strip()
 
-    def status(state, score, target):
-        if state == "New York" and score == 1:
-            return "Provisional county roster"
-        if score >= target:
-            return "Met"
-        gap = f"Level {score + 1} data unavailable"
-        if any(
-            line.startswith(f"- {state} ·") and gap in line
-            for line in progress.splitlines()
-        ):
-            return gap
-        return "Review pending"
-
     population = baseline["population"]
     ready = set(examples["ready"])
     negotiated = set(examples["negotiated"])
@@ -85,7 +74,7 @@ def report():
         "Largest county counts show matched pharmacies and clinicians. Connecticut’s historical county boundaries differ from the Census planning regions. [Washington’s separate audit](wa-coverage.md) supplies its plan counts. The detailed totals below the table exclude Washington. The Rates column includes benchmarks. Listings are counted before ZIP restrictions.\n"
     )
     print(
-        "| Market | 2026 selections | Coverage level | Target | Status | Largest county (Rx / clinicians) | Negotiated population | Year | Counties | Plans | With drug lists | Complete 2027 lists | With Rx estimates | Rates | Pharmacies | With plan matches | Clinician listings | With plan matches | Hospitals | Health centers |"
+        "| Market | 2026 selections | Coverage level | Target | What you can compare | Largest county (Rx / clinicians) | Negotiated population | Year | Counties | Plans | With drug lists | Complete 2027 lists | With Rx estimates | Rates | Pharmacies | With plan matches | Clinician listings | With plan matches | Hospitals | Health centers |"
     )
     print("|---" + "|---:" * 3 + "|---" + "|---:" * 15 + "|")
     for rank, code in enumerate(
@@ -97,7 +86,7 @@ def report():
         if code == "WA":
             score, n, matched = washington(US.parent / "wa/data")
             print(
-                f"{prefix} {score or '—'} | {target} | {status(state, score, target)} | King County (see WA audit) | — | 2027 | 39 | {n} | {matched} | {matched} |"
+                f"{prefix} {score or '—'} | {target} | {description(code, 2027, n, matched, 0, 0)} | King County (see WA audit) | — | 2027 | 39 | {n} | {matched} | {matched} |"
                 + " — |" * 8
             )
             continue
@@ -279,7 +268,7 @@ def report():
             "|",
             target,
             "|",
-            status(state, score, target),
+            description(code, year, len(plans), verified, c["stores"], c["docs"]),
             "|",
             matches,
             "|",

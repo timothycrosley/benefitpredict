@@ -4,6 +4,9 @@ import { drawCounty } from './county-map.mjs';
 // Local-only directory. Nothing typed in the search box is sent to a provider.
 import groupCounties from './places/groups.mjs';
 import facilityCounties from './places/facilities.mjs';
+let selectedNetworkAvailable = false;
+const networkGap =
+  'Network data not available for this state with the selected plan or search. Participation is unknown.';
 const $ = (id) => document.getElementById(id);
 let localPlans = [],
   pick,
@@ -261,6 +264,13 @@ function list() {
     const facility = group || $('kind').value === 'Facility';
     if (type === 'Pharmacy' && unverifiedPharmacies) {
       row.append(node('p', 'Unverified for this plan · call before filling'));
+    } else if (
+      (provider || facility) &&
+      $('directoryPlan').value &&
+      !$('networkField').hidden &&
+      !selectedNetworkAvailable
+    ) {
+      row.append(node('p', 'Participation unknown for this plan'));
     } else if (type === 'Pharmacy' || provider || facility) {
       const ids = provider ? doctors.matches?.[provider.group] || [] : data.matches[extra] || [];
       const preferred = type === 'Pharmacy' && $('kind').value === 'Pharmacy' && $('preferredOnly').checked;
@@ -297,7 +307,7 @@ function list() {
             group ? 'group' : facility ? 'facility' : preferred ? 'preferred' : !!provider,
           );
         row.append(document.createElement('br'), button);
-      } else row.append(node('p', 'Plan participation unverified'));
+      } else row.append(node('p', networkGap));
     }
     fragment.append(row);
   }
@@ -307,9 +317,11 @@ function list() {
     ? results.length.toLocaleString() +
       (unverifiedPharmacies ? ' local pharmacies · network unverified' : ' matching listings') +
       (distances ? ' · nearest first' : '')
-    : distance?.limited
-      ? 'No listings within that distance. Try a wider radius.'
-      : 'No listings found. Check the insurer’s directory for other options.';
+    : ['Clinician', 'Pharmacy', 'Facility', 'Group'].includes($('kind').value)
+      ? networkGap + (distance?.limited ? ' No listings within that distance.' : '')
+      : distance?.limited
+        ? 'No listings within that distance. Try a wider radius.'
+        : 'No listings found. Check the insurer’s directory for other options.';
 }
 async function update() {
   const current = ++version;
@@ -367,7 +379,7 @@ async function update() {
     if (kind !== 'Pharmacy') $('preferredOnly').checked = false;
     $('pharmacyLevelField').hidden = !hasPreferred && !$('preferredOnly').checked;
     $('pharmacyLevelHint').textContent = !hasPreferred
-      ? 'No preferred listings found for this plan. Clear the filter to see other matches.'
+      ? networkGap + ' No preferred listings found for this plan. Clear the filter to see other matches.'
       : (plan
           ? 'Uses the selected plan’s pharmacy tier.'
           : 'Includes pharmacies preferred by at least one local plan. Choose a plan to check its tier.') +
@@ -380,6 +392,7 @@ async function update() {
       groups.forEach((ids, i) => {
         if (plan ? ids.includes(filter) : ids.some((id) => localIds.has(id))) listed.add(i);
       });
+    selectedNetworkAvailable = listed.size > 0;
     unverifiedPharmacies = kind === 'Pharmacy' && !!plan && !listed.size;
     if (unverifiedPharmacies) {
       $('preferredOnly').checked = false;
@@ -392,14 +405,10 @@ async function update() {
         ? filter
           ? 'Showing directory matches only. Other locations may participate.'
           : 'Choose a plan or select a listing to compare plans that include it.'
-        : 'No local directory matches for ' +
-          (plan ? plan.name : 'these plans') +
-          '. Participation is unknown.';
+        : networkGap + ' No local directory matches for ' + (plan ? plan.name : 'these plans') + '.';
       if (unverifiedPharmacies) {
         note.textContent =
-          'We have no local pharmacy matches for ' +
-          plan.name +
-          '. These are local pharmacy registrations. Check the exact address, network and preferred tier with your insurer before filling.';
+          networkGap + ' These local registrations have no verified match for ' + plan.name + '.';
       } else if (filter && !listed.size) {
         const reset = node('button', 'Show all listings');
         reset.className = 'secondary';
@@ -451,7 +460,7 @@ async function update() {
       for (const row of doctors.rows) {
         const [l, f, s, i, group] = row;
         if (remoteOnly && row[5] !== 1) continue;
-        if (filter && !listed.has(group)) continue;
+        if (filter && listed.size && !listed.has(group)) continue;
         if (specialty && specialty !== doctors.specialties[s]) continue;
         if (
           q &&
@@ -471,7 +480,7 @@ async function update() {
             (facility
               ? !$('facilityType').value || s[0] === $('facilityType').value
               : kind === 'All facilities' || s[0] === kind)) &&
-          (!filter || unverifiedPharmacies || listed.has(s[6])) &&
+          (!filter || (!listed.size && kind === 'Pharmacy') || listed.has(s[6])) &&
           (!$('preferredOnly').checked || isPreferred(s)) &&
           s
             .slice(facility ? 0 : 1, 5)
@@ -501,6 +510,7 @@ async function update() {
   } catch {
     if (current === version)
       $('placesStatus').textContent =
+        (clinician || group || facility || kind === 'Pharmacy' ? networkGap + ' ' : '') +
         'Could not load these listings. Try again or use the official directory.';
   }
 }

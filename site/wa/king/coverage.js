@@ -115,22 +115,6 @@ export const pharmacyRoutes = {
   wellpoint: ["https://www.wellpoint.com/pharmacy/rx-networks", "Wellpoint publishes a Base West directory for Washington. Confirm your plan uses this network. Specialty pharmacies have a separate directory.", "https://file.wellpoint.com/BaseWest.pdf"],
 };
 
-const adults = "https://www.healthcare.gov/preventive-care-adults/";
-const women = "https://www.healthcare.gov/preventive-care-women/";
-const children = "https://www.healthcare.gov/preventive-care-children/";
-const stool = "https://www.cms.gov/cciio/resources/fact-sheets-and-faqs/downloads/faqs-part-51.pdf#page=11";
-
-export const topics = [
-  ["Checkups", "Annual wellness visits and well-child checks can include screenings and counseling.", "Evaluating new symptoms or adjusting treatment for an existing condition can add a separate visit charge.", adults, "physical pcp pcp_new"],
-  ["Blood tests", "Cholesterol and diabetes screening can qualify based on age and risk.", "A routine lab panel isn’t automatically free. A1C for ongoing diabetes management and labs ordered for symptoms are usually billed as medical care.", adults, "panel lipid a1c cbc cmp tsh vitd b12 ferritin"],
-  ["Colonoscopy", "Colorectal screening generally qualifies at ages 45–75. A colonoscopy to complete screening after a positive stool test can also qualify.", "A procedure to investigate symptoms may be diagnostic. Ask about surveillance after prior polyps and earlier screening for high risk.", stool, "colonoscopy colonoscopy_dx"],
-  ["Breast and cervical screening", "Screening mammograms and Pap or HPV tests can qualify at recommended intervals.", "Testing a new lump is diagnostic. Washington generally prohibits cost sharing for covered, medically necessary diagnostic breast exams. HSA rules may affect your cost.", women, "mammo mammo_dx pap"],
-  ["Vaccines", "Recommended routine immunizations such as flu, tetanus and shingles shots can qualify based on age and risk.", "Travel vaccines can have separate rules. Check whether the pharmacy, clinic or health department can bill the plan and whether a visit fee applies.", adults, "vaccine travel immunization shots"],
-  ["Children’s care", "Well-child visits, recommended vaccines, and certain vision, hearing and developmental screenings can qualify.", "A sick visit, treatment or extra testing may have a separate cost even on the day of a checkup.", children, "pediatric"],
-  ["Sexual and reproductive health", "Certain STI screenings, contraceptive services and breastfeeding supplies can qualify.", "Testing for symptoms or treating an infection may be billed separately. Confirm the covered product, provider and supplier.", women, "sti implant iud breast_pump"],
-  ["Scans and procedures", "Some targeted screenings, such as lung cancer screening for eligible people with a smoking history, can qualify.", "An MRI for knee pain, an X-ray for an injury, or a biopsy to investigate symptoms usually follows regular benefit rules.", adults, "biopsy mri_knee xray_foot endoscopy"],
-];
-
 // Insurer examples are leads for verification, never store-level confirmations.
 export function pharmacyLeads(plans, query) {
   const names = {

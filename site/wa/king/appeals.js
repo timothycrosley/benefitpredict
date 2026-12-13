@@ -87,19 +87,19 @@ const notice = ["Washington denial notice rule · WAC 284-43-3070", "https://app
 export const appealIssues = {
   medical: {
     label: "Medical necessity or unclear denial",
-    evidence: "Ask for the exact policy section, clinical criteria and records used. Have your clinician address each unmet criterion with dated findings, prior treatments and outcomes. Washington’s notice rule covers the reasons and clinical explanation for a denial.",
+    evidence: "Denial records may include a policy provision, clinical criteria and documentation of prior treatment.",
     laws: [notice],
     request: "My clinician’s [dated note or letter] addresses [criterion] by documenting [specific finding]. Please explain how the clinical criteria apply to my circumstances and identify the policy provisions used, consistent with WAC 284-43-3070.",
   },
   cost: {
     label: "Wrong copay, deductible or coinsurance",
-    evidence: "Attach the benefit page, explanation of benefits and payment history. Show your calculation with the allowed amount, remaining deductible and correct copay or percentage. Check whether the facility billed separately.",
+    evidence: "The benefit summary, explanation of benefits and payment history show the rates and amounts applied.",
     laws: [],
     request: "The explanation of benefits assigns me [amount]. Applying [benefit and deductible balance on the service date], I calculate [amount and math]. Please reprocess this claim, correct my deductible and out-of-pocket totals and issue a revised explanation of benefits.",
   },
   surprise: {
     label: "Surprise out-of-network charge",
-    evidence: "For emergency care or certain out-of-network services at an in-network facility, attach the itemized bill, explanation of benefits and evidence of the facility’s network status. Send a billing dispute to the provider too. These protections generally don’t cover a routine visit you scheduled at an out-of-network office.",
+    evidence: "An itemized bill can show the facility, clinician and service associated with a charge.",
     laws: [
       ["Washington Balance Billing Protection Act · RCW 48.49.020", "https://app.leg.wa.gov/RCW/default.aspx?cite=48.49.020"],
       ["Federal No Surprises Act", "https://www.cms.gov/initiatives/your-patient-rights/medical-bill-rights/know-your-rights/insurance"],
@@ -108,16 +108,15 @@ export const appealIssues = {
   },
   preventive: {
     label: "A preventive service was billed",
-    evidence: "Check the recommendation, age, risk, screening interval and network. Ask the clinician to confirm why the test was ordered and how it was coded. Diagnostic follow-up or a separate office visit may have different charges.",
+    evidence: "Preventive coverage depends on the service, age, risk, timing and billing code. Diagnostic services can have different charges.",
     laws: [
       ["Affordable Care Act preventive services rule · 45 CFR § 147.130", "https://www.law.cornell.edu/cfr/text/45/147.130"],
-      ["USPSTF A and B recommendations", "https://www.uspreventiveservicestaskforce.org/uspstf/recommendation-topics/uspstf-a-and-b-recommendations"],
     ],
-    request: "The attached order describes [preventive purpose]. I meet [applicable recommendation and criteria]. Please review the in-network service under the Affordable Care Act preventive services rule (45 CFR § 147.130) and remove cost sharing if it qualifies. Please identify any separately billed services.",
+    request: "The attached order describes [preventive purpose]. I meet [applicable eligibility criteria]. Please review the in-network service under the Affordable Care Act preventive services rule (45 CFR § 147.130) and remove cost sharing if it qualifies. Please identify any separately billed services.",
   },
   drug: {
     label: "Required to try another medication first",
-    evidence: "Ask the prescriber to request a step therapy exception. Include the exact medicine and strength, dates, outcomes and why the required alternative failed or would be unsafe. Check the exception form and preserve any separate appeal deadline.",
+    evidence: "Step therapy exception forms may request medication names, doses, treatment dates and outcomes.",
     laws: [["Washington prescription drug exceptions · RCW 48.43.420", "https://app.leg.wa.gov/RCW/default.aspx?cite=48.43.420"]],
     request: "Please review my prescriber’s request for an exception under RCW 48.43.420. The attached records show [prior medication, dates and outcome or documented contraindication]. Please explain how you evaluated this evidence against the exception criteria.",
   },

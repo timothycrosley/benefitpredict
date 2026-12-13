@@ -1,6 +1,6 @@
 # BenefitPredict
 
-**Compare 2027 health plans across Washington.** Start at the [county directory](site/wa/index.html) or use the full [King County calculator](site/wa/king/index.html).
+**Estimate marketplace and care costs across all 50 states and DC.** The [national directory](site/index.html) links to local data and the separate [Washington calculator](site/wa/index.html).
 
 **National preview** — [Choose a state and county](site/us/index.html) to compare premiums, estimate care costs, find local care on a map and check prescriptions. Filter clinician and pharmacy listings by plan and look for clinicians with a history of telehealth visits. Compare local billing group prices and estimated out-of-pocket costs where Ambetter or Kaiser schedules are available. Compare household premiums across markets. The 2027 federal markets and Georgia include optional federal savings. California includes 2027 ZIP-specific rates and estimated state savings. Rhode Island includes estimated 2027 premiums and state savings. Maryland includes 2027 premiums in all 24 jurisdictions, state savings and some care estimates for 34 of 47 plan IDs. DC covers 24 plans with CareFirst premiums, optional proposed rates for eight Kaiser plans and manual quotes for all Kaiser plans. Idaho includes all 44 counties, with 2027 premiums for 143 plans and some care estimates for 128. New York has 2027 household premiums for 236 plans across 62 counties, with some care estimates for 234 plans. Vermont includes 26 plans across all 14 counties, with household rates, state assistance and enhanced Silver benefits for 2027. Pennsylvania has 2027 premiums in all 67 counties, with at least one service estimate for 215 of 326 plans. Nevada, Oregon and New Jersey also have county-level 2027 comparisons. Nevada includes all 17 counties, with visit estimates for 45 of 110 plans. New Jersey includes benefit details for 25 of 40 plans and household premiums for all 40. Other state exchanges may only have historical plans. See [coverage by state](docs/us-coverage.md) and [sources and rebuild instructions](docs/national.md).
 
@@ -52,7 +52,7 @@ See the [public data review](scripts/data-sources.md) for the use and limits of 
 
 ## Regions and URLs
 
-Serve the entire `site` directory. The homepage sends visitors to [King County, Washington](https://benefitpredict.org/wa/king/) and forwards query strings and fragments so older comparisons still open. GitHub Pages serves directory URLs with a trailing slash. The old terms URL also redirects. The calculator migrates the previous device settings once, only in King County.
+Serve the entire `site` directory. The root lists state coverage from the [national report](docs/us-coverage.md). Run `python3 scripts/national_home.py` after regenerating that report. Encoded King County comparison links still open in Washington.
 
 The statewide pages live at `/wa/<county>/` with hyphens in multiword names. Rebuild the routes with `uv run python scripts/wa_pages.py`. Each page loads only its county’s data and shares the calculator code. Saved households are isolated by county. Doctor directories, detailed clinic prices and map tiles load on demand. See [statewide data instructions](docs/wa-data.md).
 
@@ -154,7 +154,7 @@ The job compares source dates and counts using `python3 scripts/snapshot_qa.py P
 
 If CHPW listings diverge across years, split the shared lookup before importing. Investigate older dates, missing files or plans, and location count drops over 10% before updating the baseline. Review the 90-day supply legend and aliases when directory layouts change.
 
-The homepage shows the cost dataset build date from `meta.json`. Cached sources may be older. A pharmacy-only refresh changes only the pharmacy dates in the guide and the source notes.
+The Washington calculator shows the cost dataset build date from `meta.json`. Cached sources may be older. A pharmacy-only refresh changes only the pharmacy dates in the guide and the source notes.
 
 ### Supplemental pharmacy finders
 

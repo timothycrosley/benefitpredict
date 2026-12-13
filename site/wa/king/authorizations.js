@@ -1,4 +1,4 @@
-import { isCascadeSelect } from "./coverage.js?v=83ccde5e16";
+import { isCascadeSelect } from "./coverage.js?v=dc51857fbe";
 
 // Member-specific eligibility and the service date matter. These links are
 // starting points for the office, never evidence of approval or an exclusion.
@@ -40,9 +40,9 @@ export function authorizationGuide(plan, year, item) {
   const rule = chpwRule(plan, year, item);
   return `<details class="topic"${rule ? " open" : ""}><summary>${rule ? "Check medical preapproval before booking" : "Does this need medical preapproval?"}</summary>
     ${rule}
-    <p>Before scheduled care, ask the office to check prior authorization for your exact plan, service date, provider and location. This estimate assumes covered care.</p>
+    <p>Prior authorization depends on the exact plan, service date, provider and location. This estimate assumes covered care.</p>
     ${codes.length ? `<p>Example billing ${codes.length === 1 ? "code" : "codes"} for this estimate <b>${codes.join(", ")}</b>. Confirm the actual codes with the office.</p>` : ""}
     <p><a href="${route[1]}" target="_blank" rel="noopener noreferrer">${route[0]} ↗</a></p>
-    <p class="small">Use the ${Number(year)} individual Marketplace rules. Some tools require provider sign-in. Ask whether a referral is also needed. If approval is required, get the authorization number and check the dates and visit limits with your insurer. Approval alone doesn’t guarantee payment.</p>
+    <p class="small">Use the ${Number(year)} individual Marketplace rules. Some tools require provider sign-in. Referral requirements, approval dates and visit limits may differ. Approval alone doesn’t guarantee payment.</p>
   </details>`;
 }

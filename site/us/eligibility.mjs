@@ -22,10 +22,10 @@ export function familyGuide(state, size, income, babies) {
       income === null
         ? ''
         : income <= monthly
-          ? ' Within the income guideline. Check eligibility.'
+          ? ' Within the income guideline. Other eligibility rules apply.'
           : income <= (annual * (percent + 5)) / 1200
-            ? ' Close to the guideline. An income adjustment may help.'
-            : ' Above this guideline. Ask about other options.';
+            ? ' Close to the guideline. Income adjustments may affect eligibility.'
+            : ' Above this income guideline.';
     rows.push(
       label +
         ' · ' +
@@ -57,15 +57,12 @@ export function familyGuide(state, size, income, babies) {
   if (adult) add('Adults ' + (young ? '21–64' : '19–64'), size, adult);
   if (parent > adult) add('Parents and caretaker relatives with dependent children', size, parent);
   if (young) add('Ages 19–20', size, young);
-  if (!adult)
-    rows.push(
-      'No general adult income guideline is listed here. Ask your state about other coverage options.',
-    );
+  if (!adult) rows.push('No general adult income guideline is listed here.');
   if (['GA', 'WI', 'UT', 'OK'].includes(state))
     rows.push('Some adult coverage has extra eligibility requirements or limited benefits.');
   if (['DC', 'MN', 'OR', 'NY'].includes(state))
     rows.push(
-      'Above the adult guideline? Check your state’s ' +
+      'A separate program for some adults above the guideline is the state’s ' +
         (state === 'NY' ? 'Essential Plan' : 'Basic Health Program') +
         '.',
     );

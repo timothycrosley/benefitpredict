@@ -3,25 +3,91 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>BenefitPredict · King County, WA</title>
-    <link rel="canonical" href="https://benefitpredict.org/wa/king/">
+    <title>BenefitPredict · Marketplace plan and care cost estimates</title>
+    <meta name="description" content="Compare marketplace premiums and estimate care costs using public data. Choose your state and county. Free, open source and calculated in your browser.">
+    <link rel="canonical" href="https://benefitpredict.org/">
     <link rel="icon" href="./wa/king/mark.svg">
-    <noscript><meta http-equiv="refresh" content="0;url=./wa/king/"></noscript>
-    <meta property="og:type" content="website">
-    <meta property="og:url" content="https://benefitpredict.org/wa/king/">
-    <meta property="og:title" content="BenefitPredict · King County, WA">
-    <meta property="og:description" content="Compare marketplace plans using your expected care, explore local clinic prices and check a bill.">
-    <meta property="og:image" content="https://benefitpredict.org/wa/king/preview.png">
-    <meta property="og:image:alt" content="BenefitPredict. What will care cost in King County, Washington?">
-    <meta name="twitter:card" content="summary_large_image">
+    <link rel="stylesheet" href="./home.css">
+    <script defer src="./home.js"></script>
   </head>
   <body>
-    <a href="./wa/king/">Continue to BenefitPredict for King County, WA</a>
-    <script>
-      const destination = new URL(document.querySelector("a").href);
-      destination.search = location.search;
-      destination.hash = location.hash;
-      location.replace(destination.href);
-    </script>
+    <header><div class="wrap bar">
+      <div class="brand"><img src="./wa/king/mark.svg" width="34" height="34" alt="">BenefitPredict</div>
+      <a href="https://github.com/timothycrosley/benefitpredict">Open source ↗</a>
+    </div></header>
+    <main>
+      <div class="hero">
+        <div class="wrap">
+          <p class="kicker">US health insurance marketplace</p>
+          <h1>What could your care cost?</h1>
+          <p>Compare plan premiums and estimate what you’d pay for care. Calculations run in your browser using public data.</p>
+          <div id="filter" hidden>
+            <label for="search">Find your state or DC</label>
+            <input type="search" id="search" placeholder="State name or abbreviation" autocomplete="off" spellcheck="false">
+          </div>
+        </div>
+      </div>
+      <div class="wrap">
+        <h2 id="title">Choose your state</h2>
+        <p class="note">Coverage varies by county. Drug list counts show how many plans have a complete list on file. A missing network match leaves participation unknown.</p>
+        <p id="count" role="status"></p>
+        <ul id="markets" aria-labelledby="title">
+        <!-- states -->
+        <li data-code="AL"><a href="./us/#AL"><strong>Alabama</strong><span>2027 premiums · 60 of 60 drug lists · Doctor and pharmacy matches</span></a></li>
+        <li data-code="AK"><a href="./us/#AK"><strong>Alaska</strong><span>2027 premiums · 12 of 12 drug lists · Doctor and pharmacy matches</span></a></li>
+        <li data-code="AZ"><a href="./us/#AZ"><strong>Arizona</strong><span>2027 premiums · 140 of 140 drug lists · Doctor and pharmacy matches</span></a></li>
+        <li data-code="AR"><a href="./us/#AR"><strong>Arkansas</strong><span>2027 premiums · 38 of 38 drug lists · Doctor and pharmacy matches</span></a></li>
+        <li data-code="CA"><a href="./us/#CA"><strong>California</strong><span>2027 premiums · 157 of 213 drug lists · No verified network matches</span></a></li>
+        <li data-code="CO"><a href="./us/#CO"><strong>Colorado</strong><span>2027 · 148 plans · County estimates and personal quotes</span></a></li>
+        <li data-code="CT"><a href="./us/#CT"><strong>Connecticut</strong><span>2027 county estimates · 2026 plan comparison</span></a></li>
+        <li data-code="DE"><a href="./us/#DE"><strong>Delaware</strong><span>2027 premiums · 29 of 29 drug lists · Doctor and pharmacy matches</span></a></li>
+        <li data-code="DC"><a href="./us/#DC"><strong>District of Columbia</strong><span>2027 · CareFirst premiums · Kaiser estimates and quotes</span></a></li>
+        <li data-code="FL"><a href="./us/#FL"><strong>Florida</strong><span>2027 premiums · 373 of 373 drug lists · Doctor and pharmacy matches</span></a></li>
+        <li data-code="GA"><a href="./us/#GA"><strong>Georgia</strong><span>2027 premiums · 216 of 216 drug lists · Doctor and pharmacy matches</span></a></li>
+        <li data-code="HI"><a href="./us/#HI"><strong>Hawaii</strong><span>2027 premiums · 16 of 16 drug lists · Doctor matches</span></a></li>
+        <li data-code="ID"><a href="./us/#ID"><strong>Idaho</strong><span>2027 · 143 plans · Estimated premiums from state rate examples</span></a></li>
+        <li data-code="IL"><a href="./us/#IL"><strong>Illinois</strong><span>2027 county estimates · 2026 plan comparison</span></a></li>
+        <li data-code="IN"><a href="./us/#IN"><strong>Indiana</strong><span>2027 premiums · 55 of 55 drug lists · Doctor and pharmacy matches</span></a></li>
+        <li data-code="IA"><a href="./us/#IA"><strong>Iowa</strong><span>2027 premiums · 71 of 71 drug lists · Doctor and pharmacy matches</span></a></li>
+        <li data-code="KS"><a href="./us/#KS"><strong>Kansas</strong><span>2027 premiums · 57 of 57 drug lists · Doctor and pharmacy matches</span></a></li>
+        <li data-code="KY"><a href="./us/#KY"><strong>Kentucky</strong><span>2027 county estimates · 2026 plan comparison</span></a></li>
+        <li data-code="LA"><a href="./us/#LA"><strong>Louisiana</strong><span>2027 premiums · 105 of 105 drug lists · Doctor and pharmacy matches</span></a></li>
+        <li data-code="ME"><a href="./us/#ME"><strong>Maine</strong><span>2027 county estimates · 2026 plan comparison</span></a></li>
+        <li data-code="MD"><a href="./us/#MD"><strong>Maryland</strong><span>2027 premiums · 47 of 47 drug lists · No verified network matches</span></a></li>
+        <li data-code="MA"><a href="./us/#MA"><strong>Massachusetts</strong><span>2027 county estimates · 2026 plan comparison</span></a></li>
+        <li data-code="MI"><a href="./us/#MI"><strong>Michigan</strong><span>2027 premiums · 143 of 143 drug lists · Doctor and pharmacy matches</span></a></li>
+        <li data-code="MN"><a href="./us/#MN"><strong>Minnesota</strong><span>2027 county estimates · 2026 plan comparison</span></a></li>
+        <li data-code="MS"><a href="./us/#MS"><strong>Mississippi</strong><span>2027 premiums · 43 of 43 drug lists · Doctor and pharmacy matches</span></a></li>
+        <li data-code="MO"><a href="./us/#MO"><strong>Missouri</strong><span>2027 premiums · 98 of 98 drug lists · Doctor and pharmacy matches</span></a></li>
+        <li data-code="MT"><a href="./us/#MT"><strong>Montana</strong><span>2027 premiums · 73 of 73 drug lists · Doctor and pharmacy matches</span></a></li>
+        <li data-code="NE"><a href="./us/#NE"><strong>Nebraska</strong><span>2027 premiums · 127 of 127 drug lists · Doctor and pharmacy matches</span></a></li>
+        <li data-code="NV"><a href="./us/#NV"><strong>Nevada</strong><span>2027 premiums · 97 of 110 drug lists · Doctor and pharmacy matches</span></a></li>
+        <li data-code="NH"><a href="./us/#NH"><strong>New Hampshire</strong><span>2027 premiums · 28 of 28 drug lists · Doctor and pharmacy matches</span></a></li>
+        <li data-code="NJ"><a href="./us/#NJ"><strong>New Jersey</strong><span>2027 premiums · 28 of 40 drug lists · Doctor and pharmacy matches</span></a></li>
+        <li data-code="NM"><a href="./us/#NM"><strong>New Mexico</strong><span>2027 county estimates · 2026 plan comparison</span></a></li>
+        <li data-code="NY"><a href="./us/#NY"><strong>New York</strong><span>2027 household rates · County availability provisional</span></a></li>
+        <li data-code="NC"><a href="./us/#NC"><strong>North Carolina</strong><span>2027 premiums · 251 of 251 drug lists · Doctor and pharmacy matches</span></a></li>
+        <li data-code="ND"><a href="./us/#ND"><strong>North Dakota</strong><span>2027 premiums · 46 of 46 drug lists · Doctor and pharmacy matches</span></a></li>
+        <li data-code="OH"><a href="./us/#OH"><strong>Ohio</strong><span>2027 premiums · 149 of 149 drug lists · Doctor and pharmacy matches</span></a></li>
+        <li data-code="OK"><a href="./us/#OK"><strong>Oklahoma</strong><span>2027 premiums · 147 of 147 drug lists · Doctor and pharmacy matches</span></a></li>
+        <li data-code="OR"><a href="./us/#OR"><strong>Oregon</strong><span>2027 · 39 plans · Estimated premiums from state rate examples</span></a></li>
+        <li data-code="PA"><a href="./us/#PA"><strong>Pennsylvania</strong><span>2027 premiums · 158 of 326 drug lists · Doctor and pharmacy matches</span></a></li>
+        <li data-code="RI"><a href="./us/#RI"><strong>Rhode Island</strong><span>2027 · 18 plans · Estimated premiums from state rate examples</span></a></li>
+        <li data-code="SC"><a href="./us/#SC"><strong>South Carolina</strong><span>2027 premiums · 136 of 136 drug lists · Doctor and pharmacy matches</span></a></li>
+        <li data-code="SD"><a href="./us/#SD"><strong>South Dakota</strong><span>2027 premiums · 60 of 60 drug lists · Doctor and pharmacy matches</span></a></li>
+        <li data-code="TN"><a href="./us/#TN"><strong>Tennessee</strong><span>2027 premiums · 176 of 176 drug lists · Doctor and pharmacy matches</span></a></li>
+        <li data-code="TX"><a href="./us/#TX"><strong>Texas</strong><span>2027 premiums · 895 of 907 drug lists · Doctor and pharmacy matches</span></a></li>
+        <li data-code="UT"><a href="./us/#UT"><strong>Utah</strong><span>2027 premiums · 49 of 49 drug lists · Doctor and pharmacy matches</span></a></li>
+        <li data-code="VT"><a href="./us/#VT"><strong>Vermont</strong><span>2027 household rates · Excludes catastrophic plans</span></a></li>
+        <li data-code="VA"><a href="./us/#VA"><strong>Virginia</strong><span>2027 county estimates · 2026 plan comparison</span></a></li>
+        <li data-code="WA"><a href="./wa/"><strong>Washington</strong><span>2027 plans, premiums and clinic prices · Washington calculator</span></a></li>
+        <li data-code="WV"><a href="./us/#WV"><strong>West Virginia</strong><span>2027 premiums · 20 of 20 drug lists · Doctor and pharmacy matches</span></a></li>
+        <li data-code="WI"><a href="./us/#WI"><strong>Wisconsin</strong><span>2027 premiums · 273 of 279 drug lists · Doctor and pharmacy matches</span></a></li>
+        <li data-code="WY"><a href="./us/#WY"><strong>Wyoming</strong><span>2027 premiums · 29 of 29 drug lists · Doctor and pharmacy matches</span></a></li>
+        <!-- /states -->
+        </ul>
+      </div>
+    </main>
+    <footer class="wrap">Estimates only. BenefitPredict does not provide health or insurance advice. <a href="./wa/king/terms.html">Terms and privacy</a></footer>
   </body>
 </html>

@@ -1,8 +1,8 @@
-# United States comparison preview
+# United States comparison
 
 Open `/us/` or link to a county such as `/us/#TX/48201`. The landing page loads a state directory. Choosing a state fetches its county index, then one file for the selected county. Identical listings share a content hash. The estimator loads local price examples where available. Directory, map and drug data load on demand. The URL normally holds the state and county. Shared shortlist fragments also include the exact catalog year and up to 100 plan IDs. Recipients enter their own ZIP where required. Age, income, ZIP and search terms stay in the browser. Washington routes still use the independent full calculator.
 
-**Save money** uses the same plan benefits, limits and summary links as the estimate, including verified Silver reductions. **Question a bill or denial** opens it for the current bill plan. Browsing the guide leaves the quote untouched. The example letter stays in the browser and never requests claim details. Consumer help links use the [CMS state directory](https://www.cms.gov/cciio/resources/consumer-assistance-grants).
+**Plan documents** uses the same plan benefits, limits and summary links as the estimate, including verified Silver reductions. **Question a bill or denial** opens it for the current bill plan. Browsing the filings leaves the quote untouched. The example letter stays in the browser and never requests claim details. Consumer help links use the [CMS state directory](https://www.cms.gov/cciio/resources/consumer-assistance-grants).
 
 **Estimate HSA savings** uses the number of people enrolling to select the self-only or family limit for [2026](https://www.irs.gov/publications/p969) or [2027](https://www.irs.gov/irb/2026-25_irb). Employer contributions use part of the annual limit. Only personal contributions within the remaining room count toward estimated federal income tax savings. The illustration assumes full-year eligibility without catch-up contributions. It leaves premiums, care costs and rankings unchanged.
 
@@ -278,7 +278,7 @@ Run `python scripts/national_ct.py CACHE/ct` to reproduce the county examples an
 
 ## Preventive care and plan exceptions
 
-In **Save money**, open **Which tests, visits and vaccines can be free?** to compare screening and diagnostic examples. The estimate links to this guide for relevant services. It preserves the original quote while you check a different plan. Examples use [HealthCare.gov guidance](https://www.healthcare.gov/coverage/preventive-care-benefits/) and [federal guidance on follow-up colonoscopy](https://www.cms.gov/cciio/resources/fact-sheets-and-faqs/downloads/faqs-part-51.pdf#page=11). They never switch a diagnostic estimate to free care.
+In **Plan documents**, open **Which tests, visits and vaccines can be free?** to compare screening and diagnostic examples. The estimate links to this guide for relevant services. It preserves the original quote while you check a different plan. Examples use [HealthCare.gov guidance](https://www.healthcare.gov/coverage/preventive-care-benefits/) and [federal guidance on follow-up colonoscopy](https://www.cms.gov/cciio/resources/fact-sheets-and-faqs/downloads/faqs-part-51.pdf#page=11). They never switch a diagnostic estimate to free care.
 
 **Search this plan’s benefit notes and exclusions** searches all nonempty Explanation and Exclusions fields for the selected year, plan and variant, including benefits listed as excluded. The preapproval build below creates these files in the same pass. A search runs locally after the section loads the market file. These fields can be incomplete or outdated. The app displays them as filed and does not interpret them as prices or adjust eligibility.
 

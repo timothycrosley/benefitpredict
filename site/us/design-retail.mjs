@@ -188,7 +188,7 @@ export function renderRetail(
     const row = drug;
     const resolve = (plan) =>
       data.ambetterUnavailable && plan.drugList === 'IL'
-        ? { service: null, warnings: [], reason: 'Ambetter drug data unavailable.' }
+        ? { service: null, warnings: [], reason: 'Ambetter drug listings could not load.' }
         : ky
           ? ambetterCoverage(row)
           : coverage(plan, row);

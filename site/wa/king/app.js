@@ -1,20 +1,20 @@
 import { cleanFamily, distribute, enrollmentDate, familyNote, familyOptions, familySummary, renderFamily, renderProgress, wireFamily } from "./family.js?v=ecf9efa487";
 import { qualitySummary, qualityPanel as cmsQualityPanel, coverageExamples } from "./marketplace.js";
 import { hospitalPrices, networkReports } from "./hospital-prices.js";
-import { hospitalGuide, centerGuide, clinicEvidence, linkedHospital } from "./community.js?v=b8f3377ae7";
+import { hospitalGuide, centerGuide, clinicEvidence, linkedHospital } from "./community.js?v=c8b983386b";
 import { installScenarios, surveyGroup, surveySamples, quick, groups, examples, yearLabels, searchExamples, CareExamples, restoreExamples } from "./examples.js?v=84c0b7dbc2";
 import { complaintGuide, complaintSummary } from "./complaints.js";
 import { areaInfo, areaResults, areaLeads, travelDestinations, matchesTravel, travelStates } from "./areas.js";
-import { appealRoute, appealDocument, appealIssues, appealLetter, documentAccess } from "./appeals.js?v=efef6b28ed";
+import { appealRoute, appealDocument, appealIssues, appealLetter, documentAccess } from "./appeals.js?v=a15e787eab";
 import { regencePage } from "./regence.js?v=c4bdce58c7";
-import { regenceLocation, finderMatch, listed, localStores, searchStores, storeKey, storeLabel } from "./pharmacies.js?v=e67f8809b7";
-import { breastBenefit, breastLaw, colonLaw, directory, isCascadeSelect, pharmacyLeads, pharmacyRoutes, planHighlights, regenceVideoBenefit, topics } from "./coverage.js?v=83ccde5e16";
-import { authorizationGuide } from "./authorizations.js?v=ce8a926e1e";
+import { regenceLocation, finderMatch, listed, localStores, searchStores, storeKey, storeLabel } from "./pharmacies.js?v=2eb709a13c";
+import { breastBenefit, directory, isCascadeSelect, pharmacyLeads, pharmacyRoutes, planHighlights, regenceVideoBenefit } from "./coverage.js?v=dc51857fbe";
+import { authorizationGuide } from "./authorizations.js?v=36924f198a";
 import { currentDoctors } from "./providers.js";
 import { rewardProgram } from "./rewards.js";
 import { privateComparison, evidence, matches, hsaEstimate, reconcile, crossing } from "./insights.js?v=3570096792";
 import { householdError, parseAges } from "./inputs.js?v=17dc044e63";
-import * as E from "./engine.js?v=06de7d977c";
+import * as E from "./engine.js?v=40634375ea";
 
 const county = document.body.dataset.county || "King";
 const isKing = county === "King";
@@ -128,7 +128,7 @@ function restore(raw) {
     return [y, { ...progress, plan: m.plan, csr: ["73", "87", "94"].includes(m.csr) ? m.csr : "", paid, met: met === null ? null : Math.min(paid, dollars(met)) }];
   }));
   if (!items.has(next.item)) next.item = state.item;
-  if (!["have", "choose", "save", "find"].includes(next.mode)) next.mode = "have";
+  if (!["have", "choose", "find"].includes(next.mode)) next.mode = "have";
   if (!["low", "mid", "high"].includes(next.level)) next.level = "mid";
   next.byVideo = next.byVideo !== false;
   next.blueCard = next.blueCard === true;
@@ -271,7 +271,7 @@ function drawOptions(where) {
     : query ? `<li class="muted small">Nothing matches “${esc(query)}” yet. Try a shorter search or browse categories.</li>` : "";
   if (/vaccin|immuni[sz]|flu shot|travel shot|shingles shot|tetanus shot/i.test(query)) {
     if (!found.length) list.innerHTML = "";
-    list.insertAdjacentHTML("afterbegin", '<li><button type="button" class="link" data-guide="preventive" data-topic="vaccines">Check routine and travel vaccine coverage →</button></li>');
+    list.insertAdjacentHTML("afterbegin", '<li><button type="button" class="link" data-guide="highlights" data-topic="vaccin">View published vaccine benefits →</button></li>');
   }
   const count = list.querySelectorAll("button").length;
   feedback.querySelector("[role=status]").textContent = query ? plural(count, "result") : "";
@@ -299,7 +299,7 @@ function explain(c, design, rx = false) {
     case "uncovered": return "This isn't on your plan's drug list, so you'd pay the full price. It wouldn't count toward your deductible or out-of-pocket limit.";
     case "visitLimit": return "This exceeds the estimated visit allowance. We use the full price outside the deductible and spending limit. Verify the actual rate and possible exceptions.";
     case "breastExam": return "This assumes a covered in-network diagnostic mammogram to evaluate an abnormal finding.";
-    case "preventive": return rx ? "Your plan covers this as preventive care, at no cost to you." : "Preventive care is free in network. If the visit turns into treating a problem, that part can be billed.";
+    case "preventive": return rx ? "Your plan covers this as preventive care, at no cost to you." : "This estimate assumes $0 for eligible in-network preventive care. If the visit turns into treating a problem, that part can be billed.";
     case "first": {
       const offer = design.first.find((f) => f.rows.includes(c.row));
       const kinds = new Intl.ListFormat("en", { type: "disjunction" }).format(offer.rows.map((row) => ROW_NAMES[row].replace(/ visit$/, "")));
@@ -473,10 +473,8 @@ function drawEob(it, plan, design, chosen) {
     <header><div><h2>${esc(it.name)}</h2><p>${esc(place)}<br />${esc(planLabel(plan))}, ${state.year}</p></div><span class="stamp">Estimate, not a bill</span></header>
     ${approvalNotice(plan, [it])}
     ${it.id === "mammo_dx" ? breastNote(plan) : ""}
-    ${it.group !== "rx" && (it.preventive || topics.some(t => t[4].split(" ").includes(it.id))) ? `
-      <div class="prevention-tip">${it.preventive ? "This estimate assumes you qualify for preventive coverage at an in-network provider." : "The reason for the visit can affect your cost."}
-      <button type="button" class="link" data-guide="preventive">Check preventive benefits</button></div>` : ""}
-    ${combined ? `<div class="prevention-tip">${esc(it.note)} If the colonoscopy is preventive, ask how the two procedures will be billed. <button class="link" data-guide="preventive">Check preventive benefits</button></div>` : ""}
+    ${it.group !== "rx" && it.preventive ? '<div class="prevention-tip">This estimate assumes eligibility for in-network preventive coverage.</div>' : ""}
+    ${combined ? `<div class="prevention-tip">${esc(it.note)} Separate billing for a preventive colonoscopy can change this estimate.</div>` : ""}
     ${["colonoscopy_dx","endoscopy","colonoscopy"].includes(it.id) ? '<p><button class="link" data-item="combined_scopes">Estimate a same-day diagnostic colonoscopy and upper endoscopy →</button></p>' : ""}
     ${claims.map((c, i) => claimTable(c, design, titles[i], combined || Boolean(chosen?.est || (!chosen && estimate?.est)))).join("")}
     ${video === null ? `<p class="owe"><span>You'd owe</span><strong>${usd(owe)}</strong></p>` : `<div class="either">
@@ -495,14 +493,10 @@ function drawEob(it, plan, design, chosen) {
     ${[!combined && it.note, design.tip && ["lab", "xray", "imaging", "rx1"].includes(it.benefit) ? design.tip : ""].filter(Boolean).map((n) => `<p class="small">${esc(n)}</p>`).join("")}
     ${design.partial_csr ? `<p class="small"><a href="${esc(design.limits_source)}">CMS Washington benefit limits (ZIP)</a></p>` : ""}
     ${notes.map((n) => `<p class="note">${esc(n)}</p>`).join("")}
-    <details><summary>What to ask before you go</summary><ul class="ask">
-      ${it.group === "rx"
-        ? `<li>Ask ${esc(carrier(plan.carrier).name)} whether your exact drug, strength, and quantity are covered, and at which tier.</li><li>Ask the pharmacist for the price with and without insurance.</li>`
-        : `<li>“Are you in network for ${esc(planLabel(plan))}?” The clinic and the person treating you both need to be.</li>
-           <li>“Will you bill code ${esc(codes)}?” Different codes mean a different bill.</li>
-           <li>“Is there a separate facility fee?” Hospital-owned clinics often add one.</li>
-           <li>Ask ${esc(carrier(plan.carrier).name)} whether you need prior authorization.</li>`}
-    </ul></details>
+    <details><summary>What can change the estimate?</summary>
+      <p>${it.group === "rx" ? "Drug strength, quantity, formulary tier and approval requirements can change the amount." :
+      `This estimate uses billing code(s) ${esc(codes)}. Other codes, separate facility fees, network participation and authorization rules can change the amount.`}</p>
+    </details>
     ${it.group !== "rx" && it.group !== "dme" ? `<div class="care-actions">
       <button type="button" class="link" data-community="${linkedHospital(chosen && clinics[chosen.i]) || "guide"}">Hospital quality and fees</button>
       <button type="button" class="link" data-community="aid">Help paying a hospital bill</button>
@@ -511,7 +505,7 @@ function drawEob(it, plan, design, chosen) {
     ${hospitalPrices(hospitalRates, it)}
     ${authorizationGuide(plan, state.year, it)}
     ${reviewBill(it, owe)}
-    <button type="button" class="appeal-link" data-appeal aria-haspopup="dialog">Wrong bill or denied claim? <span>See what to do →</span></button>
+    <button type="button" class="appeal-link" data-appeal aria-haspopup="dialog">Billing and claim denials <span>Appeal documents →</span></button>
     <p class="small" style="margin:12px 0 0"><a href="${esc(plan.source || plan.summary || design.source)}">Official benefit summary</a>${plan.source || plan.summary || design.source.includes(plan.id) || plan.design === plan.id ? "" : " (standard design, the same at every insurer)"} · <a href="https://github.com/timothycrosley/benefitpredict/issues/new?template=wrong-estimate.yml">Report a site error (public)</a></p>
   </article>`;
 }
@@ -520,17 +514,17 @@ function drawEob(it, plan, design, chosen) {
 function nextYear(it, owe, inPerson = false) {
   if (state.year !== 2026) return "";
   const reset = "Your deductible and out-of-pocket limit start over on January 1, 2027.";
-  if (!state.mine[2027]) return `<p class="small">${reset} <button type="button" class="link" data-year="2027">Pick your 2027 plan</button> to compare.</p>`;
+  if (!state.mine[2027]) return `<p class="small">${reset} <button type="button" class="link" data-year="2027">Select a 2027 plan</button> to compare.</p>`;
   const { plan, design } = myPlan(2027);
   const next = items.get(it.id);
   const later = E.sum(predict(next, E.priceFor(next, net(plan)), plan, design, { paid: 0, met: null }).claims, "owe");
   const gap = later - owe;
-  return `<div class="later"><p><b>If you wait until January:</b> about ${usd(later)}${inPerson ? " in person" : ""} on ${esc(planLabel(plan))}${gap > 1 ? `, ${usd(gap)} more than now` : gap < -1 ? `, ${usd(-gap)} less than now` : ", about the same"}.</p><p class="small muted">${reset} The January figure uses that plan's typical price.${E.coverage(plan, next)?.pa ? " Preapproval required for that plan." : ""}</p></div>`;
+  return `<div class="later"><p><b>January estimate:</b> about ${usd(later)}${inPerson ? " in person" : ""} on ${esc(planLabel(plan))}${gap > 1 ? `, ${usd(gap)} more than now` : gap < -1 ? `, ${usd(-gap)} less than now` : ", about the same"}.</p><p class="small muted">${reset} The January figure uses that plan's typical price.${E.coverage(plan, next)?.pa ? " Preapproval required for that plan." : ""}</p></div>`;
 }
 
 const blueCardNote = (it) => it.group === "dme"
   ? "Regence's price file reaches this supplier only through BlueCard. The local suppliers we checked were in network, but a mail-order one wasn't. Look yours up in Regence's directory before you order."
-  : "This provider isn't on Regence's list for Individual Connect, only BlueCard, which is for other counties. Expect it to be out of network here unless Regence's directory lists it.";
+  : "Only a BlueCard price is on file. Participation in Individual Connect is unknown.";
 
 /** Say plainly when a hospital system someone looks for isn't in their insurer's network. */
 function offNetwork(carrierId, query) {
@@ -601,7 +595,7 @@ function drawClinics(it, plan, design, priced, failed) {
   const name = carrier(plan.carrier).name;
   const cards = priced.filter((r) => r.blueCard).length;
   if (!state.blueCard) priced = priced.filter((r) => !r.blueCard);
-  const cardToggle = cards ? `<label class="check"><input id="bluecard" type="checkbox" ${state.blueCard ? "checked" : ""} /> Also show ${plural(cards, "BlueCard provider")}${it.group === "dme" ? ". Check whether this supplier is in network" : ", likely out of network"}</label>` : "";
+  const cardToggle = cards ? `<label class="check"><input id="bluecard" type="checkbox" ${state.blueCard ? "checked" : ""} /> Also show ${plural(cards, "BlueCard provider")}${it.group === "dme" ? ". Check whether this supplier is in network" : ", network status unknown"}</label>` : "";
   const find = `<a href="${esc(carrier(plan.carrier).find)}">${esc(name)}'s directory</a>`;
   if (failed) {
     root.innerHTML = `<div class="panel"><h2>Where to go</h2><p>Clinic prices didn't load. Check your connection and <button type="button" class="link" data-retry>try again</button>.</p></div>`;
@@ -632,8 +626,8 @@ function drawClinics(it, plan, design, priced, failed) {
   const shown = [...matches.filter((r) => r.yours), ...matches.filter((r) => !r.yours)];
   const spread = near.length ? near.at(-1).owe - near[0].owe : 0;
   const headline = !near.length ? "No priced clinics that close. Try a wider distance."
-    : near.at(-1).owe === 0 ? "You'd owe nothing at any of these, so choose by location and quality."
-    : spread < 1 ? `You'd owe about ${usd(near[0].owe)} at any of these, so choose by location and quality.`
+    : near.at(-1).owe === 0 ? "You'd owe nothing at any of these."
+    : spread < 1 ? `You'd owe about ${usd(near[0].owe)} at any of these.`
     : `You'd owe ${usd0(near[0].owe)} to ${usd0(near.at(-1).owe)}${E.byVideo(plan, it, true).video ? " in person" : ""}, depending on where you go.`;
 
   const active = document.activeElement?.id;
@@ -658,7 +652,7 @@ function drawClinics(it, plan, design, priced, failed) {
         ${state.clinic === c.n ? clinicFeedback(true) : ""}
         ${clinicEvidence(community,c)}</li>`;
     }).join("")}</ul>
-    ${shown.length ? "" : near.length ? `<p>No match for “${esc(ui.clinicQuery)}”. It may be out of network, or ${esc(name)} may not list its price.</p>` : ""}
+    ${shown.length ? "" : near.length ? `<p>No match for “${esc(ui.clinicQuery)}”. Network data not available for this state with these search terms. Participation is unknown.</p>` : ""}
     ${offNetwork(plan.carrier, ui.clinicQuery)}${cardToggle}
     ${shown.length > 12 + ui.moreClinics ? `<button type="button" class="link" data-more>Show more (${(shown.length - 12 - ui.moreClinics).toLocaleString("en-US")} left)</button>` : ""}
     ${shown.some((r) => r.blueCard) ? `<p class="small muted" style="margin:10px 0 0"><span class="tag">BlueCard</span> ${blueCardNote(it)} See <a href="${esc(areaInfo(areas, plan, state.year)?.source || carrier(plan.carrier).find)}">Regence's network</a>.</p>` : ""}
@@ -691,7 +685,7 @@ function approvalNotice(plan, drugs) {
   const names = affected.map(d => esc(d.name) + (d.insteadOf ? ` (instead of ${esc(d.insteadOf.name)})` : ""));
   return `<div class="approval"><strong>Preapproval required</strong>
     <p>${names.join(", ")}</p>
-    ${state.mode === "choose" && state.denied ? "This scenario assumes denial." : "This estimate assumes approval."} Ask your prescriber to request prior authorization before you fill the prescription. Without approval, you may pay full price.
+    ${state.mode === "choose" && state.denied ? "This scenario assumes denial." : "This estimate assumes approval."} Without approval, you may pay full price.
     ${listLink(plan, "Check the drug list")}</div>`;
 }
 
@@ -704,7 +698,7 @@ function drugStatus(it, plan, design) {
   const out = [];
   if (found.out) out.push(line("no unlisted", "Not on this plan's drug list.", `You'd pay full price, about ${full}, unless ${esc(name)} approves an exception. Your prescriber can ask for one.`));
   else if (found.medical) out.push(line("maybe", "Check medical benefits.", "The list points to medical coverage. The pharmacy estimate here may miss clinic charges and different cost sharing."));
-  else if (found.other) out.push(line("maybe", "Listed only in other strengths or forms.", "Ask your prescriber which one the plan covers. This estimate uses the usual tier."));
+  else if (found.other) out.push(line("maybe", "Listed only in other strengths or forms.", "This estimate uses the usual tier."));
   else if (found.unsure) out.push(line("maybe", "We couldn't confirm this one.", "The drug list mentions it, but not clearly. Check before you fill it. This estimate uses the usual tier."));
   else {
     out.push(line("yes", found.tier ? `On the drug list, tier ${found.tier}` : "On the drug list, at no cost", found.tier ? `(${ROW_NAMES[`rx${found.tier}`]}).` : "as preventive care."));
@@ -714,7 +708,7 @@ function drugStatus(it, plan, design) {
   }
   if (found.conditional) out.push(line("maybe", esc(found.conditional) + ".", "This bill uses the ordinary tier. Confirm eligibility with your plan and prescriber."));
   if (found.ageLimit) out.push(line("maybe", "Age restrictions.", "Confirm that the person taking it meets the plan’s age requirements."));
-  if (E.asListed(plan, it).found?.risk) out.push(line("maybe", "If coverage falls through", `Budget about ${full} per fill outside the plan. Ask for the reason in writing and discuss an exception or appeal with your prescriber.`));
+  if (E.asListed(plan, it).found?.risk) out.push(line("maybe", "If coverage falls through", `Estimated cost outside the plan is ${full} per fill.`));
   let compare = "";
   if (it.twin) {
     const verified = care.identity?.drugs?.[it.id]?.equivalent === it.twin;
@@ -961,7 +955,7 @@ function drawKeep() {
       <label class="check" id="store-only-row"><input type="checkbox" id="store-only" /> Only show plans listing all my pharmacies</label>
       <label class="check" id="include-finders-row"><input type="checkbox" id="include-finders" /> Include finder matches that need verification</label>`;
   }
-  root.querySelector(".kept").innerHTML = state.keep.map((k, i) => `<li><span>${k.unverified ? "⚠" : "✓"} ${esc(keepName(k))}${k.npi && practiceHint(k.npi) ? `<br><small>${esc(practiceHint(k.npi))}</small>` : ""}${k.unverified ? `<br><small>${ui.doctorError ? "Directory unavailable. Search to retry." : "No current match for this provider ID. Try a new search."}</small>` : ""}</span><button type="button" class="link" data-drop="${i}" aria-label="Remove ${esc(keepName(k))}">Remove</button></li>`).join("");
+  root.querySelector(".kept").innerHTML = state.keep.map((k, i) => `<li><span>${k.unverified ? "⚠" : "✓"} ${esc(keepName(k))}${k.npi && practiceHint(k.npi) ? `<br><small>${esc(practiceHint(k.npi))}</small>` : ""}${k.unverified ? `<br><small>${ui.doctorError ? "Network data not available for this state. Directory load failed." : "Network data not available for this state under this provider ID."}</small>` : ""}</span><button type="button" class="link" data-drop="${i}" aria-label="Remove ${esc(keepName(k))}">Remove</button></li>`).join("");
   $("keep-all-row").hidden = !state.keep.some(k => !k.pharmacy);
   drawStores();
 
@@ -973,7 +967,7 @@ function drawKeep() {
   const option = (data, on, name, detail) => `<li><button type="button" ${data} aria-pressed="${on}"><span>${esc(name)}${detail ? `<br /><small class="muted">${esc(detail)}</small>` : ""}</span><span class="mark">${on ? "✓ Added" : "+ Add"}</span></button></li>`;
   root.querySelector(".options").innerHTML = places.map(({ c, i }) => option(`data-keep="${i}"`, isKept(c.n), c.n, c.c)).join("")
     + people.map((d) => option(`data-keep data-npi="${d[0]}"`, state.keep.some((k) => k.npi === d[0]), d[1], [doctors.places[d[2]], "NPI " + d[0], practiceHint(d[0])].filter(Boolean).join(" · "))).join("")
-    || (ready ? `<li class="muted small">${doctors ? "No match. Try just a last name, or the name on your bill." : ui.doctorError ? "Couldn’t load doctors. Edit your search to retry." : "Looking up doctors…"}</li>` : "");
+    || (ready ? `<li class="muted small">${doctors ? "Network data not available for this state with these search terms. Participation is unknown. Search by last name or billing name." : ui.doctorError ? "Network data not available for this state. Doctor listings could not load." : "Looking up doctors…"}</li>` : "");
 }
 
 function storeAccess(s) {
@@ -1011,11 +1005,11 @@ function drawStores() {
   $("store-only").checked = state.listedOnly;
   input.disabled = !pharmacies?.rows.length;
   if (pharmacies && !pharmacies.rows.length) {
-    $("store-help").textContent = "No local listings in these directories. Use Find pharmacies for nearby options through your insurer.";
+    $("store-help").textContent = "Network data not available for this state in these directories. Find pharmacies links to insurer lookups.";
     return;
   }
   if (!pharmacies) {
-    $("store-help").textContent = "Pharmacy listings unavailable. Use Find pharmacies for insurer links.";
+    $("store-help").textContent = "Network data not available for this state. Pharmacy listings could not load.";
     return;
   }
   const hits = query.length >= 2 ? searchStores(localStores(pharmacies, null, 2027, false), query) : [];
@@ -1028,7 +1022,7 @@ function drawStores() {
       <span class="mark">${on ? "✓ Added" : "+ Add"}</span></button></li>`;
   }).join("");
   const exact = chosen.length ? book.plans.filter(p => chosen.every(k => listed(pharmacies, stores.get(k.pharmacy), p, 2027))).length : 0;
-  $("store-help").textContent = (chosen.length ? `${plural(exact, "plan")} with directory listings for all your pharmacies before other filters. ` : "") + (query.length < 2 ? "" : hits.length ? plural(hits.length, "location") + ". " : "No match. Try a ZIP code. ")
+  $("store-help").textContent = (chosen.length ? `${plural(exact, "plan")} with directory listings for all your pharmacies before other filters. ` : "") + (query.length < 2 ? "" : hits.length ? plural(hits.length, "location") + ". " : "Network data not available for this state with these search terms. Try a ZIP code. ")
     + "Only Ambetter and CHPW Cascade Select have plan-specific listings. Other stores may participate. Confirm the location, drug and preferred pricing before enrolling.";
 }
 
@@ -1053,7 +1047,7 @@ function storeStatus(s, plan, year) {
   else if (finderMatch(s, plan.carrier)) {
     return `<a href="${esc(finderUrl(s, plan.carrier))}" target="_blank" rel="noopener noreferrer">Finder match · verify plan ↗</a>`;
   }
-  const label = confirmed ? "Listed" + (chpw && s.ninety ? " · 90-day supply" : "") : "Unverified · check with insurer";
+  const label = confirmed ? "Listed" + (chpw && s.ninety ? " · 90-day supply" : "") : "Network data not available for this state at this pharmacy";
   return `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${label} ↗</a>${s.zipApproximation ? " · ZIP crosses county lines" : ""}`;
 }
 
@@ -1065,10 +1059,10 @@ function helpLine(help, skip = []) {
   const link = `<a href="https://www.hca.wa.gov/free-or-low-cost-health-care/i-need-medical-dental-or-vision-care/${ended ? "after-pregnancy-coverage" : "pregnant-individuals"}">${ended ? "After-Pregnancy Coverage" : "Apple Health for pregnant individuals"}</a>`;
   const who = ended ? "The adult who was recently pregnant" : "The pregnant adult";
   const covers = ended
-    ? "free Apple Health until 12 months after the month the pregnancy ended, even if they didn't have it while pregnant, whatever their immigration status. Apply any time before then. They'll need other coverage once it ends."
-    : "free coverage for the pregnancy and 12 months after, whatever their immigration status, with no work rules. Apply any time.";
-  const pregnant = help.pregnant ? `<p class="note"><b>${who} likely qualifies for ${link}:</b> ${covers} ${!help.nobodyLeft ? `These prices leave them out${skip.length ? ", along with the pregnancy care in your list" : ""}.` : "Check that before buying a plan. The prices below are without financial help."}</p>`
-    : ui.pregnant && pregnantAdult() !== null ? `<p class="small">This income looks too high for ${link} (the limit is 215% of the poverty level${ended ? "" : ", counting the baby"}).</p>` : "";
+    ? "free Apple Health until 12 months after the month the pregnancy ended, even if they didn't have it while pregnant, whatever their immigration status. Applications are accepted during that period."
+    : "free coverage for the pregnancy and 12 months after, whatever their immigration status, with no work rules. Applications are accepted year-round.";
+  const pregnant = help.pregnant ? `<p class="note"><b>${who} likely qualifies for ${link}:</b> ${covers} ${!help.nobodyLeft ? `These prices leave them out${skip.length ? ", along with the pregnancy care in your list" : ""}.` : "The prices below are without financial help."}</p>`
+    : ui.pregnant && pregnantAdult() !== null ? `<p class="small">This income exceeds the screening threshold for ${link} (the limit is 215% of the poverty level${ended ? "" : ", counting the baby"}).</p>` : "";
   if (help.nobodyLeft) return pregnant + kids;
   return pregnant + kids + adultHelp(help);
 }
@@ -1087,7 +1081,7 @@ function adultHelp(help) {
   if (help.medicaid) {
     const adults = `<a href="https://www.hca.wa.gov/free-or-low-cost-health-care/i-need-medical-dental-or-vision-care/individual-adults">Apple Health for Adults</a>`;
     const rules = `<a href="https://www.hca.wa.gov/about-hca/news/announcements/washington-state-delay-enforcement-new-medicaid-work-requirements-through-june-30-2027">Washington’s work reporting update</a>`;
-    return `<p class="note"><b>Check ${adults} before buying.</b> We use annual income as a rough screen. Monthly income, age and other factors affect eligibility. ${help.stateAid ? "State savings shown assume you cannot get Apple Health." : "These are full marketplace prices."} Reporting starts January 1, 2027. Under ${rules}, missing these requirements alone won’t end or prevent coverage through June 30, 2027.</p>`;
+    return `<p class="note"><b>Possible eligibility for ${adults}.</b> We use annual income as a rough screen. Monthly income, age and other factors affect eligibility. ${help.stateAid ? "State savings shown assume you cannot get Apple Health." : "These are full marketplace prices."} Reporting starts January 1, 2027. Under ${rules}, missing these requirements alone won’t end or prevent coverage through June 30, 2027.</p>`;
   }
   if (help.employer) return '<p class="small">Full premiums shown because you reported qualifying job-based coverage.</p>';
   if (help.noFederal && !help.stateAid) return `<p class="small">Your income is above the Cascade Care Savings limit. Prices reflect full premiums.</p>`;
@@ -1114,7 +1108,7 @@ function travelFilter() {
   return `<section class="travel-filter" aria-label="Travel">
     <label for="travel">Nearby states I spend time in</label>
     <select id="travel" aria-describedby="travel-note" ${options.length ? "" : "disabled"}>
-      <option value="">${!areas ? "Data unavailable" : !options.length ? "No more states" : chosen.length ? "Add another state" : "Add a state"}</option>
+      <option value="">${!areas ? "No travel listings loaded" : !options.length ? "No more states" : chosen.length ? "Add another state" : "Add a state"}</option>
       ${options.map(([code, name]) => `<option value="${code}">${esc(name)}</option>`).join("")}
     </select>
     ${chosen.length ? `<div class="chips">${chosen.map(code => {
@@ -1190,7 +1184,7 @@ function drawChoose() {
     ${helpLine(help, skip)}
     ${selectedStores.length ? `<p class="small">${storeFilter
       ? `<button type="button" class="link" id="toggle-stores">${storeFilter}</button>`
-      : "No plans in these results list every pharmacy you chose. Check with the insurer."}</p>` : ""}
+      : "Network data not available for this state across all selected pharmacies. Participation is unknown."}</p>` : ""}
     ${state.listedOnly && state.includeFinders ? '<p class="small muted">Includes finder matches. Verify your plan before enrolling.</p>' : ""}
     <div class="toolbar" id="filters">
       <label>Sort by <select id="sort">${[["total", "Estimated cost"], ["fit", "Most matches"], ["best", "Best-case cost"], ["worst", "Worst-case cost"], ["monthly", "Monthly premium"]].map(([v, t]) => `<option value="${v}" ${state.sort === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
@@ -1204,12 +1198,12 @@ function drawChoose() {
       <label class="check"><input id="hsaOnly" type="checkbox" ${state.hsaOnly ? "checked" : ""}> HSA-eligible plans only</label>
     </div>
     ${travelFilter()}`;
-  if (!rows.length) { drawPeek(); root.innerHTML = `${head}<div class="panel"><h2>No plans match</h2><p>${state.insurer || state.hsaOnly ? "Try another insurer, level or HSA setting." : state.travel.length ? "We couldn’t verify routine care in every selected state with these filters. Other plans may offer care there. Remove a state or check the insurer’s directory." : state.listedOnly ? "No plan at this level has confirmed listings for every pharmacy you chose. Turn off the pharmacy filter to include unverified plans." : "Change the level to see more plans."}</p>${state.insurer || state.hsaOnly ? '<button class="link" type="button" id="clear-company-hsa">Clear insurer and HSA filters</button>' : ""}</div>`; return; }
+  if (!rows.length) { drawPeek(); root.innerHTML = `${head}<div class="panel"><h2>No plans match</h2><p>${state.insurer || state.hsaOnly ? "Try another insurer, level or HSA setting." : state.travel.length ? "We couldn’t verify routine care in every selected state with these filters. Other plans may offer care there. Remove a state or check the insurer’s directory." : state.listedOnly ? "Network data not available for this state across all selected pharmacies and filters. Turn off the pharmacy filter to include unverified plans." : "Change the level to see more plans."}</p>${state.insurer || state.hsaOnly ? '<button class="link" type="button" id="clear-company-hsa">Clear insurer and HSA filters</button>' : ""}</div>`; return; }
 
   const best = rows[0];
   const eligible = rows.find(r => r.plan.hsa);
   $("hsa-result").textContent = best.months < 12 ? "Only available for a full year." : eligible ? hsaText(eligible) && planLabel(eligible.plan) + " · " + hsaText(eligible) : "No HSA plans in these results.";
-  const reason = { total: "Lowest estimated cost", fit: "Most matches", best: "Lowest best-case cost", worst: "Lowest worst-case cost", monthly: "Lowest monthly premium" }[state.sort];
+  const reason = { total: "Lowest estimated cost for the care you entered", fit: "Most matches", best: "Lowest best-case cost", worst: "Lowest worst-case cost", monthly: "Lowest monthly premium" }[state.sort];
   const key = ["monthly","fit"].includes(state.sort) ? "total" : state.sort;
   const annual = best[key];
   const gross = best.gross[key];
@@ -1228,6 +1222,9 @@ function drawChoose() {
       <div class="overview">
         <div>
           <div class="eyebrow">${help.medicareCheck || help.medicaid || help.nobodyLeft ? "Illustrative estimate" : reason} · 2027${state.insurer || state.hsaOnly ? " · Filtered results" : ""}</div>
+          <details class="ranking-info"><summary><span aria-hidden="true">ⓘ</span> How ranking works</summary>
+            <p>The selected sort and filters determine the order. Cost ranking leaves out network fit, plan quality and whether your drugs are covered. Estimates use available drug prices and benefit rules. “Most matches” counts recorded matches separately.</p>
+          </details>
           <h2>${esc(planLabel(best.plan))}</h2>
           <p class="big">${usd0(annual)} <span>/ ${best.months === 12 ? "year" : best.months+" months"} · ${scenario}</span></p>
         </div>
@@ -1252,7 +1249,7 @@ function drawChoose() {
       ${!isKing && best.run.lines.some(l => l.item.group === "rx" && !l.item.any_generic && !care.lists[best.plan.drugs]) ? '<p class="note">Drug coverage is unverified. Check prices and preapproval with the insurer before choosing this plan.</p>' : ""}
       ${best.design.stale ? `<p class="note">${esc(best.design.stale)}</p>` : ""}
       ${unlisted(best.run).length ? `<p class="note unlisted">This plan's drug list leaves out ${esc(unlisted(best.run).map((l) => l.item.name).join(" and "))}. The price includes paying for it in full.</p>` : ""}
-      ${kept.length && ui.keepAll && !keepsAll.length ? `<p class="note">No rate file matches all your doctors and clinics. Showing the closest matches (${kept.length - fewest} of ${kept.length}).</p>` : ""}
+      ${kept.length && ui.keepAll && !keepsAll.length ? `<p class="note">Network data not available for this state across all selected doctors and clinics. Showing the closest matches (${kept.length - fewest} of ${kept.length}).</p>` : ""}
       ${state.rewards ? `<p class="small">Totals include estimated rewards where eligible. Check activities and deadlines, especially with a late start.</p>` : ""}
       ${family}
       ${rationale(rows)}
@@ -1298,7 +1295,7 @@ function storeSummary(r) {
   if (r.stores.length === 1) {
     if (r.plan.carrier === "regence" && regenceLocation(r.stores[0])) return "Listed in Regence’s pharmacy finder";
     if (r.finderCount) return "Pharmacy finder match · verify plan";
-    return remaining ? "Pharmacy unverified" : "✓ Pharmacy listed";
+    return remaining ? "Network data not available for this state at this pharmacy" : "✓ Pharmacy listed";
   }
   if (r.plan.carrier === "regence") {
     const count = r.stores.filter(regenceLocation).length;
@@ -1322,7 +1319,7 @@ function planRow(r) {
   return `<div class="plan-wrap">
     <input type="checkbox" data-select="${plan.id}" aria-label="Compare ${esc(planLabel(plan))}" ${selected.has(plan.id) ? "checked" : ""}>
     <details class="plan"><summary>
-      <div><b>${esc(planLabel(plan))}</b><br /><span class="small muted">${esc(tags)}${r.kept.length ? ` · ${r.kept.length - r.missing} of ${r.kept.length} likely provider matches · confirm` : ""}${state.sort === "fit" ? ` · ${matches(r).count}/${matches(r).total} total matches` : ""}${r.help.csr && plan.csr === "unknown" ? ' <span class="tag warn">Silver savings missing</span>' : ""}${quality.borrowed.length ? ` <span class="tag warn" title="${esc(pricingNote)}">Limited pricing data</span>` : ""}${quality.risk.length ? ' <span class="tag warn">Check drug coverage</span>' : ""}${r.savings.state > 0 ? ` <span class="tag">State savings</span>` : ""}${r.help.csr && plan.csr === "standard" ? ` <span class="tag">Silver ${r.help.csr}</span>` : ""}${r.videoSaves >= 1 ? ` <span class="tag">Video saves ${usd0(r.videoSaves)}</span>` : ""}${approvals.length ? ` <span class="tag warn">Preapproval required · ${approvals.length}</span>` : ""}${unlisted(run).length ? ` <span class="tag unlisted">${unlisted(run).length === 1 ? `${esc(unlisted(run)[0].item.name.split(" ")[0])} not on list` : `${unlisted(run).length} medicines not on list`}</span>` : ""}</span>${r.stores.length ? `<span class="benefit-label${r.listedCount < r.stores.length ? " pending" : ""}">${storeSummary(r)}</span>` : ""}${r.total < r.gross.total ? `<span class="benefit-label">${esc(r.program.name)} · −${usd0(r.gross.total - r.total)} estimated</span>` : highlights.length ? `<span class="benefit-label">${esc(highlights[0].label)}</span>` : ""}</div>
+      <div><b>${esc(planLabel(plan))}</b><br /><span class="small muted">${esc(tags)}${r.kept.length ? ` · ${r.kept.length - r.missing} of ${r.kept.length} provider matches · other matches unknown` : ""}${state.sort === "fit" ? ` · ${matches(r).count}/${matches(r).total} total matches` : ""}${r.help.csr && plan.csr === "unknown" ? ' <span class="tag warn">Silver savings missing</span>' : ""}${quality.borrowed.length ? ` <span class="tag warn" title="${esc(pricingNote)}">Limited pricing data</span>` : ""}${quality.risk.length ? ' <span class="tag warn">Check drug coverage</span>' : ""}${r.savings.state > 0 ? ` <span class="tag">State savings</span>` : ""}${r.help.csr && plan.csr === "standard" ? ` <span class="tag">Silver ${r.help.csr}</span>` : ""}${r.videoSaves >= 1 ? ` <span class="tag">Video saves ${usd0(r.videoSaves)}</span>` : ""}${approvals.length ? ` <span class="tag warn">Preapproval required · ${approvals.length}</span>` : ""}${unlisted(run).length ? ` <span class="tag unlisted">${unlisted(run).length === 1 ? `${esc(unlisted(run)[0].item.name.split(" ")[0])} not on list` : `${unlisted(run).length} medicines not on list`}</span>` : ""}</span>${r.stores.length ? `<span class="benefit-label${r.listedCount < r.stores.length ? " pending" : ""}">${storeSummary(r)}</span>` : ""}${r.total < r.gross.total ? `<span class="benefit-label">${esc(r.program.name)} · −${usd0(r.gross.total - r.total)} estimated</span>` : highlights.length ? `<span class="benefit-label">${esc(highlights[0].label)}</span>` : ""}</div>
       ${fig("Premium/mo", r.monthly, "monthly")}${fig("Your care", r.care)}${fig("Best case", r.best, "best")}${fig("Expected", r.total, "total")}${fig("Worst case", r.worst, "worst")}
     </summary><div class="body">
       ${approvalNotice(plan, approvals)}
@@ -1336,7 +1333,7 @@ function planRow(r) {
       ${areaPreview(plan, 2027)}
       <p class="small">WA Attorney General · ${complaintSummary(complaints, plan)}. <button type="button" class="link" data-guide="complaints" data-for-plan="${plan.id}">Complaint history and limits</button></p>
       <div class="plan-guides"><button class="link" data-guide="pharmacy" data-for-plan="${plan.id}">Find pharmacies</button>
-        <button class="link" data-guide="preventive" data-for-plan="${plan.id}">Preventive benefits</button></div>
+</div>
       <p class="small">Deductible ${usd0(design.deductible)}${design.rx_deductible ? ` (plus ${usd0(design.rx_deductible)} for drugs)` : ""} · Out-of-pocket limit ${usd0(design.oop_max)} · <a href="${esc(plan.source || plan.summary || design.source)}">Benefit summary</a></p>
       ${r.savings.credit || r.savings.state ? `<table class="lines"><caption>Monthly premium</caption><tbody>
         <tr><th scope="row">Full price</th><td>${usd(r.savings.full)}</td></tr>
@@ -1349,7 +1346,7 @@ function planRow(r) {
       ${r.stores.length ? `<h3>Your pharmacies</h3><ul class="ticks">${r.stores.map(s =>
         `<li class="${listed(pharmacies, s, plan, 2027) ? "yes" : plan.carrier === "regence" && regenceLocation(s) ? "" : "maybe"}">${esc(storeLabel(s))} · ${storeStatus(s, plan, 2027)}</li>`).join("")}</ul>` : ""}
       ${plan.carrier === "regence" && r.stores.some(regenceLocation) ? `<p class="small">${pharmacyRoutes.regence[1]} ${regenceNetwork(plan, 2027)}</p>` : ""}
-      ${r.kept.length ? `<h3 style="margin-top:14px">Your doctors and clinics</h3><ul class="ticks">${r.kept.map((k) => `<li class="${k.how === "direct" ? "yes" : "no"}">${esc(k.name)}${k.how === "direct" ? " · Likely match, confirm" : ` <span class="muted">${{ bluecard: "BlueCard only, check Regence's directory", referral: "only with a Kaiser referral" }[k.how] || "No match in rate files"}</span>`}</li>`).join("")}</ul>` : ""}
+      ${r.kept.length ? `<h3 style="margin-top:14px">Your doctors and clinics</h3><ul class="ticks">${r.kept.map((k) => `<li class="${k.how === "direct" ? "yes" : "muted"}">${esc(k.name)}${k.how === "direct" ? " · Likely match, confirm" : ` <span class="muted">${{ bluecard: "BlueCard only, check Regence's directory", referral: "only with a Kaiser referral" }[k.how] || "Network data not available for this state at this provider"}</span>`}</li>`).join("")}</ul>` : ""}
       ${notes.map((n) => `<p class="note" style="margin-top:10px">${esc(n)}</p>`).join("")}
       <p style="margin:14px 0 0"><button type="button" class="btn" data-use="${plan.id}">See bills and clinics on this plan</button></p>
     </div></details></div>`;
@@ -1470,27 +1467,6 @@ function drawAbout() {
   </ul></section>`;
 }
 
-function drawSavings() {
-  const { plan } = myPlan();
-  const label = planLabel(plan) + " · " + state.year;
-  $("saving-plan-name").textContent = label;
-  drawAppealHelp($("saving-appeal"));
-  const v = plan.virtual;
-  const free = v?.free?.map(row => ROW_NAMES[row] + "s") || [];
-  const offer = free.length ? "$0 by video for " + new Intl.ListFormat("en").format(free) + ". "
-    : v?.copay?.pcp != null ? usd0(v.copay.pcp) + " for a primary care video visit. " : "";
-  $("saving-video").innerHTML = `<strong>${esc(label)}</strong><br>` +
-    (offer ? esc(offer) + videoTerms(plan, false) : "We haven’t confirmed a reduced video rate. Check the cost with the insurer before booking.");
-  const rates = items.get("mri_knee")?.price?.[net(plan)];
-  const example = $("saving-mri");
-  example.hidden = !rates || rates.est || rates.high <= rates.low;
-  if (!example.hidden) {
-    example.innerHTML = `<strong>Knee MRI · ${esc(label)}</strong><br>
-      ${usd0(rates.low)} to ${usd0(rates.high)} across ${localLabel} clinics (10th to 90th percentile).
-      These are estimated negotiated prices before insurance pays its share. Hospital fees may be extra.`;
-  }
-}
-
 function resetCareSearch() {
   ui.group.have = items.get(state.item).group;
   ui.query.have = $("have-q").value = ui.clinicQuery = "";
@@ -1514,7 +1490,7 @@ async function drawFind() {
   $("map-care").value = service.id;
   save();
   try {
-    const { createFinder } = await import("./find.js?v=c9587f294b");
+    const { createFinder } = await import("./find.js?v=9794b91316");
     if (token !== findToken || state.mode !== "find") return;
     findView ??= createFinder({ load, esc, usd, usd0, zips, miles:E.miles, community, pharmacies, storeKey,
       storeStatus, listed, finderMatch, clinicEvidence, estimate(id, name) {
@@ -1555,10 +1531,9 @@ async function drawFind() {
 function drawMode() {
   $("steps").hidden = state.mode !== "choose";
   for (const b of document.querySelectorAll("[data-mode]")) b.setAttribute("aria-pressed", String(b.dataset.mode === state.mode));
-  for (const mode of ["have", "choose", "save", "find"]) $(mode).hidden = state.mode !== mode;
+  for (const mode of ["have", "choose", "find"]) $(mode).hidden = state.mode !== mode;
   drawPeek();
-  if (state.mode === "save") { drawSavings(); save(); }
-  else if (state.mode === "find") drawFind();
+  if (state.mode === "find") drawFind();
   else if (state.mode === "have") drawHave();
   else { drawKeep(); drawChoose(); }
 }
@@ -1588,17 +1563,6 @@ function wire() {
   $("eob").addEventListener("submit", checkBill);
   $("eob").addEventListener("reset", e => { e.target.querySelector("[role=status]").textContent = ""; });
   $("guides").hidden = false;
-  $("save").addEventListener("click", e => {
-    const button = e.target.closest("button");
-    if (!button) return;
-    const { jump, tool, focus } = button.dataset;
-    if (tool) { state.mode = tool; drawMode(); }
-    if (jump || focus) {
-      const destination = $(jump ? "saving-" + jump : focus);
-      destination.focus({ preventScroll: true });
-      destination.scrollIntoView({ block: jump ? "start" : "center" });
-    }
-  });
   document.addEventListener("click", event => {
     if (event.target.closest("[data-open-map]")) {
       ui.openClinics = true;
@@ -1966,41 +1930,38 @@ function showAppeals() {
   const route = appealRoute(plan, state.year);
   const link = (url, label) => `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${esc(label)} ↗</a>`;
   modal("Bill corrections and appeals", `<div class="guide appeal-guide">
-    <p>Start with the plan you had on the date of care. A difference from this estimate alone doesn’t mean the bill is wrong.</p>
+    <p>Coverage depends on the plan in effect on the service date. A difference from this estimate alone doesn’t mean the bill is wrong.</p>
     <div class="guide-note">
       <b>${esc(planLabel(plan))} · ${state.year}</b>
       <p>${esc(route?.instructions || "Follow the filing instructions on your denial notice or call the member number on your insurance card.")}</p>
-      ${route?.booklet ? `<p>File an internal appeal within <b>${route.deadlineDays} days</b> of receiving the original adverse decision.</p>` : ""}
+      ${route?.booklet ? `<p>Internal appeal deadline · <b>${route.deadlineDays} days</b> from receipt of the original adverse decision.</p>` : ""}
       ${route ? link(route.url, route.label) : ""}
       ${route?.booklet ? `<p>${link(route.booklet, "Your plan’s appeal instructions (PDF)")}</p>` : ""}
     </div>
-    <p class="small"><strong>Check the denial deadline now.</strong> Follow the notice even while seeking a correction or filing a complaint. If waiting could seriously jeopardize your health, call the insurer now to request an expedited review and ask your clinician to support it.</p>
+    <p class="small">The insurer’s notice lists deadlines. Expedited review may have different timing.</p>
     <h3>What happened?</h3>
     <details class="topic"><summary>The bill has a mistake or looks too high</summary>
-      <p>Ask the provider for an itemized bill. Compare the date, services, quantities and payments with the insurer’s explanation of benefits (EOB). The EOB shows your share of a processed claim.</p>
-      <p>For a duplicate charge, wrong code or missing payment, call the billing office. Ask for a correction, a resubmitted claim if needed and a written hold on collections while they investigate. Confirm any hold and due date.</p>
-      <p>If there’s no EOB, ask whether the provider billed the right plan. If the insurer used the wrong deductible or network rate, ask it to reprocess the claim and check your appeal deadline.</p>
+      <p>An itemized bill shows service dates, codes and quantities. An explanation of benefits (EOB) shows how the insurer processed the claim.</p>
       ${link("https://www.cms.gov/initiatives/your-patient-rights/medical-bill-rights/get-help/guides-resources/check-your-bill-errors", "Federal bill checklist")}
     </details>
     <details class="topic"><summary>My insurer denied care, a drug or payment</summary>
-      <p>Ask the insurer for the reason in writing, the policy provision and the records it relied on. Ask your clinician for supporting notes or a letter of medical necessity. For a drug, ask your prescriber about prior authorization or a formulary exception.</p>
-      <p>Use the member appeal process above. Include the claim or authorization number, date of care, denial, relevant records and the decision you want changed. Keep copies, call reference numbers and proof of submission.</p>
+      <p>A denial notice identifies the reason for a decision and the insurer’s review process.</p>
       <div id="dialog-appeal"></div>
       ${link("https://www.insurance.wa.gov/insurance-resources/health-insurance/appealing-health-insurance-denial/how-appeal-health-insurance-denial", "Washington appeal guide")}
     </details>
     <details class="topic"><summary>I got a surprise out-of-network bill</summary>
-      <p>Emergency care and some services at in-network facilities may have special protections. Ask the insurer and billing office to review the charge under Washington’s Balance Billing Protection Act (RCW 48.49.020) and the federal No Surprises Act and confirm your in-network share. If unresolved, contact the state insurance commissioner.</p>
+      <p>Washington and federal billing protections may apply to emergency care and certain services at in-network facilities.</p>
       ${link("https://www.insurance.wa.gov/insurance-resources/health-insurance/how-health-insurance-works/what-consumers-need-know-about-surprise-or-balance-billing", "Washington surprise billing protections")}
     </details>
     <details class="topic"><summary>My appeal failed or the insurer isn’t responding</summary>
-      <p><b>Denial upheld?</b> Check the final notice for independent external review eligibility, filing instructions and the deadline. In urgent cases, ask if you can request external review alongside your internal appeal.</p>
+      <p>Final notices may include external review eligibility and deadlines.</p>
       ${link("https://www.healthcare.gov/using-marketplace-coverage/appealing-insurance-company-decisions/", "External and urgent reviews")}
-      <p><b>Delays, mishandling or possible rule violations?</b> File a complaint with Washington’s Office of the Insurance Commissioner. A complaint doesn’t replace an appeal.</p>
+      <p>Washington’s insurance commissioner accepts complaints. Complaint and appeal processes are separate.</p>
       ${link("https://www.insurance.wa.gov/complaints-appeals-fraud/complaints/file-complaint-or-check-your-complaint-status", "File a Washington insurance complaint")}
     </details>
     <p class="small muted">Send claim details only through official channels. Never post medical or insurance information in a public site report.</p>
   </div>`);
-  drawAppealHelp($("dialog-appeal"), state.mode === "save" ? $("saving-appeal").querySelector("select").value : "medical");
+  drawAppealHelp($("dialog-appeal"), "medical");
 }
 
 function privacySettings() {
@@ -2084,7 +2045,7 @@ function caution(r) {
   const statewide = new Set(r.run.lines.filter(l => l.item.price?.[net(r.plan)]?.statewide).map(l => l.item.name));
   const notes = [
     ["Silver savings terms unavailable. Uses base cost sharing", r.help.csr && r.plan.csr === "unknown" ? [planLabel(r.plan)] : []],
-    ["Statewide price estimate", [...statewide], "We found no local rates for these services. Ask your provider for a quote."],
+    ["Statewide price estimate", [...statewide], "We found no local rates for these services. Provider quotes may differ."],
     ["Limited pricing data", e.borrowed.filter(name => !statewide.has(name)), pricingNote], ["Fewer than ten local rates", e.sparse],
     ["Estimated benefit rules", e.assumed], ["Drug coverage needs review", e.risk],
   ].filter(([,list]) => list.length);
@@ -2109,12 +2070,12 @@ function rationale(rows) {
   const key = state.sort;
   const gap = (x,y) => Math.abs(x-y) < .01 ? "the same" : `${usd(Math.abs(x-y))} ${x < y ? "less" : "more"}`;
   const changes = ["best","high"].some(k => rows.some(r => r[k] < a[k]));
-  return `${key === "total" && near.length > 1 ? `<p class="note"><b>Close call</b> · ${near.length} plans within $100 for this period. Compare networks and drug rules before deciding.</p>` : ""}
+  return `${key === "total" && near.length > 1 ? `<p class="note"><b>Close call</b> · ${near.length} plans within $100 for this period. Network fit and drug coverage are separate from this cost comparison.</p>` : ""}
     ${caution(a)}
     ${evidence(a).risk.length ? `<p class="small">With restricted or uncertain medicines priced outside coverage, estimated total ${usd0(alternateTotal(a,[],{denied:true}))}. With coverage, ${usd0(alternateTotal(a,[],{denied:false}))}.</p>` : ""}
     ${a.run.lines.some(l => l.item.insteadOf) ? '<p class="small">Includes a brand or generic substitution. Check the medicine in the plan breakdown.</p>' : ""}
     ${key === "total" && changes ? '<p class="small">Using lower or higher clinic prices changes which plan costs least.</p>' : ""}
-    <details><summary>Why this plan?${key === "fit" ? ` ${matches(a).count} of ${matches(a).total} matches` : ""}</summary>
+    <details><summary>Cost breakdown and comparison${key === "fit" ? ` ${matches(a).count} of ${matches(a).total} matches` : ""}</summary>
     ${b ? `<p>Compared with ${esc(planLabel(b.plan))}, your premiums cost ${gap(a.premium,b.premium)} and expected care costs ${gap(a.care,b.care)}. The expected total is ${gap(a.total,b.total)}${state.rewards ? " after estimated rewards" : ""}.</p>` : "<p>Only one eligible plan matches these filters.</p>"}
     <p>At low and high prices for this care, totals are ${usd0(a.best)} and ${usd0(a.high)}. Your actual bills can fall outside that range.</p>
     ${a.videoSaves >= 1 ? `<p>Eligible video visits reduce estimated care by ${usd0(a.videoSaves)}.</p>` : ""}
@@ -2238,7 +2199,7 @@ function wireComparison(plans) {
           ${r.stores.length ? ` · listed pharmacies ${stores26} → ${r.listedCount}` : ""}
           ${actual === null ? "" : `<br>After aid, before rewards · ${usd0(r.gross.total)} vs ${usd0(actual)} in 2026 (${change(r.gross.total-actual)})`}</p>`;
       }).join("")}
-      <p class="small">Also consider the closest plans across your filtered results. We prioritize provider, pharmacy and medicine matches, then the closest individual deductible, spending limit and finally lower expected cost.</p>
+      <p class="small">Similarity is calculated within your filters using provider, pharmacy and medicine matches, then the closest individual deductible, spending limit and finally lower expected cost.</p>
       <button class="link" id="alternatives">Compare ${alternatives.length} closest ${alternatives.length === 1 ? "plan" : "plans"}</button>`;
     $("alternatives").onclick = () => {
       const old = [$("previous").value,$("previous-level").value,$("previous-payment").value];
@@ -2258,8 +2219,8 @@ function wireComparison(plans) {
     const max = ["therapy","pcp","specialist"].includes(item.id) ? 52 : 12;
     const hit = crossing(plans.map(r => r.total), n => plans.map(r => alternateTotal(r,[{item,qty:n}])),max);
     $("cross-result").textContent = hit
-      ? `At ${hit.n} additional visits or fills, ${planLabel(plans[hit.other].plan)} first beats ${planLabel(plans[hit.winner].plan)} (${usd(hit.totals[hit.other])} vs ${usd(hit.totals[hit.winner])}). The order may change again.`
-      : `No other compared plan beats the initial lowest estimate with 1–${max} additional visits or fills.`;
+      ? `At ${hit.n} additional visits or fills, ${planLabel(plans[hit.other].plan)} first costs less than ${planLabel(plans[hit.winner].plan)} (${usd(hit.totals[hit.other])} vs ${usd(hit.totals[hit.winner])}). The order may change again.`
+      : `No other compared plan has a lower total with 1–${max} additional visits or fills.`;
   };
 }
 
@@ -2331,7 +2292,7 @@ function showGuide(kind, planId, topic) {
   const highlights = kind === "highlights";
   const current = state.mode !== "choose";
   const year = current ? state.year : 2027;
-  modal(geography ? "Where to get care" : pharmacy ? "Find pharmacies" : highlights ? "Plan highlights" : "What counts as preventive care?", `
+  modal(geography ? "Where to get care" : pharmacy ? "Find pharmacies" : "Plan highlights", `
     <div class="guide">
       <div class="guide-fields">
         <label>Year<select id="guide-year"><option>2026</option><option>2027</option></select></label>
@@ -2341,8 +2302,8 @@ function showGuide(kind, planId, topic) {
       ${highlights ? '<p class="small muted">Selected benefits with published sources. Other plans may also cover these services. To include rewards in annual estimates, select “Include rewards in my estimate” when comparing plans.</p>' : ""}
       ${geography ? `<label for="area-mode">Show me</label>
         <select id="area-mode"><option value="care">Medical care locations</option><option value="sold">Where residents can enroll</option></select>` : ""}
-      <label for="guide-search">${geography ? "Search listed locations" : pharmacy ? "Search local listings" : highlights ? "Search benefits or plans" : "Explore preventive care"}</label>
-      <input type="search" autocomplete="off" id="guide-search" placeholder="${geography ? "State, listed city or WA county" : pharmacy ? "Pharmacy, address, city or ZIP" : highlights ? "Try travel, rewards or a plan name" : "Try vaccines, colonoscopy or blood tests"}">
+      <label for="guide-search">${geography ? "Search listed locations" : pharmacy ? "Search local listings" : "Search benefits or plans"}</label>
+      <input type="search" autocomplete="off" id="guide-search" placeholder="${geography ? "State, listed city or WA county" : pharmacy ? "Pharmacy, address, city or ZIP" : "Try travel, rewards or a plan name"}">
       ${pharmacy ? '<label class="check"><input type="checkbox" id="ninety"> Only CHPW locations listed for 90-day supplies</label>' : ""}
       <p role="status" id="guide-count" class="small muted"></p>
       <div id="guide-results"></div>
@@ -2396,7 +2357,7 @@ function showGuide(kind, planId, topic) {
     const benefits = $("guide-benefits");
     if (benefits.dataset.selection !== selection) {
       benefits.dataset.selection = selection;
-      benefits.innerHTML = pharmacy ? networkGuide(plan, y) : preventionGuide(plan, y);
+      benefits.innerHTML = networkGuide(plan, y);
     }
     if (pharmacy) {
       search.hidden = search.labels[0].hidden = !local;
@@ -2405,13 +2366,13 @@ function showGuide(kind, planId, topic) {
       if (extended.closest("label").hidden) extended.checked = false;
       if (!local) {
         $("guide-results").innerHTML = "";
-        $("guide-count").textContent = pharmacies ? "Use the insurer’s lookup above. We don’t have local listings for this plan." : "Local listings unavailable. Use the insurer links above.";
+        $("guide-count").textContent = pharmacies ? "Network data not available for this state under this plan. No local listings in this directory." : "Network data not available for this state. Insurer directories are linked above.";
         return;
       }
       const leads = !plan && !extended.checked ? pharmacyLeads(books[y].plans, search.value) : [];
       const hits = searchStores(localStores(pharmacies, plan, y, extended.checked), search.value);
       const partial = plan && !isCascadeSelect(plan) && plan.carrier !== "ambetter";
-      $("guide-count").textContent = hits.length ? plural(hits.length, "location") + (partial ? " in the finder · verify your plan" : "") : "No local match. Check the insurer before ruling out a pharmacy.";
+      $("guide-count").textContent = hits.length ? plural(hits.length, "location") + (partial ? " in the finder · verify your plan" : "") : "Network data not available for this state with these search terms. The pharmacy may participate.";
       const examples = leads.length ? `<div class="suggestions"><b>Check these insurer references</b>
         <p>These examples don’t confirm a particular store or plan.</p>
         ${leads.map(pharmacyRoute).join("")}</div>` : "";
@@ -2444,22 +2405,6 @@ function showGuide(kind, planId, topic) {
         };
       }
       if ($("more-locations")) $("more-locations").onclick = () => { limit += 12; refresh(); };
-    } else {
-      const words = search.value.toLowerCase().trim().split(/\s+/);
-      const notes = plan ? planHighlights(plan, y) : [];
-      const results = topics.filter(([title, eligible, other, , keywords]) =>
-        words.every(w => [title, eligible, other, keywords].join(" ").toLowerCase().includes(w)));
-      $("guide-count").textContent = results.length ? "General guidance for in-network care. Age, risk and timing matter." : "No topic found. Try a shorter search or ask your plan.";
-      $("guide-results").innerHTML = results.map(([title, eligible, other, url, ids]) =>
-        `<details class="topic" ${search.value || (current && ids.split(" ").includes(state.item)) ? "open" : ""}>
-          <summary>${title}</summary><b>Often preventive</b><p>${eligible}</p>
-          ${ids.startsWith("vaccine") && notes.some(h => h.topic === "vaccine") ? benefitList(notes.filter(h => h.topic === "vaccine"))
-            : `<b>Check separately</b><p>${other}</p>`}
-          ${ids.includes("colonoscopy") && notes.some(h => h.topic === "colonoscopy") ? benefitList(notes.filter(h => h.topic === "colonoscopy")) : ""}
-          ${ids.includes("colonoscopy") ? `<p><a href="${colonLaw}" target="_blank" rel="noopener noreferrer">Washington law ↗</a> also requires coverage for qualifying high-risk people under 50. Confirm cost sharing and screening frequency.</p>` : ""}
-          ${ids.includes("mammo_dx") ? `<a href="${breastLaw}" target="_blank" rel="noopener noreferrer">Washington law ↗</a> · ` : ""}
-          <a href="${url}" target="_blank" rel="noopener noreferrer">Federal guidance ↗</a>
-        </details>`).join("") + `<p class="small">Before scheduling, ask the provider why the service is being ordered and for the billing codes. Confirm the provider, lab and facility with your insurer. <a href="https://www.healthcare.gov/coverage/preventive-care-benefits/" target="_blank" rel="noopener noreferrer">Preventive care basics ↗</a></p>`;
     }
   }
   yearSelect.onchange = () => changeYear(planSelect.value);
@@ -2537,23 +2482,6 @@ function highlightPreview(plan, year) {
     <span>Plan highlights →</span></button>`;
 }
 
-function preventionGuide(plan, year) {
-  if (plan) {
-    const summary = plan.source || plan.summary || books[year].designs[plan.design].source;
-    const notes = planHighlights(plan, year).filter(h => h.topic);
-    return `<div class="guide-note"><b>${year} · ${esc(planLabel(plan))}</b>
-      ${notes.length ? benefitList(notes) : "<p>We haven’t verified additional screening or travel vaccine benefits for this plan. Ask your insurer about the exact service.</p>"}
-      <a href="${esc(summary)}" target="_blank" rel="noopener noreferrer">Benefit summary ↗</a></div>`;
-  }
-  const matches = books[year].plans.map(p => ({
-    p, benefits: planHighlights(p, year).filter(h => h.topic === "vaccine"),
-  }));
-  return `<div class="guide-note"><b>Travel vaccine benefits · ${year}</b>
-    ${groupedBenefits(matches, true)}
-    <p>Select a plan to check details and high-risk colon screening. Other plans may also offer coverage.</p>
-    ${isKing && year === 2027 ? '<p><a href="https://www.lifewise.com/navigator/" target="_blank" rel="noopener noreferrer">LifeWise left King County in 2027 ↗</a>. Choose 2026 to see its benefits.</p>' : ""}</div>`;
-}
-
 function showDrugRules(id) {
   const current = state.mode === "have";
   const initial = id || (current ? state.item : Object.keys(state.care).find(key => items.get(key).on));
@@ -2565,7 +2493,7 @@ function showDrugRules(id) {
         ${drugs.map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join("")}</select></label>
     </div>
     <p class="small muted">Checks the selected medicine without substituting a brand or generic. Plans sharing a drug list appear together. A missing flag doesn’t guarantee coverage.</p>
-    <details><summary>How to get preapproval</summary><p>Ask your plan which form and records it needs for the exact dose. Have your prescriber submit the request with any treatment history. Confirm approval dates and refill limits before pickup. If denied, request a written decision with appeal instructions.</p></details>
+    <details><summary>Preapproval records</summary><p>Requirements vary by plan, medicine and dose. Records may include treatment history, authorization dates and refill limits.</p></details>
     <div role="status" id="rules-count"></div>
     <div id="rules-results"></div>
     <p class="small"><a href="https://www.healthcare.gov/using-marketplace-coverage/prescription-medications/" target="_blank" rel="noopener noreferrer">How to request a drug exception or appeal ↗</a></p>

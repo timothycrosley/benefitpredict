@@ -1,4 +1,4 @@
-"""Write stable static county routes. Keep King’s full calculator and home redirect intact."""
+"""Write stable static county routes. Keep King’s full calculator separate from the national directory."""
 from pathlib import Path
 
 from benefitpredict.regions.wa.state_filings import COUNTIES
@@ -51,7 +51,7 @@ def quote_page(county=""):
 <body class="state" data-county="{county}">
   <header class="top"><div class="wrap">
     <p class="brand"><a href="{prefix}"><img src="{prefix}king/mark.svg" alt="" width="34" height="34">BenefitPredict</a></p>
-    {'<a href="./">Back to calculator</a>' if county else '<a href="./king/">King County</a> <a href="../us/">Other states →</a>'}
+    {'<a href="./">Back to calculator</a>' if county else '<a href="./king/">King County</a> <a href="../">Other states →</a>'}
   </div></header>
   <div class="banner"><div class="wrap">
     <div class="eyebrow">Washington · Individual and family plans</div>

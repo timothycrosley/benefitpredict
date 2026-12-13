@@ -153,7 +153,7 @@ function display(box, data, state, county) {
         ' Ambetter listings in ' +
         county +
         '.'
-      : 'No matching listings. Try a shorter name or check with Ambetter. Missing entries don’t rule out coverage.';
+      : 'Network data not available for this state with these search terms. Participation is unknown.';
     if (focus) list.children[start]?.focus();
   }
   function refresh() {
@@ -185,7 +185,7 @@ export function mount(slot, fips, state, county) {
       display(box, await response.json(), state, county);
     } catch {
       loaded = false;
-      box.textContent = 'Directory unavailable. Close and reopen to retry.';
+      box.textContent = 'Network data not available for this state. Close and reopen to retry.';
     }
   };
   return panel;

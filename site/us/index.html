@@ -13,7 +13,7 @@
     <header class="top">
       <div class="wrap">
         <p class="brand">
-          <a href="./"><img src="../wa/king/mark.svg" alt="" width="34" height="34" />BenefitPredict</a>
+          <a href="../"><img src="../wa/king/mark.svg" alt="" width="34" height="34" />BenefitPredict</a>
         </p>
         <a href="../wa/">Washington calculator →</a>
       </div>
@@ -21,7 +21,7 @@
     <main>
       <div class="intro">
         <div class="wrap">
-          <div class="eyebrow">US marketplace · Preview</div>
+          <div class="eyebrow">US marketplace · Cost estimator</div>
           <h1>What would a year of coverage cost?</h1>
           <p>Compare plans, estimate care costs and find local services. Start with your home county.</p>
           <div class="fields">
@@ -84,7 +84,7 @@
             <button data-mode="estimate">Estimate care costs</button>
             <button data-mode="directory">Find care &amp; map</button>
             <button data-mode="medicines">Check prescriptions</button>
-            <button data-mode="guide">Save money</button>
+            <button data-mode="guide">Plan documents</button>
           </nav>
           <section id="estimate" class="panel" hidden>
             <h2>Estimate an in-network bill</h2>
@@ -177,7 +177,7 @@
             <p id="videoAlternative" class="applied" hidden></p>
             <div id="billApproval"></div>
             <div id="bill" role="status"></div>
-            <button id="billPrevention" class="secondary" hidden>Check preventive benefits</button>
+            <button id="billPrevention" class="secondary" hidden>View filed preventive costs</button>
             <p class="small">
               Use your insurer’s estimate for one service and that person’s applicable balances. For separate
               drug limits, enter drug balances when estimating prescriptions. Special visit allowances, family
@@ -373,7 +373,7 @@
             <div id="drugPlans"></div>
           </section>
           <section id="guide" class="panel" hidden>
-            <h2>Save money on care</h2>
+            <h2>Plan benefits and documents</h2>
             <label>Plan to check<select id="guidePlan"></select></label>
             <div id="guideBenefits" aria-live="polite"></div>
             <div class="guideActions">
@@ -381,28 +381,9 @@
               <button id="guideFind" class="secondary">Find care for this plan</button>
             </div>
             <details id="prevention">
-              <summary>Which tests, visits and vaccines can be free?</summary>
-              <p>
-                Many
-                <a href="https://www.healthcare.gov/coverage/preventive-care-benefits/"
-                  >recommended preventive services</a
-                >
-                have no in-network charge when you meet the age, risk and frequency requirements. Confirm the
-                reason for the visit and the billing codes with your clinic.
-              </p>
+              <summary>Filed preventive benefits</summary>
+              <p>These are insurer benefit terms. Eligibility depends on the service and billing code.</p>
               <div id="preventivePlan"></div>
-              <h3>Screening or diagnostic care?</h3>
-              <div id="careTopics"></div>
-              <p>
-                <a
-                  href="https://www.uspreventiveservicestaskforce.org/uspstf/recommendation-topics/uspstf-a-and-b-recommendations"
-                  >USPSTF screening recommendations</a
-                >
-                ·
-                <a href="https://www.healthcare.gov/preventive-care-adults/">Adult vaccines and screenings</a>
-                ·
-                <a href="https://www.cdc.gov/vaccines-children/schedules/">Childhood vaccine schedules</a>
-              </p>
             </details>
             <details id="filing">
               <summary>Search this plan’s benefit notes and exclusions</summary>
@@ -413,86 +394,14 @@
               <div id="planNotes"></div>
             </details>
             <details id="appeals">
-              <summary>Question a bill or denial</summary>
-              <h3>Check the bill first</h3>
-              <p>
-                Ask for an itemized bill. Match the service date, codes and amount due to the insurer’s
-                explanation of benefits. For duplicate charges or a coding mistake, ask the billing office to
-                correct and resubmit the claim. Ask if they can pause collection while they investigate. Keep
-                the appeal deadline on your calendar.
-              </p>
-              <h3>Appeal a coverage decision</h3>
-              <p>
-                Use the address, form and deadline on the denial notice. Check that the plan and year above
-                match your coverage on the service date. Find the relevant benefit, exclusions and
-                authorization rules in your policy. Ask the insurer for the criteria it used. Attach any
-                authorization, records or clinician’s letter that answers the stated reason for denial.
-              </p>
-              <p><strong>Adapt this example in your own document</strong></p>
+              <summary>Billing and appeal documents</summary>
+              <p>An explanation of benefits shows the processed claim and the insurer’s calculation of patient responsibility. Denial notices list the filing address and deadlines.</p>
+              <h3>Example wording for the selected plan</h3>
               <blockquote id="appealExample"></blockquote>
-              <p>
-                Include your member and claim numbers when sending it securely to the insurer. Keep copies and
-                proof of delivery.
-                <a href="https://www.healthcare.gov/appeal-insurance-company-decision/internal-appeals/"
-                  >Check the internal appeal steps</a
-                >.
-              </p>
-              <h3>When to get outside help</h3>
-              <ul>
-                <li>
-                  If the insurer upholds a denial over medical necessity or experimental treatment, check the
-                  final letter for
-                  <a href="https://www.healthcare.gov/appeal-insurance-company-decision/external-review/"
-                    >independent external review</a
-                  >. If delay could put your health at serious risk, ask immediately about expedited internal
-                  and external review at the same time.
-                </li>
-                <li>
-                  For unexpected out-of-network charges for emergency care or certain services at an
-                  in-network hospital, ask whether the No Surprises Act applies.
-                  <a href="https://www.cms.gov/initiatives/your-patient-rights/medical-bill-rights/get-help"
-                    >Get federal billing help or file a complaint</a
-                  >.
-                </li>
-                <li>
-                  For help understanding a denial or reporting an insurer’s handling of a claim,
-                  <a id="stateConsumer"></a>. Keep following the appeal deadlines while you seek help.
-                </li>
-              </ul>
+              <p><a href="https://www.healthcare.gov/appeal-insurance-company-decision/internal-appeals/">Internal appeals</a> ·
+                <a href="https://www.healthcare.gov/appeal-insurance-company-decision/external-review/">External review</a> ·
+                <a id="stateConsumer"></a></p>
             </details>
-            <h3>Stay in network</h3>
-            <p>
-              Check the clinician, exact facility and lab with your insurer. Some marketplace plans leave you
-              responsible for the entire out-of-network bill for routine visits, even after you reach your
-              in-network limit. Check nearby urgent care centers in advance.
-            </p>
-            <p>
-              In an emergency, get help immediately. Marketplace plans generally apply in-network cost sharing
-              for emergency services at any ER. An ordinary urgent care center may lack those protections.
-              Ground ambulances generally fall outside the federal surprise billing rules.
-              <a href="https://www.healthcare.gov/using-marketplace-coverage/getting-emergency-care/"
-                >Emergency coverage</a
-              >
-              ·
-              <a
-                href="https://www.cms.gov/initiatives/your-patient-rights/medical-bill-rights/know-your-rights"
-                >Federal billing protections</a
-              >
-            </p>
-            <h3>Compare the full price</h3>
-            <p>
-              For a scheduled MRI or ultrasound, ask for the billing code and compare an independent imaging
-              center with a hospital outpatient department. Include facility fees and the radiologist’s
-              reading. For routine visits, ask which video providers and specialties qualify for a lower rate.
-              For prescriptions, check the drug’s strength, preferred pharmacy and preapproval rules before
-              filling.
-            </p>
-            <h3>Ask about lower-cost options</h3>
-            <p>
-              Check for a hospital’s financial assistance policy or a
-              <a href="https://findahealthcenter.hrsa.gov/">community health center</a>. Compare a cash quote
-              with your insurer’s allowed price. Cash payments may not count toward your deductible.
-            </p>
           </section>
           <div id="results">
             <div class="controls">
@@ -626,7 +535,7 @@
                 </details>
                 <div hidden id="dcProposedField">
                   <label class="check"
-                    ><input type="checkbox" id="dcProposed" /> Include proposed Kaiser premiums</label
+                    ><input type="checkbox" id="dcProposed" /> Estimate Kaiser premiums from proposed rates</label
                   >
                   <p class="hint">
                     Compare 8 more plans using Kaiser’s May filing. These rates fit DC’s final ranges at ages
@@ -737,8 +646,7 @@
                 <p id="description" class="hint"></p>
                 <div id="babyGuide" hidden>
                   <p class="hint">
-                    Already pregnant? Medicaid or CHIP could lower your costs. If you become pregnant later,
-                    check again.
+                    Pregnancy can change Medicaid or CHIP eligibility during the year.
                     <a
                       href="https://www.healthcare.gov/what-if-im-pregnant-or-plan-to-get-pregnant/"
                       target="_blank"
@@ -883,6 +791,10 @@
                 <button id="copyPicks" class="secondary">Copy link</button>
                 <span id="copyStatus" role="status"></span>
               </div>
+              <details class="ranking-info">
+                <summary><span aria-hidden="true">ⓘ</span> How ranking works</summary>
+                <p>The cost ranking compares priced plans using the care, prices and filters entered. It leaves out network fit, plan quality and drug coverage as ranking criteria. Selected drug costs may affect the estimate. Plans without a total cannot rank lowest.</p>
+              </details>
               <div id="leader" hidden></div>
               <div class="bar">
                 <h2 id="count" aria-live="polite"></h2>
@@ -902,17 +814,15 @@
           </div>
         </div>
         <section class="panel info">
-          <h2>Before you choose</h2>
+          <h2>About these estimates</h2>
           <p>
-            Use
-            <a href="https://www.healthcare.gov/marketplace-in-your-state/">your official marketplace</a> for
-            current availability, financial help and enrollment. Check doctors and medications with the
-            insurer.
+            BenefitPredict estimates costs from public data. It does not provide medical or insurance advice.
+            <a href="https://www.healthcare.gov/marketplace-in-your-state/">Official marketplaces</a> determine availability and financial help.
           </p>
           <details>
             <summary>What’s included and where the data comes from</summary>
             <p>
-              The preview compares individual exchange plans using the first in-network tier. It excludes
+              The estimator compares individual exchange plans using the first in-network tier. It excludes
               child-only and dental-only plans. New York and Vermont use published family tiers. Other markets
               use household ages. Where available, 2027 federal savings estimates use the second-lowest local
               Silver premium for essential benefits, the

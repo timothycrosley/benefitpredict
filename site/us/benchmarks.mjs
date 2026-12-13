@@ -202,6 +202,9 @@ export async function show(slot, code, fips, exchange) {
     <p id="quoteLink"></p>
     <details><summary>Compare your own 2027 quotes</summary>
       <p>Use the same household for each quote. Enter your share of covered in-network care for the year, including copays and deductibles. Enter 0 for no expected spending. Premiums should already include all savings.</p>
+      <details class="ranking-info"><summary>ⓘ How quotes are ranked</summary>
+        <p>Totals use your monthly quotes and entered care costs. Network fit, plan quality and drug coverage are excluded.</p>
+      </details>
       <div id="quoteRows"></div>
     </details>`;
   const get = (id) => slot.querySelector('#' + id);
@@ -340,7 +343,7 @@ export async function show(slot, code, fips, exchange) {
             : 'Estimated federal credit up to ' + money(credit) + ' per month.';
       }
     }
-    result.textContent = 'Monthly premiums before savings';
+    result.textContent = 'Estimated monthly premiums before savings · county benchmarks';
     const grid = document.createElement('div');
     grid.className = 'fields';
     const order = monthly.length === 4 ? [0, 3, 1, 2] : monthly.map((_, i) => i);

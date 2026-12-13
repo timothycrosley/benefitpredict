@@ -33,7 +33,7 @@ export function createFinder({load,esc,usd,usd0,zips,miles,community,pharmacies,
       let summary, action, priority = 0;
       if (kind === "pharmacies") {
         priority = listed(pharmacies,s,plan,year) ? 0 : finderMatch(s,plan.carrier) ? 1 : 2;
-        summary = ["Listed for plan","Finder match · verify plan","Unverified"][priority];
+        summary = ["Listed for plan","Finder match · verify plan","Network data not available for this state at this pharmacy"][priority];
         action = storeStatus(s,plan,year);
       } else if (kind === "hospitals") {
         summary = s.stars ? `${s.stars}/5 CMS stars` : "No CMS rating";
@@ -104,7 +104,7 @@ export function createFinder({load,esc,usd,usd0,zips,miles,community,pharmacies,
         ${r.summary ? `<span>${esc(r.summary)}</span>` : ""}
       </button>${selected===r ? `<div class="place-detail">${r.details}</div>` : ""}
     </div>`).join("") + (rows.length>limit ? '<button class="link" data-more>Show more places</button>' : "");
-    if (!rows.length) list.textContent = !all.length ? "No local listings available here. Check the insurer’s directory." :
+    if (!rows.length) list.textContent = ["pharmacies","clinics"].includes(kind) ? "Network data not available for this state with these filters. Participation is unknown." : !all.length ? "No local listings available here. Check the insurer’s directory." :
       radius.value && !zips[zip.value] ? "Enter a local ZIP or choose Any distance." : "No matches. Try another name or a wider distance.";
   }
 

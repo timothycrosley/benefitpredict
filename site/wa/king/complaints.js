@@ -13,7 +13,7 @@ const caveats = {
 const entry = (data, plan) => data?.businesses?.[plan?.carrier === "ambetter-select" ? "ambetter" : plan?.carrier];
 
 export function complaintSummary(data, plan) {
-  if (!data) return "Complaint data unavailable";
+  if (!data) return "Complaint records could not load";
   const business = entry(data, plan);
   if (!business) return "No verified business match";
   if (["uhc", "wellpoint", "molina"].includes(plan.carrier)) return "Brand data only";
@@ -24,7 +24,7 @@ export function complaintSummary(data, plan) {
 }
 
 export function complaintGuide(data, plan = null) {
-  if (!data) return `<div class="guide"><p>Data unavailable. Check the state sources directly.</p><p>${source} · ${approvals}</p></div>`;
+  if (!data) return `<div class="guide"><p>Complaint records could not load. State sources are linked below.</p><p>${source} · ${approvals}</p></div>`;
   const selected = entry(data, plan);
   const { years, businesses, approval } = data;
   const time = record => record ? `<b>${esc(record.hours.toFixed(1))} h</b><br><small class="muted">${esc(record.requests.toLocaleString("en-US"))} requests</small>` : "—";

@@ -55,7 +55,7 @@ function helpText(h) {
     <div id="aid-result" role="status"></div>
     <p class="small">This screen uses the 2026 ${external("https://aspe.hhs.gov/poverty-guidelines/","federal poverty guidelines")} and ${external("https://app.leg.wa.gov/rcw/default.aspx?cite=70.170.060","Washington discount rules")}. Confirm the applicable year and eligibility with hospital billing. Assets can reduce partial discounts. Some hospitals offer more. Estimates and plan rankings stay unchanged.</p>
     <p>${h.apply ? external(h.apply,"How to apply") + " · " : ""}${external(h.policy,"Hospital policy (PDF)")} · ${external(stateGuide,"State guidance and appeals")}</p>
-    <p class="small">Ask billing for the financial assistance form and a pause on collections while your application is reviewed. Keep a copy of the decision and check the appeal deadline.</p>`;
+    <p class="small">Applications, deadlines and collection policies vary by hospital.</p>`;
 }
 
 function measure(item, label, survey = false) {
@@ -73,7 +73,7 @@ function hospitalCard(h, id, data, careFirst) {
     ${h.birth ? '<p class="small">Meets CMS criteria for the Birthing-Friendly designation.</p>' : ""}
     <h3>Facility fees</h3>
     ${fees ? `<p>In ${fees.year}, this hospital reported ${number(fees.clinics)} clinics billing a separate fee across ${number(fees.visits)} visits. ${external(fees.source,"State filing (Excel)")}</p>` : "<p>We have no verified clinic fee counts for this hospital. Fees can still apply.</p>"}
-    <p class="small">Ask if your visit at this exact address will have both a clinician bill and a facility bill. These historical counts don’t predict your charge.</p>`;
+    <p class="small">Facility and clinician charges may be billed separately. These historical counts don’t predict your charge.</p>`;
   return `<div class="local-head"><b>${esc(h.name)}</b><br>${esc(h.address)}, ${esc(h.city)} ${esc(h.zip)}</div>
     ${careFirst ? helpText(h)+details : details+helpText(h)}
     <p class="hint">CMS ${esc(id)} · released ${esc(data.releases["xubh-q36u"])}${h.tier ? ` · WA license ${h.license} · ${external(data.tierSource,"State tiers, "+data.tierDate)}` : ""}</p>`;
@@ -137,7 +137,7 @@ export function centerGuide(data,modal) {
     `<p>HRSA lists no active health center sites in ${esc(data.county)} County in this release. Look for nearby sites and ask about sliding fees before traveling.</p>
     <p>${external("https://findahealthcenter.hrsa.gov/","Find nearby health centers")} · ${external("https://www.insurance.wa.gov/insurance-resources/health-insurance/health-insurance-coverage/health-clinics-and-hospital-care","More low-cost clinics")}</p>`);
   modal("Community health centers", `<div class="community">
-    <p>Ask about sliding fees based on income and family size. Confirm services, hours, insurance and eligibility before traveling. School and mobile sites can have limited access.</p>
+    <p>Sliding fees can vary by income and family size. School and mobile sites can have limited access.</p>
     ${data ? `<label>Center, city or ZIP<input type="search" id="center-q" autocomplete="off" placeholder="${data.county ? esc(data.centers[0].city + " or " + data.centers[0].zip) : "Seattle or 98104"}"></label>
       <label class="check"><input type="checkbox" id="center-fixed"> Permanent freestanding sites only</label>
       <p role="status" id="center-count"></p><div id="center-list"></div>` : "Directory unavailable."}

@@ -16,7 +16,7 @@ test("CMS reporting units stay separate from specific plans and survey years", (
   assert.match(qualitySummary(data,{id:"62650WA0020017"},2027), /Issuer only/);
   assert.match(qualitySummary(data,{id:"18581WA0140001"},2026), /Unrated/);
   assert.match(qualitySummary(data,{id:"12435WA0010001"},2027), /No matching/);
-  assert.match(qualityPanel(null,p,2027), /unavailable/);
+  assert.match(qualityPanel(null,p,2027), /could not load/);
 });
 
 test("official examples are gated by year, variant and published anomalies", () => {

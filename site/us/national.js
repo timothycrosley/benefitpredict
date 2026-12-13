@@ -156,7 +156,7 @@ function mode(id, directoryPlan, fromBill = false) {
           );
       })
       .catch(() => {
-        $('placesStatus').textContent = 'Directory unavailable. Please reload.';
+        $('placesStatus').textContent = 'Network data not available for this state. The directory could not load.';
       });
   if (id === 'medicines' && !priced.length) {
     rxModule?.clear();
@@ -207,7 +207,6 @@ function resetLocation() {
   $('standardDesigns').hidden = true;
   $('standardDesigns').querySelector('div').replaceChildren();
   benefitQuery.value = '';
-  $('careTopics').replaceChildren();
   $('prevention').open = $('filing').open = false;
   premiumQuotes.clear();
   resetInputs('hsaTool');
@@ -706,6 +705,16 @@ function rewardDetails(offer) {
   }
   return box;
 }
+function premiumBasis() {
+  if (yearNow === 2026) return 'Historical 2026 premium';
+  return {
+    RI: 'Estimated premium from rounded state examples and federal age factors',
+    OR: 'Estimated premium from Oregon’s age-40 examples and state age factors',
+    ID: 'Estimated premium from Idaho’s age-40 rates and age factors or insurer schedules',
+    NY: 'Filed household rate · County availability provisional',
+  }[state.value];
+}
+
 function card(
   {
     plan: p,
@@ -731,6 +740,7 @@ function card(
     p.issuer,
     p.metal,
     p.type,
+    premiumBasis(),
     p.coloradoOption && 'Colorado Option',
     p.designatedNetwork && 'Designated Network rates',
     dakotaBlue(p) && 'Tier 1 Preferred rates',
@@ -738,7 +748,9 @@ function card(
     ibx(p) && p.network === 'Keystone HMO Proactive' && 'Tier 1 Preferred rates',
     (p.rateExamples || p.quoteRequired) &&
       premium != null &&
-      (premiumQuotes.has(p.id) ? 'Your premium quote' : 'Proposed premium · Confirm final price'),
+      (premiumQuotes.has(p.id)
+        ? 'Your premium quote'
+        : 'Proposed premium estimate · Kaiser’s 2027 rate filing'),
     p.hsa && 'HSA eligible',
   ].filter(Boolean);
   article.append(element('p', meta.join(' · '), 'meta'), element('h3', p.name));
@@ -762,10 +774,19 @@ function card(
       careRange && premium != null
         ? careRange.map((cost) => cents.format((premium * 12) / 100 + cost)).join(' – ')
         : total == null
-          ? 'Unavailable'
+          ? premium == null
+            ? 'Quote needed'
+            : 'Care costs incomplete'
           : amount(total / 100),
     ),
-    metric('Premium / month', monthly(premium)),
+    metric(
+      p.rateExamples && !premiumQuotes.has(p.id) && premium != null
+        ? 'Estimated premium / month'
+        : premiumQuotes.has(p.id)
+          ? 'Your quote / month'
+          : 'Premium / month',
+      premium == null ? 'Quote needed' : monthly(premium),
+    ),
     metric(group ? 'Family medical deductible' : 'Medical deductible', amount(ded)),
     metric(group ? 'Family out-of-pocket limit' : 'Out-of-pocket limit', amount(max)),
   );
@@ -778,7 +799,7 @@ function card(
     const status = !listings.has(p.id)
       ? category === 'preferred'
         ? 'Preferred status unverified'
-        : 'Participation unverified'
+        : 'Network data not available for this state at this pharmacy'
       : { p: 'Preferred pharmacy', n: 'Non-preferred pharmacy', '?': 'Conflicting pharmacy tiers' }[tier] ||
         'Pharmacy listed · tier unknown';
     article.append(
@@ -1692,9 +1713,11 @@ function render() {
       : !local.length
         ? 'No listings match this ZIP. Check your county and marketplace.'
         : !matches.length
-          ? 'Try clearing the filters.'
+          ? networks.size
+            ? 'Network data not available for this state across the selected listings and filters. Participation is unknown.'
+            : 'Try clearing the filters.'
           : matches.some((row) => row.total == null)
-            ? 'Annual ranges and unavailable estimates are excluded from the ranking.'
+            ? 'Only plans with a calculated annual total are ranked. Ranges and plans needing a quote are excluded from the ranking.'
             : '';
   const ranked = matches.filter((row) => row.total != null).length;
   const sorted = matches.slice().sort(sortBy('total'));
@@ -1718,8 +1741,8 @@ function render() {
           : $('rewards').checked && matches.some((row) => row.reward?.credit)
             ? 'Lowest annual estimate after rewards'
             : scenario === -1
-              ? 'Lowest priced annual premium'
-              : 'Lowest priced annual estimate',
+              ? 'Lowest estimated annual premium'
+              : 'Lowest estimated cost for the care entered',
         'eyebrow',
       ),
       element('h2', best.plan.name),
@@ -1729,8 +1752,10 @@ function render() {
         (best.plan.rateExamples || best.plan.quoteRequired
           ? premiumQuotes.has(best.plan.id)
             ? 'Your quote · '
-            : 'Proposed premium · Confirm final price · '
-          : '') +
+            : 'Proposed premium estimate · Kaiser’s 2027 rate filing · '
+          : premiumBasis()
+            ? premiumBasis() + ' · '
+            : '') +
           monthly(best.premium) +
           ' monthly premium' +
           (scenario === -1 ? ' · Care costs excluded' : ' · ' + amount(best.care) + ' for care') +
@@ -2123,20 +2148,12 @@ function refreshNotes(only) {
         ),
       );
       if (ibx(plan)) target.append(element('p', screeningNote(plan)));
-      target.append(
-        element(
-          'p',
-          'Check the latest policy if a filing’s age or frequency limits differ from federal guidance.',
-          'small',
-        ),
-      );
     }
     const slot = element('div');
     target.append(slot);
     import('./prevention.js')
       .then((module) => {
         if (!slot.isConnected) return;
-        if (preventive && !$('careTopics').childElementCount) module.renderTopics($('careTopics'));
         return module.renderNotes(slot, plan, market, preventive, benefitQuery);
       })
       .catch(() => {
@@ -2151,10 +2168,6 @@ $('billPrevention').onclick = () => {
   const summary = $('prevention').querySelector('summary');
   summary.focus({ preventScroll: true });
   summary.scrollIntoView({ block: 'start' });
-  const code = expectedCode || (reference?.includes('Colonoscopy') ? '45380' : '');
-  import('./prevention.js')
-    .then((module) => module.renderTopics($('careTopics'), $('service').value, code))
-    .catch(() => {});
 };
 $('guidePlan').onchange = renderGuide;
 $('guideEstimate').onclick = () => openBill($('guidePlan').value);
@@ -2328,14 +2341,23 @@ function showApprovalNotes(slot, rows, services, matchesOnly, unknown, url, labe
   summary.append(element('span', title, services ? 'flag' : ''));
   group.append(summary);
   group.open = !!services && !matchesOnly && notes.every((row) => row[2].length < 350);
-  group.append(element('p', 'These notes can include exceptions. ' + unknown, 'small'));
+  group.append(element('p', 'Insurer filing excerpts may include exceptions. ' + unknown, 'small'));
   const grouped = new Map();
   for (const [, name, wording] of notes) {
     if (!grouped.has(wording)) grouped.set(wording, []);
     grouped.get(wording).push(name);
   }
   for (const [wording, names] of grouped) {
-    group.append(element('strong', names.join(' · ')), element('p', wording, 'small'));
+    group.append(
+      element('strong', names.join(' · ')),
+      element(
+        'p',
+        /\brecommended\b/i.test(wording)
+          ? 'The insurer discusses preauthorization in the linked filing. This entry does not establish a requirement.'
+          : wording,
+        'small',
+      ),
+    );
   }
   const source = element('a', label);
   source.href = url;
@@ -2644,7 +2666,8 @@ async function selectCounty() {
   hide(id ? 'Loading plans…' : '');
   if (!id) {
     $('countyPrompt').hidden = false;
-    $('countyHint').textContent = 'Choose your county to see available plans in ' + states[state.value][0] + '.';
+    $('countyHint').textContent =
+      'Choose your county to see available plans in ' + states[state.value][0] + '.';
     county.setAttribute('aria-describedby', 'countyHint');
     $('previewDenver').hidden = state.value !== 'CO' || archive || !Object.hasOwn(counties, '08031');
     return;
@@ -2711,7 +2734,7 @@ async function selectCounty() {
       const reference = element(
         'span',
         name +
-          ' · Monthly examples at age 40 before savings. Lowest Bronze ' +
+          ' · Estimated monthly examples at age 40 before savings from the county pricing report. Lowest Bronze ' +
           bronze +
           ', lowest Silver ' +
           silver +
@@ -3078,7 +3101,7 @@ async function reopen(s) {
   restoreFields(s.inputs, $);
   priced = [];
   // Resolve ZIP-specific plans and available filter options before fetching
-  // any optional data. Don't show an interim premiums-only recommendation.
+  // any optional data. Don't show an interim premiums-only ranking.
   render();
   $('workspace').hidden = true;
   if (!priced.length || yearNow !== s.year || (+$('scenario').value === -2 && !s.basket.length))

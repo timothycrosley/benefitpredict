@@ -71,3 +71,4 @@ python3 scripts/national_report.py > "$cache/us-coverage.md"
 uv run --with pytest python -m pytest -q tests/test_national.py
 node --test tests/national.test.mjs
 cp "$cache/us-coverage.md" docs/us-coverage.md
+python3 scripts/national_home.py

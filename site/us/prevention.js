@@ -1,60 +1,5 @@
 import markets from './filings/markets.mjs';
 
-const adults = 'https://www.healthcare.gov/preventive-care-adults/';
-const women = 'https://www.healthcare.gov/preventive-care-women/';
-const children = 'https://www.healthcare.gov/preventive-care-children/';
-const colon = 'https://www.cms.gov/cciio/resources/fact-sheets-and-faqs/downloads/faqs-part-51.pdf#page=11';
-
-const topics = [
-  [
-    'Checkups',
-    'Routine screenings and counseling can qualify. Ask which services are included in the visit.',
-    'Discussing a new symptom or changing treatment for an existing condition can add a separate office charge.',
-    adults,
-  ],
-  [
-    'Blood tests',
-    'Cholesterol or diabetes screening may qualify based on age and risk.',
-    'A blood panel ordered at a physical can still cost money. Ask which tests are screening and which monitor a condition, such as an A1C for diabetes.',
-    adults,
-  ],
-  [
-    'Colonoscopy and upper endoscopy',
-    'Colorectal screening generally qualifies from ages 45 to 75. If a qualifying stool screening is positive, the follow-up colonoscopy is part of that screening.',
-    'A colonoscopy for pain or bleeding can be diagnostic. Ask about earlier high-risk screening and surveillance after polyps. An upper endoscopy for Barrett’s esophagus can have its own charges even on the same day.',
-    colon,
-  ],
-  [
-    'Vaccines',
-    'Recommended immunizations such as flu, tetanus and shingles shots can qualify based on age and risk.',
-    'Confirm the specific vaccine, provider and pharmacy. Travel shots and the consultation may have separate rules.',
-    adults,
-  ],
-  [
-    'Breast and cervical screening',
-    'Screening mammograms, Pap tests and HPV tests can qualify at recommended intervals.',
-    'A new lump or an abnormal result may lead to diagnostic testing. Ask which follow-up tests your plan and state cover without cost sharing.',
-    women,
-  ],
-  [
-    'Children’s care',
-    'Well-child visits, routine vaccines and certain hearing, vision and developmental screenings can qualify.',
-    'Treatment for an illness and additional tests at a checkup can be billed separately.',
-    children,
-  ],
-  [
-    'Sexual and reproductive health',
-    'Certain STI screenings, contraceptive services and breastfeeding supplies can qualify.',
-    'Ask about the specific product and supplier. Tests for symptoms and treatment of an infection may have a charge.',
-    women,
-  ],
-  [
-    'Scans and imaging',
-    'A lung cancer screening CT can qualify based on age and smoking history.',
-    'An MRI for knee pain or an X-ray after an injury generally uses diagnostic benefits. Check the facility and reading fees.',
-    adults,
-  ],
-];
 const files = new Map();
 function el(tag, text) {
   const node = document.createElement(tag);
@@ -68,36 +13,17 @@ function link(label, url) {
   a.rel = 'noopener noreferrer';
   return a;
 }
-export function renderTopics(box, service, code) {
-  const selected = /^(453|432)/.test(code || '')
-    ? 2
-    : { 'Primary care': 0, 'Lab tests': 1, 'Well-baby care': 5, Imaging: 7, 'X-rays': 7 }[service];
-  box.replaceChildren();
-  for (const [index, [label, free, charge, url]] of topics.entries()) {
-    const d = el('details');
-    d.open = index === selected;
-    d.append(
-      el('summary', label),
-      el('strong', 'What can qualify'),
-      el('p', free),
-      el('strong', 'What to check'),
-      el('p', charge),
-      link(
-        url === colon ? 'Federal guidance on follow-up colonoscopy (PDF)' : 'Federal preventive care list',
-        url,
-      ),
-    );
-    if (d.open) box.prepend(d);
-    else box.append(d);
-  }
-}
-
 function entry([, name, status, explanation, exclusions]) {
   const item = el('details');
   item.append(el('summary', name));
   if (status) item.append(el('strong', 'Filed coverage status · ' + status));
-  if (explanation) item.append(el('p', explanation));
-  if (exclusions) item.append(el('strong', 'Exclusions'), el('p', exclusions));
+  // Leave advice in the original document. Keep the filed status and source link.
+  const display = (text) =>
+    /\b(recommended|you should|we suggest|consider)\b/i.test(text)
+      ? 'See the linked insurer filing for the full terms and criteria.'
+      : text;
+  if (explanation) item.append(el('p', display(explanation)));
+  if (exclusions) item.append(el('strong', 'Exclusions'), el('p', display(exclusions)));
   return item;
 }
 

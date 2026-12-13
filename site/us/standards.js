@@ -3,6 +3,18 @@ import { priceCatalog, offerPrice } from './fill-price.mjs';
 import { premiumFor } from './compare.mjs';
 import { designCosts, sampleChoices } from './design-costs.mjs';
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+function quoteRanking() {
+  const info = el('details', null, 'ranking-info');
+  info.append(
+    el('summary', 'ⓘ How quotes are ranked'),
+    el(
+      'p',
+      'The comparison uses quoted premiums and estimated care costs. It leaves out network fit, plan quality and drug coverage as ranking criteria.',
+    ),
+  );
+  return info;
+}
+
 function el(tag, text, cls) {
   const n = document.createElement(tag);
   if (text) n.textContent = text;
@@ -250,7 +262,7 @@ function compareMassachusetts(plans) {
               money.format(Math.abs(diff) / 100) +
               ' less per year for this care.';
   }
-  box.append(services, add, summary, results);
+  box.append(services, add, quoteRanking(), summary, results);
   add.onclick = addService;
   services.oninput = update;
   results.oninput = (e) => {
@@ -551,7 +563,7 @@ export async function show(box, fips, county, state, serviceArea) {
           el(
             'p',
             listings.ambetterUnavailable
-              ? 'Ambetter drug data unavailable. Only Blue Cross drug listings and prices are available. Reload the page to retry.'
+              ? 'Ambetter drug listings could not load. Only Blue Cross drug listings and prices are available. Reload the page to retry.'
               : ky
                 ? '2027 Ambetter Kentucky drug list. Check your exact dose and pharmacy. Searches stay in your browser.'
                 : ambetter
@@ -1404,6 +1416,7 @@ export async function show(box, fips, county, state, serviceArea) {
         : 'Assumes a full year with no other spending and the same allowed price across designs. Count only covered visits within plan limits. Facility estimates exclude separate professional charges. These entries stay separate from the historical comparison and aren’t saved.',
       'small',
     ),
+    quoteRanking(),
     summary,
     results,
     ky
