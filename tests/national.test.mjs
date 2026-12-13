@@ -2667,3 +2667,30 @@ test('Every 2027 New York product links to an insurer pharmacy resource', () => 
   }
   assert.equal(ids.size, 236);
 });
+
+test('Medica checks the year, state and benefit variant before applying retail tiers', () => {
+  const read = (path) =>
+    JSON.parse(readFileSync(new URL('../site/us/data/' + path + '.json', import.meta.url)));
+  const plans = read('ND/' + read('ND')['38017'][2]).plans.filter((p) => p.issuer === 'Medica');
+  const base = plans.find((p) => p.variants?.['04']);
+  const tier = 'Tier 2 · Preferred generic';
+  const service = (p, t = tier) => drugService(p, [[t, '001']]);
+  assert.equal(service(base), 'Generic drugs');
+  assert.equal(service(base, 'Tier 3 · Preferred brand or non-preferred generic'), 'Preferred brand drugs');
+  assert.equal(service(base, 'Tier 4 · Non-preferred brand or generic'), 'Non-preferred brand drugs');
+  for (const t of ['Tier 1 · ACA preventive', 'Tier 5 · Specialty', tier + ' · Check eligibility'])
+    assert.equal(service(base, t), null);
+  assert.equal(service({ ...base, suffix: '04' }), null);
+  assert.equal(
+    service({ ...base, links: { ...base.links, 'Drug list': 'https://www.Medica.com/NEDrugList-2027' } }),
+    null,
+  );
+  assert.equal(
+    service({
+      ...base,
+      suffix: '04',
+      links: { ...base.links, 'Summary of benefits': base.variants['04'].summary },
+    }),
+    'Generic drugs',
+  );
+});

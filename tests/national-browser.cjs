@@ -2261,6 +2261,21 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.selectOption('#state', 'ND');
     assert.ok(!urls.some((url) => url.includes('/prices/sanford/')));
     await page.selectOption('#county', '38017');
+    await mode('medicines');
+    await page.waitForSelector('#drug:enabled');
+    await page.fill('#drug', 'pantoprazole 20mg');
+    await page
+      .locator('#drugChoices button')
+      .filter({ hasText: '20 MG Delayed Release Oral Tablet' })
+      .first()
+      .click();
+    await page.fill('#rxPrice', '100');
+    const medicaDrug = page.locator('#drugPlans article').filter({ hasText: '73751ND0140029' });
+    assert.match(
+      await medicaDrug.textContent(),
+      /Tier 2 · Preferred generic.*Quantity limit.*34 per 34 days.*First fill · .35.00/,
+    );
+    assert.ok(await medicaDrug.locator('a[href$="2027-IFB-Formulary-ND.pdf#page=76"]').count());
     await mode('estimate');
     await page.selectOption('#service', 'Primary care');
     await page.waitForSelector('#rates a[href*="downloads.sanfordhealthplan.com"]');

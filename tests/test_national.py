@@ -3620,3 +3620,28 @@ def test_excellus_2027_formulary():
         ["allopurinol oral tablet 100 mg", "197319"],
         ["allopurinol oral tablet 300 mg", "197320"],
     ]
+
+
+def test_medica_marketplace_drug_lists():
+    from scripts.national_medica import BASE, MARKETS
+
+    for state, (issuer, count, _, counts, _) in MARKETS.items():
+        mapping = json.loads((SITE / f"rx/{state}.json").read_bytes())
+        keys = [key for pid, key in mapping.items() if pid.startswith(issuer + state)]
+        assert len(keys) == count and len(set(keys)) == 1
+        data = json.loads((SITE / f"rx/{keys[0]}.json").read_bytes())
+        assert len(data["rows"]) == sum(counts)
+        assert data["sources"] == [BASE + state + ".pdf"]
+        doses = {
+            code: data["rules"][data["rows"][int(i)][1]]
+            for i, values in data["strengths"].items()
+            for _, code in values
+            if code
+        }
+        assert doses["251872"][:2] == ["Tier 2 · Preferred generic", "001"]
+        assert "34 per 34 days" in doses["251872"][2]
+        assert doses["314200"][1] == "000"
+        assert all(
+            entry[0].startswith(("Tier 2", "Tier 3", "Tier 4"))
+            for entry in doses.values()
+        )

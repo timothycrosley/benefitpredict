@@ -550,7 +550,40 @@ function careSourceNV(plan) {
   return plan.links?.['Summary of benefits'] === file;
 }
 
+const medica = /^(53461MO|73751ND|20305NE|57845WI)/;
+
+// CMS lists redirect URLs. Link the same state and year's reviewed document directly.
+export function medicaList(plan) {
+  if (!medica.test(plan.id)) return;
+  const state = plan.id.slice(5, 7);
+  const document =
+    'https://www.medica.com/-/media/Documents/Pharmacy/Individual/2027/2027-IFB-Formulary-' + state + '.pdf';
+  if ([document, 'https://www.Medica.com/' + state + 'DrugList-2027'].includes(plan.links?.['Drug list']))
+    return document;
+}
+
 export function verifiedTierService(plan, tier) {
+  if (medica.test(plan.id)) {
+    // Specialty and preventive entries can have condition-specific pricing.
+    const service = new Map([
+      ['Tier 2 · Preferred generic', 'Generic drugs'],
+      ['Tier 3 · Preferred brand or non-preferred generic', 'Preferred brand drugs'],
+      ['Tier 4 · Non-preferred brand or generic', 'Non-preferred brand drugs'],
+    ]).get(tier);
+    const summary =
+      'https://portal.medica.com/visitor/sbcsearch/docdisplay?plancode=2027-' +
+      plan.id +
+      '-' +
+      (plan.suffix || '01') +
+      '&uid=FFM.pdf';
+    return service &&
+      !plan.missingReduction &&
+      medicaList(plan) &&
+      plan.links?.['Summary of benefits'] === summary &&
+      plan.benefits?.[service]
+      ? service
+      : null;
+  }
   if (plan.id?.startsWith('78124NY')) {
     const service = tier + ' drugs';
     return /^Tier [1-3]$/.test(tier) &&
@@ -812,6 +845,7 @@ export function drugService(plan, entries, ncTiers) {
   // California publishes the numbered tiers directly in its benefit designs.
   const tier = entries[0][0];
   if (
+    medica.test(plan.id) ||
     kaiserRegions[plan.id?.slice(0, 7)] ||
     plan.retail?.laBlue ||
     (plan.id?.startsWith('35107NV') && !!plan.benefits?.['Teladoc Health']) ||

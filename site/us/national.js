@@ -8,6 +8,7 @@ import { storageKey, snapshot, decode, restoreFields, shortlist, parseShortlist 
 import { showStateHelp } from './assistance.js';
 import {
   displayDrugTier,
+  medicaList,
   tierDirectory,
   attachHistorical,
   historicalNote,
@@ -2641,6 +2642,10 @@ async function selectCounty() {
     }
     area = data.areas || region;
     plans = data.plans;
+    for (const plan of plans) {
+      const list = medicaList(plan);
+      if (list) plan.links['Drug list'] = list;
+    }
     if (historical) for (const plan of plans) attachHistorical(plan, historical, data.year);
     if (retail) for (const plan of plans) attachRetail(plan, retail);
     for (const plan of plans)
