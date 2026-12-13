@@ -1687,3 +1687,27 @@ test('Maine primary and behavioral office copays reduce the non-HSA deductible',
   assert.deepEqual(designCosts(plans[2], line).breakdown, [80, 40, 60, 4416]);
   assert.equal(designCosts(plans[0], [line[0], { ...line[3], amount: 7000 }]).owe, 7090);
 });
+
+test('ConnectorCare keeps medical and retail spending separate for people and households', () => {
+  const { plans, examples, counties, catalog } = JSON.parse(
+    readFileSync(new URL('../site/us/standards/MA2027.json', import.meta.url)),
+  );
+  assert.deepEqual(examples, { '2A': 0, '2B': 55, '3A': 107, '3B': 158, '3C': 242 });
+  assert.equal(Object.keys(counties).length, 14);
+  assert.equal(Object.values(counties).filter((c) => c.fallon).length, 3);
+  assert.equal(Object.values(catalog).flat().length, 57);
+  for (const [i, plan] of plans.entries()) {
+    const med = i ? 1500 : 750,
+      rx = i ? 750 : 500;
+    const lines = [0, 1, 2].flatMap((member) =>
+      ['Emergency room', 'Preferred brand drugs'].map((service) => ({
+        member,
+        service,
+        amount: 500,
+        count: 60,
+      })),
+    );
+    assert.deepEqual(designCosts(plan, lines, 3).breakdown, [med, rx, med, rx, 0, 0]);
+    assert.equal(designCosts(plan, [{ service: 'Generic drugs', amount: 4, count: 12 }]).owe, 48);
+  }
+});

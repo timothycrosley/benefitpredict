@@ -1471,6 +1471,32 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.selectOption('#service', 'Specialist');
     assert.ok(!(await page.isVisible('#manual')));
     await audit();
+    await page.selectOption('#state', 'MA');
+    await page.selectOption('#county', '25003');
+    await page.waitForSelector('#standardDesigns:not([hidden])');
+    assert.ok(!urls.some((u) => u.includes('/standards/MA')));
+    await page.click('#standardDesigns > summary');
+    await page.waitForSelector('#connectorType');
+    assert.match(await page.textContent('#standardDesigns'), /no longer serves Berkshire/);
+    assert.doesNotMatch(
+      await page.textContent('#standardDesigns'),
+      /Community Care Connector|Tufts Health Direct Gold/,
+    );
+    await page.selectOption('#connectorType', '2B');
+    const activeDesign = page.locator('.designGrid .panel:visible');
+    assert.match(await activeDesign.textContent(), /Care for the year · [$]5.00/);
+    await activeDesign.locator('input').fill('55');
+    assert.match(await activeDesign.textContent(), /665.00/);
+    await page.selectOption('#connectorType', '2A');
+    assert.equal(await activeDesign.locator('input').inputValue(), '');
+    await page.selectOption('#connectorType', '3C');
+    await page.click('#designAddPerson');
+    await page.click('#addDesignCare');
+    assert.match(
+      await activeDesign.textContent(),
+      /Family medical limit.*3,000.*Family drug limit.*1,500.*Care for the year · [$]25.00/s,
+    );
+    await audit();
     await page.selectOption('#state', 'MN');
     await page.selectOption('#county', '27053');
     await page.waitForSelector('#standardDesigns:not([hidden])');

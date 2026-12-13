@@ -122,6 +122,52 @@ function silverLimits(data) {
   return details;
 }
 
+function massachusetts(county, area, data) {
+  const box = el('div');
+  const finder = link(
+    'Check your ZIP, network and medicines on Plan Finder ↗',
+    'https://ma.checkbookhealth.org/hie/ma/2027/',
+  );
+  const guide = el('details');
+  guide.append(
+    el('summary', '2027 Health Connector product directory'),
+    el(
+      'p',
+      'Statewide individual-market product names from the Division of Insurance. Check availability for your ZIP. Some products have eligibility requirements. The estimates below apply only to ConnectorCare.',
+    ),
+  );
+  for (const [issuer, products] of Object.entries(data.catalog)) {
+    if ((issuer === 'Fallon Health' && !area.fallon) || (issuer === 'Tufts Health Direct' && !area.tufts))
+      continue;
+    const group = el('details');
+    const list = el('ul');
+    for (const [name, metal, page] of products) {
+      const item = el('li');
+      item.append(link(name + ' · ' + metal + ' ↗', data.products + '#page=' + page));
+      list.append(item);
+    }
+    group.append(el('summary', issuer), list);
+    guide.append(group);
+  }
+  box.append(
+    el('strong', county + ' · 2027 service areas'),
+    el(
+      'p',
+      (!area.tufts ? 'Tufts Health Direct no longer serves Berkshire County. ' : '') +
+        (area.fallon
+          ? county === 'Hampden County'
+            ? 'Fallon covers Holland only.'
+            : 'Fallon covers only part of this county.'
+          : 'Fallon is outside this county for 2027.'),
+    ),
+    finder,
+    document.createTextNode(' · '),
+    link('Service area changes ↗', 'https://betterhealthconnector.com/updates'),
+    guide,
+  );
+  return box;
+}
+
 const files = {};
 export async function show(box, fips, county, state) {
   files[state] ??= fetch('./standards/' + state + '2027.json')
@@ -141,7 +187,12 @@ export async function show(box, fips, county, state) {
   }
   if (state === 'MN') return minnesota(box, county, area, data.source);
   const maine = state === 'ME';
-  const rates = maine ? maineRates(county, area, data) : connecticutRates(county, area, data);
+  const ma = state === 'MA';
+  const rates = ma
+    ? massachusetts(county, area, data)
+    : maine
+      ? maineRates(county, area, data)
+      : connecticutRates(county, area, data);
   const editor = el('div');
   editor.id = 'designCare';
   const add = el('button', '+ Add another service', 'secondary');
@@ -167,7 +218,9 @@ export async function show(box, fips, county, state) {
   const assignmentNote = el('p', null, 'hint');
   const limitsNote = el('p', null, 'hint');
   limitsNote.append(
-    'Each person has an individual deductible and spending limit. Combined spending can meet the ',
+    ma
+      ? 'Medical and drug spending have separate limits per person and separate shared '
+      : 'Each person has an individual deductible and spending limit. Combined spending can meet the ',
     link('family limits ↗', data.familySource),
     ' for everyone.',
   );
@@ -247,6 +300,11 @@ export async function show(box, fips, county, state) {
     sample.parentElement.hidden = true;
     const allowed = number(fields, 'Allowed price per service ($)', 1000000, 0.01, false);
     allowed.placeholder = 'Enter a negotiated price';
+    if (ma) {
+      allowed.parentElement.firstChild.textContent = 'Price if lower than copay ($)';
+      allowed.placeholder = 'Optional';
+      service.value = rows.length ? 'Generic drugs' : 'Primary care';
+    }
     const quantity = number(fields, 'Times this year', 365, 1, true);
     quantity.value = 1;
     const remove = el('button', 'Remove', 'secondary');
@@ -290,24 +348,47 @@ export async function show(box, fips, county, state) {
     return row;
   }
 
+  const chooser = el('div');
+  const type = field(chooser, 'Your ConnectorCare plan type', el('select'));
+  type.id = 'connectorType';
+  const example = el('p', null, 'hint');
+  chooser.append(example);
+  if (ma) {
+    type.append(new Option('Select the type on your eligibility notice', ''));
+    for (const key of Object.keys(data.examples)) type.append(new Option(key, key));
+    type.onchange = () => {
+      for (const { quote, quotes } of cards) {
+        quotes.clear();
+        quote.value = '';
+      }
+      update();
+    };
+    samplesButton.hidden = true;
+  }
   for (const plan of data.plans) {
     const card = el('div', null, 'panel');
     const rule = el('div'),
       care = el('strong'),
       annual = el('p');
     card.append(
-      link('Standard ' + plan.name + ' ↗', plan.source),
+      link((ma ? '' : 'Standard ') + plan.name + ' ↗', plan.source),
       el(
         'p',
-        'Individual deductible ' +
-          money.format(plan.ded[0]) +
-          (plan.ded.length === 2
-            ? ' · Drug deductible ' + money.format(plan.ded[1])
-            : maine
-              ? ''
-              : ' · Shared with drugs') +
-          ' · Spending limit ' +
-          money.format(plan.max[0]),
+        ma
+          ? 'No deductible · Medical limit ' +
+              money.format(plan.max[0]) +
+              ' · Drug limit ' +
+              money.format(plan.max[1]) +
+              ' per person'
+          : 'Individual deductible ' +
+              money.format(plan.ded[0]) +
+              (plan.ded.length === 2
+                ? ' · Drug deductible ' + money.format(plan.ded[1])
+                : maine
+                  ? ''
+                  : ' · Shared with drugs') +
+              ' · Spending limit ' +
+              money.format(plan.max[0]),
         'small',
       ),
       rule,
@@ -342,26 +423,57 @@ export async function show(box, fips, county, state) {
       return {
         service: service.value,
         member: Number(person.value),
-        amount: allowed.validity.valid ? allowed.valueAsNumber : NaN,
+        amount:
+          ma && allowed.value === '' && !allowed.validity.badInput
+            ? null
+            : allowed.validity.valid
+              ? allowed.valueAsNumber
+              : NaN,
         count: quantity.validity.valid ? quantity.valueAsNumber : NaN,
       };
     });
+    if (ma)
+      example.textContent = type.value
+        ? 'Lowest monthly premium example per person · ' +
+          money.format(data.examples[type.value]) +
+          '. Enter your actual monthly quote below.'
+        : '';
     const quoted = [];
     for (const { plan, rule, care, annual, quote, thresholds } of cards) {
+      if (ma) {
+        const card = thresholds.parentElement;
+        card.hidden = !type.value || !plan.types.includes(type.value);
+        if (card.hidden) continue;
+      }
       thresholds.hidden = !family;
       thresholds.textContent = family
-        ? 'Family deductible ' +
-          money.format(plan.family.ded[0][1]) +
-          (plan.family.ded[1] ? ' · Family drug deductible ' + money.format(plan.family.ded[1][1]) : '') +
-          ' · Family spending limit ' +
-          money.format(plan.family.max[0][1])
+        ? ma
+          ? 'Family medical limit ' +
+            money.format(plan.family.max[0][1]) +
+            ' · Family drug limit ' +
+            money.format(plan.family.max[1][1])
+          : 'Family deductible ' +
+            money.format(plan.family.ded[0][1]) +
+            (plan.family.ded[1] ? ' · Family drug deductible ' + money.format(plan.family.ded[1][1]) : '') +
+            ' · Family spending limit ' +
+            money.format(plan.family.max[0][1])
         : '';
       const label = family
         ? 'Monthly premium for all ' + members + ' people after savings ($)'
         : 'Your monthly premium after savings ($)';
       quote.parentElement.firstChild.textContent = label;
       quote.setAttribute('aria-label', label + ' for ' + plan.name);
-      const costs = designCosts(plan, lines, members);
+      const costs = designCosts(
+        plan,
+        ma
+          ? lines.map((line) => ({
+              ...line,
+              amount:
+                line.amount ?? Number(plan.benefits[line.service].replace('$', '').replace('No Charge', '0')),
+            }))
+          : lines,
+        members,
+      );
       const seen = new Set();
       rule.replaceChildren(
         ...lines.map(({ service, count, member }, i) => {
@@ -392,6 +504,14 @@ export async function show(box, fips, county, state) {
         annual.textContent = 'With premiums · ' + money.format(total / 100) + '/year';
         quoted.push({ total, annual, name: plan.name });
       }
+    }
+    if (ma) {
+      summary.textContent = !type.value
+        ? 'Select your ConnectorCare type above to see costs.'
+        : quoted.length
+          ? ''
+          : 'Enter your monthly quote to include premiums.';
+      return;
     }
     if (quoted.length >= 2) {
       const best = Math.min(...quoted.map((x) => x.total));
@@ -425,19 +545,24 @@ export async function show(box, fips, county, state) {
   box.replaceChildren(
     el(
       'p',
-      maine
-        ? 'Compare seven 2027 Clear Choice designs. Availability varies by insurer and ZIP. Check your exact plan, network tier and any shared visit limits. These designs exclude catastrophic plans and reduced Silver variants.'
-        : 'Compare 2027 standard designs. Check the exact design on your plan. Silver 73, 87 and 94 require eligibility for reduced cost sharing. Other designs and insurer exceptions can differ.',
+      ma
+        ? 'The main plan cards use 2026 data. Use this 2027 directory to check product names, then estimate care if you qualify for ConnectorCare.'
+        : maine
+          ? 'Compare seven 2027 Clear Choice designs. Availability varies by insurer and ZIP. Check your exact plan, network tier and any shared visit limits. These designs exclude catastrophic plans and reduced Silver variants.'
+          : 'Compare 2027 standard designs. Check the exact design on your plan. Silver 73, 87 and 94 require eligibility for reduced cost sharing. Other designs and insurer exceptions can differ.',
     ),
     rates,
     ...(maine ? [silverLimits(data)] : []),
-    el('h3', 'Estimate a year of care'),
+    el('h3', ma ? 'Estimate a year with ConnectorCare' : 'Estimate a year of care'),
+    ...(ma ? [chooser, link('2027 copays and premium examples (PDF) ↗', data.familySource)] : []),
     household,
     el(
       'p',
-      'Add services in the order you expect them. Each row uses the remaining deductible and spending limit after the earlier rows.',
+      ma
+        ? 'Use the same plan type for everyone here. Enter covered visits or retail fills. We use the listed copay unless you enter a lower price. Some chronic condition medicines may be free. Check your formulary.'
+        : 'Add services in the order you expect them. Each row uses the remaining deductible and spending limit after the earlier rows.',
     ),
-    ...(!maine
+    ...(!maine && !ma
       ? [
           el(
             'p',
@@ -452,13 +577,20 @@ export async function show(box, fips, county, state) {
     samplesNote,
     el(
       'p',
-      'Assumes a full year with no other spending and the same allowed price across designs. Count only covered visits within plan limits. Facility estimates exclude separate professional charges. These entries stay separate from the historical comparison and aren’t saved.',
+      ma
+        ? 'Assumes a full year with no other spending. Check visit limits and any extra facility charges. Entries stay separate from historical results and are not saved.'
+        : 'Assumes a full year with no other spending and the same allowed price across designs. Count only covered visits within plan limits. Facility estimates exclude separate professional charges. These entries stay separate from the historical comparison and aren’t saved.',
       'small',
     ),
     summary,
     results,
-    maine
-      ? link('Check 2027 plans and get quotes at CoverME.gov ↗', 'https://www.coverme.gov/')
-      : link('Check 2027 plans and get quotes at Access Health CT ↗', 'https://www.accesshealthct.com/'),
+    ma
+      ? link(
+          'Check ConnectorCare eligibility and benefits ↗',
+          'https://betterhealthconnector.com/wp-content/uploads/ConnectorCare-Overview-2027-ENG.pdf',
+        )
+      : maine
+        ? link('Check 2027 plans and get quotes at CoverME.gov ↗', 'https://www.coverme.gov/')
+        : link('Check 2027 plans and get quotes at Access Health CT ↗', 'https://www.accesshealthct.com/'),
   );
 }
