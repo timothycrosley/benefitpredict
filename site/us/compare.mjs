@@ -454,6 +454,19 @@ export function verifiedTierService(plan, tier) {
     ][index];
     return service && plan.benefits[service] ? service : null;
   }
+  if (/^(22444|75729)PA/.test(plan.id)) {
+    const service = tier + ' drugs';
+    if (
+      plan.missingReduction ||
+      plan.suffix ||
+      !/^Tier [1-6]$/.test(tier) ||
+      plan.links?.['Drug list'] !==
+        'https://www.geisinger.org/health-plan/find/covered-drug-pharmacy/marketplace' ||
+      !plan.links?.['Geisinger plan guide']?.includes('/2027/')
+    )
+      return null;
+    return plan.benefits[service] ? service : null;
+  }
   if (/^(45142NV|15983PA)/.test(plan.id)) {
     const expected = 'https://api.centene.com/SBC/2027/' + plan.id + '-' + (plan.suffix || '01') + '.pdf';
     if (plan.missingReduction || plan.links?.['Summary of benefits'] !== expected) return null;
@@ -562,7 +575,7 @@ export function drugService(plan, entries, ncTiers) {
   if (
     kaiserRegions[plan.id?.slice(0, 7)] ||
     plan.retail?.laBlue ||
-    /^(21032CO|45142NV|15983PA|11512NC|54235NY|72375MD)/.test(plan.id) ||
+    /^(21032CO|45142NV|15983PA|22444PA|75729PA|11512NC|54235NY|72375MD)/.test(plan.id) ||
     tier.startsWith('TIER-')
   )
     return verifiedTierService(plan, tier);
@@ -641,6 +654,20 @@ export function hasIntroVisits(plan, service) {
   );
 }
 
+// Geisinger's formulary gives explicit age windows for some preventive
+// medications. Do not infer indications or other eligibility from age.
+export function ageCopayWaiver(plan, entries, age) {
+  if (
+    !/^(22444|75729)PA/.test(plan.id) ||
+    !Number.isInteger(age) ||
+    entries?.length !== 1 ||
+    !verifiedTierService(plan, entries[0][0])
+  )
+    return false;
+  const range = /\(\$0 copay for members age (40|45)-\s*75 years\)/i.exec(entries[0][2] || '');
+  return !!range && age >= Number(range[1]) && age <= 75;
+}
+
 export function estimateCare(plan, items, met = 0, paid = 0, members = 1, priorVisits = 0) {
   const group = members > 1 ? familyThresholds(plan, 1) : null;
   const people = new Map();
@@ -687,6 +714,7 @@ export function estimateCare(plan, items, met = 0, paid = 0, members = 1, priorV
       }
     }
     let rule = plan.benefits[service];
+    if (item.rules && ageCopayWaiver(plan, item.rules.get(plan.id), item.memberAge)) rule = 'No Charge';
     let creditCopay = false;
     if (plan.initialCopays?.[service]) {
       const [count, copay] = plan.initialCopays[service];

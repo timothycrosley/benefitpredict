@@ -11,9 +11,10 @@ from itertools import pairwise
 from pathlib import Path
 
 if __package__:
-    from . import national_highmark
+    from . import national_geisinger, national_highmark
     from .national_sbc import ambetter, examples, fetch
 else:
+    import national_geisinger
     import national_highmark
     from national_sbc import ambetter, examples, fetch
 
@@ -266,6 +267,7 @@ def benefits(key, p, values):
                 4000: "$300",
                 4900: "$300 after deductible",
             }[d[0]]
+        national_geisinger.attach(p, page)
     elif key == "caac":
         assert re.fullmatch(r"\$\d+/\$\d+/\$\d+ PCP/SPC/ER", copay)
         b["Primary care"], b["Specialist"], b["Emergency room"] = copay.split()[

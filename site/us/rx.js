@@ -1,5 +1,6 @@
 import {
   displayDrugTier,
+  ageCopayWaiver,
   drugService,
   ncDirectory,
   ncList,
@@ -166,6 +167,7 @@ function editor(name, mapped, outputs) {
     }
     form.append(status, add);
   }
+  const memberAge = $('age').valueAsNumber;
   let benchmark = false;
   function update() {
     let count = 0;
@@ -173,7 +175,7 @@ function editor(name, mapped, outputs) {
     for (const { plan, output } of outputs) {
       const key = ncDirectory(plan, mapped.get(plan.id));
       const fill = (tiers) =>
-        estimateCare(plan, [{ rules: mapped, allowed: price.valueAsNumber, ncTiers: tiers }]);
+        estimateCare(plan, [{ rules: mapped, allowed: price.valueAsNumber, ncTiers: tiers, memberAge }]);
       if (valid && key && !ncTiers[key]) {
         const costs = plan.retail.charges.map((_, i) => fill({ [key]: i + 1 })?.owe);
         const low = Math.min(...costs),
@@ -192,6 +194,7 @@ function editor(name, mapped, outputs) {
       output.textContent = visit
         ? 'First fill · ' +
           format.format(visit.owe) +
+          (ageCopayWaiver(plan, mapped.get(plan.id), memberAge) ? ' · $0 copay at age ' + memberAge : '') +
           (key ? ' · Tier ' + ncTiers[key] + ' (your selection)' : '')
         : valid
           ? 'Price unavailable · confirm drug tier and cost sharing.'
@@ -301,7 +304,9 @@ function show(name) {
         for (const [i, label] of ['Preapproval required', 'Step therapy', 'Quantity limit'].entries()) {
           if (flags[i] === '1') line.append(node('span', label, 'flag'));
         }
-        if (flags === '??0' || flags === '??1')
+        if (flags[0] === '?' && note?.includes('Preapproval required for new starts'))
+          line.append(node('span', 'Preapproval for new starts', 'flag'));
+        else if (flags === '??0' || flags === '??1')
           line.append(node('span', 'Preapproval and step therapy unknown', 'flag'));
         else if (flags.includes('?')) line.append(node('span', 'Some rules unknown', 'flag'));
         if (note) line.append(node('span', ' · ' + note, 'small'));
@@ -313,7 +318,7 @@ function show(name) {
             : verifiedTierService(plan, tier);
         if (service || (plan.retail && tier === 'TIER-FOUR')) {
           const link = node('a', 'Plan benefit summary ↗');
-          link.href = plan.links['Summary of benefits'];
+          link.href = plan.links['Summary of benefits'] || plan.links['Geisinger plan guide'];
           const detail = node(
             'p',
             service
@@ -424,7 +429,15 @@ function show(name) {
     const evidence = node('details', '');
     evidence.append(node('summary', 'Formulary source files'));
     for (const url of sources) {
-      const a = node('a', new URL(url).hostname + (isPdf(url) ? ' · PDF ↗' : ' · large JSON file ↗'));
+      const a = node(
+        'a',
+        new URL(url).hostname +
+          (isPdf(url)
+            ? ' · PDF ↗'
+            : /\.json(?:$|[?])/i.test(url)
+              ? ' · large JSON file ↗'
+              : ' · Drug directory ↗'),
+      );
       a.href = url;
       evidence.append(a);
     }
@@ -494,7 +507,8 @@ $('drug').oninput = () => {
 };
 export async function start(state, county, year, rows, add) {
   pin = add;
-  const key = county + year + rows.map((r) => r.plan.id + (r.plan.suffix || '01')).join();
+  const key =
+    county + year + '/' + $('age').value + '/' + rows.map((r) => r.plan.id + (r.plan.suffix || '01')).join();
   local = rows;
   if (key === current) return;
   clear();

@@ -216,7 +216,9 @@ def test_pa_exchange_rate_decisions():
     assert unique["98517PA0010003"]["benefits"]["Preferred generic drugs"] == "$4"
     rx = SITE / "rx/2027"
     mapping = json.loads((rx / "PA.json").read_bytes())
-    assert set(mapping) == {pid for pid in unique if pid.startswith(("15983", "98517"))}
+    assert set(mapping) == {
+        pid for pid in unique if pid.startswith(("15983", "98517", "22444", "75729"))
+    }
     for key in set(mapping.values()):
         assert json.loads((rx / (key + ".json")).read_bytes())["year"] == 2027
 
@@ -2030,3 +2032,43 @@ def test_separate_2027_reference_prices():
             for fips in ("27169", "27157", "27055", "27045"):
                 assert areas[fips]["rates"][0][1] == 65329 * 12
     assert (total, split) == (614, 9)
+
+
+def test_geisinger_marketplace_drug_rules():
+    from scripts.national_geisinger import FORMULARY, SOURCE, products
+
+    root = SITE / "rx/2027"
+    mapping = json.loads((root / "PA.json").read_text())
+    keys = {mapping[pid] for pid in mapping if pid.startswith(("22444PA", "75729PA"))}
+    (key,) = keys
+    data = json.loads((root / (key + ".json")).read_text())
+    assert data["sources"] == [SOURCE, FORMULARY]
+    assert len(data["rows"]) == 5189
+    drugs = {name: (data["rules"][i], code) for name, i, code in data["rows"]}
+    assert drugs["pantoprazole sodium 20 mg tab dr"] == (
+        ["Tier 3", "000", ""],
+        "251872",
+    )
+    assert drugs["pantoprazole sodium 40 mg packet"] == (["Tier 3", "100", ""], "")
+    assert drugs["ONGENTYS (25 MG CAP, 50 MG CAP)"][0][1] == "011"
+    rule, code = drugs["AMJEVITA 10 MG/0.2ML SOLN PRSYR"]
+    assert (
+        not code
+        and rule[1] == "?01"
+        and "new starts" in rule[2]
+        and "28 DAYS" in rule[2]
+    )
+    assert drugs["AREXVY"][0][1] == "?01"
+    assert "16 units per 28 days" in drugs["sumatriptan succinate 100 mg tab"][0][2]
+    ids = {"example 10 mg oral tablet": "1234"}
+    assert list(products("example (10 mg tab, 20 mg tab dr)", ids)) == [
+        ("example 10 mg tab", "1234"),
+        ("example 20 mg tab dr", ""),
+    ]
+    for name in (
+        "example 10 mg tab dr",
+        "example 10 mg cap",
+        "example hcl 10 mg tab",
+        "EXAMPLE 10 MG TAB",
+    ):
+        assert list(products(name, ids)) == [(name, "")]

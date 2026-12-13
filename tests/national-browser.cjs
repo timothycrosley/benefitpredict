@@ -760,6 +760,35 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.selectOption('#county', '42079');
     await page.waitForFunction(() => document.title.includes('Luzerne County, PA'));
     await mode('estimate');
+    await mode('medicines');
+    await page.waitForSelector('#drug:enabled');
+    const ghpPlan = page.locator('#drugPlans article').filter({ hasText: '22444PA0010035' });
+    await page.fill('#drug', 'pantoprazole 20mg');
+    await page
+      .locator('#drugChoices button')
+      .filter({ hasText: 'pantoprazole 20 MG Delayed Release Oral Tablet' })
+      .first()
+      .click();
+    await page.fill('#rxPrice', '73');
+    assert.match(await ghpPlan.textContent(), /Tier 3.*First fill · \$15.00/s);
+    assert.doesNotMatch(await ghpPlan.textContent(), /Preapproval required/);
+    assert.match(await ghpPlan.locator('a').first().getAttribute('href'), /2027.*#page=10/);
+    await page.fill('#drug', 'pantoprazole packet');
+    await page
+      .locator('#drugChoices button')
+      .filter({ hasText: 'pantoprazole sodium 40 mg packet' })
+      .first()
+      .click();
+    assert.match(await ghpPlan.textContent(), /Preapproval required/);
+    await page.fill('#drug', 'AMJEVITA');
+    await page
+      .locator('#drugChoices button')
+      .filter({ hasText: 'AMJEVITA 10 MG/0.2ML SOLN PRSYR' })
+      .first()
+      .click();
+    assert.match(await ghpPlan.textContent(), /Preapproval for new starts/);
+    await audit();
+    await mode('estimate');
     await page.selectOption('#billPlan', '79962PA0270003');
     await page.selectOption('#service', 'Primary care');
     assert.match(await page.textContent('#billNote'), /Standard providers cost .65/);

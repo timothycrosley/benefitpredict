@@ -758,7 +758,9 @@ function card(
         );
         for (const [i, text] of ['Preapproval required', 'Step therapy', 'Quantity limit'].entries())
           if (flags[i] === '1') line.append(element('span', text, 'flag'));
-        if (flags.includes('?')) line.append('Check restrictions');
+        if (flags[0] === '?' && note?.includes('Preapproval required for new starts'))
+          line.append(element('span', 'Preapproval for new starts', 'flag'));
+        else if (flags.includes('?')) line.append('Check restrictions');
         if (note && !picked) line.append(' · ' + note);
       }
     article.append(line);
@@ -1155,7 +1157,9 @@ function render() {
       ? 'Someone was removed. Choose who needs each unassigned service to restore annual estimates.'
       : '';
   if (scenario === -2) {
-    const items = basket.flatMap((item) => Array(item.qty).fill(item));
+    const items = basket.flatMap((item) =>
+      Array(item.qty).fill(item.rules ? { ...item, memberAge: ages[item.member ?? 0] } : item),
+    );
     local = local.map((row) => {
       const { result, videoSavings, videoServices } = videoComparison(
         row.plan,

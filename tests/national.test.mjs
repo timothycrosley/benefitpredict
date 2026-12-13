@@ -1486,3 +1486,45 @@ test('NC Silver cost-sharing reductions select the specific variant summary for 
   }
   assert.equal(seen.size, 153);
 });
+
+test('Geisinger Marketplace uses all six tiers and isolates cost-sharing reductions and benefit years', () => {
+  const read = (name) => JSON.parse(readFileSync(new URL('../site/us/' + name + '.json', import.meta.url)));
+  const plans = new Map();
+  for (const county of Object.keys(read('data/PA'))) {
+    for (const p of read('data/PA27/' + county).plans) {
+      if (/^(22444|75729)PA/.test(p.id)) plans.set(p.id, p);
+    }
+  }
+  assert.equal(plans.size, 66);
+  const lists = read('rx/2027/PA');
+  const file = read('rx/2027/' + lists['22444PA0010035']);
+  const drugs = new Map(file.rows.map(([label, rule]) => [label, file.rules[rule]]));
+  const byTier = new Map(file.rules.map((entry) => [entry[0], entry]));
+  for (const p of plans.values()) {
+    const fill = (entry, age) => ({ allowed: 1000, memberAge: age, rules: new Map([[p.id, [entry]]]) });
+    assert.equal(lists[p.id], lists['22444PA0010035']);
+    for (let tier = 1; tier <= 6; tier++) {
+      const item = fill(byTier.get('Tier ' + tier));
+      const result = estimateCare(p, [item]);
+      assert.ok(result && result.owe >= 0 && result.owe <= 1000, p.id);
+      if (tier === 1) assert.equal(result.owe, 0);
+      if (tier === 6 && [0, 3250].includes(p.ded[0])) assert.equal(result.owe, 150);
+      assert.equal(estimateCare({ ...p, links: {} }, [item]), null);
+      assert.equal(estimateCare({ ...p, suffix: '04' }, [item]), null);
+      if (p.metal === 'Silver') {
+        const reduced = applySavings({ plan: p, premium: 50000 }, { credit: 15000, variant: '05' }, -1);
+        assert.equal(estimateCare(reduced.plan, [item]), null);
+      }
+    }
+    if (p.ded[0] === 3250) {
+      const drug = drugs.get('atorvastatin calcium 10 mg tab');
+      for (const age of [39, 40, 75, 76])
+        assert.equal(estimateCare(p, [fill(drug, age)]).owe, age >= 40 && age <= 75 ? 0 : 15);
+      assert.equal(estimateCare(p, [fill(drugs.get('pantoprazole sodium 20 mg tab dr'), 40)]).owe, 15);
+    }
+    if (p.ded[0] === 8500) {
+      assert.equal(estimateCare(p, [fill(byTier.get('Tier 4'))]).owe, 500);
+      assert.equal(estimateCare(p, [fill(byTier.get('Tier 6'))]).owe, 1000);
+    }
+  }
+});
