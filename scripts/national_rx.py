@@ -11,6 +11,9 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 US = Path(__file__).resolve().parents[1] / "site/us"
+SANFORD_PHARMACIES = (
+    "https://tools.sanfordhealthplan.com/json/JSON_Providers_SANHP_HIX.json"
+)
 SOURCES = Path(__file__).with_name("national_formularies.txt").read_text().splitlines()
 
 
@@ -30,7 +33,9 @@ def filename(cache, url):
 def download(cache, url):
     path = filename(cache, url)
     directory = (
-        url.startswith("https://providermrf.uhc.com/") or "/optumrx/providers/" in url
+        url.startswith("https://providermrf.uhc.com/")
+        or "/optumrx/providers/" in url
+        or url == SANFORD_PHARMACIES
     )
     if path.exists() or (directory and path.with_suffix(".json.gz").exists()):
         return

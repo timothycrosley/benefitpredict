@@ -11,6 +11,23 @@ let localPlans = [],
   results = [];
 let pendingSites, pendingDoctors;
 const planKey = (p) => p.directoryId || p.id;
+// Keep verification links independent of site matches. A member can look up
+// a location even when the local file has no listing for this plan.
+function pharmacyLink(plan) {
+  if (!plan) return;
+  const issuer = plan.id.slice(0, 7);
+  if (['89364ND', '31195SD'].includes(issuer))
+    return [
+      'Sanford pharmacy information ↗',
+      'https://www.sanfordhealthplan.com/members/pharmacy-information',
+    ];
+  if (issuer === '37160ND')
+    return ['Find a pharmacy with BCBSND ↗', 'https://www.bcbsnd.com/members/rx-tools/find-pharmacy'];
+  if (['77969OR', '22013UT', '44648ID'].includes(issuer) || plan.issuer === 'Regence BlueShield of Idaho')
+    return ['Find a pharmacy with Regence ↗', 'https://www.shop.regence.com/individual/pharmacy'];
+  if (plan.links?.['Provider & RX Links'])
+    return ['Provider and pharmacy resources ↗', plan.links['Provider & RX Links']];
+}
 function cachedSites() {
   const county = id;
   return (pendingSites ??= read(county).catch((err) => {
@@ -277,9 +294,11 @@ async function update() {
         };
         note.append(' ', reset);
       }
-      const url = plan?.links?.['Find providers'];
-      if (url && clinician) {
-        const link = node('a', 'Check the insurer’s directory ↗');
+      const [label, url] = clinician
+        ? ['Check the insurer’s directory ↗', plan?.links?.['Find providers']]
+        : pharmacyLink(plan) || [];
+      if (url) {
+        const link = node('a', label);
         link.href = url;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';

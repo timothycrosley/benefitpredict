@@ -1160,6 +1160,19 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.locator('#rates button').filter({ hasText: '99213' }).first().click();
     assert.equal(await page.inputValue('#allowed'), '182.28');
     await audit();
+    await mode('directory');
+    await page.selectOption('#kind', 'Clinician');
+    await page.selectOption('#directoryPlan', '89364ND0090007');
+    await page.waitForSelector('#sites button');
+    assert.match(await page.textContent('#directoryNote'), /Showing directory matches/);
+    await page.selectOption('#kind', 'Pharmacy');
+    await page.waitForSelector(
+      '#directoryNote a[href*="sanfordhealthplan.com/members/pharmacy-information"]',
+    );
+    await page.waitForSelector('#sites button');
+    assert.match(await page.textContent('#directoryNote'), /Showing directory matches/);
+    assert.doesNotMatch(await page.textContent('#sites'), /unverified/);
+    await audit();
     await mode('results');
     await page.selectOption('#county', '38051');
     await page.waitForSelector('#travel option[value="Participating BlueCard PPO providers"]', {

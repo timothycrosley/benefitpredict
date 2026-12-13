@@ -38,17 +38,17 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 | New Mexico | 2026 | 33 | 25 | 8 | 6 | 0 | 410 | 246 | 17,681 | 0 | 44 | 245 |
 | New York | 2027 | 62 | 236 | 0 | 0 | 0 | 7,716 | 0 | 228,292 | 0 | 190 | 861 |
 | North Carolina | 2027 | 100 | 251 | 85 | 85 | 63 | 3,266 | 1,444 | 117,841 | 14,503 | 113 | 841 |
-| North Dakota | 2027 | 53 | 46 | 30 | 30 | 44 | 197 | 0 | 11,406 | 0 | 45 | 30 |
+| North Dakota | 2027 | 53 | 46 | 30 | 30 | 44 | 197 | 144 | 11,406 | 6,048 | 45 | 30 |
 | Ohio | 2027 | 88 | 149 | 139 | 139 | 72 | 2,771 | 1,814 | 116,943 | 26,064 | 188 | 652 |
 | Oklahoma | 2027 | 77 | 147 | 147 | 147 | 42 | 1,181 | 743 | 33,643 | 5,456 | 130 | 207 |
-| Oregon | 2027 | 36 | 39 | 39 | 39 | 36 | 841 | 0 | 45,676 | 5,822 | 61 | 303 |
+| Oregon | 2027 | 36 | 39 | 39 | 39 | 36 | 841 | 0 | 45,676 | 16,763 | 61 | 303 |
 | Pennsylvania | 2027 | 67 | 326 | 20 | 20 | 39 | 3,617 | 1,292 | 176,865 | 11,454 | 182 | 502 |
 | Rhode Island | 2027 | 5 | 18 | 0 | 0 | 0 | 287 | 0 | 13,559 | 0 | 12 | 63 |
 | South Carolina | 2027 | 46 | 136 | 136 | 136 | 46 | 1,346 | 885 | 50,183 | 13,562 | 64 | 302 |
-| South Dakota | 2027 | 66 | 60 | 46 | 46 | 49 | 230 | 0 | 13,890 | 0 | 60 | 40 |
+| South Dakota | 2027 | 66 | 60 | 46 | 46 | 49 | 230 | 136 | 13,890 | 4,070 | 60 | 40 |
 | Tennessee | 2027 | 95 | 176 | 176 | 176 | 95 | 1,935 | 1,186 | 74,390 | 12,056 | 118 | 249 |
 | Texas | 2027 | 254 | 907 | 895 | 895 | 145 | 7,566 | 4,484 | 242,628 | 43,694 | 467 | 790 |
-| Utah | 2027 | 29 | 49 | 37 | 37 | 0 | 681 | 0 | 23,460 | 4,796 | 48 | 60 |
+| Utah | 2027 | 29 | 49 | 37 | 37 | 0 | 681 | 0 | 23,460 | 7,534 | 48 | 60 |
 | Vermont | 2027 | 14 | 26 | 0 | 0 | 0 | 180 | 0 | 7,706 | 0 | 17 | 94 |
 | Virginia | 2026 | 133 | 83 | 18 | 0 | 18 | 1,886 | 420 | 89,935 | 0 | 96 | 227 |
 | West Virginia | 2027 | 55 | 20 | 20 | 20 | 0 | 705 | 394 | 20,188 | 0 | 55 | 531 |
@@ -89,6 +89,6 @@ Using the 2026-12-09 CMS price snapshot, 3,983 products match an insurer list, i
 
 6,167 plans across 3,104 county areas. 4,268 plans have matched drug lists and 3,454 include insurer-level denial counts. 1,853 counties have rate examples.
 
-3,420,640 clinician listings (406,620 matched, 803,030 with Medicare telehealth evidence), 86,387 retail pharmacy registrations (33,112 matched), 5,154 hospitals and 17,561 health centers.
+3,420,640 clinician listings (430,417 matched, 803,030 with Medicare telehealth evidence), 86,387 retail pharmacy registrations (33,392 matched), 5,154 hospitals and 17,561 health centers.
 
-Markets with some coverage include 35 for prices, 43 for drug lists, 32 for pharmacy matches and 30 for clinician matches.
+Markets with some coverage include 35 for prices, 43 for drug lists, 34 for pharmacy matches and 32 for clinician matches.

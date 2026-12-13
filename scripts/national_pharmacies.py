@@ -11,7 +11,7 @@ from pathlib import Path
 
 import ijson
 from national_address import street_keys
-from national_rx import US, download, filename
+from national_rx import SANFORD_PHARMACIES, US, download, filename
 
 SOURCES = Path(__file__).with_suffix(".txt").read_text().splitlines()
 
@@ -44,6 +44,10 @@ def build(cache):
             continue
         with gzip.open(path) if path.suffix == ".gz" else path.open("rb") as f:
             for item in ijson.items(f, "item"):
+                if url == SANFORD_PHARMACIES and "PHARMACY" not in (
+                    item.get("facility_type") or []
+                ):
+                    continue
                 npi = str(item.get("npi"))
                 if npi not in lookup:
                     continue

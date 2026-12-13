@@ -1630,3 +1630,30 @@ def test_formulary_refresh_protects_missing_published_sources(tmp_path):
     check_sources(tmp_path, {"https://example.org/unused"})
     with pytest.raises(ValueError, match="Cannot replace published formulary"):
         check_sources(tmp_path, {"https://example.org/list"})
+
+
+def test_sanford_and_cambia_directory_matches():
+    for county, pid in [
+        ("38017", "89364ND0090007"),
+        ("46099", "31195SD0080007"),
+        ("41051", "77969OR5280022@27"),
+        ("49035", "22013UT2630017"),
+        ("16001", "44648ID1310007"),
+    ]:
+        doctors = json.loads((SITE / "places" / county / "index.json").read_bytes())
+        assert any(pid in group for group in doctors["matches"])
+        if county == "16001":
+            assert all(
+                not i.endswith("@27")
+                for group in doctors["matches"]
+                for i in group
+                if i.startswith("44648ID")
+            )
+        if county[:2] in {"38", "46"}:
+            data = json.loads((SITE / "places" / f"{county}.json").read_bytes())
+            assert any(
+                row[0] == "Pharmacy"
+                and isinstance(row[6], int)
+                and pid in data["matches"][row[6]]
+                for row in data["sites"]
+            )
