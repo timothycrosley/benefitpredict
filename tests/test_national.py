@@ -1679,9 +1679,43 @@ def test_colorado_marketplace_directory():
         assert obj["plans"] and any(p["coloradoOption"] for p in obj["plans"])
         for plan in obj["plans"]:
             assert plan["id"][5:7] == "CO" and plan["quoteRequired"]
-            assert not plan["rates"] and len(plan["benefits"]) == 5
+            assert not plan["rates"]
+            if plan["id"].startswith("21032CO"):
+                assert len(plan["benefits"]) == 12
+                assert plan["links"]["Summary of benefits"].endswith(
+                    plan["id"] + "-01-en-2027.pdf"
+                )
+            else:
+                assert len(plan["benefits"]) == 5
             assert len(plan["links"]) == 4
             assert all(url.startswith("https://") for url in plan["links"].values())
             assert plans.setdefault(plan["id"], plan) == plan
     assert len(plans) == 148
     assert len({p["issuer"] for p in plans.values()}) == 6
+
+
+def test_colorado_exact_strengths():
+    from scripts.national_kaiser_rx import matched_strengths
+
+    rx = SITE / "rx"
+    products = json.loads((rx / "products.json").read_bytes())["products"]
+    mapping = json.loads((rx / "2027/CO.json").read_bytes())
+    data = json.loads((rx / "2027" / (mapping["21032CO0410073"] + ".json")).read_bytes())
+    matches = matched_strengths(data["rows"], data["rules"], products)
+    assert json.loads(json.dumps(matches)) == data["strengths"]
+    assert len({code for doses in matches.values() for _, code in doses if code}) > 500
+    names = [
+        "pantoprazole oral tablet,delayed release (dr/ec) 20 mg, 40 mg",
+        "pantoprazole oral tablet 20 mg",
+        "pantoprazole oral capsule 20 mg",
+        "pantoprazole oral tablet,delayed release (dr/ec) 20 mcg",
+        "pantoprazole oral tablet extended release 24 hr 20 mg",
+    ]
+    rows = [(name, 0, "") for name in names]
+    rules = [["Generic (preferred generic)"]]
+    result = matched_strengths(rows, rules, products)
+    assert list(result) == [0]
+    assert [code for _, code in result[0]] == ["251872", "314200"]
+    assert not matched_strengths(rows, [["Brand (preferred brand)"]], products)
+    duplicated = {**products, "other": products["251872"]}
+    assert matched_strengths(rows, rules, duplicated)[0][0][1] == ""

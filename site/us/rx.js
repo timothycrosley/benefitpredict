@@ -1,5 +1,6 @@
 import {
   drugService,
+  formularyRows,
   hcscNote,
   planDrugRules,
   estimateCare,
@@ -248,11 +249,13 @@ function show(name) {
             service
               ? 'One-month retail cost sharing · ' +
                   plan.benefits[service] +
-                  (plan.hcsc
-                    ? '. ' + hcscNote(plan) + ' '
-                    : plan.retail?.valueBased
-                      ? '. Value-based drugs may have a lower copay. '
-                      : '. Selected drugs may cost less. ')
+                  (plan.id.startsWith('21032CO')
+                    ? '. Confirm pharmacy and supply limits. Maintenance refills may require a Kaiser pharmacy. '
+                    : plan.hcsc
+                      ? '. ' + hcscNote(plan) + ' '
+                      : plan.retail?.valueBased
+                        ? '. Value-based drugs may have a lower copay. '
+                        : '. Selected drugs may cost less. ')
               : 'This tier combines a copay and coinsurance. Confirm the amount with the insurer. ',
             'small',
           );
@@ -412,11 +415,11 @@ export async function start(state, county, year, rows, add) {
       const data = await read(folder + hash);
       if (token !== version || data.year !== year) return;
       const items = new Map();
-      for (const [raw, i, code] of data.rows) {
+      for (const [raw, i, code, legacy] of formularyRows(data)) {
         const name = catalog?.products[code]?.[0] || raw;
         if (!priceIds.has(name)) priceIds.set(name, code);
         else if (priceIds.get(name) !== code) priceIds.set(name, null);
-        names.add(name);
+        if (!legacy) names.add(name);
         if (data.rules[i][2]?.startsWith('Strength unspecified')) unspecified.add(name);
         if (raw !== name) {
           if (!aliases.has(raw)) aliases.set(raw, new Set());

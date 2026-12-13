@@ -864,6 +864,19 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.fill('#age', '43');
     assert.ok(await page.isHidden('#leader'));
     await audit();
+    await mode('medicines');
+    await page.waitForSelector('#drug:enabled');
+    await page.fill('#drug', 'pantoprazole 20mg');
+    await page.waitForSelector('#drugChoices button');
+    assert.doesNotMatch(await page.textContent('#drugChoices'), /40 MG/i);
+    await page
+      .locator('#drugChoices button')
+      .filter({ hasText: 'pantoprazole 20 MG Delayed Release Oral Tablet' })
+      .click();
+    await page.waitForSelector('#rxUnits');
+    assert.match(await page.textContent('#drugPlans'), /One-month retail cost sharing/);
+    await audit();
+    await mode('results');
     await page.click('#year button');
     await page.waitForFunction(() => document.title.includes('Denver County, CO · 2026'));
     assert.equal(await page.locator('#countyReference').count(), 0);

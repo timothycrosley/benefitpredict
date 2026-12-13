@@ -1,6 +1,7 @@
 """Colorado's 2027 marketplace directory and county reference prices."""
 
 import csv
+import hashlib
 import json
 import re
 import sys
@@ -128,8 +129,35 @@ def directory(html):
     return plans
 
 
+def verify_kaiser(cache, plans):
+    # Reviewed Plan Provider column on pages 2–3. Retail and mail-order
+    # deductibles can differ even for the same tier on the same plan.
+    source = Path(__file__).with_name("national_colorado_kaiser.csv")
+    remaining = {pid for pid in plans if pid.startswith("21032CO")}
+    for row in csv.DictReader(source.read_text().splitlines()):
+        pid = row.pop("id")
+        remaining.remove(pid)
+        plan = plans[pid][0]
+        url = plan["links"].pop("Benefits summary")
+        path = fetch(cache / "sbc" / (pid + ".pdf"), url)
+        if not url.endswith("/" + pid + "-01-en-2027.pdf") or hashlib.sha256(
+            path.read_bytes()
+        ).hexdigest() != row.pop("sha256"):
+            raise ValueError("Review updated Kaiser summary " + url)
+        if plan["benefits"]["Generic drugs"] != row["Generic drugs"]:
+            raise ValueError("Check Kaiser generic copay " + pid)
+        plan["links"]["Summary of benefits"] = url
+        plan["benefits"].update(row)
+        plan["benefits"]["Eligible preventive care"] = "No Charge"
+        if pid[-4:] in {"0033", "0047", "0052", "0072", "0074", "0075"}:
+            plan["benefits"]["Primary care"] = "No Charge after deductible"
+    if remaining:
+        raise ValueError("Missing Kaiser summaries")
+
+
 def build(cache):
     plans = directory(fetch(cache / "plans", HOST + "/plans").read_text())
+    verify_kaiser(cache, plans)
     report = fetch(cache / "report.csv", REPORT + ".csv")
     counties = json.loads((US / "CO.json").read_text())
     result = {}

@@ -1058,3 +1058,15 @@ test('Maine Clear Choice keeps sample premiums separate and prices covered visit
     assert.equal(estimateCare(p, [{ service: 'Emergency room', allowed: 50000 }]).owe, p.max[0]);
   }
 });
+
+test('Kaiser Colorado uses only reviewed 2027 retail terms and applies the right deductible', () => {
+  const { plans } = JSON.parse(readFileSync(new URL('../site/us/data/CO27/08031.json', import.meta.url)));
+  const plan = plans.find((p) => p.id === '21032CO0410073');
+  const fill = (tier) => ({ allowed: 100, rules: new Map([[plan.id, [[tier, '000']]]]) });
+  const generic = fill('Generic (preferred generic)');
+  assert.equal(estimateCare(plan, [generic]).owe, 100);
+  assert.equal(estimateCare(plan, [generic], 6500, 6500).owe, 35);
+  assert.equal(estimateCare(plan, [fill('MSD (medical office)')]), null);
+  assert.equal(estimateCare({ ...plan, links: {} }, [generic]), null);
+  assert.equal(estimateCare(plan, [{ service: 'Imaging', allowed: 500 }], 6500, 6500).owe, 175);
+});

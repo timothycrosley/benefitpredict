@@ -3,6 +3,7 @@
 import hashlib
 import json
 import re
+from pathlib import Path
 
 import pdfplumber
 
@@ -141,6 +142,37 @@ def entries(table, region):
         yield from table[1:]
 
 
+def matched_strengths(rows, rules, products):
+    # Only single-ingredient generics with explicit strengths. No brand,
+    # salt, release duration, combination or unit substitutions.
+    ids = {}
+    for code, (name, _, unit) in products.items():
+        if unit in {"tablet", "capsule"}:
+            ids.setdefault(name.lower(), []).append(code)
+    strengths = {}
+    for i, (name, rule_id, _) in enumerate(rows):
+        if rules[rule_id][0] != "Generic (preferred generic)":
+            continue
+        match = re.fullmatch(
+            r"([a-z]+(?: [a-z]+)*) oral (tablet|capsule)(,delayed release \(dr/ec\))? "
+            r"(\d+(?:\.\d+)? (?:mg|mcg)(?:, \d+(?:\.\d+)? (?:mg|mcg))*)",
+            name,
+        )
+        if not match:
+            continue
+        ingredient, form, delayed, doses = match.groups()
+        release = "delayed release " if delayed else ""
+        options = []
+        for dose in doses.split(", "):
+            label = f"{ingredient} {dose} {release}oral {form}"
+            codes = ids.get(label, [])
+            raw = name.removesuffix(doses) + dose
+            options.append([raw, codes[0] if len(codes) == 1 else ""])
+        if any(code for _, code in options):
+            strengths[i] = options
+    return strengths
+
+
 def read_list(cache, region):
     url, digest, pages, expected = DOCUMENTS[region]
     path = fetch(cache / "kaiser" / f"{region}.pdf", url)
@@ -173,7 +205,17 @@ def read_list(cache, region):
             page.close()
     if len(rows) != expected:
         raise ValueError(f"Review {region} drug counts {len(rows)}")
-    return {"sources": [url], "rules": list(rules), "rows": sorted(rows)}
+    data = {"sources": [url], "rules": list(rules), "rows": sorted(rows)}
+    if region == "co27":
+        products = json.loads(
+            (
+                Path(__file__).resolve().parents[1] / "site/us/rx/products.json"
+            ).read_bytes()
+        )
+        data["strengths"] = matched_strengths(
+            data["rows"], data["rules"], products["products"]
+        )
+    return data
 
 
 def add(cache, out, plans, mapping, supplement):

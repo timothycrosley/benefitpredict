@@ -278,6 +278,19 @@ export function planDrugRules(plan, rules, productName) {
 // Match the current variant and summary before using the four-tier schedule.
 // The same HIOS ID can have different benefits in an older catalog.
 export function verifiedTierService(plan, tier) {
+  if (
+    plan.id?.startsWith('21032CO') &&
+    plan.links?.['Summary of benefits']?.endsWith('/2027/' + plan.id + '-01-en-2027.pdf') &&
+    !plan.missingReduction &&
+    !plan.suffix
+  ) {
+    const service = new Map([
+      ['Generic (preferred generic)', 'Generic drugs'],
+      ['Brand (preferred brand)', 'Preferred brand drugs'],
+      ['Specialty', 'Specialty drugs'],
+    ]).get(tier);
+    return service && plan.benefits[service] ? service : null;
+  }
   if (plan.missingReduction) return null;
   if (plan.retail && plan.retail.url === plan.links?.['Summary of benefits']) {
     const n = ['TIER-ONE', 'TIER-TWO', 'TIER-THREE', 'TIER-FOUR', 'TIER-FIVE', 'TIER-SIX'].indexOf(tier);
@@ -293,11 +306,28 @@ export function verifiedTierService(plan, tier) {
   return label && plan.benefits[label] ? label : null;
 }
 
+// Split only strengths explicitly matched by the importer. Keep the original
+// combined label for restoring older selections without giving it a price.
+export function* formularyRows(data) {
+  if (!data.strengths) {
+    yield* data.rows;
+    return;
+  }
+  for (const [i, row] of data.rows.entries()) {
+    const doses = data.strengths[i];
+    if (!doses) yield row;
+    else {
+      if (doses.length > 1) yield [...row, true];
+      for (const [label, code] of doses) yield [label, row[1], code];
+    }
+  }
+}
+
 export function drugService(plan, entries) {
   if (!entries || entries.length !== 1) return null;
   // California publishes the numbered tiers directly in its benefit designs.
   const tier = entries[0][0];
-  if (tier.startsWith('TIER-')) return verifiedTierService(plan, tier);
+  if (plan.id?.startsWith('21032CO') || tier.startsWith('TIER-')) return verifiedTierService(plan, tier);
   if (/^Tier [1-4]$/.test(tier) && /^(40513|70285|67138)CA/.test(plan.id) && plan.benefits[tier + ' drugs'])
     return tier + ' drugs';
   const key = entries[0][0]

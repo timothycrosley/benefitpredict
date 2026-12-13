@@ -1,7 +1,7 @@
 // Measure the overlap of same-year formularies, product prices and standard
 // benefits. Run the production cost engine so an unknown rule stays unknown.
 import { readFileSync } from 'node:fs';
-import { attachHcsc, attachRetail, estimateCare, hasSupplement } from '../site/us/compare.mjs';
+import { attachHcsc, attachRetail, estimateCare, formularyRows, hasSupplement } from '../site/us/compare.mjs';
 
 function read(file) {
   return JSON.parse(readFileSync(new URL('../site/us/' + file + '.json', import.meta.url)));
@@ -37,7 +37,7 @@ for (const [state, [, year]] of Object.entries(read('data/states'))) {
         const list = read(folder + file);
         if (list.year !== (current ? 2027 : year)) throw Error('Wrong drug year for ' + plan.id);
         const groups = new Map();
-        for (const [, rule, code] of list.rows) {
+        for (const [, rule, code] of formularyRows(list)) {
           if (!products[code]) continue;
           matched.add(code);
           if (!groups.has(code)) groups.set(code, new Set());
