@@ -2396,3 +2396,29 @@ def test_nm_clear_cost_preserves_tier_when_missing_or_conflicting():
     assert rules[0][0] == "Tier unknown"
     assert add_clear(rules, row[1:], {"A"}) == 45
     assert rules[0] == ["GENERIC", "001", ["A"]]
+
+
+def test_blue_retail_continuation_rows():
+    import pytest
+
+    from scripts.national_hcsc_retail import schedule
+
+    rows = [
+        ["", "Generic drugs", "Retail: Preferred Participating - $5/prescription"],
+        ["", "", "Participating - $15/prescription Mail: $30/prescription;"],
+        ["", "", "deductible does not apply"],
+        ["", "Brand drugs (Preferred)", "30% coinsurance"],
+        ["", "Brand drugs (Non-Preferred)", "50% coinsurance"],
+        ["", "Specialty drugs", "No Charge after deductible"],
+        ["", "Facility fee", "$250/visit"],
+    ]
+    assert schedule(rows, "TX") == [
+        ["$15", "$5"],
+        ["30% after deductible"] * 2,
+        ["50% after deductible"] * 2,
+        ["No Charge after deductible"] * 2,
+    ]
+    with pytest.raises(ValueError):
+        schedule(rows, "MT")
+    with pytest.raises(ValueError):
+        schedule(rows[:3] + rows[4:], "TX")

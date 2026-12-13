@@ -3,6 +3,7 @@ import {
   displayDrugTier,
   ageCopayWaiver,
   drugService,
+  pharmacyNote,
   ncDirectory,
   ncList,
   formularyRows,
@@ -313,7 +314,7 @@ function show(name) {
         if (flags === '000' && !note) line.append(node('span', 'No restrictions flagged', 'applied'));
         row.append(line);
         const service =
-          plan.hcsc || plan.ambetter2026
+          plan.hcsc || plan.blueRetail || plan.ambetter2026
             ? drugService(plan, [[tier, flags]])
             : verifiedTierService(plan, tier);
         if (service || (plan.retail && tier === 'TIER-FOUR')) {
@@ -324,19 +325,21 @@ function show(name) {
             service
               ? 'One-month retail cost sharing · ' +
                   plan.benefits[service] +
-                  (plan.id.startsWith('89942GA')
-                    ? '. Kaiser retail pharmacy. Other network pharmacies may cost more and allow only one fill. Confirm your dose. '
-                    : /^(90296MD|94506DC)/.test(plan.id)
-                      ? '. Kaiser retail pharmacy. Confirm your dose and any preventive exceptions. Other pharmacies may cost more. '
-                      : plan.retail?.laBlue
-                        ? '. Check drug-specific exceptions and extra charges for brand substitutions. '
-                        : plan.id.startsWith('21032CO')
-                          ? '. Confirm pharmacy and supply limits. Maintenance refills may require a Kaiser pharmacy. '
-                          : plan.hcsc || plan.ambetter2026
-                            ? '. ' + historicalNote(plan) + ' '
-                            : plan.retail?.valueBased
-                              ? '. Value-based drugs may have a lower copay. '
-                              : '. Selected drugs may cost less. ')
+                  (plan.blueRetail
+                    ? '. ' + pharmacyNote(plan) + ' '
+                    : plan.id.startsWith('89942GA')
+                      ? '. Kaiser retail pharmacy. Other network pharmacies may cost more and allow only one fill. Confirm your dose. '
+                      : /^(90296MD|94506DC)/.test(plan.id)
+                        ? '. Kaiser retail pharmacy. Confirm your dose and any preventive exceptions. Other pharmacies may cost more. '
+                        : plan.retail?.laBlue
+                          ? '. Check drug-specific exceptions and extra charges for brand substitutions. '
+                          : plan.id.startsWith('21032CO')
+                            ? '. Confirm pharmacy and supply limits. Maintenance refills may require a Kaiser pharmacy. '
+                            : plan.hcsc || plan.ambetter2026
+                              ? '. ' + historicalNote(plan) + ' '
+                              : plan.retail?.valueBased
+                                ? '. Value-based drugs may have a lower copay. '
+                                : '. Selected drugs may cost less. ')
               : 'This tier combines a copay and coinsurance. Confirm the amount with the insurer. ',
             'small',
           );
@@ -508,7 +511,12 @@ $('drug').oninput = () => {
 export async function start(state, county, year, rows, add) {
   pin = add;
   const key =
-    county + year + '/' + $('age').value + '/' + rows.map((r) => r.plan.id + (r.plan.suffix || '01')).join();
+    county +
+    year +
+    '/' +
+    $('age').value +
+    '/' +
+    rows.map((r) => r.plan.id + (r.plan.suffix || '01') + (r.plan.preferredStore ? 'p' : '')).join();
   local = rows;
   if (key === current) return;
   clear();

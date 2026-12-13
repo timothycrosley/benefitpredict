@@ -12,6 +12,8 @@ import {
   attachHistorical,
   historicalNote,
   attachRetail,
+  pharmacyPricing,
+  pharmacyNote,
   hasSupplement,
   localPlans,
   premiumFor,
@@ -677,6 +679,7 @@ function card(
     metric(group ? 'Family out-of-pocket limit' : 'Out-of-pocket limit', amount(max)),
   );
   article.append(metrics);
+  if (p.blueRetail && medicines.size) article.append(element('p', pharmacyNote(p), 'small'));
   for (const [label, listings] of networks) {
     const category = providers.get(label);
     if (category !== false && category !== 'preferred') continue;
@@ -1168,6 +1171,10 @@ function render() {
   $('savings').hidden = !message;
   $('savings').textContent = message;
   if (help) local = local.map((row) => applySavings(row, help, scenario));
+  const pharmacies = [...networks]
+    .filter(([label]) => [false, 'preferred'].includes(providers.get(label)))
+    .map(([, listings]) => listings);
+  if (pharmacies.length) local = local.map((row) => pharmacyPricing(row, pharmacies));
   if (restoring && !readyToDisplay) {
     priced = local;
     return;
@@ -1475,7 +1482,9 @@ function render() {
     $('store').append(
       element(
         'p',
-        'Choosing a pharmacy filters plans. Drug estimates do not include store-specific discounts.',
+        local.some((row) => row.plan.blueRetail)
+          ? 'Blue Cross estimates use preferred rates only when every selected pharmacy is listed as preferred for that plan. Otherwise we assume a standard participating pharmacy.'
+          : 'Choosing a pharmacy filters plans. Drug estimates do not include store-specific discounts.',
         'small',
       ),
     );
@@ -2207,6 +2216,7 @@ function priceBill() {
         .join(' · ')
     : '';
   $('billNote').textContent =
+    (p?.blueRetail && service.value.endsWith(' drugs') ? pharmacyNote(p) + ' ' : '') +
     (p?.links?.['Member payment summary'] && service.value.endsWith(' drugs')
       ? 'Use the tier for a covered 30-day fill. Confirm specialty rules, drug exceptions and brand substitution charges. '
       : '') +
@@ -2392,7 +2402,7 @@ async function selectCounty() {
       load(currentSupplement() ? state.value + '27/' + id : state.value + '/' + file),
       travelFile(state.value, currentSupplement() ? 2027 : states[state.value][1]),
       videoFile(state.value, currentSupplement() ? 2027 : states[state.value][1]),
-      ['AL', 'LA', 'NC', 'WY'].includes(state.value) && states[state.value][1] === 2027
+      ['AL', 'LA', 'MT', 'NC', 'OK', 'TX', 'WY'].includes(state.value) && states[state.value][1] === 2027
         ? fetch('./rx/retail/' + state.value + '2027.json')
             .then((r) => (r.ok ? r.json() : null))
             .catch(() => null)

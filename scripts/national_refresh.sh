@@ -40,6 +40,7 @@ uv run --frozen python scripts/national_nc_retail.py "$cache/nc-sbc"
 uv run --frozen python scripts/national_rx.py "$cache/mr" --download
 uv run --frozen python scripts/national_louisiana.py "$cache/tiers/la"
 uv run --frozen python scripts/national_tiers.py "$cache/tiers/sbc"
+uv run --frozen python scripts/national_hcsc_retail.py "$cache/tiers/sbc"
 uv run --frozen python scripts/national_clinicians.py "$cache" --download
 uv run --frozen python scripts/national_pharmacies.py "$cache" --download
 uv run --frozen python scripts/national_facilities.py "$cache" --download

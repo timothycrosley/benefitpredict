@@ -277,8 +277,18 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     assert.match(await page.textContent('#store'), /Preferred only/);
     assert.match(await page.textContent('#cards'), /Preferred pharmacy · RANDALLS PHARMACY #1773/i);
     assert.doesNotMatch(await page.textContent('#saveStatus'), /could not be matched/);
+    await checkRetail('$5', 'Preferred pharmacy');
     await page.click('#eraseLocal');
     await page.click('#store button');
+    async function checkRetail(price, tier) {
+      await mode('estimate');
+      await page.selectOption('#billPlan', '33602TX0460688');
+      await page.selectOption('#service', 'Preferred generic drugs');
+      assert.ok((await page.textContent('#rule')).includes(price));
+      assert.ok((await page.textContent('#billNote')).includes(tier));
+      await mode('results');
+    }
+    await checkRetail('$15', 'Standard participating');
     await page.selectOption('#state', 'AR');
     await page.selectOption('#county', '05007');
     await page.waitForSelector('#cards article');

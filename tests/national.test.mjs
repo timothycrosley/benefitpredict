@@ -1912,3 +1912,55 @@ test('New Mexico yearly prescriptions require plan-specific tiers and share the 
   assert.equal(designCosts(p, [fill]).owe, 200);
   assert.equal(designCosts(p, [{ service: 'MRI or CT scan', amount: 750, count: 1 }, fill]).owe, 800);
 });
+
+import { pharmacyPricing, pharmacyNote } from '../site/us/compare.mjs';
+test('Blue Cross retail pricing follows the exact formulary, variant and selected pharmacies', () => {
+  const read = (path) => JSON.parse(readFileSync(new URL('../site/us/' + path + '.json', import.meta.url)));
+  let switched = 0;
+  for (const [state, issuer, count] of [
+    ['TX', '33602TX', 551],
+    ['MT', '30751MT', 60],
+    ['OK', '87571OK', 72],
+  ]) {
+    const schedules = read('rx/retail/' + state + '2027');
+    const seen = new Set(),
+      mapping = read('rx/' + state),
+      lists = new Map();
+    for (const hash of new Set(Object.values(read('data/' + state)).map((row) => row[2]))) {
+      for (const p of read('data/' + state + '/' + hash).plans) {
+        if (!p.id.startsWith(issuer) || seen.has(p.id)) continue;
+        seen.add(p.id);
+        const file = mapping[p.id];
+        if (!lists.has(file)) lists.set(file, new Set(read('rx/' + file).rules.map((r) => r[0])));
+        const tiers = lists.get(file);
+        attachRetail(p, schedules);
+        for (const target of [p, ...Object.values(p.variants || {})]) {
+          assert.equal(target.blueRetail?.length, tiers.size, p.id);
+          const plan = { ...p, ...target },
+            row = { plan };
+          const preferred = new Map([[plan.id, 'p']]);
+          const best = pharmacyPricing(row, [preferred]);
+          assert.match(pharmacyNote(best.plan), state === 'MT' ? /Value/ : /Preferred/);
+          for (const other of ['n', '?', undefined])
+            assert.equal(pharmacyPricing(row, [preferred, new Map([[plan.id, other]])]), row);
+          assert.equal(pharmacyPricing(row, []), row);
+          for (const tier of tiers) {
+            const fill = { allowed: 500, rules: new Map([[p.id, [[tier, '000']]]]) };
+            const normal = estimateCare(plan, [fill]),
+              lower = estimateCare(best.plan, [fill]);
+            assert.ok(normal && lower && lower.owe <= normal.owe, p.id + ' ' + tier);
+            if (lower.owe < normal.owe) switched++;
+          }
+          const insulin = planDrugRules(
+            plan,
+            [['PREFERRED-BRAND', '000']],
+            '3 ML insulin glargine 100 UNT/ML Pen Injector',
+          );
+          assert.equal(insulin[0][3], state === 'OK' ? 30 : 25);
+        }
+      }
+    }
+    assert.equal(seen.size, count);
+  }
+  assert.ok(switched > 0);
+});

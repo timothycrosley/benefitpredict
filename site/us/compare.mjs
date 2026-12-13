@@ -249,10 +249,77 @@ export function historicalNote(plan) {
   );
 }
 
+const blueIssuers = { '33602TX': 'TX', '87571OK': 'OK', '30751MT': 'MT' };
+
+function blueBenefits(target, preferred) {
+  const charges = target.blueRetail;
+  const names =
+    charges.length === 4
+      ? ['Generic drugs', 'Preferred brand drugs', 'Non-preferred brand drugs', 'Specialty drugs']
+      : [
+          'Preferred generic drugs',
+          'Non-preferred generic drugs',
+          'Preferred brand drugs',
+          'Non-preferred brand drugs',
+          'Preferred specialty drugs',
+          'Non-preferred specialty drugs',
+        ];
+  const benefits = { ...target.benefits };
+  if (charges.length === 6) {
+    delete benefits['Generic drugs'];
+    delete benefits['Specialty drugs'];
+  }
+  names.forEach((name, i) => {
+    const rule = charges[i][Number(preferred)];
+    benefits[name] = target.ded.at(-1) === 0 ? rule.replace(/ after deductible$/, '') : rule;
+  });
+  return benefits;
+}
+
+export function pharmacyPricing(row, pharmacies) {
+  const { plan } = row;
+  if (
+    !plan.blueRetail ||
+    plan.missingReduction ||
+    !pharmacies.length ||
+    !pharmacies.every((listings) => listings.get(plan.id) === 'p')
+  )
+    return row;
+  return { ...row, plan: { ...plan, preferredStore: true, benefits: blueBenefits(plan, true) } };
+}
+
+export function pharmacyNote(plan) {
+  if (!plan.blueRetail) return '';
+  const tier = plan.preferredStore
+    ? plan.id.startsWith('30751MT')
+      ? 'Value'
+      : 'Preferred'
+    : 'Standard participating';
+  return (
+    tier +
+    ' pharmacy rates for 30-day fills. Confirm specialty pharmacy requirements and brand substitution charges.'
+  );
+}
+
 export function attachRetail(plan, schedules) {
   for (const [suffix, target] of Object.entries({ '01': plan, ...plan.variants })) {
     const record = schedules?.[plan.id + '-' + suffix];
     const url = suffix === '01' ? plan.links?.['Summary of benefits'] : target.summary;
+    if (schedules?.hcsc) {
+      const state = blueIssuers[plan.id.slice(0, 7)];
+      const charges = schedules.hcsc[url];
+      target.blueRetail = null;
+      if (
+        !state ||
+        !charges ||
+        ![4, 6].includes(charges.length) ||
+        !plan.links?.['Drug list']?.endsWith('/2027_' + state + '_' + charges.length + 'T_HIM.pdf')
+      )
+        continue;
+      target.blueRetail = charges;
+      target.benefits = blueBenefits(target, false);
+      continue;
+    }
     target.retail = null;
     if (!record || record.url !== url) continue;
     if (record.nc) {
@@ -344,13 +411,19 @@ export function planDrugRules(plan, rules, productName) {
   // combinations with a second non-insulin active ingredient.
   if (
     rules &&
-    plan.hcsc &&
+    (plan.hcsc || plan.blueRetail) &&
     productName &&
     /\binsulin\b/i.test(productName) &&
     /\bUNT\/ML\b/i.test(productName) &&
     productName.split(' / ').every((part) => /\binsulin\b/i.test(part))
   ) {
-    const cap = plan.id.startsWith('75605NM') ? 25 : 35;
+    const cap = plan.blueRetail
+      ? plan.id.startsWith('87571OK')
+        ? 30
+        : 25
+      : plan.id.startsWith('75605NM')
+        ? 25
+        : 35;
     return rules.map(([tier, flags]) => [
       tier,
       flags,
@@ -595,13 +668,14 @@ export function drugService(plan, entries, ncTiers) {
     ['SPECIALTY', 'Specialty drugs'],
   ]);
   if (plan.ambetter2026) services.set('NONPREFERREDGENERICNONPREFERREDBRAND', 'Non-preferred brand drugs');
-  if (plan.hcsc) {
+  if (plan.hcsc || plan.blueRetail) {
     services.set('PREFERREDSPECIALTY', 'Preferred specialty drugs');
     services.set('NONPREFERREDSPECIALTY', 'Non-preferred specialty drugs');
   }
   const label = services.get(key);
   if (label && plan.benefits[label]) return label;
-  if (key === 'PREFERREDGENERIC' && plan.benefits['Generic drugs']) return 'Generic drugs';
+  if (!plan.blueRetail && key === 'PREFERREDGENERIC' && plan.benefits['Generic drugs'])
+    return 'Generic drugs';
   return null;
 }
 
@@ -751,7 +825,7 @@ export function estimateCare(plan, items, met = 0, paid = 0, members = 1, priorV
     // Keep the missing value intact for later fills that require the deductible.
     if (missingDed && /after deductible/i.test(rule)) return null;
     const allowed = item.localRates?.get(plan.id)?.amount ?? item.allowed;
-    const cap = plan.hcsc && item.rules ? item.rules.get(plan.id)?.[0]?.[3] : null;
+    const cap = (plan.hcsc || plan.blueRetail) && item.rules ? item.rules.get(plan.id)?.[0]?.[3] : null;
     const visit = estimateVisit(
       rule,
       allowed,

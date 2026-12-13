@@ -359,7 +359,9 @@ async function update() {
       : (plan
           ? 'Uses the selected plan’s pharmacy tier.'
           : 'Includes pharmacies preferred by at least one local plan. Choose a plan to check its tier.') +
-        ' Preferred pharmacies may cost less. The directory filter does not change drug prices.';
+        ((plan ? plan.blueRetail : localPlans.some((row) => row.plan.blueRetail))
+          ? ' Add a pharmacy to use its tier in eligible Blue Cross prescription estimates.'
+          : ' Preferred pharmacies may cost less. The directory filter does not change drug prices.');
     const groups = (clinician ? doctors.matches : data.matches) || [];
     const listed = new Set();
     if (network)
