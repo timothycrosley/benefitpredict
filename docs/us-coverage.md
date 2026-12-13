@@ -110,3 +110,5 @@ Another 45 Kaiser plans support a prescription estimate using a pharmacy quote f
 Insurer pharmacy tiers are available for 28,841 local registrations in 1,862 county areas across 32 markets. Of those, 27,440 have at least one preferred match in the default county catalog. Confirm the exact plan and drug price before filling.
 
 Markets with some coverage include 35 for prices, 44 for drug lists, 37 for pharmacy matches and 32 for clinician matches.
+
+Separate 2027 Ambetter directories for Illinois and Kentucky cover 154 county areas with 61,476 listings, including 43,266 clinician and 2,320 pharmacy locations. These counts are separate from the default catalogs above.

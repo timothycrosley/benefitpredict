@@ -266,6 +266,9 @@ export async function show(box, fips, county, state, serviceArea) {
           : 'Neither CareFirst network lists this ZIP in this county. Check the ZIP above.';
     return networks;
   }
+  const networkButton = el('button', 'Find 2027 Ambetter doctors, clinics and pharmacies', 'secondary');
+  networkButton.onclick = () =>
+    networkButton.dispatchEvent(new CustomEvent('open-ambetter', { bubbles: true }));
   const optional = new Map();
   const issuer = el('select');
   const ilDental = el('input');
@@ -319,7 +322,7 @@ export async function show(box, fips, county, state, serviceArea) {
         ),
       );
       issuer.onchange = () => {
-        label.hidden = issuer.value === 'blue';
+        label.hidden = networkButton.hidden = issuer.value === 'blue';
         pharmacy.parentElement.hidden = issuer.value === 'ambetter';
         for (const box of optional.values()) box.parentElement.hidden = issuer.value === 'ambetter';
         update();
@@ -376,6 +379,7 @@ export async function show(box, fips, county, state, serviceArea) {
       ),
     );
   }
+  if (ky || ambetter) rates.append(networkButton);
   if (il || ky) {
     const lookup = el('details');
     const content = el('div');

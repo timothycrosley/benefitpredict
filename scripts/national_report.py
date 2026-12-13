@@ -319,6 +319,15 @@ def report():
         f"\nMarkets with some coverage include {totals['ratesMarkets']} for prices, {totals['rxMarkets']} for drug lists, {totals['storesMarkets']} for pharmacy matches and {totals['docsMarkets']} for clinician matches."
     )
 
+    directories = sorted((US / "standards/ambetter-network").glob("*.json"))
+    listings = Counter()
+    for path in directories:
+        data = read(path)
+        listings.update(data["categories"][row[0]][0] for row in data["rows"])
+    print(
+        f"\nSeparate 2027 Ambetter directories for Illinois and Kentucky cover {len(directories)} county areas with {listings.total():,} listings, including {listings['Clinician']:,} clinician and {listings['Pharmacy']:,} pharmacy locations. These counts are separate from the default catalogs above."
+    )
+
 
 if __name__ == "__main__":
     report()

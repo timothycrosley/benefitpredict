@@ -48,6 +48,7 @@ uv run --frozen python scripts/national_tiers.py "$cache/tiers/sbc"
 uv run --frozen python scripts/national_hcsc_retail.py "$cache/tiers/sbc"
 uv run --frozen python scripts/national_clinicians.py "$cache" --download
 uv run --frozen python scripts/national_pharmacies.py "$cache" --download
+uv run --frozen python scripts/national_ambetter_network.py "$cache"
 uv run --frozen python scripts/national_facilities.py "$cache" --download
 uv run scripts/national_places.py "$cache" "$cache" --raw "$cache"
 cargo build --release --manifest-path ingest/Cargo.toml

@@ -703,3 +703,23 @@ button:hover:not(:disabled) {
 .designHousehold p {
   margin: 8px 0 0;
 }
+
+#ambNetwork {
+  background: var(--tint);
+  border: 0;
+  border-radius: 12px;
+  padding: 8px 16px;
+  margin: 12px 0;
+}
+#ambNetwork a {
+  margin-right: 0;
+}
+.ambLocations {
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+.ambLocations li {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}

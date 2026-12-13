@@ -2201,3 +2201,23 @@ test('Illinois Ambetter coverage joins only exact drug IDs and keeps each insure
     }
   }
 });
+
+import { indexLocations, filterLocations } from '../site/us/ambetter-network.mjs';
+import ambAreas from '../site/us/standards/ambetter-network/counties.mjs';
+
+test('Ambetter county search handles accents and requires explicit new patient availability', () => {
+  assert.equal(ambAreas.size, 154);
+  for (const id of ambAreas)
+    assert.ok(
+      readFileSync(new URL('../site/us/standards/ambetter-network/' + id + '.json', import.meta.url)).length,
+    );
+  const rows = indexLocations({
+    categories: [['Clinician', 'Family Medicine']],
+    sites: [['Main', 'Chicago', '60601', '']],
+    dates: ['2026-12-11'],
+    rows: [1, 2, -1, undefined].map((status, i) => [0, 'José O’Neil', 0, String(i), 0, status]),
+  });
+  assert.equal(filterLocations(rows, '', 'oneil JOSE 60601 family').length, 4);
+  assert.equal(filterLocations(rows, 'Pharmacy', '').length, 0);
+  assert.deepEqual(filterLocations(rows, 'Clinician', 'Chicago', true), [rows[0]]);
+});

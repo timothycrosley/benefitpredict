@@ -168,6 +168,12 @@ The importer checks 64 [2027 Ambetter summaries](https://www.ambetterhealth.com/
 
 The [Ambetter Illinois drug data](https://api.centene.com/ambetter/reference/drugs-AMB-IL.json) must match all 25 base plan IDs for 2027. The calculator links entries to Blue Cross only by a nonempty RxNorm product identifier. Names alone cannot establish equivalence. Each issuer retains its own tiers and restrictions. An unmatched medicine prevents a total for that plan. Tier 1b generics and tier 3 nonpreferred generics have different cost sharing, so use named drug searches for precision. The comparison excludes plan-specific discounts and conditional preventive prices.
 
+## Illinois and Kentucky 2027 Ambetter directories
+
+After the clinician and pharmacy downloads, run `python scripts/national_ambetter_network.py CACHE` with the same cache and ZIP reference files. The importer checks the [Ambetter directory index](https://api.centene.com/ambetter/reference/cms-data-index.json) against the reviewed individual and facility file lists. A listing must match every 2027 Ambetter base plan ID in the state's comparison. Partial matches stop publication for review.
+
+Only the selected county loads when someone expands the directory. Search runs locally. ZIPs that cross counties use the largest geographic overlap, so check nearby areas for missing offices. Listings count locations and can repeat a clinician. The new-patient filter requires an explicit accepting status. Conflicting statuses on the latest date and responses covering only some locations require a call. Confirm the address and specific benefit with the insurer.
+
 ## Historical Illinois, Kentucky and New Mexico cost sharing
 
 Run `python scripts/national_ambetter.py CACHE/ambetter` after the HCSC importer to complete Illinois and build Kentucky. The [Kentucky](https://www.ambetterhealth.com/en/ky/2026-brochures/) and [Illinois](https://www.ambetterhealth.com/en/il/2026-brochures/) brochure listings identify 27 marketplace plans with standard cost sharing. The importer verifies each 2026 summary against the reviewed document hash, the on-exchange ID and the individual and family thresholds. Review pages 2–5 when updating the schedules. Use the in-network office lab rate, office mental health rate and retail tiers 1a through 4. Some plans waive the deductible for preferred generics but charge other amounts for tier 1b. Check exceptions for specific medicines, especially on asthma and COPD plans. These schedules are excluded from 2027 and reduced Silver comparisons.

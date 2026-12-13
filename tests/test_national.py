@@ -2562,3 +2562,59 @@ def test_illinois_ambetter_areas_and_designs():
     p = plans[0]
     with pytest.raises(ValueError, match="differing terms"):
         combine([p, {**p, "max": [500]}])
+
+
+def test_ambetter_network_match():
+    from collections import Counter
+
+    from scripts.national_ambetter_network import PRODUCTS, locations, pack
+
+    address = {"address": "101 MAIN", "state": "IL", "zip": "60601-1234"}
+    plans = [
+        {"plan_id": pid, "plan_id_type": "HIOS-PLAN-ID", "years": [2027]}
+        for pid in PRODUCTS["IL"]
+    ]
+    record = {
+        "npi": "1234567890",
+        "addresses": [address],
+        "plans": plans,
+        "type": "INDIVIDUAL",
+        "name": {"last": "Test"},
+        "accepting": "accepting",
+        "last_updated_on": "2026-12-11",
+    }
+    counts = Counter()
+
+    def matches(**changes):
+        return list(locations(record | changes, {("IL", "60601"): "17031"}, counts))
+
+    [(fips, key, entry)] = matches()
+    assert fips == "17031"
+    assert pack({key: entry})["rows"] == [[0, "Test", 0, "1234567890", 0, 1]]
+    assert not matches(plans=plans[:-1])
+    assert any(key[2] == len(plans) - 1 for key in counts)
+    assert not matches(plans=[p | {"years": [2026]} for p in plans])
+    assert not matches(addresses=[address | {"address": ""}])
+    assert not matches(npi="bad")
+
+
+def test_ambetter_network_areas():
+    from scripts.national_ambetter_network import service_areas as network_areas
+
+    root = SITE / "standards/ambetter-network"
+    areas = network_areas()
+    assert len(areas) == 154
+    assert {file.stem for file in root.glob("*.json")} == set(areas)
+    for fips in areas:
+        data = json.loads((root / (fips + ".json")).read_bytes())
+        assert data["rows"]
+        assert len(set(map(tuple, data["rows"]))) == len(data["rows"])
+        for cat, name, site, npi, updated, *status in data["rows"]:
+            assert name and re.fullmatch(r"[0-9]{10}", npi)
+            assert data["dates"][updated]
+            kind = data["categories"][cat][0]
+            if status:
+                assert kind == "Clinician" and status in ([1], [-1], [2])
+            street, _, zipcode, phone = data["sites"][site]
+            assert street and re.fullmatch(r"[0-9]{5}", zipcode)
+            assert not phone or re.fullmatch(r"[0-9]{10}", phone)

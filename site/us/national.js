@@ -77,6 +77,49 @@ const exchanges = {
 let archive = false;
 const currentSupplement = () => hasSupplement(state.value) && !archive;
 const isOregon = () => state.value === 'OR' && !archive;
+let networkPanel;
+function countyNetwork() {
+  const fips = county.value,
+    code = state.value;
+  if (!fips || !['IL', 'KY'].includes(code)) return;
+  const slot = $('designNetwork');
+  return (networkPanel ??= import('./standards/ambetter-network/counties.mjs')
+    .then(async ({ default: areas }) => {
+      if (!areas.has(fips)) return;
+      const { mount } = await import('./ambetter-network.mjs');
+      if (county.value !== fips) return;
+      return mount(slot, fips, code, counties[fips][0]);
+    })
+    .catch(() => {
+      if (county.value === fips) {
+        slot.textContent = 'Unable to check the 2027 Ambetter directory. Reopen Find care to retry.';
+        networkPanel = null;
+      }
+    }));
+}
+document.addEventListener('open-ambetter', async (event) => {
+  const origin = event.target;
+  mode('directory');
+  const panel = await countyNetwork();
+  if (active !== 'directory' || !origin.isConnected) return;
+  if (!panel) {
+    $('modes').scrollIntoView();
+    return;
+  }
+  panel.open = true;
+  panel.querySelector('summary').focus();
+  panel.scrollIntoView({ block: 'start' });
+  const back = element('button', 'Back to the 2027 comparison', 'secondary');
+  back.onclick = () => {
+    mode('results');
+    origin.focus();
+    origin.scrollIntoView({ block: 'center' });
+    back.remove();
+  };
+  panel.parentElement.querySelector('button.networkBack')?.remove();
+  back.classList.add('networkBack');
+  panel.before(back);
+});
 function mode(id, directoryPlan, fromBill = false) {
   active = id;
   for (const btn of $('modes').children) {
@@ -89,6 +132,7 @@ function mode(id, directoryPlan, fromBill = false) {
     billApproval();
   }
   if (id === 'guide') showGuide(fromBill);
+  if (id === 'directory') countyNetwork();
   if (id === 'directory')
     import('./places.js')
       .then((m) => {
@@ -144,6 +188,8 @@ const pinMedicine = (name, summary, fill) => {
 const premiumQuotes = new Map();
 let videoData, travelData;
 function resetLocation() {
+  networkPanel = null;
+  $('designNetwork').replaceChildren();
   resetInputs('publicGuide');
   $('pregnant').checked = $('publicGuide').open = false;
   $('publicResult').replaceChildren();
