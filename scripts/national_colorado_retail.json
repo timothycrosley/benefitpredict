@@ -1,0 +1,959 @@
+{
+  "11555CO0020051": {
+    "sha256": "d47d596a244719edf29e4a85b9cff2bce7504a270d7699330e1e049711ee007a",
+    "tiers": [
+      "No Charge",
+      "$30",
+      "$200",
+      "$350",
+      "$700"
+    ],
+    "level1": false
+  },
+  "11555CO0020052": {
+    "sha256": "10fd77d0861c94b37fe5c72aa077b9f47551f99f4b8090ac13d403f61b913905",
+    "tiers": [
+      "No Charge",
+      "$20",
+      "$125",
+      "$300",
+      "$650"
+    ],
+    "level1": false
+  },
+  "11555CO0020054": {
+    "sha256": "a5051c83ad190d5aaa4b78589978c874926264a85b7dd7ba3a59c34601f6c413",
+    "tiers": [
+      "No Charge",
+      "$10",
+      "$50",
+      "$200",
+      "$600"
+    ],
+    "level1": false
+  },
+  "11555CO0020055": {
+    "sha256": "8261953301190e57c721351137487b0616ff3b645b648e4f8096222e5cd61605",
+    "tiers": [
+      "No Charge",
+      "35% after deductible",
+      "35% after deductible",
+      "35% after deductible",
+      "35% after deductible"
+    ],
+    "level1": false
+  },
+  "11555CO0020056": {
+    "sha256": "9f1a864421e84b8552167046f8e89b2536c631123cca958e13ede247519f2195",
+    "tiers": [
+      "No Charge",
+      "$35",
+      "$250",
+      "$700",
+      "$900"
+    ],
+    "level1": false
+  },
+  "11555CO0020057": {
+    "sha256": "a358d5949a9facc8ad73ea86a2e275eaae71ca1969c7cb3a79e47bbbe7e65c24",
+    "tiers": [
+      "No Charge",
+      "$20",
+      "$100",
+      "35% after deductible",
+      "35% after deductible"
+    ],
+    "level1": false
+  },
+  "11555CO0020059": {
+    "sha256": "64cd2492dfa87a2bfe142f9c2ada13fd6f7f762745a93c4c4c1cbe2ed8379bb5",
+    "tiers": [
+      "No Charge",
+      "$15",
+      "$100",
+      "$700",
+      "$825"
+    ],
+    "level1": false
+  },
+  "76680CO0220020": {
+    "sha256": "9da536652e2b43e9f199ba9d877d1bc40bd4f6c7f7c396ed4341d2f4407f305c",
+    "tiers": [
+      "No Charge",
+      "$30",
+      "$100",
+      "$350",
+      "$700"
+    ],
+    "level1": true
+  },
+  "76680CO0220021": {
+    "sha256": "dc8db735ea93a27968692f5c8d750c803e9a426da17b3176d9b22a9c07f591e8",
+    "tiers": [
+      "No Charge",
+      "30% after deductible",
+      "30% after deductible",
+      "30% after deductible",
+      "30% after deductible"
+    ],
+    "level1": true
+  },
+  "76680CO0220022": {
+    "sha256": "b473e75647ec7f8d91072b8fa1330ebcb44423169ed4ae019064a06eba9c404e",
+    "tiers": [
+      "No Charge",
+      "No Charge after deductible",
+      "No Charge after deductible",
+      "No Charge after deductible",
+      "No Charge after deductible"
+    ],
+    "level1": true
+  },
+  "76680CO0220025": {
+    "sha256": "093815cc38aaac695ed40e2f5e265042013fe11864e86c15f2b962c70df34b8e",
+    "tiers": [
+      "No Charge",
+      "30% after deductible",
+      "30% after deductible",
+      "30% after deductible",
+      "30% after deductible"
+    ],
+    "level1": true
+  },
+  "76680CO0220027": {
+    "sha256": "05c7f32035c1a333985bb85eae41d13d30cc20de267499da575b7ad3f9bc8909",
+    "tiers": [
+      "No Charge",
+      "$5",
+      "$90",
+      "$200",
+      "$700"
+    ],
+    "level1": true
+  },
+  "76680CO0220031": {
+    "sha256": "c6e83f07b45916fdd3d19f033525163e998fbeb59a9519522330b20c01c86d1e",
+    "tiers": [
+      "No Charge",
+      "30% after deductible",
+      "30% after deductible",
+      "30% after deductible",
+      "30% after deductible"
+    ],
+    "level1": true
+  },
+  "76680CO0220033": {
+    "sha256": "af2cc37753da876681f850f686d3ce56d8220ebd207e251e260fe6799b3b985d",
+    "tiers": [
+      "No Charge",
+      "$30",
+      "$100",
+      "$350",
+      "$700"
+    ],
+    "level1": true
+  },
+  "76680CO0220039": {
+    "sha256": "08f01640fabea9800b8de65f0a97ee9c6e5646ad438e90a38389529d92fbed9e",
+    "tiers": [
+      "No Charge",
+      "$5",
+      "$70",
+      "35% after deductible",
+      "50% after deductible"
+    ],
+    "level1": true
+  },
+  "76680CO0220040": {
+    "sha256": "fbc5332df36025f1ef9488b6d877b0e0596808d2a26d5170806fbef58714ff7a",
+    "tiers": [
+      "No Charge",
+      "$5",
+      "$70",
+      "35% after deductible",
+      "50% after deductible"
+    ],
+    "level1": true
+  },
+  "76680CO0220044": {
+    "sha256": "c9e2264bd82fc94c132fefc040b3a9620d0f143b2604af7fdc4a4a9060c470a6",
+    "tiers": [
+      "No Charge",
+      "No Charge after deductible",
+      "No Charge after deductible",
+      "No Charge after deductible",
+      "No Charge after deductible"
+    ],
+    "level1": true
+  },
+  "76680CO0220050": {
+    "sha256": "cba7203fb78f2473a925952b2caa83f14aeea249272b105c84653d0b5cb52db3",
+    "tiers": [
+      "No Charge",
+      "30% after deductible",
+      "30% after deductible",
+      "30% after deductible",
+      "30% after deductible"
+    ],
+    "level1": true
+  },
+  "76680CO0220051": {
+    "sha256": "bdd0c18d955f7f70bcf0c78abd920fd1319601d5248d8eb9f3860c3a32263adf",
+    "tiers": [
+      "No Charge",
+      "$5",
+      "$90",
+      "$200",
+      "$700"
+    ],
+    "level1": true
+  },
+  "76680CO0220053": {
+    "sha256": "2decbe606153397db70f4c741949f03cd00d7c0531ec1e9bb00f7c8247ed6fee",
+    "tiers": [
+      "No Charge",
+      "No Charge after deductible",
+      "No Charge after deductible",
+      "No Charge after deductible",
+      "No Charge after deductible"
+    ],
+    "level1": true
+  },
+  "76680CO0220054": {
+    "sha256": "afcb157b1b0faea0b64e3ea9c263d06137eab0b4a18203370dce49e2fec38316",
+    "tiers": [
+      "No Charge",
+      "No Charge after deductible",
+      "No Charge after deductible",
+      "No Charge after deductible",
+      "No Charge after deductible"
+    ],
+    "level1": true
+  },
+  "76680CO0220057": {
+    "sha256": "8242a8586fde203264f614c1f61cd6a02fd50808845b812879c590e333caf0eb",
+    "tiers": [
+      "No Charge",
+      "$30",
+      "$100",
+      "$350",
+      "$700"
+    ],
+    "level1": true
+  },
+  "76680CO0220058": {
+    "sha256": "3b95487c1709ddf3cfe36fe45804a749656dc159623f7f716f60edbeb48acc9a",
+    "tiers": [
+      "No Charge",
+      "30% after deductible",
+      "30% after deductible",
+      "30% after deductible",
+      "30% after deductible"
+    ],
+    "level1": true
+  },
+  "76680CO0220059": {
+    "sha256": "5ba074b1ff5284fa7625e60a87f2b9d3764fdb03a3039a9dd5310b9030041086",
+    "tiers": [
+      "No Charge",
+      "No Charge after deductible",
+      "No Charge after deductible",
+      "No Charge after deductible",
+      "No Charge after deductible"
+    ],
+    "level1": true
+  },
+  "76680CO0220060": {
+    "sha256": "ca13cd8ffd13ed9125927165dd42b9f59c148cb888f813c6e7b152d4263f10f3",
+    "tiers": [
+      "No Charge",
+      "30% after deductible",
+      "30% after deductible",
+      "30% after deductible",
+      "30% after deductible"
+    ],
+    "level1": true
+  },
+  "76680CO0220061": {
+    "sha256": "0f7ff947400812610413c2b936da03517c5d80913d544978f12d0aa464d1c04f",
+    "tiers": [
+      "No Charge",
+      "$5",
+      "$90",
+      "$200",
+      "$700"
+    ],
+    "level1": true
+  },
+  "76680CO0220063": {
+    "sha256": "ec5a996d38b3c9fbc5972f4f4f70db6ac257d91a920afa53ba36c8bb29527724",
+    "tiers": [
+      "No Charge",
+      "$5",
+      "$70",
+      "35% after deductible",
+      "50% after deductible"
+    ],
+    "level1": true
+  },
+  "76680CO0220065": {
+    "sha256": "a4bd117714522d639813be10737486735c7202d2cdf596d26f7b777544268b20",
+    "tiers": [
+      "No Charge",
+      "No Charge after deductible",
+      "No Charge after deductible",
+      "No Charge after deductible",
+      "No Charge after deductible"
+    ],
+    "level1": true
+  },
+  "76680CO0220067": {
+    "sha256": "e4485c62837b06581435be7c9140c5f6f015cf4b39d8dfcea722a731e6836682",
+    "tiers": [
+      "No Charge",
+      "$5",
+      "$90",
+      "$140",
+      "$650"
+    ],
+    "level1": true
+  },
+  "76680CO0220068": {
+    "sha256": "d420fc66e55a25e80338c510953d6290d6fb3cf7b1c6b9dc9982ff262f0602e4",
+    "tiers": [
+      "No Charge",
+      "$5",
+      "$90",
+      "$140",
+      "$650"
+    ],
+    "level1": true
+  },
+  "76680CO0220069": {
+    "sha256": "93c2b958d796a33a182b59cee672c18d6c8c87a06daabf6a4bdb1c11113448d5",
+    "tiers": [
+      "No Charge",
+      "$5",
+      "$90",
+      "$140",
+      "$650"
+    ],
+    "level1": true
+  },
+  "76680CO0220070": {
+    "sha256": "b928aa6840f4b81813148c753bfdb0bb2cc10fb889cc84739edbb7bce4b2aabe",
+    "tiers": [
+      "No Charge",
+      "20% after deductible",
+      "20% after deductible",
+      "25% after deductible",
+      "30% after deductible"
+    ],
+    "level1": true
+  },
+  "76680CO0220071": {
+    "sha256": "64fe1e465fe70586d35e86a4b7dc3ee7e3c2103c2474f6d39d9faf3dad6f565f",
+    "tiers": [
+      "No Charge",
+      "20% after deductible",
+      "20% after deductible",
+      "25% after deductible",
+      "30% after deductible"
+    ],
+    "level1": true
+  },
+  "76680CO0220072": {
+    "sha256": "9a9c2775c52a05ad70143b6bb7f9038171d6511133e57a54a9e14f9bd3bbf77b",
+    "tiers": [
+      "No Charge",
+      "20% after deductible",
+      "20% after deductible",
+      "25% after deductible",
+      "30% after deductible"
+    ],
+    "level1": true
+  },
+  "76680CO0220073": {
+    "sha256": "0159b12a7e846c3d204c0f5d70d590a807002d1d50f4ca9c3889132e88799bcf",
+    "tiers": [
+      "No Charge",
+      "$30",
+      "$200",
+      "$350",
+      "$700"
+    ],
+    "level1": false
+  },
+  "76680CO0220074": {
+    "sha256": "3561bc366fab9dea4ef8fad98a4b9b916dbc9e12042454bd776adc77fbe5649b",
+    "tiers": [
+      "No Charge",
+      "$30",
+      "$200",
+      "$350",
+      "$700"
+    ],
+    "level1": false
+  },
+  "76680CO0220075": {
+    "sha256": "41f832a33e7882015b971c28f54050e0e0053cc83381d0917714fe4a3a8cbd69",
+    "tiers": [
+      "No Charge",
+      "$30",
+      "$200",
+      "$350",
+      "$700"
+    ],
+    "level1": false
+  },
+  "76680CO0220076": {
+    "sha256": "c0a83c7784dff0256eeb673cb1d472b2b2637b36416a0d7bc28450d7b8bd7d8e",
+    "tiers": [
+      "No Charge",
+      "$10",
+      "$50",
+      "$200",
+      "$600"
+    ],
+    "level1": false
+  },
+  "76680CO0220078": {
+    "sha256": "fdb29cf4ff060f847104539241eba14653d6e10129c814e0fedb8902d2a6e80a",
+    "tiers": [
+      "No Charge",
+      "$10",
+      "$50",
+      "$200",
+      "$600"
+    ],
+    "level1": false
+  },
+  "76680CO0220079": {
+    "sha256": "f0738334c1e5e060af1ba4e469ff28e0dedd29e304bcb04d34aab47e29ac6f74",
+    "tiers": [
+      "No Charge",
+      "$20",
+      "$125",
+      "$300",
+      "$650"
+    ],
+    "level1": false
+  },
+  "76680CO0220080": {
+    "sha256": "281721433ef0fc5b308ba75e220bfb6ee36374c1e868ba4cbc74f9a014673007",
+    "tiers": [
+      "No Charge",
+      "$20",
+      "$125",
+      "$300",
+      "$650"
+    ],
+    "level1": false
+  },
+  "76680CO0220081": {
+    "sha256": "1be5c4bfb44c700d21cf6e2baa44b5a2fb6dd33b84a703f174a2fc2372cf44f6",
+    "tiers": [
+      "No Charge",
+      "$20",
+      "$125",
+      "$300",
+      "$650"
+    ],
+    "level1": false
+  },
+  "76680CO0220102": {
+    "sha256": "323fa4f3bd98a7f33a7e19a3a7386f697580776f17f312ae1488045e8bcb1629",
+    "tiers": [
+      "No Charge",
+      "$10",
+      "$50",
+      "$200",
+      "$600"
+    ],
+    "level1": false
+  },
+  "76680CO0220103": {
+    "sha256": "66027cba8ae2d6b0fe467f31fb164c38dd305955c2603d1bdec438eaf2129bab",
+    "tiers": [
+      "No Charge",
+      "$3",
+      "$50",
+      "35% after deductible",
+      "50% after deductible"
+    ],
+    "level1": true
+  },
+  "76680CO0220104": {
+    "sha256": "7ad13450e3a30e397948f31e3ef19e145c8d3230c1542292afc54088e7c23b94",
+    "tiers": [
+      "No Charge",
+      "$3",
+      "$50",
+      "35% after deductible",
+      "50% after deductible"
+    ],
+    "level1": true
+  },
+  "76680CO0220105": {
+    "sha256": "52e36c2b45121fc2cf5c0fbc90c8636493c94a806d394de2a395b9e71b4d8a60",
+    "tiers": [
+      "No Charge",
+      "$3",
+      "$50",
+      "35% after deductible",
+      "50% after deductible"
+    ],
+    "level1": true
+  },
+  "76680CO0220109": {
+    "sha256": "3e203fbb8c42c854012af297b5c184b9815671bb19947c60a04f0dd26df2c825",
+    "tiers": [
+      "No Charge",
+      "$15",
+      "$30",
+      "35% after deductible",
+      "50% after deductible"
+    ],
+    "level1": true
+  },
+  "76680CO0220110": {
+    "sha256": "b6c14de752eadd900c9121fd36fe4ab83deac689be41c39c046c817ac3e61933",
+    "tiers": [
+      "No Charge",
+      "$15",
+      "$30",
+      "35% after deductible",
+      "50% after deductible"
+    ],
+    "level1": true
+  },
+  "76680CO0220111": {
+    "sha256": "c6d16f49d3af00e806966d224c2f13e535876ee4ea799c06bfbeea3a55d1cc6f",
+    "tiers": [
+      "No Charge",
+      "$15",
+      "$30",
+      "35% after deductible",
+      "50% after deductible"
+    ],
+    "level1": true
+  },
+  "97879CO0350001": {
+    "sha256": "627b7958ec23ae8bca76ebba1d3926e98b937f259f8b61960fa0a53313e994cf",
+    "tiers": [
+      "No Charge",
+      "$5",
+      "$70",
+      "$300",
+      "$600"
+    ],
+    "level1": false
+  },
+  "97879CO0350002": {
+    "sha256": "b2b5ec5aa78e7d7a09ba6312f0aacf3906cbd22dc370204b810b9b4ddfdb0926",
+    "tiers": [
+      "No Charge",
+      "$7",
+      "$80",
+      "$600",
+      "$800"
+    ],
+    "level1": false
+  },
+  "97879CO0350003": {
+    "sha256": "79a6a5ed569f868e010d7d60f8dcdf7e52593852358a202f151136af66915e47",
+    "tiers": [
+      "No Charge",
+      "$10",
+      "$80",
+      "$600",
+      "$800"
+    ],
+    "level1": false
+  },
+  "97879CO0350004": {
+    "sha256": "a0efabf1f0dcadd9a90c35e709ded6ed0379b95a9f1c770df9c21002f192ca78",
+    "tiers": [
+      "No Charge",
+      "$15",
+      "$200",
+      "$500",
+      "$700"
+    ],
+    "level1": false
+  },
+  "97879CO0350006": {
+    "sha256": "c2deab2cedad714a93432237a6870e905249a720ebe8a77899b81cd3d37557e9",
+    "tiers": [
+      "No Charge",
+      "10% after deductible",
+      "10% after deductible",
+      "10% after deductible",
+      "10% after deductible"
+    ],
+    "level1": false
+  },
+  "97879CO0380001": {
+    "sha256": "838918b2060e9799e10a03ab13d60357ea2f9a075d7522762c5fe7a5d08fdf0b",
+    "tiers": [
+      "No Charge",
+      "$8",
+      "$60",
+      "$375",
+      "$675"
+    ],
+    "level1": false
+  },
+  "97879CO0380002": {
+    "sha256": "07e8563ddd90671b6f2d0803a1a9d9893969502f3a91224f9fc21586d6f274c3",
+    "tiers": [
+      "No Charge",
+      "$8",
+      "$75",
+      "$550",
+      "$750"
+    ],
+    "level1": false
+  },
+  "97879CO0380005": {
+    "sha256": "8e04a29703497235ccb3ff04b0d52a30c91614f7556ce301be6ad1f5564ea3af",
+    "tiers": [
+      "No Charge",
+      "$20",
+      "$150",
+      "$300",
+      "$700"
+    ],
+    "level1": false
+  },
+  "97879CO0380009": {
+    "sha256": "344ebb9ff9c6116d3cb8afdab0afe69e9954072c7d5a490f20aa5716b4ce1683",
+    "tiers": [
+      "No Charge",
+      "No Charge after deductible",
+      "No Charge after deductible",
+      "No Charge after deductible",
+      "No Charge after deductible"
+    ],
+    "level1": false
+  },
+  "97879CO0380019": {
+    "sha256": "6e14fe88edd49b675327f7b39002d3f4a5dd4c5e00ed3fe7304d70bc7232a65e",
+    "tiers": [
+      "No Charge",
+      "$25",
+      "40% after deductible",
+      "45% after deductible",
+      "50% after deductible"
+    ],
+    "level1": false
+  },
+  "97879CO0380021": {
+    "sha256": "f55a372e2fa4caa294bd0bd5e2d8cbfb480648366354a94dc834e905afca6e8d",
+    "tiers": [
+      "No Charge",
+      "$10",
+      "$50",
+      "$200",
+      "$600"
+    ],
+    "level1": false
+  },
+  "97879CO0380025": {
+    "sha256": "c58f9d7da824fb41f365388923dbb3b516cdda505f4aff433cefd25c8b006935",
+    "tiers": [
+      "No Charge",
+      "$20",
+      "$125",
+      "$300",
+      "$650"
+    ],
+    "level1": false
+  },
+  "97879CO0380027": {
+    "sha256": "f8c0ccc6e4a59b745ba3eaa1eb1af12e8577c329ebce8f578bbb13e056b089c8",
+    "tiers": [
+      "No Charge",
+      "No Charge after deductible",
+      "No Charge after deductible",
+      "No Charge after deductible",
+      "No Charge after deductible"
+    ],
+    "level1": false
+  },
+  "97879CO0380029": {
+    "sha256": "d0ee4d387ca3f30566e8f873e673d825da088f1415271e526f85cb74b9186136",
+    "tiers": [
+      "No Charge",
+      "$30",
+      "$200",
+      "$350",
+      "$700"
+    ],
+    "level1": false
+  },
+  "97879CO0420013": {
+    "sha256": "b3818829db56f1bc93580d24bfd54f475324b8207c6880b05a47ee1baa565d69",
+    "tiers": [
+      "No Charge",
+      "$8",
+      "$60",
+      "$375",
+      "$675"
+    ],
+    "level1": false
+  },
+  "97879CO0420014": {
+    "sha256": "7655c45b8744d7e539da963d34d7fc6d6be54b8f114024b53fb2385beae3c392",
+    "tiers": [
+      "No Charge",
+      "$8",
+      "$75",
+      "$550",
+      "$750"
+    ],
+    "level1": false
+  },
+  "97879CO0420015": {
+    "sha256": "6e8f9211d8041663136bb420c974a8d53b9f686200024ed4538df2ee84ced9d1",
+    "tiers": [
+      "No Charge",
+      "$6",
+      "$75 after deductible",
+      "35% after deductible",
+      "40% after deductible"
+    ],
+    "level1": false
+  },
+  "97879CO0420016": {
+    "sha256": "3da9718c589e744b33ec7876c3fc66f26681e7c87f9e5dfda3633d30b1799b84",
+    "tiers": [
+      "No Charge",
+      "$10",
+      "$80",
+      "$500",
+      "$700"
+    ],
+    "level1": false
+  },
+  "97879CO0420017": {
+    "sha256": "8dfcb9db1274666e51336697f68e90c120ae521ca7bfbed4aaeb7a9fa744360f",
+    "tiers": [
+      "No Charge",
+      "$30",
+      "40% after deductible",
+      "45% after deductible",
+      "50% after deductible"
+    ],
+    "level1": false
+  },
+  "97879CO0420018": {
+    "sha256": "da61d766fc3608634193ed665f94c2b645726753f88633c65c83bb8b4a6f2df7",
+    "tiers": [
+      "No Charge",
+      "$20",
+      "$150",
+      "$300",
+      "$700"
+    ],
+    "level1": false
+  },
+  "97879CO0420049": {
+    "sha256": "6bfe0c948a7c4d096de40d90c5c02e2e848d94b2527a986397306d455d7b3e2d",
+    "tiers": [
+      "No Charge",
+      "No Charge after deductible",
+      "No Charge after deductible",
+      "No Charge after deductible",
+      "No Charge after deductible"
+    ],
+    "level1": false
+  },
+  "97879CO0420050": {
+    "sha256": "facbcedc0ee1bee3f0553cdeb005572a031aea89bdd5dab4180c0dd52bcdbbb0",
+    "tiers": [
+      "No Charge",
+      "$10",
+      "$50",
+      "$200",
+      "$600"
+    ],
+    "level1": false
+  },
+  "97879CO0420051": {
+    "sha256": "d4bb1e39f4a0527a4829da84097cd6abc86a3da30e46292f8566e4f5b3e62eae",
+    "tiers": [
+      "No Charge",
+      "$25",
+      "40% after deductible",
+      "45% after deductible",
+      "50% after deductible"
+    ],
+    "level1": false
+  },
+  "97879CO0420056": {
+    "sha256": "4b226a75a0df54daf576a5b1df0e9be6206f4f3a4c1a3c20701b374d0634d5b7",
+    "tiers": [
+      "No Charge",
+      "$20",
+      "$125",
+      "$300",
+      "$650"
+    ],
+    "level1": false
+  },
+  "97879CO0420059": {
+    "sha256": "efdd0250874d2e2e11207369b34f33e34bfd11e1d4f86418c7f423c67bf79d27",
+    "tiers": [
+      "No Charge",
+      "No Charge after deductible",
+      "No Charge after deductible",
+      "No Charge after deductible",
+      "No Charge after deductible"
+    ],
+    "level1": false
+  },
+  "97879CO0420062": {
+    "sha256": "e242aaac56ce44be70039afbd26ca7f23ae553b982512a5a3b4c3d3b176b8e34",
+    "tiers": [
+      "No Charge",
+      "$30",
+      "$200",
+      "$350",
+      "$700"
+    ],
+    "level1": false
+  },
+  "97879CO0440001": {
+    "sha256": "ee5442c79b8b5263af200739cd75d5b689cf9ce05fd304c242257de05ad39268",
+    "tiers": [
+      "No Charge",
+      "$8",
+      "$60",
+      "$375",
+      "$675"
+    ],
+    "level1": false
+  },
+  "97879CO0440002": {
+    "sha256": "12f494e5a5ab22e0686d9d03724fac0c82cb9f3b285750700ef16f796ca75214",
+    "tiers": [
+      "No Charge",
+      "$8",
+      "$75",
+      "$550",
+      "$750"
+    ],
+    "level1": false
+  },
+  "97879CO0440003": {
+    "sha256": "d04448bc4f8660c2fe0585567811229f8628c0bb82c39830fd45b14ff0a6ba13",
+    "tiers": [
+      "No Charge",
+      "$6",
+      "$75 after deductible",
+      "35% after deductible",
+      "40% after deductible"
+    ],
+    "level1": false
+  },
+  "97879CO0440004": {
+    "sha256": "5b285263f3804d91215d60fccce7f2bece3383b4e1dba8121a378b1561325478",
+    "tiers": [
+      "No Charge",
+      "$10",
+      "$80",
+      "$500",
+      "$700"
+    ],
+    "level1": false
+  },
+  "97879CO0440005": {
+    "sha256": "0e9c3e3d00569befe632a48b99f6b0907149f7c6680667b1ea77fbc82227e662",
+    "tiers": [
+      "No Charge",
+      "$30",
+      "40% after deductible",
+      "45% after deductible",
+      "50% after deductible"
+    ],
+    "level1": false
+  },
+  "97879CO0440006": {
+    "sha256": "ea60d10d6fec4bfb85502af908c2359802bdeb263b1a264efd2a1871040561e2",
+    "tiers": [
+      "No Charge",
+      "$20",
+      "$150",
+      "$300",
+      "$700"
+    ],
+    "level1": false
+  },
+  "97879CO0440016": {
+    "sha256": "f5e5f3942fd3e3596c02bde3b9e3c79b06405cc460d9070b7b34beff166b7a65",
+    "tiers": [
+      "No Charge",
+      "No Charge after deductible",
+      "No Charge after deductible",
+      "No Charge after deductible",
+      "No Charge after deductible"
+    ],
+    "level1": false
+  },
+  "97879CO0440017": {
+    "sha256": "36a3a3be8b37e661fdfdec3265145302d000d2957fc07d5f564bb679872efc8c",
+    "tiers": [
+      "No Charge",
+      "$25",
+      "40% after deductible",
+      "45% after deductible",
+      "50% after deductible"
+    ],
+    "level1": false
+  },
+  "97879CO0440018": {
+    "sha256": "a11d0c24b1d2e0652704a8753c35a5400465aafa543d23b4ad6879c233df6f3f",
+    "tiers": [
+      "No Charge",
+      "$10",
+      "$50",
+      "$200",
+      "$600"
+    ],
+    "level1": false
+  },
+  "97879CO0440022": {
+    "sha256": "45abf9da8369d428d8b4e407eddfa5488e4a1a3a35cd3cac7e12b0d2fa604b04",
+    "tiers": [
+      "No Charge",
+      "$20",
+      "$125",
+      "$300",
+      "$650"
+    ],
+    "level1": false
+  },
+  "97879CO0440025": {
+    "sha256": "3957c4d162785de23624ea96e5e6d247f9666b6f1c1ca5a2aab9ef74df32aaa9",
+    "tiers": [
+      "No Charge",
+      "No Charge after deductible",
+      "No Charge after deductible",
+      "No Charge after deductible",
+      "No Charge after deductible"
+    ],
+    "level1": false
+  },
+  "97879CO0440027": {
+    "sha256": "8a858fc319360866efc8c68e784de4c173f57046e574f76a33e00d5b9e4fc822",
+    "tiers": [
+      "No Charge",
+      "$30",
+      "$200",
+      "$350",
+      "$700"
+    ],
+    "level1": false
+  }
+}

@@ -1069,6 +1069,40 @@ test('Maine Clear Choice keeps sample premiums separate and prices covered visit
   }
 });
 
+test('Colorado retail estimates follow the summary, tier and prescription deductible', () => {
+  const read = (name) =>
+    JSON.parse(readFileSync(new URL('../site/us/data/' + name + '.json', import.meta.url)));
+  const plans = new Map();
+  for (const county of Object.keys(read('CO'))) {
+    for (const p of read('CO27/' + county).plans) if (/^(76680|11555|97879)CO/.test(p.id)) plans.set(p.id, p);
+  }
+  const fill = (plan, tier, met = 0) =>
+    estimateCare(plan, [{ allowed: 100, rules: new Map([[plan.id, [[tier, '000']]]]) }], met, met)?.owe;
+  let verified = 0;
+  for (const p of plans.values()) {
+    if (!p.links['Summary of benefits']) {
+      assert.equal(fill(p, 'Tier 2'), undefined);
+      continue;
+    }
+    verified++;
+    for (let i = 1; i <= 5; i++) assert.ok(Number.isFinite(fill(p, 'Tier ' + i)), p.id + ' tier ' + i);
+    for (const tier of ['Not covered', 'Medical service drug', 'Tier 6'])
+      assert.equal(fill(p, tier), undefined);
+    for (const change of [{ links: {} }, { suffix: '05' }, { missingReduction: true }])
+      assert.equal(fill({ ...p, ...change }, 'Tier 2'), undefined);
+  }
+  assert.equal(verified, 87);
+  assert.equal(plans.size, 89);
+  const rmhp = plans.get('97879CO0420051');
+  assert.equal(fill(rmhp, 'Tier 2'), 25);
+  assert.equal(fill(rmhp, 'Tier 3'), 100);
+  assert.equal(fill(rmhp, 'Tier 3', 4500), 40);
+  assert.equal(fill(plans.get('11555CO0020055'), 'Tier 2', 8000), 35);
+  const anthem = plans.get('76680CO0220020');
+  assert.ok(anthem.level1Pharmacy);
+  assert.equal(fill(anthem, 'Tier 2'), 30);
+});
+
 test('Kaiser Colorado uses only reviewed 2027 retail terms and applies the right deductible', () => {
   const { plans } = JSON.parse(readFileSync(new URL('../site/us/data/CO27/08031.json', import.meta.url)));
   const plan = plans.find((p) => p.id === '21032CO0410073');

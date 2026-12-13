@@ -11,8 +11,15 @@ async function collect() {
       'https://www.uhc.com/member-resources/pharmacy-benefits/prescription-drug-lists/individual-exchange',
       { waitUntil: 'domcontentloaded', timeout: 90000 },
     );
-    if (url === '--summaries') {
-      const hashes = require('./national_uhc_sbc.json');
+    if (url === '--summaries' || url === '--colorado-summaries') {
+      const hashes =
+        url === '--summaries'
+          ? require('./national_uhc_sbc.json')
+          : Object.fromEntries(
+              Object.entries(require('./national_colorado_retail.json'))
+                .filter(([id]) => id.startsWith('97879CO'))
+                .map(([id, row]) => [id + '-01', row.sha256]),
+            );
       for (const [key, digest] of Object.entries(hashes)) {
         const dest = require('node:path').join(target, key + '.pdf');
         if (fs.existsSync(dest)) continue;

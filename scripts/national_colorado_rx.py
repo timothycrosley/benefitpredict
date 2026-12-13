@@ -1,4 +1,4 @@
-"""Reviewed 2027 Colorado marketplace formularies, without inferred prices."""
+"""Reviewed 2027 Colorado marketplace formularies, with exact oral product matches."""
 
 import hashlib
 import json
@@ -7,13 +7,15 @@ import re
 import pdfplumber
 
 if __package__:
+    from .national_kaiser_rx import matched_strengths
     from .national_pdf_rules import rule
     from .national_sbc import fetch
-    from .national_uhc_rx import download, united
+    from .national_uhc_rx import download, oral_prices, united
 else:
+    from national_kaiser_rx import matched_strengths
     from national_pdf_rules import rule
     from national_sbc import fetch
-    from national_uhc_rx import download, united
+    from national_uhc_rx import download, oral_prices, united
 
 ANTHEM = "https://fm.formularynavigator.com/FBO/143/2027_Select_5_Tier_CO_IND.pdf"
 ACCESS = "https://coaccesschoice.com/__l5e/assets-v1/79e46e6a-676c-4f2f-a4c2-4f1f6cad40aa/coa-formulary-2027.pdf"
@@ -89,7 +91,19 @@ def access(pdf):
         page.close()
 
 
+def retail_product(name):
+    # Require a single plain generic and explicit strength. Do not infer
+    # release type, salt equivalence, combinations or doses omitted by a list.
+    name = re.sub(r" \([A-Z]+ equiv\)(?: \(QL=[^()]+\))?$", "", name)
+    match = re.fullmatch(r"([a-z]+) (tab|cap|tablet|capsule) ([0-9.]+)mg", name)
+    if match:
+        form = "tablet" if match[2].startswith("tab") else "capsule"
+        return f"{match[1]} {match[3]} mg oral {form}"
+    return None
+
+
 def add(cache, out, root, mapping):
+    prices = oral_prices(root)
     plans = {}
     for path in (root / "data/CO27").glob("*.json"):
         obj = json.loads(path.read_bytes())
@@ -126,7 +140,9 @@ def add(cache, out, root, mapping):
                         rules.setdefault(
                             rule(name, tier, codes, url == UHC), len(rules)
                         ),
-                        "",
+                        prices.get(retail_product(name), "")
+                        if re.fullmatch(r"Tier [1-5]", tier)
+                        else "",
                     ]
                 )
         if len(rows) != expected:
@@ -137,6 +153,14 @@ def add(cache, out, root, mapping):
             "rules": list(rules),
             "rows": sorted(rows),
         }
+        if url == ANTHEM:
+            products = json.loads((root / "rx/products.json").read_bytes())["products"]
+            data["strengths"] = matched_strengths(
+                data["rows"],
+                data["rules"],
+                products,
+                {f"Tier {i}" for i in range(1, 6)},
+            )
         raw = json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n"
         key = hashlib.sha256(raw.encode()).hexdigest()[:16]
         (out / (key + ".json")).write_text(raw)

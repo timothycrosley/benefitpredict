@@ -133,18 +133,23 @@ def product_name(name):
     return None
 
 
-def add(cache, out, root, mapping):
-    if __package__:
-        from .national_pdf_rules import rule
-    else:
-        from national_pdf_rules import rule
-
+def oral_prices(root):
     products = json.loads((root / "rx/products.json").read_bytes())["products"]
     prices = {}
     for code, (title, _, unit) in products.items():
         if unit in ("tablet", "capsule") and title.lower().endswith(" oral " + unit):
             key = title.lower()
             prices[key] = code if key not in prices else ""
+    return prices
+
+
+def add(cache, out, root, mapping):
+    if __package__:
+        from .national_pdf_rules import rule
+    else:
+        from national_pdf_rules import rule
+
+    prices = oral_prices(root)
     files = set()
     for state, (market, prefix, count, url, digest, expected) in DOCUMENTS.items():
         ids = set()

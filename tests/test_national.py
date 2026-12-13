@@ -1752,6 +1752,16 @@ def test_colorado_marketplace_directory():
                 assert plan["links"]["Summary of benefits"].endswith(
                     plan["id"] + "-01-en-2027.pdf"
                 )
+            elif (
+                plan["id"].startswith(("76680CO", "97879CO", "11555CO"))
+                and "Summary of benefits" in plan["links"]
+            ):
+                assert len(plan["benefits"]) == 10
+                assert (
+                    plan["benefits"]["Tier 2 drugs"]
+                    == plan["benefits"]["Generic drugs"]
+                )
+                assert plan["id"] in plan["links"]["Summary of benefits"]
             elif plan["id"].startswith("55584CO"):
                 assert "Tier 5 drugs" in plan["benefits"]
             else:
@@ -1948,9 +1958,23 @@ def test_colorado_2027_plan_drug_lists():
         (key,) = {mapping[pid] for pid in selected}
         data = json.loads((folder / (key + ".json")).read_bytes())
         assert data["year"] == 2027 and data["sources"] == [url]
-        assert len(data["rows"]) == size and all(
-            not code for _, _, code in data["rows"]
+        assert len(data["rows"]) == size
+        prices = json.loads((SITE / "rx/products.json").read_bytes())["products"]
+        matched = [(name, code) for name, _, code in data["rows"] if code]
+        matched.extend(
+            (name, code)
+            for doses in data.get("strengths", {}).values()
+            for name, code in doses
+            if code
         )
+        assert matched and all(code in prices for _, code in matched)
+        assert all("pantoprazole tablet 20mg" != name for name, _ in matched)
+        if prefix == "76680CO":
+            assert any(
+                name == "gabapentin oral capsule 300 mg"
+                and prices[code][0].lower() == "gabapentin 300 mg oral capsule"
+                for name, code in matched
+            )
         rows = {name: data["rules"][rule] for name, rule, _ in data["rows"]}
         if prefix == "76680CO":
             assert rows["OZEMPIC (1 MG/DOSE) SUBCUTANEOUS SOLUTION PEN-INJECTOR"][

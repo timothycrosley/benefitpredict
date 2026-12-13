@@ -1069,6 +1069,10 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.locator('#drugChoices button').filter({ hasText: 'OZEMPIC (1 MG/DOSE) SUBCUTANEOUS' }).click();
     const anthemCO = page.locator('#drugPlans article').filter({ hasText: '76680CO' }).first();
     assert.match(await anthemCO.textContent(), /Tier 3 .*Preapproval required.*Quantity limit/);
+    assert.match(
+      await page.locator('#drugPlans article').filter({ hasText: '76680CO0220020' }).textContent(),
+      /Level 1 pharmacy/,
+    );
     assert.ok(await page.isHidden('#rxUnits'));
     await page.fill('#drug', 'pantoprazole 20mg');
     await page.getByRole('button', { name: 'pantoprazole tablet 20mg', exact: true }).click();

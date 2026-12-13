@@ -142,7 +142,7 @@ def entries(table, region):
         yield from table[1:]
 
 
-def matched_strengths(rows, rules, products):
+def matched_strengths(rows, rules, products, tiers=("Generic (preferred generic)",)):
     # Only single-ingredient generics with explicit strengths. No brand,
     # salt, release duration, combination or unit substitutions.
     ids = {}
@@ -151,7 +151,7 @@ def matched_strengths(rows, rules, products):
             ids.setdefault(name.lower(), []).append(code)
     strengths = {}
     for i, (name, rule_id, _) in enumerate(rows):
-        if rules[rule_id][0] != "Generic (preferred generic)":
+        if rules[rule_id][0] not in tiers:
             continue
         match = re.fullmatch(
             r"([a-z]+(?: [a-z]+)*) oral (tablet|capsule)(,delayed release \(dr/ec\))? "

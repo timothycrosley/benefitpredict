@@ -499,6 +499,19 @@ export function verifiedTierService(plan, tier) {
       ? labels[0]
       : null;
   }
+  if (/^(76680|11555|97879)CO/.test(plan.id)) {
+    const expected = plan.id.startsWith('97879CO')
+      ? 'https://www.uhc.com/ifp/sbc.' + plan.id + '-01.en.2027.pdf'
+      : 'https://coloradohealthinsurance.com/plan-docs/2027/sbc/' + plan.id + '.pdf';
+    const label = tier + ' drugs';
+    return !plan.missingReduction &&
+      !plan.suffix &&
+      plan.links?.['Summary of benefits'] === expected &&
+      /^Tier [1-5]$/.test(tier) &&
+      plan.benefits?.[label]
+      ? label
+      : null;
+  }
   if (/^(54235NY|72375MD)/.test(plan.id)) {
     const expected = 'https://www.uhc.com/ifp/sbc.' + plan.id + '-' + (plan.suffix || '01') + '.en.2027.pdf';
     const valid = plan.id.startsWith('54235NY') ? /^Tier [1-3]$/ : /^Tier [1-5]$/;
@@ -648,7 +661,7 @@ export function drugService(plan, entries, ncTiers) {
   if (
     kaiserRegions[plan.id?.slice(0, 7)] ||
     plan.retail?.laBlue ||
-    /^(21032CO|45142NV|15983PA|22444PA|75729PA|11512NC|54235NY|72375MD)/.test(plan.id) ||
+    /^((21032|76680|11555|97879)CO|45142NV|15983PA|22444PA|75729PA|11512NC|54235NY|72375MD)/.test(plan.id) ||
     tier.startsWith('TIER-')
   )
     return verifiedTierService(plan, tier);

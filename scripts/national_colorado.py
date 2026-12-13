@@ -4,6 +4,7 @@ import csv
 import hashlib
 import json
 import re
+import subprocess
 import sys
 from decimal import Decimal
 from pathlib import Path
@@ -157,9 +158,68 @@ def verify_kaiser(cache, plans):
         raise ValueError("Missing Kaiser summaries")
 
 
+def verify_retail(cache, plans):
+    reviewed = json.loads(
+        Path(__file__).with_name("national_colorado_retail.json").read_text()
+    )
+    expected = {
+        pid for pid in plans if pid.startswith(("11555CO", "76680CO", "97879CO"))
+    }
+    # The two remaining Anthem links lead only to a search form.
+    for pid in ("76680CO0220062", "76680CO0220030"):
+        if "Find benefits summary" not in plans[pid][0]["links"]:
+            raise ValueError("Check new summary for " + pid)
+        expected.remove(pid)
+    if expected != reviewed.keys():
+        raise ValueError("Review Colorado retail plan roster")
+    folder = cache / "sbc"
+    folder.mkdir(parents=True, exist_ok=True)
+    if any(
+        not (folder / (pid + "-01.pdf")).exists()
+        for pid in reviewed
+        if pid.startswith("97879CO")
+    ):
+        subprocess.run(
+            [
+                "node",
+                Path(__file__).with_name("national_uhc.cjs"),
+                "--colorado-summaries",
+                folder,
+            ],
+            check=True,
+        )
+    for pid, row in reviewed.items():
+        plan = plans[pid][0]
+        url = plan["links"].pop("Benefits summary")
+        united = pid.startswith("97879CO")
+        target = (
+            f"https://www.uhc.com/ifp/sbc.{pid}-01.en.2027.pdf"
+            if united
+            else f"{HOST}/plan-docs/2027/sbc/{pid}.pdf"
+        )
+        if url != target:
+            raise ValueError("Check summary link " + pid)
+        path = (
+            folder / (pid + "-01.pdf")
+            if united
+            else fetch(folder / (pid + ".pdf"), url)
+        )
+        if hashlib.sha256(path.read_bytes()).hexdigest() != row["sha256"]:
+            raise ValueError("Review changed Colorado benefits " + url)
+        tiers = row["tiers"]
+        if len(tiers) != 5 or tiers[1] != plan["benefits"]["Generic drugs"]:
+            raise ValueError("Check retail tier schedule " + pid)
+        plan["links"]["Summary of benefits"] = url
+        if row["level1"]:
+            plan["level1Pharmacy"] = True
+        for i, charge in enumerate(tiers, 1):
+            plan["benefits"][f"Tier {i} drugs"] = charge
+
+
 def build(cache):
     plans = directory(fetch(cache / "plans", HOST + "/plans").read_text())
     verify_kaiser(cache, plans)
+    verify_retail(cache, plans)
     attach(cache / "selecthealth", "CO", (p for p, _ in plans.values()))
     report = fetch(cache / "report.csv", REPORT + ".csv")
     counties = json.loads((US / "CO.json").read_text())
