@@ -205,6 +205,19 @@ function element(tag, text, cls) {
 }
 
 function introNote(plan) {
+  if (plan?.initialCopays)
+    return (
+      Object.entries(plan.initialCopays)
+        .map(
+          ([service, [count, cost]]) =>
+            service +
+            ' · ' +
+            amount(cost) +
+            (count === 1 ? ' for the first visit' : ' each for the first ' + count + ' visits') +
+            ' per person.',
+        )
+        .join(' ') + ' Check the plan for shared visit limits.'
+    );
   if (plan?.firstPrimaryCopay)
     return 'The first three primary care visits cost $20 each, including virtual visits. Later visits are subject to the deductible.';
   if (plan?.freeVisits && (plan.id.startsWith('DC27-') || plan.id === '28137MD0370004'))
@@ -317,7 +330,7 @@ function estimateAction(plan, featured = false) {
 function premiumEntry(p, premium) {
   const form = element('form');
   form.id = 'quote-' + p.id;
-  const example = p.rateExamples[age.valueAsNumber];
+  const example = p.rateExamples?.[age.valueAsNumber];
   if (memberCount === 1 && example) {
     const [low, high] = example;
     form.append(
@@ -344,7 +357,7 @@ function premiumEntry(p, premium) {
     step: '0.01',
     inputMode: 'decimal',
     required: true,
-    placeholder: 'Quote from DC Health Link',
+    placeholder: p.quoteRequired ? 'Quote from Connect for Health Colorado' : 'Quote from DC Health Link',
   });
   if (premium != null) input.value = (premium / 100).toFixed(2);
   label.append(input);
@@ -620,7 +633,8 @@ function card(
     p.issuer,
     p.metal,
     p.type,
-    p.rateExamples &&
+    p.coloradoOption && 'Colorado Option',
+    (p.rateExamples || p.quoteRequired) &&
       premium != null &&
       (premiumQuotes.has(p.id) ? 'Your premium quote' : 'Proposed premium · Confirm final price'),
     p.hsa && 'HSA eligible',
@@ -760,7 +774,7 @@ function card(
         'small',
       ),
     );
-  if (p.rateExamples) article.append(premiumEntry(p, premiumQuotes.get(p.id)));
+  if (p.rateExamples || p.quoteRequired) article.append(premiumEntry(p, premiumQuotes.get(p.id)));
   else if (premium == null)
     article.append(
       element(
@@ -958,7 +972,8 @@ function render() {
   $('tierField').hidden = family;
   const dc = state.value === 'DC' && yearNow === 2027;
   $('dcProposedField').hidden = $('dcSilverField').hidden = !dc;
-  const federal = yearNow === 2027 && !isOregon() && state.value !== 'NY' && !dc;
+  const colorado = state.value === 'CO' && yearNow === 2027;
+  const federal = !colorado && yearNow === 2027 && !isOregon() && state.value !== 'NY' && !dc;
   $('household').querySelector('summary').textContent = federal ? 'Household & savings' : 'Household ages';
   const vermont = state.value === 'VT' && !archive;
   $('household').hidden = !family && !vermont;
@@ -1017,16 +1032,16 @@ function render() {
   updateFamilyGuide();
   let local =
     invalidAge || invalidAid ? [] : localPlans(plans, area, postal, ages, scenario, +$('tier').value);
-  if (dc)
+  if (dc || colorado)
     local = local.map((row) => {
       const premium =
         premiumQuotes.get(row.plan.id) ??
-        ($('dcProposed').checked ? premiumFor(row.plan.proposedRates, ages) : null);
+        (dc && $('dcProposed').checked ? premiumFor(row.plan.proposedRates, ages) : null);
       const current =
         premium == null
           ? row
           : { ...row, premium, total: row.care == null ? null : premium * 12 + row.care * 100 };
-      return $('dcSilver').value
+      return dc && $('dcSilver').value
         ? applySavings(current, { credit: 0, variant: $('dcSilver').value }, scenario)
         : current;
     });
@@ -1482,7 +1497,7 @@ function render() {
       element('strong', amount(best.total / 100) + ' / year'),
       element(
         'p',
-        (best.plan.rateExamples
+        (best.plan.rateExamples || best.plan.quoteRequired
           ? premiumQuotes.has(best.plan.id)
             ? 'Your quote · '
             : 'Proposed premium · Confirm final price · '
@@ -2222,6 +2237,7 @@ async function selectCounty() {
   resetLocation();
   zip.value = '';
   $('zipField').hidden = true;
+  $('countyReference')?.remove();
   const id = county.value;
   history.replaceState(null, '', '#' + state.value + (id ? '/' + id : '') + (archive ? '/2026' : ''));
   hide(id ? 'Loading plans…' : 'Choose a county to see its plans.');
@@ -2254,6 +2270,28 @@ async function selectCounty() {
     $('travelMissing').hidden = !travel?.unavailable;
     videoData = video;
     $('videoMissing').hidden = !video?.unavailable;
+    if (data.reference40) {
+      const [bronze, silver, benchmark] = data.reference40.map(monthly);
+      const reference = element(
+        'span',
+        name +
+          ' · Monthly examples at age 40 before savings. Lowest Bronze ' +
+          bronze +
+          ', lowest Silver ' +
+          silver +
+          ', benchmark Silver ' +
+          benchmark +
+          '. ',
+        'hint',
+      );
+      reference.id = 'countyReference';
+      const source = element('a', 'Colorado Health Insurance (coloradohealthinsurance.com)');
+      source.href = 'https://coloradohealthinsurance.com/reports/colorado-health-insurance-prices-2027';
+      source.target = '_blank';
+      source.rel = 'noopener noreferrer';
+      reference.append(source);
+      $('year').append(reference);
+    }
     area = data.areas || region;
     plans = data.plans;
     if (hcsc) for (const plan of plans) attachHcsc(plan, hcsc, data.year);
@@ -2382,6 +2420,16 @@ async function selectState(wanted, historical = false) {
         $('year').append(
           'Approved 2027 rates before savings. Kaiser serves parts of Calvert, Charles and Frederick counties. ZIP matches there and CareFirst PPO issuer assignments use the prior county map. Confirm availability with Maryland Health Connection. ',
         );
+      if (code === 'CO' && !archive) {
+        const directory = element('a', 'Plan directory ↗');
+        directory.href = 'https://coloradohealthinsurance.com/plans';
+        directory.target = '_blank';
+        directory.rel = 'noopener noreferrer';
+        $('year').append(
+          'Compare standard benefits and care costs. For annual totals, enter a monthly quote before savings from Connect for Health Colorado on each plan. Quotes clear when ages or location change and are never saved or shared. Verify ZIP eligibility and any reduced cost sharing. ',
+          directory,
+        );
+      }
       if (code === 'DC' && !archive)
         $('year').append(
           'Before savings. CareFirst publishes age-specific premiums. Enter a DC Health Link quote on any Kaiser plan. Your quote overrides proposed rates. Quotes clear when you change ages or location and are never saved or shared. ',

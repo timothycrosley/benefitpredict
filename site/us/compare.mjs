@@ -2,7 +2,7 @@ import tierDocuments from './rx/tiers.mjs';
 
 // These markets retain a separate historical catalog.
 export const hasSupplement = (code) =>
-  ['OR', 'CA', 'GA', 'RI', 'NJ', 'NV', 'PA', 'VT', 'NY', 'ID', 'DC', 'MD'].includes(code);
+  ['OR', 'CA', 'CO', 'GA', 'RI', 'NJ', 'NV', 'PA', 'VT', 'NY', 'ID', 'DC', 'MD'].includes(code);
 
 // Premium amounts are cents. Benefit amounts and care examples are dollars.
 export function premiumFor(band, ages, tier = 0) {
@@ -358,6 +358,7 @@ export function limitNote(info) {
 }
 
 export function hasIntroVisits(plan, service) {
+  if (plan.initialCopays) return !!plan.initialCopays[service];
   if (plan.earlyCopay) return service === 'Primary care' || service === 'Urgent care';
   if (plan.primaryAllowance || plan.firstPrimaryCopay) return service === 'Primary care';
   if (plan.beforeDeductibleVisits)
@@ -418,7 +419,12 @@ export function estimateCare(plan, items, met = 0, paid = 0, members = 1, priorV
     }
     let rule = plan.benefits[service];
     let creditCopay = false;
-    if (plan.freeVisits?.[service]) {
+    if (plan.initialCopays?.[service]) {
+      const [count, copay] = plan.initialCopays[service];
+      const used = person.visits.get(service) ?? priorVisits;
+      person.visits.set(service, used + 1);
+      if (used < count) rule = '$' + copay;
+    } else if (plan.freeVisits?.[service]) {
       const pool = plan.sharedVisits || service.startsWith('Primary care') ? 'primary' : 'mental';
       const count = person[pool] ?? priorVisits;
       person[pool] = count + 1;

@@ -1,0 +1,166 @@
+"""Colorado's 2027 marketplace directory and county reference prices."""
+
+import csv
+import json
+import re
+import sys
+from decimal import Decimal
+from pathlib import Path
+
+if __package__:
+    from .national_sbc import fetch
+else:
+    from national_sbc import fetch
+
+US = Path(__file__).resolve().parents[1] / "site/us/data"
+HOST = "https://coloradohealthinsurance.com"
+REPORT = HOST + "/reports/colorado-health-insurance-prices-2027"
+SERVICES = {
+    "primaryCare": "Primary care",
+    "specialist": "Specialist",
+    "genericDrugs": "Generic drugs",
+    "urgentCare": "Urgent care",
+    "emergencyRoom": "Emergency room",
+}
+
+
+def directory(html):
+    # The public directory streams the table in multiple script chunks.
+    chunks = re.findall(
+        r"<script[^>]*>self\.__next_f\.push\((.*?)\)</script>", html, re.DOTALL
+    )
+    raw = "".join(json.loads(t)[1] for t in chunks if t.startswith("[1,"))
+    rows = json.JSONDecoder().raw_decode(raw[raw.index('[{"hiosId":') :])[0]
+    plans = {}
+    for row in rows:
+        if row["offExchange"] is not False:
+            continue
+        pid = row["hiosId"]
+        if not re.fullmatch(r"\d{5}CO\d{7}", pid) or pid in plans:
+            raise ValueError(pid)
+        links = row["links"]
+
+        def url(key, links=links, row=row, pid=pid):
+            ref = links[key]
+            if isinstance(ref, str):
+                i = int(re.search(r":rows:(\d+):links:" + key + "$", ref)[1])
+                if rows[i]["carrier"] != row["carrier"]:
+                    raise ValueError(pid)
+                ref = rows[i]["links"][key]
+            value = ref["url"]
+            if not value.startswith("https://") or (
+                key == "drugs" and ref["year"] != 2027
+            ):
+                raise ValueError(value)
+            return value
+
+        costs = row["costs"]
+
+        def dollars(key, costs=costs, pid=pid):
+            value = costs[key]
+            if type(value) != int or value < 0 or value % 100:
+                raise ValueError((pid, key, value))
+            return value // 100
+
+        ded = [dollars("deductibleIndividual")]
+        maximum = dollars("oopMaxIndividual")
+        person = costs["deductibleFamilyPerPerson"]
+        family = {
+            "ded": [
+                [
+                    ded[0]
+                    if person == "$undefined"
+                    else dollars("deductibleFamilyPerPerson"),
+                    dollars("deductibleFamily"),
+                ]
+            ],
+            "max": [[maximum, dollars("oopMaxFamily")]],
+        }
+        if costs["drugDeductibleIndividual"] != "$undefined":
+            ded.append(dollars("drugDeductibleIndividual"))
+            family["ded"].append([ded[-1], None if ded[-1] else 0])
+        benefits = {}
+        early = {}
+        for key, service in SERVICES.items():
+            value = row["copays"][key].replace("$$", "$")
+            match = re.fullmatch(
+                r"First (?:(\d+) )?visits?: \$(\d+)(?: copay)?(?:, no deductible)?\. After that: (.+)",
+                value,
+            )
+            if match:
+                early[service] = [int(match[1] or 1), int(match[2])]
+                value = match[3]
+            benefits[service] = value.replace(" copay", "").replace(
+                "No charge", "No Charge"
+            )
+        plans[pid] = (
+            {
+                "id": pid,
+                "issuer": row["carrier"],
+                "name": row["name"],
+                "metal": row["metal"].replace("_", " ").title(),
+                "type": row["networkType"],
+                "network": links["network"],
+                "hsa": row["hsaEligible"],
+                "referral": "Check plan",
+                "coloradoOption": row["coloradoOption"],
+                "benefits": benefits,
+                "ded": ded,
+                "max": [maximum],
+                "family": family,
+                "examples": [None] * 3,
+                "rates": {},
+                "quoteRequired": True,
+                "links": {
+                    "Benefits summary"
+                    if links["sbc"]["perPlan"]
+                    else "Find benefits summary": url("sbc"),
+                    "Plan contract": url("eoc"),
+                    "Find doctors": url("doctors"),
+                    "Drug list": url("drugs"),
+                },
+                **({"initialCopays": early} if early else {}),
+            },
+            row["counties"],
+        )
+    if len(plans) != 148:
+        raise ValueError("Review Colorado marketplace plan count")
+    return plans
+
+
+def build(cache):
+    plans = directory(fetch(cache / "plans", HOST + "/plans").read_text())
+    report = fetch(cache / "report.csv", REPORT + ".csv")
+    counties = json.loads((US / "CO.json").read_text())
+    result = {}
+    for row in csv.DictReader(report.read_text().splitlines()):
+        county = row["county_fips"]
+        local = [p for p, areas in plans.values() if county in areas]
+        if (
+            county in result
+            or len({p["issuer"] for p in local}) != int(row["insurance_companies"])
+            or sum(p["coloradoOption"] for p in local)
+            != int(row["colorado_option_plans"])
+        ):
+            raise ValueError("Review Colorado availability in " + county)
+        prices = [
+            int(Decimal(row[key + "_age40"]) * 100)
+            for key in ("cheapest_bronze", "cheapest_silver", "benchmark_silver")
+        ]
+        if min(prices) <= 0 or prices[1] > prices[2]:
+            raise ValueError(county)
+        result[county] = {"year": 2027, "reference40": prices, "plans": local}
+    if result.keys() != counties.keys() or {
+        c for _, areas in plans.values() for c in areas
+    } != set(counties):
+        raise ValueError("Review Colorado county mapping")
+    output = US / "CO27"
+    output.mkdir(exist_ok=True)
+    for county, data in result.items():
+        (output / (county + ".json")).write_text(
+            json.dumps(data, separators=(",", ":"), ensure_ascii=False) + "\n"
+        )
+
+
+if __name__ == "__main__":
+    build(Path(sys.argv[1]))

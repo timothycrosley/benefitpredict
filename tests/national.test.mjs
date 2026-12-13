@@ -1025,3 +1025,16 @@ test('Moda schedules require both the ID and network to match', () => {
     false,
   );
 });
+
+test('Colorado prices early visits per person and keeps county examples out of rankings', () => {
+  const { plans, reference40 } = JSON.parse(
+    readFileSync(new URL('../site/us/data/CO27/08031.json', import.meta.url)),
+  );
+  assert.deepEqual(reference40, [44821, 55057, 56486]);
+  const anthem = plans.find((p) => p.id === '76680CO0220053');
+  assert.equal(price(anthem, '3', 40, -1).total, null);
+  const visit = { service: 'Primary care', allowed: 180 };
+  assert.equal(estimateCare(anthem, Array(4).fill(visit)).owe, 330);
+  assert.equal(estimateCare(anthem, [visit], 0, 0, 1, 3).owe, 180);
+  assert.equal(estimateCare(anthem, [visit, visit, visit, { ...visit, member: 1 }], 0, 0, 2).owe, 200);
+});

@@ -9,7 +9,7 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 | Arizona | 2027 | 15 | 140 | 140 | 140 | 9 | 1,477 | 689 | 73,109 | 11,773 | 107 | 266 |
 | Arkansas | 2027 | 75 | 38 | 38 | 38 | 74 | 1,012 | 645 | 25,265 | 11,864 | 88 | 274 |
 | California | 2027 | 58 | 213 | 146 | 146 | 33 | 7,832 | 0 | 298,530 | 0 | 371 | 2,886 |
-| Colorado | 2026 | 64 | 152 | 51 | 0 | 17 | 1,104 | 0 | 61,714 | 0 | 96 | 269 |
+| Colorado | 2027 | 64 | 148 | 29 | 0 | 17 | 1,104 | 0 | 61,714 | 0 | 96 | 269 |
 | Connecticut | 2026 | 8 | 22 | 0 | 0 | 0 | 948 | 0 | 43,280 | 0 | 29 | 452 |
 | Delaware | 2027 | 3 | 29 | 29 | 29 | 0 | 264 | 103 | 12,569 | 0 | 11 | 13 |
 | District of Columbia | 2027 | 1 | 24 | 11 | 0 | 1 | 183 | 0 | 9,452 | 0 | 10 | 75 |
@@ -57,21 +57,21 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 
 1,409 base plans have at least one medical benefit note mentioning preapproval in CMS filings. Notes may describe exceptions or conditional requirements. Missing notes do not establish that approval is unnecessary.
 
-4,729 base plans have searchable filing explanations or exclusions. Of those, 1,417 include a note for the preventive care, screening and immunization benefit. Notes can be generic and are separate from the cost-sharing rules.
+4,577 base plans have searchable filing explanations or exclusions. Of those, 1,417 include a note for the preventive care, screening and immunization benefit. Notes can be generic and are separate from the cost-sharing rules.
 
 1,476 base plans have a reviewed $0 virtual visit option. This includes 712 for primary care, 819 for urgent care and 110 for outpatient mental health. A plan can have several options. Provider and service restrictions apply.
 
 1,385 base plans match a reviewed 2027 insurer rewards program (Health Perks 363, My Health Pays 538, Oscar Unlocks 484). These are program matches, not individual eligibility determinations. Rewards are excluded by default.
 
-121,065 of 121,076 plan listings in 2027 catalogs have a base premium at age 40 for at least one rating area in the county. This counts each plan once per county before eligibility, ZIP restrictions and savings. Manually entered quotes are excluded.
+121,065 of 123,693 plan listings in 2027 catalogs have a base premium at age 40 for at least one rating area in the county. This counts each plan once per county before eligibility, ZIP restrictions and savings. Manually entered quotes are excluded.
 
-Missing base premiums by market · DC 11.
+Missing base premiums by market · CO 2,617, DC 11.
 
-Additional care examples can be priced in 2,527 of 2,527 county areas with 2027 data, including 841 with no local rate file. In 1,603 areas at least one example uses only county prices. This tests a complete example for one member on at least one non-catastrophic base plan before ZIP and household filters. Nonlocal samples never count toward the Rates column.
+Additional care examples can be priced in 2,591 of 2,591 county areas with 2027 data, including 888 with no local rate file. In 1,618 areas at least one example uses only county prices. This tests a complete example for one member on at least one non-catastrophic base plan before ZIP and household filters. Nonlocal samples never count toward the Rates column.
 
-All three standardized patient cost examples (birth, diabetes and fracture) are available for 5,103 of 6,167 base products. Reduced cost-sharing variants are counted separately from their base plan in the calculator and excluded from this count.
+All three standardized patient cost examples (birth, diabetes and fracture) are available for 4,951 of 6,163 base products. Reduced cost-sharing variants are counted separately from their base plan in the calculator and excluded from this count.
 
-Complete family deductible and out-of-pocket thresholds are available for 5,491 of 6,167 base products. This requires both per-person and group amounts for all medical and drug balances. A missing drug threshold alone does not block a medical estimate.
+Complete family deductible and out-of-pocket thresholds are available for 5,496 of 6,163 base products. This requires both per-person and group amounts for all medical and drug balances. A missing drug threshold alone does not block a medical estimate.
 
 The median initial compressed county plan JSON is 15.2 KiB. The largest is 90.6 KiB. This calculation uses gzip level 6 and excludes the application shell and separately loaded data.
 
@@ -85,9 +85,9 @@ Ambetter supplies billing group rates in 1,608 counties and Kaiser in 115. Both 
 
 Using the 2026-12-09 CMS price snapshot, 3,983 products match an insurer list, including 1,146 priced per gram or milliliter. Of the matched products, 3,943 have an interpretable cost-sharing rule on at least one standard plan. The Rx estimates column counts the 3,964 plans with at least one such product. Individual restrictions, differing rules and missing local matches can still prevent a specific estimate.
 
-5,201 plans have at least one searchable additional benefit. California, DC, Georgia, Idaho, Maryland, Nevada, New Jersey, New York, Oregon, Pennsylvania, Rhode Island and Vermont use 2027 state files. Their historical 2026 catalogs are excluded from the totals.
+5,049 plans have at least one searchable additional benefit. California, Colorado, DC, Georgia, Idaho, Maryland, Nevada, New Jersey, New York, Oregon, Pennsylvania, Rhode Island and Vermont use 2027 state files. Their historical 2026 catalogs are excluded from the totals.
 
-6,167 plans across 3,104 county areas. 4,268 plans have matched drug lists and 3,454 include insurer-level denial counts. 1,853 counties have rate examples.
+6,163 plans across 3,104 county areas. 4,246 plans have matched drug lists and 3,454 include insurer-level denial counts. 1,853 counties have rate examples.
 
 3,420,640 clinician listings (430,417 matched, 803,030 with Medicare telehealth evidence), 86,387 retail pharmacy registrations (33,392 matched), 5,154 hospitals and 17,561 health centers.
 

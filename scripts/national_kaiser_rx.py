@@ -25,6 +25,12 @@ DOCUMENTS = {
         range(4, 44),
         1911,
     ),
+    "co27": (
+        BASE + "co/marketplace-formulary-co-en-2027.pdf",
+        "29697d2ba2265e1c909b5a32831b59aac075e687a10252cef4a0b3bd1e42b892",
+        range(8, 130),
+        2453,
+    ),
     "co": (
         BASE + "co/marketplace-formulary-co-en-2026.pdf",
         "6ce97cb946439fdff407c60fe5469229725608a26540e0835d908f6a3bf35008",
@@ -38,7 +44,7 @@ MARKETS = {
     "90296MD": ("mas", {2026: 11, 2027: 10}),
     "94506DC": ("mas", {2026: 14, 2027: 11}),
     "95185VA": ("mas", {2026: 13}),
-    "21032CO": ("co", {2026: 29}),
+    "21032CO": ("co", {2026: 29, 2027: 29}),
 }
 MAS_TIERS = {
     "1": "Tier 1 (preferred generic)",
@@ -77,6 +83,10 @@ NOTES = {
 }
 
 
+def document_key(region, year):
+    return "co27" if region == "co" and year == 2027 else region
+
+
 def rule(region, tier, limits, name):
     # Preserve joint entries. A drug name can span several strengths, tiers
     # and medical benefits without assigning one tier to every formulation.
@@ -87,14 +97,23 @@ def rule(region, tier, limits, name):
         label = " / ".join(
             f"Tier {t} ({CO_TIERS['Tier ' + t]})" for t in tier.split(", ")
         )
+    elif region == "co27":
+        label = {
+            "PV": "PV (preventive)",
+            "Generic": "Generic (preferred generic)",
+            "Brand": "Brand (preferred brand)",
+            "Specialty": "Specialty",
+            "MSD": "MSD (medical office)",
+            "DM": "DM (diabetic supplies)",
+        }[tier]
     else:
         label = f"{tier} ({CO_TIERS[tier]})"
-    parts = limits.split(", " if region != "co" else "; ")
+    parts = limits.split(", " if not region.startswith("co") else "; ")
     flags = "".join("1" if token in parts else "0" for token in ("PA", "ST", "QL"))
     notes = []
-    if "CONDITIONAL PA" in parts:
+    if "CONDITIONAL PA" in parts or "SUBMIT A PA REQUEST" in limits:
         flags = "?" + flags[1:]
-    if region != "co" or not re.search(r"\d", name):
+    if not region.startswith("co") or not re.search(r"\d", name):
         notes.append("Strength unspecified")
     for item in parts:
         note = NOTES.get(item, item)
@@ -132,7 +151,9 @@ def read_list(cache, region):
     with pdfplumber.open(path, pages=pages) as doc:
         for page in doc.pages:
             tables = page.extract_tables()
-            if len(tables) != (1 if region != "co" or page.page_number == 129 else 2):
+            if len(tables) != (
+                1 if not region.startswith("co") or page.page_number == 129 else 2
+            ):
                 raise ValueError(f"Unexpected tables on page {page.page_number}")
             for table in tables:
                 for name, tier, limits in entries(table, region):
@@ -143,6 +164,7 @@ def read_list(cache, region):
                         " ".join(limits.split())
                         .replace("PREVENTIO N", "PREVENTION")
                         .replace("CARDIOVAS CULAR", "CARDIOVASCULAR")
+                        .replace("MEDICATION S", "MEDICATIONS")
                         .replace("NEEDLEGUA RD", "NEEDLEGUARD")
                     )
                     ref = rules.setdefault(rule(region, tier, limits, name), len(rules))
@@ -150,7 +172,7 @@ def read_list(cache, region):
                     rows.append([name, ref, ""])
             page.close()
     if len(rows) != expected:
-        raise ValueError(f"Review {region} drug counts")
+        raise ValueError(f"Review {region} drug counts {len(rows)}")
     return {"sources": [url], "rules": list(rules), "rows": sorted(rows)}
 
 
@@ -165,6 +187,7 @@ def add(cache, out, plans, mapping, supplement):
         ]
         if len(selected) != counts[year]:
             raise ValueError(f"Review Kaiser {prefix} {year} marketplace plan IDs")
+        region = document_key(region, year)
         if region not in files:
             data = (
                 json.dumps(

@@ -1581,7 +1581,7 @@ def test_moda_group_rates():
 
 
 def test_kaiser_regional_drug_lists():
-    from scripts.national_kaiser_rx import DOCUMENTS, MARKETS
+    from scripts.national_kaiser_rx import DOCUMENTS, MARKETS, document_key
 
     for prefix, (region, years) in MARKETS.items():
         for year, expected in years.items():
@@ -1592,8 +1592,9 @@ def test_kaiser_regional_drug_lists():
             selected = [key for pid, key in mapping.items() if pid.startswith(prefix)]
             assert len(selected) == expected and len(set(selected)) == 1
             data = json.loads((folder / f"{selected[0]}.json").read_bytes())
-            assert data["year"] == year and data["sources"] == [DOCUMENTS[region][0]]
-            assert len(data["rows"]) == DOCUMENTS[region][3]
+            document = DOCUMENTS[document_key(region, year)]
+            assert data["year"] == year and data["sources"] == [document[0]]
+            assert len(data["rows"]) == document[3]
             assert all(code == "" for _, _, code in data["rows"])
             items = {name: data["rules"][ref] for name, ref, _ in data["rows"]}
             if region == "mas":
@@ -1615,7 +1616,15 @@ def test_kaiser_regional_drug_lists():
                 tier, flags, note = items[
                     "pantoprazole oral tablet,delayed release (dr/ec) 20 mg, 40 mg"
                 ]
-                assert tier == "Tier 2 (preferred generic)" and flags == "000"
+                assert (
+                    tier
+                    == (
+                        "Generic (preferred generic)"
+                        if year == 2027
+                        else "Tier 2 (preferred generic)"
+                    )
+                    and flags == "000"
+                )
                 assert note == "Maintenance medication"
                 assert any(rule[1][1] == "1" for rule in data["rules"])
 
@@ -1657,3 +1666,22 @@ def test_sanford_and_cambia_directory_matches():
                 and pid in data["matches"][row[6]]
                 for row in data["sites"]
             )
+
+
+def test_colorado_marketplace_directory():
+    root = SITE / "data"
+    counties = json.loads((root / "CO.json").read_bytes())
+    plans = {}
+    assert len(counties) == 64
+    for county in counties:
+        obj = json.loads((root / "CO27" / (county + ".json")).read_bytes())
+        assert obj["year"] == 2027 and len(obj["reference40"]) == 3
+        assert obj["plans"] and any(p["coloradoOption"] for p in obj["plans"])
+        for plan in obj["plans"]:
+            assert plan["id"][5:7] == "CO" and plan["quoteRequired"]
+            assert not plan["rates"] and len(plan["benefits"]) == 5
+            assert len(plan["links"]) == 4
+            assert all(url.startswith("https://") for url in plan["links"].values())
+            assert plans.setdefault(plan["id"], plan) == plan
+    assert len(plans) == 148
+    assert len({p["issuer"] for p in plans.values()}) == 6
