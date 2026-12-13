@@ -18,14 +18,14 @@ URLS = Path(__file__).with_suffix(".txt").read_text().splitlines() + MIXED_SOURC
 OFFICE_FIRST = "https://s3.us-west-2.amazonaws.com/prd2-directory-generation-service-machine-readable-json/FCNEXT/providers.json"
 
 
-def hcsc_sources(cache, *, groups=None):
+def hcsc_sources(cache, *, category="INDIVIDUAL", roster=URLS):
     """Compare the reviewed medical roster with each insurer's live index."""
     from national_sbc import fetch
 
     required = set()
-    category = "GROUP" if groups is not None else "INDIVIDUAL"
-    roster = groups if groups is not None else URLS
-    states = ("mt", "ok", "tx", "il") if groups is not None else ("mt", "ok", "tx")
+    states = (
+        ("mt", "ok", "tx", "il") if category != "INDIVIDUAL" else ("mt", "ok", "tx")
+    )
     for state in states:
         base = f"https://www.bcbs{state}.com/aca-json/{state}/"
         index = fetch(cache / f"index_{state}.json", base + f"index_{state}.json")

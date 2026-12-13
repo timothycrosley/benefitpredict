@@ -30,6 +30,7 @@ def report():
     facility_states = set()
     facility_sizes = []
     facility_rows = 0
+    unmapped = 0
     group_plans = set()
     group_states = set()
     group_sizes = []
@@ -124,6 +125,7 @@ def report():
                 directory = read(facilities)
                 facility_sizes.append(len(gzip.compress(facilities.read_bytes(), 6)))
                 facility_rows += len(directory["sites"])
+                unmapped += len(directory.get("unmapped", []))
                 facility_states.add(code)
                 for group in directory["matches"]:
                     facility_plans.update(group)
@@ -286,7 +288,7 @@ def report():
         f"\nPractice group directories cover {group_rows:,} locations across {len(group_plans):,} products in {len(group_sizes):,} counties and {len(group_states)} states. The largest compressed county file is {max(group_sizes) / 1024:.1f} KiB. A group listing does not establish individual clinician participation."
     )
     print(
-        f"\nSeparate facility directories contain {facility_rows:,} location listings for {len(facility_plans):,} products across {len(facility_sizes):,} counties in {len(facility_states)} states. The median compressed file is {statistics.median(facility_sizes) / 1024:.1f} KiB. These listings may overlap the general hospital directory and do not establish individual clinician participation."
+        f"\nSeparate facility directories contain {facility_rows:,} listings for {len(facility_plans):,} products across {len(facility_sizes):,} counties in {len(facility_states)} states. The median compressed file is {statistics.median(facility_sizes) / 1024:.1f} KiB. Of these, {unmapped:,} lack a usable street address and stay out of map and distance results. Listings may overlap the general hospital directory and do not establish individual clinician participation."
     )
     print(
         "\nThe median initial compressed county plan JSON is",

@@ -1932,7 +1932,16 @@ def check_local_networks(directory, example):
             assert data["sites"] and data["matches"]
             assert all(group and set(group) <= ids for group in data["matches"])
             unique = set()
-            for kind, name, street, city, z, phone, group in data["sites"]:
+            unmapped = data.get("unmapped", [])
+            assert all(0 <= i < len(data["sites"]) for i in unmapped)
+            for i, (kind, name, street, city, z, phone, group) in enumerate(
+                data["sites"]
+            ):
+                if street.upper().startswith(
+                    ("SERVING ", "SERVICING ", "VIRTUAL VISIT ONLY")
+                ):
+                    assert i in unmapped
+
                 assert (
                     kind != "Pharmacy"
                     and name
@@ -1946,6 +1955,35 @@ def check_local_networks(directory, example):
                 unique.add((kind, name, street, city, z))
             assert len(unique) == len(data["sites"])
     assert sorted(covered) == counties and example in covered
+
+
+def test_facility_categories_and_mapping(monkeypatch):
+    monkeypatch.syspath_prepend(str(SITE.parent.parent / "scripts"))
+    import national_facilities as fac
+
+    for street in [
+        "Servicing Harris County",
+        "1 TELEHEALTH",
+        "PO Box 23",
+        "Virtual Visit Only Provider",
+    ]:
+        assert not fac.mappable(street)
+    assert fac.mappable("One Perkins Square")
+    assert fac.mappable("200 Main Rd Suite 101 Telehealth Available")
+    directory = json.loads((SITE / "places/17031/facilities.json").read_bytes())
+    assert directory["year"] == 2026
+    listing = next(
+        s for s in directory["sites"] if s[1] == "900 N MICHIGAN SURGICAL CTR LLC"
+    )
+    assert listing[0] == "Surgery center" and listing[2].endswith("FLR 15")
+    assert "36096IL0810080" in directory["matches"][listing[6]]
+    for term, category in [
+        ("FREE STANDING DIALYSIS", "Dialysis"),
+        ("LAB - INDEPENDENT", "Lab"),
+        ("URGENT CARE CLINIC", "Urgent care"),
+        ("SLEEP STUDY CENTER", "Sleep study center"),
+    ]:
+        assert fac.CATEGORIES[term] == category
 
 
 def test_mixed_facility_and_retail_files(monkeypatch, tmp_path):
@@ -2021,6 +2059,13 @@ def test_mixed_facility_and_retail_files(monkeypatch, tmp_path):
         {"type": "GROUP"},
         {"facility_type": ["HOSPITAL", "PHARMACY"]},
         {"facility_type": ["HOSPITAL", "ITS PHARMACY"]},
+        {"facility_type": ["Hospital", "Non Member Acute Care"]},
+        {
+            "facility_type": [
+                "Renal Dialysis Facility",
+                "Renal Dialysis - Non Contracting",
+            ]
+        },
         {"facility_type": ["HOSPITAL", "RETAIL PHARMACY"]},
         {"plans": [{"plan_id": pid, "years": [2026]}]},
         {"plans": [{"plan_id": "99999AK0930001", "years": [2027]}]},
@@ -2777,15 +2822,22 @@ def test_hcsc_medical_roster(tmp_path, monkeypatch):
 
     import national_facilities as fac
 
-    for state in ("il", "mt", "ok", "tx"):
-        files = [url for url in fac.GROUPS if f"www.bcbs{state}.com/" in url]
-        (tmp_path / f"index_{state}.json").write_text(
-            json.dumps({"provider_urls": files + ["medical_provider_INDIVIDUAL"]})
+    for category, roster, count in [
+        ("GROUP", fac.GROUPS, 22),
+        ("FACILITY", fac.EXTRA, 13),
+    ]:
+        for state in ("il", "mt", "ok", "tx"):
+            files = [url for url in roster if f"www.bcbs{state}.com/" in url]
+            (tmp_path / f"index_{state}.json").write_text(
+                json.dumps({"provider_urls": files + ["medical_provider_INDIVIDUAL"]})
+            )
+        assert (
+            len(clinicians.hcsc_sources(tmp_path, category=category, roster=roster))
+            == count
         )
-    assert len(clinicians.hcsc_sources(tmp_path, groups=fac.GROUPS)) == 22
-    (tmp_path / "index_il.json").write_text(json.dumps({"provider_urls": []}))
-    with pytest.raises(ValueError, match="IL"):
-        clinicians.hcsc_sources(tmp_path, groups=fac.GROUPS)
+        (tmp_path / "index_il.json").write_text(json.dumps({"provider_urls": []}))
+        with pytest.raises(ValueError, match="IL"):
+            clinicians.hcsc_sources(tmp_path, category=category, roster=roster)
 
 
 def test_hcsc_clinician_plans_are_local():

@@ -51,15 +51,21 @@ function showLevels(row, site, matching) {
 }
 let pendingSites, pendingDoctors;
 const directories = new Map();
+const unmapped = new WeakSet();
 function cachedDirectory(name) {
   const county = id;
   if (!directories.has(name))
     directories.set(
       name,
-      read(county + '/' + name).catch((err) => {
-        if (id === county) directories.delete(name);
-        throw err;
-      }),
+      read(county + '/' + name)
+        .then((directory) => {
+          for (const i of directory.unmapped || []) unmapped.add(directory.sites[i]);
+          return directory;
+        })
+        .catch((err) => {
+          if (id === county) directories.delete(name);
+          throw err;
+        }),
     );
   return directories.get(name);
 }
@@ -168,6 +174,7 @@ export async function start(county, plans, choose, preset) {
   await update();
 }
 function marker(site) {
+  if (unmapped.has(site)) return {};
   // Clinician rows carry a practice index. Keep the compact rows until the
   // listing is visible, especially for large urban counties.
   if (typeof site[2] === 'number') return doctors.markers[site[3]];
@@ -242,7 +249,8 @@ function list() {
       node('div', [type, Number.isInteger(extra) ? '' : extra].filter(Boolean).join(' · ')),
       node('div', [address, city, z].filter(Boolean).join(', ')),
     );
-    if (distances) row.append(node('div', distanceLabel(distances.get(result))));
+    if (unmapped.has(result)) row.append(node('div', 'No confirmed street location · call for details'));
+    else if (distances) row.append(node('div', distanceLabel(distances.get(result))));
     if (provider?.remote) row.append(node('div', 'Telehealth history · Medicare claims'));
     if (phone && phone.replace(/\D/g, '').length === 10) {
       const link = node('a', phone);
@@ -314,7 +322,9 @@ async function update() {
   const q = $('find').value.trim().toUpperCase();
   $('searchLabel').textContent = clinician
     ? 'Name, practice, street, city or ZIP'
-    : 'Name, street, city or ZIP';
+    : facility
+      ? 'Name, facility type, street, city or ZIP'
+      : 'Name, street, city or ZIP';
   $('geo').hidden = $('moreSites').hidden = true;
   $('remoteField').hidden = $('specialtyField').hidden = !clinician;
   $('sites').replaceChildren();
@@ -463,7 +473,11 @@ async function update() {
               : kind === 'All facilities' || s[0] === kind)) &&
           (!filter || unverifiedPharmacies || listed.has(s[6])) &&
           (!$('preferredOnly').checked || isPreferred(s)) &&
-          s.slice(1, 5).join(' ').toUpperCase().includes(q),
+          s
+            .slice(facility ? 0 : 1, 5)
+            .join(' ')
+            .toUpperCase()
+            .includes(q),
       );
     }
     const nearby = distance.apply(
@@ -473,6 +487,7 @@ async function update() {
           const zip = doctors.markers[row[3]].zip;
           return doctors.points?.[zip] || zip;
         }
+        if (unmapped.has(row)) return null;
         return row[7] || data.points?.[row[4]] || row[4];
       },
       true,

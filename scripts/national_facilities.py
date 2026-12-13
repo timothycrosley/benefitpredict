@@ -149,9 +149,224 @@ for label, names in {
         "REHAB FACILITY-OUTPATIENT",
         "COMPREHENSIVE OUTPT REHAB FAC",
     ],
-    "Other facility": ["HOSPITALS AND FACILITIES", "INSTITUTION", "FACILITY"],
 }.items():
     CATEGORIES.update(dict.fromkeys(names, label))
+
+
+# Preserve specific existing classifications before trying alternate
+# issuer terms. Broad facility labels should have the lowest priority.
+for label, names in {
+    "Hospital": [
+        "GENERAL ACUTE CARE HOSPITAL (CRITICAL ACCESS)",
+        "HOSPITAL/CRITICAL ACCESS",
+        "HOSPITAL, REGULAR GENERAL",
+        "HOSPITAL-GENERAL ACUTE",
+        "CRITICAL ACCESS HOSPITAL (UB)",
+        "RURAL ACUTE CARE HOSPITAL",
+        "GENERAL ACUTE CARE HOSPITAL (CHILDREN)",
+        "HOSPITALS - GENERAL ACUTE CARE HOSPITAL, CRITICAL ACCESS",
+        "ACUTE HOSPITAL",
+        "GENERAL HOSPITAL W MH",
+        "GENERAL HOSPITAL W MH/SA",
+        "HOSPITAL/ACUTE CARE",
+        "PEDIATRIC HOSPITAL",
+    ],
+    "Psychiatric hospital": [
+        "PSYCHIATRIC HOSPITAL W SA",
+        "PSYCHIATRIC / BEHAVIORAL HEALTH HOSPITAL",
+        "HOSPITALS, BEHAVIORAL HEALTH",
+        "MENTAL HEALTH HOSPITAL",
+    ],
+    "Inpatient psychiatry": ["INPATIENT HOSPITAL PSYCH", "PSYCHIATRIC HOSPITAL UNIT"],
+    "Surgery center": [
+        "SURGERY CENTER",
+        "FREE STANDING SURG CTR",
+        "AMBULATORY SURGERY FACILITY",
+        "AMBULATORY SURGERY CENTERS",
+        "AMBULATORY SURGICAL",
+    ],
+    "Urgent care": [
+        "URGENT CARE CLINIC/CENTER",
+        "URGENT CARE CLINIC",
+        "URGENT CARE CENTER (HCFA)",
+    ],
+    "Imaging center": [
+        "X-RAY/RADIOLOGY CENTER",
+        "DIAGNOSTIC RADIOLOGY CENTER",
+        "MAGNETIC RESONANCE IMAGING CENTER (MRI)",
+        "IMAGING FACILITY",
+    ],
+    "Imaging": [
+        "RADIOLOGY",
+        "DIAGNOSTIC RADIOLOGY",
+        "DIAGNOSTIC IMAGING",
+        "IMAGING",
+        "DIAGNOSTIC IMAGING/OUTPATIENT-NON-HOSPITAL",
+    ],
+    "Mammography": [
+        "MAMMOGRAPHY",
+        "MAMMOGRAMS",
+        "RADIOLOGY - MAMMOGRAPHY",
+        "MAMMOGRAPHY SCREENING CENTERS",
+        "MAMMOGRAPHY CENTERS",
+    ],
+    "Lab": [
+        "LABORATORY (HCFA)",
+        "LAB - INDEPENDENT",
+        "CLINICAL MEDICAL LABORATORY",
+        "PHYSIOLOGICAL LABORATORY",
+        "LABORATORY / PATHOLOGY",
+        "LABORATORY SERVICES",
+        "LABORATORY- CLINICAL",
+        "OUTPATIENT SERVICES - LABORATORY",
+        "LABORATORY DRAW STATIONS",
+    ],
+    "Diagnostic testing": [
+        "DIAGNOSTIC TESTING FACILITY",
+        "DIAGNOSTIC CENTER",
+        "INDEPENDENT DIAGNOSTIC TESTING FACILITY",
+        "DIAG IMAGING/TESTING CENTER (HCFA)",
+        "LABORATORY/DIAGNOSTIC",
+    ],
+    "Sleep study center": ["SLEEP STUDY CENTER"],
+    "Cardiac testing": ["CARDIAC DIAGNOSTIC CENTER"],
+    "Endoscopy": ["ENDOSCOPY CLINIC/CENTER"],
+    "Birth center": ["BIRTHING CENTER"],
+    "Dialysis": [
+        "FREE STANDING DIALYSIS",
+        "DIALYSIS - FREE STANDING",
+        "DIALYSIS CLINIC",
+        "END-STAGE RENAL DISEASE FACILITY",
+    ],
+    "Community health center": [
+        "ESSENTIAL PROVIDER - FEDERALLY QUALIFIED HEALTH CENTER (FQHC)",
+        "FEDERAL QUALIFIED HEALTH CENTER",
+        "COMMUNITY/RURAL HEALTH CENTER",
+    ],
+    "Rural health clinic": [
+        "AMBULATORY HEALTH CARE FACILITIES - RURAL HEALTH",
+        "RURAL HEALTH CLINIC, HOSPITAL BASED RHC",
+    ],
+    "Clinic": [
+        "CLINICS",
+        "CONVENIENCE CLINIC",
+        "INTEGRATED CLINICS",
+        "AMBULATORY HEALTH CARE FACILITIES",
+        "AMBULATORY HEALTH CARE FACILITY",
+    ],
+    "Specialty clinic": ["CLINICS - SPECIALTY CARE"],
+    "Medical practice": [
+        "PRACTITIONERS / CLINICS - MEDICAL",
+        "GROUP/MULTI-SPECIALTY",
+        "MULTI-SPECIALTY",
+        "MULTI-SPECIALTY CLINIC",
+    ],
+    "Eye clinic": ["EYE CLINIC"],
+    "Behavioral health": [
+        "BEHAVIORAL HEALTH",
+        "PRACTITIONERS / CLINICS - MENTAL HEALTH",
+        "ALLIED - BEHAVIORAL HEALTH PRACTICE",
+        "COMMUNITY/BEHAVIORAL HEALTH",
+        "MENTAL HEALTH (INCLUDING COMMUNITY MENTAL HEALTH CENTER)",
+        "MENTAL HEALTH FACILITY",
+        "MENTAL HEALTH",
+        "BEHAVIORAL HEALTH PRACTICE",
+    ],
+    "Outpatient behavioral health": [
+        "BEHAVIORAL HEALTH, OUTPATIENT",
+        "BEHAVIORAL HEALTH OUTPATIENT CLINIC",
+    ],
+    "Substance use treatment": [
+        "SUBSTANCE ABUSE",
+        "SUBSTANCE ABUSE FACILITY",
+        "OUTPATIENT SUBSTANCE ABUSE",
+        "SUBSTANCE ABUSE OP ONLY",
+        "CHEMICAL DEPENDENCY",
+        "BEHAVIORAL - ALCOHOL/DRUG TREATMENT",
+        "ALCOHOL/DRUG REHAB CTR (CDU)",
+        "SUBSTANCE ABUSE DISORDER REHABILITATION FACILITY",
+        "ADDICTION TREATMENT FACILITY",
+        "HOSPITAL BASED SUBSTANCE ABUSE",
+    ],
+    "Residential treatment": [
+        "RESIDENTIAL TREATMENT CENTER",
+        "RESIDEN TRTMNT CNTR",
+        "BEHAVIORAL HEALTH RESIDENTIAL FACILITY",
+        "SA RESIDENTIAL FACILITY",
+    ],
+    "Physical therapy": [
+        "PHYSICAL THERAPY",
+        "PHYSICAL THERAPY CLINIC",
+        "PHYSICAL THERAPY & REHABILITATION SERVICE",
+        "PHYSICAL THERAPY FACILITY",
+    ],
+    "Occupational therapy": ["OCCUPATIONAL THERAPY", "OCCUPATIONAL THERAPY FACILITY"],
+    "Speech therapy": [
+        "SPEECH THERAPY",
+        "SPEECH LANGUAGE PATHOLOGY",
+        "SPEECH PATHOLOGY FACILITY",
+    ],
+    "Chiropractic": ["CHIROPRACTIC", "CHIROPRACTIC CLINIC"],
+    "Rehabilitation": [
+        "REHABILITATION CENTER",
+        "AMBULATORY HEALTH CARE FACILITIES - REHABILITATION, COMPREHENSIVE OUTPATIENT REHABILITATION FACILITY",
+        "PHYSICAL DISABILITY REHAB",
+        "REHABILITATION SERVICES",
+    ],
+    "Rehabilitation hospital": [
+        "REHABILITATION HOSPITAL",
+        "HOSPITALS - REHABILITATION HOSPITAL",
+        "INPATIENT REHABILITATION HOSPITAL",
+    ],
+    "Skilled nursing": [
+        "ECF/SNF",
+        "SKILLED NURSING FAC.",
+        "SKILLED NURSING FACILITIES",
+        "SKILLED NURSING FACILITY (UB)",
+    ],
+    "Long-term acute care": ["LONG TERM ACUTE CARE", "LONG TERM ACUTE CARE FACILITY"],
+    "Long-term care": ["LONG-TERM CARE FACILITY", "LONG TERM CARE HOSPITAL"],
+    "Hospice": ["HOSPICE CENTER", "HOSPICE CARE, COMMUNITY BASED"],
+    "Home infusion": [
+        "HOME INFUSION/IV THERAPY",
+        "HOME INFUSION THERAPY",
+        "HOME INFUSION CARE",
+        "HOME INFUSION",
+    ],
+    "Medical equipment": [
+        "DME SUPPLIERS-PRACTICE",
+        "DME SUPPLIER (HCFA)",
+        "DURABLE MEDICAL EQUIPMENT & MEDICAL SUPPLIES",
+        "DURABLE MEDICAL EQUIPMENT  AND  MEDICAL SUPPLIES (DME)",
+        "CUSTOMIZED EQUIPMENT (DME)",
+        "HOME MEDICAL SUPPLIES / DURABLE MEDICAL EQUIPMENT (DME)",
+    ],
+    "Orthotics and prosthetics": [
+        "DURABLE MEDICAL EQUIPMENT ORTHOTICS/PROSTHETICS",
+        "PROSTHETIC/ORTHOTIC SUPPLIER",
+        "PROSTHETICS AND ORTHOTICS",
+        "PROSTHETIC/ORTHOTIC SERVICES",
+        "ORTHOTICS PROSTHETICS",
+        "ORTHOTICS/PROSTHETICS",
+    ],
+    "Oxygen equipment": ["OXYGEN EQUIPMENT & SUPPLIES"],
+}.items():
+    CATEGORIES.update(dict.fromkeys(names, label))
+CATEGORIES.update(
+    dict.fromkeys(
+        ("HOSPITALS AND FACILITIES", "INSTITUTION", "FACILITY"), "Other facility"
+    )
+)
+
+
+# A service-area ZIP, virtual appointment or mailbox cannot establish
+# an office location. Keep these plan listings out of spatial results.
+def mappable(street):
+    return bool(re.search(r"\d|^ONE\b", street, re.IGNORECASE)) and not re.search(
+        r"^(?:SERVING|SERVICING|SEVICING|SERVICE |P\.? ?O\.? BOX|\d+ TELEHEALTH\b)|\b(?:VIRTUAL VISIT ONLY|TELEHEALTH ONLY|TELEMEDICINE PROVIDER|MOBILE PROVIDER)\b",
+        street,
+        re.IGNORECASE,
+    )
 
 
 def inputs(cache):
@@ -178,6 +393,15 @@ def listings(row, postal, catalogs, *, groups=False):
     if row.get("type") != expected or not re.fullmatch(r"\d{10}", str(row.get("npi"))):
         return
     kinds = {s.strip().upper() for s in row.get("facility_type") or []}
+    if kinds.intersection(
+        {
+            "NON-PLN BC PROV",
+            "NON MEMBER ACUTE CARE",
+            "RENAL DIALYSIS - NON CONTRACTING",
+            "PHARMACY - RETAIL",
+        }
+    ):
+        return
     kind = (
         "Practice group"
         if groups
@@ -194,10 +418,17 @@ def listings(row, postal, catalogs, *, groups=False):
             (address.get(k) or "").strip()
             for k in (
                 "address",
-                "address1" if groups and address.get("address1") else "address_2",
+                "address1"
+                if address.get("address1")
+                and (
+                    groups
+                    or state in {"IL", "MT", "OK", "TX"}
+                    and not address.get("address_2")
+                )
+                else "address_2",
             )
         ).strip()
-        if not county or not street:
+        if not county or not street or street.startswith("Retrieving data."):
             continue
         # Some group feeds put booking instructions in place of a street.
         # A service-area ZIP alone is not evidence of a local office.
@@ -306,11 +537,15 @@ def build(cache, raw, out, workers, *, groups=False):
         for site, (phones, ids) in sorted(entries.items()):
             group = match_ids.setdefault(tuple(sorted(ids)), len(match_ids))
             sites.append([*site, next(iter(phones)) if len(phones) == 1 else "", group])
+        unmapped = [
+            i for i, site in enumerate(sites) if not groups and not mappable(site[2])
+        ]
         save(
             out / county / f"{name}.json",
             {
                 "year": catalogs[county][0],
                 "sites": sites,
+                **({"unmapped": unmapped} if unmapped else {}),
                 "matches": list(match_ids),
                 "points": {z: centers[z] for z in sorted({s[4] for s in sites})},
             },
@@ -336,8 +571,11 @@ if __name__ == "__main__":
     parser.add_argument("--download", action="store_true")
     args = parser.parse_args()
     if args.download:
-        if args.groups:
-            hcsc_sources(args.cache, groups=GROUPS)
+        hcsc_sources(
+            args.cache,
+            category="GROUP" if args.groups else "FACILITY",
+            roster=GROUPS if args.groups else EXTRA,
+        )
         with ThreadPoolExecutor(4) as pool:
             list(
                 pool.map(

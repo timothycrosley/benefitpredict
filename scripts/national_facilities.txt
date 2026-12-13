@@ -1,5 +1,9 @@
 https://cms-machine-readable.cambiahealth.com/facility_providers.json
 https://cms.Nebraskablue.com/bcbsne-providers-facility-2027.json
+https://www.bcbsil.com/aca-json/il/medical_provider_FACILITY_IL1_BAV_1.json
+https://www.bcbsil.com/aca-json/il/medical_provider_FACILITY_IL1_BCE_1.json
+https://www.bcbsil.com/aca-json/il/medical_provider_FACILITY_IL1_BHD_1.json
+https://www.bcbsil.com/aca-json/il/medical_provider_FACILITY_IL1_BLF_1.json
 https://www.bcbsmt.com/aca-json/mt/medical_provider_FACILITY_MT1_BLC_1.json
 https://www.bcbsmt.com/aca-json/mt/medical_provider_FACILITY_MT1_PPO_1.json
 https://www.bcbsok.com/aca-json/ok/medical_provider_FACILITY_OK1_BAV_1.json
