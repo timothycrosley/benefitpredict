@@ -1018,7 +1018,17 @@ function render() {
         (item.label ? ' · ' + item.label.split(' · ')[0] : '') +
         (item.nonlocal ? ' · nonlocal sample ' : item.localRates ? ' · fallback ' : ' at ') +
         cents.format(item.allowed) +
-        (item.benchmark ? ' (CMS estimate)' : '') +
+        (item.benchmark
+          ? ' (CMS estimate' +
+            (item.pricingUnit
+              ? ' · ' +
+                item.units +
+                ' ' +
+                { ML: 'mL', GM: 'g', tablet: 'tablets', capsule: 'capsules' }[item.pricingUnit] +
+                ' per fill'
+              : '') +
+            ')'
+          : '') +
         (item.reference ? ' (' + item.reference + ')' : '') +
         ' ',
       element('br'),
@@ -2318,7 +2328,19 @@ async function reopen(s) {
   const options = presets.flatMap(([, items]) => items);
   const rules = new Map(s.medicines.map((name) => [name, rxModule.currentRules(name)]));
   const items = s.basket.map(
-    ({ service, qty, member, allowed, reference, medicine, preset, benchmark, units }) => {
+    ({
+      service,
+      qty,
+      member,
+      allowed,
+      reference,
+      medicine,
+      preset,
+      benchmark,
+      units,
+      pricingUnit,
+      rxCode,
+    }) => {
       if (preset) {
         const code = reference?.split(' · ').at(-1);
         const current =
@@ -2328,7 +2350,7 @@ async function reopen(s) {
         return { ...current, qty, member };
       }
       if (benchmark) {
-        allowed = rxModule.currentPrice(service, units);
+        allowed = rxModule.currentPrice(service, units, pricingUnit, rxCode);
         if (allowed == null) throw new Error();
       }
       return {
@@ -2339,6 +2361,8 @@ async function reopen(s) {
         reference,
         benchmark,
         units,
+        pricingUnit,
+        rxCode,
         rules: medicine ? rules.get(service) : undefined,
       };
     },

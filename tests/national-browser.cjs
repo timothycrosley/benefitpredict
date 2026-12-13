@@ -327,6 +327,34 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await audit();
     await mode('medicines');
     await page.waitForSelector('#drug:enabled');
+    await page.fill('#drug', 'mupirocin ointment');
+    await page
+      .locator('#drugChoices button')
+      .filter({ hasText: '0.02 MG/MG Topical Ointment' })
+      .first()
+      .click();
+    assert.match(await page.textContent('.fillEditor'), /Total grams/);
+    assert.equal(await page.inputValue('#rxPrice'), '');
+    await page.fill('#rxUnits', '22');
+    assert.ok(Number(await page.inputValue('#rxPrice')) > 10);
+    await page.fill('#drug', 'ozempic 1.34');
+    await page.click('#drugChoices button');
+    assert.match(await page.textContent('.fillEditor'), /Total milliliters/);
+    assert.equal(await page.inputValue('#rxUnits'), '');
+    assert.ok(await page.isDisabled('.fillEditor button'));
+    await page.fill('#rxUnits', '1.5');
+    const partial = Number(await page.inputValue('#rxPrice'));
+    assert.ok(partial > 10);
+    await page.fill('#rxUnits', '3');
+    assert.ok(Math.abs(Number(await page.inputValue('#rxPrice')) - (2 * partial - 10)) < 0.02);
+    await page.fill('#rxUnits', '0');
+    assert.equal(await page.inputValue('#rxPrice'), '');
+    assert.ok(await page.isDisabled('.fillEditor button'));
+    await page.fill('#rxPrice', '111.22');
+    assert.equal(await page.inputValue('#rxUnits'), '');
+    assert.ok(await page.isEnabled('.fillEditor button'));
+    assert.ok(!urls.some((u) => /mupirocin|ozempic|111\.22/i.test(u)));
+    await audit();
     await page.fill('#drug', 'pantoprazole 20mg');
     await page.click('#drugChoices button');
     await page.waitForSelector('#drugPlans article');
@@ -364,6 +392,34 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     assert.equal(await guest.inputValue('#income'), '');
     assert.equal(await guest.inputValue('#ages'), '');
     assert.equal(await guest.textContent('#basket'), '');
+    await guest.click('[data-mode="medicines"]');
+    await guest.fill('#drug', 'ozempic 1.34');
+    await guest.click('#drugChoices button');
+    await guest.fill('#rxUnits', '1.5');
+    await guest.click('.fillEditor button');
+    assert.match(await guest.textContent('#basket'), /1.5 mL per fill/);
+    await guest.click('#saved summary');
+    await guest.click('#saveLocal');
+    await guest.reload();
+    await guest.waitForSelector('#cards article');
+    await guest.click('#saved summary');
+    await guest.click('#openLocal');
+    await guest.waitForFunction(() => document.querySelector('#saveStatus').textContent.includes('reopened'));
+    assert.match(await guest.textContent('#basket'), /1.5 mL per fill/);
+    for (const field of ['pricingUnit', 'rxCode']) {
+      await guest.evaluate((field) => {
+        const key = 'benefitpredict.us.comparison.v1';
+        const snapshot = JSON.parse(localStorage.getItem(key));
+        const fill = snapshot.basket.find((item) => item.benchmark);
+        fill.pricingUnit = field === 'pricingUnit' ? 'GM' : 'ML';
+        fill.rxCode = field === 'rxCode' ? '123' : '2398842';
+        localStorage.setItem(key, JSON.stringify(snapshot));
+      }, field);
+      await guest.click('#openLocal');
+      await guest.waitForFunction(() =>
+        document.querySelector('#saveStatus').textContent.includes('Could not fully reopen'),
+      );
+    }
     await guest.close();
     await page.click('#presets summary');
     await page.click('#presetsList button:first-child');

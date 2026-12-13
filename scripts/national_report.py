@@ -199,7 +199,7 @@ def report():
         f"Ambetter supplies billing group rates in {len(ambetter):,} counties and Kaiser in {len(kaiser):,}. Both have data in {len(ambetter & kaiser):,} counties. These examples do not establish that a specific office provides a service.\n"
     )
     print(
-        f"Using the {audit['date']} CMS price snapshot, {audit['matched']:,} tablet and capsule products match an insurer list. Of those, {audit['priced']:,} have an interpretable cost-sharing rule on at least one standard plan. The Rx estimates column counts the {totals['pricedRx']:,} plans with at least one such product. Individual restrictions, differing rules and missing local matches can still prevent a specific estimate.\n"
+        f"Using the {audit['date']} CMS price snapshot, {audit['matched']:,} products match an insurer list, including {audit['measured']:,} priced per gram or milliliter. Of the matched products, {audit['priced']:,} have an interpretable cost-sharing rule on at least one standard plan. The Rx estimates column counts the {totals['pricedRx']:,} plans with at least one such product. Individual restrictions, differing rules and missing local matches can still prevent a specific estimate.\n"
     )
     print(
         f"{totals['extras']:,} plans have at least one searchable additional benefit. California, DC, Georgia, Idaho, Maryland, Nevada, New Jersey, New York, Oregon, Pennsylvania, Rhode Island and Vermont use 2027 state files. Their historical 2026 catalogs are excluded from the totals.\n"

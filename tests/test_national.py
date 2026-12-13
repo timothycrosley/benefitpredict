@@ -344,12 +344,16 @@ def test_prescription_snapshot_and_formulary_references():
         prices["products"]["251872"][0]
         == "pantoprazole 20 MG Delayed Release Oral Tablet"
     )
+    assert prices["products"]["2398842"][2] == "ML"
+    assert prices["products"]["106346"][2] == "GM"
     for code, (name, unit, dose) in prices["products"].items():
         assert (
             code.isdigit()
             and unit > 0
-            and dose in {"tablet", "capsule"}
-            and dose in name.lower()
+            and (
+                dose in {"ML", "GM"}
+                or (dose in {"tablet", "capsule"} and dose in name.lower())
+            )
         )
     for file in (SITE / "rx").rglob("????????????????.json"):
         data = json.loads(file.read_bytes())

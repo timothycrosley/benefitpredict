@@ -50,7 +50,8 @@ for (const [state, [, year]] of Object.entries(read('data/states'))) {
       let used = false;
       for (const { entry, codes } of byList.get(file).values()) {
         const rules = new Map([[plan.id, [entry]]]);
-        const cost = estimateCare(plan, [{ rules, allowed: products[codes[0]][1] * 30 + 10 }]);
+        // Probe tier interpretability with a fixed price, independent of fill size.
+        const cost = estimateCare(plan, [{ rules, allowed: 100 }]);
         if (!cost) continue;
         if (!Number.isFinite(cost.owe) || cost.owe < 0) throw Error(plan.id);
         used = true;
@@ -61,4 +62,5 @@ for (const [state, [, year]] of Object.entries(read('data/states'))) {
   }
   states[state] = plans;
 }
-console.log(JSON.stringify({ states, date, matched: matched.size, priced: priced.size }));
+const measured = [...matched].filter((code) => ['ML', 'GM'].includes(products[code][2])).length;
+console.log(JSON.stringify({ states, date, matched: matched.size, measured, priced: priced.size }));

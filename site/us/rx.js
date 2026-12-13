@@ -25,6 +25,7 @@ export function clear() {
   index = new Map();
   priceIds = new Map();
   names = new Set();
+  aliases.clear();
   current = null;
   $('drug').value = '';
   $('drug').disabled = true;
@@ -40,6 +41,7 @@ const normalize = (s) =>
     .trim();
 // The same national file loads for every visitor who opens prescriptions.
 // Changing a drug, quantity, or estimate makes no network request.
+const aliases = new Map();
 let catalog,
   priceIds = new Map();
 function editor(name, mapped, outputs) {
@@ -77,7 +79,32 @@ function editor(name, mapped, outputs) {
     );
     note.append(source);
     form.append(note);
-    units = create(product[2] === 'tablet' ? 'Tablets per fill' : 'Capsules per fill', 30, 9999, 'rxUnits');
+    const measure = product[2];
+    const massOrVolume = ['ML', 'GM'].includes(measure);
+    const labels = {
+      ML: 'Total milliliters (mL) per fill',
+      GM: 'Total grams (g) per fill',
+      tablet: 'Tablets per fill',
+      capsule: 'Capsules per fill',
+    };
+    if (massOrVolume) {
+      const unit = measure === 'ML' ? 'mL' : 'g';
+      const explanation = node(
+        'p',
+        'Use the total ' +
+          unit +
+          ' dispensed across all containers in one fill. Don’t enter a dose, strength, device count or number of puffs. If unsure, enter a pharmacy price below instead.',
+        'small',
+      );
+      explanation.id = 'rxUnitHelp';
+      form.append(explanation);
+    }
+    units = create(labels[measure], massOrVolume ? '' : 30, 9999, 'rxUnits', massOrVolume ? 0.001 : 1);
+    units.required = false;
+    if (massOrVolume) {
+      units.inputMode = 'decimal';
+      units.setAttribute('aria-describedby', 'rxUnitHelp');
+    }
   }
   const price = create('Price per fill before insurance ($)', '', 1000000, 'rxPrice', 0.01);
   const fills = create('Fills this year', 12, 365, 'rxFills');
@@ -112,19 +139,23 @@ function editor(name, mapped, outputs) {
           local.length +
           ' plans. Adding this prescription switches to your expected care.'
         : 'No unambiguous price for these plans. You can still show coverage rules on plan cards.'
-      : 'Enter a valid price and number of fills.';
+      : benchmark && units && !units.value
+        ? 'Enter the total quantity or a pharmacy price per fill.'
+        : 'Enter a valid price and number of fills.';
     add.disabled = !count;
   }
   if (units) {
     units.oninput = () => {
       benchmark = true;
-      price.value = units.validity.valid ? (units.valueAsNumber * product[1] + 10).toFixed(2) : '';
+      price.value =
+        units.value && units.validity.valid ? (units.valueAsNumber * product[1] + 10).toFixed(2) : '';
       update();
     };
     units.oninput();
   }
   price.oninput = () => {
     benchmark = false;
+    if (units) units.value = '';
     update();
   };
   fills.oninput = update;
@@ -134,19 +165,27 @@ function editor(name, mapped, outputs) {
       allowed: price.valueAsNumber,
       benchmark,
       units: benchmark ? units.valueAsNumber : undefined,
+      pricingUnit: benchmark ? product[2] : undefined,
+      rxCode: benchmark ? priceIds.get(name) : undefined,
     });
   update();
   return form;
 }
 
 export function currentRules(name) {
+  // A saved raw label from an earlier release may now have a priced RxNorm name.
+  const choices = aliases.get(name);
+  if (!names.has(name) && choices?.size === 1) name = [...choices][0];
   const mapped = new Map();
   for (const { plan } of local) mapped.set(plan.id, index.get(plan.id)?.items.get(name));
   return mapped;
 }
-export function currentPrice(name, units) {
+export function currentPrice(name, units, pricingUnit, rxCode) {
   const product = catalog?.products[priceIds.get(name)];
-  return product ? Number((units * product[1] + 10).toFixed(2)) : null;
+  if (!product || (rxCode && priceIds.get(name) !== rxCode)) return null;
+  // Older comparisons supported only whole tablets and capsules.
+  if (pricingUnit ? product[2] !== pricingUnit : !['tablet', 'capsule'].includes(product[2])) return null;
+  return Number((units * product[1] + 10).toFixed(2));
 }
 function show(name) {
   $('drugChoices').replaceChildren();
@@ -222,6 +261,10 @@ function show(name) {
   }
   for (const { row } of rows.sort((a, b) => Number(b.found) - Number(a.found))) list.append(row);
 }
+function matchesWords(name, words) {
+  const n = normalize(name);
+  return words.every((w) => (/^\d/.test(w) ? n.split(' ').includes(w) : n.includes(w)));
+}
 function search() {
   $('drugPlans').replaceChildren();
   const q = normalize($('drug').value);
@@ -229,12 +272,11 @@ function search() {
   list.replaceChildren();
   if (q.length < 2) return;
   const words = q.split(' ');
-  const matches = [...names]
-    .filter((name) => {
-      const n = normalize(name);
-      return words.every((w) => (/^\d/.test(w) ? n.split(' ').includes(w) : n.includes(w)));
-    })
-    .sort();
+  const aliasMatches = new Set();
+  for (const [raw, canonical] of aliases) {
+    if (matchesWords(raw, words)) for (const name of canonical) aliasMatches.add(name);
+  }
+  const matches = [...names].filter((name) => aliasMatches.has(name) || matchesWords(name, words)).sort();
   for (const name of matches.slice(0, limit)) {
     const btn = node('button', name, 'secondary');
     btn.onclick = () => show(name);
@@ -293,6 +335,10 @@ export async function start(state, county, year, rows, add) {
         if (!priceIds.has(name)) priceIds.set(name, code);
         else if (priceIds.get(name) !== code) priceIds.set(name, null);
         names.add(name);
+        if (raw !== name) {
+          if (!aliases.has(raw)) aliases.set(raw, new Set());
+          aliases.get(raw).add(name);
+        }
         if (!items.has(name)) items.set(name, []);
         if (!items.get(name).includes(data.rules[i])) items.get(name).push(data.rules[i]);
       }

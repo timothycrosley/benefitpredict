@@ -84,7 +84,19 @@ export function snapshot({ state, county, year, selected, onlySelected, basket, 
     medicines: [...medicines.keys()],
     providers: [...providers],
     basket: basket.map(
-      ({ service, qty, member, allowed, reference, rules, localRates, benchmark, units }) => ({
+      ({
+        service,
+        qty,
+        member,
+        allowed,
+        reference,
+        rules,
+        localRates,
+        benchmark,
+        units,
+        pricingUnit,
+        rxCode,
+      }) => ({
         service,
         qty,
         member,
@@ -94,9 +106,21 @@ export function snapshot({ state, county, year, selected, onlySelected, basket, 
         preset: !!localRates,
         benchmark,
         units,
+        pricingUnit,
+        rxCode,
       }),
     ),
   };
+}
+
+function validFill(item) {
+  const { units, pricingUnit, rxCode } = item;
+  if (!item.medicine || !Number.isFinite(units) || units <= 0 || units > 9999) return false;
+  if (pricingUnit == null && rxCode == null) return Number.isInteger(units);
+  if (typeof rxCode !== 'string' || !/^\d+$/.test(rxCode)) return false;
+  return ['ML', 'GM'].includes(pricingUnit)
+    ? Number(units.toFixed(3)) === units
+    : ['tablet', 'capsule'].includes(pricingUnit) && Number.isInteger(units);
 }
 
 export function decode(raw) {
@@ -125,7 +149,7 @@ export function decode(raw) {
         Number.isFinite(item.allowed) &&
         item.allowed >= 0 &&
         (!item.medicine || s.medicines.includes(item.service)) &&
-        (!item.benchmark || (Number.isInteger(item.units) && item.units > 0 && item.units <= 9999)) &&
+        (!item.benchmark || validFill(item)) &&
         (item.reference == null || label(item.reference)) &&
         !(item.preset && item.medicine),
     )

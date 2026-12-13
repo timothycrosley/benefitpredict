@@ -318,6 +318,18 @@ test('Explicit saves omit unused income, cached rules, prices by plan and search
   const raw = JSON.stringify(data);
   assert.doesNotMatch(raw, /secret|denied|localRates|123456|income|allowedPrice|drugChoices/);
   assert.equal(decode(raw).basket[0].member, 1);
+  const savedFill = (units, pricingUnit, rxCode) =>
+    JSON.stringify({ ...data, basket: [{ ...data.basket[0], benchmark: true, units, pricingUnit, rxCode }] });
+  assert.equal(decode(savedFill(1.25, 'ML', '1234')).basket[0].units, 1.25);
+  assert.equal(decode(savedFill(30)).basket[0].units, 30);
+  for (const bad of [
+    savedFill(1.5, 'tablet', '1234'),
+    savedFill(0, 'ML', '2'),
+    savedFill(1.0031, 'GM', '3'),
+    savedFill(1.3),
+    savedFill(3, 'GM'),
+  ])
+    assert.throws(() => decode(bad));
   assert.throws(() => decode(raw.replace('"qty":4', '"qty":9999999')));
   assert.throws(() => decode(raw.replace('"medicines":["Generic"]', '"medicines":[]')));
 });

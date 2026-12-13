@@ -53,13 +53,13 @@ def snapshot(file):
                 prices.clear()
             if (
                 date == stamp
-                and row["Pricing Unit"] == "EA"
+                and row["Pricing Unit"] in {"EA", "GM", "ML"}
                 and row["Pharmacy Type Indicator"] == "C/I"
             ):
                 ndc = row["NDC"]
                 amount = float(row["NADAC Per Unit"])
                 if amount > 0 and len(ndc) == 11:
-                    prices[ndc] = amount
+                    prices[ndc] = (row["Pricing Unit"], amount)
     return stamp, prices
 
 
@@ -89,11 +89,23 @@ def build(rxnorm, nadac):
             values[next(iter(codes))].append(prices[ndc])
     result = {}
     for code, name in products.items():
-        # Only tablets and capsules are counted as individual units. Exclude kits,
-        # liquids and devices where a pack and a dose could mean different things.
-        match = re.search(r" Oral (Tablet|Capsule)(?: \[[^\]]+\])?$", name)
-        if match and code in values:
-            result[code] = [name, round(median(values[code]), 6), match[1].lower()]
+        if code not in values:
+            continue
+        units = {unit for unit, _ in values[code]}
+        if len(units) != 1:
+            continue
+        unit = units.pop()
+        if unit == "EA":
+            # Do not infer how many items are sold in a kit or device.
+            match = re.search(r" Oral (Tablet|Capsule)(?: \[[^\]]+\])?$", name)
+            if not match:
+                continue
+            unit = match[1].lower()
+        result[code] = [
+            name,
+            round(median(price for _, price in values[code]), 6),
+            unit,
+        ]
     return {"date": date, "rxnorm": release, "products": result}
 
 
