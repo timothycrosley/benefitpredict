@@ -1,6 +1,7 @@
 """Join Covered California's 2027 plan, region and ZIP tables to standard designs."""
 
 import argparse
+import hashlib
 import json
 import re
 import urllib.request
@@ -83,6 +84,26 @@ DESIGNS = {
 }
 
 
+# Individual designs, pp. 2, 4, 6 and 9–12. The deductible column has
+# an X for Silver inpatient facility charges but not outpatient surgery.
+# ASC facility, physician, transportation, rehab, equipment, home health.
+ADDITIONAL = {
+    "Platinum": ("10%", "10%", 150, 20, "10%", "10%"),
+    "Gold": ("30%", "30%", 250, 40, "20%", "20%"),
+    "Silver": ("30%", "30%", 250, 50, "20%", 45),
+    "04": ("30%", "30%", 250, 50, "20%", 40),
+    "05": ("20%", "20%", 75, 15, "15%", 15),
+    "06": ("10%", "10%", 30, 5, "10%", 3),
+    "Bronze": ("40% after deductible",) * 3 + (60,) + ("40% after deductible",) * 2,
+    "HDHP": (None,) * 6,
+    "Catastrophic": (None,) * 6,
+}
+COPAY = {
+    "Platinum": (100, 50, 150, 20, "10%", 20),
+    "Gold": (150, 75, 250, 40, "20%", 30),
+}
+
+
 def design(metal, kind):
     (
         page,
@@ -106,6 +127,9 @@ def design(metal, kind):
             return "No Charge after deductible"
         return f"${value}" if isinstance(value, int) else value
 
+    facility, surgeon, ambulance, rehab, equipment, home = (
+        COPAY[metal] if kind == "Copay" and metal in COPAY else ADDITIONAL[metal]
+    )
     b = {
         k: rule(v)
         for k, v in {
@@ -117,6 +141,12 @@ def design(metal, kind):
             "X-rays": xray,
             "Imaging": imaging,
             "Emergency room": er,
+            "Emergency ambulance": ambulance,
+            "Outpatient facility fee": facility,
+            "Outpatient surgery professional fee": surgeon,
+            "Rehabilitative PT and OT": rehab,
+            "Medical equipment": equipment,
+            "Home health care": home,
             "Tier 1 drugs": generic,
             "Tier 2 drugs": preferred,
             "Tier 3 drugs": other,
@@ -255,9 +285,18 @@ if __name__ == "__main__":
     parser.add_argument("cache", type=Path)
     folder = parser.parse_args().cache / "ca"
     folder.mkdir(parents=True, exist_ok=True)
-    for file, url in (("rates.xlsx", RATES), ("zip.xlsx", ZIPS)):
+    for file, url in (
+        ("rates.xlsx", RATES),
+        ("zip.xlsx", ZIPS),
+        ("designs.pdf", BENEFITS),
+    ):
         path = folder / file
         if not path.exists():
             with urllib.request.urlopen(url, timeout=120) as response:
                 path.write_bytes(response.read())
+    if (
+        hashlib.sha256((folder / "designs.pdf").read_bytes()).hexdigest()
+        != "f71c5e0830f89117e15d4de33ec28cea9c2800a662a759c4c701c4763545f1c3"
+    ):
+        raise ValueError("Review the updated Covered California benefit designs")
     build(folder, US / "data/CA27")

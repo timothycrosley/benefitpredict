@@ -4,6 +4,10 @@ import { estimateCare } from './compare.mjs';
 // for matching office or freestanding services. Never price hospital bundles
 // or drug tiers with a professional fee.
 const categories = {
+  'Outpatient surgery facility': 'Outpatient facility fee',
+  'Outpatient surgery physician': 'Outpatient surgery professional fee',
+  'Ambulatory surgery center': 'Outpatient facility fee',
+  'Independent outpatient surgery facility': 'Outpatient facility fee',
   'Primary care': 'Primary care',
   Specialist: 'Specialist',
   'Mental health office visit': 'Outpatient mental health',
@@ -19,6 +23,7 @@ const categories = {
 export function sampleChoices(service, codes, samples) {
   return Object.entries(codes).flatMap(([code, [category, label]]) => {
     if (category !== categories[service] || !(samples[code]?.[0] > 0)) return [];
+    if (category === 'Outpatient facility fee' && !code.endsWith('-SG')) return [];
     if (service === 'MRI or CT scan' && !/\b(MRI|CT)\b/.test(label)) return [];
     if (service === 'Diagnostic X-ray' && !label.includes('X-ray')) return [];
     if (category === 'Outpatient mental health' && !['90791', '90832', '90834', '90837'].includes(code))

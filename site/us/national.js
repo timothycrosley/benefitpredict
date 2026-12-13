@@ -1385,15 +1385,31 @@ function render() {
       );
       line.append(editor);
     }
+    if (item.service === 'Outpatient facility fee' && item.reference?.endsWith('-SG')) {
+      line.append(
+        element(
+          'p',
+          'Ambetter surgery center sample across states. This excludes anesthesia and pathology. Replace it with a facility quote for your visit, especially for hospital or combined procedures.',
+          'hint',
+        ),
+      );
+    }
     if (item.service === 'Outpatient surgery professional fee') {
       line.append(
         element(
           'p',
-          'Doctor fees only. Add any facility fee separately and ask about anesthesia and pathology. For same-day scopes, we assume one professional visit without a multiple-procedure discount.',
+          basket.some(
+            (other) =>
+              other.service === 'Outpatient facility fee' && (other.member ?? 0) === (item.member ?? 0),
+          )
+            ? 'Doctor fees only on this row. Check that the separate facility fee covers this visit. Anesthesia and pathology may cost extra.'
+            : 'Doctor fees only. Add any facility fee separately and ask about anesthesia and pathology. For same-day scopes, we assume one professional visit without a multiple-procedure discount.',
           'hint',
         ),
       );
-      if (!basket.some((i) => i.service === 'Outpatient facility fee')) {
+      if (
+        !basket.some((i) => i.service === 'Outpatient facility fee' && (i.member ?? 0) === (item.member ?? 0))
+      ) {
         const addFacility = element('button', 'Enter a facility fee', 'secondary');
         const target = priced
           .filter(

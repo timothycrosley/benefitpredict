@@ -2033,3 +2033,49 @@ test('Illinois annual drug estimates respect formulary differences, missing entr
     assert.equal(illinoisCoverage(plan, ['sample', null, { [plan.drugList]: [null, '', 20] }]).service, null);
   }
 });
+
+import { withSurgeryCenters } from '../site/us/examples.mjs';
+test('Facility fees remain separate and use the correct California deductible and network design', () => {
+  const read = (path) => JSON.parse(readFileSync(new URL('../site/us/' + path + '.json', import.meta.url)));
+  const { plans } = read('data/CA27/06037');
+  const { codes, samples } = withSurgeryCenters(read('prices/index'));
+  const doctor = 'Outpatient surgery professional fee',
+    facility = 'Outpatient facility fee';
+  assert.equal(codes['45380-SG'][0], facility);
+  assert.equal(codes['45380'][0], doctor);
+  assert.equal(codes['45385-SG'], undefined);
+  const prices = { ...samples, 45380: [300, 8, 'states'] };
+  for (const service of [
+    'Outpatient surgery facility',
+    'Ambulatory surgery center',
+    'Independent outpatient surgery facility',
+  ]) {
+    const choices = sampleChoices(service, codes, prices);
+    assert.ok(choices.some((row) => row.code === '45380-SG'));
+    assert.ok(choices.every((row) => row.code.endsWith('-SG')));
+  }
+  assert.deepEqual(
+    sampleChoices('Outpatient surgery physician', codes, prices).map((row) => row.code),
+    ['45380'],
+  );
+  assert.deepEqual(sampleChoices('Outpatient hospital facility', codes, prices), []);
+  const gold = plans.find((p) => p.design === 'Gold' && p.network === 'Copay design');
+  const items = buildExamples([gold], [], { 45380: [300, 8, 'states'], ...samples }, codes).find(([name]) =>
+    name.startsWith('Diagnostic colonoscopy with biopsy · doctor +'),
+  )[1];
+  assert.deepEqual(
+    items.map((i) => i.service),
+    [doctor, facility],
+  );
+  assert.equal(estimateCare(gold, items).owe, 225);
+  assert.equal(estimateCare({ ...gold, benefits: { [doctor]: '$75' } }, items), null);
+  const silver = plans.find((p) => p.design === 'Silver');
+  const procedure = [
+    { service: doctor, allowed: 200 },
+    { service: facility, allowed: 800 },
+  ];
+  assert.equal(estimateCare(silver, procedure).owe, 300);
+  assert.equal(estimateCare({ ...silver, ...silver.variants['06'] }, procedure).owe, 100);
+  const bronze = plans.find((p) => p.design === 'Bronze');
+  assert.equal(estimateCare(bronze, procedure, 5500).owe, 580);
+});

@@ -2442,3 +2442,48 @@ def test_illinois_drug_strengths_and_conflicting_rules():
         {},
     )
     assert rows == [["example tab 5 mg", None, {"rx27-4T": [None, "PA", 70]}]]
+
+
+def test_asc_only_prices_separate_surgery_center_schedules(tmp_path):
+    import duckdb
+
+    from scripts.national_asc import state_rates
+
+    with duckdb.connect() as db:
+        db.execute(
+            """COPY (
+            SELECT * FROM (VALUES
+              (1,'45380','CPT','professional','negotiated','SG','24',500),
+              (2,'45380','CPT','professional','negotiated','SG','24',500),
+              (3,'45380','CPT','professional','negotiated','SG','24',700),
+              (4,'45380','CPT','professional','negotiated','','24',100),
+              (5,'45380','CPT','professional','negotiated','SG','22',900),
+              (6,'45380','CPT','professional','percentage','SG','24',80),
+              (7,'45380','CPT','professional','negotiated','SG','24',1200)
+            ) t(rate_group_id,billing_code,billing_code_type,billing_class,negotiated_type,modifiers,service_codes,negotiated_rate)
+        ) TO ? (FORMAT PARQUET)""",
+            [str(tmp_path / "rates.parquet")],
+        )
+        db.execute(
+            "COPY (SELECT range AS rate_group_id FROM range(1,7)) TO ? (FORMAT PARQUET)",
+            [str(tmp_path / "rate_providers.parquet")],
+        )
+    assert state_rates(tmp_path) == {"45380": 600}
+    samples = json.loads((SITE / "prices/index.json").read_bytes())["surgeryCenters"]
+    assert set(samples) == {"45380", "43239", "43235"}
+    for data in samples.values():
+        price, n, unit, low, high = data["sample"]
+        assert len(set(data["states"])) == n >= 5 and unit == "states"
+        assert 0 < low <= price <= high
+
+
+def test_california_additional_cost_sharing():
+    from scripts.national_california import design
+
+    for path in (SITE / "data/CA27").glob("*.json"):
+        for p in json.loads(path.read_bytes())["plans"]:
+            for suffix, target in {p["design"]: p, **p.get("variants", {})}.items():
+                assert (
+                    target["benefits"]
+                    == design(suffix, p["network"].split()[0])["benefits"]
+                )

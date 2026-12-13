@@ -1,3 +1,4 @@
+import { withSurgeryCenters } from './examples.mjs';
 import { priceCatalog, offerPrice } from './fill-price.mjs';
 import { premiumFor } from './compare.mjs';
 import { designCosts, sampleChoices } from './design-costs.mjs';
@@ -561,11 +562,15 @@ export async function show(box, fips, county, state) {
           return response.json();
         }),
       );
-      examples = { codes: index.codes, samples };
+      const expanded = withSurgeryCenters(index);
+      examples = { codes: expanded.codes, samples: { ...samples, ...expanded.samples } };
       rows.forEach(fillSamples);
       samplesButton.hidden = true;
       samplesNote.textContent =
         'Where available, choose a sample from other areas or enter your own price. Samples are illustrative and may differ from local rates.';
+      if (il || maine || state === 'CT')
+        samplesNote.textContent +=
+          ' Surgery center samples use Ambetter rates across several states. They exclude hospital, doctor, anesthesia and pathology fees.';
     } catch {
       samplesButton.disabled = false;
       samplesNote.textContent = 'Sample prices unavailable. Enter your own prices or try again.';

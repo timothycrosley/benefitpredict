@@ -899,6 +899,14 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await audit();
     assert.ok(urls.every((u) => !u.includes('no-such-care')));
     await page.selectOption('#careCategory', '');
+    await page.fill('#presetQuery', 'colonoscopy');
+    await page.click(
+      '#presetsList button:text("Diagnostic colonoscopy with biopsy · doctor + surgery center")',
+    );
+    assert.match(await page.textContent('#basket'), /45380-SG/);
+    assert.match(await page.textContent('#basket'), /Ambetter surgery center sample/);
+    assert.equal(await page.locator('#basket button:text("Enter a facility fee")').count(), 0);
+    for (let i = 0; i < 2; i++) await page.locator('#basket button:text("Remove")').first().click();
     await page.fill('#presetQuery', 'barrett');
     await page.click('#presetsList button:text("Colonoscopy and upper endoscopy")');
     assert.match(await page.textContent('#basket'), /45380\+43239/);
@@ -930,6 +938,10 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.click('#priceChoices button:text("one month of rental")');
     assert.equal(await page.inputValue('#service'), 'Medical equipment');
     assert.match(await page.textContent('#rateUsed'), /E0601/);
+    await page.fill('#findPrice', 'egd facility');
+    await page.click('#priceChoices button:text("43239-SG")');
+    assert.equal(await page.inputValue('#service'), 'Outpatient facility fee');
+    assert.match(await page.textContent('#rateUsed'), /Ambetter.*nonlocal facility/);
     await page.fill('#findPrice', 'combined');
     await page.click('#priceChoices button:text("Colonoscopy and upper endoscopy")');
     assert.equal(await page.inputValue('#service'), 'Outpatient surgery professional fee');

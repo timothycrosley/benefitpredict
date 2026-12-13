@@ -262,6 +262,8 @@ def billing_groups(prices):
 def build(cache, idx, download):
     import collections
 
+    from national_asc import surgery_centers
+
     from benefitpredict.warehouse import download_mrf
 
     files = {}
@@ -319,7 +321,14 @@ def build(cache, idx, download):
                 },
             )
         print(state, len(prices), len(local), flush=True)
-    save(US / "prices/index.json", {"codes": CODES, "counties": sorted(published)})
+    save(
+        US / "prices/index.json",
+        {
+            "codes": CODES,
+            "counties": sorted(published),
+            "surgeryCenters": surgery_centers(cache, files),
+        },
+    )
     for old in (US / "prices").glob("[0-9]????.json"):
         if old.stem not in published:
             old.unlink()

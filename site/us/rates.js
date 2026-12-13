@@ -1,6 +1,14 @@
 import { distanceFilter, distanceLabel } from './distance.mjs';
 import { groupRows } from './group-prices.mjs';
-import { applies, benchmark, buildExamples, buildServices, sampleLabel, scopesLabel } from './examples.mjs';
+import {
+  applies,
+  benchmark,
+  buildExamples,
+  buildServices,
+  sampleLabel,
+  scopesLabel,
+  withSurgeryCenters,
+} from './examples.mjs';
 let catalog, key, cache;
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const node = (tag, text) => {
@@ -15,7 +23,10 @@ async function load(file) {
   return response.json();
 }
 async function sources(fips) {
-  catalog ??= await load('index');
+  if (!catalog) {
+    const index = await load('index');
+    catalog = { ...index, ...withSurgeryCenters(index) };
+  }
   if (cache?.id !== fips) {
     const requests = [load('benchmarks/' + fips.slice(0, 2)).then((sample) => [{ sample }])];
     if (catalog.counties.includes(fips))
@@ -35,7 +46,10 @@ async function sources(fips) {
     cache = { id: fips, request: Promise.allSettled(requests).then((r) => r.flatMap((x) => x.value || [])) };
   }
   const files = await cache.request;
-  return { files: files.filter((d) => d.prices), sample: files.find((d) => d.sample)?.sample || {} };
+  return {
+    files: files.filter((d) => d.prices),
+    sample: { ...files.find((d) => d.sample)?.sample, ...catalog.samples },
+  };
 }
 
 function sampleRange([, , , low, high]) {
@@ -53,6 +67,7 @@ const normalize = (text) =>
     .replace(/x[ -]?rays?/g, 'xray')
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
+const billingCode = (code) => code?.replace(/-SG$/, '') ?? null;
 const aliases = {
   43239: 'egd esophagus barrett gastroscopy digestive scope',
   43235: 'egd esophagus gastroscopy digestive scope',
@@ -107,7 +122,7 @@ function searchPrices(files, sample, plan, use) {
     const available = files.filter((file) => file.prices[code]);
     const match = available.find((file) => applies(file, plan));
     const file = match || available[0];
-    const terms = normalize(label + ' ' + service + ' ' + (aliases[code] || ''));
+    const terms = normalize(label + ' ' + service + ' ' + (aliases[billingCode(code)] || ''));
     if (!file) {
       const row = sample[code];
       if (row)
@@ -118,7 +133,9 @@ function searchPrices(files, sample, plan, use) {
           amount: row[0],
           source: sampleLabel(row),
           terms,
-          scope: 'Nonlocal · ' + sampleRange(row),
+          scope:
+            (code.endsWith('-SG') ? 'Ambetter · nonlocal facility sample · ' : 'Nonlocal · ') +
+            sampleRange(row),
           n: row[1],
         });
       continue;
@@ -164,7 +181,7 @@ function searchPrices(files, sample, plan, use) {
           (n < 10 ? ' · Limited data' : ''),
       );
       button.className = 'secondary';
-      button.onclick = () => use(amount, source + ' · ' + label + ' · ' + scope, service, code);
+      button.onclick = () => use(amount, source + ' · ' + label + ' · ' + scope, service, billingCode(code));
       list.append(button);
     }
     if (!list.childElementCount)
@@ -211,14 +228,33 @@ export async function display(fips, p, service, use, quote) {
     }
     function addSamples() {
       if (!available.length) return;
-      box.append(node('strong', 'Nonlocal price examples'), sampleNote());
+      box.append(node('strong', 'Nonlocal price examples'));
+      if (service === 'Outpatient facility fee') {
+        const info = node(
+          'p',
+          'Ambulatory surgery center fees only. These samples exclude hospital, doctor, anesthesia and pathology charges. Use a separate quote for combined procedures. ',
+        );
+        const source = node('a', 'Ambetter rate files ↗');
+        source.href = 'https://www.centene.com/price-transparency-files.html';
+        source.target = '_blank';
+        source.rel = 'noopener noreferrer';
+        info.append(source);
+        box.append(info);
+      } else box.append(sampleNote());
       const samples = addPrices(available.length, 'nonlocal');
       for (const [code, row] of available) {
         const label = catalog.codes[code][1];
         const btn = node('button', label + ' · Use ' + money.format(row[0]));
         btn.className = 'secondary';
-        btn.onclick = () => use(row[0], sampleLabel(row) + ' · ' + label, null, code);
-        const range = node('p', sampleLabel(row) + ' · ' + sampleRange(row));
+        btn.onclick = () => use(row[0], sampleLabel(row) + ' · ' + label, null, billingCode(code));
+        const states = catalog.surgeryCenters?.[billingCode(code)]?.states;
+        const range = node(
+          'p',
+          sampleLabel(row) +
+            ' · ' +
+            sampleRange(row) +
+            (code.endsWith('-SG') && states ? ' · ' + states.join(', ') : ''),
+        );
         range.className = 'hint';
         samples.append(btn, range);
       }
@@ -314,7 +350,8 @@ export function showChoices({ examples, services }, add) {
         [
           label,
           ...items.map(
-            (i) => i.label + ' ' + i.service + ' ' + (aliases[i.reference.split(' · ').at(-1)] || ''),
+            (i) =>
+              i.label + ' ' + i.service + ' ' + (aliases[billingCode(i.reference.split(' · ').at(-1))] || ''),
           ),
           /upper endoscopy/i.test(label) ? 'barrett egd digestive gi' : '',
           /CPAP/.test(label) ? 'sleep apnea' : '',
