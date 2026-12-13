@@ -116,7 +116,7 @@ def normalize(drug, entry):
     return (name, tier, flags, code if code.isdigit() else "")
 
 
-def extract(path, plans):
+def extract(path, plans, *, regence_idaho=False):
     if path.stat().st_size > 500_000_000:
         import ijson
 
@@ -137,9 +137,12 @@ def extract(path, plans):
             if not isinstance(entry, dict):
                 continue
             pid = entry.get("plan_id")
-            if pid not in plans or not isinstance(entry.get("years"), list):
+            year = plans.get(pid)
+            if regence_idaho and str(pid).startswith("44648ID"):
+                year = 2027
+            if not year or not isinstance(entry.get("years"), list):
                 continue
-            if str(plans[pid]) not in map(str, entry["years"]):
+            if str(year) not in map(str, entry["years"]):
                 continue
             value = normalize(drug, entry)
             if value:
@@ -284,13 +287,47 @@ def verify_adaptive(url, plans, items):
         raise ValueError("Review AdaptiveRx plan roster and year for " + prefix)
 
 
+CAMBIA = {
+    f"https://cms-machine-readable.cambiahealth.com/drugs{i}.json" for i in (1, 2)
+}
+
+
+def regence_common_list(grouped, links, local_ids):
+    # Some Idaho filings have no HIOS key. Only share the issuer's list if
+    # every plan in both current feeds agrees down to the individual flags.
+    roster = {key for key in grouped if key.startswith("44648ID")}
+    if len(roster) != 11 or len(local_ids) != 11:
+        raise ValueError("Review Regence Idaho roster")
+    common = grouped[min(roster)]
+    if len(common) < 6000 or any(
+        links[key] != CAMBIA or grouped[key] != common for key in roster
+    ):
+        raise ValueError("Review diverging Regence Idaho formularies")
+    for key in roster:
+        del grouped[key]
+        del links[key]
+    return common
+
+
 def publish(cache, out, *, supplement=False):
     plans = {}
+    idaho = set()
     for path in (US / "data").glob("??27/*.json" if supplement else "??/*.json"):
         if path.parent.name in ("CA27", "RI27", "VT27"):
             continue
         obj = json.loads(path.read_text())
         for p in obj["plans"]:
+            if (
+                path.parent.name == "ID27"
+                and p["issuer"] == "Regence BlueShield of Idaho"
+            ):
+                if (
+                    not p.get("localId")
+                    or obj["year"] != 2027
+                    or p["network"] not in {"ICON", "PREF"}
+                ):
+                    raise ValueError("Review Idaho plan identifiers")
+                idaho.add(p["id"])
             if p.get("localId"):
                 continue
             plans[p["id"]] = obj["year"]
@@ -304,7 +341,7 @@ def publish(cache, out, *, supplement=False):
             print("Missing", url, flush=True)
             continue
         try:
-            items = extract(path, plans)
+            items = extract(path, plans, regence_idaho=supplement and url in CAMBIA)
         except (ValueError, UnicodeError) as e:
             unavailable.add(url)
             print("Skipped", url, e, flush=True)
@@ -339,6 +376,12 @@ def publish(cache, out, *, supplement=False):
     out.mkdir(exist_ok=True, parents=True)
     mapping = defaultdict(dict)
     files = set()
+    if supplement and idaho:
+        common = regence_common_list(grouped, links, idaho)
+        key, data = encode_list(common, CAMBIA, 2027, cache)
+        (out / (key + ".json")).write_text(data)
+        files.add(key)
+        mapping["ID"].update(dict.fromkeys(sorted(idaho), key))
     for pid, values in sorted(grouped.items()):
         key, data = encode_list(values, links[pid], plans[pid], cache)
         mapping[pid[5:7]][pid] = key

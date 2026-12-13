@@ -4150,3 +4150,33 @@ def test_california_anthem_and_sharp():
         else:
             assert len(ozempic) == 3 and all(rule[1] == "101" for rule in ozempic)
             assert len(data["strengths"]) == 145
+
+
+def test_regence_idaho_requires_common_rules(tmp_path):
+    import pytest
+
+    from scripts.national_rx import CAMBIA, extract, regence_common_list
+
+    rows = [
+        {
+            "drug_name": "Example",
+            "plans": [
+                {"plan_id": "44648ID1290027", "years": [2026]},
+                {"plan_id": "44648ID1290028", "years": [2027]},
+                {"plan_id": "00000ID1290028", "years": [2027]},
+            ],
+        }
+    ]
+    path = tmp_path / "drugs.json"
+    path.write_text(json.dumps(rows))
+    assert set(extract(path, {}, regence_idaho=True)) == {"44648ID1290028"}
+    assert not extract(path, {})
+    local = {f"ID27-{i}" for i in range(11)}
+    data = {f"44648ID{i:07}": set(range(6000)) for i in range(11)}
+    links = dict.fromkeys(data, CAMBIA)
+    bad = "44648ID0000001"
+    with pytest.raises(ValueError, match="diverging"):
+        regence_common_list({**data, bad: set(range(1, 6001))}, links, local)
+    with pytest.raises(ValueError, match="diverging"):
+        regence_common_list(data, {**links, bad: set()}, local)
+    assert regence_common_list(data, links, local) == set(range(6000))

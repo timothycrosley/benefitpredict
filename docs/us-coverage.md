@@ -41,7 +41,7 @@ Largest county counts show matched pharmacies and clinicians. Connecticut’s hi
 | Minnesota | 139,251 | — | 2 | Hennepin County (0 / 0) | 0.0% | 2026 | 87 | 243 | 84 | 0 | 5 | 0 | 1,307 | 0 | 93,781 | 0 | 134 | 93 |
 | Nebraska | 128,492 | 4 | 2 | Douglas County (95 / 3,294) | 99.3% | 2027 | 93 | 127 | 127 | 127 | 127 | 85 | 581 | 372 | 19,935 | 9,540 | 91 | 87 |
 | Iowa | 123,304 | 4 | 2 | Polk County (81 / 1,595) | 78.2% | 2027 | 99 | 71 | 71 | 71 | 71 | 73 | 870 | 558 | 35,692 | 11,590 | 118 | 121 |
-| Idaho | 120,426 | 1 | 2 | Ada County (0 / 1,370) | 57.8% | 2027 | 44 | 143 | 112 | 112 | 111 | 42 | 487 | 0 | 22,919 | 2,946 | 49 | 238 |
+| Idaho | 120,426 | 1 | 2 | Ada County (0 / 1,370) | 57.8% | 2027 | 44 | 143 | 123 | 123 | 111 | 42 | 487 | 0 | 22,919 | 2,946 | 49 | 238 |
 | Oregon | 118,372 | — | 2 | Multnomah County (78 / 4,167) | 100.0% | 2027 | 36 | 39 | 39 | 39 | 39 | 36 | 841 | 343 | 45,676 | 16,763 | 61 | 303 |
 | Nevada | 104,286 | 1 | 2 | Clark County (313 / 2,417) | 100.0% | 2027 | 17 | 110 | 44 | 44 | 44 | 16 | 646 | 416 | 20,690 | 4,031 | 46 | 74 |
 | Kentucky | 89,028 | — | 2 | Jefferson County (132 / 2,109) | 0.0% | 2026 | 120 | 85 | 78 | 0 | 16 | 107 | 1,509 | 855 | 49,929 | 8,063 | 101 | 640 |
@@ -90,6 +90,14 @@ Largest county counts show matched pharmacies and clinicians. Connecticut’s hi
 - Colorado · Level 1 data unavailable. The [2027 directory and county prices](https://coloradohealthinsurance.com/reports/colorado-health-insurance-prices-2027) and [DOI announcement](https://content.govdelivery.com/accounts/CODORA/bulletins/42c0779) provide price examples and rate changes. The 148 plans still require individual quotes. All 64 counties have benchmark estimates. Full suite passed.
 - Oklahoma · Level 4. All 77 counties passed. Verified drug lists for 147 of 147 plans. Full suite passed.
 - Maryland · Level 2. All 47 plans matched. Added ten [Wellpoint Essential plans](https://www.wellpoint.com/md/pharmacy/drug-list-formulary) using the [2027 Maryland Select list](https://fm.formularynavigator.com/FBO/143/2027_Select_4_Tier_MD_IND.pdf), including 2,333 entries with page references. Full suite passed.
+- New York · Level 1 data unavailable. [Approved rates](https://myportal.dfs.ny.gov/en/web/prior-approval/ind-and-sg-medical/additional-information-2027) and [carrier filings](https://myportal.dfs.ny.gov/en/web/prior-approval/2027-final-exhibits) cover eight household tiers. The [state announcement](https://www.health.ny.gov/press/releases/2026/2026-10-28_open_enrollment_2027_coverage.htm) does not establish the exact plan roster for each county. County participation still relies on prior-year listings, so Silver benchmarks remain unverified. Full suite passed.
+- Kansas · Level 4. All 105 counties passed. Verified drug lists for 57 of 57 plans. Full suite passed.
+- Arkansas · Level 4. All 75 counties passed. Verified drug lists for 38 of 38 plans. Full suite passed.
+- Connecticut · Level 1 data unavailable. [Access Health CT’s analysis, page 38](https://agency.accesshealthct.com/wp-content/uploads/2026/11/PY2027-AHCT-Consumer-Impact-Full-Report-2026.10.27.pdf#page=38) shows ranges and averages for age 45. [Regulator decisions](https://portal.ct.gov/cid/press-releases/2026-press-releases/2026-09-11-health-insurance-rate-decision-for-2027?language=en_US) and CMS state files did not supply final premiums by plan and county. Full suite passed.
+- Minnesota · Level 1 data unavailable. [MNsure](https://www.mnsure.org/shop-compare/about-plans/rates/index.jsp) provides premium scenarios. The [Commerce county maps](https://www.commerce.mn.gov/commerce/insurance/health/consumer-protections/rates/maps/2027/) and [supplemental tables](https://mn.gov/commerce-stat/insurance/rates/2027/Rate%20Sheet%20Supplemental%20Table.pdf) did not yield the full individual plan rate schedule. Full suite passed.
+- Nebraska · Level 4. All 93 counties passed. Verified drug lists for 127 of 127 plans. Full suite passed.
+- Iowa · Level 4. All 99 counties passed. Verified drug lists for 71 of 71 plans. Full suite passed.
+- Idaho · Level 1. Level 2 data unavailable. Both [Cambia files](https://cms-machine-readable.cambiahealth.com/index.json) agree across all 11 Regence plans, bringing verified coverage to 123 of 143. A further six matches are required. [Moda](https://www.modahealth.com/pdl) and [Molina](https://www.molinahealthcare.com/ifp/id/drugs) offer searches. No verified complete downloadable 2027 list was obtained for either, and [St. Luke’s](https://www.stlukeshealthplan.org/documents) alone has only five plans. Full suite passed.
 
 ## Coverage details
 
@@ -145,7 +153,7 @@ Another 45 Kaiser plans support a prescription estimate using a pharmacy quote f
 
 Pennsylvania includes 23 plans with only January 2027 IBX Value formulary changes. Missing drugs may still be covered.
 
-6,163 plans across 3,104 county areas. 5,297 plans have matched drug lists and 3,454 include insurer-level denial counts. 2,032 counties have rate examples.
+6,163 plans across 3,104 county areas. 5,308 plans have matched drug lists and 3,454 include insurer-level denial counts. 2,032 counties have rate examples.
 
 3,420,665 clinician listings (723,272 matched, 803,031 with Medicare telehealth evidence), 86,387 retail pharmacy registrations (36,289 matched), 5,154 hospitals and 17,561 health centers.
 
