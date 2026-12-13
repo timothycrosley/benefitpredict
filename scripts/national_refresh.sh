@@ -7,6 +7,7 @@ uv run --frozen python scripts/national.py "$cache" --download
 uv run --frozen python scripts/national_california.py "$cache"
 uv run --frozen python scripts/national_georgia.py "$cache"
 uv run --frozen python scripts/national_oregon.py "$cache"
+uv run --frozen python scripts/national_sbc.py "$cache"
 uv run --frozen python scripts/national_nj.py "$cache"
 uv run --frozen python scripts/national_inputs.py "$cache"
 uv run --frozen python scripts/national_drug_prices.py "$cache" --download

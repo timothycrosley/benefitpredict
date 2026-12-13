@@ -464,3 +464,53 @@ def test_filed_service_limits_and_price_catalog():
         ):
             observed.update(region["prices"])
     assert set(index["codes"]) == observed
+
+
+def test_reviewed_benefit_documents():
+    from scripts.national_sbc import examples
+
+    assert examples(
+        "The total Peg would pay is** $1,120 The total Joe would pay is $350 The total Mia would pay is $100"
+    ) == [1120, 350, 100]
+    for state, expected in [("OR27", 12), ("CA27", 7)]:
+        plans = {}
+        for file in (SITE / "data" / state).glob("*.json"):
+            for plan in json.loads(file.read_bytes())["plans"]:
+                if not all(plan["examples"]):
+                    continue
+                assert "Summary of benefits" in plan["links"]
+                assert all(n > 0 for n in plan["examples"])
+                assert plan["type"] in ("HMO", "EPO")
+                assert (
+                    plans.setdefault(plan["id"], plan)["examples"] == plan["examples"]
+                )
+        assert len(plans) == expected
+        if state == "CA27":
+            silver = plans["40513CA0380003"]
+            assert silver["examples"] == [6250, 1400, 1100]
+            for suffix, variant in silver["variants"].items():
+                assert f"40513CA0380003-{suffix}-en-2027.pdf" in variant["sbc"]
+                assert all(variant["examples"])
+        else:
+            assert plans["71287OR0420001"]["benefits"]["X-rays"] == "$40"
+            assert plans["71287OR0420012"]["benefits"]["Lab tests"] == "$60"
+            assert (
+                plans["71287OR0420012"]["benefits"]["X-rays"] == "$60 after deductible"
+            )
+            assert (
+                plans["71287OR0420014"]["benefits"]["Urgent care"]
+                == "35% Coinsurance after deductible"
+            )
+            assert plans["39424OR1660003"]["examples"] == [6560, 2420, 2500]
+    oregon = {
+        p["id"]: p
+        for f in (SITE / "data/OR27").glob("*.json")
+        for p in json.loads(f.read_bytes())["plans"]
+    }
+    assert sum("family" in p for p in oregon.values()) == 20
+    assert sum("introVisits" in p for p in oregon.values()) == 11
+    for p in oregon.values():
+        if "Standard" in p["name"] and p["metal"] in ["Bronze", "Silver"]:
+            assert p["limits"]["Acupuncture"]["quantity"] == 12
+            assert p["family"]["max"] == [[p["max"][0], 2 * p["max"][0]]]
+            assert p["introVisits"][0] == "Primary care"

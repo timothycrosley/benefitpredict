@@ -55,7 +55,9 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 | Wisconsin | 2027 | 72 | 279 | 214 | 150 | 0 | 1,332 | 681 | 81,511 | 9,789 | 141 | 319 |
 | Wyoming | 2027 | 23 | 29 | 14 | 0 | 0 | 169 | 0 | 5,774 | 0 | 31 | 23 |
 
-Complete family deductible and out-of-pocket thresholds are available for 5,980 of 6,239 base products. This requires both per-person and group amounts for all medical and drug balances. A missing drug threshold alone does not block a medical estimate.
+All three standardized patient cost examples (birth, diabetes and fracture) are available for 5,952 of 6,239 base products. Reduced cost-sharing variants are counted separately from their base plan in the calculator and excluded from this count.
+
+Complete family deductible and out-of-pocket thresholds are available for 6,000 of 6,239 base products. This requires both per-person and group amounts for all medical and drug balances. A missing drug threshold alone does not block a medical estimate.
 
 The median initial compressed county plan JSON is 11.1 KiB. The largest is 64.5 KiB. This calculation uses gzip level 6 and excludes the application shell and separately loaded data.
 
@@ -63,7 +65,7 @@ Clinician data loads on demand for one county. The median compressed directory i
 
 ## Catalog totals
 
-Local pricing covers 32 billing codes across the available schedules. 3,603 base plans have at least one annual or benefit-period visit limit in the modeled benefits. Availability varies by county and service.
+Local pricing covers 32 billing codes across the available schedules. 3,613 base plans have at least one annual or benefit-period visit limit in the modeled benefits. Availability varies by county and service.
 
 Ambetter supplies billing group rates in 1,608 counties and Kaiser in 115. Both have data in 30 counties. These examples do not establish that a specific office provides a service.
 

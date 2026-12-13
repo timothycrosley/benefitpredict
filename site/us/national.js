@@ -6,6 +6,7 @@ import {
   applySavings,
   federal2027,
   estimateCare,
+  hasIntroVisits,
   limitNote,
   familyRow,
   familyThresholds,
@@ -127,6 +128,7 @@ function resetLocation() {
   $('sharedStatus').hidden = true;
   $('sharePanel').hidden = true;
   $('findPrice').value = '';
+  $('priorVisits').value = '0';
   $('priceLookup').hidden = true;
   providers.clear();
   networks.clear();
@@ -166,6 +168,13 @@ function element(tag, text, cls) {
   return node;
 }
 
+function introNote(plan) {
+  if (!plan?.introVisits) return '';
+  return plan.introVisits.length > 1
+    ? 'The first three eligible primary care and mental health visits combined cost $5 each. Other qualifying visits can also use this allowance.'
+    : 'The first three qualifying primary care visits cost $5 each. Confirm which visits count with the plan.';
+}
+
 function metric(label, value) {
   const div = element('div');
   div.append(element('dt', label), element('dd', value));
@@ -197,6 +206,7 @@ function card({ plan: p, premium, care, total, ded, max, discount, group, breakd
     metric(group ? 'Family out-of-pocket limit' : 'Out-of-pocket limit', amount(max)),
   );
   article.append(metrics);
+  if (p.introVisits) article.append(element('p', introNote(p), 'small'));
   if (group) {
     const person = familyThresholds(p, 0);
     const cap = person.max.includes(null) ? null : person.max.reduce((a, b) => a + b, 0);
@@ -746,6 +756,7 @@ function render() {
           : matches.some((row) => row.total == null)
             ? 'Some prices or examples are unavailable. Missing values are excluded from the annual estimate ranking.'
             : '';
+  const ranked = matches.filter((row) => row.total != null).length;
   const best = matches.slice().sort(sortBy('total'))[0];
   $('custom').disabled = !best;
   $('custom').onclick = () => openBill(best?.plan.id);
@@ -756,7 +767,16 @@ function render() {
     $('leader').replaceChildren(
       element(
         'div',
-        scenario === -1 ? 'Lowest priced annual premium' : 'Lowest priced annual estimate',
+        ranked < matches.length
+          ? (ranked === 1 ? 'Only available estimate' : 'Lowest available estimate') +
+              ' · ' +
+              ranked +
+              ' of ' +
+              matches.length +
+              ' plans priced'
+          : scenario === -1
+            ? 'Lowest priced annual premium'
+            : 'Lowest priced annual estimate',
         'eyebrow',
       ),
       element('h2', best.plan.name),
@@ -798,7 +818,10 @@ $('clearSelection').onclick = () => {
 
 function openBill(id) {
   if (!id) return;
-  if ($('billPlan').value !== id) clearQuote();
+  if ($('billPlan').value !== id) {
+    clearQuote();
+    $('priorVisits').value = '0';
+  }
   $('billPlan').value = id;
   bill();
   mode('estimate');
@@ -812,7 +835,10 @@ function updateBillPlans() {
     .sort(sortBy('total'))
     .map(({ plan: p }) => new Option(p.issuer + ' · ' + p.name, p.id));
   $('billPlan').replaceChildren(...options);
-  if (prev && !options.some((o) => o.value === prev)) clearQuote();
+  if (prev && !options.some((o) => o.value === prev)) {
+    clearQuote();
+    $('priorVisits').value = '0';
+  }
   if (options.some((o) => o.value === prev)) $('billPlan').value = prev;
   bill();
 }
@@ -887,10 +913,19 @@ function bill() {
       : null;
   const rule = manual ? custom : p?.benefits[service.value];
   const details = limitNote(p?.limits?.[service.value]);
-  $('rule').textContent = rule ? ['First in-network tier', rule, details].filter(Boolean).join(' · ') : '';
+  const introductory = p && hasIntroVisits(p, service.value);
+  $('priorField').hidden = !introductory;
+  $('rule').textContent = rule
+    ? [introductory ? 'Regular first-tier cost' : 'First in-network tier', rule, details]
+        .filter(Boolean)
+        .join(' · ')
+    : '';
   $('billNote').textContent =
-    (p && ['Bronze', 'Catastrophic'].includes(p.design)
-      ? 'Assumes all three early visits are still available. '
+    (introductory
+      ? (introNote(p) ||
+          (p.design === 'Bronze'
+            ? 'The deductible applies after the first three qualifying visits.'
+            : 'The first three qualifying visits are free.')) + ' '
       : '') +
     (memberCount > 1
       ? 'This quote assumes one family member has incurred all spending entered. Assign visits to people in My expected care for the annual comparison. '
@@ -911,6 +946,7 @@ function bill() {
           met,
           paid,
           memberCount,
+          +$('priorVisits').value,
         )
       : null;
   if (!valid || !$('allowed').value || !$('allowed').validity.valid) {
@@ -933,7 +969,7 @@ function bill() {
   $('addVisit').disabled = !result;
   return item;
 }
-for (const id of ['met', 'paid', 'visits', 'method', 'share', 'after'])
+for (const id of ['met', 'paid', 'visits', 'method', 'share', 'after', 'priorVisits'])
   $(id).oninput = () => {
     bill();
     $('rates').querySelector('details')?.dispatchEvent(new Event('requote'));
@@ -944,6 +980,7 @@ $('allowed').oninput = () => {
 };
 for (const id of ['billPlan', 'service'])
   $(id).onchange = () => {
+    if (id === 'billPlan') $('priorVisits').value = '0';
     clearQuote();
     bill();
     showRates();
@@ -962,7 +999,7 @@ function resetFilters() {
   for (const [id, key] of Object.entries(filters)) {
     const values = [...new Set(plans.map((p) => p[key]))].sort();
     $(id).closest('label').hidden = values.every((v) => !v);
-    $(id).replaceChildren(new Option('All', ''), ...values.map((v) => new Option(v, v)));
+    $(id).replaceChildren(new Option('All', ''), ...values.filter(Boolean).map((v) => new Option(v, v)));
   }
   $('drugFilter').value = '';
   $('includes').value = '';

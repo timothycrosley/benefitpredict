@@ -333,3 +333,51 @@ test('Visit limits follow the person and service across multiple expected care e
   p.limits['Chiropractic care'].unit = 'Visit(s) per Benefit Period';
   assert.equal(estimateCare(p, [visit, visit, visit]), null);
 });
+
+test('Oregon standard first visits are per person and combine only documented services', () => {
+  const medical = {
+    ...plan,
+    benefits: { 'Primary care': '$40', 'Outpatient mental health': '$40', 'Urgent care': '$70' },
+    family: {
+      ded: [
+        [100, 200],
+        [0, 0],
+      ],
+      max: [
+        [1000, 2000],
+        [100, 200],
+      ],
+    },
+    introVisits: ['Primary care', 'Outpatient mental health'],
+  };
+  const visit = { service: 'Primary care', allowed: 120 };
+  const mental = { service: 'Outpatient mental health', allowed: 150 };
+  assert.deepEqual(
+    estimateCare(
+      medical,
+      [visit, mental, { service: 'Urgent care', allowed: 200 }, visit, mental, { ...visit, member: 1 }],
+      0,
+      0,
+      2,
+    ).parts.map((v) => v.owe),
+    [5, 5, 70, 5, 40, 5],
+  );
+  assert.equal(estimateCare(medical, [visit, visit], 0, 0, 1, 2).owe, 45);
+  assert.equal(estimateCare({ ...medical, introVisits: ['Primary care'] }, [mental, visit]).owe, 45);
+  assert.equal(estimateCare({ ...medical, introVisits: undefined }, [visit]).owe, 40);
+});
+
+test('California Kaiser coverage example and document switch with Silver savings', () => {
+  const base = {
+    ...plan,
+    metal: 'Silver',
+    design: 'Silver',
+    ehb: 1,
+    links: { 'Summary of benefits': 'base' },
+    variants: { '05': { ...plan, examples: [2850, 780, 500], summary: 'standard', sbc: 'silver87' } },
+  };
+  const row = applySavings({ plan: base, premium: 40000 }, { credit: 0, variant: '05' }, 1);
+  assert.equal(row.care, 780);
+  assert.equal(row.plan.links['Standard benefits'], 'standard');
+  assert.equal(row.plan.links['Summary of benefits'], 'silver87');
+});

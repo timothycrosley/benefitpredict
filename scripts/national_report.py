@@ -93,6 +93,10 @@ def report():
             )
             for p in plans.values()
         )
+        c["examples"] = sum(
+            len(p.get("examples", [])) == 3 and None not in p["examples"]
+            for p in plans.values()
+        )
         c["family"] = sum(
             bool(p.get("family"))
             and all(
@@ -132,6 +136,9 @@ def report():
             ),
             "|",
         )
+    print(
+        f"\nAll three standardized patient cost examples (birth, diabetes and fracture) are available for {totals['examples']:,} of {totals['plans']:,} base products. Reduced cost-sharing variants are counted separately from their base plan in the calculator and excluded from this count."
+    )
     print(
         f"\nComplete family deductible and out-of-pocket thresholds are available for {totals['family']:,} of {totals['plans']:,} base products. This requires both per-person and group amounts for all medical and drug balances. A missing drug threshold alone does not block a medical estimate."
     )

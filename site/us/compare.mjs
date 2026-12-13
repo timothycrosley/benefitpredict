@@ -72,7 +72,11 @@ export function applySavings(row, aid, scenario) {
         ...base,
         ...change,
         suffix: aid.variant,
-        links: { ...base.links, [base.design ? 'Standard benefits' : 'Summary of benefits']: change.summary },
+        links: {
+          ...base.links,
+          [base.design ? 'Standard benefits' : 'Summary of benefits']: change.summary,
+          ...(change.sbc ? { 'Summary of benefits': change.sbc } : {}),
+        },
       }
     : base;
   const care = scenario === -1 ? 0 : plan.examples[scenario];
@@ -168,7 +172,16 @@ export function limitNote(info) {
   return notes.join(' · ');
 }
 
-export function estimateCare(plan, items, met = 0, paid = 0, members = 1) {
+export function hasIntroVisits(plan, service) {
+  if (plan.introVisits) return plan.introVisits.includes(service);
+  const common = ['Primary care', 'Urgent care', 'Outpatient mental health'].includes(service);
+  return (
+    (plan.design === 'Bronze' && (common || service === 'Specialist')) ||
+    (plan.design === 'Catastrophic' && common)
+  );
+}
+
+export function estimateCare(plan, items, met = 0, paid = 0, members = 1, priorVisits = 0) {
   const group = members > 1 ? familyThresholds(plan, 1) : null;
   const people = new Map();
   const parts = [];
@@ -178,7 +191,7 @@ export function estimateCare(plan, items, met = 0, paid = 0, members = 1) {
     if (!people.has(member))
       people.set(member, {
         ...(group ? familyThresholds(plan, 0) : { ded: plan.ded.slice(), max: plan.max.slice() }),
-        early: 0,
+        early: priorVisits,
         visits: new Map(),
       });
     const person = people.get(member);
@@ -206,13 +219,11 @@ export function estimateCare(plan, items, met = 0, paid = 0, members = 1) {
       }
     }
     let rule = plan.benefits[service];
-    if (
-      ['Bronze', 'Catastrophic'].includes(plan.design) &&
-      ['Primary care', 'Urgent care', 'Outpatient mental health', 'Specialist'].includes(service)
-    ) {
-      if (plan.design === 'Bronze') {
-        if (person.early++ >= 3) rule += ' after deductible';
-      } else if (service !== 'Specialist' && person.early++ < 3) rule = 'No Charge';
+    if (hasIntroVisits(plan, service)) {
+      const firstThree = person.early++ < 3;
+      if (plan.introVisits && firstThree) rule = '$5';
+      else if (plan.design === 'Bronze' && !firstThree) rule += ' after deductible';
+      else if (plan.design === 'Catastrophic' && firstThree) rule = 'No Charge';
     }
     // A flat copay can still be priced when the filing omits the Rx deductible.
     // Keep the missing value intact for later fills that require the deductible.
