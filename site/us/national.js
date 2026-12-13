@@ -632,18 +632,28 @@ function videoDetails(plan, offers, savings, used) {
       'small',
     ),
   );
+  const coloradoSummary =
+    plan.virtualCare &&
+    plan.id.slice(5, 7) === 'CO' &&
+    !plan.links['Member payment summary'] &&
+    plan.links['Summary of benefits'];
   const source = element(
     'a',
-    plan.links['Member payment summary']
-      ? 'Select Health member payment summary (PDF)'
-      : plan.virtualCare && plan.links['Plan contract']
-        ? 'Plan contract (PDF)'
-        : plan.virtualCare
-          ? 'Highmark Virtual Choice benefits (PDF)'
-          : 'CMS benefits file (ZIP) · ' + plan.id + '-' + (plan.suffix || '01'),
+    coloradoSummary
+      ? 'Summary of benefits (PDF)'
+      : plan.links['Member payment summary']
+        ? 'Select Health member payment summary (PDF)'
+        : plan.virtualCare && plan.links['Plan contract']
+          ? 'Plan contract (PDF)'
+          : plan.virtualCare
+            ? 'Highmark Virtual Choice benefits (PDF)'
+            : 'CMS benefits file (ZIP) · ' + plan.id + '-' + (plan.suffix || '01'),
   );
   source.href = plan.virtualCare
-    ? plan.links['Member payment summary'] || plan.links['Plan contract'] || plan.links['Highmark plan guide']
+    ? coloradoSummary ||
+      plan.links['Member payment summary'] ||
+      plan.links['Plan contract'] ||
+      plan.links['Highmark plan guide']
     : videoData.source;
   box.append(source);
   return box;
@@ -700,6 +710,7 @@ function card(
     p.metal,
     p.type,
     p.coloradoOption && 'Colorado Option',
+    p.designatedNetwork && 'Designated Network rates',
     (p.rateExamples || p.quoteRequired) &&
       premium != null &&
       (premiumQuotes.has(p.id) ? 'Your premium quote' : 'Proposed premium · Confirm final price'),
@@ -1727,6 +1738,8 @@ function planIdLabel(p) {
     : 'Plan ID ' + p.id + '-' + (p.suffix || '01');
 }
 function networkNote(p) {
+  if (p?.designatedNetwork)
+    return 'Estimates use Designated Network providers. Other in-network providers can cost more.';
   return p?.id.startsWith('43314NV') && p.suffix && p.summaryApprovals
     ? 'These estimates use the regular in-network rate. Care through an Indian Health Care Provider or with their referral may cost less.'
     : '';

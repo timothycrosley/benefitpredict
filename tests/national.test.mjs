@@ -1036,6 +1036,25 @@ test('Moda schedules require both the ID and network to match', () => {
   );
 });
 
+test('Colorado 2027 services use the right setting, deductible and network', () => {
+  const plans = ['08031', '08077'].flatMap(
+    (id) => JSON.parse(readFileSync(new URL('../site/us/data/CO27/' + id + '.json', import.meta.url))).plans,
+  );
+  const plan = plans.find((p) => p.id === '97879CO0350002');
+  assert.deepEqual(plan.examples, [2860, 400, 2400]);
+  assert.ok(plan.designatedNetwork);
+  const cost = (service, met = 0) => estimateCare(plan, [{ service, allowed: 1000 }], met)?.owe;
+  assert.equal(cost('Lab tests'), 30);
+  assert.equal(cost('Lab tests (hospital)'), 80);
+  assert.equal(cost('Imaging'), 1000);
+  assert.equal(cost('Imaging', 5250), 300);
+  assert.equal(cost('Imaging (hospital)', 5250), 350);
+  assert.equal(cost('X-rays'), undefined);
+  assert.equal(cost('Inpatient hospital stay'), undefined);
+  const anthem = plans.find((p) => p.id === '76680CO0220074');
+  assert.equal(estimateCare(anthem, [{ service: 'Outpatient mental health', allowed: 160 }]).owe, 0);
+});
+
 test('Colorado prices early visits per person and keeps county examples out of rankings', () => {
   const { plans, reference40 } = JSON.parse(
     readFileSync(new URL('../site/us/data/CO27/08031.json', import.meta.url)),

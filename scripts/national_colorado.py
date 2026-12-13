@@ -10,10 +10,10 @@ from decimal import Decimal
 from pathlib import Path
 
 if __package__:
-    from .national_sbc import fetch
+    from .national_sbc import examples, fetch
     from .national_select import attach
 else:
-    from national_sbc import fetch
+    from national_sbc import examples, fetch
     from national_select import attach
 
 US = Path(__file__).resolve().parents[1] / "site/us/data"
@@ -216,10 +216,77 @@ def verify_retail(cache, plans):
             plan["benefits"][f"Tier {i} drugs"] = charge
 
 
+def verify_services(cache, plans):
+    # Only read documents whose hashes and URLs were verified above. Keep
+    # office, freestanding and hospital prices distinct. Empty cells add no rule.
+    source = Path(__file__).with_name("national_colorado_services.csv")
+    expected = {
+        pid
+        for pid, (plan, _) in plans.items()
+        if pid.startswith(("21032CO", "76680CO", "97879CO", "11555CO"))
+        and "Summary of benefits" in plan["links"]
+    }
+    for row in csv.DictReader(source.read_text().splitlines()):
+        pid = row.pop("id")
+        expected.remove(pid)
+        plan = plans[pid][0]
+        path = (
+            cache / "sbc" / (pid + ("-01.pdf" if pid.startswith("97879CO") else ".pdf"))
+        )
+        text = subprocess.check_output(["pdftotext", "-layout", path, "-"], text=True)
+        plan["examples"] = examples(" ".join(text.split()))
+        for service, charge in row.items():
+            if not charge:
+                continue
+            if service in plan["benefits"] or not re.fullmatch(
+                r"(No Charge|\$\d+|\d+%)( after deductible)?", charge
+            ):
+                raise ValueError((pid, service, charge))
+            plan["benefits"][service] = charge
+        # The reviewed Kaiser summaries use the same virtual exception for
+        # primary and individual outpatient behavioral visits. Exclude HSA
+        # designs that say "No charge" only after the deductible.
+        if pid.startswith("21032CO") and pid[-4:] not in {
+            "0032",
+            "0035",
+            "0036",
+            "0070",
+            "0073",
+            "0076",
+            "0077",
+            "0078",
+        }:
+            provider = "Kaiser Permanente Virtual Care Services"
+            plan["virtualCare"] = {"Outpatient mental health": provider}
+            if not plan.get("initialCopays"):
+                plan["virtualCare"]["Primary care"] = provider
+        # Only the urgent care row waives this cost. Other plans explicitly
+        # charge copays or coinsurance even with the designated provider.
+        if pid.startswith("97879CO") and pid[7:] not in {
+            "0380021",
+            "0380025",
+            "0380029",
+            "0420050",
+            "0420056",
+            "0420062",
+            "0440018",
+            "0440022",
+            "0440027",
+        }:
+            plan["virtualCare"] = {
+                "Urgent care": "a Designated Virtual Network Provider"
+            }
+        if pid.startswith("97879CO035"):
+            plan["designatedNetwork"] = True
+    if expected:
+        raise ValueError(f"Missing Colorado service review {expected}")
+
+
 def build(cache):
     plans = directory(fetch(cache / "plans", HOST + "/plans").read_text())
     verify_kaiser(cache, plans)
     verify_retail(cache, plans)
+    verify_services(cache, plans)
     attach(cache / "selecthealth", "CO", (p for p, _ in plans.values()))
     report = fetch(cache / "report.csv", REPORT + ".csv")
     counties = json.loads((US / "CO.json").read_text())

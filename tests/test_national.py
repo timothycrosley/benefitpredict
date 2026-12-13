@@ -1750,7 +1750,7 @@ def test_colorado_marketplace_directory():
             assert plan["id"][5:7] == "CO" and plan["quoteRequired"]
             assert not plan["rates"]
             if plan["id"].startswith("21032CO"):
-                assert len(plan["benefits"]) == 12
+                assert len(plan["benefits"]) >= 19
                 assert plan["links"]["Summary of benefits"].endswith(
                     plan["id"] + "-01-en-2027.pdf"
                 )
@@ -1758,7 +1758,7 @@ def test_colorado_marketplace_directory():
                 plan["id"].startswith(("76680CO", "97879CO", "11555CO"))
                 and "Summary of benefits" in plan["links"]
             ):
-                assert len(plan["benefits"]) == 10
+                assert len(plan["benefits"]) >= 19
                 assert (
                     plan["benefits"]["Tier 2 drugs"]
                     == plan["benefits"]["Generic drugs"]
@@ -1771,6 +1771,27 @@ def test_colorado_marketplace_directory():
             assert len(plan["links"]) == (5 if plan["id"].startswith("55584CO") else 4)
             assert all(url.startswith("https://") for url in plan["links"].values())
             assert plans.setdefault(plan["id"], plan) == plan
+    reviewed = [
+        p
+        for p in plans.values()
+        if p["id"].startswith(("21032CO", "11555CO", "76680CO", "97879CO"))
+        and "Summary of benefits" in p["links"]
+    ]
+    assert len(reviewed) == 116
+    for plan in reviewed:
+        assert all(x is not None and x >= 0 for x in plan["examples"])
+        assert {
+            "Lab tests",
+            "Imaging",
+            "Outpatient mental health",
+            "Outpatient facility fee",
+            "Outpatient surgery professional fee",
+            "Medical equipment",
+            "Eligible preventive care",
+        } <= plan["benefits"].keys()
+        assert ("X-rays" not in plan["benefits"]) == bool(plan.get("designatedNetwork"))
+    assert sum("Inpatient hospital stay" in p["benefits"] for p in reviewed) == 112
+    assert sum(bool(p.get("virtualCare")) for p in reviewed) == 50
     assert len(plans) == 148
     assert len({p["issuer"] for p in plans.values()}) == 6
 
