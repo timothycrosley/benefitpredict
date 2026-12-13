@@ -7,6 +7,11 @@ import subprocess
 from collections import Counter
 from pathlib import Path
 
+if __package__:
+    from .national_levels import CENSUS, CMS, SOURCE, level, washington
+else:
+    from national_levels import CENSUS, CMS, SOURCE, level, washington
+
 US = Path(__file__).resolve().parents[1] / "site/us"
 
 
@@ -46,19 +51,50 @@ def report():
             ["node", Path(__file__).with_name("national_examples_audit.mjs")]
         )
     )
+    baseline = read(SOURCE)
+    selections = baseline["selections"]
+    population = baseline["population"]
+    ready = set(examples["ready"])
+    negotiated = set(examples["negotiated"])
+    states = read(US / "data/states.json")
+    if selections.keys() != states.keys():
+        raise ValueError("Enrollment and market lists disagree")
     print("# US comparison coverage\n")
     print(
-        "Washington uses its [own calculator and audit](wa-coverage.md). All other markets are below. Each product is counted once per state using its plan identifier. Vermont, Rhode Island and some DC and New Jersey plans use local identifiers. A pharmacy or clinician match counts a local listing with at least one plan ID in the county catalog, before ZIP restrictions. An absent match is inconclusive. Clinic groups, individual clinicians and multiple locations can have separate listings. Rates count counties with at least one Ambetter, Kaiser, Moda, Regence, BridgeSpan, Highmark, Mountain Health CO-OP, Blue Cross Blue Shield of Wyoming and North Dakota or Sanford billing-code benchmark.\n"
+        f"Ranked by [CMS 2026 open enrollment plan selections]({CMS}), including renewals. County rankings and shares use [Census July 2025 population estimates]({CENSUS}). The first 15 markets target Level 3. The others target Level 2.\n"
     )
     print(
-        "| Market | Year | Counties | Plans | With drug lists | With Rx estimates | Rates | Pharmacies | With plan matches | Clinician listings | With plan matches | Hospitals | Health centers |"
+        "Levels are cumulative. Level 1 requires 2027 plans and premiums with a working subsidy estimate in every county. The audit checks an age-40 applicant earning $35,000 across rating areas and listed ZIP restrictions. Level 2 requires matched drug lists on at least 90% of unique plans. Level 3 adds pharmacy and clinician plan matches in the largest county. Level 4 adds plan-matched negotiated clinic prices in counties with over half the population. Derived amounts and nonlocal samples are excluded from this share. A dash in the level column means Level 1 is pending.\n"
     )
-    print("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
-    for code, (state, year) in sorted(
-        read(US / "data/states.json").items(), key=lambda row: row[1][0]
+    print(
+        "Largest county counts show matched pharmacies and clinicians. Connecticut’s historical county boundaries differ from the Census planning regions. [Washington’s separate audit](wa-coverage.md) supplies its plan counts. The detailed totals below the table exclude Washington. The Rates column includes benchmarks. Listings are counted before ZIP restrictions.\n"
+    )
+    print(
+        "| Market | 2026 selections | Coverage level | Target | Largest county (Rx / clinicians) | Negotiated population | Year | Counties | Plans | With drug lists | With Rx estimates | Rates | Pharmacies | With plan matches | Clinician listings | With plan matches | Hospitals | Health centers |"
+    )
+    print("|---" + "|---:" * 17 + "|")
+    for rank, code in enumerate(
+        sorted(selections, key=selections.get, reverse=True), 1
     ):
+        state, year = states[code]
+        target = 3 if rank <= 15 else 2
+        prefix = f"| {state} | {selections[code]:,} |"
         if code == "WA":
+            score, n, matched = washington(US.parent / "wa/data")
+            print(
+                f"{prefix} {score or '—'} | {target} | King County (see WA audit) | — | 2027 | 39 | {n} | {matched} |"
+                + " — |" * 8
+            )
             continue
+        counties = read(US / "data" / (code + ".json"))
+        fips_prefix = next(iter(counties))[:2]
+        expected = {f for f in population if f.startswith(fips_prefix)}
+        largest = max(expected, key=population.get)
+        matches = "—"
+        stores = docs = 0
+        share = sum(population[f] for f in expected & negotiated) / sum(
+            population[f] for f in expected
+        )
         supplement = US / "data" / (code + "27")
         current = supplement.is_dir()
         if current:
@@ -69,7 +105,8 @@ def report():
         if current:
             rx_folder = rx_folder / "2027"
         rx = {} if code == "RI" else read(rx_folder / (code + ".json"))
-        for fips, (_, _, key) in read(US / "data" / (code + ".json")).items():
+        for fips, (name, _, key) in counties.items():
+            before = c["stores"], c["docs"]
             file = (
                 supplement / (fips + ".json")
                 if current
@@ -154,6 +191,9 @@ def report():
                     and eligible & set(doc["matches"][row[4]])
                 )
             directory_sizes.append(size)
+            if fips == largest:
+                stores, docs = c["stores"] - before[0], c["docs"] - before[1]
+                matches = f"{name} ({stores:,} / {docs:,})"
         c["plans"] = len(plans)
         c["summaryApprovals"] = sum(
             bool(p.get("summaryApprovals")) for p in plans.values()
@@ -190,7 +230,15 @@ def report():
             for p in plans.values()
         )
         c["extras"] = sum(bool(p.get("includes")) for p in plans.values())
-        c["rx"] = len(rx)
+        c["rx"] = len(plans.keys() & rx.keys())
+        score = level(
+            year == 2027 and expected == counties.keys() and expected <= ready,
+            c["rx"],
+            len(plans),
+            stores,
+            docs,
+            share,
+        )
         if code == "PA":
             partial = {
                 key
@@ -205,8 +253,14 @@ def report():
                 totals[k + "Markets"] += 1
         totals.update(c)
         print(
+            prefix,
+            score or "—",
             "|",
-            state,
+            target,
+            "|",
+            matches,
+            "|",
+            f"{share:.1%}",
             "|",
             year,
             "|",
@@ -228,6 +282,12 @@ def report():
             ),
             "|",
         )
+    print(
+        "\n"
+        + Path(__file__).with_name("national_progress.md").read_text().strip()
+        + "\n"
+    )
+    print("## Coverage details")
     print(
         f"\n{totals['approval']:,} base plans have at least one medical benefit note mentioning preapproval in CMS filings. Another {totals['summaryApprovals']:,} have preapproval notes from insurer benefit summaries. Notes may describe exceptions or conditional requirements. Missing notes do not establish that approval is unnecessary."
     )

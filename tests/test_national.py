@@ -4080,3 +4080,34 @@ def test_mvp_individual_market_drug_lists():
         assert items["OZEMPIC INJ 2MG/3ML"][0][:2] == ["Tier 2 · Check benefit", "100"]
         entry = items["fentanyl td patch 72hr 12 mcg/hr"][0]
         assert entry[1] == "011" and f"{limit} patches every 30 days" in entry[2]
+
+
+def test_marketplace_level_gates():
+    from scripts.national_levels import SOURCE, level
+
+    baseline = json.loads(SOURCE.read_bytes())
+    enrollment = baseline["selections"]
+    assert len(enrollment) == 51 and sum(enrollment.values()) == 23130860
+    assert sorted(enrollment, key=enrollment.get, reverse=True)[:15] == [
+        "FL",
+        "TX",
+        "CA",
+        "GA",
+        "NC",
+        "SC",
+        "TN",
+        "NJ",
+        "PA",
+        "MI",
+        "OH",
+        "AL",
+        "IL",
+        "MA",
+        "UT",
+    ]
+    assert level(False, 100, 100, 2, 2, 1) == 0
+    assert level(True, 89, 100, 2, 2, 1) == 1
+    assert level(True, 90, 100, 0, 2, 1) == 2
+    assert level(True, 90, 100, 2, 0, 1) == 2
+    assert level(True, 90, 100, 2, 2, 0.5) == 3
+    assert level(True, 90, 100, 2, 2, 0.51) == 4

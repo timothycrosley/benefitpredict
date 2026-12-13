@@ -5,7 +5,14 @@ import { program } from '../site/us/rewards.mjs';
 import { readFileSync, existsSync } from 'node:fs';
 import { groupRows, zipPrices } from '../site/us/group-prices.mjs';
 import { applies, buildExamples, buildServices } from '../site/us/examples.mjs';
-import { attachHistorical, estimateCare, hasSupplement, premiumFor } from '../site/us/compare.mjs';
+import {
+  attachHistorical,
+  estimateCare,
+  federal2027,
+  hasSupplement,
+  localPlans,
+  premiumFor,
+} from '../site/us/compare.mjs';
 const file = (name) => new URL('../site/us/' + name + '.json', import.meta.url);
 const read = (name) => JSON.parse(readFileSync(file(name)));
 const { codes, counties, kaiser, sanford, moda, networks } = read('prices/index');
@@ -13,6 +20,8 @@ const rewards = new Map(),
   video = new Map();
 const result = {
   missingPremiums: {},
+  ready: [],
+  negotiated: [],
   listings: 0,
   mappedPrices: 0,
   contactCounties: 0,
@@ -46,6 +55,7 @@ function mappedAreas(county, plans, files) {
       const service = codes[code][0];
       if (!eligible.some((p) => p.benefits[service] && p.benefits[service] !== 'Not covered')) continue;
       const rows = groupRows(records, code, codes);
+      if (!d.derived && rows.length && !result.negotiated.includes(county)) result.negotiated.push(county);
       for (const { name, street, postal, phone } of rows)
         if (phone) contacts.add(JSON.stringify([name, street, postal, phone]));
       if (maximum < 2) maximum = Math.max(maximum, zipPrices(rows, geography.points).size);
@@ -86,6 +96,21 @@ for (const state of Object.keys(read('data/states'))) {
     result.current++;
     const region = areas || area;
     const codesForCounty = typeof region === 'string' ? [region] : [...new Set(Object.values(region))];
+    // Mirror the markets where the comparison page enables income-based credits.
+    // Test every rating area and each distinct ZIP-restricted roster.
+    const zips = new Set(plans.flatMap((p) => p.zips || []));
+    if (typeof region === 'string') zips.add('');
+    else for (const zip of Object.keys(region)) zips.add(zip.padEnd(5, '0'));
+    if (
+      !['CO', 'DC', 'NY', 'OR'].includes(state) &&
+      zips.size &&
+      [...zips].every((zip) => {
+        const rows = localPlans(plans, region, zip, [40], -1);
+        if (!rows.length || rows.some((r) => !(r.premium > 0))) return false;
+        return Number.isFinite(federal2027(rows, state, 1, 35000, [40])?.credit);
+      })
+    )
+      result.ready.push(county);
     result.listings += plans.length;
     for (const plan of plans) {
       const visits = videoVisits(terms, plan);
