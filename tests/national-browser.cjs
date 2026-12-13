@@ -1449,6 +1449,23 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     assert.match(await champion.textContent(), /With premiums · [$]1,210.00/);
     await page.selectOption('#ilPharmacy', 'preferred');
     assert.match(await champion.textContent(), /With premiums · [$]1,200.00/);
+    assert.ok(!urls.some((u) => u.includes('IL2027-retail')));
+    await page.locator('#standardDesigns details summary').first().click();
+    await page.fill('#ilDrug', 'ozempic');
+    await page
+      .getByRole('button', { name: /OZEMPIC/ })
+      .first()
+      .click();
+    assert.match(await page.textContent('#standardDesigns details'), /Preapproval required/);
+    await page.fill('#ilDrug', 'pantoprazole 20mg');
+    await page.getByRole('button', { name: /pantoprazole sodium ec tab 20 mg/ }).click();
+    assert.ok(Number(await page.inputValue('#ilFill')) > 0);
+    await page.fill('#ilFill', '100');
+    await page.click('#ilAddFill');
+    assert.match(await champion.textContent(), /pantoprazole.*Quantity limit/s);
+    await page.selectOption('#ilPharmacy', 'other');
+    assert.match(await champion.textContent(), /With premiums · [$]1,220.00/);
+    assert.ok(!urls.some((u) => /ozempic|pantoprazole/i.test(u)));
     await page.check('#il-bav');
     assert.equal(await ilCards.count(), 20);
     await audit();

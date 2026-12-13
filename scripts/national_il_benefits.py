@@ -59,7 +59,8 @@ def charge(value, ded):
 
 def plan(cache, url, code):
     digest, values = REVIEW[code]
-    text = verify(cache / url.split("/")[-1], url, digest).split("\f")[0]
+    summary = verify(cache / url.split("/")[-1], url, digest)
+    text = summary.split("\f")[0]
     if "01/01/2027" not in text or "12/31/2027" not in text:
         raise ValueError(url)
     name = " ".join(
@@ -79,6 +80,9 @@ def plan(cache, url, code):
     ded, shared, maximum, cap = limits
     prices = values.split()
     drugs = FOUR if len(prices) == len(SERVICES) + 4 else SIX
+    key = ("rx27-" if code.endswith("bce") else "rx27h-") + str(len(drugs)) + "T"
+    if "www.bcbsil.com/" + key.replace("-", "/") not in summary:
+        raise ValueError(f"Recheck drug list in {url}")
     benefits = {}
     preferred = {}
     for service, pair in zip(SERVICES + drugs, prices, strict=True):
@@ -91,6 +95,7 @@ def plan(cache, url, code):
         "name": name,
         "source": url,
         "network": code[6:],
+        "drugList": key,
         "variant": VERSIONS[code[2]],
         "ded": [ded],
         "max": [maximum],

@@ -2422,3 +2422,23 @@ def test_blue_retail_continuation_rows():
         schedule(rows, "MT")
     with pytest.raises(ValueError):
         schedule(rows[:3] + rows[4:], "TX")
+
+
+def test_illinois_drug_strengths_and_conflicting_rules():
+    from scripts.national_il_rx import catalog, strengths
+
+    assert strengths(
+        "pantoprazole sodium ec tab 20 mg (base equiv), 40 mg (base equiv)"
+    ) == ["pantoprazole sodium ec tab 20 mg", "pantoprazole sodium ec tab 40 mg"]
+    assert strengths("a-b tab 1-2 mg, 2-4 mg") == ["a-b tab 1-2 mg, 2-4 mg"]
+    rows = catalog(
+        {
+            "rx27-4T": [
+                (70, "example tab 5 mg", 1, "PA"),
+                (71, "example tab 5 mg", 2, ""),
+            ]
+        },
+        {},
+        {},
+    )
+    assert rows == [["example tab 5 mg", None, {"rx27-4T": [None, "PA", 70]}]]

@@ -34,6 +34,7 @@ uv run --frozen python scripts/national_video.py
 uv run --frozen python scripts/national_travel.py "$cache"
 uv run --frozen python scripts/national_inputs.py "$cache"
 uv run --frozen python scripts/national_drug_prices.py "$cache" --download
+uv run --frozen python scripts/national_il_rx.py "$cache/illinois-benefits" "$cache/rxnorm.zip"
 uv run --frozen python scripts/national_new_mexico.py "$cache/new-mexico"
 uv run --frozen python scripts/national_maine_rx.py "$cache/maine"
 node scripts/national_nc.cjs "$cache"

@@ -2003,3 +2003,33 @@ test('Illinois 2027 uses the selected Silver schedule, pharmacy level and publis
     0,
   );
 });
+
+import { coverage as illinoisCoverage } from '../site/us/il-retail.mjs';
+test('Illinois annual drug estimates respect formulary differences, missing entries and exceptions', () => {
+  const read = (name) =>
+    JSON.parse(readFileSync(new URL('../site/us/standards/' + name + '.json', import.meta.url)));
+  const { rows, urls } = read('IL2027-retail');
+  const { plans } = read('IL2027');
+  assert.equal(rows.length, 3830);
+  assert.equal(Object.keys(urls).length, 4);
+  const pantoprazole = rows.find(([name]) => name === 'pantoprazole sodium ec tab 20 mg');
+  assert.equal(pantoprazole[1], '251872');
+  const ozempic = rows.find(([name]) => name.startsWith('OZEMPIC '));
+  for (const plan of plans) {
+    const acid = illinoisCoverage(plan, pantoprazole);
+    assert.ok(plan.benefits[acid.service]);
+    assert.match(acid.note, /60 tablets/);
+    assert.deepEqual(acid.warnings, ['Quantity limit']);
+    const brand = illinoisCoverage(plan, ozempic);
+    assert.equal(brand.service, 'Preferred brand drugs');
+    assert.ok(brand.warnings.includes('Preapproval required'));
+    assert.ok(urls[plan.drugList].includes(plan.network === 'bce' ? 'T_HIM.pdf' : 'T_HMO_POS_HIM.pdf'));
+    for (const exception of ['CW', 'IC', 'AC', 'OC']) {
+      const info = illinoisCoverage(plan, ['sample', null, { [plan.drugList]: [1, exception, 20] }]);
+      assert.equal(info.service, null);
+      assert.ok(info.reason);
+    }
+    assert.equal(illinoisCoverage(plan, ['sample', null, {}]).service, null);
+    assert.equal(illinoisCoverage(plan, ['sample', null, { [plan.drugList]: [null, '', 20] }]).service, null);
+  }
+});

@@ -217,6 +217,13 @@ export async function show(box, fips, county, state) {
           ? maineRates(county, area, data)
           : connecticutRates(county, area, data);
   const optional = new Map();
+  function includeIllinois(plan) {
+    return (
+      !(plan.id.startsWith('s') && plan.variant !== variant.value) &&
+      (!optional.has(plan.network) || optional.get(plan.network).checked) &&
+      (!plan.firstPrimaryCopay || optional.get('security').checked)
+    );
+  }
   if (il) {
     rates.append(
       link('BCBSIL network guide ↗', data.network),
@@ -254,6 +261,43 @@ export async function show(box, fips, county, state) {
       label.append(input, document.createTextNode(' ' + text));
       rates.append(label);
     }
+    const lookup = el('details');
+    const content = el('div');
+    lookup.append(el('summary', 'Check 2027 drug coverage and preapproval'), content);
+    rates.append(lookup);
+    let loading = false;
+    lookup.ontoggle = async () => {
+      if (!lookup.open || loading || refreshRetail) return;
+      loading = true;
+      content.textContent = 'Loading January 2027 Illinois drug lists…';
+      try {
+        const [mod, response, catalog] = await Promise.all([
+          import('./il-retail.mjs'),
+          fetch('./standards/IL2027-retail.json'),
+          priceCatalog(),
+        ]);
+        if (!response.ok) throw new Error();
+        const listings = await response.json();
+        content.replaceChildren(
+          el(
+            'p',
+            'January 2027 BCBSIL drug lists. Confirm your exact product, strength and any changes with the insurer. Searches stay in your browser.',
+            'hint',
+          ),
+        );
+        refreshRetail = mod.renderIllinois(
+          content,
+          listings,
+          () => localPlans.filter(includeIllinois),
+          pharmacy,
+          { el, field, number, link, catalog, money, addFill },
+        );
+      } catch {
+        content.textContent = 'Unable to load Illinois drug lists. Close and reopen to retry.';
+      } finally {
+        loading = false;
+      }
+    };
   }
   if (nm) {
     rates.append(
@@ -761,12 +805,8 @@ export async function show(box, fips, county, state) {
         if (card.hidden) continue;
       }
       if (il) {
-        const hidden =
-          (plan.id.startsWith('s') && plan.variant !== variant.value) ||
-          (optional.has(plan.network) && !optional.get(plan.network).checked) ||
-          (plan.firstPrimaryCopay && !optional.get('security').checked);
-        thresholds.parentElement.hidden = !!hidden;
-        if (hidden) continue;
+        thresholds.parentElement.hidden = !includeIllinois(plan);
+        if (thresholds.parentElement.hidden) continue;
       }
       if (maine || nm) {
         const hidden = (plan.variant ?? '') !== variant.value;
@@ -795,19 +835,19 @@ export async function show(box, fips, county, state) {
         : 'Your monthly premium after savings ($)';
       quote.parentElement.firstChild.textContent = label;
       quote.setAttribute('aria-label', label + ' for ' + plan.name);
-      const resolved = il
-        ? lines.map((line) => {
-            if (active.benefits[line.service]) return line;
-            if (line.service.endsWith('generic drugs')) return { ...line, service: 'Generic drugs' };
-            if (line.service.endsWith('specialty drugs')) return { ...line, service: 'Specialty drugs' };
-            return line;
-          })
-        : nm
+      const resolved =
+        il || nm
           ? lines.map((line, i) => {
               const rx = rows[i].rx;
-              if (!rx) return line;
-              const info = rx.resolve(plan);
-              return { ...line, service: info.service, info, name: rx.name };
+              if (rx) {
+                const info = rx.resolve(plan);
+                return { ...line, service: info.service, info, name: rx.name };
+              }
+              if (il && !active.benefits[line.service]) {
+                if (line.service.endsWith('generic drugs')) return { ...line, service: 'Generic drugs' };
+                if (line.service.endsWith('specialty drugs')) return { ...line, service: 'Specialty drugs' };
+              }
+              return line;
             })
           : lines;
       const costs = designCosts(
@@ -827,7 +867,9 @@ export async function show(box, fips, county, state) {
           if (info && !service) {
             const pending = el(
               'p',
-              name + ' · Confirm the tier in service ' + (i + 1) + ' for a yearly total.',
+              name +
+                ' · ' +
+                (info.reason || 'Confirm the tier in service ' + (i + 1) + ' for a yearly total.'),
               'hint',
             );
             for (const warning of info.warnings) pending.append(el('span', warning, 'flag'));
@@ -861,7 +903,9 @@ export async function show(box, fips, county, state) {
       );
       care.textContent = costs ? 'Care for the year · ' + money.format(costs.owe) : '';
       if (resolved.some((l) => l.info && !l.service))
-        care.textContent = 'Yearly total unavailable · drug tier unverified';
+        care.textContent = il
+          ? 'Yearly total unavailable · confirm drug pricing'
+          : 'Yearly total unavailable · drug tier unverified';
       if (
         !costs &&
         maine &&
@@ -902,13 +946,16 @@ export async function show(box, fips, county, state) {
     if (rows.some((row) => row.rx)) {
       const missing = localPlans.filter(
         (plan) =>
-          plan.variant === variant.value && rows.some((row) => row.rx && !row.rx.resolve(plan).service),
+          (il ? includeIllinois(plan) : plan.variant === variant.value) &&
+          rows.some((row) => row.rx && !row.rx.resolve(plan).service),
       );
       if (missing.length)
         unresolved =
           missing.length +
           (missing.length === 1 ? ' plan needs' : ' plans need') +
-          ' drug tier confirmation. Check missing tiers under the medicine in yearly care.';
+          (il
+            ? ' drug price confirmation. Check the plan cards below.'
+            : ' drug tier confirmation. Check missing tiers under the medicine in yearly care.');
       if (missing.length && quoted.length < 2) {
         summary.textContent = unresolved + ' Only complete estimates with quotes can be ranked.';
         return;
