@@ -33,7 +33,7 @@ Largest county counts show matched pharmacies and clinicians. Connecticut’s hi
 | Washington | 290,109 | 2 | 2 | King County (see WA audit) | — | 2027 | 39 | 81 | 73 | 73 | — | — | — | — | — | — | — | — |
 | Colorado | 277,238 | — | 2 | El Paso County (0 / 445) | 85.8% | 2027 | 64 | 148 | 140 | 140 | 138 | 17 | 1,104 | 0 | 61,715 | 6,063 | 96 | 269 |
 | Oklahoma | 261,887 | 4 | 2 | Oklahoma County (167 / 4,334) | 82.0% | 2027 | 77 | 147 | 147 | 147 | 147 | 42 | 1,181 | 746 | 33,644 | 13,004 | 130 | 207 |
-| Maryland | 255,612 | 1 | 2 | Montgomery County (0 / 0) | 86.5% | 2027 | 24 | 47 | 37 | 37 | 27 | 11 | 1,713 | 0 | 83,483 | 0 | 56 | 164 |
+| Maryland | 255,612 | 2 | 2 | Montgomery County (0 / 0) | 86.5% | 2027 | 24 | 47 | 47 | 47 | 27 | 11 | 1,713 | 0 | 83,483 | 0 | 56 | 164 |
 | New York | 210,704 | — | 2 | Kings County (0 / 0) | 0.0% | 2027 | 62 | 236 | 98 | 98 | 86 | 0 | 7,716 | 0 | 228,292 | 0 | 190 | 861 |
 | Kansas | 192,811 | 4 | 2 | Johnson County (110 / 2,808) | 95.2% | 2027 | 105 | 57 | 57 | 57 | 57 | 91 | 795 | 541 | 35,397 | 15,798 | 138 | 174 |
 | Arkansas | 160,307 | 4 | 2 | Pulaski County (89 / 2,955) | 99.9% | 2027 | 75 | 38 | 38 | 38 | 38 | 74 | 1,012 | 645 | 25,265 | 11,864 | 88 | 274 |
@@ -87,6 +87,9 @@ Largest county counts show matched pharmacies and clinicians. Connecticut’s hi
 - Louisiana · Level 4. All 64 counties passed. Verified drug lists for 105 of 105 plans. Full suite passed.
 - Wisconsin · Level 3. All 72 counties passed. Verified drug lists for 273 of 279 plans. Full suite passed.
 - Washington · Level 2. Verified 73 of 81 plans after checking all ten [Clark County Regence summaries](wa-data.md) against the [January 2027 list](https://regence.com/go/2027/CC/4tier). [Kaiser Northwest](https://healthy.kaiserpermanente.org/oregon-washington/health-wellness/drug-formulary) remains manual for eight plans because its list starts January 21. Full suite passed.
+- Colorado · Level 1 data unavailable. The [2027 directory and county prices](https://coloradohealthinsurance.com/reports/colorado-health-insurance-prices-2027) and [DOI announcement](https://content.govdelivery.com/accounts/CODORA/bulletins/42c0779) provide price examples and rate changes. The 148 plans still require individual quotes. All 64 counties have benchmark estimates. Full suite passed.
+- Oklahoma · Level 4. All 77 counties passed. Verified drug lists for 147 of 147 plans. Full suite passed.
+- Maryland · Level 2. All 47 plans matched. Added ten [Wellpoint Essential plans](https://www.wellpoint.com/md/pharmacy/drug-list-formulary) using the [2027 Maryland Select list](https://fm.formularynavigator.com/FBO/143/2027_Select_4_Tier_MD_IND.pdf), including 2,333 entries with page references. Full suite passed.
 
 ## Coverage details
 
@@ -142,7 +145,7 @@ Another 45 Kaiser plans support a prescription estimate using a pharmacy quote f
 
 Pennsylvania includes 23 plans with only January 2027 IBX Value formulary changes. Missing drugs may still be covered.
 
-6,163 plans across 3,104 county areas. 5,287 plans have matched drug lists and 3,454 include insurer-level denial counts. 2,032 counties have rate examples.
+6,163 plans across 3,104 county areas. 5,297 plans have matched drug lists and 3,454 include insurer-level denial counts. 2,032 counties have rate examples.
 
 3,420,665 clinician listings (723,272 matched, 803,031 with Medicare telehealth evidence), 86,387 retail pharmacy registrations (36,289 matched), 5,154 hospitals and 17,561 health centers.
 

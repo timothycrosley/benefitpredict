@@ -391,6 +391,7 @@ def publish(cache, out, *, supplement=False):
                 national_nj_rx,
                 national_uhc_rx,
                 national_upmc_rx,
+                national_wellpoint_rx,
             )
         else:
             import national_bci_rx
@@ -405,6 +406,7 @@ def publish(cache, out, *, supplement=False):
             import national_nj_rx
             import national_uhc_rx
             import national_upmc_rx
+            import national_wellpoint_rx
         files.update(national_upmc_rx.add(cache, out, US, mapping["PA"]))
         files.update(national_geisinger.add(cache, out, US, mapping["PA"]))
         files.update(national_ibx_rx.add(cache, out, US, mapping["PA"]))
@@ -417,6 +419,7 @@ def publish(cache, out, *, supplement=False):
         files.update(national_excellus.add(cache, out, US, mapping["NY"]))
         files.update(national_mvp_rx.add(cache, out, US, mapping))
         files.update(national_nj_rx.add(cache, out, US, mapping["NJ"]))
+        files.update(national_wellpoint_rx.add(cache, out, US, mapping["MD"]))
     for state in {pid[5:7] for pid in plans} | mapping.keys():
         (out / (state + ".json")).write_text(
             json.dumps(mapping[state], separators=(",", ":")) + "\n"
