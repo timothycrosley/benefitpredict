@@ -1,0 +1,185 @@
+"""Reviewed Kaiser marketplace drug lists for CO, GA and the Mid-Atlantic region."""
+
+import hashlib
+import json
+import re
+
+import pdfplumber
+
+if __package__:
+    from .national_sbc import fetch
+else:
+    from national_sbc import fetch
+
+BASE = "https://healthy.kaiserpermanente.org/content/dam/kporg/final/documents/formularies/"
+DOCUMENTS = {
+    "ga": (
+        BASE + "ga/five-tier-formulary-benefit-ga-en-2027.pdf",
+        "b3be37f83f973869a8ccb30902222090a76b7fa83255b5e61ef277f8409b4eb4",
+        range(5, 62),
+        2181,
+    ),
+    "mas": (
+        BASE + "mas/marketplace-formulary-mas-en.pdf",
+        "038e7d3ecfd36d239204d91bdf093e6e100b5da2f9c4f251d1b2da527925645b",
+        range(4, 44),
+        1911,
+    ),
+    "co": (
+        BASE + "co/marketplace-formulary-co-en-2026.pdf",
+        "6ce97cb946439fdff407c60fe5469229725608a26540e0835d908f6a3bf35008",
+        range(8, 130),
+        2451,
+    ),
+}
+# The MAS cover expressly includes both years. CO has a separate 2026 publication.
+MARKETS = {
+    "89942GA": ("ga", {2027: 24}),
+    "90296MD": ("mas", {2026: 11, 2027: 10}),
+    "94506DC": ("mas", {2026: 14, 2027: 11}),
+    "95185VA": ("mas", {2026: 13}),
+    "21032CO": ("co", {2026: 29}),
+}
+MAS_TIERS = {
+    "1": "Tier 1 (preferred generic)",
+    "2": "Tier 2 (preferred brand or higher-cost generic)",
+    "3": "Tier 3 (non-preferred)",
+    "4": "Tier 4 (specialty)",
+    "MSD": "Medical service drug",
+    "PREV": "Check preventive benefit",
+}
+CO_TIERS = {
+    "Tier 1": "preventive",
+    "Tier 2": "preferred generic",
+    "Tier 3": "preferred brand",
+    "Tier 4": "non-preferred",
+    "Tier 5": "specialty",
+    "Tier 6": "medical office",
+    "Tier 7": "diabetic supplies",
+}
+NOTES = {
+    "ACA": "Check preventive benefit",
+    "AGE": "Age limit",
+    "CONDITIONAL PA": "Preapproval may depend on diagnosis",
+    "PA": "",
+    "QL": "",
+    "ST": "",
+    "LD": "Limited distribution",
+    "OC": "Oral chemotherapy",
+    "HC": "Higher cost",
+    "PREV": "Check preventive benefit",
+    "MB": "MB (check medical benefit)",
+    "MO": "Maintenance medication",
+    "DS": "Days’ supply limit",
+    "Age": "Age limit",
+    "PR:": "Prescriber restriction",
+    "RB": "Benefit restriction",
+}
+
+
+def rule(region, tier, limits, name):
+    # Preserve joint entries. A drug name can span several strengths, tiers
+    # and medical benefits without assigning one tier to every formulation.
+    mas = region == "mas"
+    if mas:
+        label = " / ".join(MAS_TIERS[t] for t in tier.split(", "))
+    elif region == "ga":
+        label = " / ".join(
+            f"Tier {t} ({CO_TIERS['Tier ' + t]})" for t in tier.split(", ")
+        )
+    else:
+        label = f"{tier} ({CO_TIERS[tier]})"
+    parts = limits.split(", " if region != "co" else "; ")
+    flags = "".join("1" if token in parts else "0" for token in ("PA", "ST", "QL"))
+    notes = []
+    if "CONDITIONAL PA" in parts:
+        flags = "?" + flags[1:]
+    if region != "co" or not re.search(r"\d", name):
+        notes.append("Strength unspecified")
+    for item in parts:
+        note = NOTES.get(item, item)
+        if note:
+            notes.append(note)
+    return label, flags, " · ".join(notes)
+
+
+def entries(table, region):
+    if region == "ga":
+        if [v for v in table[0] if v] != [
+            "Category/ Drug Name",
+            "Tier Level",
+            "Restrictions",
+        ]:
+            raise ValueError(table[0])
+        for row in table[1:]:
+            cells = [v for v in row if v]
+            if len(cells) > 1:
+                name, tier, *limits = cells
+                yield name, tier, " ".join(limits)
+    else:
+        if table[0][1] != "Drug Tier":
+            raise ValueError(table[0])
+        yield from table[1:]
+
+
+def read_list(cache, region):
+    url, digest, pages, expected = DOCUMENTS[region]
+    path = fetch(cache / "kaiser" / f"{region}.pdf", url)
+    if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+        raise ValueError("Review updated Kaiser formulary " + url)
+    rows = []
+    rules = {}
+    with pdfplumber.open(path, pages=pages) as doc:
+        for page in doc.pages:
+            tables = page.extract_tables()
+            if len(tables) != (1 if region != "co" or page.page_number == 129 else 2):
+                raise ValueError(f"Unexpected tables on page {page.page_number}")
+            for table in tables:
+                for name, tier, limits in entries(table, region):
+                    if not tier:
+                        continue  # section heading
+                    name = " ".join(name.split())
+                    limits = (
+                        " ".join(limits.split())
+                        .replace("PREVENTIO N", "PREVENTION")
+                        .replace("CARDIOVAS CULAR", "CARDIOVASCULAR")
+                        .replace("NEEDLEGUA RD", "NEEDLEGUARD")
+                    )
+                    ref = rules.setdefault(rule(region, tier, limits, name), len(rules))
+                    # No inferred RxNorm IDs from names or combined strengths.
+                    rows.append([name, ref, ""])
+            page.close()
+    if len(rows) != expected:
+        raise ValueError(f"Review {region} drug counts")
+    return {"sources": [url], "rules": list(rules), "rows": sorted(rows)}
+
+
+def add(cache, out, plans, mapping, supplement):
+    files = {}
+    for prefix, (region, counts) in MARKETS.items():
+        year = 2027 if supplement else 2026
+        if year not in counts:
+            continue
+        selected = [
+            pid for pid, y in plans.items() if y == year and pid.startswith(prefix)
+        ]
+        if len(selected) != counts[year]:
+            raise ValueError(f"Review Kaiser {prefix} {year} marketplace plan IDs")
+        if region not in files:
+            data = (
+                json.dumps(
+                    {"year": year, **read_list(cache, region)},
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                )
+                + "\n"
+            )
+            key = hashlib.sha256(data.encode()).hexdigest()[:16]
+            (out / f"{key}.json").write_text(data)
+            files[region] = key
+        for pid in selected:
+            state = pid[5:7]
+            if pid in mapping[state]:
+                raise ValueError(f"Review duplicate formulary for {pid}")
+            mapping[state][pid] = files[region]
+    return set(files.values())

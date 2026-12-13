@@ -134,7 +134,12 @@ def test_us_network_and_pricing_integrity():
         for key in set(rx.values()):
             file = json.loads((SITE / "rx" / (key + ".json")).read_text())
             assert file["year"] == data["year"] and file["rows"]
-            assert all(re.fullmatch("[01?]{3}", flag) for _, flag in file["rules"])
+            assert all(
+                len(rule) in (2, 3)
+                and re.fullmatch("[01?]{3}", rule[1])
+                and all(isinstance(v, str) for v in rule)
+                for rule in file["rules"]
+            )
             assert all(0 <= rule < len(file["rules"]) for _, rule, _ in file["rows"])
 
 
@@ -1573,3 +1578,55 @@ def test_moda_group_rates():
         assert groups["rows"] and groups["schedules"]
         for indices in groups["related"].values():
             assert 0 <= min(indices) <= max(indices) < len(groups["rows"])
+
+
+def test_kaiser_regional_drug_lists():
+    from scripts.national_kaiser_rx import DOCUMENTS, MARKETS
+
+    for prefix, (region, years) in MARKETS.items():
+        for year, expected in years.items():
+            folder = SITE / "rx"
+            if year == 2027:
+                folder = folder / "2027"
+            mapping = json.loads((folder / f"{prefix[5:]}.json").read_bytes())
+            selected = [key for pid, key in mapping.items() if pid.startswith(prefix)]
+            assert len(selected) == expected and len(set(selected)) == 1
+            data = json.loads((folder / f"{selected[0]}.json").read_bytes())
+            assert data["year"] == year and data["sources"] == [DOCUMENTS[region][0]]
+            assert len(data["rows"]) == DOCUMENTS[region][3]
+            assert all(code == "" for _, _, code in data["rows"])
+            items = {name: data["rules"][ref] for name, ref, _ in data["rows"]}
+            if region == "mas":
+                assert items["XIFAXAN"][1] == "101"
+                tier, flags, note = items["pantoprazole sodium"]
+                assert "Tier 1" in tier and "Medical service drug" in tier
+                assert note.startswith("Strength unspecified")
+                assert all(
+                    rule[2].startswith("Strength unspecified") for rule in data["rules"]
+                )
+            elif region == "ga":
+                assert items["SEGLENTIS"][1] == "011"
+                assert items["pantoprazole sodium"][0] == "Tier 4 (non-preferred)"
+                assert items["tadalafil (pulmonary hypertension)"][1] == "?00"
+                assert all(
+                    rule[2].startswith("Strength unspecified") for rule in data["rules"]
+                )
+            else:
+                tier, flags, note = items[
+                    "pantoprazole oral tablet,delayed release (dr/ec) 20 mg, 40 mg"
+                ]
+                assert tier == "Tier 2 (preferred generic)" and flags == "000"
+                assert note == "Maintenance medication"
+                assert any(rule[1][1] == "1" for rule in data["rules"])
+
+
+def test_formulary_refresh_protects_missing_published_sources(tmp_path):
+    import pytest
+
+    from scripts.national_rx import check_sources
+
+    (tmp_path / "MD.json").write_text('{"some-plan":"mylist"}')
+    (tmp_path / "mylist.json").write_text('{"sources":["https://example.org/list"]}')
+    check_sources(tmp_path, {"https://example.org/unused"})
+    with pytest.raises(ValueError, match="Cannot replace published formulary"):
+        check_sources(tmp_path, {"https://example.org/list"})

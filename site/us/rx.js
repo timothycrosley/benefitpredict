@@ -290,10 +290,21 @@ function show(name) {
       matches +
         ' of ' +
         rows.length +
-        ' local plans list this product. Preapproval means the insurer must agree before coverage. Confirm with your plan.',
+        (unspecified.has(name) ? ' local plans list this drug name.' : ' local plans list this product.') +
+        ' Preapproval means the insurer must agree before coverage. Confirm with your plan.',
     ),
   );
-  if (local.some((r) => Object.keys(r.plan.benefits).length)) list.append(editor(name, mapped, outputs));
+  if (outputs.some(({ plan }) => drugService(plan, mapped.get(plan.id)))) {
+    list.append(editor(name, mapped, outputs));
+  } else if (matches) {
+    list.append(
+      node(
+        'p',
+        'We can’t estimate a fill from these listings. Confirm the exact drug, dose and retail tier with your insurer. You can still show the coverage rules on plan cards.',
+        'hint',
+      ),
+    );
+  }
   const sources = new Set();
   for (const [id, data] of index) if (data.items.has(name)) for (const src of data.sources) sources.add(src);
   if (sources.size) {

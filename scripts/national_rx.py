@@ -111,6 +111,26 @@ def extract(path, plans):
     return result
 
 
+def check_sources(out, unavailable):
+    # A missing cache entry or a temporary insurer outage must not silently
+    # remove a published list. Only require sources used by the current index.
+    if not unavailable:
+        return
+    keys = {
+        key
+        for path in out.glob("??.json")
+        for key in json.loads(path.read_bytes()).values()
+    }
+    for key in keys:
+        previous = json.loads((out / (key + ".json")).read_bytes())
+        missing = unavailable.intersection(previous["sources"])
+        if missing:
+            raise ValueError(
+                "Cannot replace published formulary without "
+                + ", ".join(sorted(missing))
+            )
+
+
 def publish(cache, out, *, supplement=False):
     plans = {}
     for path in (US / "data").glob("??27/*.json" if supplement else "??/*.json"):
@@ -123,19 +143,23 @@ def publish(cache, out, *, supplement=False):
             plans[p["id"]] = obj["year"]
     grouped = defaultdict(set)
     links = defaultdict(set)
+    unavailable = set()
     for url in SUPPLEMENT if supplement else SOURCES:
         path = filename(cache, url)
         if not path.exists():
+            unavailable.add(url)
             print("Missing", url, flush=True)
             continue
         try:
             items = extract(path, plans)
         except (ValueError, UnicodeError) as e:
+            unavailable.add(url)
             print("Skipped", url, e, flush=True)
             continue
         for pid, values in items.items():
             grouped[pid].update(values)
             links[pid].add(url)
+    check_sources(out, unavailable)
     out.mkdir(exist_ok=True, parents=True)
     mapping = defaultdict(dict)
     files = set()
@@ -162,6 +186,11 @@ def publish(cache, out, *, supplement=False):
         if key not in files:
             (out / (key + ".json")).write_text(data)
             files.add(key)
+    if __package__:
+        from . import national_kaiser_rx
+    else:
+        import national_kaiser_rx
+    files.update(national_kaiser_rx.add(cache, out, plans, mapping, supplement))
     for state in {pid[5:7] for pid in plans}:
         (out / (state + ".json")).write_text(
             json.dumps(mapping[state], separators=(",", ":")) + "\n"

@@ -822,6 +822,24 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.selectOption('#county', '24510');
     await page.waitForFunction(() => document.title.includes('Baltimore city, MD · 2027'));
     assert.match(await page.textContent('#aidLabel'), /Maryland/);
+    await mode('medicines');
+    await page.waitForSelector('#drug:enabled');
+    await page.fill('#drug', 'pantoprazole 20mg');
+    await page.click('#drugChoices details summary');
+    await page
+      .locator('#drugChoices details button')
+      .filter({ hasText: 'pantoprazole sodium' })
+      .first()
+      .click();
+    assert.match(await page.textContent('#drugPlans'), /does not confirm a particular strength/);
+    assert.match(await page.textContent('#drugPlans'), /Tier 1 .*Medical service drug/);
+    assert.match(await page.textContent('#drugPlans'), /can’t estimate a fill/);
+    assert.equal(await page.locator('#rxPrice').count(), 0);
+    assert.equal(await page.locator('#rxUnits').count(), 0);
+    await page.fill('#drug', 'xifaxan');
+    await page.click('#drugChoices button:text("XIFAXAN")');
+    assert.match(await page.textContent('#drugPlans'), /Tier 4 .*Preapproval required.*Quantity limit/);
+    assert.ok(urls.every((url) => !url.toLowerCase().includes('xifaxan')));
     await audit();
     await mode('estimate');
     await page.selectOption('#billPlan', '90296MD0610018');
