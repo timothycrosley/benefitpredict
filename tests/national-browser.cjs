@@ -749,6 +749,26 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.waitForSelector('#rates a[href*="KFHP-NC"]');
     assert.equal(await page.inputValue('#allowed'), '');
     assert.deepEqual(errors, []);
+    await page.selectOption('#state', 'AL');
+    await page.selectOption('#county', '01073');
+    await page.waitForFunction(() => document.title.includes('Jefferson County, AL · 2027'));
+    await mode('directory');
+    await page.selectOption('#kind', 'Pharmacy');
+    await page.selectOption('#directoryPlan', '69461AL0110004');
+    await page.waitForSelector('#sites button');
+    assert.match(await page.textContent('#directoryNote'), /Showing directory matches/);
+    await page.selectOption('#kind', 'Clinician');
+    await page.waitForFunction(() =>
+      document.querySelector('#sites').textContent.includes('listing this clinician'),
+    );
+    await mode('medicines');
+    await page.waitForSelector('#drug:enabled');
+    await page.fill('#drug', 'pantoprazole 20mg');
+    await page.click('#drugChoices button');
+    await page.waitForFunction(() =>
+      document.querySelector('#drugPlans').textContent.includes('UnitedHealthcare'),
+    );
+    await audit();
     await page.selectOption('#state', 'WA');
     await page.waitForURL(origin + '/wa/');
     console.log('National browser checks passed');

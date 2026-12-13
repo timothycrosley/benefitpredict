@@ -1,8 +1,10 @@
 """Read reviewed, public CMS formulary endpoints and publish exact plan/year matches."""
 
 import argparse
+import gzip
 import hashlib
 import json
+import shutil
 import subprocess
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
@@ -27,7 +29,10 @@ def filename(cache, url):
 
 def download(cache, url):
     path = filename(cache, url)
-    if path.exists():
+    directory = (
+        url.startswith("https://providermrf.uhc.com/") or "/optumrx/providers/" in url
+    )
+    if path.exists() or (directory and path.with_suffix(".json.gz").exists()):
         return
     tmp = path.with_suffix(".download")
     cmd = [
@@ -37,16 +42,27 @@ def download(cache, url):
         "=https",
         "--compressed",
         "--max-time",
-        "650",
+        "1800" if directory else "650",
         "--max-filesize",
-        "1350000000",
+        "6500000000" if directory else "1350000000",
         url,
-        "-o",
-        str(tmp),
     ]
-    if subprocess.run(cmd, check=False).returncode == 0:
+    if directory:
+        # National pharmacy networks can exceed 3 GB. Both directory
+        # readers stream gzip, so no uncompressed copy is needed.
+        path = path.with_suffix(".json.gz")
+        with (
+            subprocess.Popen(cmd, stdout=subprocess.PIPE) as proc,
+            gzip.open(tmp, "wb", compresslevel=1) as out,
+        ):
+            shutil.copyfileobj(proc.stdout, out, length=1024 * 1024)
+        status = proc.returncode
+    else:
+        status = subprocess.run([*cmd, "-o", str(tmp)], check=False).returncode
+    if status == 0:
         tmp.replace(path)
     else:
+        tmp.unlink(missing_ok=True)
         print("Unavailable", url, flush=True)
 
 

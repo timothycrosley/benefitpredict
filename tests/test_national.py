@@ -971,3 +971,27 @@ def test_maryland_2027_marketplace_rates_and_service_areas():
     assert listings == 902 and len(ids) == 47
     assert "90296MD0610010" not in ids
     assert sum(bool(p["benefits"]) for p in ids.values()) == 34
+
+
+def test_exchange_network_and_drug_years():
+    rx = SITE / "rx"
+    pid = "69461AL0110004"
+    key = json.loads((rx / "AL.json").read_bytes())[pid]
+    data = json.loads((rx / f"{key}.json").read_bytes())
+    assert data["year"] == 2027
+    assert any("JSON_Drugs_UHCALEX_HIX.json" in u for u in data["sources"])
+    assert any(
+        c == "251872" and data["rules"][r] == ["PREFERRED-GENERIC", "000"]
+        for _, r, c in data["rows"]
+    )
+    for path in ("01073.json", "01073/index.json"):
+        directory = json.loads((SITE / "places" / path).read_bytes())
+        assert any(pid in group for group in directory["matches"])
+    for folder, year in ((rx, 2026), (rx / "2027", 2027)):
+        mapping = json.loads((folder / "OR.json").read_bytes())
+        kaiser = {v for k, v in mapping.items() if k.startswith("71287OR")}
+        assert kaiser
+        for key in kaiser:
+            drug = json.loads((folder / f"{key}.json").read_bytes())
+            assert drug["year"] == year and drug["rows"]
+            assert any("/kporg/data/or/drugs.json" in url for url in drug["sources"])
