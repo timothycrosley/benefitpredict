@@ -203,20 +203,26 @@ export async function show(slot, code, fips, exchange) {
       <div id="quoteRows"></div>
     </details>`;
   const get = (id) => slot.querySelector('#' + id);
-  if (code === 'VA' && county.carriers.some((c) => c.name === 'CareFirst BlueChoice')) {
+  const issuer =
+    code === 'KY' && county.carriers.some((c) => c.name.startsWith('Ambetter'))
+      ? 'Ambetter'
+      : code === 'VA' && county.carriers.some((c) => c.name === 'CareFirst BlueChoice')
+        ? 'CareFirst'
+        : null;
+  if (issuer) {
     const panel = document.createElement('details');
-    panel.id = 'vaDesigns';
-    panel.innerHTML = '<summary>Compare CareFirst 2027 plans and yearly care costs</summary><div></div>';
+    panel.id = code.toLowerCase() + 'Designs';
+    panel.innerHTML = '<summary>Compare ' + issuer + ' 2027 plans and yearly care costs</summary><div></div>';
     get('carrierGuide').after(panel);
     const content = panel.querySelector('div');
     panel.ontoggle = async () => {
       if (!panel.open || content.querySelector('select')) return;
-      content.textContent = 'Loading CareFirst plans…';
+      content.textContent = 'Loading ' + issuer + ' plans…';
       try {
         const mod = await import('./standards.js');
         await mod.show(content, fips, null, code, { carriers: county.carriers, zip: get('carrierZip') });
       } catch {
-        content.textContent = 'Unable to load CareFirst plans. Close and reopen to retry.';
+        content.textContent = 'Unable to load ' + issuer + ' plans. Close and reopen to retry.';
       }
     };
   }

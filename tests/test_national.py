@@ -2509,3 +2509,31 @@ def test_virginia_carefirst_age_columns():
         read_rates(document.replace("17 $", "19 $"))
     with pytest.raises(ValueError):
         read_rates(page(200))
+
+
+def test_kentucky_exchange_variants():
+    import pytest
+
+    from scripts.national_kentucky import HASHES, VARIANTS, charges
+
+    data = json.loads((SITE / "standards/KY2027.json").read_bytes())
+    plans = {p["id"]: p for p in data["plans"]}
+    assert plans.keys() == HASHES.keys() and len(plans) == 58
+    for pid, p in plans.items():
+        assert p["variant"] == VARIANTS[pid[-2:]]
+        assert p["source"].endswith("/2027/" + pid + ".pdf")
+        assert p["benefits"]["Eligible preventive care"] == "No Charge"
+        assert p["benefits"]["Virtual 24/7 primary care"] == "No Charge"
+        assert p["benefits"]["Physical therapy"] == p["benefits"]["Primary care"]
+        if p["dental"]:
+            pair = plans[pid.replace("KY003", "KY002").replace("0013-", "0006-")]
+            assert all(
+                p[key] == pair[key] for key in ["benefits", "max", "ded", "family"]
+            )
+    with pytest.raises(ValueError):
+        charges("No charge " * 35, 1000)
+    assert (
+        plans["72001KY0020015-01"]["benefits"]["Preferred brand drugs"]
+        == "$30 after deductible"
+    )
+    assert plans["72001KY0020015-05"]["benefits"]["Preferred brand drugs"] == "$20"

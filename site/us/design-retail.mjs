@@ -50,17 +50,41 @@ export function coverage(plan, row) {
   };
 }
 
-export function renderIllinois(
+const kentuckyTiers = {
+  PREFERREDGENERIC: ['1a', 'Preferred generic drugs'],
+  GENERIC: ['1b', 'Generic drugs'],
+  PREFERREDBRAND: ['2', 'Preferred brand drugs'],
+  'NON-PREFERREDGENERIC-NON-PREFERREDBRAND': ['3', 'Non-preferred brand or generic drugs'],
+  SPECIALTYDRUGS: ['4', 'Specialty drugs'],
+};
+export function kentuckyCoverage([, , tier, flags]) {
+  const [number, service] = kentuckyTiers[tier] || [];
+  const warnings = ['Preapproval required', 'Step therapy', 'Quantity limit'].filter(
+    (_, i) => flags[i] === '1',
+  );
+  if (flags.includes('?')) warnings.push('Check restrictions');
+  const reason =
+    tier === 'ZEROCOSTSHAREPREVENTIVEDRUGS'
+      ? 'Check eligibility for preventive coverage before pricing this fill.'
+      : !service
+        ? 'Confirm this drug tier'
+        : '';
+  return { service, tier: service ? 'Tier ' + number + ' · ' + service : '', warnings, reason };
+}
+export function renderRetail(
+  state,
   box,
   data,
   visible,
   pharmacy,
   { el, field, number, link, catalog, money, addFill },
 ) {
+  const ky = state === 'KY';
+  const prefix = state.toLowerCase();
   const search = field(box, 'Medicine and strength', el('input'));
   search.type = 'search';
   search.autocomplete = 'off';
-  search.id = 'ilDrug';
+  search.id = prefix + 'Drug';
   search.placeholder = 'Try pantoprazole 20 mg';
   const status = el('p', null, 'hint');
   status.setAttribute('role', 'status');
@@ -69,7 +93,7 @@ export function renderIllinois(
     results = el('div');
   box.append(status, list, pricing);
   const price = number(box, 'Price before insurance per 30-day fill ($)', 1000000, 0.01, false);
-  price.id = 'ilFill';
+  price.id = prefix + 'Fill';
   box.append(results);
   let drug, survey;
   price.oninput = () => {
@@ -124,10 +148,10 @@ export function renderIllinois(
     results.replaceChildren();
     if (!drug) return;
     const row = drug;
-    const resolve = (plan) => coverage(plan, row);
+    const resolve = (plan) => (ky ? kentuckyCoverage(row) : coverage(plan, row));
     const plans = visible();
     const add = el('button', 'Add to yearly care', 'secondary');
-    add.id = 'ilAddFill';
+    add.id = prefix + 'AddFill';
     const valid = price.validity.valid && Number.isFinite(price.valueAsNumber);
     const supported = plans.some((p) => resolve(p).service);
     add.disabled = !valid || !supported;
@@ -157,12 +181,14 @@ export function renderIllinois(
       const heading = el('p');
       heading.append(
         link(
-          (key.includes('h-') ? 'HMO and POS' : 'PPO') +
-            ' · ' +
-            key.at(-2) +
-            ' tiers' +
-            (info.page ? ' · PDF page ' + info.page : '') +
-            ' ↗',
+          ky
+            ? 'Ambetter Kentucky drug file (JSON) ↗'
+            : (key.includes('h-') ? 'HMO and POS' : 'PPO') +
+                ' · ' +
+                key.at(-2) +
+                ' tiers' +
+                (info.page ? ' · PDF page ' + info.page : '') +
+                ' ↗',
           data.urls[key] + (info.page ? '#page=' + info.page : ''),
         ),
       );

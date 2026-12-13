@@ -2004,7 +2004,7 @@ test('Illinois 2027 uses the selected Silver schedule, pharmacy level and publis
   );
 });
 
-import { coverage as illinoisCoverage } from '../site/us/il-retail.mjs';
+import { coverage as illinoisCoverage } from '../site/us/design-retail.mjs';
 test('Illinois annual drug estimates respect formulary differences, missing entries and exceptions', () => {
   const read = (name) =>
     JSON.parse(readFileSync(new URL('../site/us/standards/' + name + '.json', import.meta.url)));
@@ -2119,4 +2119,41 @@ test('CareFirst Virginia separates direct Silver pricing and honors per-person v
     ).owe,
     300,
   );
+});
+
+import { kentuckyCoverage } from '../site/us/design-retail.mjs';
+test('Kentucky Ambetter prices eligible drugs and services under each 2027 variant', () => {
+  const read = (name) =>
+    JSON.parse(readFileSync(new URL('../site/us/standards/KY2027' + name + '.json', import.meta.url)));
+  const { plans } = read('');
+  const { rows } = read('-retail');
+  const pantoprazole = kentuckyCoverage(rows.find((r) => r[1] === '251872'));
+  assert.equal(pantoprazole.service, 'Generic drugs');
+  assert.ok(pantoprazole.warnings.includes('Quantity limit'));
+  const services = new Set();
+  for (const row of rows) {
+    const info = kentuckyCoverage(row);
+    if (row[2] === 'ZEROCOSTSHAREPREVENTIVEDRUGS') assert.equal(info.service, undefined);
+    else {
+      assert.ok(info.service);
+      services.add(info.service);
+    }
+    if (row[3][0] === '1') assert.ok(info.warnings.includes('Preapproval required'));
+  }
+  const line = (service, amount = 100, count = 1) => ({ service, amount, count });
+  for (const plan of plans) {
+    for (const service of services) assert.ok(plan.benefits[service]);
+    for (const service of Object.keys(plan.benefits))
+      assert.ok(designCosts(plan, [line(service)]), plan.id + ' ' + service);
+  }
+  const estimate = (id, lines) =>
+    designCosts(
+      plans.find((p) => p.id === '72001KY00200' + id),
+      lines,
+    ).owe;
+  assert.equal(estimate('03-01', [line(pantoprazole.service, 100, 12)]), 360);
+  assert.equal(estimate('06-01', [line(pantoprazole.service)]), 100);
+  assert.equal(estimate('06-01', [line('Imaging', 8000), line(pantoprazole.service)]), 7900);
+  assert.equal(estimate('05-05', [line('Primary care'), line('Imaging')]), 55);
+  assert.equal(estimate('02-01', [line('Virtual 24/7 primary care')]), 0);
 });

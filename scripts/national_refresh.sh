@@ -41,6 +41,7 @@ uv run --frozen python scripts/national_maine_rx.py "$cache/maine"
 node scripts/national_nc.cjs "$cache"
 uv run --frozen python scripts/national_nc_retail.py "$cache/nc-sbc"
 uv run --frozen python scripts/national_rx.py "$cache/mr" --download
+uv run --frozen python scripts/national_kentucky.py "$cache/kentucky" "$cache/mr"
 uv run --frozen python scripts/national_louisiana.py "$cache/tiers/la"
 uv run --frozen python scripts/national_tiers.py "$cache/tiers/sbc"
 uv run --frozen python scripts/national_hcsc_retail.py "$cache/tiers/sbc"
