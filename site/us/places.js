@@ -13,6 +13,40 @@ let localPlans = [],
   version = 0,
   results = [];
 let distance, distances;
+const levels = new WeakMap();
+function indexLevels(source) {
+  for (const [group, mask, indices] of source.pharmacyLevels || []) {
+    const ids = source.matches[group];
+    if (ids?.length !== mask.length) continue;
+    const map = new Map(ids.map((pid, i) => [pid, mask[i]]));
+    for (const index of indices) {
+      const row = source.sites[index];
+      if (row?.[0] === 'Pharmacy' && row[6] === group) levels.set(row, map);
+    }
+  }
+  return source;
+}
+function matchedPlans(site, plans) {
+  const tiers = levels.get(site);
+  return new Map(plans.map((plan) => [plan.id, tiers?.get(planKey(plan))]));
+}
+function showLevels(row, site, matching) {
+  const map = levels.get(site);
+  if (!map) return;
+  const selectedPlan = $('directoryPlan').value;
+  const specific = $('kind').value === 'Pharmacy' && selectedPlan && selectedPlan !== 'any';
+  const choices = specific ? matching.filter(({ plan }) => planKey(plan) === selectedPlan) : matching;
+  for (const [code, title] of [
+    ['p', 'Preferred'],
+    ['n', 'Non-preferred'],
+    ['?', 'Conflicting tier listings'],
+  ]) {
+    const count = choices.filter(({ plan }) => map.get(planKey(plan)) === code).length;
+    if (!count) continue;
+    const label = specific ? title : title + ' on ' + count + (count === 1 ? ' plan' : ' plans');
+    row.append(node('div', label));
+  }
+}
 let pendingSites, pendingDoctors, pendingFacilities;
 function cachedFacilities() {
   const county = id;
@@ -44,10 +78,12 @@ function pharmacyLink(plan) {
 }
 function cachedSites() {
   const county = id;
-  return (pendingSites ??= read(county).catch((err) => {
-    if (id === county) pendingSites = null;
-    throw err;
-  }));
+  return (pendingSites ??= read(county)
+    .then(indexLevels)
+    .catch((err) => {
+      if (id === county) pendingSites = null;
+      throw err;
+    }));
 }
 async function readDoctors(county) {
   const info = await read(county + '/index');
@@ -80,6 +116,8 @@ async function read(path) {
 }
 export function clear() {
   id = data = doctors = selected = null;
+  $('preferredOnly').checked = false;
+  $('pharmacyLevelField').hidden = true;
   $('directoryDistance').replaceChildren();
   distance = distances = null;
   $('kind').disabled = $('find').disabled = true;
@@ -220,7 +258,12 @@ function list() {
     const facility = $('kind').value === 'Facility';
     if (type === 'Pharmacy' || provider || facility) {
       const ids = provider ? doctors.matches?.[provider.group] || [] : data.matches[extra] || [];
-      const matching = localPlans.filter(({ plan }) => ids.includes(plan.directoryId || plan.id));
+      const preferred = type === 'Pharmacy' && $('kind').value === 'Pharmacy' && $('preferredOnly').checked;
+      const matching = localPlans.filter(
+        ({ plan }) =>
+          ids.includes(planKey(plan)) && (!preferred || levels.get(result)?.get(planKey(plan)) === 'p'),
+      );
+      if (type === 'Pharmacy') showLevels(row, result, matching);
       if (matching.length) {
         const button = node(
           'button',
@@ -228,14 +271,23 @@ function list() {
             matching.length +
             (matching.length === 1 ? ' plan' : ' plans') +
             ' listing this ' +
-            (provider ? 'clinician' : facility ? 'facility' : 'pharmacy'),
+            (provider
+              ? 'clinician'
+              : facility
+                ? 'facility'
+                : preferred
+                  ? 'pharmacy as preferred'
+                  : 'pharmacy'),
         );
         button.className = 'secondary';
         button.onclick = () =>
           pick(
             listingLabel(type, name, address, city, z, facility),
-            matching.map((row) => row.plan.id),
-            facility ? 'facility' : !!provider,
+            matchedPlans(
+              result,
+              matching.map(({ plan }) => plan),
+            ),
+            facility ? 'facility' : preferred ? 'preferred' : !!provider,
           );
         row.append(document.createElement('br'), button);
       } else row.append(node('p', 'Plan participation unverified'));
@@ -291,6 +343,23 @@ async function update() {
     const filter = network ? $('directoryPlan').value : '';
     const plan = localPlans.find(({ plan }) => planKey(plan) === filter)?.plan;
     const localIds = new Set(localPlans.map(({ plan }) => planKey(plan)));
+    const isPreferred = (site) => {
+      const map = levels.get(site);
+      if (!map) return false;
+      if (plan) return map.get(filter) === 'p';
+      for (const [pid, level] of map) if (level === 'p' && localIds.has(pid)) return true;
+      return false;
+    };
+    const hasPreferred = kind === 'Pharmacy' && sites.sites.some(isPreferred);
+    // Keep an active filter visible if the next plan has no preferred matches.
+    if (kind !== 'Pharmacy') $('preferredOnly').checked = false;
+    $('pharmacyLevelField').hidden = !hasPreferred && !$('preferredOnly').checked;
+    $('pharmacyLevelHint').textContent = !hasPreferred
+      ? 'No preferred listings found for this plan. Clear the filter to see other matches.'
+      : (plan
+          ? 'Uses the selected plan’s pharmacy tier.'
+          : 'Includes pharmacies preferred by at least one local plan. Choose a plan to check its tier.') +
+        ' Preferred pharmacies may cost less. The directory filter does not change drug prices.';
     const groups = (clinician ? doctors.matches : data.matches) || [];
     const listed = new Set();
     if (network)
@@ -376,6 +445,7 @@ async function update() {
             ? !$('facilityType').value || s[0] === $('facilityType').value
             : kind === 'All facilities' || s[0] === kind) &&
           (!filter || listed.has(s[6])) &&
+          (!$('preferredOnly').checked || isPreferred(s)) &&
           s.slice(1, 5).join(' ').toUpperCase().includes(q),
       );
     }
@@ -419,7 +489,8 @@ $('find').oninput = () => {
   selected = null;
   update();
 };
-$('remoteOnly').onchange =
+$('preferredOnly').onchange =
+  $('remoteOnly').onchange =
   $('facilityType').onchange =
   $('directoryPlan').onchange =
   $('specialty').onchange =
@@ -436,7 +507,8 @@ $('mapArea').onchange = () => {
 // and matching plan IDs can change with each directory refresh.
 export async function restoreListings(county, plans, choices) {
   const matches = new Map();
-  for (const category of [false, true, 'facility']) {
+  let pharmacies;
+  for (const category of [false, 'preferred', true, 'facility']) {
     const facility = category === 'facility';
     const clinician = category === true;
     if (facility && !facilityCounties.has(county)) continue;
@@ -444,16 +516,22 @@ export async function restoreListings(county, plans, choices) {
     if (!wanted.size) continue;
     const source = clinician
       ? await readDoctors(county)
-      : await read(facility ? county + '/facilities' : county);
+      : facility
+        ? await read(county + '/facilities')
+        : (pharmacies ??= indexLevels(await read(county)));
     for (const row of clinician ? source.rows : source.sites) {
       const [type, name, address, city, z] = listing(row, source);
       if (!clinician && !facility && type !== 'Pharmacy') continue;
       const label = listingLabel(type, name, address, city, z, facility);
       if (!wanted.has(label)) continue;
       const ids = source.matches?.[row[clinician ? 4 : 6]] || [];
-      const found = plans.filter((plan) => ids.includes(planKey(plan))).map((plan) => plan.id);
+      const found = plans.filter(
+        (plan) =>
+          ids.includes(planKey(plan)) &&
+          (category !== 'preferred' || levels.get(row)?.get(planKey(plan)) === 'p'),
+      );
       // An ambiguous label cannot establish which listing was selected.
-      matches.set(label, matches.has(label) ? [] : found);
+      matches.set(label, matches.has(label) ? new Map() : matchedPlans(row, found));
     }
   }
   return matches;

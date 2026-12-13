@@ -83,6 +83,19 @@ def report():
             if points:
                 origins.update(points)
                 origin_sizes.append(len(gzip.compress(origin_file.read_bytes(), 6)))
+            tiered = False
+            for group, mask, indices in local.get("pharmacyLevels", []):
+                tiers = {
+                    level
+                    for pid, level in zip(local["matches"][group], mask, strict=True)
+                    if pid in eligible
+                }
+                if tiers & {"p", "n"}:
+                    tiered = True
+                    c["tiered"] += len(indices)
+                if "p" in tiers:
+                    c["preferred"] += len(indices)
+            c["tierCounties"] += int(tiered)
             for row in local["sites"]:
                 if points and (row[7] or row[4] in local["points"] or row[4] in points):
                     measured[row[0]] += 1
@@ -158,7 +171,7 @@ def report():
         c["rx"] = len(rx)
         c["pricedRx"] = audit["states"][code]
         c["denials"] = sum("denied" in p.get("claims", {}) for p in plans.values())
-        for k in ["rates", "stores", "docs", "rx"]:
+        for k in ["rates", "stores", "docs", "rx", "tiered"]:
             if c[k]:
                 totals[k + "Markets"] += 1
         totals.update(c)
@@ -298,6 +311,9 @@ def report():
     )
     print(
         f"\n{totals['clinicians']:,} clinician listings ({totals['docs']:,} matched, {totals['telehealth']:,} with Medicare telehealth evidence), {totals['Pharmacy']:,} retail pharmacy registrations ({totals['stores']:,} matched), {totals['Hospital']:,} hospitals and {totals['Health center']:,} health centers."
+    )
+    print(
+        f"\nInsurer pharmacy tiers are available for {totals['tiered']:,} local registrations in {totals['tierCounties']:,} county areas across {totals['tieredMarkets']} markets. Of those, {totals['preferred']:,} have at least one preferred match in the default county catalog. Confirm the exact plan and drug price before filling."
     )
     print(
         f"\nMarkets with some coverage include {totals['ratesMarkets']} for prices, {totals['rxMarkets']} for drug lists, {totals['storesMarkets']} for pharmacy matches and {totals['docsMarkets']} for clinician matches."

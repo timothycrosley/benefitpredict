@@ -37,6 +37,14 @@ def normalized(s):
     return re.sub("[^A-Z0-9]", "", s.upper())
 
 
+def record_level(levels, key, value):
+    label = normalized(str(value))
+    if label in {"PREFERRED", "NONPREFERRED"}:
+        token = "p" if label == "PREFERRED" else "n"
+        if levels.setdefault(key, token) != token:
+            levels[key] = "?"
+
+
 def build(cache):
     lookup = {}
     with (cache / "pharmacies.csv").open() as f:
@@ -52,6 +60,7 @@ def build(cache):
         for p in json.loads(path.read_bytes())["plans"]
     }
     links = defaultdict(set)
+    tiers = defaultdict(dict)
     for url in [*SOURCES, *sorted(MIXED)]:
         path = filename(cache / ("providers" if url in MIXED else "networks"), url)
         if not path.exists() and path.with_suffix(".json.gz").exists():
@@ -103,13 +112,18 @@ def build(cache):
                         and "2027" in map(str, plan.get("years") or [])
                     ):
                         links[npi].add(pid + "@27")
+                        record_level(tiers[npi], pid + "@27", plan.get("network_tier"))
                     if (
                         pid in plans
                         and pid[5:7] == state
                         and str(plans[pid]) in map(str, plan.get("years") or [])
                     ):
                         links[npi].add(pid)
+                        record_level(tiers[npi], pid, plan.get("network_tier"))
         print(url, len(links), flush=True)
+    (cache / "pharmacy-tiers.json").write_text(
+        json.dumps({npi: t for npi, t in tiers.items() if t})
+    )
     (cache / "listed.json").write_text(
         json.dumps({k: sorted(v) for k, v in links.items()})
     )

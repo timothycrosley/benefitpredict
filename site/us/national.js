@@ -677,6 +677,24 @@ function card(
     metric(group ? 'Family out-of-pocket limit' : 'Out-of-pocket limit', amount(max)),
   );
   article.append(metrics);
+  for (const [label, listings] of networks) {
+    const category = providers.get(label);
+    if (category !== false && category !== 'preferred') continue;
+    const tier = listings.get(p.id);
+    const status = !listings.has(p.id)
+      ? category === 'preferred'
+        ? 'Preferred status unverified'
+        : 'Participation unverified'
+      : { p: 'Preferred pharmacy', n: 'Non-preferred pharmacy', '?': 'Conflicting pharmacy tiers' }[tier] ||
+        'Pharmacy listed · tier unknown';
+    article.append(
+      element(
+        'p',
+        status + ' · ' + label.split(' · ').slice(0, 2).join(' · '),
+        tier === 'p' ? 'applied' : 'small',
+      ),
+    );
+  }
   addTravel(article, p);
   const offers = videoVisits(videoData, p);
   if (offers) article.append(videoDetails(p, offers, videoSavings, videoServices));
@@ -1450,9 +1468,17 @@ function render() {
       render();
     };
     const choice = element('div');
-    choice.append(label + ' ', remove);
+    choice.append(label + (providers.get(label) === 'preferred' ? ' · Preferred only ' : ' '), remove);
     $('store').append(choice);
   }
+  if ([...providers.values()].some((type) => type === false || type === 'preferred'))
+    $('store').append(
+      element(
+        'p',
+        'Choosing a pharmacy filters plans. Drug estimates do not include store-specific discounts.',
+        'small',
+      ),
+    );
   const counts = new Map();
   for (const { plan } of local)
     for (const label of plan.includes || []) counts.set(label, (counts.get(label) || 0) + 1);
@@ -1482,7 +1508,7 @@ function render() {
   const matches = local.filter(({ plan: p }) =>
     onlySelected
       ? selected.has(p.id)
-      : [...networks.values()].every((ids) => ids.includes(p.id)) &&
+      : [...networks.values()].every((ids) => ids.has(p.id)) &&
         (!drugFilter ||
           [...medicines.values()].every((summary) => {
             const rules = summary.get(p.id);
@@ -2813,7 +2839,7 @@ async function reopen(s) {
   for (const [name, summary] of rules) medicines.set(name, summary);
   for (const [label, clinician] of s.providers) {
     providers.set(label, clinician);
-    networks.set(label, matches.get(label) || []);
+    networks.set(label, matches.get(label) || new Map());
   }
   const renamed = new Map(plans.filter((p) => p.previousId).map((p) => [p.previousId, p.id]));
   selected = new Set(s.selected.map((id) => renamed.get(id) || id));
@@ -2825,7 +2851,7 @@ async function reopen(s) {
   $('household').open = !!s.inputs.ages || s.inputs.aid === true;
   render();
   const notes = ['Saved comparison reopened. Review prices and eligibility before choosing a plan.'];
-  if (s.providers.some(([label]) => !networks.get(label).length))
+  if (s.providers.some(([label]) => !networks.get(label).size))
     notes.push('A listing could not be matched. Remove it to see other plans.');
   if (selected.size !== s.selected.length) notes.push('Some saved plans are unavailable.');
   if ([...rules.values()].some((map) => ![...map.values()].some(Boolean)))

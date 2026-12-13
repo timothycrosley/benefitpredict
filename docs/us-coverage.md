@@ -107,4 +107,6 @@ Another 45 Kaiser plans support a prescription estimate using a pharmacy quote f
 
 3,420,644 clinician listings (438,885 matched, 803,030 with Medicare telehealth evidence), 86,387 retail pharmacy registrations (34,389 matched), 5,154 hospitals and 17,561 health centers.
 
+Insurer pharmacy tiers are available for 28,841 local registrations in 1,862 county areas across 32 markets. Of those, 27,440 have at least one preferred match in the default county catalog. Confirm the exact plan and drug price before filling.
+
 Markets with some coverage include 35 for prices, 44 for drug lists, 37 for pharmacy matches and 32 for clinician matches.

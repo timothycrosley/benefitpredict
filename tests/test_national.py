@@ -114,6 +114,15 @@ def test_us_network_and_pricing_integrity():
             )
             for group in sites["matches"] + doctors.get("matches", []):
                 assert all(pid[5:7] == name.stem for pid in group)
+            seen_levels = set()
+            for group, mask, indices in sites.get("pharmacyLevels", []):
+                assert len(mask) == len(sites["matches"][group])
+                assert set(mask) <= set("pn?-") and mask.strip("-")
+                for i in indices:
+                    assert i not in seen_levels
+                    seen_levels.add(i)
+                    assert sites["sites"][i][0] == "Pharmacy"
+                    assert sites["sites"][i][6] == group
             for site in sites["sites"]:
                 if isinstance(site[6], int):
                     assert sites["matches"][site[6]]
@@ -2296,3 +2305,27 @@ def test_nm_retail_filters_year_and_rejects_mixed_pharmacy_tiers():
     assert directory([store, other], products) == [
         ("Example, 1 Main, Test, 87501", None)
     ]
+
+
+def test_pharmacy_tiers_separate_market_years_and_conflicts(monkeypatch):
+    monkeypatch.syspath_prepend(str(SITE.parent.parent / "scripts"))
+    import national_pharmacies as ph
+    import national_places as places
+
+    pid = "12345GA0000001"
+    levels = {}
+    ph.record_level(levels, pid, "NON-PREFERRED")
+    ph.record_level(levels, pid + "@27", "preferred")
+    ph.record_level(levels, "unknown", "NETWORK")
+    ph.record_level(levels, "conflict", "nonpreferred")
+    ph.record_level(levels, "conflict", "preferred")
+    ph.record_level(levels, "conflict", "preferred")
+    row = ["Pharmacy", "Example", "Street", "Town", "30000", "", 0, None]
+    sites = {
+        "sites": [row, row],
+        "matches": [[pid, pid + "@27", "unknown", "conflict"]],
+    }
+    places.attach_levels(sites, "GA", {("GA", *row[1:6]): levels})
+    assert sites["pharmacyLevels"] == [[0, "np-?", [0, 1]]]
+    places.attach_levels(sites, "GA", {})
+    assert "pharmacyLevels" not in sites

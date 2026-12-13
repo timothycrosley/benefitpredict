@@ -127,6 +127,39 @@ def outlines(cache, index):
             )
 
 
+def pharmacy_levels(cache):
+    by_npi = json.loads((cache / "pharmacy-tiers.json").read_bytes())
+    levels = defaultdict(dict)
+    with (cache / "pharmacies.csv").open() as src:
+        for state, z, name, address, city, phone, npi in csv.reader(src):
+            if npi not in by_npi:
+                continue
+            entry = levels[state, name, address, city, z, phone]
+            for pid, value in by_npi[npi].items():
+                if entry.setdefault(pid, value) != value:
+                    entry[pid] = "?"
+    return levels
+
+
+def attach_levels(local, state, levels):
+    # The mask follows each site's own match group, including year suffixes.
+    masks = {}
+    for i, row in enumerate(local["sites"]):
+        if row[0] != "Pharmacy" or not isinstance(row[6], int):
+            continue
+        entry = levels.get((state, *row[1:6]))
+        if entry:
+            mask = "".join(entry.get(pid, "-") for pid in local["matches"][row[6]])
+            if mask.strip("-"):
+                masks.setdefault((row[6], mask), []).append(i)
+    if masks:
+        local["pharmacyLevels"] = [
+            [group, mask, rows] for (group, mask), rows in masks.items()
+        ]
+    else:
+        local.pop("pharmacyLevels", None)
+
+
 def locations(cache, community, raw, index, postal, centers, out):
     counties = {f: {"sites": [], "points": {}} for f in index}
     for f, border in outlines(cache, index):
@@ -172,6 +205,7 @@ def locations(cache, community, raw, index, postal, centers, out):
             r["Telephone Number"],
             info,
         )
+    levels = pharmacy_levels(cache)
     listed = json.loads((cache / "listed.json").read_text())
     allowed = {}
     for fips, local in counties.items():
@@ -209,6 +243,7 @@ def locations(cache, community, raw, index, postal, centers, out):
                 add("Pharmacy", state, z, name, address, city, phone)
     for fips, local in counties.items():
         local["matches"] = list(local["matches"])
+        attach_levels(local, index[fips], levels)
         save(out / (fips + ".json"), local)
     print("Sites", sum(len(d["sites"]) for d in counties.values()), flush=True)
 

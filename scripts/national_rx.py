@@ -36,6 +36,7 @@ def download(cache, url):
         url.startswith(
             (
                 "https://providermrf.uhc.com/",
+                "https://www22.elevancehealth.com/cms/PROVIDERS_GA_",
                 "https://assets.bcbsnc.com/assets/cms/data/providers-",
             )
         )

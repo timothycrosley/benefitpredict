@@ -148,7 +148,9 @@ export function decode(raw) {
     !list(s.providers) ||
     !s.providers.every(
       (pair) =>
-        Array.isArray(pair) && label(pair[0]) && (typeof pair[1] === 'boolean' || pair[1] === 'facility'),
+        Array.isArray(pair) &&
+        label(pair[0]) &&
+        (typeof pair[1] === 'boolean' || pair[1] === 'facility' || pair[1] === 'preferred'),
     ) ||
     !list(s.basket) ||
     !s.basket.every(
