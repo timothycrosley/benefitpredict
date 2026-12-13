@@ -1700,7 +1700,9 @@ def test_colorado_exact_strengths():
     rx = SITE / "rx"
     products = json.loads((rx / "products.json").read_bytes())["products"]
     mapping = json.loads((rx / "2027/CO.json").read_bytes())
-    data = json.loads((rx / "2027" / (mapping["21032CO0410073"] + ".json")).read_bytes())
+    data = json.loads(
+        (rx / "2027" / (mapping["21032CO0410073"] + ".json")).read_bytes()
+    )
     matches = matched_strengths(data["rows"], data["rules"], products)
     assert json.loads(json.dumps(matches)) == data["strengths"]
     assert len({code for doses in matches.values() for _, code in doses if code}) > 500
@@ -1736,3 +1738,25 @@ def test_ambetter_summaries():
             seen.add(pid)
     assert seen == SOURCES.keys()
     assert len(seen) == 27
+
+
+def test_louisiana_retail_schedules():
+    from collections import Counter
+
+    from scripts.national_louisiana import validate_lists
+    from scripts.national_tiers import documents
+
+    records = json.loads((SITE / "rx/retail/LA2027.json").read_bytes())
+    plans = documents(SITE, {"19636LA", "97176LA"})
+    assert len(plans) == 48
+    assert {
+        pid + "-" + suffix: url
+        for pid, variants in plans.items()
+        for suffix, url in variants.items()
+    } == {key: r["url"] for key, r in records.items()}
+    assert Counter(len(r["charges"]) for r in records.values()) == {2: 44, 3: 5, 4: 56}
+    assert all(r["laBlue"] for r in records.values())
+    assert (
+        records["97176LA0340010-06"]["charges"][1] == "20% up to $250 after deductible"
+    )
+    validate_lists(SITE, records)

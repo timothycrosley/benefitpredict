@@ -2287,7 +2287,7 @@ async function selectCounty() {
       load(currentSupplement() ? state.value + '27/' + id : state.value + '/' + file),
       travelFile(state.value, currentSupplement() ? 2027 : states[state.value][1]),
       videoFile(state.value, currentSupplement() ? 2027 : states[state.value][1]),
-      ['AL', 'WY'].includes(state.value) && states[state.value][1] === 2027
+      ['AL', 'LA', 'WY'].includes(state.value) && states[state.value][1] === 2027
         ? fetch('./rx/retail/' + state.value + '2027.json')
             .then((r) => (r.ok ? r.json() : null))
             .catch(() => null)

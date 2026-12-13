@@ -1209,3 +1209,36 @@ test('Ambetter 2027 matches five retail tiers to each NV and PA benefit summary'
   }
   assert.equal(total, 56);
 });
+
+test('Louisiana Blue matches the pharmacy design, formulation and exact summary', () => {
+  const read = (path) => JSON.parse(readFileSync(new URL('../site/us/' + path + '.json', import.meta.url)));
+  const data = read('data/LA/' + read('data/LA')['22001'][2]);
+  const schedules = read('rx/retail/LA2027');
+  const plans = data.plans;
+  for (const p of plans) attachRetail(p, schedules);
+  const two = plans.find((p) => p.id === '19636LA0220012');
+  const three = plans.find((p) => p.id === '19636LA0220005');
+  const four = plans.find((p) => p.id === '19636LA0220017');
+  function cost(p, label, name, allowed = 100) {
+    const rules = new Map([[p.id, planDrugRules(p, [[label, '001']], name)]]);
+    return estimateCare(p, [{ allowed, rules }], p.ded.at(-1))?.owe;
+  }
+  const generic = 'pantoprazole 20 MG Delayed Release Oral Tablet';
+  assert.equal(cost(two, 'GENERIC-SPECIALTY', generic), 40);
+  assert.equal(cost(two, 'BRAND-SPECIALTY', 'apixaban 5 MG Oral Tablet [Eliquis]'), 60);
+  assert.equal(cost(two, 'BRAND-SPECIALTY', 'raltegravir 400 MG Oral Tablet [Isentress]'), undefined);
+  assert.equal(cost(three, 'GENERIC-BRAND', generic), 15);
+  assert.equal(cost(three, 'GENERIC-BRAND', 'apixaban 5 MG Oral Tablet [Eliquis]', 3000), 500);
+  assert.equal(cost(three, 'GENERIC-BRAND', generic + ' [Protonix]'), undefined);
+  assert.equal(cost(three, 'GENERIC-BRAND', 'pantoprazole 40 MG Injection'), undefined);
+  assert.equal(cost(four, 'GENERIC-PREFERRED-BRAND', generic), 25);
+  assert.equal(cost(four, 'ZERO-COST-SHARE-PREVENTIVE', generic), undefined);
+  assert.equal(cost({ ...four, links: {} }, 'GENERIC-PREFERRED-BRAND', generic), undefined);
+  const silver = plans.find((p) => p.id === '97176LA0340010');
+  const reduced = applySavings(
+    price(silver, Object.keys(silver.rates)[0], 40, -1),
+    { credit: 0, variant: '06' },
+    -1,
+  ).plan;
+  assert.equal(cost(reduced, 'GENERIC-BRAND', generic), 7);
+});

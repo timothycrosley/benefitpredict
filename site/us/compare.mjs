@@ -257,7 +257,47 @@ export function attachRetail(plan, schedules) {
   }
 }
 
+// Louisiana Blue's combined labels have different meanings in each guide.
+// The three-tier feed has no tier number. Only match exact formulations
+// reviewed against the pinned 2027 guide, including generic vs brand.
+function louisianaTier(count, label, product) {
+  if (!product || /isentress/i.test(product)) return null;
+  if (count === 2) return ['GENERIC-SPECIALTY', 'BRAND-SPECIALTY'].indexOf(label) + 1;
+  if (count === 4)
+    return (
+      [
+        'GENERIC-PREFERRED-BRAND',
+        'PREFERRED-BRAND',
+        'NON-PREFERRED-GENERIC-NON-PREFERRED-BRAND',
+        'SPECIALTY',
+      ].indexOf(label) + 1
+    );
+  if (count !== 3 || label !== 'GENERIC-BRAND') return null;
+  if (/^apixaban (2\.5|5) MG Oral Tablet \[Eliquis\]$/i.test(product)) return 2;
+  return [
+    /^pantoprazole (20|40) MG Delayed Release Oral Tablet$/i,
+    /^omeprazole (10|20|40) MG Delayed Release Oral Capsule$/i,
+    /^levothyroxine sodium 0\.\d+ MG Oral Tablet$/i,
+    /^famotidine (20|40) MG Oral Tablet$/i,
+    /^fluoxetine (10|20) MG Oral Tablet$/i,
+    /^gabapentin (100|300|400) MG Oral Capsule$/i,
+    /^gabapentin (600|800) MG Oral Tablet$/i,
+    /^gabapentin 50 MG\/ML Oral Solution$/i,
+    /^lisdexamfetamine dimesylate (10|20|30|40|50|60|70) MG (Oral Capsule|Chewable Tablet)$/i,
+  ].some((form) => form.test(product))
+    ? 1
+    : null;
+}
+
 export function planDrugRules(plan, rules, productName) {
+  if (rules && plan.retail?.laBlue) {
+    return rules.map(([label, flags]) => {
+      const tier = louisianaTier(plan.retail.charges.length, label, productName);
+      return tier
+        ? ['Tier ' + tier, flags]
+        : [label, flags, 'Check the drug list for your exact tier and any exceptions'];
+    });
+  }
   // Only a matched RxNorm insulin formulation. Exclude supplies and
   // combinations with a second non-insulin active ingredient.
   if (
@@ -316,6 +356,10 @@ export function verifiedTierService(plan, tier) {
   }
   if (plan.missingReduction) return null;
   if (plan.retail && plan.retail.url === plan.links?.['Summary of benefits']) {
+    if (plan.retail.laBlue) {
+      const number = /^Tier ([1-4])$/.exec(tier)?.[1];
+      return number && plan.retail.charges[number - 1] ? tier + ' drugs' : null;
+    }
     const n = ['TIER-ONE', 'TIER-TWO', 'TIER-THREE', 'TIER-FOUR', 'TIER-FIVE', 'TIER-SIX'].indexOf(tier);
     return plan.retail.charges[n] ? 'Tier ' + (n + 1) + ' drugs' : null;
   }
@@ -350,7 +394,7 @@ export function drugService(plan, entries) {
   if (!entries || entries.length !== 1) return null;
   // California publishes the numbered tiers directly in its benefit designs.
   const tier = entries[0][0];
-  if (/^(21032CO|45142NV|15983PA)/.test(plan.id) || tier.startsWith('TIER-'))
+  if (plan.retail?.laBlue || /^(21032CO|45142NV|15983PA)/.test(plan.id) || tier.startsWith('TIER-'))
     return verifiedTierService(plan, tier);
   if (/^Tier [1-4]$/.test(tier) && /^(40513|70285|67138)CA/.test(plan.id) && plan.benefits[tier + ' drugs'])
     return tier + ' drugs';

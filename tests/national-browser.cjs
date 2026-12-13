@@ -1100,6 +1100,26 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     );
     await audit();
     await page.setViewportSize({ width: 360, height: 800 });
+    await page.selectOption('#state', 'LA');
+    await page.selectOption('#county', '22001');
+    await mode('medicines');
+    await page.waitForSelector('#drug:enabled');
+    await page.fill('#drug', 'pantoprazole 20mg');
+    await page
+      .locator('#drugChoices button')
+      .filter({ hasText: 'pantoprazole 20 MG Delayed Release Oral Tablet' })
+      .first()
+      .click();
+    for (const [id, charge] of [
+      ['19636LA0220005', '$15 after deductible'],
+      ['19636LA0220012', '40% after deductible'],
+      ['19636LA0220017', '$25'],
+    ]) {
+      const row = page.locator('#drugPlans article').filter({ hasText: id });
+      assert.ok((await row.textContent()).includes('One-month retail cost sharing · ' + charge));
+      assert.equal(await row.getByText('Louisiana Blue drug tiers ↗').count(), 1);
+    }
+    await audit();
     await page.selectOption('#state', 'WY');
     await page.selectOption('#county', '56001');
     await mode('medicines');

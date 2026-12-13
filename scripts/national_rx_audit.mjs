@@ -7,6 +7,7 @@ import {
   estimateCare,
   formularyRows,
   hasSupplement,
+  planDrugRules,
 } from '../site/us/compare.mjs';
 
 function read(file) {
@@ -25,7 +26,8 @@ for (const [state, [, year]] of Object.entries(read('data/states'))) {
   const current = hasSupplement(state);
   const folder = current ? 'rx/2027/' : 'rx/';
   const mapping = read(folder + state);
-  const retail = ['AL', 'WY'].includes(state) && year === 2027 ? read('rx/retail/' + state + year) : null;
+  const retail =
+    ['AL', 'LA', 'WY'].includes(state) && year === 2027 ? read('rx/retail/' + state + year) : null;
   const historical =
     ['IL', 'NM', 'KY'].includes(state) && !current && year === 2026
       ? read('standards/' + state + year)
@@ -41,7 +43,8 @@ for (const [state, [, year]] of Object.entries(read('data/states'))) {
       known.add(plan.id);
       if (retail) attachRetail(plan, retail);
       if (historical) attachHistorical(plan, historical, data.year);
-      if (!byList.has(file)) {
+      const groupKey = plan.retail?.laBlue ? file + ':' + plan.retail.charges.length : file;
+      if (!byList.has(groupKey)) {
         const list = read(folder + file);
         if (list.year !== (current ? 2027 : year)) throw Error('Wrong drug year for ' + plan.id);
         const groups = new Map();
@@ -54,14 +57,15 @@ for (const [state, [, year]] of Object.entries(read('data/states'))) {
         const tiers = new Map();
         for (const [code, refs] of groups) {
           if (refs.size !== 1) continue;
-          const entry = list.rules[[...refs][0]];
+          const raw = list.rules[[...refs][0]];
+          const entry = plan.retail?.laBlue ? planDrugRules(plan, [raw], products[code][0])[0] : raw;
           if (!tiers.has(entry[0])) tiers.set(entry[0], { entry, codes: [] });
           tiers.get(entry[0]).codes.push(code);
         }
-        byList.set(file, tiers);
+        byList.set(groupKey, tiers);
       }
       let used = false;
-      for (const { entry, codes } of byList.get(file).values()) {
+      for (const { entry, codes } of byList.get(groupKey).values()) {
         const rules = new Map([[plan.id, [entry]]]);
         // Probe tier interpretability with a fixed price, independent of fill size.
         const cost = estimateCare(plan, [{ rules, allowed: 100 }]);

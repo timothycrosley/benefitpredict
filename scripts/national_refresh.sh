@@ -31,6 +31,7 @@ uv run --frozen python scripts/national_travel.py "$cache"
 uv run --frozen python scripts/national_inputs.py "$cache"
 uv run --frozen python scripts/national_drug_prices.py "$cache" --download
 uv run --frozen python scripts/national_rx.py "$cache/mr" --download
+uv run --frozen python scripts/national_louisiana.py "$cache/tiers/la"
 uv run --frozen python scripts/national_tiers.py "$cache/tiers/sbc"
 uv run --frozen python scripts/national_pharmacies.py "$cache" --download
 uv run --frozen python scripts/national_clinicians.py "$cache" --download
