@@ -1204,6 +1204,49 @@ test('Highmark regional schedules price all 120 standard and 72 reduced designs'
   assert.equal(videoVisits(null, ne), null);
 });
 
+test('Nevada Kaiser and Imperial use on-exchange records and separate Silver reductions', () => {
+  const read = (name) =>
+    JSON.parse(readFileSync(new URL('../site/us/data/NV27/' + name + '.json', import.meta.url)));
+  const plans = new Map();
+  for (const f of ['32031', '32003'])
+    for (const p of read(f).plans) if (/^(41094|43314)NV/.test(p.id)) plans.set(p.id, p);
+  assert.equal(plans.size, 17);
+  let count = 0;
+  for (const base of plans.values()) {
+    for (const variant of ['', ...Object.keys(base.variants || {})]) {
+      count++;
+      const plan = variant ? applySavings({ plan: base }, { variant, credit: 0 }, -1).plan : base;
+      const key = plan.id + '-' + (variant || '01');
+      if (key === '41094NV0030072-01') {
+        assert.match(plan.links['Plan contract'], /on-silver-6500-nv-en[.]pdf$/);
+        assert.deepEqual(plan.examples, [null, null, null]);
+        assert.equal(videoVisits(null, plan)['Urgent care'], 'Teladoc general medical urgent care');
+        assert.equal(estimateCare(plan, [{ service: 'Urgent care', allowed: 120 }]).owe, 50);
+      } else {
+        assert.ok(plan.links['Summary of benefits'].includes(key));
+        assert.ok(plan.examples.every((x) => x > 0));
+        assert.ok(plan.summaryApprovals['Outpatient facility fee']);
+        assert.equal(videoVisits(null, plan), null);
+      }
+      for (const service of Object.keys(plan.benefits)) {
+        const estimate = estimateCare(plan, [{ service, allowed: 200 }]);
+        assert.ok(estimate && estimate.owe >= 0 && estimate.owe <= 200, key + ' ' + service);
+      }
+      assert.equal(plan.family.max[0][0], plan.max[0]);
+      assert.equal(plan.family.ded[0][0], plan.ded[0]);
+    }
+  }
+  assert.equal(count, 38);
+  const imperial = plans.get('43314NV0010002');
+  assert.deepEqual(
+    ['04', '05', '06'].map((k) => imperial.variants[k].ded[0]),
+    [6000, 1300, 300],
+  );
+  assert.equal(imperial.variants['04'].benefits.Specialist, '$80');
+  assert.equal(plans.get('41094NV0030047').benefits['Primary care'], '$5 after deductible');
+  assert.match(plans.get('41094NV0030026').summaryApprovals.Imaging, /Some procedures/);
+});
+
 test('Nevada CareSource uses the correct summary and tier for each 2027 marketplace variant', () => {
   const read = (path) => JSON.parse(readFileSync(new URL('../site/us/' + path + '.json', import.meta.url)));
   const mapping = read('rx/2027/NV');

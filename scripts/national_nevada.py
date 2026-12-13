@@ -9,10 +9,12 @@ from pathlib import Path
 
 if __package__:
     from .national_caresource import attach as caresource
+    from .national_nv_sbc import attach as marketplace
     from .national_sbc import ambetter, fetch, numbers, text_pdf
     from .national_select import attach
 else:
     from national_caresource import attach as caresource
+    from national_nv_sbc import attach as marketplace
     from national_sbc import ambetter, fetch, numbers, text_pdf
     from national_select import attach
 
@@ -135,6 +137,8 @@ def enrich(cache, p):
             ambetter(cache, p)
         elif p["id"].startswith("35107NV"):
             caresource(cache / "caresource", p)
+        elif p["id"].startswith(("41094NV", "43314NV")):
+            marketplace(cache / "marketplace", p)
 
 
 def catalog(cache):

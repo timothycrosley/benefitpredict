@@ -55,11 +55,11 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 | Wisconsin | 2027 | 72 | 279 | 230 | 214 | 0 | 1,332 | 730 | 81,512 | 18,928 | 141 | 319 |
 | Wyoming | 2027 | 23 | 29 | 29 | 29 | 0 | 169 | 75 | 5,775 | 3,908 | 31 | 23 |
 
-1,409 base plans have at least one medical benefit note mentioning preapproval in CMS filings. Notes may describe exceptions or conditional requirements. Missing notes do not establish that approval is unnecessary.
+1,409 base plans have at least one medical benefit note mentioning preapproval in CMS filings. Another 16 have preapproval notes from insurer benefit summaries. Notes may describe exceptions or conditional requirements. Missing notes do not establish that approval is unnecessary.
 
 4,577 base plans have searchable filing explanations or exclusions. Of those, 1,417 include a note for the preventive care, screening and immunization benefit. Notes can be generic and are separate from the cost-sharing rules.
 
-1,543 base plans have a reviewed $0 virtual visit option. This includes 771 for primary care, 884 for urgent care and 120 for outpatient mental health. A plan can have several options. Provider and service restrictions apply.
+1,544 base plans have a reviewed $0 virtual visit option. This includes 771 for primary care, 885 for urgent care and 120 for outpatient mental health. A plan can have several options. Provider and service restrictions apply.
 
 1,385 base plans match a reviewed 2027 insurer rewards program (Health Perks 363, My Health Pays 538, Oscar Unlocks 484). These are program matches, not individual eligibility determinations. Rewards are excluded by default.
 
@@ -77,9 +77,9 @@ Individual service search can price at least one visit, test or supply on a non-
 
 Additional care examples can be priced in 2,591 of 2,591 county areas with 2027 data, including 888 with no local rate file. In 1,618 areas at least one example uses only county prices. This tests a complete example for one member on at least one non-catastrophic base plan before ZIP and household filters. Nonlocal samples never count toward the Rates column.
 
-All three standardized patient cost examples (birth, diabetes and fracture) are available for 5,056 of 6,163 base products. Reduced cost-sharing variants are counted separately from their base plan in the calculator and excluded from this count.
+All three standardized patient cost examples (birth, diabetes and fracture) are available for 5,072 of 6,163 base products. Reduced cost-sharing variants are counted separately from their base plan in the calculator and excluded from this count.
 
-Complete family deductible and out-of-pocket thresholds are available for 5,657 of 6,163 base products. This requires both per-person and group amounts for all medical and drug balances. A missing drug threshold alone does not block a medical estimate.
+Complete family deductible and out-of-pocket thresholds are available for 5,674 of 6,163 base products. This requires both per-person and group amounts for all medical and drug balances. A missing drug threshold alone does not block a medical estimate.
 
 Separate facility directories contain 173,105 location listings for 3,034 products across 2,404 counties in 40 states. The median compressed file is 0.9 KiB. These listings may overlap the general hospital directory and do not establish individual clinician participation.
 

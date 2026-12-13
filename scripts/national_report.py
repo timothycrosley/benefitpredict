@@ -136,6 +136,9 @@ def report():
                 )
             directory_sizes.append(size)
         c["plans"] = len(plans)
+        c["summaryApprovals"] = sum(
+            bool(p.get("summaryApprovals")) for p in plans.values()
+        )
         notes = US / "approvals" / f"{code}{year}.json"
         if notes.exists():
             matched = read(notes)["plans"]
@@ -200,7 +203,7 @@ def report():
             "|",
         )
     print(
-        f"\n{totals['approval']:,} base plans have at least one medical benefit note mentioning preapproval in CMS filings. Notes may describe exceptions or conditional requirements. Missing notes do not establish that approval is unnecessary."
+        f"\n{totals['approval']:,} base plans have at least one medical benefit note mentioning preapproval in CMS filings. Another {totals['summaryApprovals']:,} have preapproval notes from insurer benefit summaries. Notes may describe exceptions or conditional requirements. Missing notes do not establish that approval is unnecessary."
     )
     print(
         f"\n{totals['filings']:,} base plans have searchable filing explanations or exclusions. Of those, {totals['prevention']:,} include a note for the preventive care, screening and immunization benefit. Notes can be generic and are separate from the cost-sharing rules."

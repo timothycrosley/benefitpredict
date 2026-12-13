@@ -264,8 +264,8 @@ def test_nevada_2027_exchange():
         if county == "32003":
             assert len(plans) == 90
     assert (len(unique), total) == (110, 1016)
-    assert sum(bool(p["benefits"]) for p in unique.values()) == 71
-    assert sum(bool(p.get("variants")) for p in unique.values()) == 16
+    assert sum(bool(p["benefits"]) for p in unique.values()) == 88
+    assert sum(bool(p.get("variants")) for p in unique.values()) == 23
     assert unique["95865NV0030018"]["benefits"]["Primary care"] == "50% up to $25"
     assert unique["45142NV0010002"]["benefits"]["Preferred generic drugs"] == "$3"
     rx = SITE / "rx/2027"

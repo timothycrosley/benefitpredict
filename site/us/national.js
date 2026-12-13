@@ -636,12 +636,14 @@ function videoDetails(plan, offers, savings, used) {
     'a',
     plan.links['Member payment summary']
       ? 'Select Health member payment summary (PDF)'
-      : plan.virtualCare
-        ? 'Highmark Virtual Choice benefits (PDF)'
-        : 'CMS benefits file (ZIP) · ' + plan.id + '-' + (plan.suffix || '01'),
+      : plan.virtualCare && plan.links['Plan contract']
+        ? 'Plan contract (PDF)'
+        : plan.virtualCare
+          ? 'Highmark Virtual Choice benefits (PDF)'
+          : 'CMS benefits file (ZIP) · ' + plan.id + '-' + (plan.suffix || '01'),
   );
   source.href = plan.virtualCare
-    ? plan.links['Member payment summary'] || plan.links['Highmark plan guide']
+    ? plan.links['Member payment summary'] || plan.links['Plan contract'] || plan.links['Highmark plan guide']
     : videoData.source;
   box.append(source);
   return box;
@@ -1724,7 +1726,14 @@ function planIdLabel(p) {
       : 'HealthSource RI chart'
     : 'Plan ID ' + p.id + '-' + (p.suffix || '01');
 }
+function networkNote(p) {
+  return p?.id.startsWith('43314NV') && p.suffix && p.summaryApprovals
+    ? 'These estimates use the regular in-network rate. Care through an Indian Health Care Provider or with their referral may cost less.'
+    : '';
+}
 function addServiceNotes(details, p) {
+  const note = networkNote(p);
+  if (note) details.append(element('p', note, 'hint'));
   if (p.links?.['Highmark plan guide'])
     details.append(
       element(
@@ -1850,6 +1859,7 @@ function addPlanLinks(details, p) {
     if (
       !url ||
       (p.missingReduction && /benefits/i.test(name)) ||
+      (p.id === '41094NV0030072' && p.suffix && name === 'Plan contract') ||
       (p.suffix && p.links['Highmark plan guide'] && name === 'Filed benefits')
     )
       continue;
@@ -2116,7 +2126,14 @@ async function approvalNotes(container, plan, services, matchesOnly = false) {
   const unknown =
     'Preapproval rules are incomplete. Ask the insurer about the exact procedure and location before scheduled care.';
   if (!matchesOnly) slot.append(element('p', unknown, 'small'));
-  if (!plan || plan.missingReduction || !approvalMarkets.includes(key)) return;
+  if (!plan || plan.missingReduction) return;
+  const summary = plan.links?.['Summary of benefits'];
+  if (plan.summaryApprovals && summary) {
+    const notes = Object.entries(plan.summaryApprovals).map(([service, text]) => [service, service, text]);
+    showApprovalNotes(slot, notes, services, matchesOnly, unknown, summary, 'Plan benefit summary');
+    return;
+  }
+  if (!approvalMarkets.includes(key)) return;
   if (!approvalFiles.has(key)) {
     approvalFiles.set(
       key,
@@ -2133,9 +2150,21 @@ async function approvalNotes(container, plan, services, matchesOnly = false) {
   }
   const file = await approvalFiles.get(key);
   const id = plan.id + '-' + (plan.suffix || '01');
-  const notes = (file?.plans[id] || [])
-    .map((i) => file.notes[i])
-    .filter(([service]) => !services || services.has(service));
+  if (!file) return;
+  const rows = (file.plans[id] || []).map((i) => file.notes[i]);
+  showApprovalNotes(
+    slot,
+    rows,
+    services,
+    matchesOnly,
+    unknown,
+    file.source,
+    'CMS benefits file (ZIP) · ' + id,
+  );
+}
+
+function showApprovalNotes(slot, rows, services, matchesOnly, unknown, url, label) {
+  const notes = rows.filter(([service]) => !services || services.has(service));
   if (!notes.length) return;
   const group = element('details');
   const title = services
@@ -2154,8 +2183,8 @@ async function approvalNotes(container, plan, services, matchesOnly = false) {
   for (const [wording, names] of grouped) {
     group.append(element('strong', names.join(' · ')), element('p', wording, 'small'));
   }
-  const source = element('a', 'CMS benefits file (ZIP) · ' + id);
-  source.href = file.source;
+  const source = element('a', label);
+  source.href = url;
   group.append(source);
   slot.replaceChildren(group);
 }
@@ -2279,6 +2308,7 @@ function priceBill() {
         .join(' · ')
     : '';
   $('billNote').textContent =
+    (networkNote(p) ? networkNote(p) + ' ' : '') +
     (p?.blueRetail && service.value.endsWith(' drugs') ? pharmacyNote(p) + ' ' : '') +
     (p?.links?.['Member payment summary'] && service.value.endsWith(' drugs')
       ? 'Use the tier for a covered 30-day fill. Confirm specialty rules, drug exceptions and brand substitution charges. '
