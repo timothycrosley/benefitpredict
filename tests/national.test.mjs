@@ -1038,3 +1038,23 @@ test('Colorado prices early visits per person and keeps county examples out of r
   assert.equal(estimateCare(anthem, [visit], 0, 0, 1, 3).owe, 180);
   assert.equal(estimateCare(anthem, [visit, visit, visit, { ...visit, member: 1 }], 0, 0, 2).owe, 200);
 });
+
+test('Maine Clear Choice keeps sample premiums separate and prices covered visits through the limit', () => {
+  const data = JSON.parse(readFileSync(new URL('../site/us/standards/ME2027.json', import.meta.url)));
+  assert.equal(Object.keys(data.counties).length, 16);
+  assert.equal(data.silver.length, 6);
+  assert.equal(data.plans.length, 7);
+  for (const p of data.plans) {
+    assert.equal(p.rates, undefined);
+    for (const service of Object.keys(p.benefits)) {
+      const item = { service, allowed: 300 };
+      const first = estimateCare(p, [item]);
+      assert.ok(Number.isFinite(first.owe));
+      if (p.freeVisits[service]) {
+        assert.equal(first.owe, 0);
+        assert.equal(estimateCare(p, [item, item]).owe, Number(p.benefits[service].slice(1)));
+      }
+    }
+    assert.equal(estimateCare(p, [{ service: 'Emergency room', allowed: 50000 }]).owe, p.max[0]);
+  }
+});

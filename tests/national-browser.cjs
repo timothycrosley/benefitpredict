@@ -852,8 +852,14 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.selectOption('#scenario', '-1');
     assert.ok(await page.isHidden('#leader'));
     const coQuote = 'form[id^="quote-"]';
-    await page.locator(coQuote + ' input').first().fill('432.10');
-    await page.locator(coQuote + ' button').first().click();
+    await page
+      .locator(coQuote + ' input')
+      .first()
+      .fill('432.10');
+    await page
+      .locator(coQuote + ' button')
+      .first()
+      .click();
     assert.match(await page.textContent('#leader'), /Your quote.*432.10/);
     await page.fill('#age', '43');
     assert.ok(await page.isHidden('#leader'));
@@ -1146,6 +1152,22 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.waitForSelector('#standardDesigns ul');
     assert.match(await page.textContent('#standardDesigns'), /Aitkin County.*573.02.*998.97/s);
     assert.equal(await page.locator('#standardDesigns li').count(), 2);
+    await page.selectOption('#state', 'ME');
+    await page.selectOption('#county', '23005');
+    await page.waitForSelector('#standardDesigns:not([hidden])');
+    assert.ok(!urls.some((u) => u.includes('/standards/ME')));
+    await page.click('#standardDesigns > summary');
+    await page.waitForSelector('.designGrid');
+    assert.match(await page.textContent('#standardDesigns'), /Cumberland County.*597.98.*778.89/s);
+    assert.equal(await page.locator('.designGrid > div').count(), 7);
+    await page.fill('#standardDesigns .fields input:not([required])', '150');
+    await page.fill('#standardDesigns .fields input[required]', '3');
+    await page.locator('.designGrid input').first().fill('250');
+    assert.match(
+      await page.locator('.designGrid > div').first().textContent(),
+      /First visit free.*90.00.*3,090.00/,
+    );
+    await audit();
     await page.selectOption('#state', 'CT');
     await page.selectOption('#county', '09001');
     await page.waitForSelector('#standardDesigns:not([hidden])');

@@ -143,6 +143,12 @@ The [Minnesota Department of Commerce supplemental table](https://mn.gov/commerc
 
 The refresh runs `scripts/national_minnesota.py` with Poppler. It verifies the source digest, matches every county by name, checks the carrier counts and stores amounts as integer cents. Review updated carrier names and columns before changing the digest.
 
+## Maine Clear Choice designs
+
+Run `python scripts/national_maine.py CACHE/maine` to build the optional 2027 comparison for all 16 counties. The [state design chart](https://www.maine.gov/pfr/insurance/sites/maine.gov.pfr.insurance/files/inline-files/Clear%20Choice%20Final%20Plan%20Design%20Chart%20PY2027%20%2B%20CSR%20Plans.pdf) supplies seven standard designs from Bronze through Platinum and six reduced Silver threshold schedules. Review both pages when refreshing. The estimator handles one service at a time and counts the first primary care or behavioral health visit as free. It excludes catastrophic and off-exchange designs. The reduced Silver table only lists thresholds and coinsurance. Confirm actual service copays with the carrier.
+
+[Maine United Health](https://www.maineunitedhealth.com/2027-rates) collected the November 8, 2026 CoverME.gov examples for one nonsmoker age 40 in one ZIP per county. They are separate from annual estimates, which use only the visitor’s quote. The complete plan comparison still uses the historical 2026 catalog.
+
 ## Connecticut standard designs
 
 The Connecticut county view includes a separate 2027 calculator using [Access Health CT standard designs](https://agency.accesshealthct.com/healthplaninformation). It compares repeated visits for one medical service and optional personal premium quotes for one person. The estimates start with an unused deductible and spending limit. They exclude drug costs, family balances, additional services and nonstandard plans. Confirm the exact design, network and Silver eligibility with Access Health CT.

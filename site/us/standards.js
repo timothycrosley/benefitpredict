@@ -52,24 +52,7 @@ function minnesota(box, county, area, source) {
   );
 }
 
-const files = {};
-export async function show(box, fips, county, state) {
-  files[state] ??= fetch('./standards/' + state + '2027.json')
-    .then((r) => {
-      if (!r.ok) throw new Error();
-      return r.json();
-    })
-    .catch(() => {
-      delete files[state];
-      return null;
-    });
-  const data = await files[state];
-  const area = data?.counties[fips];
-  if (!area) {
-    box.textContent = 'Unable to load 2027 information. Close and reopen to retry.';
-    return;
-  }
-  if (state === 'MN') return minnesota(box, county, area, data.source);
+function connecticutRates(county, area, data) {
   const rates = el('details');
   rates.append(el('summary', 'Monthly premium examples for ' + county));
   rates.append(
@@ -89,6 +72,76 @@ export async function show(box, fips, county, state) {
     ),
     link('Access Health CT rate analysis · pages 38 and 52 (PDF)', data.source + '#page=38'),
   );
+  return rates;
+}
+
+function maineRates(county, area, data) {
+  const rates = el('details');
+  const [bronze, silver, gold] = area.prices.map((cents) => money.format(cents / 100));
+  rates.append(
+    el('summary', 'Monthly premium examples for ' + county),
+    el(
+      'p',
+      'One 40-year-old nonsmoker before savings in a sample ZIP. Your ZIP and age can change the price.',
+    ),
+    el('p', 'Lowest Bronze · ' + bronze + ' (' + area.carrier + ')'),
+    el('p', 'Benchmark Silver · ' + silver),
+    el('p', 'Lowest Gold · ' + gold),
+    link('Maine United Health · CoverME.gov examples from Nov 8, 2026 ↗', data.source),
+  );
+  return rates;
+}
+
+function silverLimits(data) {
+  const details = el('details');
+  details.append(
+    el('summary', 'Reduced Silver deductibles and spending limits'),
+    el(
+      'p',
+      'If CoverME.gov confirms cost-sharing reductions, check your Silver version below. The calculator uses standard benefits only.',
+    ),
+  );
+  for (const [i, [level, ded, limit, percent]] of data.silver.entries())
+    details.append(
+      el(
+        'p',
+        'Silver ' +
+          level +
+          ' · ' +
+          (i % 2 ? '$6,000' : '$4,500') +
+          ' design · ' +
+          money.format(ded) +
+          ' deductible · ' +
+          money.format(limit) +
+          ' limit · ' +
+          percent +
+          '% coinsurance',
+      ),
+    );
+  details.append(link('Maine Bureau of Insurance · Silver designs (PDF) ↗', data.chart + '#page=2'));
+  return details;
+}
+
+const files = {};
+export async function show(box, fips, county, state) {
+  files[state] ??= fetch('./standards/' + state + '2027.json')
+    .then((r) => {
+      if (!r.ok) throw new Error();
+      return r.json();
+    })
+    .catch(() => {
+      delete files[state];
+      return null;
+    });
+  const data = await files[state];
+  const area = data?.counties[fips];
+  if (!area) {
+    box.textContent = 'Unable to load 2027 information. Close and reopen to retry.';
+    return;
+  }
+  if (state === 'MN') return minnesota(box, county, area, data.source);
+  const maine = state === 'ME';
+  const rates = maine ? maineRates(county, area, data) : connecticutRates(county, area, data);
   const fields = el('div', null, 'fields');
   const service = field(fields, 'In-network service', el('select'));
   for (const name of Object.keys(data.plans[0].benefits)) service.append(new Option(name, name));
@@ -118,7 +171,8 @@ export async function show(box, fips, county, state) {
     card.append(annual);
     results.append(card);
     const update = () => {
-      rule.textContent = plan.benefits[service.value];
+      rule.textContent =
+        (plan.freeVisits?.[service.value] ? 'First visit free, then ' : '') + plan.benefits[service.value];
       const valid = allowed.validity.valid && allowed.value !== '' && quantity.validity.valid;
       const items = valid
         ? Array.from({ length: quantity.valueAsNumber }, () => ({
@@ -149,9 +203,12 @@ export async function show(box, fips, county, state) {
   box.replaceChildren(
     el(
       'p',
-      'Compare 2027 standard designs for one person. Check the exact design on your plan. Silver 73, 87 and 94 require eligibility for reduced cost sharing. Other designs and insurer exceptions can differ.',
+      maine
+        ? 'Compare seven 2027 Clear Choice designs for one person. Availability varies by insurer and ZIP. Check your exact plan, network tier and any shared visit limits. These designs exclude catastrophic plans and reduced Silver variants.'
+        : 'Compare 2027 standard designs for one person. Check the exact design on your plan. Silver 73, 87 and 94 require eligibility for reduced cost sharing. Other designs and insurer exceptions can differ.',
     ),
     rates,
+    ...(maine ? [silverLimits(data)] : []),
     el('h3', 'Estimate one type of care'),
     fields,
     el(
@@ -160,6 +217,8 @@ export async function show(box, fips, county, state) {
       'small',
     ),
     results,
-    link('Check 2027 plans and get quotes at Access Health CT ↗', 'https://www.accesshealthct.com/'),
+    maine
+      ? link('Check 2027 plans and get quotes at CoverME.gov ↗', 'https://www.coverme.gov/')
+      : link('Check 2027 plans and get quotes at Access Health CT ↗', 'https://www.accesshealthct.com/'),
   );
 }

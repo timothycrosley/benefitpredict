@@ -2242,11 +2242,13 @@ async function selectCounty() {
   history.replaceState(null, '', '#' + state.value + (id ? '/' + id : '') + (archive ? '/2026' : ''));
   hide(id ? 'Loading plans…' : 'Choose a county to see its plans.');
   if (!id) return;
-  $('standardDesigns').hidden = !['CT', 'MN'].includes(state.value);
+  $('standardDesigns').hidden = !['CT', 'MN', 'ME'].includes(state.value);
   $('standardDesigns').querySelector('summary').textContent =
-    state.value === 'MN'
-      ? '2027 Minnesota · Insurers and Silver premiums in ' + counties[id][0]
-      : '2027 Connecticut · Compare standard care costs and county premium examples';
+    state.value === 'ME'
+      ? '2027 Maine · Compare Clear Choice care costs and county premium examples'
+      : state.value === 'MN'
+        ? '2027 Minnesota · Insurers and Silver premiums in ' + counties[id][0]
+        : '2027 Connecticut · Compare standard care costs and county premium examples';
   const [name, region, file] = counties[id];
   try {
     const [data, travel, video, retail, hcsc] = await Promise.all([
