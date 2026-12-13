@@ -60,7 +60,7 @@ const exchanges = {
   VA: 'https://www.marketplace.virginia.gov/',
 };
 let archive = false;
-const hasSupplement = (code) => ['OR', 'CA', 'GA', 'RI', 'NJ', 'NV'].includes(code);
+const hasSupplement = (code) => ['OR', 'CA', 'GA', 'RI', 'NJ', 'NV', 'PA'].includes(code);
 const currentSupplement = () => hasSupplement(state.value) && !archive;
 const isOregon = () => state.value === 'OR' && !archive;
 function mode(id, directoryPlan) {
@@ -200,7 +200,8 @@ function premiumsOnly(p) {
   return (
     !!p &&
     !archive &&
-    ((state.value === 'NJ' && p.ded[0] == null) || (state.value === 'NV' && !Object.keys(p.benefits).length))
+    ((['NJ', 'PA'].includes(state.value) && p.ded[0] == null) ||
+      (state.value === 'NV' && !Object.keys(p.benefits).length))
   );
 }
 
@@ -208,16 +209,23 @@ function estimateAction(plan, featured = false) {
   if (premiumsOnly(plan)) {
     const link = element(
       'a',
-      state.value === 'NV'
-        ? 'Check benefits at Nevada Health Link ↗'
-        : 'Check benefits at Get Covered New Jersey ↗',
+      state.value === 'PA'
+        ? 'Check benefits at Pennie ↗'
+        : state.value === 'NV'
+          ? 'Check benefits at Nevada Health Link ↗'
+          : 'Check benefits at Get Covered New Jersey ↗',
     );
     link.href = exchanges[state.value];
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
     return link;
   }
-  const btn = element('button', featured ? 'Estimate care costs →' : 'Estimate care costs', 'secondary');
+  const manual = state.value === 'PA' && !archive && !Object.keys(plan.benefits).length;
+  const btn = element(
+    'button',
+    manual ? 'Enter a copay to estimate costs' : featured ? 'Estimate care costs →' : 'Estimate care costs',
+    'secondary',
+  );
   btn.onclick = () => openBill(plan.id);
   return btn;
 }
@@ -615,6 +623,9 @@ function render() {
                       : '') +
                     ' Assumes the entire premium qualifies. Confirm the final amount with Covered California.'
                   : '') +
+                (state.value === 'PA'
+                  ? ' Assumes the full premium qualifies. Confirm savings and local availability with Pennie.'
+                  : '') +
                 (state.value === 'NV'
                   ? ' Assumes the full premium qualifies. Confirm the amount at Nevada Health Link.'
                   : '') +
@@ -857,7 +868,7 @@ function render() {
   const ranked = matches.filter((row) => row.total != null).length;
   const sorted = matches.slice().sort(sortBy('total'));
   const best = sorted[0];
-  const withBenefits = sorted.find((row) => !premiumsOnly(row.plan));
+  const withBenefits = sorted.find((row) => Object.keys(row.plan.benefits).length);
   $('custom').disabled = !withBenefits;
   $('custom').onclick = () => openBill(withBenefits?.plan.id);
   $('leader').hidden = best?.total == null || onlySelected;
@@ -1257,6 +1268,10 @@ async function selectState(wanted, historical = false) {
     if (hasSupplement(code)) {
       if (code === 'CA' && !archive)
         $('year').append('2027 rates use your ZIP and county. Standard plan benefits may have exceptions.');
+      if (code === 'PA' && !archive)
+        $('year').append(
+          '2027 nonsmoker premiums come from approved Pennsylvania rate filings. Some plans have only general benefit limits. Check your network tier, family deductible and savings at Pennie.',
+        );
       if (code === 'NV' && !archive)
         $('year').append(
           '2027 premiums and individual deductibles come from Nevada’s rate review. Visit estimates are limited to plans with verified marketplace benefits. Confirm plan details at Nevada Health Link.',

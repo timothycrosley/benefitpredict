@@ -35,6 +35,127 @@ def examples(text):
     return totals
 
 
+def fetch(path, url):
+    if not path.exists():
+        path.parent.mkdir(exist_ok=True, parents=True)
+        raw = subprocess.check_output(
+            [
+                "curl",
+                "-fsSL",
+                "--proto",
+                "=https",
+                "--max-filesize",
+                "90000000",
+                "-b",
+                "",
+                "--retry",
+                "2",
+                "--max-time",
+                "75",
+                url,
+            ]
+        )
+        if path.suffix.lower() == ".pdf" and not raw.startswith(b"%PDF"):
+            raise ValueError(path.name)
+        path.write_bytes(raw)
+    return path
+
+
+def numbers(text):
+    return [int(n.replace(",", "")) for n in re.findall(r"\$([\d,]+)", text)]
+
+
+def text_pdf(cache, url):
+    path = fetch(cache / url.split("/")[-1], url)
+    return subprocess.check_output(["pdftotext", "-layout", path, "-"], text=True)
+
+
+def ambetter(cache, p):
+    state = p["id"][5:7]
+    assert state in ("NV", "PA")
+    p["type"] = "HMO"
+    if state == "NV":
+        p["issuer"] = "Ambetter from SilverSummit Healthplan"
+    p["links"]["Plan documents"] = (
+        f"https://www.ambetterhealth.com/en/{state.lower()}/2027-brochures/"
+    )
+    for suffix in ["01", "04", "05", "06"] if p["metal"] == "Silver" else ["01"]:
+        code = p["id"] + "-" + suffix
+        url = "https://api.centene.com/SBC/2027/" + code + ".pdf"
+        raw = text_pdf(cache, url)
+        text = " ".join(raw.split())
+        assert code in text and "01/01/2027" in text and "Plan Type: HMO" in text
+        if suffix == "01":
+            target = p
+            p["links"]["Summary of benefits"] = url
+            assert (
+                "You can see the specialist you choose" in text
+                or "referral before you see" in text
+            )
+            p["referral"] = (
+                "No" if "You can see the specialist you choose" in text else "Yes"
+            )
+        else:
+            target = p.setdefault("variants", {}).setdefault(suffix, {"summary": url})
+        ded, family, cap, family_cap = numbers(text[:3300])
+        assert family == 2 * ded and family_cap == 2 * cap
+        # Pennsylvania's rate exhibit reports reduced deductibles on
+        # Ambetter Silver rows. The -01 SBC supplies standard benefits.
+        if state == "NV" or p["metal"] != "Silver":
+            assert suffix != "01" or p["ded"] == [ded], code
+        assert f"For network providers: ${cap:,}" in text
+        target.update(
+            ded=[ded],
+            max=[cap],
+            family={"ded": [[ded, family]], "max": [[cap, family_cap]]},
+        )
+        target["examples"] = examples(text)
+        page = raw.split("\f")[1]
+        left = next(
+            l.index("Specialist visit")
+            for l in page.splitlines()
+            if "Specialist visit" in l
+        )
+        col = (
+            " ".join(
+                " ".join(l[left + 25 : left + 56] for l in page.splitlines()).split()
+            )
+            .split("least)")[-1]
+            .strip()
+        )
+        benefits = {"Eligible preventive care": "No Charge"}
+        for label in ("Primary care", "Specialist"):
+            match = re.match(
+                r"(No charge|\$\d+ Copay / visit)(; deductible does not apply)? ", col
+            )
+            assert match, (code, col[:120])
+            value = match[1].split()[0] if match[1].startswith("$") else "No Charge"
+            benefits[label] = value + (
+                " after deductible" if ded and not match[2] else ""
+            )
+            col = col[match.end() :]
+        assert col.startswith("No charge")
+        # Read the retail rows only when both the tier and deductible terms are explicit.
+        rx = " ".join(
+            " ".join(l[49:79] for l in raw.split("\f")[2].splitlines()).split()
+        )
+        for tier, label in [
+            ("Tier 1a - Preferred Generic Retail", "Preferred generic drugs"),
+            ("Tier 1b - Generic Retail", "Generic drugs"),
+        ]:
+            match = re.search(
+                tier
+                + r": (No charge|\$\d+ Copay / prescription); deductible does not apply",
+                rx,
+            )
+            if match:
+                benefits[label] = (
+                    match[1].split()[0] if match[1].startswith("$") else "No Charge"
+                )
+        target["benefits"] = benefits
+    p.pop("unverifiedCSR", None)
+
+
 def dollars(value):
     return f"${value:,}"
 

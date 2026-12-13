@@ -163,6 +163,59 @@ def test_oregon_2027_separate_from_archive():
         assert json.loads((rx / (key + ".json")).read_bytes())["year"] == 2027
 
 
+def test_pa_exchange_rate_decisions():
+    root = SITE / "data"
+    index = json.loads((root / "PA.json").read_bytes())
+    assert len(index) == 67
+    unique = {}
+    locations = 0
+    price_by_area = {}
+    for county, (_, area, _) in index.items():
+        data = json.loads((root / "PA27" / (county + ".json")).read_bytes())
+        assert data["year"] == 2027
+        plans = {p["id"]: p for p in data["plans"]}
+        assert len(plans) == len(data["plans"]) > 0
+        locations += len(plans)
+        if county == "42101":
+            assert len(plans) == 73
+            assert plans["15983PA0010002"]["rates"][area][26] == 65938
+            assert plans["98517PA0010003"]["rates"][area][26] == 44569
+        if county == "42003":
+            assert len(plans) == 91
+            assert plans["33709PA0870019"]["rates"][area][26] == 71122
+            assert "98517PA0010003" not in plans
+        if county == "42079":
+            assert plans["22444PA0010035"]["benefits"]["Primary care"] == "$20"
+        for pid, p in plans.items():
+            assert re.fullmatch(r"\d{5}PA\d{7}", pid)
+            assert "-decision-indv-mkt.pdf#page=" in p["links"]["County rates"]
+            assert not re.search(r"off.exchange", p["name"], re.IGNORECASE)
+            band = p["rates"][area]
+            assert len(band) == 51 and band == sorted(band) and min(band) > 0
+            assert price_by_area.setdefault((pid, area), band) == band
+            assert unique.setdefault(pid, p)["benefits"] == p["benefits"]
+            if p["metal"] == "Silver":
+                assert p.get("unverifiedCSR") or set(p["variants"]) == {
+                    "04",
+                    "05",
+                    "06",
+                }
+    assert (len(unique), locations) == (326, 3842)
+    assert sum(p["ded"][0] is not None for p in unique.values()) == 324
+    assert sum(bool(p["benefits"]) for p in unique.values()) == 215
+    assert sum(bool(p.get("variants")) for p in unique.values()) == 8
+    assert unique["15983PA0010006"]["ded"] == [6300]
+    assert unique["15983PA0010006"]["variants"]["06"]["ded"] == [0]
+    assert unique["98517PA0010058"]["ded"] == [4700, 450]
+    assert unique["98517PA0010003"]["benefits"]["Generic drugs"] == "$35"
+    assert unique["98517PA0010003"]["benefits"]["Preferred generic drugs"] == "$4"
+    rx = SITE / "rx/2027"
+    mapping = json.loads((rx / "PA.json").read_bytes())
+    assert set(mapping) == {pid for pid in unique if pid.startswith(("15983", "98517"))}
+    for key in set(mapping.values()):
+        assert json.loads((rx / (key + ".json")).read_bytes())["year"] == 2027
+
+
 def test_nevada_2027_exchange():
     data = SITE / "data"
     counties = json.loads((data / "NV.json").read_bytes())

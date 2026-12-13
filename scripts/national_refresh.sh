@@ -12,6 +12,7 @@ uv run --frozen python scripts/national_sbc.py "$cache"
 uv run --frozen python scripts/national_nj.py "$cache"
 node scripts/national_nevada.cjs "$cache"
 uv run --frozen python scripts/national_nevada.py "$cache"
+uv run --frozen python scripts/national_pa.py "$cache"
 uv run --frozen python scripts/national_inputs.py "$cache"
 uv run --frozen python scripts/national_drug_prices.py "$cache" --download
 uv run --frozen python scripts/national_rx.py "$cache/mr" --download
