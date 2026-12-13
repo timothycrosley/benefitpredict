@@ -195,10 +195,40 @@ export function estimateVisit(rule, allowed, remaining, room) {
   return { deductible, owe: Math.round(Math.min(room, deductible + cost) * 100) / 100 };
 }
 
+// Keep standard and reduced Silver schedules separate. A variant must
+// never inherit the standard plan’s prescription terms.
+export function attachRetail(plan, schedules) {
+  for (const [suffix, target] of Object.entries({ '01': plan, ...plan.variants })) {
+    const record = schedules?.[plan.id + '-' + suffix];
+    const url = suffix === '01' ? plan.links?.['Summary of benefits'] : target.summary;
+    target.retail = null;
+    if (!record || record.url !== url) continue;
+    target.retail = record;
+    record.charges.forEach((rule, i) => {
+      if (rule) target.benefits['Tier ' + (i + 1) + ' drugs'] = rule;
+    });
+  }
+}
+
+export function planDrugRules(plan, rules) {
+  if (!rules || !plan.id.startsWith('11269WY')) return rules;
+  return rules.map((entry) => {
+    const [tier, flags] = entry;
+    if (tier !== 'TIER-FOUR') return entry;
+    if (plan.retail?.tier4Approval)
+      return [tier, '1' + flags.slice(1), 'Required by the plan’s Tier 4 benefit summary'];
+    return [tier, flags[0] === '1' ? flags : '?' + flags.slice(1), 'Verify Tier 4 preapproval with the plan'];
+  });
+}
+
 // Match the current variant and summary before using the four-tier schedule.
 // The same HIOS ID can have different benefits in an older catalog.
 export function verifiedTierService(plan, tier) {
   if (plan.missingReduction) return null;
+  if (plan.retail && plan.retail.url === plan.links?.['Summary of benefits']) {
+    const n = ['TIER-ONE', 'TIER-TWO', 'TIER-THREE', 'TIER-FOUR', 'TIER-FIVE', 'TIER-SIX'].indexOf(tier);
+    return plan.retail.charges[n] ? 'Tier ' + (n + 1) + ' drugs' : null;
+  }
   const slot = ['01', '04', '05', '06'].indexOf(plan.suffix || '01');
   const documentId = tierDocuments[plan.id]?.[slot];
   if (!documentId || !plan.links?.['Summary of benefits']?.endsWith('/' + documentId + '.pdf')) return null;

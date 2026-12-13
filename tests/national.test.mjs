@@ -882,3 +882,33 @@ test('Verified retail tiers follow the exact Silver variant and reject mismatche
   assert.equal(estimateCare({ ...p, links: {} }, [item]), null);
   assert.equal(estimateCare(p, [{ ...item, rules: new Map([[p.id, [['TIER-FIVE', '000']]]]) }]), null);
 });
+
+import { attachRetail, planDrugRules } from '../site/us/compare.mjs';
+test('Alabama and Wyoming use separate numbered schedules for each variant', () => {
+  const read = (path) => JSON.parse(readFileSync(new URL('../site/us/' + path + '.json', import.meta.url)));
+  function plan(state, county, id) {
+    const data = read('data/' + state + '/' + read('data/' + state)[county][2]);
+    const p = data.plans.find((p) => p.id === id);
+    attachRetail(p, read('rx/retail/' + state + '2027'));
+    return p;
+  }
+  const fill = (p, tier, allowed = 100) => ({ allowed, rules: new Map([[p.id, [['TIER-' + tier, '000']]]]) });
+  const al = plan('AL', '01061', '46944AL0370001');
+  assert.equal(estimateCare(al, [fill(al, 'TWO')]).owe, 25);
+  assert.equal(estimateCare(al, [fill(al, 'THREE')]).owe, 55);
+  assert.equal(estimateCare(al, [fill(al, 'SIX')]).owe, 20);
+  const wy = plan('WY', '56001', '11269WY0070014');
+  assert.equal(estimateCare(wy, [fill(wy, 'ONE')]).owe, 8);
+  assert.equal(estimateCare(wy, [fill(wy, 'FOUR')]).owe, 100);
+  assert.equal(estimateCare(wy, [fill(wy, 'FOUR')], 3600).owe, 40);
+  assert.equal(planDrugRules(wy, [['TIER-FOUR', '001']])[0][1], '101');
+  assert.equal(planDrugRules({ ...wy, retail: null }, [['TIER-FOUR', '000']])[0][1], '?00');
+  const standard = plan('WY', '56001', '11269WY0170018');
+  const reduced = applySavings(
+    price(standard, Object.keys(standard.rates)[0], 40, -1),
+    { credit: 0, variant: '05' },
+    -1,
+  ).plan;
+  assert.equal(estimateCare(reduced, [fill(reduced, 'FOUR')]), null);
+  assert.equal(estimateCare(reduced, [fill(reduced, 'TWO')]).owe, 20);
+});

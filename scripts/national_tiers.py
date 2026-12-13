@@ -1,4 +1,4 @@
-"""Verify four-tier 2027 retail benefit labels against each linked SBC."""
+"""Verify 2027 retail benefit labels and prices against each linked SBC."""
 
 import hashlib
 import json
@@ -53,9 +53,9 @@ def verified(text):
     )
 
 
-def documents(root):
+def documents(root, issuers=ISSUERS):
     plans = {}
-    for state in sorted({k[-2:] for k in ISSUERS}):
+    for state in sorted({k[-2:] for k in issuers}):
         folder = state + "27" if state == "GA" else state
         for path in sorted((root / "data" / folder).glob("*.json")):
             obj = json.loads(path.read_bytes())
@@ -63,7 +63,7 @@ def documents(root):
                 continue
             for plan in obj["plans"]:
                 pid = plan["id"]
-                if pid[:7] not in ISSUERS:
+                if pid[:7] not in issuers:
                     continue
                 urls = {"01": plan["links"]["Summary of benefits"]}
                 urls.update(
@@ -77,7 +77,91 @@ def documents(root):
     return plans
 
 
+BLUE = {"AL": "46944AL", "WY": "11269WY"}
+
+
+def retail_schedule(text, state):
+    text = " ".join(text.split())
+    if not all(
+        part in text
+        for part in ("01/01/2027", "12/31/2027", "after your deductible has been met")
+    ):
+        raise ValueError("Unexpected coverage period or deductible wording")
+    heading = r"\bTier ([1-6])" + (" Drugs" if state == "AL" else "")
+    rows = re.findall(heading + r" ((?:\$|\d+%|No Charge).*?) Not Covered", text)
+    if "".join(i for i, _ in rows) not in (
+        ("1234", "123456") if state == "AL" else ("1234",)
+    ):
+        raise ValueError("Missing or ambiguous prescription tier")
+    if state == "WY" and not re.search(
+        r"Tier 4 [^\n]{1,90}?Not Covered Must receive preauthorization from Blue Cross Blue Shield of Wyoming",
+        text,
+    ):
+        raise ValueError("Recheck Wyoming Tier 4 preapproval")
+    charges = []
+    for _, terms in rows:
+        # The first amount is standard retail. Never use mail order or
+        # reduced value-based charges as the standard copay.
+        if " then " in terms:
+            charges.append(None)
+            continue
+        if terms == "No Charge":
+            charges.append(terms)
+            continue
+        m = re.match(r"(\$\d+(?:\.\d+)?|\d+%) (?:copay(?:ment)?|coinsurance)\b", terms)
+        if not m or (
+            "mail order" in terms and "retail" not in terms.split("mail order")[0]
+        ):
+            raise ValueError(terms)
+        charges.append(
+            m[1] + ("" if "Deductible does not apply" in terms else " after deductible")
+        )
+    return {
+        "charges": charges,
+        "valueBased": "Value Based Drugs" in text,
+        "tier4Approval": state == "WY",
+    }
+
+
+def blue_schedules(cache, root):
+    out = root / "rx/retail"
+    out.mkdir(parents=True, exist_ok=True)
+    for state, issuer in BLUE.items():
+        plans = documents(root, {issuer})
+
+        def check(item):
+            pid, url = item
+            if not re.fullmatch(
+                r"https://(?:www\.alabamablue\.com/sb/|shop\.yourwyoblue\.com/content/sbcs/2027/WY/Individual/)[\w-]+\.pdf",
+                url,
+            ):
+                raise ValueError(url)
+            path = fetch(
+                cache / (hashlib.sha256(url.encode()).hexdigest()[:20] + ".pdf"), url
+            )
+            text = subprocess.check_output(["pdftotext", "-raw", path, "-"], text=True)
+            return pid, {"url": url, **retail_schedule(text, pid[5:7])}
+
+        with ThreadPoolExecutor(4) as pool:
+            records = dict(
+                pool.map(
+                    check,
+                    sorted(
+                        (pid + "-" + suffix, url)
+                        for pid, urls in plans.items()
+                        for suffix, url in urls.items()
+                    ),
+                )
+            )
+        if not records:
+            raise ValueError(state)
+        (out / (state + "2027.json")).write_text(
+            json.dumps(records, separators=(",", ":")) + "\n"
+        )
+
+
 def build(cache, root=SITE):
+    blue_schedules(cache, root)
     plans = documents(root)
 
     def check(url):

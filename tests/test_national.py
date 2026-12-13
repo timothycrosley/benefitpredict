@@ -1301,3 +1301,34 @@ def test_retail_tier_documents():
     assert not verified(text.replace("2027", "2026"))
     assert not verified(text.replace("Preferred brand", "Non-preferred brand"))
     assert not verified(text.replace("Tier 4", "Tier 5"))
+
+
+def test_numbered_retail_schedules():
+    from scripts.national_tiers import BLUE, documents
+
+    for state, issuer in BLUE.items():
+        schedules = json.loads(
+            (SITE / "rx/retail" / (state + "2027.json")).read_bytes()
+        )
+        mapping = json.loads((SITE / "rx" / (state + ".json")).read_bytes())
+        urls = documents(SITE, {issuer})
+        assert len(schedules) == (37 if state == "AL" else 32)
+        assert set(schedules) == {
+            pid + "-" + suffix for pid, variants in urls.items() for suffix in variants
+        }
+        for pid, variants in urls.items():
+            data = json.loads((SITE / "rx" / (mapping[pid] + ".json")).read_bytes())
+            tiers = {t for t, _ in data["rules"]}
+            for suffix, url in variants.items():
+                key = pid + "-" + suffix
+                record = schedules[key]
+                assert record["url"] == url
+                assert len(record["charges"]) == len(tiers)
+                assert record["tier4Approval"] == (state == "WY")
+                for index, charge in enumerate(record["charges"]):
+                    if charge is None:
+                        assert pid == "11269WY0170018" and suffix != "01" and index == 3
+                    else:
+                        assert re.fullmatch(
+                            r"(No Charge|\$\d+|\d+%)( after deductible)?", charge
+                        )

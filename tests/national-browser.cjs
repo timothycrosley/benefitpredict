@@ -989,6 +989,23 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     );
     await audit();
     await page.setViewportSize({ width: 360, height: 800 });
+    await page.selectOption('#state', 'WY');
+    await page.selectOption('#county', '56001');
+    await mode('medicines');
+    await page.waitForSelector('#drug:enabled');
+    await page.fill('#drug', 'actimmune');
+    await page.locator('#drugChoices button').filter({ hasText: 'ACTIMMUNE INJ' }).first().click();
+    const wy = page.locator('#drugPlans article').filter({ hasText: '11269WY0070014' });
+    assert.match(
+      await wy.textContent(),
+      /Preapproval required.*Tier 4 benefit summary.*40% after deductible/,
+    );
+    await page.click('#drugPlans > button');
+    await page.waitForSelector('#cards article');
+    assert.match(await page.textContent('#cards'), /Preapproval required/);
+    await page.evaluate(() => (document.querySelector('#filters').open = true));
+    await page.selectOption('#drugFilter', 'clear');
+    assert.ok(!(await page.textContent('#cards')).includes('BlueSelect Silver Classic'));
     await page.selectOption('#state', 'WI');
     await page.selectOption('#county', '55137');
     await mode('medicines');

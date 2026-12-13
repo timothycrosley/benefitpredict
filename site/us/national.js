@@ -6,6 +6,7 @@ import { hsaProjection, checkLine } from './checks.mjs';
 import { storageKey, snapshot, decode, restoreFields, shortlist, parseShortlist } from './saved.mjs';
 import { showStateHelp } from './assistance.js';
 import {
+  attachRetail,
   hasSupplement,
   localPlans,
   premiumFor,
@@ -2157,10 +2158,15 @@ async function selectCounty() {
   $('standardDesigns').hidden = state.value !== 'CT';
   const [name, region, file] = counties[id];
   try {
-    const [data, travel, video] = await Promise.all([
+    const [data, travel, video, retail] = await Promise.all([
       load(currentSupplement() ? state.value + '27/' + id : state.value + '/' + file),
       travelFile(state.value, currentSupplement() ? 2027 : states[state.value][1]),
       videoFile(state.value, currentSupplement() ? 2027 : states[state.value][1]),
+      ['AL', 'WY'].includes(state.value) && states[state.value][1] === 2027
+        ? fetch('./rx/retail/' + state.value + '2027.json')
+            .then((r) => (r.ok ? r.json() : null))
+            .catch(() => null)
+        : null,
     ]);
     if (current !== request) return;
     if (data.year !== (currentSupplement() ? 2027 : states[state.value][1])) throw new Error('Year mismatch');
@@ -2170,6 +2176,7 @@ async function selectCounty() {
     $('videoMissing').hidden = !video?.unavailable;
     area = data.areas || region;
     plans = data.plans;
+    if (retail) for (const plan of plans) attachRetail(plan, retail);
     for (const plan of plans)
       if (['Bronze', 'Expanded Bronze', 'Catastrophic'].includes(plan.metal)) plan.hsa = true;
     for (const option of $('scenario').options) {

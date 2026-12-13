@@ -1,4 +1,4 @@
-import { estimateCare, hasSupplement, verifiedTierService } from './compare.mjs';
+import { planDrugRules, estimateCare, hasSupplement, verifiedTierService } from './compare.mjs';
 // Fetch whole matched lists on demand. A query never changes the requested URLs.
 const $ = (id) => document.getElementById(id);
 let pin;
@@ -179,7 +179,7 @@ export function currentRules(name) {
   const choices = aliases.get(name);
   if (!names.has(name) && choices?.size === 1) name = [...choices][0];
   const mapped = new Map();
-  for (const { plan } of local) mapped.set(plan.id, index.get(plan.id)?.items.get(name));
+  for (const { plan } of local) mapped.set(plan.id, planDrugRules(plan, index.get(plan.id)?.items.get(name)));
   return mapped;
 }
 export function currentPrice(name, units, pricingUnit, rxCode) {
@@ -212,7 +212,7 @@ function show(name) {
   let matches = 0;
   const rows = local.map(({ plan }) => {
     const data = index.get(plan.id);
-    const rules = data?.items.get(name);
+    const rules = mapped.get(plan.id);
     const row = node('article', '');
     row.append(node('strong', plan.name), node('p', plan.issuer + ' · ' + plan.id, 'small'));
     if (rules) {
@@ -229,12 +229,18 @@ function show(name) {
         if (flags === '000' && !note) line.append(node('span', 'No restrictions flagged', 'applied'));
         row.append(line);
         const service = verifiedTierService(plan, tier);
-        if (service) {
+        if (service || (plan.retail && tier === 'TIER-FOUR')) {
           const link = node('a', 'Plan benefit summary ↗');
           link.href = plan.links['Summary of benefits'];
           const detail = node(
             'p',
-            'One-month retail cost sharing · ' + plan.benefits[service] + '. Selected drugs may cost less. ',
+            service
+              ? 'One-month retail cost sharing · ' +
+                  plan.benefits[service] +
+                  (plan.retail?.valueBased
+                    ? '. Value-based drugs may have a lower copay. '
+                    : '. Selected drugs may cost less. ')
+              : 'This tier combines a copay and coinsurance. Confirm the amount with the insurer. ',
             'small',
           );
           detail.append(link);
