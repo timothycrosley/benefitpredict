@@ -274,6 +274,9 @@ export async function display(fips, p, service, use, quote) {
             ? 'These Regence prices use an earlier Idaho catalog. Treat them as county benchmarks. '
             : 'These Sanford rates combine several networks. We couldn’t match them to a specific plan. '
           : 'Different product. Use these prices only as a rough benchmark. ') +
+        (data.derived
+          ? 'Highmark assigns these amounts for accounting or reporting. Ask for the negotiated price before booking. '
+          : '') +
         'County medians for a single billing code. Prices can differ by clinic and year. Confirm the allowed price and network. Additional charges may apply.',
     );
     box.replaceChildren(head, note);
@@ -408,7 +411,10 @@ let groupFile;
 function groupSearch(fips, matches, use, quote, data) {
   const details = document.createElement('details');
   details.id = 'groupPrices';
-  const title = node('summary', 'Compare billing group prices and map');
+  const title = node(
+    'summary',
+    data.derived ? 'Compare derived estimates by billing group and map' : 'Compare billing group prices and map',
+  );
   const caution = node(
     'p',
     'Groups shown have a provider with a related specialty in the same city and ZIP. A fee schedule can include services the group does not provide. Confirm the service, office and network. Your estimated share uses the balances and visit count above.',

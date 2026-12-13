@@ -1488,6 +1488,28 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.waitForFunction(() => document.title.includes('2026'));
     assert.equal(await page.inputValue('#county'), '50007');
     await page.selectOption('#scenario', '-1');
+    for (const [state, county, id, other] of [
+      ['PA', '42003', '33709PA0870007', '16481PA0050101'],
+      ['WV', '54039', '31274WV0560001', '30882WV0010001'],
+      ['DE', '10003', '76168DE0690001', '72760DE0010002'],
+    ]) {
+      await page.selectOption('#state', state);
+      await page.selectOption('#county', county);
+      await page.waitForSelector('#cards article');
+      await mode('estimate');
+      await page.selectOption('#service', 'Primary care');
+      await page.selectOption('#billPlan', id);
+      await page.waitForSelector('#rates a[href*="mrfdata.hmhs.com"]');
+      assert.match(await page.textContent('#rates'), /Derived estimate.*This product.*accounting/);
+      await page.click('#groupPrices summary');
+      await page.waitForSelector('#groupPrices div button');
+      await page.selectOption('#billPlan', other);
+      await page.waitForFunction(() =>
+        document.querySelector('#rates').textContent.includes('Different product'),
+      );
+      assert.equal(await page.locator('#groupPrices').count(), 0);
+      await mode('results');
+    }
     await page.selectOption('#state', 'WY');
     await page.selectOption('#county', '56021');
     await page.waitForSelector('#cards article');

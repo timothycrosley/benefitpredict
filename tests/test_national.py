@@ -3128,14 +3128,24 @@ def test_county_network_schedules(monkeypatch):
     root = SITE / "prices/networks"
     catalog = json.loads((root.parent / "index.json").read_bytes())
     assert sorted(p.stem for p in root.glob("*.json")) == catalog["networks"]
-    states = {"30": "MT", "16": "ID", "49": "UT", "41": "OR", "56": "WY", "38": "ND"}
+    states = {
+        "54": "WV",
+        "42": "PA",
+        "10": "DE",
+        "30": "MT",
+        "16": "ID",
+        "49": "UT",
+        "41": "OR",
+        "56": "WY",
+        "38": "ND",
+    }
     expected = set()
     for county in catalog["networks"]:
         state = states[county[:2]]
         key = json.loads((SITE / "data" / f"{state}.json").read_bytes())[county][2]
         path = (
             SITE / "data" / state / f"{key}.json"
-            if state in {"MT", "UT", "WY", "ND"}
+            if state in {"WV", "DE", "MT", "UT", "WY", "ND"}
             else SITE / "data" / (state + "27") / f"{county}.json"
         )
         local = json.loads(path.read_bytes())["plans"]
@@ -3143,7 +3153,27 @@ def test_county_network_schedules(monkeypatch):
         seen = set()
         for item in json.loads((root / f"{county}.json").read_bytes()):
             assert item["prices"] and item["prices"].keys() <= catalog["codes"].keys()
-            if item["schedule"].startswith("MH"):
+            if state == "PA":
+                assert item["derived"] and item["schedule"] == "PADS"
+                assert item["carrier"] == "Highmark PA ACA Select · Derived estimate"
+                ids = {p["id"] for p in local if p["id"][:10] in item["products"]}
+                assert all(
+                    p["name"].startswith("my Direct Blue ")
+                    and p["issuer"] == "Highmark Inc."
+                    and p["type"] == "EPO"
+                    for p in local
+                    if p["id"] in ids
+                )
+            elif state in {"WV", "DE"}:
+                assert item["derived"] and item["schedule"] == state + "PP"
+                assert item["carrier"] == f"Highmark {state} PPO · Derived estimate"
+                assert item["requiredNetwork"] == f"Highmark {state} PPO"
+                assert item["index"].startswith("https://mrfdata.hmhs.com/files/")
+                ids = {
+                    p["id"] for p in local if p["network"] == item["requiredNetwork"]
+                }
+                assert set(item["products"]) == {pid[:10] for pid in ids}
+            elif item["schedule"].startswith("MH"):
                 assert item["index"].startswith(INDEX) and item["parts"] > 0
                 ids = set(item["plans"])
                 for pid in ids:
@@ -3987,3 +4017,36 @@ def test_coop_shared_parts_only(monkeypatch):
             assert len(files) == 1 and files[0].endswith("_2_in-network-rates.json.gz")
         else:
             assert len(files) == 2
+
+
+def test_highmark_network_and_derived_samples(monkeypatch):
+    import pytest
+
+    monkeypatch.syspath_prepend(str(SITE.parent.parent / "scripts"))
+    from national_benchmarks import aggregate
+    from national_hmhs import NETWORKS, parts
+
+    wv = next(n for n in NETWORKS if n.code == "WVPP")
+    plan = {
+        "issuer_name": "Highmark WV",
+        "plan_id": "31274WV056",
+        "plan_id_type": "hios",
+        "plan_market_type": "individual",
+        "plan_name": "DIRECT PAY:Highmark WV:443000000647",
+    }
+    url = wv.base + "2026-11-24_000000647_in-network-rates_01_of_01.json.gz"
+    index = {
+        "reporting_entity_name": wv.issuer,
+        "last_updated_on": "2026-11-25",
+        "reporting_structure": [
+            {"reporting_plans": [plan], "in_network_files": [{"location": url}]}
+        ],
+    }
+    assert parts(index, wv) == ([url], {"31274WV056"})
+    plan["plan_name"] = "DIRECT PAY:Highmark WV:443000000649"
+    with pytest.raises(ValueError, match="Missing PPO"):
+        parts(index, wv)
+    records = [
+        (f"5400{i}", {"derived": True, "related": {"99213": [95, 5]}}) for i in range(6)
+    ]
+    assert aggregate(records, ["54"]) == {"54": {}}

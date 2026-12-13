@@ -4,7 +4,7 @@ import gzip
 import json
 import re
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -28,6 +28,7 @@ class Network:
     name: str
     header: str
     catalog: str | None = None
+    highmark_issuer: str | None = None
 
 
 WY = Network(
@@ -50,6 +51,44 @@ ND = (
 # 5200 covers multiple products. Only use the product-specific local schedules.
 NETWORKS = (
     WY,
+    Network(
+        "PA",
+        "https://mrfdata.hmhs.com/files/378/pa/inbound/local/",
+        "Highmark Blue Shield Pennsylvania",
+        "Highmark_Blue_Shield_of_Pennsylvania",
+        "PADS",
+        "000008016",
+        r"33709PA\d{3}",
+        "ACA Select",
+        "ACA Select",
+        highmark_issuer="Highmark, Inc.",
+    ),
+    Network(
+        "WV",
+        "https://mrfdata.hmhs.com/files/443/wv/inbound/local/",
+        "Highmark Blue Cross Blue Shield West Virginia",
+        "Highmark_Blue_Cross_Blue_Shield_of_West_Virginia",
+        "WVPP",
+        "000000647",
+        r"31274WV\d{3}",
+        "PPO",
+        "WV PPO (Non Product)",
+        "Highmark WV PPO",
+        "Highmark WV",
+    ),
+    Network(
+        "DE",
+        "https://mrfdata.hmhs.com/files/070/del/inbound/local/",
+        "Highmark Blue Cross Blue Shield Delaware",
+        "Highmark_Blue_Cross_Blue_Shield_of_Delaware",
+        "DEPP",
+        "000000803",
+        r"76168DE\d{3}",
+        "PPO",
+        "DE PPO (Non Product)",
+        "Highmark DE PPO",
+        "Highmark DE.",
+    ),
     Network(
         *ND,
         "NDPP",
@@ -90,7 +129,13 @@ def parts(index, network):
             p["plan_id"]
             for p in r["reporting_plans"]
             if p["plan_market_type"] == "individual"
-            and p["issuer_name"] == network.issuer
+            and p["issuer_name"] == (network.highmark_issuer or network.issuer)
+            and (
+                not network.highmark_issuer
+                or p["plan_name"].endswith(
+                    ":" + network.base.split("/files/")[1][:3] + network.number
+                )
+            )
             and p["plan_id_type"] == "hios"
             and re.fullmatch(network.product_pattern, p["plan_id"])
             and (
@@ -116,9 +161,15 @@ def parts(index, network):
             raise ValueError(f"Different {network.name} parts across products")
         urls = files
         ids.update(products)
-    prefix = (
-        network.base + index["last_updated_on"] + f"_{network.number}_in-network-rates_"
-    )
+    # Highmark sometimes posts schedules dated one day before the index.
+    day = date.fromisoformat(index["last_updated_on"])
+    if (
+        network.highmark_issuer
+        and urls
+        and not any(u.startswith(network.base + day.isoformat()) for u in urls)
+    ):
+        day -= timedelta(days=1)
+    prefix = network.base + day.isoformat() + f"_{network.number}_in-network-rates_"
     n = len(urls)
     if not n or urls != {f"{prefix}{i:02}_of_{n:02}.json.gz" for i in range(1, n + 1)}:
         raise ValueError(f"Missing {network.name} parts")
@@ -185,7 +236,7 @@ def regional_rates(cache, download, site, network, month=None):
             path = fetch(source)
             check_network(path, network)
             meta = run_rust_ingest(path, folder / str(i), codes=list(CODES))
-            allowed = {network.issuer}
+            allowed = {network.highmark_issuer or network.issuer}
             if network.state == "WY":
                 allowed.add("Blue Cross and Blue Shield of Wyoming")
             if meta["reporting_entity_name"] not in allowed:
@@ -203,8 +254,11 @@ def regional_rates(cache, download, site, network, month=None):
             products,
             site,
             product=True,
+            supplement=network.state == "PA",
+            required_name="my Direct Blue " if network.code == "PADS" else None,
             required_network=network.catalog,
             specialist_af=network.state == "ND",
+            derived=bool(network.highmark_issuer),
         ):
             summary.update(
                 schedule=network.code,
@@ -213,4 +267,10 @@ def regional_rates(cache, download, site, network, month=None):
                 index=url,
                 parts=len(files),
             )
+            if network.highmark_issuer:
+                summary.update(
+                    derived=True,
+                    carrier=(network.catalog or "Highmark PA ACA Select")
+                    + " · Derived estimate",
+                )
             yield county, summary, groups

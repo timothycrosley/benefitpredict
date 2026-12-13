@@ -52,7 +52,7 @@ def ingest(archive, folder):
         converted.unlink(missing_ok=True)
 
 
-def prices(folder, registry, state, *, specialist_af=False):
+def prices(folder, registry, state, *, specialist_af=False, derived=False):
     # Kaiser lists multiple places of service per price. Use whole code tokens.
     return duckdb.sql(f"""
         WITH groups AS (
@@ -61,7 +61,7 @@ def prices(folder, registry, state, *, specialist_af=False):
             WHERE state='{state}' AND length(business_name)>2
         ), rates AS (
             SELECT *,string_split(service_codes,',') places FROM '{folder}/rates.parquet'
-            WHERE negotiated_type='negotiated'
+            WHERE negotiated_type='{"derived" if derived else "negotiated"}'
             AND billing_class IN ('professional','both') AND negotiated_rate BETWEEN 1 AND 10000
         )
         SELECT county,business_name,city,postal,billing_code,round(median(negotiated_rate),2)

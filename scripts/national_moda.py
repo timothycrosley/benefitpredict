@@ -129,11 +129,17 @@ def records(
     supplement=False,
     product=False,
     required_network=None,
+    required_name=None,
     specialist_af=False,
+    derived=False,
 ):
     local = defaultdict(lambda: defaultdict(list))
     for county, name, city, z, code, amount in prices(
-        folder, cache / "npi.parquet", state, specialist_af=specialist_af
+        folder,
+        cache / "npi.parquet",
+        state,
+        specialist_af=specialist_af,
+        derived=derived,
     ):
         local[county][code].append([name, city, z, amount])
     lookup = defaultdict(lambda: defaultdict(set))
@@ -166,7 +172,8 @@ def records(
         local_ids = {
             p["id"][:10] if product else p["id"]
             for p in plans
-            if required_network is None or p["network"] == required_network
+            if (required_network is None or p["network"] == required_network)
+            and (required_name is None or p["name"].startswith(required_name))
         }
         matched = sorted(local_ids & ids)
         if not matched:
