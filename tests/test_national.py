@@ -3734,3 +3734,30 @@ def test_idaho_qhp_drugs_and_reference_brands():
             "Preferred generic",
             "Non-preferred generic",
         )
+
+
+def test_carefirst_exchange_rules():
+    from scripts.national_carefirst_rx import MARKETS, URL
+
+    root = SITE / "rx/2027"
+    files = set()
+    for state, (count, prefixes, _) in MARKETS.items():
+        refs = json.loads((root / (state + ".json")).read_bytes())
+        keys = [key for pid, key in refs.items() if pid.startswith(prefixes)]
+        assert len(keys) == count
+        files.update(keys)
+    (key,) = files
+    data = json.loads((root / (key + ".json")).read_bytes())
+    assert data["sources"] == [URL] and data["year"] == 2027
+    assert len(data["rows"]) == 4100
+    rules = {name: (data["rules"][r], code) for name, r, code in data["rows"]}
+    assert rules["pantoprazole sodium ec tab 20 mg (base equiv)"] == (
+        ["Tier 1 · Generic", "000", "PDF page 126"],
+        "251872",
+    )
+    assert rules["febuxostat tab 40 mg"][0][1] == "?10"
+    assert rules["ketorolac tromethamine inj 15 mg/ml"][0][0] == "Medical benefit only"
+    assert "Check eligibility" in rules["metformin hcl tab 850 mg"][0][0]
+    assert "Check eligibility" in rules["glipizide tab 5 mg"][0][0]
+    assert rules["alendronate sodium tab 10 mg"][0][0] == "Tier 1 · Generic"
+    assert all(rule[0] == "Tier 1 · Generic" for rule, code in rules.values() if code)

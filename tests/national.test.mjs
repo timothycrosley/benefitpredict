@@ -2767,3 +2767,26 @@ test('Idaho QHP drug estimates require the correct summary for each Silver varia
   }
   assert.equal(service(plans.find((p) => p.name === 'Hometown Southwest Gold 2000')), null);
 });
+
+test('CareFirst exchange fills use the local chart and the selected Maryland Value schedule', () => {
+  const read = (path) =>
+    JSON.parse(readFileSync(new URL('../site/us/data/' + path + '.json', import.meta.url))).plans;
+  const dc = read('DC27/11001').find((p) => p.id === 'DC27-CF01');
+  const md = read('MD27/24510').find((p) => p.id === '28137MD0370019');
+  const fill = (plan, tier = 'Tier 1 · Generic') =>
+    estimateCare(plan, [{ rules: new Map([[plan.id, [[tier, '000']]]]), allowed: 100 }])?.owe;
+  assert.equal(fill(dc), 25);
+  assert.equal(fill(md), 25);
+  for (const [variant, cost] of [
+    ['04', 25],
+    ['05', 6],
+    ['06', 0],
+  ]) {
+    const { plan } = applySavings({ plan: md, premium: 100 }, { variant, credit: 0 }, -1);
+    assert.equal(fill(plan), cost);
+  }
+  assert.equal(fill({ ...dc, links: md.links }), undefined);
+  assert.equal(fill({ ...md, suffix: '05' }), undefined);
+  assert.equal(fill(md, 'Tier 1 · Generic · Check eligibility'), undefined);
+  assert.equal(fill(md, 'Medical benefit only'), undefined);
+});

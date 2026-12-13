@@ -325,6 +325,7 @@ def publish(cache, out, *, supplement=False):
         if __package__:
             from . import (
                 national_bci_rx,
+                national_carefirst_rx,
                 national_colorado_rx,
                 national_excellus,
                 national_geisinger,
@@ -334,6 +335,7 @@ def publish(cache, out, *, supplement=False):
             )
         else:
             import national_bci_rx
+            import national_carefirst_rx
             import national_colorado_rx
             import national_excellus
             import national_geisinger
@@ -343,6 +345,7 @@ def publish(cache, out, *, supplement=False):
         files.update(national_geisinger.add(cache, out, US, mapping["PA"]))
         files.update(national_jefferson_rx.add(cache, out, US, mapping["PA"]))
         files.update(national_bci_rx.add(cache, out, US, mapping["ID"]))
+        files.update(national_carefirst_rx.add(cache, out, US, mapping))
         files.update(national_colorado_rx.add(cache, out, US, mapping["CO"]))
         files.update(national_uhc_rx.add(cache, out, US, mapping))
         files.update(national_healthfirst.add(cache, out, US, mapping["NY"]))

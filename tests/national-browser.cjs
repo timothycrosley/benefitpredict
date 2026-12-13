@@ -1080,6 +1080,16 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await mode('medicines');
     await page.waitForSelector('#drug:enabled');
     await page.fill('#drug', 'pantoprazole 20mg');
+    await page
+      .locator('#drugChoices button')
+      .filter({ hasText: 'pantoprazole 20 MG Delayed Release Oral Tablet' })
+      .first()
+      .click();
+    const mdCare = page.locator('#drugPlans article').filter({ hasText: '28137MD0370016' });
+    await page.fill('#rxPrice', '100');
+    assert.match(await mdCare.textContent(), /Tier 1 · Generic.*First fill · \$20[.]00/);
+    assert.ok(await mdCare.locator('a[href$="exchange-formulary-sum7277-2027.pdf#page=126"]').count());
+    await page.fill('#drug', 'pantoprazole 20mg');
     await page.click('#drugChoices details summary');
     await page
       .locator('#drugChoices details button')
@@ -1092,7 +1102,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     assert.equal(await page.locator('#rxPrice').count(), 0);
     assert.equal(await page.locator('#rxUnits').count(), 0);
     await page.fill('#drug', 'xifaxan');
-    await page.click('#drugChoices button:text("XIFAXAN")');
+    await page.getByRole('button', { name: 'XIFAXAN', exact: true }).click();
     assert.match(await page.textContent('#drugPlans'), /Tier 4 .*Preapproval required.*Quantity limit/);
     const mdKaiser = page.locator('#drugPlans article').filter({ hasText: '90296MD0610001' });
     assert.match(await mdKaiser.textContent(), /40% up to \$150 after deductible/);
@@ -1198,6 +1208,18 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     assert.ok(await page.isHidden('#currentPremiums'));
     await page.selectOption('#state', 'DC');
     await page.waitForFunction(() => document.title.includes('District of Columbia, DC · 2027'));
+    await mode('medicines');
+    await page.waitForSelector('#drug:enabled');
+    await page.fill('#drug', 'febuxostat 40mg');
+    await page
+      .locator('#drugChoices button')
+      .filter({ hasText: /febuxostat 40 MG Oral Tablet/i })
+      .first()
+      .click();
+    const dcCare = page.locator('#drugPlans article').filter({ hasText: 'DC27-CF01' });
+    assert.match(await dcCare.textContent(), /Step therapy.*Preapproval if step not met/);
+    assert.doesNotMatch(await dcCare.textContent(), /Preapproval required/);
+    await mode('results');
     await page.selectOption('#scenario', '-1');
     await page.fill('#age', '40');
     await page.evaluate(() => {

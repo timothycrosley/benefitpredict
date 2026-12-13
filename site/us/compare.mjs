@@ -582,7 +582,30 @@ export function medicaList(plan) {
     return document;
 }
 
+const careFirstExchange = /^(DC27-CF|(?:28137|45532|94084)MD)/;
+
 export function verifiedTierService(plan, tier) {
+  if (careFirstExchange.test(plan.id)) {
+    const chart = plan.links?.['Plan comparison'];
+    const prefix = 'https://individual.carefirst.com/carefirst-resources/pdf/benefits-comparison-chart-';
+    const dc = plan.id.startsWith('DC27-CF');
+    const verified = dc
+      ? [1, 2].some((page) => chart === prefix + 'dc-2027-cds1218.pdf#page=' + page)
+      : chart === prefix + 'md-2027-cds1217.pdf';
+    if (!verified || plan.missingReduction || plan.issuer !== 'CareFirst BlueCross BlueShield') return null;
+    if (
+      plan.suffix &&
+      (dc ||
+        !plan.variants?.[plan.suffix]?.summary ||
+        plan.links['Summary of benefits'] !== plan.variants[plan.suffix].summary)
+    )
+      return null;
+    const service = new Map([
+      ['Tier 1 · Generic', 'Generic drugs'],
+      ['Tier 2 · Preferred brand', 'Preferred brand drugs'],
+    ]).get(tier);
+    return service && plan.benefits?.[service] ? service : null;
+  }
   if (plan.id?.startsWith('61589ID')) {
     const summary =
       'https://tools.bcidaho.com/bci_v2/reports/reportwriterSBC.aspx?EffDate=1%2F1%2F2027&ID=' +
@@ -892,6 +915,7 @@ export function drugService(plan, entries, ncTiers) {
   // California publishes the numbered tiers directly in its benefit designs.
   const tier = entries[0][0];
   if (
+    careFirstExchange.test(plan.id) ||
     plan.id?.startsWith('61589ID') ||
     plan.id?.startsWith('56503FL') ||
     medica.test(plan.id) ||
