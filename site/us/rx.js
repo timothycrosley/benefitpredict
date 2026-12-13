@@ -1,4 +1,4 @@
-import { estimateCare, hasSupplement } from './compare.mjs';
+import { estimateCare, hasSupplement, verifiedTierService } from './compare.mjs';
 // Fetch whole matched lists on demand. A query never changes the requested URLs.
 const $ = (id) => document.getElementById(id);
 let pin;
@@ -228,6 +228,18 @@ function show(name) {
         if (note) line.append(node('span', ' · ' + note, 'small'));
         if (flags === '000' && !note) line.append(node('span', 'No restrictions flagged', 'applied'));
         row.append(line);
+        const service = verifiedTierService(plan, tier);
+        if (service) {
+          const link = node('a', 'Plan benefit summary ↗');
+          link.href = plan.links['Summary of benefits'];
+          const detail = node(
+            'p',
+            'One-month retail cost sharing · ' + plan.benefits[service] + '. Selected drugs may cost less. ',
+            'small',
+          );
+          detail.append(link);
+          row.append(detail);
+        }
       }
       if (rules.length > 1)
         row.append(node('p', 'The file contains multiple entries. Confirm the rules for your prescription.'));

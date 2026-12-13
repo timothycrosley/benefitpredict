@@ -1,3 +1,5 @@
+import tierDocuments from './rx/tiers.mjs';
+
 // These markets retain a separate historical catalog.
 export const hasSupplement = (code) =>
   ['OR', 'CA', 'GA', 'RI', 'NJ', 'NV', 'PA', 'VT', 'NY', 'ID', 'DC', 'MD'].includes(code);
@@ -193,12 +195,25 @@ export function estimateVisit(rule, allowed, remaining, room) {
   return { deductible, owe: Math.round(Math.min(room, deductible + cost) * 100) / 100 };
 }
 
-// A numbered tier has no consistent meaning across insurers. Use only a named
-// class with a filed cost-sharing rule, and never assume that a missing drug is free.
+// Match the current variant and summary before using the four-tier schedule.
+// The same HIOS ID can have different benefits in an older catalog.
+export function verifiedTierService(plan, tier) {
+  if (plan.missingReduction) return null;
+  const slot = ['01', '04', '05', '06'].indexOf(plan.suffix || '01');
+  const documentId = tierDocuments[plan.id]?.[slot];
+  if (!documentId || !plan.links?.['Summary of benefits']?.endsWith('/' + documentId + '.pdf')) return null;
+  const index = ['TIER-ONE', 'TIER-TWO', 'TIER-THREE', 'TIER-FOUR'].indexOf(tier);
+  const label = ['Generic drugs', 'Preferred brand drugs', 'Non-preferred brand drugs', 'Specialty drugs'][
+    index
+  ];
+  return label && plan.benefits[label] ? label : null;
+}
+
 export function drugService(plan, entries) {
   if (!entries || entries.length !== 1) return null;
   // California publishes the numbered tiers directly in its benefit designs.
   const tier = entries[0][0];
+  if (tier.startsWith('TIER-')) return verifiedTierService(plan, tier);
   if (/^Tier [1-4]$/.test(tier) && /^(40513|70285|67138)CA/.test(plan.id) && plan.benefits[tier + ' drugs'])
     return tier + ' drugs';
   const key = entries[0][0]

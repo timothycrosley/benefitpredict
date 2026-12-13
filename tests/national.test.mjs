@@ -867,3 +867,18 @@ test('California retail tiers require a matching schedule and exclude medical an
   assert.equal(estimateCare(p, [fill('Medical benefit · Tier 2')]), null);
   assert.equal(estimateCare(p, [fill('Check preventive benefits · Tier 1')]), null);
 });
+
+test('Verified retail tiers follow the exact Silver variant and reject mismatched summaries', () => {
+  const read = (path) =>
+    JSON.parse(readFileSync(new URL('../site/us/data/' + path + '.json', import.meta.url)));
+  const p = read('WI/' + read('WI')['55137'][2]).plans.find((p) => p.id === '79475WI0550102');
+  const item = { allowed: 100, rules: new Map([[p.id, [['TIER-TWO', '000']]]]) };
+  const base = price(p, Object.keys(p.rates)[0], 40, -1);
+  assert.equal(estimateCare(p, [item]).owe, 60);
+  const silver = applySavings(base, { credit: 0, variant: '05' }, -1).plan;
+  assert.equal(estimateCare(silver, [item]).owe, 40);
+  assert.equal(estimateCare({ ...silver, links: p.links }, [item]), null);
+  assert.equal(estimateCare({ ...p, missingReduction: true }, [item]), null);
+  assert.equal(estimateCare({ ...p, links: {} }, [item]), null);
+  assert.equal(estimateCare(p, [{ ...item, rules: new Map([[p.id, [['TIER-FIVE', '000']]]]) }]), null);
+});

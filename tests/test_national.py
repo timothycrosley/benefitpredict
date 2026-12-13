@@ -1281,3 +1281,23 @@ def test_health_net_dual_column_drug_list():
         "ibuprofen tabs 600 mg",
     ]
     assert strengths("ibuprofen TABS 400, 600 MG") == ["ibuprofen TABS 400, 600 MG"]
+
+
+def test_retail_tier_documents():
+    from scripts.national_tiers import documents, verified
+
+    records = json.loads(
+        (SITE / "rx/tiers.mjs").read_text().removeprefix("export default ").strip(";\n")
+    )
+    plans = documents(SITE)
+    assert len(records) == 162 and set(records) == set(plans)
+    assert sum(map(len, records.values())) == 339
+    for pid, urls in plans.items():
+        assert records[pid] == [
+            urls[k].split("/")[-1].removesuffix(".pdf") for k in sorted(urls)
+        ]
+    text = "01/01/2027 - 12/31/2027 Generic drugs (Tier 1) Preferred brand drugs (Tier 2) Non-preferred brand drugs\n(Tier 3) Specialty drugs (Tier 4)"
+    assert verified(text)
+    assert not verified(text.replace("2027", "2026"))
+    assert not verified(text.replace("Preferred brand", "Non-preferred brand"))
+    assert not verified(text.replace("Tier 4", "Tier 5"))

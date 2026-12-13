@@ -989,6 +989,27 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     );
     await audit();
     await page.setViewportSize({ width: 360, height: 800 });
+    await page.selectOption('#state', 'WI');
+    await page.selectOption('#county', '55137');
+    await mode('medicines');
+    await page.waitForSelector('#drug:enabled');
+    await page.fill('#drug', 'pantoprazole 20mg');
+    await page
+      .locator('#drugChoices button')
+      .filter({ hasText: '20 MG Delayed Release Oral Tablet' })
+      .first()
+      .click();
+    await page.fill('#rxPrice', '100');
+    const tierPlan = page.locator('#drugPlans article').filter({ hasText: '79475WI0550102' });
+    assert.match(
+      await tierPlan.textContent(),
+      /TIER-TWO.*One-month retail cost sharing.*60.00.*First fill · \$60.00/,
+    );
+    assert.match(
+      await tierPlan.locator('a').filter({ hasText: 'Plan benefit summary' }).getAttribute('href'),
+      /DG166712159132.pdf$/,
+    );
+    await audit();
     await page.selectOption('#state', 'CT');
     await page.selectOption('#county', '09001');
     await page.waitForSelector('#standardDesigns:not([hidden])');

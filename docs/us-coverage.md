@@ -13,12 +13,12 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 | Connecticut | 2026 | 8 | 22 | 0 | 0 | 0 | 948 | 0 | 43,280 | 0 | 29 | 452 |
 | Delaware | 2027 | 3 | 29 | 29 | 29 | 0 | 264 | 103 | 12,569 | 0 | 11 | 13 |
 | District of Columbia | 2027 | 1 | 24 | 0 | 0 | 1 | 183 | 0 | 9,452 | 0 | 10 | 75 |
-| Florida | 2027 | 67 | 373 | 348 | 333 | 63 | 6,981 | 4,079 | 269,450 | 23,730 | 222 | 739 |
-| Georgia | 2027 | 159 | 216 | 192 | 173 | 149 | 2,839 | 1,746 | 97,980 | 34,712 | 143 | 452 |
+| Florida | 2027 | 67 | 373 | 348 | 348 | 63 | 6,981 | 4,079 | 269,450 | 23,730 | 222 | 739 |
+| Georgia | 2027 | 159 | 216 | 192 | 192 | 149 | 2,839 | 1,746 | 97,980 | 34,712 | 143 | 452 |
 | Hawaii | 2027 | 5 | 16 | 16 | 16 | 4 | 266 | 0 | 11,397 | 4,157 | 23 | 122 |
 | Idaho | 2027 | 44 | 143 | 0 | 0 | 0 | 487 | 0 | 22,918 | 0 | 49 | 238 |
 | Illinois | 2026 | 102 | 285 | 44 | 0 | 25 | 2,769 | 1,125 | 154,255 | 8,783 | 190 | 522 |
-| Indiana | 2027 | 92 | 55 | 55 | 42 | 91 | 1,338 | 949 | 67,915 | 14,689 | 141 | 502 |
+| Indiana | 2027 | 92 | 55 | 55 | 55 | 91 | 1,338 | 949 | 67,915 | 14,689 | 141 | 502 |
 | Iowa | 2027 | 99 | 71 | 61 | 61 | 73 | 870 | 444 | 35,692 | 5,528 | 118 | 121 |
 | Kansas | 2027 | 105 | 57 | 57 | 57 | 91 | 795 | 527 | 35,397 | 8,561 | 138 | 174 |
 | Kentucky | 2026 | 120 | 85 | 78 | 0 | 107 | 1,509 | 855 | 49,929 | 8,063 | 101 | 640 |
@@ -29,17 +29,17 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 | Michigan | 2027 | 83 | 143 | 143 | 143 | 35 | 3,553 | 1,625 | 140,935 | 20,277 | 146 | 463 |
 | Minnesota | 2026 | 87 | 243 | 0 | 0 | 0 | 1,307 | 0 | 93,781 | 0 | 134 | 93 |
 | Mississippi | 2027 | 82 | 43 | 43 | 43 | 81 | 1,020 | 532 | 26,095 | 6,263 | 107 | 335 |
-| Missouri | 2027 | 115 | 98 | 82 | 62 | 109 | 1,622 | 1,041 | 65,009 | 13,179 | 116 | 481 |
+| Missouri | 2027 | 115 | 98 | 82 | 82 | 109 | 1,622 | 1,041 | 65,009 | 13,179 | 116 | 481 |
 | Montana | 2027 | 56 | 73 | 60 | 60 | 0 | 344 | 191 | 13,395 | 0 | 62 | 131 |
 | Nebraska | 2027 | 93 | 127 | 117 | 117 | 85 | 581 | 340 | 19,935 | 8,717 | 91 | 87 |
 | Nevada | 2027 | 17 | 110 | 18 | 14 | 16 | 646 | 416 | 20,690 | 3,818 | 46 | 74 |
-| New Hampshire | 2027 | 10 | 28 | 12 | 0 | 0 | 321 | 190 | 16,220 | 0 | 26 | 72 |
+| New Hampshire | 2027 | 10 | 28 | 12 | 12 | 0 | 321 | 190 | 16,220 | 0 | 26 | 72 |
 | New Jersey | 2027 | 21 | 40 | 14 | 14 | 17 | 2,960 | 1,544 | 100,256 | 10,784 | 74 | 150 |
 | New Mexico | 2026 | 33 | 25 | 0 | 0 | 0 | 410 | 228 | 17,681 | 0 | 44 | 245 |
 | New York | 2027 | 62 | 236 | 0 | 0 | 0 | 7,716 | 0 | 228,292 | 0 | 190 | 861 |
 | North Carolina | 2027 | 100 | 251 | 85 | 85 | 63 | 3,266 | 1,444 | 117,841 | 14,503 | 113 | 841 |
 | North Dakota | 2027 | 53 | 46 | 30 | 30 | 0 | 197 | 0 | 11,406 | 0 | 45 | 30 |
-| Ohio | 2027 | 88 | 149 | 139 | 127 | 72 | 2,771 | 1,814 | 116,943 | 26,064 | 188 | 652 |
+| Ohio | 2027 | 88 | 149 | 139 | 139 | 72 | 2,771 | 1,814 | 116,943 | 26,064 | 188 | 652 |
 | Oklahoma | 2027 | 77 | 147 | 147 | 147 | 42 | 1,181 | 743 | 33,643 | 5,456 | 130 | 207 |
 | Oregon | 2027 | 36 | 39 | 39 | 39 | 11 | 841 | 0 | 45,676 | 5,822 | 61 | 303 |
 | Pennsylvania | 2027 | 67 | 326 | 20 | 20 | 39 | 3,617 | 1,292 | 176,865 | 11,454 | 182 | 502 |
@@ -47,12 +47,12 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 | South Carolina | 2027 | 46 | 136 | 136 | 136 | 46 | 1,346 | 885 | 50,183 | 13,562 | 64 | 302 |
 | South Dakota | 2027 | 66 | 60 | 46 | 46 | 0 | 230 | 0 | 13,890 | 0 | 60 | 40 |
 | Tennessee | 2027 | 95 | 176 | 176 | 176 | 95 | 1,935 | 1,186 | 74,390 | 12,056 | 118 | 249 |
-| Texas | 2027 | 254 | 907 | 895 | 872 | 145 | 7,566 | 4,484 | 242,628 | 43,694 | 467 | 790 |
+| Texas | 2027 | 254 | 907 | 895 | 895 | 145 | 7,566 | 4,484 | 242,628 | 43,694 | 467 | 790 |
 | Utah | 2027 | 29 | 49 | 37 | 37 | 0 | 681 | 0 | 23,460 | 4,796 | 48 | 60 |
 | Vermont | 2027 | 14 | 26 | 0 | 0 | 0 | 180 | 0 | 7,706 | 0 | 17 | 94 |
 | Virginia | 2026 | 133 | 83 | 5 | 0 | 18 | 1,886 | 420 | 89,935 | 0 | 96 | 227 |
 | West Virginia | 2027 | 55 | 20 | 20 | 20 | 0 | 705 | 394 | 20,188 | 0 | 55 | 531 |
-| Wisconsin | 2027 | 72 | 279 | 230 | 166 | 0 | 1,332 | 687 | 81,511 | 11,183 | 141 | 319 |
+| Wisconsin | 2027 | 72 | 279 | 230 | 214 | 0 | 1,332 | 687 | 81,511 | 11,183 | 141 | 319 |
 | Wyoming | 2027 | 23 | 29 | 29 | 15 | 0 | 169 | 75 | 5,775 | 886 | 31 | 23 |
 
 1,409 base plans have at least one medical benefit note mentioning preapproval in CMS filings. Notes may describe exceptions or conditional requirements. Missing notes do not establish that approval is unnecessary.
@@ -83,7 +83,7 @@ Local pricing covers 99 billing codes across the available schedules. 3,719 base
 
 Ambetter supplies billing group rates in 1,608 counties and Kaiser in 115. Both have data in 30 counties. These examples do not establish that a specific office provides a service.
 
-Using the 2026-12-09 CMS price snapshot, 3,983 products match an insurer list, including 1,146 priced per gram or milliliter. Of the matched products, 3,941 have an interpretable cost-sharing rule on at least one standard plan. The Rx estimates column counts the 3,546 plans with at least one such product. Individual restrictions, differing rules and missing local matches can still prevent a specific estimate.
+Using the 2026-12-09 CMS price snapshot, 3,983 products match an insurer list, including 1,146 priced per gram or milliliter. Of the matched products, 3,941 have an interpretable cost-sharing rule on at least one standard plan. The Rx estimates column counts the 3,708 plans with at least one such product. Individual restrictions, differing rules and missing local matches can still prevent a specific estimate.
 
 5,201 plans have at least one searchable additional benefit. California, DC, Georgia, Idaho, Maryland, Nevada, New Jersey, New York, Oregon, Pennsylvania, Rhode Island and Vermont use 2027 state files. Their historical 2026 catalogs are excluded from the totals.
 
