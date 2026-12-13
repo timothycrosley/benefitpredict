@@ -1,4 +1,4 @@
-"""Match individual Cambia plans to local medical schedules, excluding rental networks."""
+"""Build county medical schedules by network, excluding rental networks."""
 
 import argparse
 import json
@@ -11,6 +11,7 @@ from urllib.parse import quote
 
 from national_moda import records
 from national_rates import CODES, US, save
+from national_wy_rates import wyoming
 
 from benefitpredict.warehouse import download_mrf, run_rust_ingest
 
@@ -69,7 +70,7 @@ def schedules(index, prefix, month):
         yield code, found[min(ids)][1], ids
 
 
-def build(cache, download, site=US):
+def build(cache, download, site=US, month=None):
     root = cache / "cambia"
     root.mkdir(exist_ok=True, parents=True)
 
@@ -132,6 +133,14 @@ def build(cache, download, site=US):
                     print(code, count, flush=True)
                     if not count:
                         raise ValueError(f"No prices for {code}")
+        count = 0
+        for county, summary, groups in wyoming(cache, download, site, month):
+            summaries[county].append(summary)
+            save(stage / "groups" / summary["schedule"] / f"{county}.json", groups)
+            count += 1
+        if not count:
+            raise ValueError("No BlueSelect prices")
+        print("WYBS", count, flush=True)
         catalog_path = site / "prices/index.json"
         catalog = json.loads(catalog_path.read_bytes())
         if CODES.keys() != catalog["codes"].keys():
@@ -150,5 +159,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("cache", type=Path)
     parser.add_argument("--download", action="store_true")
+    parser.add_argument("--month", help="Wyoming index date, YYYY-MM-01")
     args = parser.parse_args()
-    build(args.cache, args.download)
+    build(args.cache, args.download, month=args.month)

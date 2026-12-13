@@ -3056,7 +3056,7 @@ def test_cambia_individual_medical_networks(monkeypatch):
     import pytest
 
     monkeypatch.syspath_prepend(str(SITE.parent.parent / "scripts"))
-    from national_cambia import BASE, ISSUERS, schedules
+    from national_networks import BASE, ISSUERS, schedules
 
     prefix = "77969OR"
     issuer = ISSUERS[prefix][0]
@@ -3095,35 +3095,109 @@ def test_cambia_individual_medical_networks(monkeypatch):
         list(schedules(index, prefix, month))
 
 
-def test_cambia_county_schedules():
+def test_county_network_schedules():
     root = SITE / "prices/networks"
     catalog = json.loads((root.parent / "index.json").read_bytes())
     assert sorted(p.stem for p in root.glob("*.json")) == catalog["networks"]
-    states = {"16": "ID", "49": "UT", "41": "OR"}
+    states = {"16": "ID", "49": "UT", "41": "OR", "56": "WY"}
     expected = set()
     for county in catalog["networks"]:
         state = states[county[:2]]
         key = json.loads((SITE / "data" / f"{state}.json").read_bytes())[county][2]
         path = (
             SITE / "data" / state / f"{key}.json"
-            if state == "UT"
+            if state in {"UT", "WY"}
             else SITE / "data" / (state + "27") / f"{county}.json"
         )
         plans = {p["id"] for p in json.loads(path.read_bytes())["plans"]}
         seen = set()
         for item in json.loads((root / f"{county}.json").read_bytes()):
             assert item["prices"] and item["prices"].keys() <= catalog["codes"].keys()
-            assert item["source"].endswith(
-                f"_{item['schedule']}_NonRLRX_in-network-rates.json.gz"
-            )
-            assert item["index"].startswith("https://tic-mrf.regence.com/mrf/current/")
-            if state == "ID":
-                assert item["benchmarkOnly"] and not item["plans"]
-                continue
-            ids = set(item["plans"])
+            if state == "WY":
+                assert item["index"].startswith(
+                    "https://mrfdata.hmhs.com/files/460/wy/inbound/local/"
+                )
+                assert item["parts"] > 0 and "plans" not in item
+                assert set(item["products"]) == {"11269WY007", "11269WY017"}
+                ids = {pid for pid in plans if pid[:10] in item["products"]}
+            else:
+                assert item["source"].endswith(
+                    f"_{item['schedule']}_NonRLRX_in-network-rates.json.gz"
+                )
+                assert item["index"].startswith(
+                    "https://tic-mrf.regence.com/mrf/current/"
+                )
+                if state == "ID":
+                    assert item["benchmarkOnly"] and not item["plans"]
+                    continue
+                ids = set(item["plans"])
             assert ids and ids <= plans and not seen & ids
             seen.update(ids)
             groups = root / "groups" / item["schedule"] / f"{county}.json"
             expected.add(groups)
             check_specialties(item, json.loads(groups.read_bytes()), catalog["codes"])
     assert expected == set((root / "groups").glob("*/*.json"))
+
+
+def test_wyoming_parts(monkeypatch):
+    import pytest
+
+    monkeypatch.syspath_prepend(str(SITE.parent.parent / "scripts"))
+    from national_wy_rates import BASE, ISSUER, parts
+
+    day = "2026-11-25"
+    links = [
+        {"location": f"{BASE}{day}_000005303_in-network-rates_{i:02}_of_02.json.gz"}
+        for i in (1, 2)
+    ]
+    plan = {
+        "issuer_name": ISSUER,
+        "plan_id": "11269WY007",
+        "plan_id_type": "hios",
+        "plan_market_type": "individual",
+    }
+    index = {
+        "reporting_entity_name": ISSUER,
+        "last_updated_on": day,
+        "reporting_structure": [
+            {
+                "reporting_plans": [
+                    plan,
+                    {**plan, "plan_id": "11269WY025", "plan_market_type": "group"},
+                ],
+                "in_network_files": links,
+            }
+        ],
+    }
+    assert parts(index) == ([x["location"] for x in links], {"11269WY007"})
+    links.pop()
+    with pytest.raises(ValueError, match="Missing BlueSelect"):
+        parts(index)
+
+
+def test_multipart_rate_links(tmp_path, monkeypatch):
+    import duckdb
+
+    monkeypatch.syspath_prepend(str(SITE.parent.parent / "scripts"))
+    from national_wy_rates import merge
+
+    for i in range(2):
+        folder = tmp_path / str(i)
+        folder.mkdir()
+        for table, columns in [
+            ("providers", f"1 provider_group_id, {i} npi"),
+            ("rates", f"1 rate_group_id, {i} amount"),
+            ("rate_providers", "1 provider_group_id, 1 rate_group_id"),
+        ]:
+            duckdb.execute(
+                f"COPY (SELECT {columns}) TO ? (FORMAT PARQUET)",
+                [str(folder / f"{table}.parquet")],
+            )
+    merge(tmp_path)
+    assert duckdb.execute(
+        """SELECT npi,amount FROM read_parquet(?) JOIN read_parquet(?) USING(provider_group_id) JOIN read_parquet(?) USING(rate_group_id) ORDER BY npi""",
+        [
+            str(tmp_path / f"{t}.parquet")
+            for t in ("providers", "rate_providers", "rates")
+        ],
+    ).fetchall() == [(0, 0), (1, 1)]

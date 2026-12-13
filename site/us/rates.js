@@ -59,7 +59,7 @@ function sampleRange([, , , low, high]) {
 function sampleNote() {
   return node(
     'p',
-    'Illustrative prices from Ambetter, Kaiser, Regence, BridgeSpan, Moda and Sanford schedules across other areas. These are not local quotes or verified rates for your plan. Ask for the allowed price before booking.',
+    'Illustrative prices from Ambetter, Kaiser, Regence, BridgeSpan, Blue Cross Blue Shield of Wyoming, Moda and Sanford schedules across other areas. These are not local quotes or verified rates for your plan. Ask for the allowed price before booking.',
   );
 }
 const normalize = (text) =>

@@ -119,7 +119,7 @@ def ingest(path, folder):
         return stats
 
 
-def records(folder, cache, state, ids, site, *, supplement=False):
+def records(folder, cache, state, ids, site, *, supplement=False, product=False):
     local = defaultdict(lambda: defaultdict(list))
     for county, name, city, z, code, amount in prices(
         folder, cache / "npi.parquet", state
@@ -152,10 +152,14 @@ def records(folder, cache, state, ids, site, *, supplement=False):
         plans = json.loads((site / "data" / state_dir / f"{key}.json").read_bytes())[
             "plans"
         ]
-        matched = sorted({p["id"] for p in plans if p["id"] in ids})
+        local_ids = {p["id"][:10] if product else p["id"] for p in plans}
+        matched = sorted(local_ids & ids)
         if not matched:
             continue
-        summary = {"plans": matched, "prices": summarize(local[county])}
+        summary = {
+            "products" if product else "plans": matched,
+            "prices": summarize(local[county]),
+        }
         groups = billing_groups(local[county])
         annotate(summary, groups, lookup[county], CODES)
         national_contacts.attach(groups, county, offices, CODES)
