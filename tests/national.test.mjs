@@ -539,3 +539,46 @@ test('Vermont marketplace premiums, Silver assistance and individual visit allow
   assert.equal(estimateCare(cdhp, [med, imaging, imaging]).owe, 7500);
   assert.equal(estimateCare(cdhp, [med], 0, 1600).owe, 150);
 });
+
+test('New York household premiums and shared visit copays before the deductible', () => {
+  const { plans } = JSON.parse(readFileSync(new URL('../site/us/data/NY27/36061.json', import.meta.url)));
+  const bronze = plans.find((p) => p.id === '11177NY0010001');
+  const silver = plans.find((p) => p.id === '11177NY0040001');
+  assert.equal(price(bronze, '4', 40, -1, 7).premium, 228502);
+  const primary = { service: 'Primary care', allowed: 130 };
+  const spec = { service: 'Specialist', allowed: 200 };
+  const urgent = { service: 'Urgent care', allowed: 150 };
+  assert.equal(estimateCare(bronze, [primary, spec, primary, spec]).owe, 375);
+  assert.equal(estimateCare(bronze, [urgent, primary]).owe, 200);
+  assert.equal(estimateCare(bronze, [primary, spec, primary, { ...spec, member: 1 }], 0, 0, 2).owe, 250);
+  assert.equal(estimateCare(silver, [spec, primary]).owe, 195);
+  assert.equal(estimateCare(silver, [primary], 0, 0, 1, 1).owe, 130);
+  assert.equal(estimateCare(silver, [primary], 3750, 3750, 1, 1).owe, 30);
+});
+
+test('New York carrier rules stay separate from standard visit allowances', () => {
+  const county = (fips) =>
+    JSON.parse(readFileSync(new URL('../site/us/data/NY27/' + fips + '.json', import.meta.url))).plans;
+  const nyc = county('36061');
+  const primary = { service: 'Primary care', allowed: 120 };
+  const specialist = { service: 'Specialist', allowed: 180 };
+  const fidelis = nyc.find((p) => p.id === '25303NY0020001');
+  const credited = estimateCare(fidelis, [primary, primary], 3710, 3710);
+  assert.equal(credited.parts[0].deductible, 30);
+  assert.equal(credited.owe, 70);
+  const plus = nyc.find((p) => p.id === '91237NY0020078');
+  assert.equal(estimateCare(plus, [specialist, primary, primary]).owe, 330);
+  assert.equal(
+    estimateCare(
+      nyc.find((p) => p.id === '91237NY0020052'),
+      [primary],
+    ),
+    null,
+  );
+  const mvp = county('36001').find((p) => p.id === '56184NY0150108');
+  assert.equal(estimateCare(mvp, Array(4).fill(primary)).owe, 120);
+  for (const plan of nyc) {
+    for (const service of Object.keys(plan.benefits))
+      assert.ok(estimateCare(plan, [{ service, allowed: 125 }]), plan.id + ' ' + service);
+  }
+});

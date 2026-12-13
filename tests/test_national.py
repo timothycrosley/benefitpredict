@@ -807,3 +807,57 @@ def test_vermont_2027_exchange():
     assert plans[9]["max"] == [11100] and plans[9]["rxSublimit"] == 1750
     assert plans[16]["family"]["ded"] == [[6300, 12600]]
     assert plans[6]["examples"] == [1590, 1040, 920]
+
+
+def test_ny_2027_exchange_counties_and_tiers():
+    root = SITE / "data"
+    counties = json.loads((root / "NY.json").read_bytes())
+    assert len(counties) == 62
+    plans = {}
+    listings = 0
+    for fips, (name, area, key) in counties.items():
+        archive = json.loads((root / "NY" / (key + ".json")).read_bytes())
+        current = json.loads((root / "NY27" / (fips + ".json")).read_bytes())
+        assert current["year"] == 2027 and archive["year"] == 2026
+        rows = current["plans"]
+        ids = {p["id"] for p in rows}
+        assert len(ids) == len(rows) > 0
+        assert ids <= {p["id"] for p in archive["plans"]}
+        assert any(p["nyStandard"] and p["metal"] != "Catastrophic" for p in rows)
+        if name in {
+            "Clinton County",
+            "Essex County",
+            "Hamilton County",
+            "St. Lawrence County",
+            "Franklin County",
+        }:
+            assert not any(p["issuer"] == "MVP Health Care" for p in rows)
+        for p in rows:
+            listings += 1
+            plans[p["id"]] = p
+            assert p["id"][5:7] == "NY" and not p["id"].startswith("74289")
+            assert list(p["rates"]) == [area]
+            values = p["rates"][area]
+            assert len(values) == 8 and all(
+                isinstance(v, int) and v > 0 for v in values
+            )
+            assert "ApprRatesTemplate" in p["links"]["Approved rates (download)"]
+            if p["nyStandard"]:
+                assert "Standard benefit chart" in p["links"]
+                assert p["family"]["max"][0][1] == 2 * p["max"][0]
+    assert (listings, len(plans), len({p["issuer"] for p in plans.values()})) == (
+        4473,
+        236,
+        11,
+    )
+    assert sum(bool(p["benefits"]) for p in plans.values()) == 234
+    assert plans["11177NY0010001"]["rates"]["4"] == [
+        80176,
+        160352,
+        136300,
+        136300,
+        136300,
+        228502,
+        228502,
+        228502,
+    ]

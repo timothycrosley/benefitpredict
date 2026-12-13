@@ -393,6 +393,9 @@ button:hover:not(:disabled) {
 #leader strong {
   font-size: 26px;
 }
+#leader > a {
+  color: white;
+}
 #leader .secondary {
   color: #07534b;
   background: #d5fff1;

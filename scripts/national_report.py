@@ -44,7 +44,7 @@ def report():
     ):
         if code == "WA":
             continue
-        if code in ("OR", "CA", "GA", "RI", "NJ", "NV", "PA", "VT"):
+        if code in ("OR", "CA", "GA", "RI", "NJ", "NV", "PA", "VT", "NY"):
             year = 2027
         c = Counter()
         plans = {}
@@ -53,7 +53,7 @@ def report():
             / "rx"
             / (
                 "2027/" + code + ".json"
-                if code in ("OR", "GA", "NJ", "NV", "PA")
+                if code in ("OR", "GA", "NJ", "NV", "PA", "NY")
                 else code + ".json"
             )
         )
@@ -61,14 +61,14 @@ def report():
             rx = {}
         for fips, (_, _, key) in read(US / "data" / (code + ".json")).items():
             file = US / "data" / code / (key + ".json")
-            if code in ("OR", "CA", "GA", "RI", "NJ", "NV", "PA", "VT"):
+            if code in ("OR", "CA", "GA", "RI", "NJ", "NV", "PA", "VT", "NY"):
                 file = US / ("data/" + code + "27") / (fips + ".json")
             sizes.append(len(gzip.compress(file.read_bytes(), 6)))
             ids = {p["id"]: p for p in read(file)["plans"]}
             plans.update(ids)
             eligible = (
                 {pid + "@27" for pid in ids}
-                if code in ("CA", "OR", "GA", "RI", "NJ", "NV", "PA", "VT")
+                if code in ("CA", "OR", "GA", "RI", "NJ", "NV", "PA", "VT", "NY")
                 else ids.keys()
             )
             c["counties"] += 1
@@ -179,7 +179,7 @@ def report():
         f"Using the {audit['date']} CMS price snapshot, {audit['matched']:,} tablet and capsule products match an insurer list. Of those, {audit['priced']:,} have an interpretable cost-sharing rule on at least one standard plan. The Rx estimates column counts the {totals['pricedRx']:,} plans with at least one such product. Individual restrictions, differing rules and missing local matches can still prevent a specific estimate.\n"
     )
     print(
-        f"{totals['extras']:,} plans have at least one searchable additional benefit. California, Georgia, Nevada, New Jersey, Oregon, Pennsylvania, Rhode Island and Vermont use 2027 state files. Their historical 2026 catalogs are excluded from the totals.\n"
+        f"{totals['extras']:,} plans have at least one searchable additional benefit. California, Georgia, Nevada, New Jersey, New York, Oregon, Pennsylvania, Rhode Island and Vermont use 2027 state files. Their historical 2026 catalogs are excluded from the totals.\n"
     )
     print(
         f"{totals['plans']:,} plans across {totals['counties']:,} county areas. {totals['rx']:,} plans have matched drug lists and {totals['denials']:,} include insurer-level denial counts. {totals['rates']:,} counties have rate examples."

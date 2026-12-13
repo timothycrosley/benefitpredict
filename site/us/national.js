@@ -60,7 +60,7 @@ const exchanges = {
   VA: 'https://www.marketplace.virginia.gov/',
 };
 let archive = false;
-const hasSupplement = (code) => ['OR', 'CA', 'GA', 'RI', 'NJ', 'NV', 'PA', 'VT'].includes(code);
+const hasSupplement = (code) => ['OR', 'CA', 'GA', 'RI', 'NJ', 'NV', 'PA', 'VT', 'NY'].includes(code);
 const currentSupplement = () => hasSupplement(state.value) && !archive;
 const isOregon = () => state.value === 'OR' && !archive;
 function mode(id, directoryPlan, fromBill = false) {
@@ -170,6 +170,24 @@ function element(tag, text, cls) {
 }
 
 function introNote(plan) {
+  if (plan?.primaryAllowance)
+    return plan.primaryAllowance === 1
+      ? 'The first primary care visit has a copay before the deductible.'
+      : 'The first three primary care visits have a copay before the deductible.';
+  if (plan?.id?.startsWith('56184NY') && plan.freeVisits && !plan.nyStandard)
+    return 'The first three primary care visits are free.';
+  if (plan?.beforeDeductibleVisits)
+    return (
+      (plan.beforeDeductibleVisits === 1
+        ? 'The first qualifying visit has'
+        : 'The first three qualifying visits have') +
+      ' a copay before the deductible. Primary care, specialist, mental health and chiropractic visits share this allowance. Other services may count too.' +
+      (plan.creditEarlyCopays
+        ? ' The Fidelis filing credits these copays toward your deductible. Confirm with the plan.'
+        : '')
+    );
+  if (plan?.nyStandard && plan.freeVisits)
+    return 'The first three qualifying primary care and outpatient mental health visits combined are free. Other qualifying visits may count.';
   if (plan?.freeVisits) {
     const count = plan.freeVisits['Primary care'];
     if (plan.id?.startsWith('VT27-'))
@@ -209,7 +227,7 @@ function premiumsOnly(p) {
   return (
     !!p &&
     !archive &&
-    ((['NJ', 'PA'].includes(state.value) && p.ded[0] == null) ||
+    ((['NJ', 'PA', 'NY'].includes(state.value) && p.ded[0] == null) ||
       (state.value === 'NV' && !Object.keys(p.benefits).length))
   );
 }
@@ -218,11 +236,13 @@ function estimateAction(plan, featured = false) {
   if (premiumsOnly(plan)) {
     const link = element(
       'a',
-      state.value === 'PA'
-        ? 'Check benefits at Pennie ↗'
-        : state.value === 'NV'
-          ? 'Check benefits at Nevada Health Link ↗'
-          : 'Check benefits at Get Covered New Jersey ↗',
+      state.value === 'NY'
+        ? 'Check benefits at NY State of Health ↗'
+        : state.value === 'PA'
+          ? 'Check benefits at Pennie ↗'
+          : state.value === 'NV'
+            ? 'Check benefits at Nevada Health Link ↗'
+            : 'Check benefits at Get Covered New Jersey ↗',
     );
     link.href = exchanges[state.value];
     link.target = '_blank';
@@ -268,11 +288,13 @@ function card({ plan: p, premium, care, total, ded, max, discount, group, breakd
     article.append(
       element(
         'p',
-        p.missingReduction
-          ? 'Premium only. Reduced Silver benefits need confirmation with the insurer.'
-          : state.value === 'NV'
-            ? 'Visit costs unavailable. Confirm benefits and limits with the insurer.'
-            : 'Premium only. Check the plan documents for benefits and limits.',
+        p.limitConflict
+          ? 'Premium only. The filing lists a conflicting spending limit. Confirm benefits with Healthfirst.'
+          : p.missingReduction
+            ? 'Premium only. Reduced Silver benefits need confirmation with the insurer.'
+            : state.value === 'NV'
+              ? 'Visit costs unavailable. Confirm benefits and limits with the insurer.'
+              : 'Premium only. Check the plan documents for benefits and limits.',
         'small',
       ),
     );
@@ -504,7 +526,7 @@ function render() {
   yearNow = currentSupplement() ? 2027 : states[state.value][1];
   const family = !['NY', 'VT'].includes(state.value);
   $('tierField').hidden = family;
-  const federal = yearNow === 2027 && !isOregon();
+  const federal = yearNow === 2027 && !isOregon() && state.value !== 'NY';
   $('household').querySelector('summary').textContent = federal ? 'Household & savings' : 'Household ages';
   const vermont = state.value === 'VT' && !archive;
   $('household').hidden = !family && !vermont;
@@ -961,6 +983,14 @@ function planIdLabel(p) {
     : 'Plan ID ' + p.id + '-' + (p.suffix || '01');
 }
 function addServiceNotes(details, p) {
+  if (p.nyStandard)
+    details.append(
+      element(
+        'p',
+        'New York standard benefits. Lab and imaging rates assume a freestanding site. Check which visits count, mental health exceptions and whether a referral is needed.',
+        'hint',
+      ),
+    );
   if (p.id.startsWith('VT27-')) {
     details.append(
       element(
@@ -1480,6 +1510,10 @@ async function selectState(wanted, historical = false) {
     if (hasSupplement(code)) {
       if (code === 'CA' && !archive)
         $('year').append('2027 rates use your ZIP and county. Standard plan benefits may have exceptions.');
+      if (code === 'NY' && !archive)
+        $('year').append(
+          '2027 household premiums before savings. County matches use continuing plan IDs and carrier filings. Availability may have changed. Child-only plans are excluded. Confirm your plan, dependent ages and financial help with NY State of Health. ',
+        );
       if (code === 'VT' && !archive)
         $('year').append(
           '26 plans from both carriers. Premiums use household tiers, regardless of age. Catastrophic plans are missing. Confirm the plan, savings and drug coverage with Vermont Health Connect. ',

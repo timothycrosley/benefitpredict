@@ -225,6 +225,9 @@ export function limitNote(info) {
 }
 
 export function hasIntroVisits(plan, service) {
+  if (plan.primaryAllowance) return service === 'Primary care';
+  if (plan.beforeDeductibleVisits)
+    return ['Primary care', 'Outpatient mental health', 'Specialist', 'Chiropractic care'].includes(service);
   if (plan.freeVisits) return !!plan.freeVisits[service];
   if (plan.introVisits) return plan.introVisits.includes(service);
   const common = ['Primary care', 'Urgent care', 'Outpatient mental health'].includes(service);
@@ -280,6 +283,7 @@ export function estimateCare(plan, items, met = 0, paid = 0, members = 1, priorV
       }
     }
     let rule = plan.benefits[service];
+    let creditCopay = false;
     if (plan.freeVisits?.[service]) {
       const pool = plan.sharedVisits || service.startsWith('Primary care') ? 'primary' : 'mental';
       const count = person[pool] ?? priorVisits;
@@ -289,10 +293,17 @@ export function estimateCare(plan, items, met = 0, paid = 0, members = 1, priorV
         visitsLeft--;
       }
     } else if (hasIntroVisits(plan, service)) {
-      const firstThree = person.early++ < 3;
-      if (plan.introVisits && firstThree) rule = '$5';
-      else if (plan.design === 'Bronze' && !firstThree) rule += ' after deductible';
-      else if (plan.design === 'Catastrophic' && firstThree) rule = 'No Charge';
+      if (plan.beforeDeductibleVisits || plan.primaryAllowance) {
+        if (person.early++ < (plan.beforeDeductibleVisits || plan.primaryAllowance)) {
+          rule = rule.replace(/ after deductible$/, '');
+          creditCopay = plan.creditEarlyCopays;
+        }
+      } else {
+        const firstThree = person.early++ < 3;
+        if (plan.introVisits && firstThree) rule = '$5';
+        else if (plan.design === 'Bronze' && !firstThree) rule += ' after deductible';
+        else if (plan.design === 'Catastrophic' && firstThree) rule = 'No Charge';
+      }
     }
     // A flat copay can still be priced when the filing omits the Rx deductible.
     // Keep the missing value intact for later fills that require the deductible.
@@ -305,6 +316,7 @@ export function estimateCare(plan, items, met = 0, paid = 0, members = 1, priorV
       Math.min(limit[m], group?.max[m] ?? Infinity, rx ? Math.min(person.rxRoom, familyRx) : Infinity),
     );
     if (!visit) return null;
+    if (creditCopay) visit.deductible = Math.min(visit.owe, ded[d], group?.ded[d] ?? Infinity);
     if (!missingDed) ded[d] -= visit.deductible;
     limit[m] -= visit.owe;
     if (rx && plan.rxSublimit) {
