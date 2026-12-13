@@ -12,6 +12,10 @@ const states = {},
   priced = new Set();
 for (const [state, [, year]] of Object.entries(read('data/states'))) {
   if (state === 'WA') continue;
+  if (state === 'CA') {
+    states[state] = 0;
+    continue;
+  }
   const current = state === 'OR';
   const folder = current ? 'rx/2027/' : 'rx/';
   const mapping = read(folder + state);

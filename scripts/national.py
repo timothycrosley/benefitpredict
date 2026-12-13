@@ -540,6 +540,19 @@ def save(path, obj):
     path.write_text(json.dumps(obj, ensure_ascii=False, separators=(",", ":")) + "\n")
 
 
+def quality_ratings(cache, years):
+    ratings = {}
+    for year in years:
+        col = "globalrate" if year == 2026 else "globalrating"
+        for row in rows(cache / f"qrs{year}.zip"):
+            score = row[col]
+            if score in {"1", "2", "3", "4", "5"}:
+                ratings[year, row["state"], row["issuerid"], row["plantype"]] = int(
+                    score
+                )
+    return ratings
+
+
 def build(cache, out):
     counties, areas = geography(cache)
     companies = {
@@ -547,14 +560,7 @@ def build(cache, out):
         for r in rows(cache / "urr.zip", "wksh1")
     }
     evidence = claims(cache)
-    ratings = {}
-    for year, col in [(2026, "globalrate"), (2027, "globalrating")]:
-        for row in rows(cache / f"qrs{year}.zip"):
-            score = row[col]
-            if score in {"1", "2", "3", "4", "5"}:
-                ratings[year, row["state"], row["issuerid"], row["plantype"]] = int(
-                    score
-                )
+    ratings = quality_ratings(cache, (2026, 2027))
     index = defaultdict(dict)
     generated = set()
     for name, url in sources():

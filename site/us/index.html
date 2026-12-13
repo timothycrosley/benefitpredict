@@ -257,7 +257,11 @@
                     Enter ages separated by commas. Include only people enrolling on this plan. Only the three
                     oldest dependents under 21 count toward premiums.
                   </p>
-                  <label class="check"><input type="checkbox" id="aid" /> Estimate federal savings</label>
+                  <label class="check"
+                    ><input type="checkbox" id="aid" /><span id="aidLabel"
+                      >Estimate federal savings</span
+                    ></label
+                  >
                   <div id="incomeFields" hidden>
                     <label
                       >Tax household size<input
@@ -378,12 +382,16 @@
             <p>
               The preview compares individual exchange plans using the first in-network tier. It excludes
               child-only and dental-only plans. New York and Vermont use published family tiers. Other markets
-              use household ages. In 2027 federal markets, optional estimates use the second-lowest local
-              Silver premium for essential benefits, the
+              use household ages. In California and federal markets for 2027, optional estimates use the
+              second-lowest local Silver premium for essential benefits, the
               <a href="https://www.irs.gov/irb/2026-31_irb">IRS contribution table</a> and
               <a href="https://aspe.hhs.gov/poverty-guidelines/">poverty guidelines</a>. Eligible Silver plans
               use the corresponding reduced cost-sharing design. Confirm eligibility with your marketplace.
-              The age starts at 40 and you can change it. Age 64 and older uses the oldest rate band.
+              California estimates assume the entire premium qualifies, which can overstate savings. See the
+              <a
+                href="https://hbex.coveredca.com/data-research/Final-2027-California-Premium-Subsidy-Program-Design.pdf"
+                >California subsidy rules</a
+              >. The age starts at 40 and you can change it. Age 64 and older uses the oldest rate band.
             </p>
             <p>
               Care examples add the deductible, copay, coinsurance and excluded amounts in a plan’s published

@@ -5,8 +5,11 @@ import json
 import re
 import urllib.request
 from pathlib import Path
-from xml.etree import ElementTree as ET
-from zipfile import ZipFile
+
+if __package__:
+    from .national_workbook import workbook
+else:
+    from national_workbook import workbook
 
 US = Path(__file__).resolve().parents[1] / "site/us"
 SOURCE = "https://dfr.oregon.gov/healthrates/Documents/2027-plan-comparison-table.xlsx"
@@ -73,26 +76,6 @@ SERVICES = {
 }
 
 
-def workbook(path):
-    with ZipFile(path) as book:
-        strings = [
-            "".join(s.itertext())
-            for s in ET.fromstring(book.read("xl/sharedStrings.xml"))
-        ]
-        assert any("40-year old" in s for s in strings)
-        for row in ET.fromstring(book.read("xl/worksheets/sheet2.xml")).findall(
-            ".//{*}row"
-        ):
-            result = {}
-            for c in row:
-                v = c.findtext("{*}v")
-                if v is not None:
-                    result[c.get("r").rstrip("0123456789")] = (
-                        strings[int(v)].strip() if c.get("t") == "s" else v
-                    )
-            yield result
-
-
 def rule(r, columns):
     a, b, c = columns.split() if " " in columns else columns
     copay, coins = float(r[a]), float(r[b]) * 100
@@ -108,7 +91,7 @@ def rule(r, columns):
 
 
 def build(path, out):
-    rows = list(workbook(path))
+    rows = list(workbook(path, 2, "40-year old"))
     assert rows[1]["D"] == "Plan ID number" and rows[1]["AG"].startswith("Imaging")
     columns = {v: k for k, v in rows[3].items() if re.fullmatch("[DE][A-Z]", k)}
     counties = json.loads((US / "data/OR.json").read_text())

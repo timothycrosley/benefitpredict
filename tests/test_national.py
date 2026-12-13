@@ -190,3 +190,43 @@ def test_prescription_snapshot_and_formulary_references():
     for file in (SITE / "rx").rglob("????????????????.json"):
         data = json.loads(file.read_bytes())
         assert all(code == "" or code.isdigit() for _, _, code in data["rows"])
+
+
+def test_california_zip_prices():
+    root = SITE / "data"
+    index = json.loads((root / "CA.json").read_bytes())
+    assert len(index) == 58
+    ids, regions, prices = set(), set(), {}
+    rated = set()
+    locations = listings = 0
+    for county in index:
+        data = json.loads((root / "CA27" / f"{county}.json").read_bytes())
+        assert data["year"] == 2027
+        areas = data["areas"]
+        locations += len(areas)
+        regions.update(areas.values())
+        silver = dict.fromkeys(areas, 0)
+        for plan in data["plans"]:
+            listings += 1
+            ids.add(plan["id"])
+            if plan["rating"] is not None:
+                assert 1 <= plan["rating"] <= 5
+                rated.add(plan["id"])
+            assert len(set(plan["zips"])) == len(plan["zips"])
+            assert set(plan["rates"]) == {areas[z] for z in plan["zips"]}
+            for area, band in plan["rates"].items():
+                assert len(band) == 51 and min(band) > 0
+                assert prices.setdefault((plan["id"], area), band) == band
+            if plan["metal"] == "Silver":
+                assert set(plan["variants"]) == {"04", "05", "06"}
+                for z in plan["zips"]:
+                    silver[z] += 1
+        assert min(silver.values()) >= 2
+    assert len(rated) == 208
+    assert (len(ids), listings, len(regions), locations, len(prices)) == (
+        213,
+        1228,
+        19,
+        2693,
+        564,
+    )

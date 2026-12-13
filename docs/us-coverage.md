@@ -8,7 +8,7 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 | Alaska | 2027 | 30 | 12 | 12 | 12 | 0 | 163 | 0 | 7,962 | 3,819 | 25 | 212 |
 | Arizona | 2027 | 15 | 140 | 113 | 113 | 9 | 1,477 | 5 | 67,725 | 10,206 | 107 | 266 |
 | Arkansas | 2027 | 75 | 38 | 38 | 38 | 74 | 1,012 | 640 | 23,721 | 10,966 | 88 | 274 |
-| California | 2026 | 58 | 190 | 0 | 0 | 10 | 7,832 | 0 | 255,579 | 0 | 371 | 2,886 |
+| California | 2027 | 58 | 213 | 0 | 0 | 10 | 7,832 | 0 | 255,579 | 0 | 371 | 2,886 |
 | Colorado | 2026 | 64 | 152 | 22 | 0 | 0 | 1,104 | 0 | 55,765 | 0 | 96 | 269 |
 | Connecticut | 2026 | 8 | 22 | 0 | 0 | 0 | 948 | 0 | 39,705 | 0 | 29 | 452 |
 | Delaware | 2027 | 3 | 29 | 29 | 29 | 0 | 264 | 103 | 10,338 | 0 | 11 | 13 |
@@ -61,9 +61,9 @@ The median initial compressed county plan JSON is 9.8 KiB. The largest is 54.5 K
 
 Using the 2026-12-09 CMS price snapshot, 2,837 tablet and capsule products match an insurer list. Of those, 2,799 have an interpretable cost-sharing rule on at least one standard plan. The Rx estimates column counts the 2,808 plans with at least one such product. Individual restrictions, differing rules and missing local matches can still prevent a specific estimate.
 
-6,138 plans have at least one searchable additional benefit. Oregon uses its 2027 workbook. Its historical 2026 catalog is excluded from the totals. New Jersey’s separate 2027 premium sheet has no plan IDs and is excluded too.
+5,948 plans have at least one searchable additional benefit. California and Oregon use 2027 workbooks. Their historical 2026 catalogs are excluded from the totals. New Jersey’s separate 2027 premium sheet has no plan IDs and is excluded too.
 
-6,211 plans across 3,104 county areas. 3,462 plans have matched drug lists and 3,454 include insurer-level denial counts. 1,608 counties have rate examples.
+6,234 plans across 3,104 county areas. 3,462 plans have matched drug lists and 3,454 include insurer-level denial counts. 1,608 counties have rate examples.
 
 2,946,251 clinician listings (293,594 matched), 86,387 retail pharmacy registrations (29,536 matched), 5,154 hospitals and 17,561 health centers.
 

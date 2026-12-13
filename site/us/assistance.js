@@ -40,7 +40,11 @@ export function showStateHelp(box, code) {
   const summary = document.createElement('summary');
   summary.textContent = 'Check state savings · ' + name;
   const info = document.createElement('p');
-  info.textContent = note + ' These estimates exclude state assistance.';
+  info.textContent =
+    note +
+    (code === 'CA'
+      ? ' Choose the 2027 comparison and turn on household savings to include estimated assistance.'
+      : ' These estimates exclude state assistance.');
   box.append(summary, info);
   if (percent) {
     const label = document.createElement('label');

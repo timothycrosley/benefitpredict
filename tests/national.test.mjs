@@ -130,3 +130,30 @@ test('named prescription tiers use the drug balances and leave uncertain tiers u
   assert.equal(estimateCare(plan, [fill('GENERIC', 'SPECIALTY')]), null);
   assert.equal(estimateCare({ ...plan, id: 'b' }, [fill('GENERIC')]), null);
 });
+
+test('California matches the full ZIP and applies state help to eligible plans only', () => {
+  const silver = { ...plan, metal: 'Silver', ehb: 1, zips: ['90134'] };
+  const rows = localPlans([silver, { ...silver, id: 'two' }], { 90134: '1' }, '90134', 40, -1);
+  assert.equal(rows.length, 2);
+  const low = federal2027(rows, 'CA', 1, 23940);
+  assert.equal(low.variant, '06');
+  assert.equal(applySavings(rows[0], low, -1).premium, 0);
+  const edge = federal2027(rows, 'CA', 1, 31920);
+  assert.equal(edge.variant, '05');
+  assert.equal(applySavings(rows[0], edge, -1).premium, Math.round((31920 * 5.28) / 12));
+  assert.equal(federal2027(rows, 'CA', 1, 31921).stateCredit, undefined);
+  assert.equal(applySavings({ ...rows[0], plan: { ...silver, metal: 'Catastrophic' } }, low, -1).discount, 0);
+});
+test('California capped drug shares and combined early visits', () => {
+  assert.deepEqual(estimateVisit('15% up to $150 after deductible', 2000, 50, 500), {
+    deductible: 50,
+    owe: 200,
+  });
+  assert.equal(estimateVisit('40% up to $500 after deductible', 2000, 450, 800).owe, 800);
+  const bronze = { ...plan, design: 'Bronze', benefits: { 'Primary care': '$60', Specialist: '$100' } };
+  const items = ['Primary care', 'Specialist', 'Primary care', 'Specialist'].map((service) => ({
+    service,
+    allowed: 200,
+  }));
+  assert.equal(estimateCare(bronze, items).owe, 420);
+});

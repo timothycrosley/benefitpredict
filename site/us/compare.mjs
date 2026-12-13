@@ -22,7 +22,7 @@ export function price(plan, area, age, scenario, tier = 0) {
 }
 
 export function localPlans(plans, area, zip, age, scenario, tier = 0) {
-  const code = typeof area === 'string' ? area : area[zip.slice(0, 3)];
+  const code = typeof area === 'string' ? area : (area[zip] ?? area[zip.slice(0, 3)]);
   if (!code || (zip && !/^\d{5}$/.test(zip))) return [];
   return plans.filter((p) => !p.zips || p.zips.includes(zip)).map((p) => price(p, code, age, scenario, tier));
 }
@@ -56,6 +56,11 @@ export function federal2027(rows, state, size, income) {
   if (silver.length < 2) return null;
   const credit = Math.max(0, Math.round(silver[1] - contribution));
   const variant = percent <= 150 ? '06' : percent <= 200 ? '05' : percent <= 250 ? '04' : null;
+  if (state === 'CA' && percent <= 200) {
+    const share = percent <= 150 ? 0 : 2.8 + ((percent - 150) * (5.28 - 2.8)) / 50;
+    const stateCredit = Math.max(0, Math.round(silver[1] - (income * share) / 12) - credit);
+    return { credit, variant, percent, stateCredit };
+  }
   return { credit, variant, percent };
 }
 
@@ -67,14 +72,14 @@ export function applySavings(row, aid, scenario) {
         ...base,
         ...change,
         suffix: aid.variant,
-        links: { ...base.links, 'Summary of benefits': change.summary },
+        links: { ...base.links, [base.design ? 'Standard benefits' : 'Summary of benefits']: change.summary },
       }
     : base;
   const care = scenario === -1 ? 0 : plan.examples[scenario];
   const discount =
     row.premium == null || plan.metal === 'Catastrophic'
       ? 0
-      : Math.min(aid.credit, Math.round(row.premium * plan.ehb));
+      : Math.min(aid.credit + (aid.stateCredit || 0), Math.round(row.premium * plan.ehb));
   const premium = row.premium == null ? null : row.premium - discount;
   return {
     plan,
@@ -90,6 +95,12 @@ export function applySavings(row, aid, scenario) {
 // Only model unambiguous first-tier rules. Decline combined or conditional terms.
 export function estimateVisit(rule, allowed, remaining, room) {
   if (!rule || [allowed, remaining, room].some((n) => !Number.isFinite(n) || n < 0)) return null;
+  const capped = /^(\d+)% up to \$(\d+)( after deductible)?$/.exec(rule);
+  if (capped) {
+    const quote = estimateVisit(capped[1] + '%' + (capped[3] || ''), allowed, remaining, room);
+    if (quote) quote.owe = Math.min(quote.owe, quote.deductible + Number(capped[2]));
+    return quote;
+  }
   const match = /^(No Charge|\$(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)%(?: Coinsurance)?)( after deductible)?$/i.exec(
     rule.replace(/ Copay after deductible$/i, ' after deductible'),
   );
@@ -127,6 +138,7 @@ export function estimateCare(plan, items, met = 0, paid = 0) {
   const ded = plan.ded.slice(),
     limit = plan.max.slice();
   const parts = [];
+  let early = 0;
   for (const item of items) {
     const service = item.rules ? drugService(plan, item.rules.get(plan.id)) : item.service;
     if (!service) return null;
@@ -138,7 +150,16 @@ export function estimateCare(plan, items, met = 0, paid = 0) {
       ded[d] = Math.max(0, ded[d] - met);
       limit[m] = Math.max(0, limit[m] - paid);
     }
-    const visit = estimateVisit(plan.benefits[service], item.allowed, ded[d], limit[m]);
+    let rule = plan.benefits[service];
+    if (
+      ['Bronze', 'Catastrophic'].includes(plan.design) &&
+      ['Primary care', 'Urgent care', 'Outpatient mental health', 'Specialist'].includes(service)
+    ) {
+      if (plan.design === 'Bronze') {
+        if (early++ >= 3) rule += ' after deductible';
+      } else if (service !== 'Specialist' && early++ < 3) rule = 'No Charge';
+    }
+    const visit = estimateVisit(rule, item.allowed, ded[d], limit[m]);
     if (!visit) return null;
     ded[d] -= visit.deductible;
     limit[m] -= visit.owe;

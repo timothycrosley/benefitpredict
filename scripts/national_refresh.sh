@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 cache=${1:?Supply a dedicated national cache directory}
 uv run --frozen python scripts/national.py "$cache" --download
+uv run --frozen python scripts/national_california.py "$cache"
 uv run --frozen python scripts/national_oregon.py "$cache"
 uv run --frozen python scripts/national_nj.py "$cache"
 uv run --frozen python scripts/national_inputs.py "$cache"

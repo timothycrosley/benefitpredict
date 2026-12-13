@@ -43,8 +43,10 @@ const exchanges = {
   VT: 'https://healthconnect.vermont.gov/',
   VA: 'https://www.marketplace.virginia.gov/',
 };
-let archiveOR = false;
-const isOregon = () => state.value === 'OR' && !archiveOR;
+let archive = false;
+const hasSupplement = (code) => ['OR', 'CA'].includes(code);
+const currentSupplement = () => hasSupplement(state.value) && !archive;
+const isOregon = () => state.value === 'OR' && !archive;
 function mode(id) {
   active = id;
   for (const btn of $('modes').children) {
@@ -152,7 +154,7 @@ function card({ plan: p, premium, care, total, ded, max, discount }, scenario) {
       element(
         'p',
         [
-          discount && monthly(discount) + ' monthly credit applied',
+          discount && monthly(discount) + ' monthly savings applied',
           p.suffix && 'Silver ' + { '04': 73, '05': 87, '06': 94 }[p.suffix] + ' savings',
         ]
           .filter(Boolean)
@@ -225,6 +227,23 @@ function card({ plan: p, premium, care, total, ded, max, discount }, scenario) {
     const highlights = p.includes.filter((name) => name === chosen || (rareBenefits.has(name) && !chosen));
     if (highlights.length)
       article.append(element('p', highlights.slice(0, 3).join(' · ') + ' · Check limits', 'applied'));
+  }
+  if (p.design) {
+    details.append(
+      element(
+        'p',
+        'California standard design. ER facility charge assumes no admission. Drug tiers are for up to 30 days. Confirm service-specific exceptions.',
+        'hint',
+      ),
+    );
+    if (p.design === 'Bronze' || p.design === 'Catastrophic')
+      details.append(
+        element(
+          'p',
+          'We assume the first three eligible visits combined bypass the deductible. Confirm which visits count and how many remain.',
+          'hint',
+        ),
+      );
   }
   if (p.rating)
     details.append(
@@ -336,10 +355,10 @@ function render() {
   const postal = $('zipField').hidden ? '' : zip.value.trim();
   if (!$('zipField').hidden && !/^\d{5}$/.test(postal))
     return hide('Enter your five-digit ZIP to check local plans and prices.');
-  if (typeof area !== 'string' && !area[postal.slice(0, 3)])
-    return hide('This ZIP prefix is outside the published rating areas. Check the county and ZIP.');
+  if (typeof area !== 'string' && !area[postal] && !area[postal.slice(0, 3)])
+    return hide('This ZIP is outside the published rating areas. Check the county and ZIP.');
   const scenario = +$('scenario').value;
-  yearNow = isOregon() ? 2027 : states[state.value][1];
+  yearNow = currentSupplement() ? 2027 : states[state.value][1];
   const family = !['NY', 'VT'].includes(state.value);
   $('tierField').hidden = family;
   const federal = yearNow === 2027 && !isOregon();
@@ -354,6 +373,10 @@ function render() {
   const ages = [age.valueAsNumber, ...others];
   const invalidAge = ages.some((n) => !Number.isInteger(n) || n > 120);
   const size = $('size').value ? Number($('size').value) : ages.length;
+  const california = state.value === 'CA' && !archive;
+  $('aidLabel').textContent = california
+    ? 'Estimate federal and California savings'
+    : 'Estimate federal savings';
   $('aid').closest('label').hidden = !federal;
   const useAid = federal && $('aid').checked;
   $('incomeFields').hidden = !useAid;
@@ -381,6 +404,12 @@ function render() {
           : 'Estimated federal credit up to ' +
             monthly(help.credit) +
             '/month.' +
+            (california
+              ? (help.stateCredit
+                  ? ' Up to ' + monthly(help.stateCredit) + '/month in additional California assistance.'
+                  : '') +
+                ' Assumes the entire premium qualifies. Confirm the final amount with Covered California.'
+              : '') +
             (help.variant ? ' Silver plans include estimated cost-sharing reductions.' : '') +
             (help.percent <= 138 ? ' Check Medicaid eligibility before relying on these prices.' : '');
   $('savings').hidden = !message;
@@ -662,6 +691,9 @@ function bill() {
   const rule = manual ? custom : p?.benefits[service.value];
   $('rule').textContent = rule ? 'First in-network tier · ' + rule : '';
   $('billNote').textContent =
+    (p && ['Bronze', 'Catastrophic'].includes(p.design)
+      ? 'Assumes all three early visits are still available. '
+      : '') +
     'Use a quote from the insurer or clinic. Check special rules for early visits and separately billed services.';
   $('addVisit').disabled = true;
   const allowed = Number($('allowed').value),
@@ -741,18 +773,20 @@ async function selectCounty() {
   zip.value = '';
   $('zipField').hidden = true;
   const id = county.value;
-  history.replaceState(null, '', '#' + state.value + (id ? '/' + id : '') + (archiveOR ? '/2026' : ''));
+  history.replaceState(null, '', '#' + state.value + (id ? '/' + id : '') + (archive ? '/2026' : ''));
   hide(id ? 'Loading plans…' : 'Choose a county to see its plans.');
   if (!id) return;
   const [name, region, file] = counties[id];
   try {
-    const data = await load(isOregon() ? 'OR27/' + id : state.value + '/' + file);
+    const data = await load(currentSupplement() ? state.value + '27/' + id : state.value + '/' + file);
     if (current !== request) return;
-    if (data.year !== (isOregon() ? 2027 : states[state.value][1])) throw new Error('Year mismatch');
-    area = region;
+    if (data.year !== (currentSupplement() ? 2027 : states[state.value][1])) throw new Error('Year mismatch');
+    area = data.areas || region;
     plans = data.plans;
-    for (const option of $('scenario').options) if (+option.value >= 0) option.disabled = isOregon();
-    if (isOregon()) {
+    for (const plan of plans)
+      if (['Bronze', 'Expanded Bronze', 'Catastrophic'].includes(plan.metal)) plan.hsa = true;
+    for (const option of $('scenario').options) if (+option.value >= 0) option.disabled = currentSupplement();
+    if (currentSupplement()) {
       for (const plan of plans) plan.directoryId = plan.id + '@27';
       if (+$('scenario').value >= 0) $('scenario').value = '-1';
     }
@@ -785,8 +819,8 @@ async function selectCounty() {
   }
 }
 
-async function selectState(wanted, archive = false) {
-  archiveOR = state.value === 'OR' && archive;
+async function selectState(wanted, historical = false) {
+  archive = hasSupplement(state.value) && historical;
   const current = ++request;
   const code = state.value;
   showStateHelp($('stateHelp'), code);
@@ -821,14 +855,16 @@ async function selectState(wanted, archive = false) {
     if (current !== request) return;
     counties = data;
     const [name, baseYear] = states[code];
-    const year = isOregon() ? 2027 : baseYear;
+    const year = currentSupplement() ? 2027 : baseYear;
     $('year').hidden = $('areaLink').hidden = false;
     $('year').className = year === 2026 ? 'archive' : '';
     $('year').replaceChildren(
       element('strong', name + ' · ' + year + (year === 2026 ? ' historical plans' : ' marketplace plans')),
     );
     $('year').append(element('span', 'Data built Dec 12, 2026 · Source dates vary', 'hint'));
-    if (code === 'OR') {
+    if (hasSupplement(code)) {
+      if (code === 'CA' && !archive)
+        $('year').append('2027 rates use your ZIP and county. Standard plan benefits may have exceptions.');
       if (isOregon())
         $('year').append(
           element(
@@ -836,12 +872,8 @@ async function selectState(wanted, archive = false) {
             'Approximate premiums before savings. Oregon publishes age-40 examples. Other ages use the state age curve. Check exact rates, service areas and eligibility with the marketplace.',
           ),
         );
-      const toggle = element(
-        'button',
-        archiveOR ? 'See 2027 plans' : 'See historical 2026 plans',
-        'secondary',
-      );
-      toggle.onclick = () => selectState(county.value, !archiveOR);
+      const toggle = element('button', archive ? 'See 2027 plans' : 'See historical 2026 plans', 'secondary');
+      toggle.onclick = () => selectState(county.value, !archive);
       $('year').append(toggle);
     }
     if (year === 2026) $('year').append('These rates apply only to 2026. ');
@@ -908,7 +940,10 @@ try {
   Object.assign(states, await load('states'));
   for (const [code, [name, year]] of Object.entries(states).sort((a, b) => a[1][0].localeCompare(b[1][0])))
     state.add(
-      new Option(name + ' · ' + (code === 'OR' ? 2027 : code === 'NJ' ? '2027 rates + 2026' : year), code),
+      new Option(
+        name + ' · ' + (hasSupplement(code) ? 2027 : code === 'NJ' ? '2027 rates + 2026' : year),
+        code,
+      ),
     );
   const [code, id, historyYear] = location.hash.slice(1).split('/');
   state.value = Object.hasOwn(states, code) ? code : '';
