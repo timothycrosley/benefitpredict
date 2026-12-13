@@ -32,23 +32,44 @@ function number(parent, title, max, step, required) {
   return field(parent, title, n);
 }
 
-let file;
-export async function show(box, fips, county) {
-  file ??= fetch('./standards/CT2027.json')
+function minnesota(box, county, area, source) {
+  const list = el('ul');
+  for (const issuer of area.issuers) list.append(el('li', issuer));
+  box.replaceChildren(
+    el('strong', '2027 individual market insurers in ' + county),
+    list,
+    el('strong', 'Second-lowest-cost Silver plan on MNsure'),
+    el('p', 'Age 40 · ' + money.format(area.adult / 100) + ' per month'),
+    el('p', 'Age 40 with one child under 18 · ' + money.format(area.family / 100) + ' per month'),
+    el(
+      'p',
+      'These examples are before savings. The state table doesn’t identify the benchmark plan. Check your ZIP and household on MNsure for a personal quote. The plan cards below use 2026 rates.',
+      'hint',
+    ),
+    link('Compare 2027 plans on MNsure ↗', 'https://www.mnsure.org/shop-compare/index.jsp'),
+    document.createTextNode(' · '),
+    link('State rate table ↗', source),
+  );
+}
+
+const files = {};
+export async function show(box, fips, county, state) {
+  files[state] ??= fetch('./standards/' + state + '2027.json')
     .then((r) => {
       if (!r.ok) throw new Error();
       return r.json();
     })
     .catch(() => {
-      file = null;
+      delete files[state];
       return null;
     });
-  const data = await file;
+  const data = await files[state];
   const area = data?.counties[fips];
   if (!area) {
-    box.textContent = 'Unable to load designs. Close and reopen to retry.';
+    box.textContent = 'Unable to load 2027 information. Close and reopen to retry.';
     return;
   }
+  if (state === 'MN') return minnesota(box, county, area, data.source);
   const rates = el('details');
   rates.append(el('summary', 'Monthly premium examples for ' + county));
   rates.append(

@@ -57,7 +57,7 @@ const exchanges = {
   ME: 'https://www.coverme.gov/',
   MD: 'https://www.marylandhealthconnection.gov/',
   MA: 'https://www.mahealthconnector.org/',
-  MN: 'https://www.mn.gov/hix/',
+  MN: 'https://www.mnsure.org/shop-compare/index.jsp',
   NV: 'https://www.nevadahealthlink.com/',
   NJ: 'https://nj.gov/getcoverednj/',
   NM: 'https://www.bewellnm.com/',
@@ -2176,15 +2176,16 @@ async function load(file) {
 $('standardDesigns').ontoggle = () => {
   const panel = $('standardDesigns');
   const target = panel.querySelector('div');
-  if (!panel.open || panel.hidden || target.querySelector('select')) return;
+  if (!panel.open || panel.hidden || target.querySelector('select, ul')) return;
   const fips = county.value;
-  const slot = element('div', 'Loading standard designs…');
+  const code = state.value;
+  const slot = element('div', 'Loading 2027 information…');
   target.replaceChildren(slot);
   const name = counties[fips][0];
   import('./standards.js')
-    .then((m) => m.show(slot, fips, name))
+    .then((m) => m.show(slot, fips, name, code))
     .catch(() => {
-      slot.textContent = 'Unable to load designs. Close and reopen to retry.';
+      slot.textContent = 'Unable to load 2027 information. Close and reopen to retry.';
     });
 };
 
@@ -2198,7 +2199,11 @@ async function selectCounty() {
   history.replaceState(null, '', '#' + state.value + (id ? '/' + id : '') + (archive ? '/2026' : ''));
   hide(id ? 'Loading plans…' : 'Choose a county to see its plans.');
   if (!id) return;
-  $('standardDesigns').hidden = state.value !== 'CT';
+  $('standardDesigns').hidden = !['CT', 'MN'].includes(state.value);
+  $('standardDesigns').querySelector('summary').textContent =
+    state.value === 'MN'
+      ? '2027 Minnesota · Insurers and Silver premiums in ' + counties[id][0]
+      : '2027 Connecticut · Compare standard care costs and county premium examples';
   const [name, region, file] = counties[id];
   try {
     const [data, travel, video, retail] = await Promise.all([

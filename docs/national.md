@@ -122,6 +122,12 @@ The 2027 comparison matches reviewed marketplace issuer IDs and names to public 
 
 Review program terms and issuer identifiers in `site/us/rewards.mjs` for each new year. The coverage audit counts unique plans using the same matching logic as the calculator.
 
+## Minnesota county benchmarks
+
+The [Minnesota Department of Commerce supplemental table](https://mn.gov/commerce-stat/insurance/rates/2027/Rate%20Sheet%20Supplemental%20Table.pdf) lists individual market carriers and monthly second-lowest Silver premiums for two examples in each of 87 counties. The comparison loads this file only when the visitor expands the 2027 panel. Use [MNsure](https://www.mnsure.org/shop-compare/index.jsp) to check current plans and personal quotes. Individual plan IDs, age curves and subsidy estimates cannot be inferred from those examples. The detailed 2026 catalog stays separate.
+
+The refresh runs `scripts/national_minnesota.py` with Poppler. It verifies the source digest, matches every county by name, checks the carrier counts and stores amounts as integer cents. Review updated carrier names and columns before changing the digest.
+
 ## Connecticut standard designs
 
 The Connecticut county view includes a separate 2027 calculator using [Access Health CT standard designs](https://agency.accesshealthct.com/healthplaninformation). It compares repeated visits for one medical service and optional personal premium quotes for one person. The estimates start with an unused deductible and spending limit. They exclude drug costs, family balances, additional services and nonstandard plans. Confirm the exact design, network and Silver eligibility with Access Health CT.

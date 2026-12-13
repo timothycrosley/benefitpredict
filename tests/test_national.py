@@ -1376,3 +1376,26 @@ def test_family_income_levels():
     assert data["FL"][5:] == [22, 0, 22]
     assert data["UT"][5:] == [33, 133, 0]
     assert data["GA"][5:] == [25, 95, 0]
+
+
+def test_minnesota_county_benchmarks():
+    import pytest
+
+    from scripts.national_minnesota import SOURCE, parse
+
+    data = json.loads((SITE / "standards/MN2027.json").read_bytes())
+    index = json.loads((SITE / "data/MN.json").read_bytes())
+    rows = data["counties"]
+    assert data["source"] == SOURCE
+    assert len(rows) == 87 and rows.keys() == index.keys()
+    for row in rows.values():
+        assert 2 <= len(row["issuers"]) == len(set(row["issuers"])) <= 4
+        assert 40000 < row["adult"] < row["family"] < 130000
+    line = "Saint Louis       Aspirus, Blue Plus, HPIC, MIC  4 $ 535.80 $ 935.83"
+    one = {"27137": index["27137"]}
+    assert parse(line, one) == {"27137": rows["27137"]}
+    assert rows["27053"]["adult"] == 48292
+    assert rows["27173"]["family"] == 99684
+    for bad in [line.replace(" 4 ", " 3 "), line + "\n" + line, ""]:
+        with pytest.raises(ValueError):
+            parse(bad, one)
