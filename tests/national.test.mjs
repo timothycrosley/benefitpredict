@@ -1204,6 +1204,49 @@ test('Highmark regional schedules price all 120 standard and 72 reduced designs'
   assert.equal(videoVisits(null, ne), null);
 });
 
+test('Nevada CareSource uses the correct summary and tier for each 2027 marketplace variant', () => {
+  const read = (path) => JSON.parse(readFileSync(new URL('../site/us/' + path + '.json', import.meta.url)));
+  const mapping = read('rx/2027/NV');
+  const plans = read('data/NV27/32003').plans.filter((p) => p.id.startsWith('35107NV'));
+  let count = 0;
+  for (const base of plans) {
+    const list = read('rx/2027/' + mapping[base.id]);
+    assert.deepEqual(list.sources, ['https://fm.formularynavigator.com/jsonFiles/publish/62/308/drugs.json']);
+    assert.ok(list.rows.length > 3400);
+    const generic = list.rows.filter((row) => row[2] === '251872').map((row) => list.rules[row[1]]);
+    assert.deepEqual(generic, [['GENERIC', '001']]);
+    for (const variant of ['', ...Object.keys(base.variants || {})]) {
+      const plan = variant ? applySavings({ plan: base }, { variant, credit: 0 }, -1).plan : base;
+      count++;
+      const fill = (p, entries) =>
+        estimateCare(p, [{ rules: new Map([[p.id, entries]]), allowed: 500 }])?.owe;
+      assert.equal(fill({ ...plan, links: {} }, generic), undefined);
+      assert.equal(fill({ ...plan, missingReduction: true }, generic), undefined);
+      assert.equal(fill(plan, [['GENERIC-BRAND', '000']]), undefined);
+      for (const [tier, flags] of list.rules) {
+        if (tier !== 'GENERIC-BRAND')
+          assert.ok(Number.isFinite(fill(plan, [[tier, flags]])), plan.id + ' ' + tier);
+      }
+      assert.equal(plan.examples.length, 3);
+      assert.equal(plan.family.max[0][1], plan.max[0] * 2);
+      assert.ok(estimateCare(plan, [{ service: 'Primary care', allowed: 200 }]));
+      if (plan.id === '35107NV0010004' && (!variant || variant === '06')) {
+        assert.equal(fill(plan, generic), variant ? 2 : 10);
+        if (!variant) {
+          const rules = planDrugRules(
+            plan,
+            [['PREFERRED BRAND', '001']],
+            'insulin glargine 100 UNT/ML Injectable Solution',
+          );
+          assert.equal(fill(plan, rules), 35);
+          assert.equal(fill(plan, [['PREFERRED BRAND', '001']]), 500);
+        }
+      }
+    }
+  }
+  assert.equal(count, 34);
+});
+
 test('Ambetter 2027 matches five retail tiers to each NV and PA benefit summary', () => {
   const read = (name) =>
     JSON.parse(readFileSync(new URL('../site/us/data/' + name + '.json', import.meta.url)));

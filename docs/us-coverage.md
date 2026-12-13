@@ -32,7 +32,7 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 | Missouri | 2027 | 115 | 98 | 82 | 82 | 109 | 1,622 | 1,042 | 65,009 | 16,682 | 116 | 481 |
 | Montana | 2027 | 56 | 73 | 60 | 60 | 0 | 344 | 191 | 13,395 | 7,244 | 62 | 131 |
 | Nebraska | 2027 | 93 | 127 | 117 | 117 | 85 | 581 | 340 | 19,935 | 8,717 | 91 | 87 |
-| Nevada | 2027 | 17 | 110 | 28 | 28 | 16 | 646 | 416 | 20,690 | 4,031 | 46 | 74 |
+| Nevada | 2027 | 17 | 110 | 44 | 44 | 16 | 646 | 416 | 20,690 | 4,031 | 46 | 74 |
 | New Hampshire | 2027 | 10 | 28 | 12 | 12 | 0 | 321 | 191 | 16,220 | 7,350 | 26 | 72 |
 | New Jersey | 2027 | 21 | 40 | 20 | 14 | 17 | 2,960 | 1,544 | 100,256 | 10,784 | 74 | 150 |
 | New Mexico | 2026 | 33 | 25 | 8 | 6 | 0 | 410 | 246 | 17,681 | 0 | 44 | 245 |
@@ -77,9 +77,9 @@ Individual service search can price at least one visit, test or supply on a non-
 
 Additional care examples can be priced in 2,591 of 2,591 county areas with 2027 data, including 888 with no local rate file. In 1,618 areas at least one example uses only county prices. This tests a complete example for one member on at least one non-catastrophic base plan before ZIP and household filters. Nonlocal samples never count toward the Rates column.
 
-All three standardized patient cost examples (birth, diabetes and fracture) are available for 5,040 of 6,163 base products. Reduced cost-sharing variants are counted separately from their base plan in the calculator and excluded from this count.
+All three standardized patient cost examples (birth, diabetes and fracture) are available for 5,056 of 6,163 base products. Reduced cost-sharing variants are counted separately from their base plan in the calculator and excluded from this count.
 
-Complete family deductible and out-of-pocket thresholds are available for 5,641 of 6,163 base products. This requires both per-person and group amounts for all medical and drug balances. A missing drug threshold alone does not block a medical estimate.
+Complete family deductible and out-of-pocket thresholds are available for 5,657 of 6,163 base products. This requires both per-person and group amounts for all medical and drug balances. A missing drug threshold alone does not block a medical estimate.
 
 Separate facility directories contain 173,105 location listings for 3,034 products across 2,404 counties in 40 states. The median compressed file is 0.9 KiB. These listings may overlap the general hospital directory and do not establish individual clinician participation.
 
@@ -95,7 +95,7 @@ Local pricing covers 99 billing codes across the available schedules. 3,839 base
 
 Ambetter supplies billing group rates in 1,608 counties and Kaiser in 115. Both have data in 30 counties. Moda supplies billing group rates in 78 counties. Sanford adds county benchmarks in 93 counties without a direct plan match. These examples do not establish that a specific office provides a service.
 
-Using the 2026-12-09 CMS price snapshot, 3,983 products match an insurer list, including 1,146 priced per gram or milliliter. Of the matched products, 3,948 have an interpretable cost-sharing rule on at least one standard plan. The Rx estimates column counts the 4,298 plans with at least one such product. Individual restrictions, differing rules and missing local matches can still prevent a specific estimate.
+Using the 2026-12-09 CMS price snapshot, 3,983 products match an insurer list, including 1,146 priced per gram or milliliter. Of the matched products, 3,948 have an interpretable cost-sharing rule on at least one standard plan. The Rx estimates column counts the 4,314 plans with at least one such product. Individual restrictions, differing rules and missing local matches can still prevent a specific estimate.
 
 Another 153 Blue Cross NC plans support estimates after the visitor confirms the drug tier for Essential Q or QS. These plans are excluded from the automatic Rx estimates column.
 
@@ -103,7 +103,7 @@ Another 45 Kaiser plans support a prescription estimate using a pharmacy quote f
 
 5,012 plans have at least one searchable additional benefit. California, Colorado, DC, Georgia, Idaho, Maryland, Nevada, New Jersey, New York, Oregon, Pennsylvania, Rhode Island and Vermont use 2027 state files. Their historical 2026 catalogs are excluded from the totals.
 
-6,163 plans across 3,104 county areas. 4,662 plans have matched drug lists and 3,454 include insurer-level denial counts. 1,853 counties have rate examples.
+6,163 plans across 3,104 county areas. 4,678 plans have matched drug lists and 3,454 include insurer-level denial counts. 1,853 counties have rate examples.
 
 3,420,655 clinician listings (614,393 matched, 803,031 with Medicare telehealth evidence), 86,387 retail pharmacy registrations (34,996 matched), 5,154 hospitals and 17,561 health centers.
 

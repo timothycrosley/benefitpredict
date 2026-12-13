@@ -239,6 +239,14 @@ def publish(cache, out, *, supplement=False):
             continue
         if supplement and url in SELECT:
             verify_select(cache, url, items)
+        if supplement and url.endswith("/62/308/drugs.json"):
+            expected = {pid for pid in plans if pid.startswith("35107NV")}
+            if (
+                len(expected) != 16
+                or items.keys() != expected
+                or any(len(values) < 3300 for values in items.values())
+            ):
+                raise ValueError("Review incomplete CareSource Nevada formulary")
         for pid, values in items.items():
             grouped[pid].update(values)
             links[pid].add(url)

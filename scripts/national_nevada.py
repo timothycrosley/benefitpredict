@@ -8,9 +8,11 @@ from collections import defaultdict
 from pathlib import Path
 
 if __package__:
+    from .national_caresource import attach as caresource
     from .national_sbc import ambetter, fetch, numbers, text_pdf
     from .national_select import attach
 else:
+    from national_caresource import attach as caresource
     from national_sbc import ambetter, fetch, numbers, text_pdf
     from national_select import attach
 
@@ -131,6 +133,8 @@ def enrich(cache, p):
         p["links"].pop("Schedule of Benefits", None)
         if p["id"].startswith("45142"):
             ambetter(cache, p)
+        elif p["id"].startswith("35107NV"):
+            caresource(cache / "caresource", p)
 
 
 def catalog(cache):

@@ -264,13 +264,15 @@ def test_nevada_2027_exchange():
         if county == "32003":
             assert len(plans) == 90
     assert (len(unique), total) == (110, 1016)
-    assert sum(bool(p["benefits"]) for p in unique.values()) == 55
-    assert sum(bool(p.get("variants")) for p in unique.values()) == 10
+    assert sum(bool(p["benefits"]) for p in unique.values()) == 71
+    assert sum(bool(p.get("variants")) for p in unique.values()) == 16
     assert unique["95865NV0030018"]["benefits"]["Primary care"] == "50% up to $25"
     assert unique["45142NV0010002"]["benefits"]["Preferred generic drugs"] == "$3"
     rx = SITE / "rx/2027"
     mapping = json.loads((rx / "NV.json").read_bytes())
-    assert set(mapping) == {pid for pid in unique if pid.startswith(("45142", "84445"))}
+    assert set(mapping) == {
+        pid for pid in unique if pid.startswith(("45142", "84445", "35107"))
+    }
     for key in set(mapping.values()):
         assert json.loads((rx / (key + ".json")).read_bytes())["year"] == 2027
 

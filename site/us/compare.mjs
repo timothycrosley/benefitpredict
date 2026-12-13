@@ -407,11 +407,22 @@ export function planDrugRules(plan, rules, productName) {
         : [label, flags, 'Check the drug list for your exact tier and any exceptions'];
     });
   }
+  if (rules && careSourceNV(plan) && rules.some(([tier]) => tier === 'GENERIC-BRAND')) {
+    return rules.map(([tier, flags, ...rest]) =>
+      tier === 'GENERIC-BRAND'
+        ? [
+            tier,
+            flags,
+            'Check eligibility for the plan’s condition-specific drug benefit. No automatic price.',
+          ]
+        : [tier, flags, ...rest],
+    );
+  }
   // Only a matched RxNorm insulin formulation. Exclude supplies and
   // combinations with a second non-insulin active ingredient.
   if (
     rules &&
-    (plan.hcsc || plan.blueRetail) &&
+    (plan.hcsc || plan.blueRetail || careSourceNV(plan)) &&
     productName &&
     /\binsulin\b/i.test(productName) &&
     /\bUNT\/ML\b/i.test(productName) &&
@@ -427,7 +438,9 @@ export function planDrugRules(plan, rules, productName) {
     return rules.map(([tier, flags]) => [
       tier,
       flags,
-      'Covered insulin · up to $' + cap + ' for a 30-day supply at a participating pharmacy',
+      careSourceNV(plan)
+        ? 'Covered insulin · $35 combined limit per 30 days. Estimates apply the limit separately to each fill, so multiple prescriptions may cost less.'
+        : 'Covered insulin · up to $' + cap + ' for a 30-day supply at a participating pharmacy',
       cap,
     ]);
   }
@@ -511,7 +524,44 @@ function selectTier(plan, tier, confirmed) {
   return plan.benefits?.[label] ? label : null;
 }
 
+function careSourceNV(plan) {
+  const match = /^35107NV00([12])(\d{4})$/.exec(plan.id);
+  if (!match || plan.missingReduction) return false;
+  const product = {
+    '0001': 'standardnevada-bronze',
+    '0004': 'lowpremiumnevada-silver',
+    '0009': 'elitediabetes-diabnevada-silver',
+    '0010': 'elitehealthyheart-hhnevada-silver',
+    '0013': 'lowpremiumnevada-gold',
+    '0015': 'elitediabetes-diabnevada-gold',
+    '0016': 'elitehealthyheart-hhnevada-gold',
+    '0017': 'lowpremiumnevada-bronze',
+  }[match[2]];
+  if (!product) return false;
+  const suffix = plan.suffix || '01';
+  const variant = { '01': '-onex', '04': '1', '05': '2', '06': '3' }[suffix];
+  if (!variant || (suffix !== '01' && !product.endsWith('silver'))) return false;
+  const file =
+    'https://www.caresource.com/documents/marketplace-2027-nv-' +
+    product +
+    variant +
+    (match[1] === '2' ? '-vf' : '-basic') +
+    '-sum.pdf';
+  return plan.links?.['Summary of benefits'] === file;
+}
+
 export function verifiedTierService(plan, tier) {
+  if (careSourceNV(plan)) {
+    const label = new Map([
+      ['GENERIC', 'Preferred generic drugs'],
+      ['PREFERRED BRAND', 'Preferred brand drugs'],
+      ['NON-PREFERRED BRAND & NON-PREFERRED GENERIC', 'Non-preferred generic and brand drugs'],
+      ['PREFERRED SPECIALTY DRUGS', 'Preferred specialty drugs'],
+      ['NON-PREFERRED SPECIALTY DRUGS', 'Non-preferred specialty drugs'],
+      ['ZERO COST SHARE PREVENTIVE DRUGS', 'Preventive drugs'],
+    ]).get(tier);
+    return label && plan.benefits?.[label] ? label : null;
+  }
   if (selectHealth.test(plan.id)) return selectTier(plan, tier);
   if (plan.id?.startsWith('11512NC')) {
     const document = ncBronze[plan.id.slice(7)];
@@ -710,6 +760,7 @@ export function drugService(plan, entries, ncTiers) {
   if (
     kaiserRegions[plan.id?.slice(0, 7)] ||
     plan.retail?.laBlue ||
+    (plan.id?.startsWith('35107NV') && !!plan.benefits?.['Teladoc Health']) ||
     /^((21032|76680|11555|97879)CO|45142NV|15983PA|22444PA|75729PA|11512NC|54235NY|72375MD)/.test(plan.id) ||
     tier.startsWith('TIER-')
   )
@@ -887,7 +938,10 @@ export function estimateCare(plan, items, met = 0, paid = 0, members = 1, priorV
     // Keep the missing value intact for later fills that require the deductible.
     if (missingDed && /after deductible/i.test(rule)) return null;
     const allowed = item.localRates?.get(plan.id)?.amount ?? item.allowed;
-    const cap = (plan.hcsc || plan.blueRetail) && item.rules ? item.rules.get(plan.id)?.[0]?.[3] : null;
+    const cap =
+      (plan.hcsc || plan.blueRetail || careSourceNV(plan)) && item.rules
+        ? item.rules.get(plan.id)?.[0]?.[3]
+        : null;
     const visit = estimateVisit(
       rule,
       allowed,

@@ -345,25 +345,27 @@ function show(name) {
                         : service.replace(' drugs', '')) + ' · '
                     : '') +
                   plan.benefits[service] +
-                  (plan.blueRetail
-                    ? '. ' + pharmacyNote(plan) + ' '
-                    : plan.id.startsWith('89942GA')
-                      ? '. Kaiser retail pharmacy. Other network pharmacies may cost more and allow only one fill. Confirm your dose. '
-                      : /^(90296MD|94506DC)/.test(plan.id)
-                        ? '. Kaiser retail pharmacy. Confirm your dose and any preventive exceptions. Other pharmacies may cost more. '
-                        : plan.retail?.laBlue
-                          ? '. Check drug-specific exceptions and extra charges for brand substitutions. '
-                          : plan.level1Pharmacy
-                            ? '. Assumes an Anthem Level 1 pharmacy. Other pharmacies may charge more. Confirm the dose and any specialty pharmacy requirements. '
-                            : /^(76680|97879|11555)CO/.test(plan.id)
-                              ? '. Confirm the dose, preventive exceptions and any specialty pharmacy requirements. '
-                              : plan.id.startsWith('21032CO')
-                                ? '. Confirm pharmacy and supply limits. Maintenance refills may require a Kaiser pharmacy. '
-                                : plan.hcsc || plan.ambetter2026
-                                  ? '. ' + historicalNote(plan) + ' '
-                                  : plan.retail?.valueBased
-                                    ? '. Value-based drugs may have a lower copay. '
-                                    : '. Selected drugs may cost less. ')
+                  (plan.id.startsWith('35107NV')
+                    ? '. Confirm preventive eligibility and any condition-specific discounts. '
+                    : plan.blueRetail
+                      ? '. ' + pharmacyNote(plan) + ' '
+                      : plan.id.startsWith('89942GA')
+                        ? '. Kaiser retail pharmacy. Other network pharmacies may cost more and allow only one fill. Confirm your dose. '
+                        : /^(90296MD|94506DC)/.test(plan.id)
+                          ? '. Kaiser retail pharmacy. Confirm your dose and any preventive exceptions. Other pharmacies may cost more. '
+                          : plan.retail?.laBlue
+                            ? '. Check drug-specific exceptions and extra charges for brand substitutions. '
+                            : plan.level1Pharmacy
+                              ? '. Assumes an Anthem Level 1 pharmacy. Other pharmacies may charge more. Confirm the dose and any specialty pharmacy requirements. '
+                              : /^(76680|97879|11555)CO/.test(plan.id)
+                                ? '. Confirm the dose, preventive exceptions and any specialty pharmacy requirements. '
+                                : plan.id.startsWith('21032CO')
+                                  ? '. Confirm pharmacy and supply limits. Maintenance refills may require a Kaiser pharmacy. '
+                                  : plan.hcsc || plan.ambetter2026
+                                    ? '. ' + historicalNote(plan) + ' '
+                                    : plan.retail?.valueBased
+                                      ? '. Value-based drugs may have a lower copay. '
+                                      : '. Selected drugs may cost less. ')
               : 'This tier combines a copay and coinsurance. Confirm the amount with the insurer. ',
             'small',
           );

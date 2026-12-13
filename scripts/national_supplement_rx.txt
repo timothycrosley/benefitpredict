@@ -11,6 +11,7 @@ https://ebu.intermountainhealthcare.org/shprovider/id_exchange_drugs.json
 https://ebu.intermountainhealthcare.org/shprovider/nv_exchange_drugs.json
 https://fm.formularynavigator.com/jsonFiles/publish/143/32/drugs.json
 https://fm.formularynavigator.com/jsonFiles/publish/62/306/drugs.json
+https://fm.formularynavigator.com/jsonFiles/publish/62/308/drugs.json
 https://healthy.kaiserpermanente.org/content/dam/kporg/data/ga/drugs.json
 https://healthy.kaiserpermanente.org/content/dam/kporg/data/or/drugs.json
 https://www.alliantplans.com/json/Formulary_GA_2027.json
