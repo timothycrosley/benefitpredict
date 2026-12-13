@@ -722,6 +722,7 @@ export function estimateCare(plan, items, met = 0, paid = 0, members = 1, priorV
       person.visits.set(service, used + 1);
       if (used < count) rule = '$' + copay;
     } else if (plan.freeVisits?.[service]) {
+      creditCopay = plan.creditOfficeCopays;
       const pool = plan.sharedVisits || service.startsWith('Primary care') ? 'primary' : 'mental';
       const count = person[pool] ?? priorVisits;
       person[pool] = count + 1;

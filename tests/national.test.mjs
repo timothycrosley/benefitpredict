@@ -1646,3 +1646,44 @@ test('Connecticut annual costs keep retail deductibles separate where applicable
     [6500, 250, 500, 1250],
   );
 });
+
+test('Standard designs share family thresholds without pooling per-member allowances', () => {
+  const load = (state) =>
+    JSON.parse(readFileSync(new URL('../site/us/standards/' + state + '2027.json', import.meta.url))).plans;
+  const me = load('ME'),
+    ct = load('CT');
+  const each = (service, amount, count = 1) =>
+    [0, 1, 2].map((member) => ({ member, service, amount, count }));
+  const costs = (plan, items) => designCosts(plan, items, 3).breakdown;
+  for (const plan of [...me, ...ct]) {
+    assert.deepEqual(
+      plan.family.ded,
+      plan.ded.map((d) => [d, d * 2]),
+    );
+    assert.deepEqual(
+      plan.family.max,
+      plan.max.map((m) => [m, m * 2]),
+    );
+    const lines = each('Emergency room', 100000, 365);
+    assert.deepEqual(costs(plan, lines), [plan.max[0], plan.max[0], 0]);
+    assert.equal(designCosts(plan, lines, 2), null);
+  }
+  assert.deepEqual(costs(me[0], each('Primary care', 150, 2)), [45, 45, 45]);
+  assert.deepEqual(costs(me[0], each('Emergency room', 7000)), [7000, 7000, 3500]);
+  assert.deepEqual(costs(ct[0], each('Tier 4 retail drugs', 5000)), [150, 150, 100]);
+  assert.deepEqual(costs(ct[0], each('MRI or CT scan', 5000, 8)), [375, 375, 375]);
+  assert.deepEqual(costs(ct[0], each('Ambulatory surgery center', 2500)), [2300, 2300, 300]);
+});
+
+test('Maine primary and behavioral office copays reduce the non-HSA deductible', () => {
+  const { plans } = JSON.parse(readFileSync(new URL('../site/us/standards/ME2027.json', import.meta.url)));
+  const item = (service, count = 1) => ({ service, amount: 200, count });
+  const line = [
+    item('Primary care', 3),
+    item('Behavioral health office visit', 2),
+    item('Specialist'),
+    { service: 'Emergency room', amount: 4500, count: 1 },
+  ];
+  assert.deepEqual(designCosts(plans[2], line).breakdown, [80, 40, 60, 4416]);
+  assert.equal(designCosts(plans[0], [line[0], { ...line[3], amount: 7000 }]).owe, 7090);
+});

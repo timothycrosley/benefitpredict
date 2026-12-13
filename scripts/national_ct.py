@@ -109,8 +109,33 @@ def ranges(text):
     return result
 
 
+def family_thresholds(text, ded, rx, limit):
+    # The first amount in each row is in-network. AHCT's 2027 plan
+    # features specify embedded deductibles, including for Bronze HDHP.
+    rows = re.findall(
+        r"^\s*(Individual|Family)\s+(N/A|\$[0-9,]+)", text.split("\f")[0], re.MULTILINE
+    )
+    if [name for name, _ in rows] != ["Individual", "Family"] * 3:
+        raise ValueError("Review Connecticut family schedule")
+    amounts = [
+        None if amount == "N/A" else int(amount[1:].replace(",", ""))
+        for _, amount in rows
+    ]
+    if amounts[::2] != [ded, rx, limit] or amounts[1::2] != [
+        2 * ded,
+        None if rx is None else 2 * rx,
+        2 * limit,
+    ]:
+        raise ValueError("Review Connecticut family amounts")
+    return {
+        "ded": [amounts[:2]] + ([] if rx is None else [amounts[2:4]]),
+        "max": [amounts[4:]],
+    }
+
+
 def build(cache):
     counties = None
+    schedules = {}
     for label, (url, digest) in FILES.items():
         path = fetch(cache / url.split("/")[-1], url)
         if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
@@ -118,6 +143,10 @@ def build(cache):
         if label == "report":
             counties = ranges(
                 subprocess.check_output(["pdftotext", "-layout", path, "-"], text=True)
+            )
+        else:
+            schedules[label] = subprocess.check_output(
+                ["pdftotext", "-layout", "-f", "1", "-l", "1", path, "-"], text=True
             )
     if not counties or len(counties) != 8:
         raise ValueError("Incomplete Connecticut rating areas")
@@ -135,6 +164,7 @@ def build(cache):
                 "name": name,
                 "ded": [ded] if rx is None else [ded, rx],
                 "max": [limit],
+                "family": family_thresholds(schedules[name], ded, rx, limit),
                 "benefits": benefits,
                 **(
                     {"annualCopayCaps": {"MRI or CT scan": cap, "PET scan": 400}}
@@ -146,7 +176,12 @@ def build(cache):
         )
     save(
         SITE / "standards/CT2027.json",
-        {"counties": counties, "plans": plans, "source": FILES["report"][0]},
+        {
+            "counties": counties,
+            "plans": plans,
+            "source": FILES["report"][0],
+            "familySource": "https://agency.accesshealthct.com/wp-content/uploads/2026/04/BOD-Presentation-04162026-1.pdf#page=35",
+        },
     )
 
 

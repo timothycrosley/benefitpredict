@@ -48,6 +48,10 @@ def plans():
             "source": CHART + "#page=1",
             "ded": [ded],
             "max": [limit],
+            # Maine Rule 851, page 6. The individual thresholds remain in force.
+            "family": {"ded": [[ded, 2 * ded]], "max": [[limit, 2 * limit]]},
+            # 24-A §4320-A(3-A). Do not assume the HSA exception is waived.
+            "creditOfficeCopays": metal != "Bronze",
             "freeVisits": {"Primary care": 1, "Behavioral health office visit": 1},
             "benefits": {
                 "Primary care": f"${office}",
@@ -122,6 +126,8 @@ def build(cache):
                 [94, 500, 1200, 25],
             ],
             "chart": CHART,
+            "familySource": "https://www.maine.gov/pfr/insurance/sites/maine.gov.pfr.insurance/files/inline-files/851-clear-choice-design-for-individual-and-small-group-health-plans.pdf#page=6",
+            "officeSource": "https://legislature.maine.gov/statutes/24-A/title24-Asec4320-A.html",
         },
     )
 

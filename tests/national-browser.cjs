@@ -1527,7 +1527,20 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     );
     await page.locator('.designGrid input').nth(1).fill('245');
     assert.match(await page.textContent('.designSummary'), /Bronze .7,500.*3,075.00/);
+    await page.click('#designAddPerson');
+    assert.equal(await page.locator('.designGrid input').first().inputValue(), '');
+    await secondService.locator('.designPerson').selectOption('1');
+    assert.ok(await page.isDisabled('#designRemovePerson'));
+    assert.match(
+      await page.locator('.designGrid > div').first().textContent(),
+      /Family deductible .14,000.00.*Person 2 .*First visit free.*Care for the year · .90.00/,
+    );
+    await page.locator('.designGrid input').first().fill('400');
+    assert.match(await page.locator('.designGrid > div').first().textContent(), /4,890.00/);
+    await audit();
     await secondService.locator('button:text("Remove")').click();
+    await page.click('#designRemovePerson');
+    assert.equal(await page.locator('.designGrid input').first().inputValue(), '250');
     assert.match(await page.textContent('.designSummary'), /3,030.00/);
     await audit();
     await page.selectOption('#state', 'CT');
@@ -1545,7 +1558,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     assert.equal(await page.locator('.designGrid strong').first().textContent(), '');
     await secondService.locator('select').first().selectOption('Lab tests');
     await page.click('#designSamples');
-    const sampleSelect = secondService.locator('select').nth(1);
+    const sampleSelect = secondService.locator('select:visible').nth(1);
     await sampleSelect.selectOption({ index: 1 });
     assert.ok(Number(await secondService.locator('input').first().inputValue()) > 0);
     await secondService.locator('input').first().fill('100');
@@ -1565,6 +1578,12 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     assert.match(
       await page.locator('.designGrid > div').first().textContent(),
       /Annual copay cap .375.00.*Care for the year · .400.00/,
+    );
+    await page.click('#designAddPerson');
+    await secondService.locator('.designPerson').selectOption('1');
+    assert.match(
+      await page.locator('.designGrid > div').first().textContent(),
+      /Family drug deductible .100.00.*Family spending limit .17,000.00/,
     );
     await audit();
     await page.selectOption('#county', '09015');

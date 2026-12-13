@@ -155,7 +155,49 @@ export async function show(box, fips, county, state) {
   summary.setAttribute('role', 'status');
   const rows = [];
   const cards = [];
-  let examples;
+  let examples,
+    members = 1;
+  const household = el('div', null, 'designHousehold');
+  const people = el('strong');
+  people.setAttribute('role', 'status');
+  const addPerson = el('button', '+ Add person', 'secondary');
+  addPerson.id = 'designAddPerson';
+  const removePerson = el('button', 'Remove last person', 'secondary');
+  removePerson.id = 'designRemovePerson';
+  const assignmentNote = el('p', null, 'hint');
+  const limitsNote = el('p', null, 'hint');
+  limitsNote.append(
+    'Each person has an individual deductible and spending limit. Combined spending can meet the ',
+    link('family limits ↗', data.familySource),
+    ' for everyone.',
+  );
+  if (maine)
+    limitsNote.append(
+      ' We count primary care and behavioral health office copays toward the deductible on Silver, Gold and Platinum. Confirm how your Bronze HSA plan handles the ',
+      link('office visit exception ↗', data.officeSource),
+      '.',
+    );
+  household.append(people, addPerson, removePerson, assignmentNote, limitsNote);
+  function assignOptions(person) {
+    const value = person.value || '0';
+    person.replaceChildren(
+      ...Array.from({ length: members }, (_, i) => new Option('Person ' + (i + 1), String(i))),
+    );
+    person.value = value;
+    person.parentElement.hidden = members === 1;
+  }
+  function resize(next) {
+    if (next < 1 || rows.some((row) => Number(row.person.value) >= next)) return;
+    for (const { quote, quotes } of cards) {
+      quotes.set(members, quote.value);
+      quote.value = quotes.get(next) ?? '';
+    }
+    members = next;
+    for (const { person } of rows) assignOptions(person);
+    update();
+  }
+  addPerson.onclick = () => resize(members + 1);
+  removePerson.onclick = () => resize(members - 1);
 
   function fillSamples(row) {
     if (!examples) return;
@@ -197,6 +239,10 @@ export async function show(box, fips, county, state) {
     const names = Object.keys(data.plans[0].benefits);
     for (const name of names) service.append(new Option(name, name));
     service.value = names.find((name) => !rows.some((r) => r.service.value === name)) ?? names[0];
+    const person = field(fields, 'Who needs care?', el('select'));
+    person.className = 'designPerson';
+    assignOptions(person);
+    person.onchange = update;
     const sample = field(fields, 'Nonlocal sample price', el('select'));
     sample.parentElement.hidden = true;
     const allowed = number(fields, 'Allowed price per service ($)', 1000000, 0.01, false);
@@ -205,7 +251,7 @@ export async function show(box, fips, county, state) {
     quantity.value = 1;
     const remove = el('button', 'Remove', 'secondary');
     const up = el('button', 'Move earlier', 'secondary');
-    const row = { group, legend, service, sample, allowed, quantity, remove, up };
+    const row = { group, legend, service, person, sample, allowed, quantity, remove, up };
     rows.push(row);
     group.append(legend, fields, up, remove);
     editor.append(group);
@@ -253,7 +299,7 @@ export async function show(box, fips, county, state) {
       link('Standard ' + plan.name + ' ↗', plan.source),
       el(
         'p',
-        'Medical deductible ' +
+        'Individual deductible ' +
           money.format(plan.ded[0]) +
           (plan.ded.length === 2
             ? ' · Drug deductible ' + money.format(plan.ded[1])
@@ -267,37 +313,65 @@ export async function show(box, fips, county, state) {
       rule,
       care,
     );
+    const thresholds = el('p', null, 'small');
+    card.insertBefore(thresholds, rule);
     const quote = number(card, 'Your monthly premium after savings ($)', 99999, 0.01, false);
     quote.placeholder = 'Optional quote';
     quote.setAttribute('aria-label', 'Your monthly premium after savings ($) for ' + plan.name);
     card.append(annual);
     results.append(card);
     quote.oninput = update;
-    cards.push({ plan, rule, care, annual, quote });
+    cards.push({ plan, rule, care, annual, quote, thresholds, quotes: new Map() });
   }
 
   function update() {
-    const lines = rows.map(({ legend, service, allowed, quantity, remove, up }, i) => {
+    const family = members > 1;
+    people.textContent = members === 1 ? '1 person on this plan' : members + ' people on this plan';
+    removePerson.hidden = !family;
+    removePerson.disabled = rows.some((row) => Number(row.person.value) === members - 1);
+    assignmentNote.hidden = !family;
+    assignmentNote.textContent =
+      'Assign each service to one person. Enter one monthly premium for everyone on the plan. Quotes are kept separately for each household size.' +
+      (removePerson.disabled
+        ? ' Reassign or remove care for Person ' + members + ' before removing them.'
+        : '');
+    const lines = rows.map(({ legend, service, person, allowed, quantity, remove, up }, i) => {
       legend.textContent = 'Service ' + (i + 1);
       remove.hidden = rows.length === 1;
       up.hidden = i === 0;
       return {
         service: service.value,
+        member: Number(person.value),
         amount: allowed.validity.valid ? allowed.valueAsNumber : NaN,
         count: quantity.validity.valid ? quantity.valueAsNumber : NaN,
       };
     });
     const quoted = [];
-    for (const { plan, rule, care, annual, quote } of cards) {
-      const costs = designCosts(plan, lines);
+    for (const { plan, rule, care, annual, quote, thresholds } of cards) {
+      thresholds.hidden = !family;
+      thresholds.textContent = family
+        ? 'Family deductible ' +
+          money.format(plan.family.ded[0][1]) +
+          (plan.family.ded[1] ? ' · Family drug deductible ' + money.format(plan.family.ded[1][1]) : '') +
+          ' · Family spending limit ' +
+          money.format(plan.family.max[0][1])
+        : '';
+      const label = family
+        ? 'Monthly premium for all ' + members + ' people after savings ($)'
+        : 'Your monthly premium after savings ($)';
+      quote.parentElement.firstChild.textContent = label;
+      quote.setAttribute('aria-label', label + ' for ' + plan.name);
+      const costs = designCosts(plan, lines, members);
       const seen = new Set();
       rule.replaceChildren(
-        ...lines.map(({ service, count }, i) => {
-          const free = plan.freeVisits?.[service] && !seen.has(service);
-          seen.add(service);
+        ...lines.map(({ service, count, member }, i) => {
+          const key = member + '-' + service;
+          const free = plan.freeVisits?.[service] && !seen.has(key);
+          seen.add(key);
           return el(
             'p',
-            (Number.isFinite(count) ? count : '—') +
+            (family ? 'Person ' + (member + 1) + ' · ' : '') +
+              (Number.isFinite(count) ? count : '—') +
               ' × ' +
               service +
               ' · ' +
@@ -352,12 +426,13 @@ export async function show(box, fips, county, state) {
     el(
       'p',
       maine
-        ? 'Compare seven 2027 Clear Choice designs for one person. Availability varies by insurer and ZIP. Check your exact plan, network tier and any shared visit limits. These designs exclude catastrophic plans and reduced Silver variants.'
-        : 'Compare 2027 standard designs for one person. Check the exact design on your plan. Silver 73, 87 and 94 require eligibility for reduced cost sharing. Other designs and insurer exceptions can differ.',
+        ? 'Compare seven 2027 Clear Choice designs. Availability varies by insurer and ZIP. Check your exact plan, network tier and any shared visit limits. These designs exclude catastrophic plans and reduced Silver variants.'
+        : 'Compare 2027 standard designs. Check the exact design on your plan. Silver 73, 87 and 94 require eligibility for reduced cost sharing. Other designs and insurer exceptions can differ.',
     ),
     rates,
     ...(maine ? [silverLimits(data)] : []),
     el('h3', 'Estimate a year of care'),
+    household,
     el(
       'p',
       'Add services in the order you expect them. Each row uses the remaining deductible and spending limit after the earlier rows.',

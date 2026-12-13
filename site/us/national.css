@@ -687,3 +687,17 @@ button:hover:not(:disabled) {
   font-weight: 700;
   color: var(--brand);
 }
+.designHousehold {
+  background: var(--tint);
+  padding: 14px;
+  border-radius: 12px;
+}
+.designHousehold strong {
+  display: block;
+}
+.designHousehold button {
+  margin: 8px 8px 0 0;
+}
+.designHousehold p {
+  margin: 8px 0 0;
+}

@@ -28,8 +28,11 @@ export function sampleChoices(service, codes, samples) {
   });
 }
 
-export function designCosts(plan, lines) {
+export function designCosts(plan, lines, members = 1) {
   if (
+    !Number.isInteger(members) ||
+    members < 1 ||
+    (members > 1 && !plan.family) ||
     !lines.length ||
     lines.some(
       ({ service, amount, count }) =>
@@ -44,10 +47,10 @@ export function designCosts(plan, lines) {
     return null;
   // A single run shares remaining deductible, visit allowances and spending
   // limit across repeated services, even when a service appears in two rows.
-  const visits = lines.flatMap(({ service, amount, count }) =>
-    Array(count).fill({ service, allowed: amount }),
+  const visits = lines.flatMap(({ service, amount, count, member = 0 }) =>
+    Array(count).fill({ service, allowed: amount, member }),
   );
-  const estimate = estimateCare(plan, visits);
+  const estimate = estimateCare(plan, visits, 0, 0, members);
   if (!estimate) return null;
   let offset = 0;
   const breakdown = lines.map(({ count }) => {

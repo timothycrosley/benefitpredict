@@ -2206,3 +2206,26 @@ def test_marketplace_participation_guides():
             {"jamescity": "51095", "fairfax": "51059", "fairfaxcity": "51600"},
         )
     ) == [("51095", []), ("51059", ["22003", "22009"]), ("51600", [])]
+
+
+def test_ct_embedded_thresholds():
+    import pytest
+
+    from scripts.national_ct import family_thresholds
+
+    schedule = """Individual $2,000 $4,000
+Family $4,000 $8,000
+Individual $50 $350
+Family $100 $700
+Individual $8,500 $17,000
+Family $17,000 $34,000"""
+    assert family_thresholds(schedule, 2000, 50, 8500) == {
+        "ded": [[2000, 4000], [50, 100]],
+        "max": [[8500, 17000]],
+    }
+    shared = schedule.replace("$50 ", "N/A ").replace("$100 ", "N/A ")
+    assert family_thresholds(shared, 2000, None, 8500)["ded"] == [[2000, 4000]]
+    with pytest.raises(ValueError, match="family amounts"):
+        family_thresholds(schedule.replace("$100 ", "$150 "), 2000, 50, 8500)
+    with pytest.raises(ValueError, match="family schedule"):
+        family_thresholds(schedule.split("Family $17")[0], 2000, 50, 8500)
