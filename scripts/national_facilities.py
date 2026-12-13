@@ -10,12 +10,15 @@ from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 
 import ijson
-from national_clinicians import URLS, hcsc_sources
+from national_clinicians import FLORIDA_MEDICAL, SHARED_MEDICAL, URLS, hcsc_sources
 from national_pharmacies import GENERIC_SITES, RETAIL_TYPES
 from national_places import US, save, zip_info
 from national_rx import download, filename
 
-GROUPS = Path(__file__).with_name("national_groups.txt").read_text().splitlines()
+GROUPS = (
+    Path(__file__).with_name("national_groups.txt").read_text().splitlines()
+    + SHARED_MEDICAL
+)
 EXTRA = Path(__file__).with_suffix(".txt").read_text().splitlines()
 
 NC = "https://assets.bcbsnc.com/assets/cms/data/providers-"
@@ -395,7 +398,7 @@ def inputs(cache):
             yield filename(cache / "providers", url)
 
 
-def listings(row, postal, catalogs, *, groups=False):
+def listings(row, postal, catalogs, *, groups=False, florida=False):
     expected = "GROUP" if groups else "FACILITY"
     if row.get("type") != expected or not re.fullmatch(r"\d{10}", str(row.get("npi"))):
         return
@@ -414,6 +417,11 @@ def listings(row, postal, catalogs, *, groups=False):
         if groups
         else next((label for k, label in CATEGORIES.items() if k in kinds), None)
     )
+    if florida and not groups:
+        kind = next(
+            (label for code, label in FLORIDA_TYPES.items() if code in kinds),
+            "Other facility",
+        )
     name = (row.get("group_name" if groups else "facility_name") or "").strip()
     if not kind or not name or kinds.intersection(RETAIL_TYPES):
         return
@@ -471,9 +479,38 @@ def listings(row, postal, catalogs, *, groups=False):
         )
 
 
+# These codes are local to Florida Blue. Leave unclassified offices generic
+# and keep infusion listings separate from retail pharmacies.
+FLORIDA_FILES = {filename(Path("."), url).stem for url in FLORIDA_MEDICAL}
+FLORIDA_TYPES = {
+    "ACH": "Hospital",
+    "CH": "Hospital",
+    "SHOSP": "Hospital",
+    "ASC": "Surgery center",
+    "UCC": "Urgent care",
+    "LAB": "Lab",
+    "XRAY": "Imaging center",
+    "DME": "Medical equipment",
+    "SNF": "Skilled nursing",
+    "HHA": "Home health",
+    "HSPC": "Hospice",
+    "RH": "Rehabilitation hospital",
+    "RF": "Rehabilitation",
+    "CORF": "Rehabilitation",
+    "LTAC": "Long-term acute care",
+    "PTC": "Physical therapy",
+    "DC": "Dialysis",
+    "SC": "Sleep center",
+    "RXINF": "Home infusion",
+    "BC": "Birth center",
+    "ACU": "Acupuncture",
+}
+
+
 def extract(files, postal, catalogs, pharmacies, groups=False):
     rows = []
     for file in files:
+        florida = file.name.split(".")[0] in FLORIDA_FILES
         generic = any(
             filename(file.parent, u).stem == file.name.split(".")[0]
             for u in GENERIC_SITES
@@ -488,7 +525,9 @@ def extract(files, postal, catalogs, pharmacies, groups=False):
                     continue
                 if groups and str(row.get("npi")) in pharmacies:
                     continue
-                rows.extend(listings(row, postal, catalogs, groups=groups))
+                rows.extend(
+                    listings(row, postal, catalogs, groups=groups, florida=florida)
+                )
     return rows
 
 

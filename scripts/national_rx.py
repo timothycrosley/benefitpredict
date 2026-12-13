@@ -44,6 +44,7 @@ def download(cache, url):
         or url.startswith(
             (
                 "https://providermrf.uhc.com/",
+                "https://www.bcbsfl.com/DocumentLibrary/Providers/cms/Prime_Providers_",
                 "https://www22.elevancehealth.com/cms/PROVIDERS_GA_",
                 "https://assets.bcbsnc.com/assets/cms/data/providers-",
             )

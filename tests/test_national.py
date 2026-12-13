@@ -3448,3 +3448,40 @@ def test_verified_directories_by_service():
                     and pid in data["matches"][row[6]]
                     for row in data["sites"]
                 )
+
+
+def test_florida_medical_and_pharmacy_rosters(monkeypatch, tmp_path):
+    import pytest
+
+    monkeypatch.syspath_prepend(str(SITE.parent.parent / "scripts"))
+    import national_clinicians as cl
+    import national_facilities as fac
+    import national_pharmacies as ph
+
+    for name, urls in [
+        ("florida-blue", cl.FLORIDA_MEDICAL + cl.FLORIDA_RETAIL),
+        ("avmed", cl.AVMED_MEDICAL + cl.AVMED_RETAIL),
+    ]:
+        (tmp_path / (name + "-index.json")).write_text(
+            json.dumps({"provider_urls": urls})
+        )
+    medical = cl.florida_sources(tmp_path)
+    assert len(medical) == 65 and medical <= set(fac.GROUPS)
+    assert set(cl.FLORIDA_RETAIL) <= ph.GENERIC_SITES
+    assert set(cl.FLORIDA_RETAIL + cl.AVMED_RETAIL) <= set(ph.SOURCES)
+    assert medical.isdisjoint(ph.SOURCES)
+    for name in ["avmed", "florida-blue"]:
+        path = tmp_path / (name + "-index.json")
+        original = path.read_text()
+        path.write_text(
+            json.dumps({"provider_urls": json.loads(original)["provider_urls"][:-1]})
+        )
+        with pytest.raises(ValueError, match="directory changes"):
+            cl.florida_sources(tmp_path)
+        path.write_text(original)
+    for pid in ["16842FL0260003", "30252FL0070001", "19898FL0340001"]:
+        for suffix in ["", "/groups", "/index", "/facilities"]:
+            d = json.loads(
+                (SITE / "places" / ("12086" + suffix + ".json")).read_bytes()
+            )
+            assert any(pid in ids for ids in d["matches"])

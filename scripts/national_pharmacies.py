@@ -11,10 +11,19 @@ from pathlib import Path
 
 import ijson
 from national_address import street_keys
-from national_clinicians import MIXED_SOURCES, OFFICE_FIRST
+from national_clinicians import (
+    AVMED_RETAIL,
+    FLORIDA_RETAIL,
+    MIXED_SOURCES,
+    OFFICE_FIRST,
+)
 from national_rx import SANFORD_PHARMACIES, US, download, filename
 
-SOURCES = Path(__file__).with_suffix(".txt").read_text().splitlines()
+SOURCES = (
+    Path(__file__).with_suffix(".txt").read_text().splitlines()
+    + FLORIDA_RETAIL
+    + AVMED_RETAIL
+)
 
 
 # Reuse the mixed medical and retail directories downloaded for clinicians.
@@ -24,9 +33,13 @@ MODA = {
 }
 PRIME = "https://www.bcbsal.org/cms/data/providers_prime.json"
 RETAIL_DIRECTORIES = {
-    url for url in SOURCES if "/esi-provider-network" in url or "/37160-nd/" in url
+    url for url in SOURCES if url in AVMED_RETAIL or "/37160-nd/" in url
 }
-GENERIC_SITES = MODA | {"https://www.bcbsks.com/qhp-data/ProvidersBCBSKS.JSON", PRIME}
+GENERIC_SITES = (
+    MODA
+    | set(FLORIDA_RETAIL)
+    | {"https://www.bcbsks.com/qhp-data/ProvidersBCBSKS.JSON", PRIME}
+)
 RETAIL_TYPES = {
     "PHARMACY",
     "RETAIL, INCLUDING CHAINS",
@@ -82,12 +95,15 @@ def build(cache):
         if not path.exists() and path.with_suffix(".json.gz").exists():
             path = path.with_suffix(".json.gz")
         if not path.exists():
+            if url in FLORIDA_RETAIL or url in AVMED_RETAIL:
+                raise FileNotFoundError(f"Missing Florida pharmacy file {url}")
             print("Missing", url, flush=True)
             continue
         check_kind = (
             url in MIXED
             or url in RETAIL_DIRECTORIES
-            or url in {PRIME, SANFORD_PHARMACIES}
+            or url in GENERIC_SITES
+            or url == SANFORD_PHARMACIES
             or "/acadirectory/" in url
         )
         with gzip.open(path) if path.suffix == ".gz" else path.open("rb") as f:

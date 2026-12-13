@@ -13,7 +13,7 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 | Connecticut | 2026 | 8 | 22 | 0 | 0 | 0 | 948 | 0 | 43,280 | 9,021 | 29 | 452 |
 | Delaware | 2027 | 3 | 29 | 29 | 29 | 0 | 264 | 103 | 12,569 | 3,584 | 11 | 13 |
 | District of Columbia | 2027 | 1 | 24 | 11 | 0 | 1 | 183 | 0 | 9,452 | 0 | 10 | 75 |
-| Florida | 2027 | 67 | 373 | 348 | 348 | 63 | 6,981 | 4,144 | 269,450 | 28,187 | 222 | 739 |
+| Florida | 2027 | 67 | 373 | 348 | 348 | 63 | 6,981 | 4,185 | 269,452 | 46,897 | 222 | 739 |
 | Georgia | 2027 | 159 | 216 | 216 | 192 | 149 | 2,839 | 1,746 | 97,980 | 34,712 | 143 | 452 |
 | Hawaii | 2027 | 5 | 16 | 16 | 16 | 4 | 266 | 0 | 11,397 | 4,836 | 23 | 122 |
 | Idaho | 2027 | 44 | 143 | 37 | 37 | 42 | 487 | 0 | 22,919 | 2,819 | 49 | 238 |
@@ -81,13 +81,13 @@ All three standardized patient cost examples (birth, diabetes and fracture) are 
 
 Complete family deductible and out-of-pocket thresholds are available for 5,725 of 6,163 base products. This requires both per-person and group amounts for all medical and drug balances. A missing drug threshold alone does not block a medical estimate.
 
-Practice group directories cover 133,005 locations across 1,164 products in 900 counties and 17 states. The largest compressed county file is 275.3 KiB. A group listing does not establish individual clinician participation.
+Practice group directories cover 162,529 locations across 1,313 products in 942 counties and 17 states. The largest compressed county file is 275.3 KiB. A group listing does not establish individual clinician participation.
 
-Separate facility directories contain 206,293 listings for 3,434 products across 2,483 counties in 40 states. The median compressed file is 0.9 KiB. Of these, 4,444 lack a usable street address and stay out of map and distance results. Listings may overlap the general hospital directory and do not establish individual clinician participation.
+Separate facility directories contain 217,952 listings for 3,583 products across 2,484 counties in 40 states. The median compressed file is 0.9 KiB. Of these, 4,444 lack a usable street address and stay out of map and distance results. Listings may overlap the general hospital directory and do not establish individual clinician participation.
 
 The median initial compressed county plan JSON is 15.0 KiB. The largest is 88.2 KiB. This calculation uses gzip level 6 and excludes the application shell and separately loaded data.
 
-Distance filters support 33,040 distinct starting ZIP areas across 3,104 county areas. Approximate distances are available for 3,420,661 clinician listings and 86,387 pharmacy registrations before network filters. The median on-demand ZIP file is 0.1 KiB compressed and the largest is 2.3 KiB.
+Distance filters support 33,040 distinct starting ZIP areas across 3,104 county areas. Approximate distances are available for 3,420,663 clinician listings and 86,387 pharmacy registrations before network filters. The median on-demand ZIP file is 0.1 KiB compressed and the largest is 2.3 KiB.
 
 Clinician data loads on demand for one county. The median compressed directory is 2.7 KiB and the largest is 780.7 KiB, including its index and all name groups. Search and plan filters run locally.
 
@@ -107,9 +107,9 @@ Another 45 Kaiser plans support a prescription estimate using a pharmacy quote f
 
 6,163 plans across 3,104 county areas. 4,715 plans have matched drug lists and 3,454 include insurer-level denial counts. 1,911 counties have rate examples.
 
-3,420,661 clinician listings (654,096 matched, 803,031 with Medicare telehealth evidence), 86,387 retail pharmacy registrations (35,284 matched), 5,154 hospitals and 17,561 health centers.
+3,420,663 clinician listings (672,806 matched, 803,031 with Medicare telehealth evidence), 86,387 retail pharmacy registrations (35,325 matched), 5,154 hospitals and 17,561 health centers.
 
-Insurer pharmacy tiers are available for 29,733 local registrations in 1,899 county areas across 33 markets. Of those, 28,332 have at least one preferred match in the default county catalog. Confirm the exact plan and drug price before filling.
+Insurer pharmacy tiers are available for 29,869 local registrations in 1,906 county areas across 33 markets. Of those, 28,468 have at least one preferred match in the default county catalog. Confirm the exact plan and drug price before filling.
 
 Markets with some coverage include 37 for prices, 45 for drug lists, 37 for pharmacy matches and 40 for clinician matches.
 

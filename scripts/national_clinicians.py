@@ -13,7 +13,45 @@ from national_address import street_keys
 from national_rx import US, download, filename
 
 MIXED_SOURCES = Path(__file__).with_name("national_mixed.txt").read_text().splitlines()
-URLS = Path(__file__).with_suffix(".txt").read_text().splitlines() + MIXED_SOURCES
+FLORIDA_BASE = "https://www.bcbsfl.com/DocumentLibrary/Providers/cms/"
+FLORIDA_MEDICAL = [FLORIDA_BASE + f"OPD_Providers_{n:02}.json" for n in range(1, 46)]
+FLORIDA_RETAIL = [FLORIDA_BASE + f"Prime_Providers_{n:02}.json" for n in range(1, 8)]
+AVMED_MEDICAL = [
+    f"https://shc-p-001.sitecorecontenthub.cloud/api/public/content/provider{n}.json"
+    for n in range(1, 21)
+]
+AVMED_RETAIL = [
+    f"https://shc-p-001.sitecorecontenthub.cloud/api/public/content/esi-provider-network{n}.json"
+    for n in ("1a", "2", "3", "4")
+]
+SHARED_MEDICAL = FLORIDA_MEDICAL + AVMED_MEDICAL
+URLS = (
+    Path(__file__).with_suffix(".txt").read_text().splitlines()
+    + MIXED_SOURCES
+    + SHARED_MEDICAL
+)
+
+
+def florida_sources(cache):
+    from national_sbc import fetch
+
+    path = fetch(cache / "florida-blue-index.json", FLORIDA_BASE + "index.json")
+    published = [
+        u.replace("http://", "https://", 1)
+        for u in json.loads(path.read_bytes())["provider_urls"]
+    ]
+    if sorted(published) != sorted(FLORIDA_MEDICAL + FLORIDA_RETAIL):
+        raise ValueError("Review Florida Blue medical and pharmacy directory changes")
+    path = fetch(
+        cache / "avmed-index.json",
+        "https://shc-p-001.sitecorecontenthub.cloud/api/public/content/indexfile.json",
+    )
+    published = json.loads(path.read_bytes())["provider_urls"]
+    if sorted(published) != sorted(AVMED_MEDICAL + AVMED_RETAIL):
+        raise ValueError("Review AvMed medical and pharmacy directory changes")
+    return set(SHARED_MEDICAL)
+
+
 # First Choice Next puts the practice name before the street on its SC feed.
 OFFICE_FIRST = "https://s3.us-west-2.amazonaws.com/prd2-directory-generation-service-machine-readable-json/FCNEXT/providers.json"
 
@@ -97,7 +135,9 @@ if __name__ == "__main__":
     directory = args.cache / "providers"
     directory.mkdir(parents=True, exist_ok=True)
     if args.download:
-        required = hcsc_sources(args.cache) | set(MIXED_SOURCES)
+        required = (
+            hcsc_sources(args.cache) | set(MIXED_SOURCES) | florida_sources(args.cache)
+        )
         with ThreadPoolExecutor(4) as pool:
             list(pool.map(lambda url: download(directory, url), URLS))
         for url in required:
