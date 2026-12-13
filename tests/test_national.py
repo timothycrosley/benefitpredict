@@ -1063,10 +1063,31 @@ def test_medical_preapproval_wording():
     )[2].startswith("Exclusions")
 
 
+def test_plan_exclusions_and_explanations():
+    from scripts.national_approvals import benefit_note
+
+    row = {"benefitname": "Well Baby Visits and Care", "iscovered": "Yes"}
+    assert benefit_note(row) is None
+    assert benefit_note(
+        dict(row, explanation="See   policy", exclusions="Extra tests")
+    ) == [
+        "Well-baby care",
+        "Well Baby Visits and Care",
+        "Yes",
+        "See policy",
+        "Extra tests",
+    ]
+    check_filing_matches("filings")
+
+
 def test_medical_preapproval_filing_matches():
+    check_filing_matches("approvals")
+
+
+def check_filing_matches(dataset):
     from scripts.national_approvals import AUTH, sources
 
-    folder = SITE / "approvals"
+    folder = SITE / dataset
     markets = json.loads(
         (folder / "markets.mjs")
         .read_text()
@@ -1093,5 +1114,9 @@ def test_medical_preapproval_filing_matches():
         for indexes in data["plans"].values():
             assert indexes and sorted(set(indexes)) == indexes
             for i in indexes:
-                label, name, text = data["notes"][i]
-                assert label and name and AUTH.search(text)
+                if dataset == "approvals":
+                    label, name, text = data["notes"][i]
+                    assert label and name and AUTH.search(text)
+                else:
+                    label, name, _, explanation, exclusions = data["notes"][i]
+                    assert label and name and (explanation or exclusions)

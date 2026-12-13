@@ -57,6 +57,8 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 
 1,409 base plans have at least one medical benefit note mentioning preapproval in CMS filings. Notes may describe exceptions or conditional requirements. Missing notes do not establish that approval is unnecessary.
 
+4,729 base plans have searchable filing explanations or exclusions. Of those, 1,417 include a note for the preventive care, screening and immunization benefit. Notes can be generic and are separate from the cost-sharing rules.
+
 121,065 of 121,076 plan listings in 2027 catalogs have a base premium at age 40 for at least one rating area in the county. This counts each plan once per county before eligibility, ZIP restrictions and savings. Manually entered quotes are excluded.
 
 Missing base premiums by market · DC 11.

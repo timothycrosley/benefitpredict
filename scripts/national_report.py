@@ -96,6 +96,15 @@ def report():
         if notes.exists():
             matched = read(notes)["plans"]
             c["approval"] = sum(pid + "-01" in matched for pid in plans)
+        filings = US / "filings" / f"{code}{year}.json"
+        if filings.exists():
+            filing = read(filings)
+            for pid in plans:
+                entries = filing["plans"].get(pid + "-01", [])
+                c["filings"] += bool(entries)
+                c["prevention"] += any(
+                    filing["notes"][i][0] == "Eligible preventive care" for i in entries
+                )
         c["visitCaps"] = sum(
             any(
                 v.get("unit") in ("Visit(s) per Year", "Visit(s) per Benefit Period")
@@ -148,6 +157,9 @@ def report():
         )
     print(
         f"\n{totals['approval']:,} base plans have at least one medical benefit note mentioning preapproval in CMS filings. Notes may describe exceptions or conditional requirements. Missing notes do not establish that approval is unnecessary."
+    )
+    print(
+        f"\n{totals['filings']:,} base plans have searchable filing explanations or exclusions. Of those, {totals['prevention']:,} include a note for the preventive care, screening and immunization benefit. Notes can be generic and are separate from the cost-sharing rules."
     )
     missing = examples["missingPremiums"]
     priced = examples["listings"] - sum(missing.values())

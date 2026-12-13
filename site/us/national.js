@@ -131,6 +131,9 @@ const pinMedicine = (name, summary, fill) => {
 };
 const premiumQuotes = new Map();
 function resetLocation() {
+  benefitQuery.value = '';
+  $('careTopics').replaceChildren();
+  $('prevention').open = $('filing').open = false;
   premiumQuotes.clear();
   resetInputs('hsaTool');
   resetInputs('lineCheck');
@@ -1436,6 +1439,7 @@ function showGuide(fromBill = false) {
 function renderGuide() {
   const p = guideChoice();
   const box = $('guideBenefits');
+  refreshNotes();
   box.replaceChildren();
   $('guidePlan').disabled = $('guideEstimate').disabled = $('guideFind').disabled = !p;
   $('stateConsumer').href =
@@ -1484,6 +1488,68 @@ function renderGuide() {
   }
   addPlanLinks(box, p);
 }
+const benefitQuery = { value: '' };
+function refreshNotes(only) {
+  const plan = guideChoice();
+  const market = state.value + yearNow;
+  for (const [section, destination] of [
+    ['prevention', 'preventivePlan'],
+    ['filing', 'planNotes'],
+  ]) {
+    if (only && only !== section) continue;
+    const target = $(destination);
+    target.replaceChildren();
+    if (!$(section).open) continue;
+    if (plan)
+      target.append(
+        element(
+          'p',
+          yearNow + ' · ' + plan.name + (plan.suffix ? ' · Reduced Silver benefits' : ''),
+          'small',
+        ),
+      );
+    const preventive = section === 'prevention';
+    if (preventive) {
+      const cost = !plan?.missingReduction && plan?.benefits['Eligible preventive care'];
+      target.append(
+        element(
+          'strong',
+          cost ? 'Eligible preventive care · ' + cost : 'Confirm preventive costs with the plan',
+        ),
+      );
+      target.append(
+        element(
+          'p',
+          'Check the latest policy if a filing’s age or frequency limits differ from federal guidance.',
+          'small',
+        ),
+      );
+    }
+    const slot = element('div');
+    target.append(slot);
+    import('./prevention.js')
+      .then((module) => {
+        if (!slot.isConnected) return;
+        if (preventive && !$('careTopics').childElementCount) module.renderTopics($('careTopics'));
+        return module.renderNotes(slot, plan, market, preventive, benefitQuery);
+      })
+      .catch(() => {
+        slot.textContent = 'The guide could not load. Close and reopen to retry.';
+      });
+  }
+}
+for (const id of ['prevention', 'filing']) $(id).ontoggle = () => refreshNotes(id);
+$('billPrevention').onclick = () => {
+  mode('guide', undefined, true);
+  $('prevention').open = true;
+  const summary = $('prevention').querySelector('summary');
+  summary.focus({ preventScroll: true });
+  summary.scrollIntoView({ block: 'start' });
+  const code = expectedCode || (reference?.includes('Colonoscopy') ? '45380' : '');
+  import('./prevention.js')
+    .then((module) => module.renderTopics($('careTopics'), $('service').value, code))
+    .catch(() => {});
+};
 $('guidePlan').onchange = renderGuide;
 $('guideEstimate').onclick = () => openBill($('guidePlan').value);
 $('guideFind').onclick = () => {
@@ -1659,6 +1725,19 @@ function scheduledService(service) {
 function billApproval() {
   const plan = priced.find((row) => row.plan.id === $('billPlan').value)?.plan;
   const service = $('service').value;
+  $('billPrevention').hidden =
+    !plan ||
+    ![
+      'Primary care',
+      'Lab tests',
+      'Eligible preventive care',
+      'Well-baby care',
+      'X-rays',
+      'Imaging',
+      'Outpatient facility fee',
+      'Outpatient surgery professional fee',
+      'Prenatal and postnatal care',
+    ].includes(service);
   const target = $('billApproval');
   const identity = JSON.stringify([
     state.value,

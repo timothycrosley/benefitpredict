@@ -1,4 +1,4 @@
-"""Extract explicit medical authorization language without inferring approval requirements."""
+"""Publish searchable plan exceptions and separate, explicit authorization notes."""
 
 import argparse
 import json
@@ -32,6 +32,25 @@ def note(row):
         return [SERVICES.get(name, name), name, " ".join(fields)]
 
 
+def benefit_note(row):
+    """Retain complete fields, including qualifications, without interpreting free text."""
+    name = row["benefitname"].strip()
+    fields = [" ".join(row.get(k, "").split()) for k in ("explanation", "exclusions")]
+    if name and any(fields):
+        return [SERVICES.get(name, name), name, row["iscovered"], *fields]
+
+
+def collect(market, pid, url, entry):
+    if not market:
+        market.update(source=url, notes=[], plans={}, lookup={})
+    if market["source"] != url:
+        raise ValueError(pid)
+    index = market["lookup"].setdefault(tuple(entry), len(market["notes"]))
+    if index == len(market["notes"]):
+        market["notes"].append(entry)
+    market["plans"].setdefault(pid, set()).add(index)
+
+
 def build(cache, out):
     states = json.loads((SITE / "data/states.json").read_bytes())
     valid = set()
@@ -44,6 +63,7 @@ def build(cache, out):
                 for suffix in ["01", *plan.get("variants", {})]:
                     valid.add((year, plan["id"] + "-" + suffix))
     records = defaultdict(dict)
+    filings = defaultdict(dict)
     for name, url in sources():
         if "benefits-and-cost-sharing" not in name and not (
             url.startswith(CMS + "/files/zip/") and "puf" in name
@@ -52,21 +72,23 @@ def build(cache, out):
         year = 2027 if name == "benefits-and-cost-sharing-puf.zip" else 2026
         for row in rows(cache / name, "benefit"):
             pid = row["planid"]
-            if (year, pid) not in valid or not (entry := note(row)):
+            if (year, pid) not in valid or not (entry := benefit_note(row)):
                 continue
             state = row["statecode"]
             if pid[5:7] != state or int(row["businessyear"]) != year:
                 raise ValueError(pid)
             key = f"{state}{year}"
-            market = records[key]
-            if not market:
-                market.update(source=url, notes=[], plans={})
-            if market["source"] != url:
-                raise ValueError(key)
-            if entry not in market["notes"]:
-                market["notes"].append(entry)
-            market["plans"].setdefault(pid, set()).add(market["notes"].index(entry))
+            collect(filings[key], pid, url, entry)
+            if approval := note(row):
+                collect(records[key], pid, url, approval)
+    publish(records, out)
+    publish(filings, out.parent / "filings")
+
+
+def publish(records, out):
+    out.mkdir(exist_ok=True, parents=True)
     for key, market in records.items():
+        del market["lookup"]
         market["plans"] = {k: sorted(v) for k, v in sorted(market["plans"].items())}
         save(out / (key + ".json"), market)
     for path in out.glob("??20??.json"):

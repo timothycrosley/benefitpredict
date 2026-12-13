@@ -164,6 +164,7 @@
             <p id="rule"></p>
             <div id="billApproval"></div>
             <div id="bill" role="status"></div>
+            <button id="billPrevention" class="secondary" hidden>Check preventive benefits</button>
             <p class="small">
               Use your insurer’s estimate for one service and that person’s applicable balances. For separate
               drug limits, enter drug balances when estimating prescriptions. Special visit allowances, family
@@ -354,6 +355,38 @@
               <button id="guideEstimate">Estimate care costs</button>
               <button id="guideFind" class="secondary">Find care for this plan</button>
             </div>
+            <details id="prevention">
+              <summary>Which tests, visits and vaccines can be free?</summary>
+              <p>
+                Many
+                <a href="https://www.healthcare.gov/coverage/preventive-care-benefits/"
+                  >recommended preventive services</a
+                >
+                have no in-network charge when you meet the age, risk and frequency requirements. Confirm the
+                reason for the visit and the billing codes with your clinic.
+              </p>
+              <div id="preventivePlan"></div>
+              <h3>Screening or diagnostic care?</h3>
+              <div id="careTopics"></div>
+              <p>
+                <a
+                  href="https://www.uspreventiveservicestaskforce.org/uspstf/recommendation-topics/uspstf-a-and-b-recommendations"
+                  >USPSTF screening recommendations</a
+                >
+                ·
+                <a href="https://www.healthcare.gov/preventive-care-adults/">Adult vaccines and screenings</a>
+                ·
+                <a href="https://www.cdc.gov/vaccines-children/schedules/">Childhood vaccine schedules</a>
+              </p>
+            </details>
+            <details id="filing">
+              <summary>Search this plan’s benefit notes and exclusions</summary>
+              <p>
+                These are excerpts from the insurer’s filing. Check the current policy before relying on a
+                limit or using the wording in an appeal. Missing notes don’t establish coverage.
+              </p>
+              <div id="planNotes"></div>
+            </details>
             <details id="appeals">
               <summary>Question a bill or denial</summary>
               <h3>Check the bill first</h3>
@@ -420,25 +453,6 @@
                 href="https://www.cms.gov/initiatives/your-patient-rights/medical-bill-rights/know-your-rights"
                 >Federal billing protections</a
               >
-            </p>
-            <h3>Check preventive care</h3>
-            <p>
-              Many
-              <a href="https://www.healthcare.gov/coverage/preventive-care-benefits/"
-                >recommended screenings and vaccines</a
-              >
-              are free in network when you meet age, risk and frequency requirements. Ask whether a test is a
-              screening or an investigation of symptoms. For example, a colonoscopy to evaluate pain may cost
-              more than a routine screening. Ask about separate charges for other concerns at a checkup.
-            </p>
-            <p>
-              <a
-                href="https://www.uspreventiveservicestaskforce.org/uspstf/recommendation-topics/uspstf-a-and-b-recommendations"
-                >USPSTF screening recommendations</a
-              >
-              ·
-              <a href="https://www.healthcare.gov/preventive-care-adults/">Adult vaccines and screenings</a> ·
-              <a href="https://www.cdc.gov/vaccines-children/schedules/">Childhood vaccine schedules</a>
             </p>
             <h3>Compare the full price</h3>
             <p>
