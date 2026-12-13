@@ -156,6 +156,136 @@ def schedules(raw):
     return plans, dict(zip(("2A", "2B", "3A", "3B", "3C"), prices[:5], strict=True))
 
 
+# In-network, first-tier copay and adjacent coinsurance columns in the
+# cost share variance sheets. Check each heading before using its values.
+COLUMNS = [
+    ("Primary Care Visit", "Primary care"),
+    ("Specialist Visit", "Specialist"),
+    ("Urgent Care", "Urgent care"),
+    ("Emergency Room", "Emergency room"),
+    ("Mental/Behavioral Health Outpatient", "Outpatient mental health"),
+    ("Generic Drugs", "Generic drugs"),
+    ("Preferred Brand Drugs", "Preferred brand drugs"),
+    ("Non-Preferred Brand Drugs", "Non-preferred brand drugs"),
+    ("Specialty Drugs", "Specialty drugs"),
+    ("Imaging", "MRI or CT scan"),
+    ("Preventive", "Eligible preventive care"),
+    ("Laboratory", "Lab tests"),
+    ("X-rays", "Diagnostic X-ray"),
+]
+
+
+def product_key(name):
+    name = (
+        name.split(": ")[-1].removesuffix(" – Individual").removeprefix("Tufts Health ")
+    )
+    return re.sub(r"\W", "", name).lower()
+
+
+def copay(value, coinsurance):
+    if coinsurance not in ("", "Not Applicable"):
+        raise ValueError(coinsurance)
+    if isinstance(value, (float, int)):
+        return f"${value:g}" if value else "No Charge"
+    if value == "Not Applicable":
+        return None
+    if not re.fullmatch(r"(No Charge|\$\d+\.00 Copay)( after deductible)?", value):
+        raise ValueError(value)
+    return value.replace(".00 Copay", "")
+
+
+def individual(cache, catalog):
+    from python_calamine import CalamineWorkbook
+
+    plans = []
+    for index, (issuer, products) in enumerate(catalog.items()):
+        if issuer == "UnitedHealthcare":
+            continue  # Submitted names and amounts conflict with the directory.
+        url, digest = FILINGS[index]
+        path = fetch(cache / (url.split("/")[-2] + ".xlsx"), url)
+        if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+            raise ValueError(f"Review changed filing for {issuer}")
+        book = CalamineWorkbook.from_path(str(path))
+        directory = {(product_key(name), metal): name for name, metal, _ in products}
+        for sheet in book.sheet_names:
+            if not sheet.startswith("Cost Share Variances"):
+                continue
+            package = book.get_sheet_by_name(
+                sheet.replace("Cost Share Variances", "Benefits Package")
+            ).to_python()
+            if package[3][1] != "Individual":
+                continue
+            rows = book.get_sheet_by_name(sheet).to_python()
+            for row in rows[3:]:
+                if not str(row[0]).endswith("-01") or row[2] == "Catastrophic":
+                    continue
+                metal = row[2].removeprefix("Expanded ")
+                name = directory[product_key(row[1]), metal]
+                if row[7] != "Yes" or row[10] != "No" or row[6] not in ("Yes", "No"):
+                    raise ValueError(row[:12])
+                benefits = {}
+                for prefix, label in COLUMNS:
+                    matches = [
+                        j for j, v in enumerate(rows[0]) if str(v).startswith(prefix)
+                    ]
+                    if len(matches) != 1:
+                        raise ValueError((prefix, matches))
+                    col = matches[0]
+                    price = copay(row[col], row[col + 1])
+                    if price:
+                        benefits[label] = price
+                plans.append(
+                    {
+                        "issuer": issuer,
+                        "name": name,
+                        "metal": metal,
+                        "id": row[0],
+                        "source": url,
+                        "sheet": sheet,
+                        "ded": [int(row[69])]
+                        if row[6] == "Yes"
+                        else [int(row[49]), int(row[59])],
+                        "max": [int(row[41])],
+                        "benefits": benefits,
+                    }
+                )
+    if len(plans) != 40 or len({(p["issuer"], p["name"]) for p in plans}) != 40:
+        raise ValueError("Review Massachusetts individual plan matches")
+    return plans
+
+
+FILINGS = {
+    0: (
+        "https://www.mass.gov/doc/bcbsma-plan-and-benefit-template-3-for-2027/download",
+        "a045ec78797dce06c3e99cd71990509e802271870886690595d204743949ec67",
+    ),
+    1: (
+        "https://www.mass.gov/doc/wellsense-plan-and-benefit-template-1-for-2027/download",
+        "141759542a0323b80a899d7c2cd70610989144612d86942d21242a9bc54fb164",
+    ),
+    2: (
+        "https://www.mass.gov/doc/fchp-plan-and-benefit-template-1-for-2027/download",
+        "09d292e7c01164f41d41fc37b558d2be57b7311071e710855d47cc117f42c167",
+    ),
+    3: (
+        "https://www.mass.gov/doc/hphc-plan-and-benefit-template-1-for-2027/download",
+        "8a9d3506b955c95ee675698972bcd5101e1240858e2972e56fae9884acf244f7",
+    ),
+    4: (
+        "https://www.mass.gov/doc/hne-plan-and-benefit-template-2-for-2027/download",
+        "2a32ca3f062665e0011ad1d935cd1569739a0b6d0e29d0f289e44098bee638fc",
+    ),
+    5: (
+        "https://www.mass.gov/doc/mgbhp-plan-and-benefit-template-1-for-2027/download",
+        "b29a3d6786212b3b0987cf8081099e4f0041a0d10f42b138ea25b9ed3bf7f0c8",
+    ),
+    6: (
+        "https://www.mass.gov/doc/thpp-plan-and-benefit-template-1-for-2027/download",
+        "12765a44056f15104c25fc90fc95303d7652c2aa2ff420f57af3cd11e2f3f0b2",
+    ),
+}
+
+
 def build(cache):
     catalog = products(
         reviewed(
@@ -187,6 +317,7 @@ def build(cache):
         {
             "counties": counties,
             "catalog": catalog,
+            "individual": individual(cache, catalog),
             "products": PRODUCTS,
             "plans": plans,
             "examples": examples,

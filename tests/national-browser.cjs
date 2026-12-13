@@ -1995,6 +1995,21 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
       await page.textContent('#standardDesigns'),
       /Community Care Connector|Tufts Health Direct Gold/,
     );
+    const maIndividual = page.locator('#maIndividual');
+    await maIndividual.locator('summary').click();
+    const planChoices = maIndividual.locator('.panel select');
+    await planChoices.first().selectOption('42690MA1250012-01');
+    await planChoices.last().selectOption('42690MA1290077-01');
+    await maIndividual.locator('fieldset input').first().fill('150');
+    await maIndividual.locator('.panel input').first().fill('400');
+    await maIndividual.locator('.panel input').last().fill('400');
+    assert.match(await maIndividual.textContent(), /First plan costs .5.00 less per year/);
+    await maIndividual.locator('button:visible').first().click();
+    assert.equal(await maIndividual.locator('fieldset').count(), 2);
+    assert.doesNotMatch(await maIndividual.textContent(), /less per year/);
+    await planChoices.last().selectOption('42690MA1250024-01');
+    assert.equal(await maIndividual.locator('.panel input').last().inputValue(), '');
+    await maIndividual.locator('summary').click();
     await page.selectOption('#connectorType', '2B');
     const activeDesign = page.locator('.designGrid .panel:visible');
     assert.match(await activeDesign.textContent(), /Care for the year · [$]5.00/);

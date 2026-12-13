@@ -221,7 +221,9 @@ The calculator excludes other carriers, unverified variants, hospital services, 
 
 ## Massachusetts ConnectorCare and product directory
 
-Run `python scripts/national_massachusetts.py CACHE/massachusetts` to reproduce the 2027 supplement. The refresh checks both PDFs by SHA-256. Review the footnotes and service order if either changes.
+Run `uv run --frozen --with python-calamine==0.10.0 python scripts/national_massachusetts.py CACHE/massachusetts` to reproduce the 2027 supplement. The refresh checks both PDFs and seven workbooks by SHA-256. Review the footnotes, service headings and variant matches when sources change.
+
+The [2027 insurer filings](https://www.mass.gov/info-details/2027-health-insurance-rates) supply preliminary benefits for 40 individual plans. Match issuer, product name and metal to the state list and use only base exchange variants from individual worksheets. Exclude catastrophic plans with special visit rules, unmatched products and UnitedHealthcare because filed designs conflict with the directory. A missing copay prevents a total for that service. Compare two plans for one person using entered prices and net premium quotes. The rate summary gives carrier averages, which cannot supply personal quotes. The filings do not establish ZIP availability or final contract terms.
 
 The [Division of Insurance list](https://www.mass.gov/doc/coverages-available-for-individuals-and-small-groups-effective-on-or-after-january-1-2027/download) supplies product names and levels across eight issuers. Exclude off-exchange and group-only rows, including ambiguous WellSense footnote 8. Apply the [Health Connector changes](https://betterhealthconnector.com/updates) for Tufts and the Fallon service area on page 5 of the list. This directory has no ZIP-level availability or plan-specific rates. Use [Plan Finder](https://ma.checkbookhealth.org/hie/ma/2027/) to confirm local options.
 

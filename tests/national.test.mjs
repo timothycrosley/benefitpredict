@@ -2611,3 +2611,24 @@ test('Highmark NY pharmacy finders distinguish western and northeastern products
     }
   }
 });
+
+test('Massachusetts individual filings keep cost sharing separate from ConnectorCare', () => {
+  const { individual, catalog } = JSON.parse(
+    readFileSync(new URL('../site/us/standards/MA2027.json', import.meta.url)),
+  );
+  assert.equal(new Set(individual.map((p) => p.id)).size, 40);
+  assert.equal(new Set(individual.map((p) => p.issuer)).size, 7);
+  for (const p of individual) {
+    assert.match(p.id, /MA\d{7}-01$/);
+    assert.ok(catalog[p.issuer].some(([name, metal]) => name === p.name && metal === p.metal));
+    for (const service of Object.keys(p.benefits)) {
+      const result = designCosts(p, [{ service, amount: 500, count: 40 }]);
+      assert.ok(result && result.owe >= 0 && result.owe <= p.max[0], p.name + ' ' + service);
+    }
+  }
+  const plan = individual.find((p) => p.id === '42690MA1290077-01');
+  assert.deepEqual(plan.ded, [2000, 250]);
+  assert.equal(designCosts(plan, [{ service: 'Primary care', amount: 150, count: 2 }]).owe, 60);
+  const missing = individual.find((p) => !p.benefits['MRI or CT scan']);
+  assert.equal(designCosts(missing, [{ service: 'MRI or CT scan', amount: 200, count: 1 }]), null);
+});

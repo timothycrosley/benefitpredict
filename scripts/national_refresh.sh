@@ -21,7 +21,7 @@ uv run --frozen --with python-calamine==0.10.0 python scripts/national_idaho.py 
 uv run --frozen python scripts/national_minnesota.py "$cache/minnesota"
 uv run --frozen python scripts/national_virginia.py "$cache/virginia"
 uv run --frozen python scripts/national_maine.py "$cache/maine"
-uv run --frozen python scripts/national_massachusetts.py "$cache/massachusetts"
+uv run --frozen --with python-calamine==0.10.0 python scripts/national_massachusetts.py "$cache/massachusetts"
 uv run --frozen python scripts/national_ct.py "$cache/ct"
 uv run --frozen python scripts/national_il_benefits.py "$cache/illinois-benefits"
 uv run --frozen python scripts/national_dc.py "$cache/dc"

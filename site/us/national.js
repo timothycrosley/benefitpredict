@@ -2586,7 +2586,7 @@ async function selectCounty() {
       : state.value === 'NM'
         ? '2027 New Mexico · Compare BCBS and Presbyterian plans'
         : state.value === 'MA'
-          ? '2027 Massachusetts · Plan directory and ConnectorCare costs'
+          ? '2027 Massachusetts · Individual plan and ConnectorCare costs'
           : state.value === 'ME'
             ? '2027 Maine · Compare Clear Choice care costs and county premium examples'
             : state.value === 'MN'

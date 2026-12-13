@@ -125,6 +125,141 @@ function silverLimits(data) {
   return details;
 }
 
+function compareMassachusetts(plans) {
+  const box = el('details');
+  box.id = 'maIndividual';
+  box.append(
+    el('summary', 'Compare 2027 individual plans without ConnectorCare'),
+    el(
+      'p',
+      'For one person with standard benefits. These are preliminary insurer filings. Confirm the final benefits and ZIP availability on Plan Finder. Some plans and reduced Silver variants are missing.',
+    ),
+    el(
+      'p',
+      'Add covered in-network care in date order. Enter the price before insurance pays, using the same price for both plans. Actual negotiated prices can differ. Check drug tiers and visit limits separately.',
+    ),
+  );
+  const rows = new Map();
+  const services = el('div');
+  const add = el('button', '+ Add service', 'secondary');
+  const results = el('div', null, 'designGrid');
+  const summary = el('p', null, 'designSummary');
+  summary.setAttribute('role', 'status');
+  const names = [...new Set(plans.flatMap((plan) => Object.keys(plan.benefits)))];
+  function addService() {
+    const group = el('fieldset');
+    const fields = el('div', null, 'fields');
+    const service = field(fields, 'In-network service', el('select'));
+    for (const name of names) service.append(new Option(name, name));
+    const price = number(fields, 'Allowed price each ($)', 1000000, 0.01, false);
+    price.required = true;
+    const count = number(fields, 'Times per year', 365, 1, true);
+    count.value = '1';
+    const remove = el('button', 'Remove service', 'secondary');
+    remove.onclick = () => {
+      rows.delete(group);
+      group.remove();
+      update();
+    };
+    group.append(el('legend', 'Expected care'), fields, remove);
+    rows.set(group, { service, price, count, remove });
+    services.append(group);
+    update();
+  }
+  const cards = ['First', 'Second'].map((label) => {
+    const card = el('div', null, 'panel');
+    const choice = field(card, label + ' plan', el('select'));
+    choice.append(new Option('Select a plan', ''));
+    for (const p of plans) choice.append(new Option(p.issuer + ' · ' + p.name + ' · ' + p.metal, p.id));
+    const info = el('div');
+    card.append(info);
+    const quote = number(card, label + ' monthly premium after savings ($)', 100000, 0.01, false);
+    const output = el('strong');
+    card.append(output);
+    choice.onchange = () => {
+      quote.value = '';
+      update();
+    };
+    results.append(card);
+    return { choice, quote, info, output };
+  });
+  function update() {
+    const lines = Array.from(rows.values(), ({ service, price, count, remove }) => {
+      remove.hidden = rows.size === 1;
+      return {
+        service: service.value,
+        amount: price.validity.valid ? price.valueAsNumber : null,
+        count: count.validity.valid ? count.valueAsNumber : null,
+      };
+    });
+    const totals = [];
+    for (const { choice, quote, info, output } of cards) {
+      const plan = plans.find((p) => p.id === choice.value);
+      info.replaceChildren();
+      output.textContent = '';
+      quote.disabled = !plan;
+      if (!plan) continue;
+      info.append(
+        el(
+          'p',
+          (plan.ded.length === 1 ? 'Combined' : 'Medical') +
+            ' deductible ' +
+            money.format(plan.ded[0]) +
+            (plan.ded.length > 1 ? ' · Drug deductible ' + money.format(plan.ded[1]) : '') +
+            ' · Spending limit ' +
+            money.format(plan.max[0]),
+        ),
+        link('Filing (Excel) ↗', plan.source),
+        el('p', plan.sheet + ' · ' + plan.id, 'hint'),
+      );
+      const costs = designCosts(plan, lines);
+      lines.forEach(({ service, count }, i) => {
+        info.append(
+          el(
+            'p',
+            service +
+              ' · ' +
+              (plan.benefits[service] || 'Confirm cost with insurer') +
+              (costs ? ' × ' + count + ' → ' + money.format(costs.breakdown[i]) : ''),
+          ),
+        );
+      });
+      if (!costs) {
+        output.textContent = lines.some((line) => !plan.benefits[line.service])
+          ? 'No total available for this service.'
+          : 'Enter prices and counts for each service.';
+        continue;
+      }
+      output.textContent = 'Care for the year · ' + money.format(costs.owe);
+      if (quote.validity.valid && quote.value !== '') {
+        const total = Math.round(costs.owe * 100) + 12 * Math.round(quote.valueAsNumber * 100);
+        output.textContent += ' · With premiums ' + money.format(total / 100);
+        totals.push(total);
+      }
+    }
+    const diff = totals[0] - totals[1];
+    summary.textContent =
+      totals.length < 2
+        ? 'Enter both monthly quotes and care prices to compare annual totals.'
+        : cards[0].choice.value === cards[1].choice.value
+          ? 'Choose two different plans to compare.'
+          : diff === 0
+            ? 'The estimated annual totals are equal.'
+            : (diff < 0 ? 'First' : 'Second') +
+              ' plan costs ' +
+              money.format(Math.abs(diff) / 100) +
+              ' less per year for this care.';
+  }
+  box.append(services, add, summary, results);
+  add.onclick = addService;
+  services.oninput = update;
+  results.oninput = (e) => {
+    if (e.target.tagName === 'INPUT') update();
+  };
+  addService();
+  return box;
+}
+
 function massachusetts(county, area, data) {
   const box = el('div');
   const finder = link(
@@ -136,12 +271,14 @@ function massachusetts(county, area, data) {
     el('summary', '2027 Health Connector product directory'),
     el(
       'p',
-      'Statewide individual-market product names from the Division of Insurance. Check availability for your ZIP. Some products have eligibility requirements. The estimates below apply only to ConnectorCare.',
+      'Statewide individual-market product names from the Division of Insurance. Check availability for your ZIP. Some products have eligibility requirements.',
     ),
   );
+  const available = new Set();
   for (const [issuer, products] of Object.entries(data.catalog)) {
     if ((issuer === 'Fallon Health' && !area.fallon) || (issuer === 'Tufts Health Direct' && !area.tufts))
       continue;
+    available.add(issuer);
     const group = el('details');
     const list = el('ul');
     for (const [name, metal, page] of products) {
@@ -167,6 +304,7 @@ function massachusetts(county, area, data) {
     document.createTextNode(' · '),
     link('Service area changes ↗', 'https://betterhealthconnector.com/updates'),
     guide,
+    compareMassachusetts(data.individual.filter((p) => available.has(p.issuer))),
   );
   return box;
 }
@@ -1185,7 +1323,7 @@ export async function show(box, fips, county, state, serviceArea) {
               : nm
                 ? 'Compare 2027 BCBS New Mexico and Presbyterian plans, including selected reduced-cost versions. The main comparison still shows 2026 plans. Each plan name links to its 2027 benefit summary.'
                 : ma
-                  ? 'The main plan cards use 2026 data. Use this 2027 directory to check product names, then estimate care if you qualify for ConnectorCare.'
+                  ? 'The main plan cards use 2026 data. Compare 2027 individual filings below or use the ConnectorCare estimator if eligible.'
                   : maine
                     ? 'Compare seven Clear Choice designs or select Harvard Pilgrim for plan-specific costs, including reduced Silver levels. Use the version confirmed by CoverME.gov. Availability varies by ZIP. The main comparison uses 2026 plans.'
                     : 'Compare 2027 standard designs. Check the exact design on your plan. Silver 73, 87 and 94 require eligibility for reduced cost sharing. Other designs and insurer exceptions can differ.',
