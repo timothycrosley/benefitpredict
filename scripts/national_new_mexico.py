@@ -9,10 +9,12 @@ from pathlib import Path
 
 if __package__:
     from .national import SITE, save
+    from .national_nm_retail import build_retail
     from .national_presbyterian import supplement
     from .national_sbc import fetch
 else:
     from national import SITE, save
+    from national_nm_retail import build_retail
     from national_presbyterian import supplement
     from national_sbc import fetch
 
@@ -155,6 +157,7 @@ def build(cache):
     index = json.loads((SITE / "data/NM.json").read_bytes())
     if len(index) != 33 or len({p["id"] for p in plans}) != 20:
         raise ValueError("Review BCBSNM coverage")
+    build_retail(cache / "hcsc", plans)
     save(
         SITE / "standards/NM2027.json",
         {

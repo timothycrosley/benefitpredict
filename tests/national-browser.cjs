@@ -1457,7 +1457,29 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.fill('#designCare .fields input:not([required])', '100');
     assert.match(await nmDesigns.first().textContent(), /Gold 205.*Care for the year · [$]10.00/s);
     await nmDesigns.first().locator('input').fill('300');
-    await page.selectOption('#nmPharmacy', 'preferred');
+    assert.ok(!urls.some((u) => u.includes('NM2027-retail')));
+    const lookup = page.locator('#standardDesigns details').filter({ hasText: 'Find a BCBS pharmacy' });
+    await lookup.locator('summary').click();
+    await page.fill('#nmDrug', 'pantoprazole 20 mg');
+    await lookup.getByRole('button', { name: /PANTOPRAZOLE TAB 20MG/ }).click();
+    await page.fill('#nmFill', '100');
+    assert.match(
+      await lookup.textContent(),
+      /Quantity limit.*First fill [$]10.00.*Listed without a usable tier/s,
+    );
+    await page.fill('#nmStore', 'Walgreens 9608');
+    await lookup.getByRole('button', { name: /WALGREENS #9608/ }).click();
+    assert.equal(await page.inputValue('#nmPharmacy'), 'preferred');
+    assert.match(await lookup.textContent(), /First fill [$]0.00/);
+    await page.fill('#nmStore', 'Highland Pharmacy');
+    await lookup.getByRole('button', { name: /HIGHLAND PHARMACY.*Verify conflicting tiers/ }).click();
+    assert.match(await lookup.textContent(), /level above is unchanged/);
+    assert.equal(await page.inputValue('#nmPharmacy'), 'preferred');
+    await page.fill('#nmDrug', 'acthar');
+    await lookup.getByRole('button', { name: /ACTHAR INJ/ }).click();
+    assert.match(await lookup.textContent(), /Preapproval required/);
+    assert.equal(await page.inputValue('#nmFill'), '');
+    assert.ok(!urls.some((u) => /acthar|9608/i.test(u)));
     assert.match(await nmDesigns.first().textContent(), /With premiums · [$]3,600.00/);
     await page.selectOption('#nmVariant', 'Turquoise 2');
     assert.equal(await nmDesigns.count(), 6);

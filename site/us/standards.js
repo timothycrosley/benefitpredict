@@ -190,6 +190,7 @@ export async function show(box, fips, county, state) {
   const maine = state === 'ME';
   const ma = state === 'MA';
   const nm = state === 'NM';
+  let refreshRetail;
   const php = nm ? data.presbyterian : null;
   const pageIndex = nm ? php.areas[fips] : null;
   const bands = nm ? php.bands[pageIndex] : null;
@@ -234,6 +235,36 @@ export async function show(box, fips, county, state) {
     field(rates, 'Benefit version on your BeWell quote', variant);
     field(rates, 'BCBS retail pharmacy network level', pharmacy);
     variant.onchange = pharmacy.onchange = update;
+    const retail = el('details');
+    const content = el('div');
+    retail.append(el('summary', 'Find a BCBS pharmacy or check drug coverage'), content);
+    rates.append(retail);
+    let loading = false;
+    retail.ontoggle = async () => {
+      if (!retail.open || loading || refreshRetail) return;
+      loading = true;
+      content.textContent = 'Loading 2027 BCBS listings…';
+      try {
+        const [mod, response] = await Promise.all([
+          import('./nm-retail.mjs'),
+          fetch('./standards/NM2027-retail.json'),
+        ]);
+        if (!response.ok) throw new Error();
+        refreshRetail = mod.renderRetail(
+          content,
+          await response.json(),
+          data.plans,
+          variant,
+          pharmacy,
+          update,
+          { el, link, field, number, money },
+        );
+      } catch {
+        content.textContent = 'BCBS listings unavailable. Close and reopen to retry.';
+      } finally {
+        loading = false;
+      }
+    };
     rates.append(
       el(
         'p',
@@ -503,6 +534,7 @@ export async function show(box, fips, county, state) {
   }
 
   function update() {
+    refreshRetail?.();
     const family = members > 1;
     people.textContent = members === 1 ? '1 person on this plan' : members + ' people on this plan';
     removePerson.hidden = !family;

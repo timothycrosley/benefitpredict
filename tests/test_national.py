@@ -2253,3 +2253,46 @@ def test_bcbsnm_issued_limits():
             plan(change, "", 15)
     zero = "01/01/2027 75605NM0390244-99 overall $0 See chart $300 Individual / $600 Family"
     assert plan(zero, "", 42)["family"]["ded"] == [[0, 0]]
+
+
+def test_nm_retail_filters_year_and_rejects_mixed_pharmacy_tiers():
+    import pytest
+
+    from scripts.national_nm_retail import directory, formulary
+
+    def row(pid, year, tier):
+        return {
+            "plan_id": pid,
+            "plan_id_type": "HIOS-PLAN-ID",
+            "years": [year],
+            "network_tier": tier,
+            "quantity_limit": True,
+        }
+
+    rows = [row("a", 2027, "PREFERRED"), row("b", 2026, "PREFERRED")]
+    drug = {"plans": rows, "drug_name": "TEST  2MG", "rxnorm_id": "001"}
+    products = {"a", "b"}
+    assert formulary([drug], products) == [
+        ["TEST 2MG", "001", [["Tier unknown", "??1", ["a"]]]]
+    ]
+    store = {
+        "type": "FACILITY",
+        "facility_name": "Example",
+        "addresses": [
+            {"state": "NM", "address": "1 Main", "city": "Test", "zip": "87501"}
+        ],
+        "plans": rows,
+    }
+    with pytest.raises(ValueError, match="pharmacy tiers"):
+        directory([store], products)
+    rows.append(row("b", 2027, "NON-PREFERRED"))
+    with pytest.raises(ValueError, match="pharmacy tiers"):
+        directory([store], products)
+    rows[-1]["network_tier"] = "PREFERRED"
+    assert directory([store, store], products) == [
+        ("Example, 1 Main, Test, 87501", True)
+    ]
+    other = {**store, "plans": [row(pid, 2027, "NON-PREFERRED") for pid in products]}
+    assert directory([store, other], products) == [
+        ("Example, 1 Main, Test, 87501", None)
+    ]

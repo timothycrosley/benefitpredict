@@ -1780,3 +1780,26 @@ test('Presbyterian rates follow county, age and service area for all 21 reviewed
     [400, 225],
   );
 });
+
+import { searchRows, firstFill } from '../site/us/nm-retail.mjs';
+test('BCBSNM fill estimates require exact 2027 product and tier and honor pharmacy selection', () => {
+  const { plans } = JSON.parse(readFileSync(new URL('../site/us/standards/NM2027.json', import.meta.url)));
+  const { drugs, rules, stores } = JSON.parse(
+    readFileSync(new URL('../site/us/standards/NM2027-retail.json', import.meta.url)),
+  );
+  const matches = searchRows(drugs, 'pantoprazole 20mg', true);
+  assert.equal(matches.length, 1);
+  assert.equal(matches[0][1], '251872');
+  assert.equal(searchRows(drugs, 'pantoprazole 2mg', true).length, 0);
+  const entries = rules[matches[0][2]];
+  assert.equal(firstFill(plans[0], entries, true, 100).cost, 0);
+  assert.equal(firstFill(plans[0], entries, false, 100).cost, 10);
+  assert.equal(firstFill(plans[0], entries, false, 4).cost, 4);
+  const clear = plans.find((p) => p.name === 'Clear Cost Gold');
+  assert.equal(firstFill(clear, entries, false, 100).rule, null);
+  assert.equal(firstFill(clear, entries, false, 100).flags, '001');
+  assert.equal(firstFill(clear, rules[searchRows(drugs, 'epinastine', true)[0][2]], false, 100), null);
+  assert.ok(stores.length >= 300);
+  assert.ok(drugs.length >= 3500);
+  assert.equal(searchRows(stores, 'Walgreens 9608')[0][1], true);
+});

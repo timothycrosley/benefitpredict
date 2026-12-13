@@ -290,12 +290,14 @@ footer {
 #drugPlans > h3 {
   grid-column: 1/-1;
 }
-#drugChoices {
+#drugChoices,
+.nmChoices {
   display: grid;
   gap: 6px;
   margin: 12px 0;
 }
-#drugChoices button {
+#drugChoices button,
+.nmChoices button {
   text-align: left;
   min-height: 44px;
   overflow-wrap: anywhere;
