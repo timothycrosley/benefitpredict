@@ -654,16 +654,19 @@ function videoDetails(plan, offers, savings, used) {
     'a',
     benefitSummary
       ? 'Video benefit source (PDF)'
-      : plan.links['Member payment summary']
-        ? 'Select Health member payment summary (PDF)'
-        : plan.virtualCare && plan.links['Plan contract']
-          ? 'Plan contract (PDF)'
-          : plan.virtualCare
-            ? 'Highmark Virtual Choice benefits (PDF)'
-            : 'CMS benefits file (ZIP) · ' + plan.id + '-' + (plan.suffix || '01'),
+      : plan.links['UPMC plan guide']
+        ? 'UPMC plan guide · pages 24–27 and 35'
+        : plan.links['Member payment summary']
+          ? 'Select Health member payment summary (PDF)'
+          : plan.virtualCare && plan.links['Plan contract']
+            ? 'Plan contract (PDF)'
+            : plan.virtualCare
+              ? 'Highmark Virtual Choice benefits (PDF)'
+              : 'CMS benefits file (ZIP) · ' + plan.id + '-' + (plan.suffix || '01'),
   );
   source.href = plan.virtualCare
     ? benefitSummary ||
+      plan.links['UPMC plan guide'] ||
       plan.links['Member payment summary'] ||
       plan.links['Plan contract'] ||
       plan.links['Highmark plan guide']
@@ -825,7 +828,7 @@ function card(
         'small',
       ),
     );
-    if (p.localId && person.ded[0] === group.ded[0] && group.ded[0] > 0)
+    if ((p.localId || p.links?.['UPMC plan guide']) && person.ded[0] === group.ded[0] && group.ded[0] > 0)
       article.append(
         element(
           'p',
@@ -1807,6 +1810,20 @@ function dakotaBlue(p) {
   return p?.id.startsWith('37160ND248') && p.network?.startsWith('Tiered Network-');
 }
 function networkNote(p) {
+  if (p?.links?.['UPMC plan guide'])
+    return (
+      'UPMC ' +
+      p.network +
+      ' · See page ' +
+      p.guidePage +
+      ' of the 2027 guide. ' +
+      (p.ded[0] === 2900
+        ? 'On family coverage, the full family deductible applies before the plan starts paying. '
+        : '') +
+      (p.metal === 'Catastrophic'
+        ? 'Confirm the cost of initial primary care visits with UPMC.'
+        : 'Check your Advantage Choice drug category. Choosing a brand when a generic is available can add the price difference.')
+    );
   if (p?.medica2026)
     return 'Use office visit prices for in-network clinics. Hospital outpatient visits may cost more. Imaging may need preapproval.';
   if (p?.id.startsWith('91237NY') && p.links?.['Drug list'] && !p.nyStandard)
@@ -1974,7 +1991,9 @@ function addPlanLinks(details, p) {
       !url ||
       (p.missingReduction && /benefits/i.test(name)) ||
       (p.id === '41094NV0030072' && p.suffix && name === 'Plan contract') ||
-      (p.suffix && p.links['Highmark plan guide'] && name === 'Filed benefits')
+      (p.suffix &&
+        (p.links['Highmark plan guide'] || p.links['UPMC plan guide']) &&
+        name === 'Filed benefits')
     )
       continue;
     const link = element('a', name + ' ↗');

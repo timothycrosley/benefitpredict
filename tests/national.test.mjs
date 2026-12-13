@@ -2865,3 +2865,68 @@ test('Annual ranges hold tiers fixed per product and replay all care before rank
   assert.equal(quote(Array.from({ length: 7 }, (_, i) => ({ ...a, service: String(i) }))).needsTier, true);
   assert.deepEqual(annualComparison({ ...p, max: [25] }, [a, a], 1).result.owe, 25);
 });
+
+test('UPMC prices in-network care across 56 products and 36 reduced Silver schedules', () => {
+  const read = (name) =>
+    JSON.parse(readFileSync(new URL('../site/us/data/' + name + '.json', import.meta.url)));
+  const plans = new Map();
+  let counties = 0,
+    variants = 0;
+  for (const county of Object.keys(read('PA'))) {
+    const local = read('PA27/' + county).plans.filter((p) => p.issuer.startsWith('UPMC'));
+    if (local.length) counties++;
+    for (const p of local) plans.set(p.id, p);
+  }
+  assert.equal(plans.size, 56);
+  assert.equal(counties, 40);
+  for (const p of plans.values()) {
+    const designs = [p];
+    for (const variant of Object.keys(p.variants || {})) {
+      const adjusted = applySavings({ plan: p, premium: 10000 }, { variant, credit: 0 }, -1).plan;
+      assert.equal(adjusted.guidePage, variant === '04' ? 26 : 27);
+      assert.ok(adjusted.max[0] < p.max[0]);
+      assert.ok(!adjusted.missingReduction);
+      designs.push(adjusted);
+      variants++;
+    }
+    for (const design of designs) {
+      for (const service of Object.keys(design.benefits)) {
+        for (const members of [1, 2])
+          assert.ok(
+            estimateCare(design, [{ service, allowed: 800 }], 0, 0, members),
+            design.name + ' ' + service,
+          );
+      }
+    }
+    if (p.guidePage === 24) {
+      for (const service of Object.keys(p.initialCopays)) {
+        const item = { service, allowed: 250 };
+        const year = estimateCare(p, [item, item, { ...item, member: 1 }], 0, 0, 2);
+        assert.deepEqual(
+          year.parts.map((q) => q.owe),
+          [0, Number(p.benefits[service].slice(1)), 0],
+        );
+      }
+    }
+    if (p.ded[0] === 2900) {
+      const visit = { service: 'Specialist', allowed: 4000 };
+      assert.equal(estimateCare(p, [visit]).owe, 3010);
+      assert.equal(estimateCare(p, [visit], 0, 0, 2).owe, 4000);
+    }
+    if (p.guidePage === 25) {
+      const annual = videoComparison(
+        p,
+        [
+          { service: 'Primary care', allowed: 150 },
+          { service: 'Specialist', allowed: 150 },
+        ],
+        1,
+        videoVisits(null, p),
+      );
+      assert.equal(annual.videoSavings, p.metal === 'Silver' ? 35 : 50);
+      assert.equal(annual.result.owe, p.metal === 'Silver' ? 50 : 80);
+    }
+  }
+  assert.equal(variants, 36);
+  assert.deepEqual(plans.get('16481PA0120038').ded, [12000]);
+});

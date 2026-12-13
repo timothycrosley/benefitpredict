@@ -215,9 +215,9 @@ def test_pa_exchange_rate_decisions():
                     "06",
                 }
     assert (len(unique), locations) == (326, 3842)
-    assert sum(p["ded"][0] is not None for p in unique.values()) == 325
-    assert sum(bool(p["benefits"]) for p in unique.values()) == 270
-    assert sum(bool(p.get("variants")) for p in unique.values()) == 43
+    assert sum(p["ded"][0] is not None for p in unique.values()) == 326
+    assert sum(bool(p["benefits"]) for p in unique.values()) == 326
+    assert sum(bool(p.get("variants")) for p in unique.values()) == 55
     from scripts.national_jefferson import schedules
 
     jefferson = [p for p in unique.values() if "Jefferson" in p["issuer"]]

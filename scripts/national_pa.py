@@ -16,6 +16,7 @@ if __package__:
         national_highmark,
         national_ibx,
         national_jefferson,
+        national_upmc,
     )
     from .national_sbc import ambetter, examples, fetch
 else:
@@ -23,6 +24,7 @@ else:
     import national_highmark
     import national_ibx
     import national_jefferson
+    import national_upmc
     from national_sbc import ambetter, examples, fetch
 
 US = Path(__file__).resolve().parents[1] / "site/us"
@@ -374,6 +376,7 @@ def oscar(cache, p):
 def publish(cache, out=US / "data/PA27"):
     # The emergency and Extra site copays are manually checked against
     # pages 10–15. Re-review them if the carrier revises the guide.
+    national_upmc.verify(cache)
     highmark = national_highmark.catalogs(cache)
     jefferson = national_jefferson.schedules()
     ibx = national_ibx.guide(cache)
@@ -430,6 +433,8 @@ def publish(cache, out=US / "data/PA27"):
             elif key in ("qcc", "khpe"):
                 remaining_ibx.remove(p["id"])
                 national_ibx.attach(p, ibx)
+            elif key in ("upmchn", "upmchp"):
+                national_upmc.attach(p)
             elif key == "oscar":
                 oscar(cache, p)
                 p["links"].pop("Filed benefits", None)
