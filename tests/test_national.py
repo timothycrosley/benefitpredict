@@ -2984,3 +2984,66 @@ def test_jefferson_marketplace_drug_rules():
     assert drugs["OZEMPIC (2 MG/DOSE)"][0][1] == "101"
     rule, _ = drugs["TRETINOIN MICROSPHERE (0.04 % GEL, 0.1 % GEL)"]
     assert rule[1] == "?00" and "age 35 and older" in rule[2]
+
+
+def test_price_contact_evidence(monkeypatch, tmp_path):
+    monkeypatch.syspath_prepend(str(SITE.parent.parent / "scripts"))
+    import duckdb
+    import national_contacts as contacts
+
+    row = [""] * 40
+    row[0], row[1], row[4] = "1234567890", "2", "Test Clinic, Inc."
+    row[28:30] = ["10 Oak Ave", "Suite 101"]
+    row[34] = "+1 (303) 555-0101"
+    assert contacts.organization(row)[-2:] == ("10 Oak Ave Suite 101", "3035550101")
+    row[1] = "1"
+    assert contacts.organization(row) is None
+    row[1] = "2"
+    row[39] = "2026-01-01"
+    assert contacts.organization(row) is None
+    row[39] = ""
+    row[28] = "PO Box 123"
+    assert contacts.organization(row)[-2] == ""
+
+    for file, sql in {
+        "providers": "select npi, 'Test Clinic Inc' as business_name from range(1,6) t(npi)",
+        "npi": "select npi,'12345' as county,'City' as city, case when npi=3 then '02111' when npi>3 then '02112' else '02110' end as postal from range(1,6) t(npi)",
+        "organizations": """select * from (values
+            (1,'Test Clinic Inc',null,'Oak St','3035550100'),
+            (2,'Test Clinic Inc',null,'Maple St','3035550101'),
+            (3,'Other','Test Clinic, Inc.','Elm St','3035550102'),
+            (4,'Test Clinic Inc',null,'Elm St','3035550102'),
+            (5,'Other',null,'Elm St','3035550102')
+        ) t(npi,legal,alias,street,phone)""",
+    }.items():
+        duckdb.execute(
+            f"copy ({sql}) to ? (format parquet)", [str(tmp_path / (file + ".parquet"))]
+        )
+    lookup = contacts.contacts(tmp_path, tmp_path, ["12345"])
+    assert lookup == {
+        ("12345", "Test Clinic Inc", "City", "02111"): ("Elm St", "3035550102")
+    }
+
+
+def test_all_billing_group_contacts():
+    root = SITE / "prices"
+    codes = json.loads((root / "index.json").read_bytes())["codes"]
+    for carrier in ["", "moda", "kaiser"]:
+        found = 0
+        for path in (root / carrier / "groups").glob("*.json"):
+            data = json.loads(path.read_bytes())
+            for directory in data.values() if carrier == "kaiser" else [data]:
+                for ref, (street, phone) in directory.get("contacts", {}).items():
+                    i = int(ref)
+                    name, _, _, schedule = directory["rows"][i]
+                    assert "DO NOT USE" not in name.upper()
+                    assert street and re.fullmatch(r"[2-9]\d{2}[2-9]\d{6}", phone)
+                    assert any(
+                        i
+                        in directory["related"].get(
+                            (codes[c] + [None])[2] or codes[c][0], []
+                        )
+                        for c in directory["schedules"][schedule]
+                    )
+                    found += 1
+        assert found

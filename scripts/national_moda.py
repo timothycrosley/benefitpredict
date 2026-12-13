@@ -10,6 +10,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import duckdb
+import national_contacts
 from national_kaiser import prices
 from national_rates import CODES, US, billing_groups, save, summarize
 from national_specialties import annotate
@@ -140,6 +141,7 @@ def records(folder, cache, state, ids, site):
     ).fetchall():
         lookup[county][name, city, z].add(specialty)
     directory = json.loads((site / "data" / f"{state}.json").read_bytes())
+    offices = national_contacts.contacts(cache, folder, directory)
     for county, (_, _, key) in directory.items():
         if not local[county]:
             continue
@@ -152,6 +154,7 @@ def records(folder, cache, state, ids, site):
         summary = {"plans": matched, "prices": summarize(local[county])}
         groups = billing_groups(local[county])
         annotate(summary, groups, lookup[county], CODES)
+        national_contacts.attach(groups, county, offices, CODES)
         yield county, summary, groups
 
 

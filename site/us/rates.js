@@ -414,7 +414,7 @@ function groupSearch(fips, matches, use, quote, data) {
   const select = document.createElement('select');
   for (const [code] of matches) select.add(new Option(catalog.codes[code][1], code));
   serviceLabel.append(select);
-  const label = node('label', 'Billing group, city or ZIP');
+  const label = node('label', 'Billing group, street, city or ZIP');
   const input = document.createElement('input');
   input.type = 'search';
   input.placeholder = 'Search or browse all groups';
@@ -452,14 +452,24 @@ function groupSearch(fips, matches, use, quote, data) {
   const distanceBox = node('section', '');
   const distance = distanceFilter(distanceBox, fips, 'group', reset);
   details.append(title, caution, serviceLabel, label, distanceBox, mapToggle, mapBox, status, results, more);
+  const contactFilter = node('label', '');
+  contactFilter.className = 'check';
+  const contactOnly = document.createElement('input');
+  contactOnly.type = 'checkbox';
+  contactOnly.id = 'groupContactOnly';
+  contactFilter.append(contactOnly, ' Only groups with a registry phone number');
+  label.after(contactFilter);
+  contactFilter.hidden = true;
   let records,
     limit = 10;
   function filter() {
     if (!records || !details.open) return;
     const query = input.value.toLowerCase().trim();
     const code = select.value;
+    const candidates = groupRows(records, code, catalog.codes, query);
+    contactFilter.hidden = !contactOnly.checked && !candidates.some((row) => row.phone);
     const { rows: matches, distances } = distance.apply(
-      groupRows(records, code, catalog.codes, query),
+      contactOnly.checked ? candidates.filter((row) => row.phone) : candidates,
       (row) => row.postal,
     );
     const estimates = new Map();
@@ -474,9 +484,11 @@ function groupSearch(fips, matches, use, quote, data) {
         ' of ' +
         rows.length +
         ' group locations, lowest allowed price first.'
-      : distance.limited
-        ? 'No matches within that distance. Try a wider radius.'
-        : 'No match for this service. Try a different name or location.';
+      : contactOnly.checked
+        ? 'No registry contacts match. Clear the phone filter or change your search.'
+        : distance.limited
+          ? 'No matches within that distance. Try a wider radius.'
+          : 'No match for this service. Try a different name or location.';
     results.replaceChildren();
     more.hidden = rows.length <= limit;
     for (const row of rows.slice(0, limit)) {
@@ -501,7 +513,15 @@ function groupSearch(fips, matches, use, quote, data) {
         details.open = false;
         use(price / 100, data.carrier + ' · ' + code + ' · ' + name + ' · ' + postal, null, code);
       };
-      results.append(button);
+      if (row.street && /^[2-9]\d{2}[2-9]\d{6}$/.test(row.phone)) {
+        const item = node('div', '');
+        item.className = 'groupOffice';
+        const phone = node('a', row.phone.replace(/(\d{3})(\d{3})(\d{4})/, '($1) $2-$3'));
+        phone.href = 'tel:+1' + row.phone;
+        phone.setAttribute('aria-label', 'Call ' + name + ' at ' + phone.textContent);
+        item.append(button, node('div', 'Registry address · ' + row.street), phone);
+        results.append(item);
+      } else results.append(button);
     }
   }
   more.onclick = () => {
@@ -512,33 +532,25 @@ function groupSearch(fips, matches, use, quote, data) {
     limit = 10;
     filter();
   }
-  input.oninput = select.onchange = reset;
+  contactOnly.onchange = input.oninput = select.onchange = reset;
   details.addEventListener('requote', filter);
   details.ontoggle = async () => {
     if (!details.open) return;
     if (records) return filter();
     status.textContent = 'Loading local billing groups…';
+    const path = (data.carrier === 'Moda Health' ? 'moda/' : data.region ? 'kaiser/' : '') + 'groups/' + fips;
     try {
-      if (groupFile?.id !== fips)
-        groupFile = {
-          id: fips,
-          request: Promise.allSettled([
-            catalog.counties.includes(fips) ? load('groups/' + fips) : null,
-            catalog.kaiser?.includes(fips) ? load('kaiser/groups/' + fips) : null,
-            catalog.moda?.includes(fips) ? load('moda/groups/' + fips) : null,
-          ]),
-        };
-      const [ambetter, kaiser, moda] = await groupFile.request;
-      records =
-        data.carrier === 'Moda Health'
-          ? moda.value
-          : data.region
-            ? kaiser.value?.[data.region]
-            : ambetter.value;
+      if (groupFile?.path !== path) groupFile = { path, request: load(path) };
+      const file = await groupFile.request;
+      records = data.region ? file?.[data.region] : file;
+      if (records?.contacts)
+        caution.append(
+          ' Registry contacts are for the organization. Call to confirm the office, service and price before booking.',
+        );
       if (!records) throw new Error('Missing group prices');
       filter();
     } catch {
-      if (groupFile?.id === fips) groupFile = null;
+      if (groupFile?.path === path) groupFile = null;
       status.textContent = 'Group prices unavailable. Use a quote from your insurer.';
     }
   };

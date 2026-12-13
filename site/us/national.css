@@ -444,6 +444,19 @@ button:hover:not(:disabled) {
   grid-column: 1/-1;
   justify-self: start;
 }
+#rates .groupOffice {
+  margin-block: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+#rates .groupOffice div {
+  margin-top: 6px;
+}
+#rates .groupOffice a {
+  padding-block: 5px;
+  margin-top: 0;
+}
 #rates details button {
   display: block;
   text-align: left;

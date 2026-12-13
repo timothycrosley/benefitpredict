@@ -10,6 +10,7 @@ from pathlib import Path
 from zipfile import ZipFile
 
 import duckdb
+import national_contacts
 from national_places import RAW, US, save
 from national_rates import summarize
 
@@ -38,7 +39,14 @@ SERVICES = {
 
 def registry(raw, cache):
     tmp = cache / "specialties.csv"
-    with ZipFile(raw / "nppes/nppes.zip") as archive, tmp.open("w") as dest:
+    organizations = cache / "organizations.csv"
+    with (
+        ZipFile(raw / "nppes/nppes.zip") as archive,
+        tmp.open("w") as dest,
+        organizations.open("w") as offices,
+    ):
+        contact_writer = csv.writer(offices).writerow
+        contact_writer(["npi", "legal", "alias", "street", "phone"])
         (key,) = [
             k
             for k in archive.namelist()
@@ -50,13 +58,23 @@ def registry(raw, cache):
         memo = {}
         with archive.open(key) as src:
             reader = csv.reader(io.TextIOWrapper(src, encoding="utf-8-sig"))
+            header = next(reader)
+            if (
+                header[34]
+                != "Provider Business Practice Location Address Telephone Number"
+                or header[39] != "NPI Deactivation Date"
+            ):
+                raise ValueError("Review provider registry columns")
             indexes = [
                 i
-                for i, v in enumerate(next(reader))
+                for i, v in enumerate(header)
                 if v.startswith("Healthcare Provider Taxonomy Code_")
             ]
             assert len(indexes) == 15
             for r in reader:
+                contact = national_contacts.organization(r)
+                if contact:
+                    contact_writer(contact)
                 codes = set()
                 for i in indexes:
                     tax = r[i]
@@ -75,6 +93,11 @@ def registry(raw, cache):
         f"copy (select * from read_csv('{tmp}',header=true,all_varchar=true)) to '{cache}/specialties-v2.parquet' (format parquet)"
     )
     tmp.unlink()
+    duckdb.execute(
+        "copy (select * from read_csv(?,header=true,all_varchar=true)) to ? (format parquet)",
+        [str(organizations), str(cache / "organizations.parquet")],
+    )
+    organizations.unlink()
 
 
 def specialty_key(entry):
@@ -120,6 +143,7 @@ def build(cache):
         out = root / "kaiser" if kaiser else root
         for area, counties in sorted(regions_by_area.items()):
             folder = cache / ("kp" if kaiser else "pricing") / area
+            offices = national_contacts.contacts(cache, folder, counties)
             lookup = defaultdict(lambda: defaultdict(set))
             for county, name, city, z, specialty in con.sql(
                 f"""select distinct county,business_name,city,postal,specialty
@@ -138,6 +162,9 @@ def build(cache):
                     annotate(record, groups[area], lookup[county], index["codes"])
                 else:
                     annotate(summary, groups, lookup[county], index["codes"])
+                national_contacts.attach(
+                    groups[area] if kaiser else groups, county, offices, index["codes"]
+                )
                 save(path, summary)
                 save(group_path, groups)
             print(area, len(counties), len(lookup), flush=True)
@@ -149,7 +176,10 @@ if __name__ == "__main__":
     parser.add_argument("cache", type=Path)
     parser.add_argument("--raw", type=Path, default=RAW)
     args = parser.parse_args()
-    if not (args.cache / "specialties-v2.parquet").exists():
+    if not all(
+        (args.cache / file).exists()
+        for file in ["specialties-v2.parquet", "organizations.parquet"]
+    ):
         registry(args.raw, args.cache)
 
     build(args.cache)

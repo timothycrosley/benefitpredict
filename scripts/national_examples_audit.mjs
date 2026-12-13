@@ -15,6 +15,8 @@ const result = {
   missingPremiums: {},
   listings: 0,
   mappedPrices: 0,
+  contactCounties: 0,
+  contacts: 0,
   multipleZips: 0,
   individual: 0,
   localIndividual: 0,
@@ -28,6 +30,7 @@ const result = {
 // Count only price maps backed by a matching plan and a priced specialty row.
 // As with annual examples, skip schedules requiring a particular ZIP.
 function mappedAreas(county, plans, files) {
+  const contacts = new Set();
   let maximum = 0;
   let geography;
   for (const d of files) {
@@ -41,10 +44,13 @@ function mappedAreas(county, plans, files) {
       const service = codes[code][0];
       if (!eligible.some((p) => p.benefits[service] && p.benefits[service] !== 'Not covered')) continue;
       const rows = groupRows(records, code, codes);
-      maximum = Math.max(maximum, zipPrices(rows, geography.points).size);
-      if (maximum >= 2) return maximum;
+      for (const { name, street, postal, phone } of rows)
+        if (phone) contacts.add(JSON.stringify([name, street, postal, phone]));
+      if (maximum < 2) maximum = Math.max(maximum, zipPrices(rows, geography.points).size);
     }
   }
+  if (contacts.size) result.contactCounties++;
+  result.contacts += contacts.size;
   return maximum;
 }
 const counts = [];

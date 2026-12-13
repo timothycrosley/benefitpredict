@@ -5,9 +5,10 @@ export function groupRows(records, code, codes, query = '') {
   for (const row of records.related?.[specialty ?? benefit] || []) {
     const [name, city, postal, idx] = records.rows[row];
     if (/\bdo not use\b/i.test(name)) continue;
-    if (query && ![name, city, postal].some((v) => v.toLowerCase().includes(query))) continue;
+    const [street = '', phone = ''] = records.contacts?.[row] || [];
+    if (query && ![name, city, postal, street].some((v) => v.toLowerCase().includes(query))) continue;
     const price = records.schedules[idx][code];
-    if (price > 0) rows.push({ price, name, city, postal });
+    if (price > 0) rows.push({ price, name, city, postal, street, phone });
   }
   return rows.sort((a, b) => a.price - b.price);
 }

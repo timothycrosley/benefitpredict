@@ -1771,6 +1771,7 @@ test('Clinic map uses specialty-matched prices and keeps unmapped locations in t
       ['Other specialty', 'City', '01500', 0],
     ],
     related: { Cardiology: [0, 1, 2, 3] },
+    contacts: { 1: ['10 OAK AVE', '3035550101'] },
     schedules: [{ 93000: 9000 }, { 93000: 4000 }],
   };
   const codes = { 93000: ['Lab tests', 'EKG', 'Cardiology'] };
@@ -1780,6 +1781,10 @@ test('Clinic map uses specialty-matched prices and keeps unmapped locations in t
     ['Clinic B', 'Clinic C', 'Clinic A'],
   );
   assert.equal(groupRows(records, '93000', codes, 'town').length, 1);
+  const [match] = groupRows(records, '93000', codes, 'oak ave');
+  assert.equal(match.name, 'Clinic B');
+  assert.equal(match.phone, '3035550101');
+  assert.equal(rows[1].phone, '');
   const areas = zipPrices(rows, { '01500': [40, -73] });
   assert.equal(areas.size, 1);
   assert.equal(areas.get('01500').price, 4000);

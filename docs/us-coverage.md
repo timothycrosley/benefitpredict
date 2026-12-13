@@ -71,7 +71,7 @@ Separate 2027 carrier guides in Kentucky and Virginia cover 253 county areas. 10
 
 Missing base premiums by market · CO 2,617, DC 11.
 
-Billing group prices can be mapped in 1,533 county areas with 2027 catalogs. In 1,180 areas the same service has prices in at least two ZIPs. This requires a matching plan or product, a listed service benefit, a related specialty and a known ZIP center. Counts exclude ZIP-specific schedules and precede household filters. The median on-demand map file is 0.4 KiB compressed and the largest is 3.2 KiB.
+Billing group prices can be mapped in 1,533 county areas with 2027 catalogs. In 1,180 areas the same service has prices in at least two ZIPs. This requires a matching plan or product, a listed service benefit, a related specialty and a known ZIP center. Counts exclude ZIP-specific schedules and precede household filters. Of the price listings with matching 2027 plans or products, 7,273 distinct billing group contacts in 1,021 counties have a registry address and phone number. The median on-demand map file is 0.4 KiB compressed and the largest is 3.2 KiB.
 
 Individual service search can price at least one visit, test or supply on a non-catastrophic base plan in 2,591 of 2,591 county areas with 2027 data. The median is 98 services per area before household and ZIP filters. In 1,621 areas at least one service uses a county benchmark. Another 243 areas have historical comparisons using nonlocal samples only.
 
