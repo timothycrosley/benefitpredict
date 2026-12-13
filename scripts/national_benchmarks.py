@@ -54,6 +54,9 @@ def build(site=US):
     def records():
         for fips in index["counties"]:
             yield fips, json.loads((root / f"{fips}.json").read_bytes())
+        for fips in index.get("sanford", []):
+            record = json.loads((root / "sanford" / f"{fips}.json").read_bytes())
+            yield fips, {"related": record["prices"]}
         for fips in index["kaiser"]:
             for record in json.loads((root / "kaiser" / f"{fips}.json").read_bytes()):
                 yield fips, record

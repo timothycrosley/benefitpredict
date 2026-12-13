@@ -19,6 +19,7 @@ def report():
     refs = read(US / "prices/index.json")
     ambetter = set(refs["counties"])
     kaiser = set(refs["kaiser"])
+    sanford = set(refs["sanford"])
     sizes = []
     directory_sizes = []
     audit = json.loads(
@@ -33,7 +34,7 @@ def report():
     )
     print("# US comparison coverage\n")
     print(
-        "Washington uses its [own calculator and audit](wa-coverage.md). All other markets are below. Each product is counted once per state using its plan identifier. Vermont, Rhode Island and some DC, Idaho and New Jersey plans use local identifiers. A pharmacy or clinician match counts a local listing with at least one plan ID in the county catalog, before ZIP restrictions. An absent match is inconclusive. Clinic groups, individual clinicians and multiple locations can have separate listings. Rates count counties with at least one Ambetter or Kaiser billing-code benchmark.\n"
+        "Washington uses its [own calculator and audit](wa-coverage.md). All other markets are below. Each product is counted once per state using its plan identifier. Vermont, Rhode Island and some DC, Idaho and New Jersey plans use local identifiers. A pharmacy or clinician match counts a local listing with at least one plan ID in the county catalog, before ZIP restrictions. An absent match is inconclusive. Clinic groups, individual clinicians and multiple locations can have separate listings. Rates count counties with at least one Ambetter, Kaiser or Sanford billing-code benchmark.\n"
     )
     print(
         "| Market | Year | Counties | Plans | With drug lists | With Rx estimates | Rates | Pharmacies | With plan matches | Clinician listings | With plan matches | Hospitals | Health centers |"
@@ -65,7 +66,7 @@ def report():
             plans.update(ids)
             eligible = {pid + "@27" for pid in ids} if current else ids.keys()
             c["counties"] += 1
-            c["rates"] += fips in ambetter or fips in kaiser
+            c["rates"] += fips in ambetter or fips in kaiser or fips in sanford
             local = read(US / "places" / (fips + ".json"))
             for row in local["sites"]:
                 c[row[0]] += 1
@@ -206,7 +207,7 @@ def report():
         f"Local pricing covers {len(refs['codes'])} billing codes across the available schedules. {totals['visitCaps']:,} base plans have at least one annual or benefit-period visit limit in the modeled benefits. Availability varies by county and service.\n"
     )
     print(
-        f"Ambetter supplies billing group rates in {len(ambetter):,} counties and Kaiser in {len(kaiser):,}. Both have data in {len(ambetter & kaiser):,} counties. These examples do not establish that a specific office provides a service.\n"
+        f"Ambetter supplies billing group rates in {len(ambetter):,} counties and Kaiser in {len(kaiser):,}. Both have data in {len(ambetter & kaiser):,} counties. Sanford adds county benchmarks in {len(sanford):,} counties without a direct plan match. These examples do not establish that a specific office provides a service.\n"
     )
     print(
         f"Using the {audit['date']} CMS price snapshot, {audit['matched']:,} products match an insurer list, including {audit['measured']:,} priced per gram or milliliter. Of the matched products, {audit['priced']:,} have an interpretable cost-sharing rule on at least one standard plan. The Rx estimates column counts the {totals['pricedRx']:,} plans with at least one such product. Individual restrictions, differing rules and missing local matches can still prevent a specific estimate.\n"

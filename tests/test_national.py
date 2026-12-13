@@ -1448,3 +1448,55 @@ def test_hcsc_standard_summaries():
     assert benefits("bhsa82bav")["Preferred brand drugs"] == "$50 after deductible"
     assert benefits("ghsh30cnn")["Preferred generic drugs"] == "$10"
     assert "Emergency room" not in benefits("ghsh30cnn")
+
+
+def test_sanford_schedules_and_group_weights(monkeypatch):
+    import pytest
+
+    monkeypatch.syspath_prepend(str(SITE.parent.parent / "scripts"))
+    from national_sanford import ROOT, aggregate, individual_files
+
+    url = ROOT + "2026-10-20_SHP-SANFORD-HEALTH-PLAN-4_in-network-rates.json.zip"
+    entry = {
+        "reporting_plans": [{"plan_market_type": "individual"}],
+        "in_network_files": [{"location": url}],
+    }
+    index = {
+        "reporting_entity_name": "Sanford Health Plan",
+        "reporting_structure": [
+            entry,
+            entry,
+            dict(
+                entry,
+                reporting_plans=[{"plan_market_type": "group"}],
+                in_network_files=[{"location": "group"}],
+            ),
+            dict(entry, in_network_files=None),
+        ],
+    }
+    assert individual_files(index) == [url]
+    entry["in_network_files"][0]["location"] = "https://example.org/" + url
+    with pytest.raises(ValueError):
+        individual_files(index)
+    rows = aggregate(
+        [
+            [("38017", "a", "99213", 100), ("38017", "b", "99213", 200)],
+            [("38017", "a", "99213", 120)],
+        ]
+    )
+    assert rows["38017"]["99213"][:2] == [155, 2]
+
+
+def test_sanford_county_benchmarks_only():
+    root = SITE / "prices"
+    catalog = json.loads((root / "index.json").read_bytes())
+    assert (
+        sorted(p.stem for p in (root / "sanford").glob("*.json")) == catalog["sanford"]
+    )
+    assert {county[:2] for county in catalog["sanford"]} == {"38", "46"}
+    for county in catalog["sanford"]:
+        data = json.loads((root / "sanford" / f"{county}.json").read_bytes())
+        assert data.keys() == {"date", "sources", "index", "prices"}
+        assert data["prices"] and data["prices"].keys() <= catalog["codes"].keys()
+        for amount, count, q1, q3 in data["prices"].values():
+            assert amount > 0 and count >= 1 and 0 < q1 <= q3

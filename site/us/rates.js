@@ -18,6 +18,12 @@ async function sources(fips) {
     const requests = [load('benchmarks/' + fips.slice(0, 2)).then((sample) => [{ sample }])];
     if (catalog.counties.includes(fips))
       requests.push(load(fips).then((d) => [{ ...d, carrier: 'Ambetter' }]));
+    if (catalog.sanford?.includes(fips))
+      requests.push(
+        load('sanford/' + fips).then((d) => [
+          { ...d, carrier: 'Sanford county benchmark', benchmarkOnly: true, related: d.prices },
+        ]),
+      );
     if (catalog.kaiser?.includes(fips))
       requests.push(
         load('kaiser/' + fips).then((arr) => arr.map((d) => ({ ...d, carrier: 'Kaiser Permanente' }))),
@@ -34,7 +40,7 @@ function sampleRange([, , , low, high]) {
 function sampleNote() {
   return node(
     'p',
-    'Illustrative prices from Ambetter and Kaiser schedules across other areas. These are not local quotes or verified rates for your plan. Ask for the allowed price before booking.',
+    'Illustrative prices from Ambetter, Kaiser and Sanford schedules across other areas. These are not local quotes or verified rates for your plan. Ask for the allowed price before booking.',
   );
 }
 const aliases = {
@@ -115,7 +121,7 @@ function searchPrices(files, sample, plan, use) {
     }
     const chosen = benchmark(file, code);
     const [amount, n] = chosen;
-    const source = match ? file.carrier : file.carrier + ' · Different product';
+    const source = match || file.benchmarkOnly ? file.carrier : file.carrier + ' · Different product';
     const scope = chosen === file.related?.[code] ? 'Related specialties' : 'Broad fee schedules';
     choices.push({ code, service, label, amount, source, terms, scope, n });
   }
@@ -222,7 +228,9 @@ export async function display(fips, p, service, use, quote) {
       'p',
       (same
         ? (data.plans ? 'This plan ID' : 'This product') + ' appears in the rate index. '
-        : 'Different product. Use these prices only as a rough benchmark. ') +
+        : data.benchmarkOnly
+          ? 'These Sanford rates combine several networks. We couldn’t match them to a specific plan. '
+          : 'Different product. Use these prices only as a rough benchmark. ') +
         'County medians for a single billing code. Prices can differ by clinic and year. Confirm the allowed price and network. Additional charges may apply.',
     );
     box.replaceChildren(head, note);

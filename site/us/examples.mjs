@@ -4,6 +4,7 @@ export function benchmark(data, code) {
   return related?.[1] >= 3 ? related : data.prices[code];
 }
 export function applies(data, p) {
+  if (data.benchmarkOnly) return false;
   return data.plans ? data.plans.includes(p.id) : data.products.includes(p.id.slice(0, 10));
 }
 

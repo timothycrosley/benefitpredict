@@ -7,7 +7,7 @@ import { buildExamples } from '../site/us/examples.mjs';
 import { estimateCare, hasSupplement, premiumFor } from '../site/us/compare.mjs';
 const file = (name) => new URL('../site/us/' + name + '.json', import.meta.url);
 const read = (name) => JSON.parse(readFileSync(file(name)));
-const { codes, counties, kaiser } = read('prices/index');
+const { codes, counties, kaiser, sanford } = read('prices/index');
 const rewards = new Map(),
   video = new Map();
 const result = {
@@ -50,6 +50,12 @@ for (const state of Object.keys(read('data/states'))) {
           .filter((d) => !d.zips)
           .map((d) => ({ ...d, carrier: 'Kaiser Permanente' })),
       );
+    if (sanford.includes(county))
+      files.push({
+        ...read('prices/sanford/' + county),
+        carrier: 'Sanford county benchmark',
+        benchmarkOnly: true,
+      });
     const sample = read('prices/benchmarks/' + county.slice(0, 2));
     const available = buildExamples(plans, files, sample, codes).filter(([, items]) => {
       const visits = items.flatMap((item) => Array(item.qty).fill(item));
@@ -59,7 +65,8 @@ for (const state of Object.keys(read('data/states'))) {
     });
     if (available.length) {
       result.priced++;
-      if (!counties.includes(county) && !kaiser.includes(county)) result.withoutLocalFiles++;
+      if (!counties.includes(county) && !kaiser.includes(county) && !sanford.includes(county))
+        result.withoutLocalFiles++;
     }
     if (available.some(([, items]) => items.every((i) => !i.nonlocal))) result.local++;
     if (available.some(([, items]) => items.some((i) => i.nonlocal))) result.mixed++;

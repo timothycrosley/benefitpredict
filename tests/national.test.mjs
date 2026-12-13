@@ -504,6 +504,11 @@ test('County rates win over samples, and samples never become plan matches', () 
   assert.equal(local.qty, 2);
   assert.equal(local.nonlocal, false);
   assert.equal(local.localRates.get('id').amount, 70);
+  const pooled = example([{ ...file, benchmarkOnly: true, carrier: 'Sanford county benchmark' }]);
+  assert.equal(pooled.nonlocal, false);
+  assert.equal(pooled.allowed, 70);
+  assert.equal(pooled.localRates.size, 0);
+  assert.match(pooled.reference, /Sanford county benchmark/);
   const borrowed = example([]);
   assert.equal(borrowed.nonlocal, true);
   assert.equal(borrowed.localRates.size, 0);
