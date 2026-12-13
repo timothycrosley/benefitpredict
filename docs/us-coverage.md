@@ -30,7 +30,7 @@ Largest county counts show matched pharmacies and clinicians. Connecticut’s hi
 | Indiana | 300,049 | 4 | 2 | Marion County (132 / 3,877) | 99.9% | 2027 | 92 | 55 | 55 | 55 | 55 | 91 | 1,338 | 949 | 67,917 | 18,839 | 141 | 502 |
 | Louisiana | 296,648 | 4 | 2 | East Baton Rouge Parish (90 / 2,934) | 57.6% | 2027 | 64 | 105 | 105 | 105 | 105 | 24 | 1,680 | 998 | 40,328 | 20,189 | 160 | 554 |
 | Wisconsin | 291,336 | 3 | 2 | Milwaukee County (158 / 2,592) | 0.0% | 2027 | 72 | 279 | 273 | 273 | 257 | 0 | 1,332 | 817 | 81,512 | 20,681 | 141 | 319 |
-| Washington | 290,109 | 1 | 2 | King County (see WA audit) | — | 2027 | 39 | 81 | 63 | 63 | — | — | — | — | — | — | — | — |
+| Washington | 290,109 | 2 | 2 | King County (see WA audit) | — | 2027 | 39 | 81 | 73 | 73 | — | — | — | — | — | — | — | — |
 | Colorado | 277,238 | — | 2 | El Paso County (0 / 445) | 85.8% | 2027 | 64 | 148 | 140 | 140 | 138 | 17 | 1,104 | 0 | 61,715 | 6,063 | 96 | 269 |
 | Oklahoma | 261,887 | 4 | 2 | Oklahoma County (167 / 4,334) | 82.0% | 2027 | 77 | 147 | 147 | 147 | 147 | 42 | 1,181 | 746 | 33,644 | 13,004 | 130 | 207 |
 | Maryland | 255,612 | 1 | 2 | Montgomery County (0 / 0) | 86.5% | 2027 | 24 | 47 | 37 | 37 | 27 | 11 | 1,713 | 0 | 83,483 | 0 | 56 | 164 |
@@ -81,6 +81,12 @@ Largest county counts show matched pharmacies and clinicians. Connecticut’s hi
 - Utah · Level 4. All 29 counties passed. Verified drug lists for 49 of 49 plans. Full suite passed.
 - Virginia · Level 1 data unavailable. The SCC publishes [carrier participation](https://www.scc.virginia.gov/media/sccvirginiagov-home/consumer-home/insurance/life--health/tips-guides--publications/carrier-and-area-list-2027.pdf) and [rate summaries](https://www.scc.virginia.gov/media/sccvirginiagov-home/consumer-home/insurance/life--health/tips-guides--publications/2027-rate-request-summaries.pdf). [CareFirst rates](https://individual.carefirst.com/carefirst-resources/pdf/consumer-health-insurance-plans-2027-va-amv.pdf#page=18) cover only part of Northern Virginia. No verified statewide plan-by-area premium table found. Full suite passed.
 - Missouri · Level 4. All 115 counties passed. Verified drug lists for 98 of 98 plans. Full suite passed.
+- Arizona · Level 4. All 15 counties passed. Verified drug lists for 140 of 140 plans. Full suite passed.
+- Mississippi · Level 4. All 82 counties passed. Verified drug lists for 43 of 43 plans. Full suite passed.
+- Indiana · Level 4. All 92 counties passed. Verified drug lists for 55 of 55 plans. Full suite passed.
+- Louisiana · Level 4. All 64 counties passed. Verified drug lists for 105 of 105 plans. Full suite passed.
+- Wisconsin · Level 3. All 72 counties passed. Verified drug lists for 273 of 279 plans. Full suite passed.
+- Washington · Level 2. Verified 73 of 81 plans after checking all ten [Clark County Regence summaries](wa-data.md) against the [January 2027 list](https://regence.com/go/2027/CC/4tier). [Kaiser Northwest](https://healthy.kaiserpermanente.org/oregon-washington/health-wellness/drug-formulary) remains manual for eight plans because its list starts January 21. Full suite passed.
 
 ## Coverage details
 

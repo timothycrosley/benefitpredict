@@ -37,7 +37,7 @@ def report(data=DATA):
                f"{lists} | {hospitals} | {len(places[name]) - hospitals} | {review} |")
     yield ""
     yield "A missing record does not imply that care or coverage is unavailable."
-    yield "The Kaiser Northwest and Regence Oregon plans link to drug references for manual confirmation."
+    yield "Kaiser Northwest plans link to a drug reference for manual confirmation."
     yield ""
     yield "## Local pricing and directories"
     yield ""

@@ -12,7 +12,7 @@ Facilities are CMS hospitals and active HRSA centers. Listings do not establish 
 | Benton | 7 | 41 | 2,091 | 41 | 41 | 4 | 9 | Matched |
 | Chelan | 2 | 8 | 408 | 8 | 8 | 3 | 15 | Matched |
 | Clallam | 4 | 26 | 1,326 | 26 | 26 | 2 | 5 | Matched |
-| Clark | 6 | 35 | 1,785 | 35 | 17 | 3 | 13 | Matched |
+| Clark | 6 | 35 | 1,785 | 35 | 27 | 3 | 13 | Matched |
 | Columbia | 7 | 40 | 2,040 | 40 | 40 | 1 | 0 | Matched |
 | Cowlitz | 4 | 21 | 1,071 | 21 | 13 | 1 | 10 | Matched |
 | Douglas | 2 | 8 | 408 | 8 | 8 | 0 | 10 | Matched |
@@ -48,7 +48,7 @@ Facilities are CMS hospitals and active HRSA centers. Listings do not establish 
 | Yakima | 8 | 46 | 2,346 | 46 | 46 | 3 | 38 | Matched |
 
 A missing record does not imply that care or coverage is unavailable.
-The Kaiser Northwest and Regence Oregon plans link to drug references for manual confirmation.
+Kaiser Northwest plans link to a drug reference for manual confirmation.
 
 ## Local pricing and directories
 
@@ -63,7 +63,7 @@ Local services count care items with at least one rate from a local network. Oth
 | Benton | 7,893 | 512 | 2,004 | 89/89 | 32 | 1 | 644 |
 | Chelan | 1,602 | 203 | 1,226 | 82/89 | 14 | 0 | 336 |
 | Clallam | 1,622 | 204 | 747 | 72/89 | 19 | 0 | 506 |
-| Clark | 9,543 | 997 | 5,175 | 89/89 | 64 | 1 | 584 |
+| Clark | 9,543 | 997 | 5,175 | 89/89 | 64 | 1 | 590 |
 | Columbia | 269 | 27 | 31 | 17/89 | 1 | 0 | 531 |
 | Cowlitz | 1,939 | 207 | 1,072 | 89/89 | 17 | 1 | 424 |
 | Douglas | 320 | 43 | 124 | 42/89 | 8 | 0 | 321 |

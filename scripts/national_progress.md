@@ -19,3 +19,9 @@
 - Utah · Level 4. All 29 counties passed. Verified drug lists for 49 of 49 plans. Full suite passed.
 - Virginia · Level 1 data unavailable. The SCC publishes [carrier participation](https://www.scc.virginia.gov/media/sccvirginiagov-home/consumer-home/insurance/life--health/tips-guides--publications/carrier-and-area-list-2027.pdf) and [rate summaries](https://www.scc.virginia.gov/media/sccvirginiagov-home/consumer-home/insurance/life--health/tips-guides--publications/2027-rate-request-summaries.pdf). [CareFirst rates](https://individual.carefirst.com/carefirst-resources/pdf/consumer-health-insurance-plans-2027-va-amv.pdf#page=18) cover only part of Northern Virginia. No verified statewide plan-by-area premium table found. Full suite passed.
 - Missouri · Level 4. All 115 counties passed. Verified drug lists for 98 of 98 plans. Full suite passed.
+- Arizona · Level 4. All 15 counties passed. Verified drug lists for 140 of 140 plans. Full suite passed.
+- Mississippi · Level 4. All 82 counties passed. Verified drug lists for 43 of 43 plans. Full suite passed.
+- Indiana · Level 4. All 92 counties passed. Verified drug lists for 55 of 55 plans. Full suite passed.
+- Louisiana · Level 4. All 64 counties passed. Verified drug lists for 105 of 105 plans. Full suite passed.
+- Wisconsin · Level 3. All 72 counties passed. Verified drug lists for 273 of 279 plans. Full suite passed.
+- Washington · Level 2. Verified 73 of 81 plans after checking all ten [Clark County Regence summaries](wa-data.md) against the [January 2027 list](https://regence.com/go/2027/CC/4tier). [Kaiser Northwest](https://healthy.kaiserpermanente.org/oregon-washington/health-wellness/drug-formulary) remains manual for eight plans because its list starts January 21. Full suite passed.

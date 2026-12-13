@@ -63,7 +63,7 @@ for (const [county, filings] of Object.entries(counties)) {
         assert.match(pharmacyRoutes[p.carrier][0],/^https:/);
         assert.ok(areaInfo(areas,p,year)?.sold.includes(county));
         for (const h of planHighlights(p,Number(year))) assert.match(h.source,/^https:/);
-        if (!["kaiser_nw","regence_or"].includes(p.carrier)) assert.ok(lists[p.drugs],p.drugs);
+        if (p.carrier!=="kaiser_nw" && p.drugs!=="regence_or@2026") assert.ok(lists[p.drugs],p.drugs);
         for (const {item} of basket) {
           const amount = E.priceFor(item,network);
           assert.ok(Number.isFinite(amount) && amount>=0,item.id);

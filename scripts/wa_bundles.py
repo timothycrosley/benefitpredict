@@ -57,7 +57,10 @@ def build():
         shared = read(KING / "services.json")
         data["drugs"] = shared["drugs"]
         data["lists"] = subset(shared["lists"] | catalog["lists"], keys)
-        data["listDates"] = subset(shared["listDates"] | {"lifewise@2027": "effective January 1, 2027"}, keys)
+        data["listDates"] = subset(shared["listDates"] | {
+            "lifewise@2027": "effective January 1, 2027",
+            "regence_or@2027": "effective January 2027",
+        }, keys)
         for drug in data["drugs"]:
             if "on" in drug:
                 drug["on"] = subset(drug["on"] | rules.get(drug["id"], {}), keys)

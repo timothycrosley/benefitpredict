@@ -54,10 +54,17 @@ test("missing facility or absent cost share never yields a free surgery estimate
 });
 
 test("no King prices or assumed drug coverage for related issuers",()=>{
-  assert.equal(Object.keys(drugs.plans).length,63);
-  for (const plan of filings.counties.Clark) {
-    if (["kaiser_nw","regence_or"].includes(plan.carrier)) assert.equal(drugs.plans[plan.id],undefined);
+  assert.equal(Object.keys(drugs.plans).length,73);
+  const key = "regence_or@2027";
+  assert.match(drugs.lists[key], /Metallic_CC[.]pdf$/);
+  for (const [county,plans] of Object.entries(filings.counties)) {
+    for (const plan of plans) {
+      if (plan.carrier==="kaiser_nw") assert.equal(drugs.plans[plan.id],undefined);
+      assert.equal(drugs.plans[plan.id]===key,county==="Clark" && plan.carrier==="regence_or");
+    }
   }
+  assert.equal(drugs.drugs.find(d=>d.id==="rx_pantoprazole_20").on[key],"1");
+  assert.equal(drugs.drugs.find(d=>d.name==="Ozempic 1 mg weekly").on[key],"2pq|1 pen/28 days");
   assert.equal(drugs.drugs.find(d=>d.id==="rx_pantoprazole_20").on["lifewise@2027"],"1");
   assert.ok(drugs.drugs.every(d=>!Object.hasOwn(d,"price")));
 });
