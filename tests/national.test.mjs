@@ -504,3 +504,38 @@ test('County rates win over samples, and samples never become plan matches', () 
   assert.deepEqual(buildExamples([capped], [], sample, codes), []);
   assert.equal(buildExamples([capped], [], sample, codes, true)[0][1][0].allowed, 120);
 });
+
+test('Vermont marketplace premiums, Silver assistance and individual visit allowances', () => {
+  const { plans } = JSON.parse(readFileSync(new URL('../site/us/data/VT27/50007.json', import.meta.url)));
+  const rows = localPlans(plans, '1', '', [39], -1);
+  const p = rows.find((row) => row.plan.id === 'VT27-22');
+  assert.equal(p.premium, 129913);
+  assert.equal(price(p.plan, '1', 64, -1, 7).premium, 365056);
+  assert.equal(shortlist('VT', '50007', 2027, ['VT27-22']), '#VT/50007/2027/VT27-22');
+  assert.equal(shortlist('VT', '50007', 2026, ['VT27-22']), null);
+  const aid = federal2027(rows, 'VT', 1, 28000);
+  assert.equal(aid.stateCredit, 3500);
+  assert.equal(aid.variant, '05');
+  assert.equal(federal2027(rows, 'VT', 1, 47880).stateCredit, 5985);
+  assert.equal(federal2027(rows, 'VT', 1, 47881).stateCredit, 0);
+  const silver = applySavings(p, aid, -1);
+  assert.equal(silver.ded, 1350);
+  assert.equal(silver.plan.benefits['Primary care'], '$10');
+  assert.equal(applySavings(p, aid, 0).care, null);
+  const primary = { service: 'Primary care', allowed: 120 };
+  const mh = { service: 'Outpatient mental health', allowed: 140 };
+  assert.equal(estimateCare(silver.plan, [primary, mh, primary, mh]).owe, 10);
+  assert.equal(estimateCare(silver.plan, [primary, mh, primary, { ...mh, member: 1 }], 0, 0, 2).owe, 0);
+  const preferred = plans.find((p) => p.name.endsWith('Preferred Gold'));
+  const familyVisits = [0, 1, 2, 3].flatMap((member) =>
+    [primary, mh, primary, mh].map((item) => ({ ...item, member })),
+  );
+  assert.equal(estimateCare(preferred, familyVisits, 0, 0, 4).owe, 520);
+  assert.equal(estimateCare(preferred, familyVisits, 3100, 3100, 4).owe, 80);
+  const med = { service: 'Generic drugs', allowed: 4000 };
+  const imaging = { service: 'Imaging', allowed: 20000 };
+  const cdhp = plans.find((p) => p.id === 'VT27-12');
+  assert.equal(estimateCare(cdhp, [med]).owe, 1750);
+  assert.equal(estimateCare(cdhp, [med, imaging, imaging]).owe, 7500);
+  assert.equal(estimateCare(cdhp, [med], 0, 1600).owe, 150);
+});

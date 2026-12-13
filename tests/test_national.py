@@ -760,3 +760,50 @@ def test_nonlocal_samples():
             assert (
                 unit in ("counties", "states") and n >= 5 and 0 < low <= median <= high
             )
+
+
+def test_vermont_2027_exchange():
+    from collections import Counter
+
+    from scripts.national_vermont import SILVER
+
+    root = SITE / "data"
+    counties = json.loads((root / "VT.json").read_bytes())
+    contents = {
+        (root / "VT27" / (county + ".json")).read_bytes() for county in counties
+    }
+    assert len(counties) == 14 and len(contents) == 1
+    doc = json.loads(contents.pop())
+    assert doc["year"] == 2027
+    plans = doc["plans"]
+    assert len(plans) == len({p["id"] for p in plans}) == 26
+    assert Counter(p["metal"] for p in plans) == {
+        "Bronze": 10,
+        "Silver": 8,
+        "Gold": 6,
+        "Platinum": 2,
+    }
+    for i, p in enumerate(plans):
+        assert p["id"] == f"VT27-{i + 1:02}" and p["localId"]
+        assert p["type"] == ("EPO" if i < 13 else "HMO")
+        assert "2027" in p["links"]["Summary of benefits"]
+        assert all(x > 0 for x in p["examples"])
+        prices = p["rates"]["1"]
+        assert len(prices) == 8 and prices[1] == prices[0] * 2
+        assert (
+            prices[2] == prices[3] == prices[4] and prices[5] == prices[6] == prices[7]
+        )
+        if i - 13 in SILVER:
+            assert tuple(prices[j] for j in (0, 1, 2, 5)) == SILVER[i - 13]
+        if p["metal"] == "Silver":
+            assert set(p["variants"]) == {"05", "06"}
+            for variant in p["variants"].values():
+                assert (
+                    variant["examples"] == [None] * 3
+                    and "PCB-Silver" in variant["summary"]
+                )
+    assert plans[1]["rates"]["1"][0] == 151855
+    assert plans[15]["rates"]["1"][0] == 131333
+    assert plans[9]["max"] == [11100] and plans[9]["rxSublimit"] == 1750
+    assert plans[16]["family"]["ded"] == [[6300, 12600]]
+    assert plans[6]["examples"] == [1590, 1040, 920]

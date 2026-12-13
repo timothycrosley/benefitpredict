@@ -98,7 +98,7 @@ def extract(path, plans):
 def publish(cache, out, *, supplement=False):
     plans = {}
     for path in (US / "data").glob("??27/*.json" if supplement else "??/*.json"):
-        if path.parent.name in ("CA27", "RI27"):
+        if path.parent.name in ("CA27", "RI27", "VT27"):
             continue
         obj = json.loads(path.read_text())
         for p in obj["plans"]:

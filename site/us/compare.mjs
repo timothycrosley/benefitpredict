@@ -62,6 +62,16 @@ export function federal2027(rows, state, size, income) {
   const contribution = (income * (start + ((percent - lo) / (hi - lo)) * (end - start))) / 12;
   const credit = Math.max(0, Math.round(silver[1] - contribution));
   const variant = percent <= 150 ? '06' : percent <= 200 ? '05' : percent <= 250 ? '04' : null;
+  if (state === 'VT') {
+    // Vermont Health Connect's 2027 applicable percentages. Only the
+    // published Silver 87 and 94 charts are applied to the standard rates.
+    return {
+      credit,
+      percent,
+      variant: percent <= 200 ? variant : null,
+      stateCredit: percent <= 300 ? Math.round((income * 1.5) / 12) : 0,
+    };
+  }
   if (state === 'RI' && percent < 200) {
     const share = (Math.max(0, percent - 150) * 2) / 50;
     const stateCredit = Math.max(0, Math.round(silver[1] - (income * share) / 12) - credit);
@@ -228,6 +238,9 @@ export function estimateCare(plan, items, met = 0, paid = 0, members = 1, priorV
   const group = members > 1 ? familyThresholds(plan, 1) : null;
   const people = new Map();
   const parts = [];
+  // A nested drug limit also counts toward the overall medical limit.
+  let visitsLeft = (plan.familyVisitLimit ?? Infinity) - priorVisits;
+  let familyRx = plan.rxSublimit ? plan.rxSublimit * 2 : Infinity;
   for (const item of items) {
     const member = item.member ?? 0;
     if (!Number.isInteger(member) || member < 0 || member >= members) return null;
@@ -235,6 +248,7 @@ export function estimateCare(plan, items, met = 0, paid = 0, members = 1, priorV
       people.set(member, {
         ...(group ? familyThresholds(plan, 0) : { ded: plan.ded.slice(), max: plan.max.slice() }),
         early: priorVisits,
+        rxRoom: plan.rxSublimit || Infinity,
         visits: new Map(),
       });
     const person = people.get(member);
@@ -256,6 +270,10 @@ export function estimateCare(plan, items, met = 0, paid = 0, members = 1, priorV
     if (!parts.length) {
       if (!missingDed) ded[d] = Math.max(0, ded[d] - met);
       limit[m] = Math.max(0, limit[m] - paid);
+      if (rx && plan.rxSublimit) {
+        person.rxRoom = Math.max(0, person.rxRoom - paid);
+        familyRx = Math.max(0, familyRx - paid);
+      }
       if (group) {
         if (!missingDed) group.ded[d] = Math.max(0, group.ded[d] - met);
         group.max[m] = Math.max(0, group.max[m] - paid);
@@ -263,10 +281,13 @@ export function estimateCare(plan, items, met = 0, paid = 0, members = 1, priorV
     }
     let rule = plan.benefits[service];
     if (plan.freeVisits?.[service]) {
-      const pool = service.startsWith('Primary care') ? 'primary' : 'mental';
+      const pool = plan.sharedVisits || service.startsWith('Primary care') ? 'primary' : 'mental';
       const count = person[pool] ?? priorVisits;
       person[pool] = count + 1;
-      if (count < plan.freeVisits[service]) rule = 'No Charge';
+      if (count < plan.freeVisits[service] && visitsLeft > 0) {
+        rule = 'No Charge';
+        visitsLeft--;
+      }
     } else if (hasIntroVisits(plan, service)) {
       const firstThree = person.early++ < 3;
       if (plan.introVisits && firstThree) rule = '$5';
@@ -281,11 +302,15 @@ export function estimateCare(plan, items, met = 0, paid = 0, members = 1, priorV
       rule,
       allowed,
       missingDed ? 0 : Math.min(ded[d], group?.ded[d] ?? Infinity),
-      Math.min(limit[m], group?.max[m] ?? Infinity),
+      Math.min(limit[m], group?.max[m] ?? Infinity, rx ? Math.min(person.rxRoom, familyRx) : Infinity),
     );
     if (!visit) return null;
     if (!missingDed) ded[d] -= visit.deductible;
     limit[m] -= visit.owe;
+    if (rx && plan.rxSublimit) {
+      person.rxRoom -= visit.owe;
+      familyRx -= visit.owe;
+    }
     if (group) {
       if (!missingDed) group.ded[d] -= visit.deductible;
       group.max[m] -= visit.owe;

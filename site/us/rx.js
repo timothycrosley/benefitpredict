@@ -265,9 +265,9 @@ export async function start(state, county, year, rows, add) {
   const token = version;
   $('drugStatus').textContent = 'Checking drug lists for local plans…';
   const folder = ['OR', 'GA', 'NJ', 'NV', 'PA'].includes(state) && year === 2027 ? '2027/' : '';
-  if (['CA', 'RI'].includes(state) && year === 2027) {
+  if (['CA', 'RI', 'VT'].includes(state) && year === 2027) {
     $('drugStatus').textContent =
-      (state === 'RI' ? 'Rhode Island' : 'California') +
+      { CA: 'California', RI: 'Rhode Island', VT: 'Vermont' }[state] +
       ' drug lists have not been matched to 2027 plan IDs. Check the formulary with the insurer. To estimate a fill with a known tier, use Estimate care costs.';
     return;
   }

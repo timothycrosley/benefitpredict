@@ -60,7 +60,7 @@ const exchanges = {
   VA: 'https://www.marketplace.virginia.gov/',
 };
 let archive = false;
-const hasSupplement = (code) => ['OR', 'CA', 'GA', 'RI', 'NJ', 'NV', 'PA'].includes(code);
+const hasSupplement = (code) => ['OR', 'CA', 'GA', 'RI', 'NJ', 'NV', 'PA', 'VT'].includes(code);
 const currentSupplement = () => hasSupplement(state.value) && !archive;
 const isOregon = () => state.value === 'OR' && !archive;
 function mode(id, directoryPlan, fromBill = false) {
@@ -172,6 +172,14 @@ function element(tag, text, cls) {
 function introNote(plan) {
   if (plan?.freeVisits) {
     const count = plan.freeVisits['Primary care'];
+    if (plan.id?.startsWith('VT27-'))
+      return (
+        'First ' +
+        count +
+        ' qualifying primary care and mental health office visits combined per member at $0' +
+        (plan.familyVisitLimit ? ', up to ' + plan.familyVisitLimit + ' visits per family' : '') +
+        '. Ask about other visits that share this allowance.'
+      );
     return [
       count === 1
         ? 'The first sick visit is free.'
@@ -498,7 +506,10 @@ function render() {
   $('tierField').hidden = family;
   const federal = yearNow === 2027 && !isOregon();
   $('household').querySelector('summary').textContent = federal ? 'Household & savings' : 'Household ages';
-  $('household').hidden = !family;
+  const vermont = state.value === 'VT' && !archive;
+  $('household').hidden = !family && !vermont;
+  $('ages').closest('label').hidden = $('agesHint').hidden = !family;
+  if (vermont) $('household').querySelector('summary').textContent = 'Household savings';
   const others =
     family && $('ages').value.trim()
       ? $('ages')
@@ -523,20 +534,22 @@ function render() {
       );
   const invalidAge =
     (extended && !$('dependents').validity.valid) || ages.some((n) => !Number.isInteger(n) || n > 120);
-  const size = $('size').value ? Number($('size').value) : ages.length;
+  const size = $('size').value ? Number($('size').value) : memberCount;
   const california = state.value === 'CA' && !archive;
-  $('aidLabel').textContent = california
-    ? 'Estimate federal and California savings'
-    : state.value === 'RI'
-      ? 'Estimate federal and Rhode Island savings'
-      : 'Estimate federal savings';
+  $('aidLabel').textContent = vermont
+    ? 'Estimate federal and Vermont savings'
+    : california
+      ? 'Estimate federal and California savings'
+      : state.value === 'RI'
+        ? 'Estimate federal and Rhode Island savings'
+        : 'Estimate federal savings';
   $('aid').closest('label').hidden = !federal;
   const useAid = federal && $('aid').checked;
   $('incomeFields').hidden = !useAid;
   const invalidAid =
     useAid &&
     (!Number.isInteger(size) ||
-      size < ages.length ||
+      size < memberCount ||
       size > 99 ||
       !$('income').value ||
       !$('income').validity.valid);
@@ -574,6 +587,14 @@ function render() {
                       ? ' Up to ' + monthly(help.stateCredit) + '/month in additional California assistance.'
                       : '') +
                     ' Assumes the entire premium qualifies. Confirm the final amount with Covered California.'
+                  : '') +
+                (vermont
+                  ? (help.stateCredit
+                      ? ' Up to ' +
+                        monthly(help.stateCredit) +
+                        '/month in Vermont Premium Assistance after federal credits.'
+                      : '') +
+                    ' Assumes the full premium qualifies. Check final amounts and Enhanced Silver eligibility with Vermont Health Connect. Only Silver 87 and 94 reductions are modeled.'
                   : '') +
                 (state.value === 'PA'
                   ? ' Assumes the full premium qualifies. Confirm savings and local availability with Pennie.'
@@ -932,6 +953,7 @@ $('clearSelection').onclick = () => {
 
 function planIdLabel(p) {
   if (p.missingReduction && !p.localId) return 'Plan ID ' + p.id + ' · Silver version unverified';
+  if (p.localId && state.value === 'VT') return 'Vermont Health Connect · ' + p.name;
   return p.localId
     ? state.value === 'NJ'
       ? 'New Jersey rate sheet'
@@ -939,6 +961,35 @@ function planIdLabel(p) {
     : 'Plan ID ' + p.id + '-' + (p.suffix || '01');
 }
 function addServiceNotes(details, p) {
+  if (p.id.startsWith('VT27-')) {
+    details.append(
+      element(
+        'p',
+        'Mental health rates apply to qualifying office visits. Check imaging preapproval, site and facility charges.',
+        'hint',
+      ),
+    );
+    if (p.rxSublimit)
+      details.append(
+        element(
+          'p',
+          'Annual drug limit within the overall limit · ' +
+            amount(p.rxSublimit) +
+            ' per person. Confirm family rules and wellness drug exceptions.',
+          'hint',
+        ),
+      );
+    details.append(
+      element(
+        'p',
+        'Confirm generic drug tiers and any wellness exceptions. ' +
+          (p.name.includes('Preferred')
+            ? 'Specialist estimates use the ordinary rate. Some qualifying heart disease and diabetes visits may cost less.'
+            : ''),
+        'hint',
+      ),
+    );
+  }
   if (p.design) {
     details.append(
       element(
@@ -1211,6 +1262,9 @@ function bill() {
     (p?.localId && state.value === 'RI' && service.value === 'Primary care'
       ? 'Use this for sick visits outside a patient-centered medical home. Select the medical home rate if applicable. '
       : '') +
+    (p?.rxSublimit && service.value.endsWith(' drugs')
+      ? 'Enter prior drug spending only. If you also paid for medical services, your overall remaining limit may be lower. '
+      : '') +
     serviceNote(service.value) +
     (introductory
       ? (introNote(p) ||
@@ -1426,6 +1480,10 @@ async function selectState(wanted, historical = false) {
     if (hasSupplement(code)) {
       if (code === 'CA' && !archive)
         $('year').append('2027 rates use your ZIP and county. Standard plan benefits may have exceptions.');
+      if (code === 'VT' && !archive)
+        $('year').append(
+          '26 plans from both carriers. Premiums use household tiers, regardless of age. Catastrophic plans are missing. Confirm the plan, savings and drug coverage with Vermont Health Connect. ',
+        );
       if (code === 'PA' && !archive)
         $('year').append(
           '2027 nonsmoker premiums come from approved Pennsylvania rate filings. Some plans have only general benefit limits. Check your network tier, family deductible and savings at Pennie.',

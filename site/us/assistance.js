@@ -1,6 +1,12 @@
 // State program checks are separate from the CMS estimates. The amounts are
 // household income limits for screening, never amounts to subtract from a plan.
 const programs = {
+  VT: [
+    'Vermont Premium Assistance',
+    300,
+    'Eligible households can receive up to 1.5% of annual income toward the premium remaining after federal credits.',
+    'https://info.healthconnect.vermont.gov/sites/vhc/files/documents/Applicable-Percentages-2027.pdf',
+  ],
   CA: [
     'California Premium Subsidy',
     200,
@@ -48,7 +54,7 @@ export function showStateHelp(box, code) {
   const info = document.createElement('p');
   info.textContent =
     note +
-    (['CA', 'RI'].includes(code)
+    (['CA', 'RI', 'VT'].includes(code)
       ? ' Choose the 2027 comparison and turn on household savings to include estimated assistance.'
       : ' These estimates exclude state assistance.');
   box.append(summary, info);
