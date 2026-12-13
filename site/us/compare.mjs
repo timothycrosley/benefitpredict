@@ -1,6 +1,6 @@
 // These markets retain a separate historical catalog.
 export const hasSupplement = (code) =>
-  ['OR', 'CA', 'GA', 'RI', 'NJ', 'NV', 'PA', 'VT', 'NY', 'ID', 'DC'].includes(code);
+  ['OR', 'CA', 'GA', 'RI', 'NJ', 'NV', 'PA', 'VT', 'NY', 'ID', 'DC', 'MD'].includes(code);
 
 // Premium amounts are cents. Benefit amounts and care examples are dollars.
 export function premiumFor(band, ages, tier = 0) {
@@ -38,7 +38,7 @@ export function sortBy(key) {
     a.plan.id.localeCompare(b.plan.id);
 }
 
-export function federal2027(rows, state, size, income) {
+export function federal2027(rows, state, size, income, ages = []) {
   const [base, extra] = state === 'AK' ? [19950, 7100] : state === 'HI' ? [18360, 6530] : [15960, 5680];
   const percent = (income * 100) / (base + (size - 1) * extra);
   if (percent < 100 || (percent > 400 && state !== 'RI')) return null;
@@ -66,6 +66,28 @@ export function federal2027(rows, state, size, income) {
   const contribution = (income * (start + ((percent - lo) / (hi - lo)) * (end - start))) / 12;
   const credit = Math.max(0, Math.round(silver[1] - contribution));
   const variant = percent <= 150 ? '06' : percent <= 200 ? '05' : percent <= 250 ? '04' : null;
+  if (state === 'MD') {
+    // MHBE 2027 final subsidy parameters, pp. 21 and 25. Interpolate
+    // between published benchmark contributions (percentage points).
+    const bands = [
+      [100, 150, 0, 0],
+      [150, 200, 0, 2],
+      [200, 250, 2, 6.33],
+      [250, 300, 6.33, 8.11],
+      [300, 400, 8.11, 9.36],
+    ];
+    const [lower, upper, min, max] = bands.find(([, top]) => percent <= top);
+    const share = min + ((max - min) * (percent - lower)) / (upper - lower);
+    const young =
+      size === 1 && ages.length === 1 && ages[0] >= 18 && ages[0] < 38
+        ? Math.min(2.5, (38 - ages[0]) * 0.5)
+        : 0;
+    const stateCredit = Math.max(
+      0,
+      Math.round(silver[1] - (income * Math.max(0, share - young)) / 12) - credit,
+    );
+    return { credit, variant, percent, stateCredit };
+  }
   if (state === 'VT') {
     // Vermont Health Connect's 2027 applicable percentages. Only the
     // published Silver 87 and 94 charts are applied to the standard rates.

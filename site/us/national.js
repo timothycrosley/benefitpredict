@@ -174,9 +174,9 @@ function element(tag, text, cls) {
 }
 
 function introNote(plan) {
-  if (plan?.freeVisits && plan.id.startsWith('DC27-'))
+  if (plan?.freeVisits && (plan.id.startsWith('DC27-') || plan.id === '28137MD0370004'))
     return 'The first three qualifying primary care visits are free per person.';
-  if (plan?.freeVisits && plan.id.startsWith('94506DC'))
+  if (plan?.freeVisits && (plan.id.startsWith('94506DC') || plan.id.startsWith('90296MD')))
     return plan.freeVisits['Primary care'] === 1
       ? 'One free visit per member shared across primary care, mental health, substance use and children’s eye exams.'
       : 'The first three qualifying visits per member are free across primary care, mental health and substance use. Other visits may count.';
@@ -243,7 +243,7 @@ function premiumsOnly(p) {
   return (
     !!p &&
     !archive &&
-    ((['NJ', 'PA', 'NY', 'ID', 'DC'].includes(state.value) && p.ded[0] == null) ||
+    ((['NJ', 'PA', 'NY', 'ID', 'DC', 'MD'].includes(state.value) && p.ded[0] == null) ||
       (state.value === 'NV' && !Object.keys(p.benefits).length))
   );
 }
@@ -252,24 +252,26 @@ function estimateAction(plan, featured = false) {
   if (premiumsOnly(plan)) {
     const link = element(
       'a',
-      state.value === 'DC'
-        ? 'Check benefits at DC Health Link ↗'
-        : state.value === 'ID'
-          ? 'Check benefits at Your Health Idaho ↗'
-          : state.value === 'NY'
-            ? 'Check benefits at NY State of Health ↗'
-            : state.value === 'PA'
-              ? 'Check benefits at Pennie ↗'
-              : state.value === 'NV'
-                ? 'Check benefits at Nevada Health Link ↗'
-                : 'Check benefits at Get Covered New Jersey ↗',
+      state.value === 'MD'
+        ? 'Check benefits at Maryland Health Connection ↗'
+        : state.value === 'DC'
+          ? 'Check benefits at DC Health Link ↗'
+          : state.value === 'ID'
+            ? 'Check benefits at Your Health Idaho ↗'
+            : state.value === 'NY'
+              ? 'Check benefits at NY State of Health ↗'
+              : state.value === 'PA'
+                ? 'Check benefits at Pennie ↗'
+                : state.value === 'NV'
+                  ? 'Check benefits at Nevada Health Link ↗'
+                  : 'Check benefits at Get Covered New Jersey ↗',
     );
     link.href = exchanges[state.value];
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
     return link;
   }
-  const manual = state.value === 'PA' && !archive && !Object.keys(plan.benefits).length;
+  const manual = ['PA', 'MD'].includes(state.value) && !archive && !Object.keys(plan.benefits).length;
   const btn = element(
     'button',
     manual ? 'Enter a copay to estimate costs' : featured ? 'Estimate care costs →' : 'Estimate care costs',
@@ -645,13 +647,16 @@ function render() {
     (extended && !$('dependents').validity.valid) || ages.some((n) => !Number.isInteger(n) || n > 120);
   const size = $('size').value ? Number($('size').value) : memberCount;
   const california = state.value === 'CA' && !archive;
-  $('aidLabel').textContent = vermont
-    ? 'Estimate federal and Vermont savings'
-    : california
-      ? 'Estimate federal and California savings'
-      : state.value === 'RI'
-        ? 'Estimate federal and Rhode Island savings'
-        : 'Estimate federal savings';
+  $('aidLabel').textContent =
+    state.value === 'MD'
+      ? 'Estimate federal and Maryland savings'
+      : vermont
+        ? 'Estimate federal and Vermont savings'
+        : california
+          ? 'Estimate federal and California savings'
+          : state.value === 'RI'
+            ? 'Estimate federal and Rhode Island savings'
+            : 'Estimate federal savings';
   $('aid').closest('label').hidden = !federal;
   const useAid = federal && $('aid').checked;
   $('incomeFields').hidden = !useAid;
@@ -677,7 +682,7 @@ function render() {
     });
   const help =
     useAid && !invalidAid && !invalidAge
-      ? federal2027(local, state.value, size, Number($('income').value))
+      ? federal2027(local, state.value, size, Number($('income').value), ages)
       : null;
   const message =
     extended && !$('dependents').validity.valid
@@ -715,6 +720,12 @@ function render() {
                         '/month in Vermont Premium Assistance after federal credits.'
                       : '') +
                     ' Assumes the full premium qualifies. Check final amounts and Enhanced Silver eligibility with Vermont Health Connect. Only Silver 87 and 94 reductions are modeled.'
+                  : '') +
+                (state.value === 'MD'
+                  ? (help.stateCredit
+                      ? ' Up to ' + monthly(help.stateCredit) + '/month in Maryland Premium Assistance.'
+                      : '') +
+                    ' Assumes the full premium qualifies. Extra savings for ages 18–37 are estimated only for single-person households. Confirm eligibility with Maryland Health Connection.'
                   : '') +
                 (state.value === 'ID'
                   ? ' Assumes the full premium qualifies. Confirm savings and eligibility with Your Health Idaho.'
@@ -1087,7 +1098,15 @@ function planIdLabel(p) {
     : 'Plan ID ' + p.id + '-' + (p.suffix || '01');
 }
 function addServiceNotes(details, p) {
-  if (p.id.startsWith('DC27-'))
+  if (p.id.slice(5, 7) === 'MD' && p.name.includes('Value'))
+    details.append(
+      element(
+        'p',
+        'These are standard visit costs. A primary diabetes diagnosis may qualify you for $0 primary care, selected tests and supplies. Check with your insurer.',
+        'hint',
+      ),
+    );
+  if (p.id.startsWith('DC27-') || (p.id.slice(5, 7) === 'MD' && p.issuer.startsWith('CareFirst')))
     details.append(
       element(
         'p',
@@ -1625,6 +1644,10 @@ async function selectState(wanted, historical = false) {
     if (hasSupplement(code)) {
       if (code === 'CA' && !archive)
         $('year').append('2027 rates use your ZIP and county. Standard plan benefits may have exceptions.');
+      if (code === 'MD' && !archive)
+        $('year').append(
+          'Approved 2027 rates before savings. Kaiser serves parts of Calvert, Charles and Frederick counties. ZIP matches there and CareFirst PPO issuer assignments use the prior county map. Confirm availability with Maryland Health Connection. ',
+        );
       if (code === 'DC' && !archive)
         $('year').append(
           'Before savings. CareFirst publishes age-specific premiums. Enter a DC Health Link quote on a Kaiser plan to include it in annual rankings. Quotes clear when you change ages or location and are never saved or shared. ',

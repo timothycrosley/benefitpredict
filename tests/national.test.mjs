@@ -630,3 +630,27 @@ test('DC separates rate examples from premiums, shared visits and aggregate dedu
   assert.ok(shortlist('DC', '11001', 2027, [silver.id, virtual.id]));
   assert.equal(shortlist('DC', '11001', 2026, [silver.id]), null);
 });
+
+test('Maryland limits partial counties and applies state savings and Silver benefits', () => {
+  const load = (fips) =>
+    JSON.parse(readFileSync(new URL('../site/us/data/MD27/' + fips + '.json', import.meta.url))).plans;
+  const calvert = load('24009');
+  assert.equal(localPlans(calvert, '2', '20610', 40, -1).length, 43);
+  assert.equal(localPlans(calvert, '2', '21701', 40, -1).length, 33);
+  const rows = localPlans(load('24510'), '1', '', 40, -1);
+  const aid = federal2027(rows, 'MD', 1, 39900, [40]);
+  assert.equal(aid.credit, Math.round(48981 - (39900 * 8.66) / 12));
+  assert.equal(aid.variant, '04');
+  assert.equal(aid.stateCredit, 7747);
+  const young = localPlans(load('24510'), '1', '', 30, -1);
+  assert.equal(federal2027(young, 'MD', 1, 39900, [30]).stateCredit, 16059);
+  assert.equal(federal2027(rows, 'MD', 1, 63841, [40]), null);
+  const plan = applySavings(
+    rows.find((row) => row.plan.id === '90296MD0610018'),
+    federal2027(rows, 'MD', 1, 31000, [40]),
+    -1,
+  ).plan;
+  assert.deepEqual(plan.ded, [1125, 200]);
+  assert.deepEqual(plan.max, [3300, 700]);
+  assert.equal(plan.benefits['Primary care'], '$10');
+});

@@ -934,3 +934,40 @@ def test_dc_2027_rate_columns_and_benefit_versions():
             for key, v in p["variants"].items():
                 assert p["id"] + "-" + key in v["summary"]
                 assert all(x is not None for x in v["examples"])
+
+
+def test_maryland_2027_marketplace_rates_and_service_areas():
+    root = SITE / "data"
+    counties = json.loads((root / "MD.json").read_bytes())
+    assert len(counties) == 24
+    ids, partial, listings = {}, set(), 0
+    for code, (_, area, _) in counties.items():
+        data = json.loads((root / "MD27" / f"{code}.json").read_bytes())
+        plans = data["plans"]
+        assert data["year"] == 2027
+        assert len(plans) == len({p["id"] for p in plans}) in (33, 43)
+        listings += len(plans)
+        for p in plans:
+            pid = p["id"]
+            ids[pid] = p
+            prices = p["rates"][area]
+            assert len(prices) == 51 and prices == sorted(prices)
+            if pid == "28137MD0370024":
+                assert prices[26] == 54528
+            if pid == "90296MD0610016":
+                assert prices[26] == 48981
+            if p["type"] == "PPO":
+                assert pid.startswith("94084") == (code in {"24031", "24033"})
+            if p.get("zips"):
+                partial.add(code)
+                assert p["id"].startswith("90296") and len(p["zips"]) <= 30
+            if p["metal"] == "Silver":
+                assert p.get("unverifiedCSR") or set(p["variants"]) == {
+                    "04",
+                    "05",
+                    "06",
+                }
+    assert partial == {"24009", "24017", "24021"}
+    assert listings == 902 and len(ids) == 47
+    assert "90296MD0610010" not in ids
+    assert sum(bool(p["benefits"]) for p in ids.values()) == 34

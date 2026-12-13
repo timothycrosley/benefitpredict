@@ -1,6 +1,12 @@
 // State program checks are separate from the CMS estimates. The amounts are
 // household income limits for screening, never amounts to subtract from a plan.
 const programs = {
+  MD: [
+    'Maryland Premium Assistance',
+    400,
+    'Eligible households can get help after federal credits. Ages 18–37 may qualify for additional savings.',
+    'https://www.marylandhealthconnection.gov/maryland-premium-assistance/',
+  ],
   VT: [
     'Vermont Premium Assistance',
     300,
@@ -54,7 +60,7 @@ export function showStateHelp(box, code) {
   const info = document.createElement('p');
   info.textContent =
     note +
-    (['CA', 'RI', 'VT'].includes(code)
+    (['CA', 'RI', 'VT', 'MD'].includes(code)
       ? ' Choose the 2027 comparison and turn on household savings to include estimated assistance.'
       : ' These estimates exclude state assistance.');
   box.append(summary, info);
