@@ -1964,3 +1964,42 @@ test('Blue Cross retail pricing follows the exact formulary, variant and selecte
   }
   assert.ok(switched > 0);
 });
+
+test('Illinois 2027 uses the selected Silver schedule, pharmacy level and published family limit', () => {
+  const { plans, counties } = JSON.parse(
+    readFileSync(new URL('../site/us/standards/IL2027.json', import.meta.url)),
+  );
+  assert.equal(Object.keys(counties).length, 102);
+  assert.equal(Object.values(counties).filter((c) => c.pos).length, 5);
+  assert.equal(new Set(plans.map((p) => p.source)).size, 54);
+  for (const [variant, count] of [
+    ['Base', 30],
+    ['Silver 73', 8],
+    ['Silver 87', 8],
+    ['Silver 94', 8],
+  ]) {
+    assert.equal(plans.filter((plan) => plan.variant === variant).length, count);
+  }
+  for (const plan of plans) {
+    assert.ok(plan.source.endsWith('/sbc-' + plan.id + 'iilp-il-2027.pdf'));
+    for (const service of Object.keys(plan.benefits)) {
+      const lines = [0, 1].map((member) => ({ member, service, amount: 500, count: 2 }));
+      const result = designCosts(plan, lines, 2);
+      assert.ok(result && result.owe <= plan.family.max[0][1], plan.name + ' ' + service);
+    }
+  }
+  const find = (id) => plans.find((p) => p.id === id);
+  const silver = find('sp5a45bce');
+  assert.deepEqual(silver.family.max, [[3500, 8000]]);
+  const claims = [0, 1, 2].map((member) => ({ member, service: 'Emergency room', amount: 50000, count: 1 }));
+  assert.deepEqual(designCosts(silver, claims, 3).breakdown, [3500, 3500, 1000]);
+  const visit = { service: 'Primary care', count: 4, amount: 100 };
+  assert.equal(designCosts(find('cpsh30bce'), [visit]).owe, 160);
+  const fill = { service: 'Preferred generic drugs', count: 12, amount: 100 };
+  const champion = find('sp5b44bce');
+  assert.equal(designCosts(champion, [fill]).owe, 120);
+  assert.equal(
+    designCosts({ ...champion, benefits: { ...champion.benefits, ...champion.preferred } }, [fill]).owe,
+    0,
+  );
+});

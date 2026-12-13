@@ -191,6 +191,7 @@ export async function show(box, fips, county, state) {
   const maine = state === 'ME';
   const ma = state === 'MA';
   const nm = state === 'NM';
+  const il = state === 'IL';
   let refreshRetail;
   const php = nm ? data.presbyterian : null;
   const pageIndex = nm ? php.areas[fips] : null;
@@ -199,19 +200,61 @@ export async function show(box, fips, county, state) {
     ? [...data.plans, ...php.plans.filter((plan) => bands[plan.column])]
     : maine
       ? [...data.plans, ...data.harvard]
-      : data.plans;
+      : il
+        ? data.plans.filter((plan) => plan.network !== 'blf' || area.pos)
+        : data.plans;
   const ageFields = el('div', null, 'fields');
   const ageNote = el('p', null, 'hint');
   ageNote.setAttribute('role', 'status');
   const variant = el('select');
   const pharmacy = el('select');
-  const rates = nm
-    ? el('div')
-    : ma
-      ? massachusetts(county, area, data)
-      : maine
-        ? maineRates(county, area, data)
-        : connecticutRates(county, area, data);
+  const rates =
+    nm || il
+      ? el('div')
+      : ma
+        ? massachusetts(county, area, data)
+        : maine
+          ? maineRates(county, area, data)
+          : connecticutRates(county, area, data);
+  const optional = new Map();
+  if (il) {
+    rates.append(
+      link('BCBSIL network guide ↗', data.network),
+      document.createTextNode(' · '),
+      link('2027 plan documents ↗', data.familySource),
+      el(
+        'p',
+        county +
+          ' · Blue Choice Preferred PPO serves all Illinois counties.' +
+          (area.pos ? ' MyBlue Plus also lists this county.' : '') +
+          ' Confirm each plan for your ZIP with Get Covered Illinois.',
+      ),
+    );
+    const fields = el('div', null, 'fields');
+    variant.id = 'ilVariant';
+    for (const name of ['Base', 'Silver 73', 'Silver 87', 'Silver 94'])
+      variant.append(new Option(name, name));
+    pharmacy.id = 'ilPharmacy';
+    pharmacy.append(new Option('Participating', 'other'), new Option('Preferred', 'preferred'));
+    field(fields, 'Silver version on your quote', variant);
+    field(fields, 'Retail pharmacy where rates differ', pharmacy);
+    variant.onchange = pharmacy.onchange = update;
+    rates.append(fields, el('p', 'Other options · Include only if shown on your marketplace quote.', 'hint'));
+    for (const [key, text] of [
+      ['bav', 'Blue Precision HMO · Chicago, Peoria and Rockford areas'],
+      ['bhd', 'BlueCare Direct HMO · parts of the Chicago area'],
+      ['security', 'Security · catastrophic coverage if eligible'],
+    ]) {
+      const input = el('input');
+      input.type = 'checkbox';
+      input.id = 'il-' + key;
+      input.onchange = update;
+      optional.set(key, input);
+      const label = el('label', null, 'check');
+      label.append(input, document.createTextNode(' ' + text));
+      rates.append(label);
+    }
+  }
   if (nm) {
     rates.append(
       link('BCBSNM statewide coverage (PDF) ↗', data.network + '#page=2'),
@@ -395,7 +438,7 @@ export async function show(box, fips, county, state) {
     link('family limits ↗', data.familySource),
     ' for everyone.',
   );
-  if (nm)
+  if (nm || il)
     limitsNote.textContent =
       'Each person has an individual deductible and spending limit. Spending also counts toward the family limits shown in each plan summary.';
   if (maine)
@@ -611,11 +654,11 @@ export async function show(box, fips, county, state) {
           ? 'BCBS '
           : plan.variant && maine
             ? 'Harvard Pilgrim · '
-            : ma || nm
+            : ma || nm || il
               ? ''
               : 'Standard ') +
           plan.name +
-          (nm ? ' · ' + plan.variant : '') +
+          (nm || (il && plan.id.startsWith('s')) ? ' · ' + plan.variant : '') +
           ' ↗',
         plan.source,
       ),
@@ -641,6 +684,15 @@ export async function show(box, fips, county, state) {
       rule,
       care,
     );
+    if (il && plan.firstPrimaryCopay)
+      card.insertBefore(
+        el(
+          'p',
+          'First three primary care visits cost up to $20 each. Virtual visits can count toward this allowance.',
+          'hint',
+        ),
+        rule,
+      );
     if (plan.plus) card.insertBefore(el('p', 'Preferred providers only', 'hint'), rule);
     const thresholds = el('p', null, 'small');
     card.insertBefore(thresholds, rule);
@@ -708,6 +760,14 @@ export async function show(box, fips, county, state) {
         card.hidden = !type.value || !plan.types.includes(type.value);
         if (card.hidden) continue;
       }
+      if (il) {
+        const hidden =
+          (plan.id.startsWith('s') && plan.variant !== variant.value) ||
+          (optional.has(plan.network) && !optional.get(plan.network).checked) ||
+          (plan.firstPrimaryCopay && !optional.get('security').checked);
+        thresholds.parentElement.hidden = !!hidden;
+        if (hidden) continue;
+      }
       if (maine || nm) {
         const hidden = (plan.variant ?? '') !== variant.value;
         thresholds.parentElement.hidden = hidden;
@@ -735,14 +795,21 @@ export async function show(box, fips, county, state) {
         : 'Your monthly premium after savings ($)';
       quote.parentElement.firstChild.textContent = label;
       quote.setAttribute('aria-label', label + ' for ' + plan.name);
-      const resolved = nm
-        ? lines.map((line, i) => {
-            const rx = rows[i].rx;
-            if (!rx) return line;
-            const info = rx.resolve(plan);
-            return { ...line, service: info.service, info, name: rx.name };
+      const resolved = il
+        ? lines.map((line) => {
+            if (active.benefits[line.service]) return line;
+            if (line.service.endsWith('generic drugs')) return { ...line, service: 'Generic drugs' };
+            if (line.service.endsWith('specialty drugs')) return { ...line, service: 'Specialty drugs' };
+            return line;
           })
-        : lines;
+        : nm
+          ? lines.map((line, i) => {
+              const rx = rows[i].rx;
+              if (!rx) return line;
+              const info = rx.resolve(plan);
+              return { ...line, service: info.service, info, name: rx.name };
+            })
+          : lines;
       const costs = designCosts(
         active,
         ma
@@ -882,13 +949,15 @@ export async function show(box, fips, county, state) {
   box.replaceChildren(
     el(
       'p',
-      nm
-        ? 'Compare 2027 BCBS New Mexico and Presbyterian plans, including selected reduced-cost versions. The main comparison still shows 2026 plans. Each plan name links to its 2027 benefit summary.'
-        : ma
-          ? 'The main plan cards use 2026 data. Use this 2027 directory to check product names, then estimate care if you qualify for ConnectorCare.'
-          : maine
-            ? 'Compare seven Clear Choice designs or select Harvard Pilgrim for plan-specific costs, including reduced Silver levels. Use the version confirmed by CoverME.gov. Availability varies by ZIP. The main comparison uses 2026 plans.'
-            : 'Compare 2027 standard designs. Check the exact design on your plan. Silver 73, 87 and 94 require eligibility for reduced cost sharing. Other designs and insurer exceptions can differ.',
+      il
+        ? 'Estimate 2027 care on Blue Cross and Blue Shield of Illinois plans. Enter your monthly quotes after savings to compare annual totals. The main comparison still uses 2026 plans.'
+        : nm
+          ? 'Compare 2027 BCBS New Mexico and Presbyterian plans, including selected reduced-cost versions. The main comparison still shows 2026 plans. Each plan name links to its 2027 benefit summary.'
+          : ma
+            ? 'The main plan cards use 2026 data. Use this 2027 directory to check product names, then estimate care if you qualify for ConnectorCare.'
+            : maine
+              ? 'Compare seven Clear Choice designs or select Harvard Pilgrim for plan-specific costs, including reduced Silver levels. Use the version confirmed by CoverME.gov. Availability varies by ZIP. The main comparison uses 2026 plans.'
+              : 'Compare 2027 standard designs. Check the exact design on your plan. Silver 73, 87 and 94 require eligibility for reduced cost sharing. Other designs and insurer exceptions can differ.',
     ),
     rates,
     ...(maine ? [silverLimits(data), maineOptions] : []),
@@ -910,7 +979,16 @@ export async function show(box, fips, county, state) {
           ),
         ]
       : []),
-    ...(!maine && !ma && !nm
+    ...(il
+      ? [
+          el(
+            'p',
+            'Use in-network prices. Enter facility and physician charges separately for surgery and hospital stays. For 30-day fills, check the drug tier on each plan. Four-tier plans combine the two generic tiers and the two specialty tiers. Specialty pharmacy requirements, insulin caps and other exceptions can change your costs.',
+            'hint',
+          ),
+        ]
+      : []),
+    ...(!maine && !ma && !nm && !il
       ? [
           el(
             'p',
@@ -932,15 +1010,20 @@ export async function show(box, fips, county, state) {
     ),
     summary,
     results,
-    nm
-      ? link('Check eligibility and get 2027 quotes on BeWell ↗', 'https://bewellnm.com/')
-      : ma
-        ? link(
-            'Check ConnectorCare eligibility and benefits ↗',
-            'https://betterhealthconnector.com/wp-content/uploads/ConnectorCare-Overview-2027-ENG.pdf',
-          )
-        : maine
-          ? link('Check 2027 plans and get quotes at CoverME.gov ↗', 'https://www.coverme.gov/')
-          : link('Check 2027 plans and get quotes at Access Health CT ↗', 'https://www.accesshealthct.com/'),
+    il
+      ? link('Check plans and quotes at Get Covered Illinois ↗', 'https://getcovered.illinois.gov/')
+      : nm
+        ? link('Check eligibility and get 2027 quotes on BeWell ↗', 'https://bewellnm.com/')
+        : ma
+          ? link(
+              'Check ConnectorCare eligibility and benefits ↗',
+              'https://betterhealthconnector.com/wp-content/uploads/ConnectorCare-Overview-2027-ENG.pdf',
+            )
+          : maine
+            ? link('Check 2027 plans and get quotes at CoverME.gov ↗', 'https://www.coverme.gov/')
+            : link(
+                'Check 2027 plans and get quotes at Access Health CT ↗',
+                'https://www.accesshealthct.com/',
+              ),
   );
 }

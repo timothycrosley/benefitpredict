@@ -1436,11 +1436,37 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
       '$388.04',
     ]);
     assert.match(await page.textContent('#referenceResults'), /United.*HCSC/);
+    assert.ok(!urls.some((u) => u.includes('/standards/IL2027')));
+    await page.click('#standardDesigns > summary');
+    await page.waitForSelector('#ilVariant');
+    const ilCards = page.locator('.designGrid .panel:visible');
+    assert.equal(await ilCards.count(), 12);
+    await page.selectOption('#ilVariant', 'Silver 87');
+    await page.selectOption('#designCare .fields select:first-of-type', 'Preferred generic drugs');
+    await page.fill('#designCare .fields input:not([required])', '100');
+    const champion = ilCards.filter({ hasText: 'Blue Choice Preferred Silver PPO - Champion' });
+    await champion.locator('input').fill('100');
+    assert.match(await champion.textContent(), /With premiums · [$]1,210.00/);
+    await page.selectOption('#ilPharmacy', 'preferred');
+    assert.match(await champion.textContent(), /With premiums · [$]1,200.00/);
+    await page.check('#il-bav');
+    assert.equal(await ilCards.count(), 20);
+    await audit();
     await page.selectOption('#county', '17111');
     await page.click('#currentPremiums > summary');
     await page.waitForSelector('#referenceResults strong');
     await page.fill('#referenceAges', '21');
     assert.match(await page.textContent('#referenceNotes'), /conflicting lowest price/);
+    await page.click('#standardDesigns > summary');
+    await page.waitForSelector('#ilVariant');
+    assert.equal(await ilCards.count(), 7);
+    assert.equal(
+      await page
+        .locator('.designGrid')
+        .getByText(/MyBlue Plus/)
+        .count(),
+      0,
+    );
     assert.deepEqual(await page.locator('#referenceResults strong').allTextContents(), [
       '$330.79',
       '$544.39',
