@@ -2079,3 +2079,44 @@ test('Facility fees remain separate and use the correct California deductible an
   const bronze = plans.find((p) => p.design === 'Bronze');
   assert.equal(estimateCare(bronze, procedure, 5500).owe, 580);
 });
+
+test('CareFirst Virginia separates direct Silver pricing and honors per-person visit limits', () => {
+  const { plans, bands } = JSON.parse(
+    readFileSync(new URL('../site/us/standards/VA2027.json', import.meta.url)),
+  );
+  assert.equal(plans.length, 12);
+  assert.deepEqual(Object.keys(bands), ['0', '1', '2', '7', '8', '9', '10', '11']);
+  for (const p of plans) {
+    assert.equal(p.column === undefined, p.name.includes('Silver'));
+    if (p.column !== undefined) assert.equal(bands[p.column].length, 51);
+    for (const service of Object.keys(p.benefits))
+      assert.ok(designCosts(p, [{ service, amount: 300, count: 1 }]), p.name + ' ' + service);
+  }
+  assert.equal(premiumFor(bands[2], [40]), 46678);
+  assert.equal(premiumFor(bands[7], [40]), 63327);
+  assert.equal(premiumFor(bands[10], [40]), 115010);
+  assert.equal(premiumFor(bands[11], [40]), 66236);
+  const gold = plans.find((p) => p.column === 7);
+  const line = (service, count = 1, member = 0) => ({ service, count, member, amount: 300 });
+  assert.equal(designCosts(gold, [line('Preferred brand drugs', 2), line('Lab tests')]).owe, 550);
+  assert.equal(designCosts(gold, [line('Primary care')]).owe, 0);
+  assert.equal(
+    designCosts(gold, [line('Preferred brand drugs', 2), line('Preferred brand drugs', 1, 1)], 2).owe,
+    450,
+  );
+  assert.equal(plans.find((p) => p.column === 1).virtualConnect['Primary care'], 'No Charge');
+  assert.equal(
+    plans.find((p) => p.name.includes('HSA Silver')).virtualConnect['Primary care'],
+    'No Charge after deductible',
+  );
+  assert.ok(plans.every((p) => !p.virtualConnect?.Specialist));
+  const young = plans.find((p) => p.catastrophic);
+  assert.equal(
+    designCosts(
+      young,
+      [line('Primary care', 2), line('Outpatient mental health', 2), line('Primary care', 3, 1)],
+      2,
+    ).owe,
+    300,
+  );
+});

@@ -2487,3 +2487,25 @@ def test_california_additional_cost_sharing():
                     target["benefits"]
                     == design(suffix, p["network"].split()[0])["benefits"]
                 )
+
+
+def test_virginia_carefirst_age_columns():
+    import pytest
+
+    from scripts.national_virginia import read_rates
+
+    def page(start):
+        rows = ["2027 Northern Virginia Rates"]
+        for index, age in enumerate(["0-14", *map(str, range(15, 65)), "65+**"]):
+            amounts = [f"${start + i:,}.{min(index, 50):02}" for i in range(6)]
+            rows.append(" ".join([age, *amounts]))
+        return "\n".join(rows)
+
+    document = page(200) + "\f" + page(1000)
+    bands = read_rates(document)
+    assert len(bands) == 12
+    assert bands[0][0] == 20000 and bands[11][-1] == 100550
+    with pytest.raises(ValueError):
+        read_rates(document.replace("17 $", "19 $"))
+    with pytest.raises(ValueError):
+        read_rates(page(200))

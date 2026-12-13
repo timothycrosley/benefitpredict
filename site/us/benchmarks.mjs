@@ -203,6 +203,23 @@ export async function show(slot, code, fips, exchange) {
       <div id="quoteRows"></div>
     </details>`;
   const get = (id) => slot.querySelector('#' + id);
+  if (code === 'VA' && county.carriers.some((c) => c.name === 'CareFirst BlueChoice')) {
+    const panel = document.createElement('details');
+    panel.id = 'vaDesigns';
+    panel.innerHTML = '<summary>Compare CareFirst 2027 plans and yearly care costs</summary><div></div>';
+    get('carrierGuide').after(panel);
+    const content = panel.querySelector('div');
+    panel.ontoggle = async () => {
+      if (!panel.open || content.querySelector('select')) return;
+      content.textContent = 'Loading CareFirst plans…';
+      try {
+        const mod = await import('./standards.js');
+        await mod.show(content, fips, null, code, { carriers: county.carriers, zip: get('carrierZip') });
+      } catch {
+        content.textContent = 'Unable to load CareFirst plans. Close and reopen to retry.';
+      }
+    };
+  }
   if (county.carriers) carrierGuide(get('carrierGuide'), county, data.carrierSource, code);
   get('quoteLink').append(link('Get personal quotes and check savings on the marketplace', exchange));
   quotes(get('quoteRows'));

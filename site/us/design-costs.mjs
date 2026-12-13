@@ -55,6 +55,12 @@ export function designCosts(plan, lines, members = 1) {
   const visits = lines.flatMap(({ service, amount, count, member = 0 }) =>
     Array(count).fill({ service, allowed: amount, member }),
   );
+  // With a per-person-only drug deductible, nobody can satisfy another
+  // member's share. The shared ceiling can never bind before all members pay.
+  if (members > 1 && plan.perPersonDrugDeductible) {
+    const rx = plan.ded[1];
+    plan = { ...plan, family: { ...plan.family, ded: [plan.family.ded[0], [rx, members * rx]] } };
+  }
   const estimate = estimateCare(plan, visits, 0, 0, members);
   if (!estimate) return null;
   let offset = 0;
