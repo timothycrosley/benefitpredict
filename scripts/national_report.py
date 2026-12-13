@@ -29,14 +29,19 @@ def report():
     ):
         if code == "WA":
             continue
+        if code == "OR":
+            year = 2027
         c = Counter()
         plans = {}
-        rx = read(US / "rx" / (code + ".json"))
+        rx = read(US / "rx" / ("2027/OR.json" if code == "OR" else code + ".json"))
         for fips, (_, _, key) in read(US / "data" / (code + ".json")).items():
             file = US / "data" / code / (key + ".json")
+            if code == "OR":
+                file = US / "data/OR27" / (fips + ".json")
             sizes.append(len(gzip.compress(file.read_bytes(), 6)))
             ids = {p["id"]: p for p in read(file)["plans"]}
             plans.update(ids)
+            eligible = {pid + "@27" for pid in ids} if code == "OR" else ids.keys()
             c["counties"] += 1
             c["rates"] += (US / "prices" / (fips + ".json")).exists()
             local = read(US / "places" / (fips + ".json"))
@@ -45,7 +50,7 @@ def report():
                 if (
                     row[0] == "Pharmacy"
                     and isinstance(row[6], int)
-                    and ids.keys() & set(local["matches"][row[6]])
+                    and eligible & set(local["matches"][row[6]])
                 ):
                     c["stores"] += 1
             folder = US / "places" / fips
@@ -55,9 +60,10 @@ def report():
                 c["docs"] += sum(
                     1
                     for row in read(folder / (group + ".json"))
-                    if len(row) > 4 and ids.keys() & set(doc["matches"][row[4]])
+                    if len(row) > 4 and eligible & set(doc["matches"][row[4]])
                 )
         c["plans"] = len(plans)
+        c["extras"] = sum(bool(p.get("includes")) for p in plans.values())
         c["rx"] = len(rx)
         c["denials"] = sum("denied" in p.get("claims", {}) for p in plans.values())
         for k in ["rates", "stores", "docs", "rx"]:
@@ -95,6 +101,9 @@ def report():
         "KiB. This calculation uses gzip level 6 and excludes the application shell and separately loaded data.",
     )
     print("\n## Catalog totals\n")
+    print(
+        f"{totals['extras']:,} plans have at least one searchable additional benefit. Oregon uses its 2027 workbook. Its historical 2026 catalog is excluded from the totals. New Jersey’s separate 2027 premium sheet has no plan IDs and is excluded too.\n"
+    )
     print(
         f"{totals['plans']:,} plans across {totals['counties']:,} county areas. {totals['rx']:,} plans have matched drug lists and {totals['denials']:,} include insurer-level denial counts. {totals['rates']:,} counties have rate examples."
     )

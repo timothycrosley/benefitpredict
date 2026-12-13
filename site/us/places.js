@@ -109,7 +109,7 @@ function list() {
     }
     if (type === 'Pharmacy' || provider) {
       const ids = provider ? doctors.matches?.[provider.group] || [] : data.matches[extra] || [];
-      const matching = localPlans.filter(({ plan }) => ids.includes(plan.id));
+      const matching = localPlans.filter(({ plan }) => ids.includes(plan.directoryId || plan.id));
       if (matching.length) {
         const button = node(
           'button',

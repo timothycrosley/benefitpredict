@@ -45,7 +45,9 @@
         </div>
       </div>
       <div class="wrap">
+        <section id="currentRates" class="panel" hidden></section>
         <p id="year" hidden></p>
+        <details id="stateHelp" class="panel" hidden></details>
         <p id="status" role="status">Loading state directory…</p>
         <noscript>Enable JavaScript to compare plans.</noscript>
         <div id="workspace" hidden>
@@ -233,6 +235,18 @@
           <div id="results">
             <div class="controls">
               <section class="panel">
+                <label id="tierField" hidden
+                  >People on the plan<select id="tier">
+                    <option value="0">One adult</option>
+                    <option value="1">Couple</option>
+                    <option value="2">One adult and one dependent</option>
+                    <option value="3">One adult and two dependents</option>
+                    <option value="4">One adult and 3+ dependents</option>
+                    <option value="5">Couple and one dependent</option>
+                    <option value="6">Couple and two dependents</option>
+                    <option value="7">Couple and 3+ dependents</option>
+                  </select></label
+                >
                 <details id="household">
                   <summary>Household &amp; savings</summary>
                   <label
@@ -295,7 +309,14 @@
                   <label>Insurance company<select id="company"></select></label>
                   <label>Metal level<select id="metal"></select></label>
                   <label>Plan type<select id="type"></select></label>
-                  <label class="check"><input type="checkbox" id="hsa" /> HSA eligible in CMS file</label>
+                  <div id="coverageFilter">
+                    <label>Covered benefit<select id="includes"></select></label>
+                    <p class="hint">
+                      Shows plans that list this benefit as covered. Costs and limits vary. Missing entries
+                      are inconclusive.
+                    </p>
+                  </div>
+                  <label class="check"><input type="checkbox" id="hsa" /> HSA eligible</label>
                   <label class="check"><input type="checkbox" id="cat" /> Include catastrophic plans</label>
                   <p class="hint">
                     Catastrophic coverage has
@@ -345,8 +366,9 @@
             <summary>What’s included and where the data comes from</summary>
             <p>
               The preview compares individual exchange plans using the first in-network tier. It excludes
-              child-only and dental-only plans. Historical markets support one adult. In 2027 federal markets,
-              optional estimates use the second-lowest local Silver premium for essential benefits, the
+              child-only and dental-only plans. New York and Vermont use published family tiers. Other markets
+              use household ages. In 2027 federal markets, optional estimates use the second-lowest local
+              Silver premium for essential benefits, the
               <a href="https://www.irs.gov/irb/2026-31_irb">IRS contribution table</a> and
               <a href="https://aspe.hhs.gov/poverty-guidelines/">poverty guidelines</a>. Eligible Silver plans
               use the corresponding reduced cost-sharing design. Confirm eligibility with your marketplace.

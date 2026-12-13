@@ -148,9 +148,10 @@ export async function start(state, county, year, rows, add) {
   current = key;
   const token = version;
   $('drugStatus').textContent = 'Checking drug lists for local plans…';
+  const folder = state === 'OR' && year === 2027 ? '2027/' : '';
   let mapping;
   try {
-    mapping = await read(state);
+    mapping = await read(folder + state);
   } catch {
     if (token === version) current = null;
     throw new Error('Drug file index unavailable');
@@ -159,7 +160,7 @@ export async function start(state, county, year, rows, add) {
   const hashes = [...new Set(rows.map((r) => mapping[r.plan.id]).filter(Boolean))];
   await Promise.allSettled(
     hashes.map(async (hash) => {
-      const data = await read(hash);
+      const data = await read(folder + hash);
       if (token !== version || data.year !== year) return;
       const items = new Map();
       for (const [name, i] of data.rows) {

@@ -42,7 +42,7 @@ def test_national_catalog():
                 assert p["rates"] or p["id"].startswith("93689CA")
                 for prices in p["rates"].values():
                     assert (
-                        len(prices) in ((51,) if year == 2027 else (1, 47))
+                        len(prices) in ((8,) if code in {"NY", "VT"} else (51,))
                         and min(prices) > 0
                     )
                 assert len(p["examples"]) == 3
@@ -117,3 +117,57 @@ def test_us_network_and_pricing_integrity():
             assert file["year"] == data["year"] and file["rows"]
             assert all(re.fullmatch("[01?]{3}", flag) for _, flag in file["rules"])
             assert all(0 <= rule < len(file["rules"]) for _, rule in file["rows"])
+
+
+def test_oregon_2027_separate_from_archive():
+    archive = json.loads((SITE / "data/OR.json").read_bytes())
+    directory = SITE / "data/OR27"
+    assert len(archive) == 36 and {f.stem for f in directory.glob("*.json")} == set(
+        archive
+    )
+    ids = set()
+    for county, (_, area, _) in archive.items():
+        data = json.loads((directory / (county + ".json")).read_bytes())
+        assert data["year"] == 2027 and data["plans"]
+        for plan in data["plans"]:
+            ids.add(plan["id"])
+            assert plan["id"][5:7] == "OR" and plan["benefits"]
+            prices = plan["rates"][area]
+            assert len(prices) == 51 and prices == sorted(prices) and min(prices) > 0
+            if county == "41051" and plan["id"] == "63474OR0600009":
+                assert prices[40 - 14] == 64294
+    assert len(ids) == 39
+    rx = SITE / "rx/2027"
+    mapping = json.loads((rx / "OR.json").read_bytes())
+    assert mapping and set(mapping) <= ids
+    for key in set(mapping.values()):
+        assert json.loads((rx / (key + ".json")).read_bytes())["year"] == 2027
+
+
+def test_nj_2027_premiums():
+    data = json.loads((SITE / "data/nj-rates.json").read_bytes())
+    assert len(data["factors"]) == 47 and data["factors"][40 - 18] == 1278
+    assert len(data["plans"]) == 40 and sum(row[-1] for row in data["plans"]) == 15
+    assert all(
+        not re.search(r"off.exchange", r[2], re.IGNORECASE) for r in data["plans"]
+    )
+    assert ["Horizon", "Bronze", "OMNIA Bronze Value", 40262, False, False] in data[
+        "plans"
+    ]
+
+
+def test_billing_schedules():
+    groups = SITE / "prices/groups"
+    assert {f.stem for f in groups.glob("*.json")} == set(
+        json.loads((SITE / "prices/index.json").read_bytes())["counties"]
+    )
+    for path in groups.glob("*.json"):
+        prices = json.loads((SITE / "prices" / path.name).read_bytes())["prices"]
+        data = json.loads(path.read_bytes())
+        for name, _, postal, index in data["rows"]:
+            assert name and len(postal) == 5 and 0 <= index < len(data["schedules"])
+        for schedule in data["schedules"]:
+            assert schedule and schedule.keys() <= prices.keys()
+            assert all(
+                isinstance(n, int) and 100 <= n <= 1000000 for n in schedule.values()
+            )

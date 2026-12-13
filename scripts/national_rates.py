@@ -112,6 +112,20 @@ def summarize(prices):
     return result
 
 
+def billing_groups(prices):
+    # Deduplicate recurring schedules without aggregating across locations.
+    by_site = {}
+    for code, observations in prices.items():
+        for name, city, postal, amount in observations:
+            by_site.setdefault((name, city, postal), {})[code] = round(amount * 100)
+    schedules = {}
+    rows = []
+    for site, rates in sorted(by_site.items()):
+        key = tuple(sorted(rates.items()))
+        rows.append([*site, schedules.setdefault(key, len(schedules))])
+    return {"rows": rows, "schedules": [dict(schedule) for schedule in schedules]}
+
+
 def build(cache, idx, download):
     import collections
 
@@ -160,6 +174,9 @@ def build(cache, idx, download):
                 continue
             published.add(county)
             save(
+                US / "prices/groups" / (county + ".json"), billing_groups(local[county])
+            )
+            save(
                 US / "prices" / (county + ".json"),
                 {
                     "date": updated,
@@ -173,6 +190,7 @@ def build(cache, idx, download):
     for old in (US / "prices").glob("[0-9]????.json"):
         if old.stem not in published:
             old.unlink()
+            (old.parent / "groups" / old.name).unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

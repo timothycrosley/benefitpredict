@@ -47,6 +47,7 @@ export async function display(fips, p, service, use) {
             : ' · Middle half $' + q1.toFixed(2) + '–$' + q3.toFixed(2));
       box.append(btn, range);
     }
+    if (same) box.append(groupSearch(fips, matches, use));
     const a = document.createElement('a');
     a.href = 'https://www.centene.com/price-transparency-files.html';
     a.textContent = 'Centene rate files ↗';
@@ -118,4 +119,77 @@ export async function presets(fips) {
         service: catalog.codes[code][0],
       })),
     ]);
+}
+
+// The county file is fetched once per location. A name or billing code never
+// appears in a request, and a rate alone never creates a network match.
+let groupFile;
+function groupSearch(fips, matches, use) {
+  const details = document.createElement('details');
+  const title = document.createElement('summary');
+  title.textContent = 'Find a billing group’s price';
+  const caution = document.createElement('p');
+  caution.textContent =
+    'Search for the billing name on your insurance statement. These are group fee schedules. A listed rate does not confirm the group offers this service, accepts your plan or practices at a particular address.';
+  const label = document.createElement('label');
+  label.textContent = 'Billing group';
+  const input = document.createElement('input');
+  input.type = 'search';
+  input.placeholder = 'Enter at least two characters';
+  input.autocomplete = 'off';
+  label.append(input);
+  const status = document.createElement('p');
+  status.setAttribute('role', 'status');
+  const results = document.createElement('div');
+  details.append(title, caution, label, status, results);
+  let records;
+  function filter() {
+    const query = input.value.toLowerCase().trim();
+    results.replaceChildren();
+    if (!records) return;
+    status.textContent = '';
+    if (query.length < 2) return;
+    const rows = [];
+    for (const [name, city, postal, idx] of records.rows) {
+      if (!name.toLowerCase().includes(query)) continue;
+      for (const [code] of matches) {
+        const price = records.schedules[idx][code];
+        if (price) rows.push({ price, code, name, city, postal });
+      }
+    }
+    rows.sort((a, b) => a.price - b.price);
+    status.textContent = rows.length
+      ? 'Showing ' + Math.min(20, rows.length) + ' of ' + rows.length + ' matching rates, lowest first.'
+      : 'No match for this service. Try another billing name or use a quote.';
+    for (const { price, code, name, city, postal } of rows.slice(0, 20)) {
+      const button = document.createElement('button');
+      button.className = 'secondary';
+      button.textContent =
+        name +
+        ' · ' +
+        city +
+        ' ' +
+        postal +
+        ' · ' +
+        catalog.codes[code][1] +
+        ' · Use $' +
+        (price / 100).toFixed(2);
+      button.onclick = () => use(price / 100, code + ' · ' + name + ' · ' + postal);
+      results.append(button);
+    }
+  }
+  input.oninput = filter;
+  details.ontoggle = async () => {
+    if (!details.open || records) return;
+    status.textContent = 'Loading local billing groups…';
+    try {
+      if (groupFile?.id !== fips) groupFile = { id: fips, request: load('groups/' + fips) };
+      records = await groupFile.request;
+      filter();
+    } catch {
+      if (groupFile?.id === fips) groupFile = null;
+      status.textContent = 'Group prices unavailable. Use a quote from your insurer.';
+    }
+  };
+  return details;
 }

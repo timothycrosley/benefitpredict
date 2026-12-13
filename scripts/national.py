@@ -168,6 +168,22 @@ SERVICES = {
 }
 
 
+BENEFIT_FILTERS = {
+    "Routine Dental Services (Adult)": "Routine adult dental care",
+    "Basic Dental Care - Adult": "Basic adult dental care",
+    "Major Dental Care - Adult": "Major adult dental care",
+    "Routine Eye Exam (Adult)": "Adult eye exams",
+    "Hearing Aids": "Hearing aids",
+    "Acupuncture": "Acupuncture",
+    "Chiropractic Care": "Chiropractic care",
+    "Infertility Treatment": "Infertility treatment",
+    "Bariatric Surgery": "Bariatric surgery",
+    "Routine Foot Care": "Routine foot care",
+    "Diabetes Care Management": "Diabetes care management",
+    "Nutritional Counseling": "Nutrition counseling",
+}
+
+
 def sources():
     yield (
         "transparency-in-coverage-puf.zip",
@@ -438,21 +454,29 @@ def read_plans(files, companies, counties, areas, year, federal, ratings, eviden
     for pid, options in variants.items():
         assert set(options) == {"04", "05", "06"}
         plans[pid]["variants"] = options
-    if federal:
-        for r in files("benefits-and-cost-sharing", ""):
-            pid = r["standardcomponentid"]
-            label = SERVICES.get(r["benefitname"])
-            suffix = r["planid"][-2:]
-            target = (
-                plans.get(pid) if suffix == "01" else variants.get(pid, {}).get(suffix)
-            )
-            if target and label:
-                parts = [r["copayinntier1"], r["coinsinntier1"]]
-                cost = " + ".join(v for v in parts if v and v != "Not Applicable")
-                if r["iscovered"] == "Not Covered":
-                    cost = "Not covered"
-                if cost:
-                    target["benefits"][label] = cost
+    for r in files("benefits-and-cost-sharing", "benefit"):
+        pid = r["standardcomponentid"]
+        suffix = r["planid"][-2:]
+        target = plans.get(pid) if suffix == "01" else variants.get(pid, {}).get(suffix)
+        if not target:
+            continue
+        label = SERVICES.get(r["benefitname"])
+        extra = BENEFIT_FILTERS.get(r["benefitname"])
+        if extra and r["iscovered"] in {"Yes", "Covered"}:
+            target.setdefault("includes", []).append(extra)
+        if federal and label:
+            parts = [r["copayinntier1"], r["coinsinntier1"]]
+            cost = " + ".join(v for v in parts if v and v != "Not Applicable")
+            if r["iscovered"] == "Not Covered":
+                cost = "Not covered"
+            if cost:
+                target["benefits"][label] = cost
+    for plan in plans.values():
+        plan["includes"] = sorted(set(plan.get("includes", [])))
+        for variant in plan.get("variants", {}).values():
+            labels = sorted(set(variant.pop("includes", [])))
+            if labels != plan["includes"]:
+                variant["includes"] = labels
     for r in files("rate", "rates"):
         pid = r["planid"]
         if pid not in plans:
@@ -460,8 +484,6 @@ def read_plans(files, companies, counties, areas, year, federal, ratings, eviden
         age = r["age"].replace("64 and over", "64")
         if age == "0-14":
             age = "14"
-        if year != 2027 and age.isdigit() and int(age) < 18:
-            continue
         if not age and pid[5:7] in ("NY", "VT"):
             age = "flat"
         area = r["ratingareaid"].split()[-1]
@@ -471,6 +493,21 @@ def read_plans(files, companies, counties, areas, year, federal, ratings, eviden
             raise ValueError(pid)
         if age in rates and rates[age] != amount:
             raise ValueError((r, rates[age]))
+        if age == "flat":
+            tiers = [amount] + [
+                round(float(r[k]) * 100)
+                for k in (
+                    "couple",
+                    "primarysubscriberandonedependent",
+                    "primarysubscriberandtwodependents",
+                    "primarysubscriberandthreeormoredependents",
+                    "coupleandonedependent",
+                    "coupleandtwodependents",
+                    "coupleandthreeormoredependents",
+                )
+            ]
+            assert min(tiers) > 0
+            rates["tiers"] = tiers
         rates[age] = amount
     for fips, entries in locations.items():
         area = areas[fips]
@@ -483,11 +520,9 @@ def read_plans(files, companies, counties, areas, year, federal, ratings, eviden
                 rates = plan["rates"].get(code, {})
                 if rates:
                     prices[code] = (
-                        [rates["flat"]]
+                        rates["tiers"]
                         if "flat" in rates
-                        else [
-                            rates[str(i)] for i in range(14 if year == 2027 else 18, 65)
-                        ]
+                        else [rates[str(i)] for i in range(14, 65)]
                     )
             if not prices:
                 print("missing rate", fips, pid, area, list(plan["rates"]))

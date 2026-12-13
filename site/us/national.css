@@ -424,3 +424,23 @@ button:hover:not(:disabled) {
   grid-column: 1/-1;
   justify-self: start;
 }
+#rates details button {
+  display: block;
+  text-align: left;
+  overflow-wrap: anywhere;
+  margin-top: 8px;
+  max-width: 100%;
+}
+#year > button,
+#year > a {
+  display: block;
+  width: fit-content;
+  margin-top: 8px;
+}
+#stateHelp,
+#currentRates {
+  margin: 14px 0;
+}
+#stateHelp input {
+  max-width: 9rem;
+}

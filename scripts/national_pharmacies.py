@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+import gzip
 import json
 import re
 from collections import defaultdict
@@ -23,19 +24,19 @@ def build(cache):
     with (cache / "pharmacies.csv").open() as f:
         for state, z, name, address, city, phone, npi in csv.reader(f):
             lookup[npi] = (state, z, normalized(address), normalized(phone))
-    plans = {
-        p["id"]
-        for path in (US / "data").glob("??/*.json")
-        for p in json.loads(path.read_text())["plans"]
-        if p.get("ehb")
-    }
+    plans = {}
+    for path in (US / "data").glob("??/*.json"):
+        data = json.loads(path.read_bytes())
+        plans.update({p["id"]: data["year"] for p in data["plans"]})
     links = defaultdict(set)
     for url in SOURCES:
         path = filename(cache / "networks", url)
+        if not path.exists() and path.with_suffix(".json.gz").exists():
+            path = path.with_suffix(".json.gz")
         if not path.exists():
             print("Missing", url, flush=True)
             continue
-        with path.open("rb") as f:
+        with gzip.open(path) if path.suffix == ".gz" else path.open("rb") as f:
             for item in ijson.items(f, "item"):
                 npi = str(item.get("npi"))
                 if npi not in lookup:
@@ -59,7 +60,7 @@ def build(cache):
                     if (
                         pid in plans
                         and pid[5:7] == state
-                        and "2027" in map(str, plan.get("years") or [])
+                        and str(plans[pid]) in map(str, plan.get("years") or [])
                     ):
                         links[npi].add(pid)
         print(url, len(links), flush=True)

@@ -171,8 +171,17 @@ def locations(cache, community, raw, index, postal, centers, out):
             info,
         )
     listed = json.loads((cache / "listed.json").read_text())
+    allowed = {}
     for fips, local in counties.items():
         local["matches"] = {}
+        state = index[fips]
+        key = json.loads((US / "data" / (state + ".json")).read_bytes())[fips][2]
+        allowed[fips] = {
+            p["id"]
+            for p in json.loads((US / "data" / state / (key + ".json")).read_bytes())[
+                "plans"
+            ]
+        }
     with (cache / "pharmacies.csv").open() as src:
         for state, z, name, address, city, phone, npi in sorted(
             set(map(tuple, csv.reader(src)))
@@ -180,9 +189,13 @@ def locations(cache, community, raw, index, postal, centers, out):
             if name == "<UNAVAIL>":
                 raise ValueError("Missing pharmacy name")
             fips = postal.get((state, z))
-            if fips and npi in listed:
+            values = (
+                tuple(pid for pid in listed.get(npi, ()) if pid in allowed[fips])
+                if fips
+                else ()
+            )
+            if values:
                 matches = counties[fips]["matches"]
-                values = tuple(listed[npi])
                 group = matches.setdefault(values, len(matches))
                 add("Pharmacy", state, z, name, address, city, phone, group)
             else:
@@ -207,6 +220,10 @@ def doctors(community, postal, out, cache):
         for fips, (_, _, key) in json.loads(path.read_text()).items():
             data = json.loads((US / "data" / path.stem / (key + ".json")).read_text())
             allowed[fips] = {p["id"] for p in data["plans"]}
+    for file in (US / "data/OR27").glob("*.json"):
+        allowed[file.stem].update(
+            p["id"] + "@27" for p in json.loads(file.read_bytes())["plans"]
+        )
     match_groups = defaultdict(dict)
     # Group locations and specialties to avoid sending the same strings repeatedly.
     places = defaultdict(dict)

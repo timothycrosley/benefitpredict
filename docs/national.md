@@ -10,15 +10,23 @@ See the [state-by-state coverage report](us-coverage.md) for product counts, rat
 | --- | --- | ---: | ---: | ---: |
 | CMS federal marketplace | 29 states | 2027 | 2,019 | 90,939 |
 | CMS state marketplaces and Oregon's federal file | 20 states and DC | 2026 | 1,085 | 51,233 |
+| Oregon comparison workbook | Oregon | 2027 | 36 | 694 |
 | Washington filings | Washington | 2027 | 39 | [Separate audit](wa-coverage.md) |
 
-The historical markets are CA, CO, CT, DC, GA, ID, IL, KY, MA, MD, ME, MN, NJ, NM, NV, NY, OR, PA, RI, VA and VT. Their 2026 prices must stay separate from 2027 shopping. Oregon switched platforms for 2027. See [HealthCare.gov's state directory](https://www.healthcare.gov/marketplace-in-your-state/).
+Historical catalogs are available for CA, CO, CT, DC, GA, ID, IL, KY, MA, MD, ME, MN, NJ, NM, NV, NY, OR, PA, RI, VA and VT. Their 2026 prices must stay separate from 2027 shopping. Oregon switched platforms for 2027. See [HealthCare.gov's state directory](https://www.healthcare.gov/marketplace-in-your-state/).
+
+## State supplements
+
+- Oregon defaults to [2027 plans from the state regulator](https://dfr.oregon.gov/healthrates/pages/plan-comparison-tool.aspx). Multiply the published age-40 examples by the [age factor](https://dfr.oregon.gov/healthrates/Documents/rate-filings/bridespan-rate-tables-individual-2027.pdf#page=2) divided by 1.278. Premiums are approximate. The workbook excludes reduced cost-sharing variants. No subsidy or standardized annual care example is inferred. The 2026 view stays available at the same county URL with /2026 appended to the fragment. The year-specific drug list directory and @27 clinician IDs prevent cross-year matches.
+- The [New Jersey premium sheet](https://www.nj.gov/dobi/division_insurance/ihcseh/ihcrates2027.pdf) includes conflicting marketplace marks on some plans named off exchange. Exclude those names. Of 40 remaining marketplace rows, show 15 with footnote 8 separately because the source does not specify participating counties. These age-based premiums for one person stay separate from the historical estimates.
+- Each state links directly to its [official exchange](https://www.cms.gov/cciio/resources/fact-sheets-and-faqs/state-marketplaces). The state help panel links to program rules for California, Colorado, Connecticut, Oregon and New Jersey. Its income guidelines use household size and the applicable 2026 poverty guidelines. The visitor must confirm eligibility. No state aid is deducted.
+- The covered benefit filter uses positive coverage flags for selected benefits in the CMS filings, with variant overrides. The cards highlight benefits listed by fewer than half of local plans. Coverage can come with copays, visit caps, exclusions and other conditions.
 
 ## Matching and limitations
 
 - Use the [CMS Exchange files](https://www.cms.gov/marketplace/resources/data/public-use-files) and [state-based files](https://www.cms.gov/marketplace/resources/data/state-based-public-use-files). Match standard on-exchange individual medical variants ending in -01. Exclude child-only plans, including eight NY products marked child-only in their names despite their offering field. Join [rate review issuer names](https://www.cms.gov/marketplace/resources/data/rate-review-data) by state and issuer when absent. Company names can be legal entities.
 - Match service areas by issuer and service area ID. Expand statewide records using the [Census county gazetteer](https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.html). Connecticut retains the eight historical insurance counties. Partial counties use the exact listed ZIP. The CMS geographic rating area pages linked in the preview map counties to rates, with ZIP prefixes in Alaska, Massachusetts and Los Angeles County. The user supplies the matching county and ZIP. No address verification is performed.
-- Compare base premiums in integer cents before tobacco adjustments. Forty California listings for issuer 93689 have no matching county rate. Never copy a price from another region. Historical markets show one adult. The federal 2027 comparison rates each enrollee, counting up to three children under 21. It assumes all covered people under 21 are dependents.
+- Compare base premiums in integer cents before tobacco adjustments. Forty California listings for issuer 93689 have no matching county rate. Never copy a price from another region. New York and Vermont use eight published household tiers. The other catalogs rate each enrollee, counting up to three children under 21. It assumes all covered people under 21 are dependents.
 - Optional 2027 federal savings assume everyone enrolling qualifies. Compute the local second-lowest Silver benchmark before filtering, apply essential benefit shares, the [IRS contribution table](https://www.irs.gov/irb/2026-31_irb) and [poverty guidelines](https://aspe.hhs.gov/poverty-guidelines/), and substitute Silver variants 04, 05 or 06 where applicable. This does not check Medicaid, CHIP, immigration or employer eligibility, split households or state assistance.
 - Annual estimates combine premiums with one standardized coverage example or a sequence of services for one person. The latter uses the same allowed prices across plans to isolate cost sharing. Unsupported combinations stay unpriced. Check first-visit rules, facility fees, limits and exclusions in the plan documents. Historical markets often require manual entry of benefits.
 - [CMS quality ratings](https://www.cms.gov/marketplace/about/health-insurance-quality-initiatives/downloads) require an exact year, state, issuer and plan type match. Historical claims and appeal counts come from the CMS transparency file and describe an insurer. Neither predicts the outcome of a particular claim.
@@ -28,15 +36,15 @@ The historical markets are CA, CO, CT, DC, GA, ID, IL, KY, MA, MD, ME, MN, NJ, N
 - [CMS machine-readable directory index](https://download.cms.gov/marketplace-puf/2027/machine-readable-url-puf.zip) and issuer files supply plan IDs and years. Review the three national URL lists in scripts before each refresh. Drug searches keep strength, formulation, tier, preapproval, step therapy and quantity flags separate. Pinned medicine rules do not affect cost estimates.
 - [NPPES](https://download.cms.gov/nppes/NPI_Files.html) supplies retail pharmacy registrations. A plan match requires the NPI, state, ZIP and street address or phone. [CMS provider data](https://data.cms.gov/provider-data/) supplies clinicians and hospitals. Match clinicians by NPI, ZIP and normalized street. Check both directories against the county plan list. Many networks are missing. A listing alone provides no evidence of coverage or availability.
 - [HRSA](https://data.hrsa.gov/) supplies health centers. Maps use Census county outlines and approximate ZIP locations. ZIPs spanning multiple counties are assigned to the largest overlap. The map can omit nearby sites and place multiple sites at one point.
-- [Centene files](https://www.centene.com/price-transparency-files.html) provide Ambetter commercial benchmarks by billing code. The pipeline matches the product prefix, groups rates by billing organization and reports a county median and middle half. These figures are examples even for a matching product. They cannot confirm a specific clinic price. The coverage report includes available benchmark files in historical markets even when a plan lacks the benefit data to use them.
+- [Centene files](https://www.centene.com/price-transparency-files.html) provide Ambetter commercial benchmarks by billing code. The pipeline matches the product prefix, groups rates by billing organization and reports a county median and middle half. When the product prefix matches, a visitor can load that county’s billing-group schedules and select a specific price. The ZIP comes from the registry. These figures are examples even for a matching product. They cannot confirm a specific clinic price. The coverage report includes available benchmark files in historical markets even when a plan lacks the benefit data to use them.
 
 ## Rebuild
 
-Run from the repository root with uv, Python 3.12+, curl, Rust and Node. Use a review branch and a fresh disk directory with at least 35 GiB available. The national pipeline writes into site/us and leaves the Washington pipeline independent.
+Run from the repository root with uv, Python 3.12+, curl, Rust, Node and Poppler (pdftotext). Use a review branch and a fresh disk directory with at least 50 GiB available. The national pipeline writes into site/us and leaves the Washington pipeline independent.
 
 ```sh
 bash scripts/national_refresh.sh "$HOME/.cache/benefitpredict/national-$(date +%Y%m%d)"
-uv run --with pytest pytest -q
+uv run --with pytest python -m pytest -q
 node --test tests/*.test.mjs
 # With the local server and Playwright dependencies described in README
 node tests/national-browser.cjs

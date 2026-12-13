@@ -1,6 +1,7 @@
 // Premium amounts are cents. Benefit amounts and care examples are dollars.
-export function premiumFor(band, ages) {
+export function premiumFor(band, ages, tier = 0) {
   if (!band) return null;
+  if (band.length === 8) return band[tier] ?? null;
   if (band.length === 1) return ages.length === 1 ? band[0] : null;
   if (band.length === 47) return ages.length === 1 ? (band[Math.min(64, ages[0]) - 18] ?? null) : null;
   const rated = [...ages].sort((a, b) => b - a);
@@ -12,18 +13,18 @@ export function premiumFor(band, ages) {
   }, 0);
 }
 
-export function price(plan, area, age, scenario) {
-  const premium = premiumFor(plan.rates[area], Array.isArray(age) ? age : [age]);
+export function price(plan, area, age, scenario, tier = 0) {
+  const premium = premiumFor(plan.rates[area], Array.isArray(age) ? age : [age], tier);
   const care = scenario === -1 ? 0 : plan.examples[scenario];
   const total = premium == null || care == null ? null : premium * 12 + care * 100;
   const max = plan.max.includes(null) ? null : plan.max.reduce((a, b) => a + b, 0);
   return { plan, premium, care, total, ded: plan.ded[0], max };
 }
 
-export function localPlans(plans, area, zip, age, scenario) {
+export function localPlans(plans, area, zip, age, scenario, tier = 0) {
   const code = typeof area === 'string' ? area : area[zip.slice(0, 3)];
   if (!code || (zip && !/^\d{5}$/.test(zip))) return [];
-  return plans.filter((p) => !p.zips || p.zips.includes(zip)).map((p) => price(p, code, age, scenario));
+  return plans.filter((p) => !p.zips || p.zips.includes(zip)).map((p) => price(p, code, age, scenario, tier));
 }
 
 export function sortBy(key) {

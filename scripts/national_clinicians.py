@@ -18,8 +18,8 @@ def street(value):
     return re.sub("[^A-Z0-9]", "", value.upper())
 
 
-def extract(path, plans):
-    out = path.with_suffix(".csv.gz")
+def extract(path, plans, override=False):
+    out = path.with_suffix(".oregon.csv.gz" if override else ".csv.gz")
     if out.exists() and out.stat().st_mtime > path.stat().st_mtime:
         return
     temp = out.with_suffix(".part")
@@ -35,7 +35,7 @@ def extract(path, plans):
             for p in row.get("plans") or []:
                 pid = p.get("plan_id")
                 if pid in plans and str(plans[pid]) in map(str, p.get("years") or []):
-                    matches.add(pid)
+                    matches.add(pid + "@27" if override else pid)
             if not matches:
                 continue
             for address in row.get("addresses") or []:
@@ -62,10 +62,17 @@ if __name__ == "__main__":
     for path in (US / "data").glob("??/*.json"):
         obj = json.loads(path.read_text())
         plans.update({p["id"]: obj["year"] for p in obj["plans"]})
+    oregon = {
+        p["id"]: 2027
+        for path in (US / "data/OR27").glob("*.json")
+        for p in json.loads(path.read_bytes())["plans"]
+    }
     for url in URLS:
         path = filename(directory, url)
         if path.exists():
             print("Checking", url, flush=True)
             extract(path, plans)
+            if "providers-OR" in url:
+                extract(path, oregon, True)
         else:
             print("Missing", url, flush=True)

@@ -95,3 +95,11 @@ test('Bill engine caps visits, accounts for prior balances, and leaves unclear r
   assert.equal(estimateCare(p, items, 100, 100).owe, 45);
   assert.equal(estimateCare(p, [{ service: 'Emergency room', allowed: 500 }]), null);
 });
+
+test('family tiers use published prices even for multiple dependents', () => {
+  const tiers = [78451, 156901, 133366, 133366, 133366, 223584, 223584, 223584];
+  assert.equal(premiumFor(tiers, [35], 0), 78451);
+  assert.equal(premiumFor(tiers, [35], 4), 133366);
+  assert.equal(premiumFor(tiers, [35], 7), 223584);
+  assert.equal(premiumFor(tiers, [35], 8), null);
+});

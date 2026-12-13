@@ -89,15 +89,17 @@ def extract(path, plans):
     return result
 
 
-def publish(cache, out):
+def publish(cache, out, *, oregon=False):
     plans = {}
-    for path in (US / "data").glob("??/*.json"):
+    for path in (US / "data").glob("OR27/*.json" if oregon else "??/*.json"):
         obj = json.loads(path.read_text())
         for p in obj["plans"]:
             plans[p["id"]] = obj["year"]
     grouped = defaultdict(set)
     links = defaultdict(set)
     for url in SOURCES:
+        if oregon and not ("cambiahealth" in url or "drugs-OR" in url):
+            continue
         path = filename(cache, url)
         if not path.exists():
             print("Missing", url, flush=True)
@@ -164,3 +166,4 @@ if __name__ == "__main__":
         with ThreadPoolExecutor(4) as pool:
             list(pool.map(lambda url: download(args.cache, url), SOURCES))
     publish(args.cache, args.out)
+    publish(args.cache, args.out / "2027", oregon=True)

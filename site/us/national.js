@@ -1,3 +1,4 @@
+import { showStateHelp } from './assistance.js';
 import { localPlans, sortBy, applySavings, federal2027, estimateCare } from './compare.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -18,6 +19,32 @@ let active = 'results',
 let placesModule,
   rxModule,
   networks = new Map();
+// CMS state-marketplaces directory, plan year 2027.
+const exchanges = {
+  CA: 'https://www.coveredca.com/',
+  CO: 'https://connectforhealthco.com/',
+  CT: 'https://www.accesshealthct.com/',
+  DC: 'https://dchealthlink.com/',
+  GA: 'https://georgiaaccess.gov/',
+  ID: 'https://www.yourhealthidaho.org/',
+  IL: 'https://getcovered.illinois.gov/',
+  KY: 'https://kynect.ky.gov/s/?language=en_US',
+  ME: 'https://www.coverme.gov/',
+  MD: 'https://www.marylandhealthconnection.gov/',
+  MA: 'https://www.mahealthconnector.org/',
+  MN: 'https://www.mn.gov/hix/',
+  NV: 'https://www.nevadahealthlink.com/',
+  NJ: 'https://nj.gov/getcoverednj/',
+  NM: 'https://www.bewellnm.com/',
+  NY: 'https://nystateofhealth.ny.gov/',
+  OR: 'https://explorehealthor.gov/',
+  PA: 'https://www.pennie.com/',
+  RI: 'https://www.healthsourceri.com/',
+  VT: 'https://healthconnect.vermont.gov/',
+  VA: 'https://www.marketplace.virginia.gov/',
+};
+let archiveOR = false;
+const isOregon = () => state.value === 'OR' && !archiveOR;
 function mode(id) {
   active = id;
   for (const btn of $('modes').children) {
@@ -176,6 +203,21 @@ function card({ plan: p, premium, care, total, ded, max, discount }, scenario) {
       'small',
     ),
   );
+  if (p.includes?.length) {
+    details.append(
+      element('strong', 'Other covered benefits'),
+      element('p', p.includes.join(' · '), 'small'),
+      element(
+        'p',
+        'Check the plan document for eligibility, cost sharing, annual limits and exclusions.',
+        'hint',
+      ),
+    );
+    const chosen = $('includes').value;
+    const highlights = p.includes.filter((name) => name === chosen || (rareBenefits.has(name) && !chosen));
+    if (highlights.length)
+      article.append(element('p', highlights.slice(0, 3).join(' · ') + ' · Check limits', 'applied'));
+  }
   if (p.rating)
     details.append(
       element(
@@ -279,6 +321,7 @@ function hide(message) {
   $('cards').replaceChildren();
 }
 
+let rareBenefits = new Set();
 function render() {
   if (!plans.length) return;
   if (!age.validity.valid) return hide('Enter a whole age from 18 to 120.');
@@ -288,8 +331,11 @@ function render() {
   if (typeof area !== 'string' && !area[postal.slice(0, 3)])
     return hide('This ZIP prefix is outside the published rating areas. Check the county and ZIP.');
   const scenario = +$('scenario').value;
-  yearNow = states[state.value][1];
-  const family = yearNow === 2027;
+  yearNow = isOregon() ? 2027 : states[state.value][1];
+  const family = !['NY', 'VT'].includes(state.value);
+  $('tierField').hidden = family;
+  const federal = yearNow === 2027 && !isOregon();
+  $('household').querySelector('summary').textContent = federal ? 'Household & savings' : 'Household ages';
   $('household').hidden = !family;
   const others =
     family && $('ages').value.trim()
@@ -300,7 +346,8 @@ function render() {
   const ages = [age.valueAsNumber, ...others];
   const invalidAge = ages.some((n) => !Number.isInteger(n) || n > 120);
   const size = $('size').value ? Number($('size').value) : ages.length;
-  const useAid = family && $('aid').checked;
+  $('aid').closest('label').hidden = !federal;
+  const useAid = federal && $('aid').checked;
   $('incomeFields').hidden = !useAid;
   const invalidAid =
     useAid &&
@@ -309,7 +356,8 @@ function render() {
       size > 99 ||
       !$('income').value ||
       !$('income').validity.valid);
-  let local = invalidAge || invalidAid ? [] : localPlans(plans, area, postal, ages, scenario);
+  let local =
+    invalidAge || invalidAid ? [] : localPlans(plans, area, postal, ages, scenario, +$('tier').value);
   const help =
     useAid && !invalidAid && !invalidAge
       ? federal2027(local, state.value, size, Number($('income').value))
@@ -429,10 +477,24 @@ function render() {
     choice.append(label + ' ', remove);
     $('store').append(choice);
   }
+  const counts = new Map();
+  for (const { plan } of local)
+    for (const label of plan.includes || []) counts.set(label, (counts.get(label) || 0) + 1);
+  rareBenefits = new Set([...counts].filter(([, n]) => n < local.length / 2).map(([name]) => name));
+  const previous = $('includes').value;
+  if (!invalidAge && !invalidAid) {
+    $('coverageFilter').hidden = !counts.size;
+    $('includes').replaceChildren(
+      new Option('Any benefit', ''),
+      ...[...counts].sort().map(([label, n]) => new Option(label + ' (' + n + ')', label)),
+    );
+    if (counts.has(previous)) $('includes').value = previous;
+  }
   const matches = local.filter(({ plan: p }) =>
     onlySelected
       ? selected.has(p.id)
       : [...networks.values()].every((ids) => ids.includes(p.id)) &&
+        (!$('includes').value || p.includes?.includes($('includes').value)) &&
         (!$('hsa').checked || p.hsa) &&
         ($('cat').checked || p.metal !== 'Catastrophic') &&
         Object.entries(filters).every(([id, key]) => !$(id).value || $(id).value === p[key]),
@@ -440,7 +502,8 @@ function render() {
   matches.sort(sortBy($('sort').value));
   $('filters').querySelector('summary').textContent =
     'Filter plans' +
-    (matches.length < local.length && ($('hsa').checked || Object.keys(filters).some((id) => $(id).value))
+    (matches.length < local.length &&
+    ($('includes').value || $('hsa').checked || Object.keys(filters).some((id) => $(id).value))
       ? ' · Active'
       : '');
   $('count').textContent = matches.length + (matches.length === 1 ? ' plan' : ' plans');
@@ -562,9 +625,7 @@ function bill() {
     service.replaceChildren(...choices.map((k) => new Option(k, k)));
   if (p) service.value = p.benefits[old] ? old : p.benefits['Primary care'] ? 'Primary care' : service.value;
   $('rateUsed').textContent = reference
-    ? 'Using Ambetter’s county benchmark for ' +
-      reference +
-      '. Change the price above to use a personal quote.'
+    ? 'Using an Ambetter rate example for ' + reference + '. Change the price above to use a personal quote.'
     : '';
   const percent = $('method').value === 'percent';
   $('share').max = percent ? '100' : '1000000';
@@ -633,8 +694,10 @@ $('addVisit').onclick = () => {
 function resetFilters() {
   for (const [id, key] of Object.entries(filters)) {
     const values = [...new Set(plans.map((p) => p[key]))].sort();
+    $(id).closest('label').hidden = values.every((v) => !v);
     $(id).replaceChildren(new Option('All', ''), ...values.map((v) => new Option(v, v)));
   }
+  $('includes').value = '';
   $('cat').checked = $('hsa').checked = false;
   limit = 12;
 }
@@ -652,16 +715,21 @@ async function selectCounty() {
   zip.value = '';
   $('zipField').hidden = true;
   const id = county.value;
-  history.replaceState(null, '', '#' + state.value + (id ? '/' + id : ''));
+  history.replaceState(null, '', '#' + state.value + (id ? '/' + id : '') + (archiveOR ? '/2026' : ''));
   hide(id ? 'Loading plans…' : 'Choose a county to see its plans.');
   if (!id) return;
   const [name, region, file] = counties[id];
   try {
-    const data = await load(state.value + '/' + file);
+    const data = await load(isOregon() ? 'OR27/' + id : state.value + '/' + file);
     if (current !== request) return;
-    if (data.year !== states[state.value][1]) throw new Error('Year mismatch');
+    if (data.year !== (isOregon() ? 2027 : states[state.value][1])) throw new Error('Year mismatch');
     area = region;
     plans = data.plans;
+    for (const option of $('scenario').options) if (+option.value >= 0) option.disabled = isOregon();
+    if (isOregon()) {
+      for (const plan of plans) plan.directoryId = plan.id + '@27';
+      if (+$('scenario').value >= 0) $('scenario').value = '-1';
+    }
     $('zipField').hidden = typeof area === 'string' && !plans.some((p) => p.zips);
     document.title = name + ', ' + state.value + ' · ' + data.year + ' plans · BenefitPredict';
     resetFilters();
@@ -691,9 +759,27 @@ async function selectCounty() {
   }
 }
 
-async function selectState(wanted) {
+async function selectState(wanted, archive = false) {
+  archiveOR = state.value === 'OR' && archive;
   const current = ++request;
   const code = state.value;
+  showStateHelp($('stateHelp'), code);
+  const box = $('currentRates');
+  box.controller?.abort();
+  box.hidden = true;
+  if (code === 'NJ') {
+    const controller = (box.controller = new AbortController());
+    Promise.all([import('./nj.js'), load('nj-rates')])
+      .then(([m, data]) => {
+        if (!controller.signal.aborted) m.priceTable(box, data, age);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          box.textContent = 'Check current rates on Get Covered New Jersey.';
+          box.hidden = false;
+        }
+      });
+  }
   if (code === 'WA') return location.assign('../wa/');
   plans = [];
   resetLocation();
@@ -708,18 +794,36 @@ async function selectState(wanted) {
     const data = await load(code);
     if (current !== request) return;
     counties = data;
-    const [name, year] = states[code];
+    const [name, baseYear] = states[code];
+    const year = isOregon() ? 2027 : baseYear;
     $('year').hidden = $('areaLink').hidden = false;
     $('year').className = year === 2026 ? 'archive' : '';
     $('year').replaceChildren(
       element('strong', name + ' · ' + year + (year === 2026 ? ' historical plans' : ' marketplace plans')),
     );
     $('year').append(element('span', 'Data built Dec 12, 2026 · Source dates vary', 'hint'));
-    if (year === 2026) {
-      const link = element('a', 'Check 2027 plans on your marketplace ↗');
-      link.href = 'https://www.healthcare.gov/marketplace-in-your-state/';
-      $('year').append('These rates apply only to 2026. ', link);
+    if (code === 'OR') {
+      if (isOregon())
+        $('year').append(
+          element(
+            'span',
+            'Approximate premiums before savings. Oregon publishes age-40 examples. Other ages use the state age curve. Check exact rates, service areas and eligibility with the marketplace.',
+          ),
+        );
+      const toggle = element(
+        'button',
+        archiveOR ? 'See 2027 plans' : 'See historical 2026 plans',
+        'secondary',
+      );
+      toggle.onclick = () => selectState(county.value, !archiveOR);
+      $('year').append(toggle);
     }
+    if (year === 2026) $('year').append('These rates apply only to 2026. ');
+    const official = element('a', 'Check 2027 plans and savings in ' + name + ' ↗');
+    official.href = exchanges[code] || 'https://www.healthcare.gov/see-plans/';
+    official.target = '_blank';
+    official.rel = 'noopener noreferrer';
+    $('year').append(official);
     $('areaLink').href =
       'https://www.cms.gov/cciio/programs-and-initiatives/health-insurance-market-reforms/' +
       code.toLowerCase() +
@@ -744,6 +848,7 @@ county.onchange = selectCounty;
 for (const id of [
   'age',
   'ages',
+  'tier',
   'size',
   'income',
   'aid',
@@ -753,6 +858,7 @@ for (const id of [
   'company',
   'metal',
   'type',
+  'includes',
   'cat',
   'hsa',
 ])
@@ -774,10 +880,12 @@ $('reset').onclick = () => {
 try {
   Object.assign(states, await load('states'));
   for (const [code, [name, year]] of Object.entries(states).sort((a, b) => a[1][0].localeCompare(b[1][0])))
-    state.add(new Option(name + ' · ' + year, code));
-  const [code, id] = location.hash.slice(1).split('/');
+    state.add(
+      new Option(name + ' · ' + (code === 'OR' ? 2027 : code === 'NJ' ? '2027 rates + 2026' : year), code),
+    );
+  const [code, id, historyYear] = location.hash.slice(1).split('/');
   state.value = Object.hasOwn(states, code) ? code : '';
-  await selectState(id);
+  await selectState(id, historyYear === '2026');
 } catch {
   hide('State directory unavailable. Please reload the page.');
 }
