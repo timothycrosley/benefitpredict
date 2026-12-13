@@ -1276,6 +1276,19 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     assert.match(await selectRx.textContent(), /First fill · \$15[.]00/);
     await page.selectOption('#rxTierRxCore', '3');
     assert.match(await selectRx.textContent(), /First fill · \$35[.]00/);
+    await page.fill('#drug', 'allopurinol 100mg');
+    await page
+      .locator('#drugChoices button')
+      .filter({ hasText: /allopurinol 100 MG Oral Tablet/i })
+      .first()
+      .click();
+    await page.fill('#rxPrice', '100');
+    const idahoRx = page.locator('#drugPlans article').filter({ hasText: '61589ID2360168' });
+    assert.match(await idahoRx.textContent(), /Preferred generic.*First fill · \$10[.]00/);
+    assert.ok(await idahoRx.locator('a[href$="2027-Blue-Cross-of-Idaho-QHP-Formulary.pdf#page=92"]').count());
+    const idahoGold = page.locator('#drugPlans article').filter({ hasText: 'Hometown Southwest Gold 2000' });
+    assert.match(await idahoGold.textContent(), /Preferred generic/);
+    assert.doesNotMatch(await idahoGold.textContent(), /First fill/);
     await audit();
     await mode('results');
     await page.selectOption('#state', 'NY');

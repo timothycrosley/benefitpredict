@@ -583,6 +583,21 @@ export function medicaList(plan) {
 }
 
 export function verifiedTierService(plan, tier) {
+  if (plan.id?.startsWith('61589ID')) {
+    const summary =
+      'https://tools.bcidaho.com/bci_v2/reports/reportwriterSBC.aspx?EffDate=1%2F1%2F2027&ID=' +
+      plan.id +
+      '-' +
+      (plan.suffix || '00_01') +
+      '&name=';
+    const service = tier + ' drugs';
+    return !plan.missingReduction &&
+      plan.links?.['Summary of benefits']?.startsWith(summary) &&
+      /^(Preferred|Non-preferred) (generic|brand)$/.test(tier) &&
+      plan.benefits?.[service]
+      ? service
+      : null;
+  }
   if (medica.test(plan.id)) {
     // Specialty and preventive entries can have condition-specific pricing.
     const service = new Map([
@@ -877,6 +892,7 @@ export function drugService(plan, entries, ncTiers) {
   // California publishes the numbered tiers directly in its benefit designs.
   const tier = entries[0][0];
   if (
+    plan.id?.startsWith('61589ID') ||
     plan.id?.startsWith('56503FL') ||
     medica.test(plan.id) ||
     kaiserRegions[plan.id?.slice(0, 7)] ||

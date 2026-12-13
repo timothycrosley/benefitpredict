@@ -2752,3 +2752,18 @@ test('Wisconsin Prime retail pricing checks the network within the shared issuer
   );
   assert.equal(service({ ...base, suffix: '05' }), null);
 });
+
+test('Idaho QHP drug estimates require the correct summary for each Silver variant', () => {
+  const { plans } = JSON.parse(readFileSync(new URL('../site/us/data/ID27/16001.json', import.meta.url)));
+  const base = plans.find((p) => p.id === '61589ID2360168');
+  const service = (p, tier = 'Preferred generic') => drugService(p, [[tier, '000']]);
+  assert.equal(service(base), 'Preferred generic drugs');
+  assert.equal(service(base, 'Non-preferred generic'), 'Non-preferred generic drugs');
+  assert.equal(service(base, 'Preferred generic · Check restrictions'), null);
+  assert.equal(service({ ...base, suffix: '05' }), null);
+  for (const variant of ['04', '05', '06']) {
+    const { plan } = applySavings({ plan: base, premium: 100 }, { variant, credit: 0 }, -1);
+    assert.equal(service(plan), 'Preferred generic drugs');
+  }
+  assert.equal(service(plans.find((p) => p.name === 'Hometown Southwest Gold 2000')), null);
+});

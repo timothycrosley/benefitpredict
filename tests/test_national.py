@@ -3698,3 +3698,39 @@ def test_prime_network_drug_rules():
         assert ["clopidogrel oral tablet 75 mg", "309362"] in [
             dose for doses in data["strengths"].values() for dose in doses
         ]
+
+
+def test_idaho_qhp_drugs_and_reference_brands():
+    from scripts.national_bci_rx import URL
+
+    root = SITE / "rx/2027"
+    refs = json.loads((root / "ID.json").read_bytes())
+    plans = {
+        p["id"]
+        for file in (SITE / "data/ID27").glob("*.json")
+        for p in json.loads(file.read_bytes())["plans"]
+        if p["issuer"] == "Blue Cross of Idaho"
+    }
+    assert len(plans) == 64
+    (key,) = {refs[pid] for pid in plans}
+    data = json.loads((root / (key + ".json")).read_bytes())
+    assert (
+        len(data["rows"]) == 2761 and data["sources"] == [URL] and data["year"] == 2027
+    )
+    rules = {name: data["rules"][r] for name, r, _ in data["rows"]}
+    assert rules["acetaminophen-codeine oral solution"][1] == "111"
+    assert "Age limit" in rules["acetaminophen-codeine oral solution"][2]
+    assert rules["pantoprazole sodium oral tablet delayed release"][2].startswith(
+        "Strength unspecified"
+    )
+    assert "Protonix" not in rules
+    assert "Reference brand" in rules["ibuprofen oral tablet 400 mg, 600 mg, 800 mg"][2]
+    codes = {
+        code for i, doses in data["strengths"].items() for _, code in doses if code
+    }
+    assert {"197805", "197806", "197807"} <= codes
+    for i in data["strengths"]:
+        assert data["rules"][data["rows"][int(i)][1]][0] in (
+            "Preferred generic",
+            "Non-preferred generic",
+        )
