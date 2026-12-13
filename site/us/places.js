@@ -324,16 +324,21 @@ async function update() {
         note.append(' ', reset);
       }
       if (facility) {
+        const keys = new Set(groups.flat());
         const sources = new Set(
-          groups.flat().map((key) => (key.startsWith('11512NC') ? 'Blue Cross NC' : 'Ambetter')),
+          localPlans.filter(({ plan }) => keys.has(planKey(plan))).map(({ plan }) => plan.issuer),
         );
-        note.append(
-          ' Facility listings cover ' +
-            [...sources].sort().join(' and ') +
-            ' for ' +
-            data.year +
-            ' only. Confirm the exact address, service and individual clinician before booking.',
-        );
+        if (sources.size) {
+          note.append(
+            ' ' +
+              data.year +
+              ' facility matches for ' +
+              new Intl.ListFormat('en').format([...sources].sort()) +
+              '. Confirm the exact address, service and individual clinician before booking.',
+          );
+        } else {
+          note.append(' This facility directory covers select ' + data.year + ' plans only.');
+        }
       }
       const [label, url] =
         clinician || facility

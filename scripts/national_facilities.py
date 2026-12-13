@@ -1,15 +1,20 @@
 """Publish locally searchable facility networks by county, plan and year."""
 
 import argparse
+import csv
 import gzip
 import json
 import re
 from collections import defaultdict
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 
 import ijson
+from national_pharmacies import MODA
 from national_places import US, save, zip_info
-from national_rx import filename
+from national_rx import download, filename
+
+EXTRA = Path(__file__).with_suffix(".txt").read_text().splitlines()
 
 NC = "https://assets.bcbsnc.com/assets/cms/data/providers-"
 CATEGORIES = {
@@ -25,16 +30,107 @@ CATEGORIES = {
 }
 
 
+# Use exact directory terms. Never promote a generic facility to a hospital.
+for label, names in {
+    "Hospital": [
+        "GENERAL ACUTE CARE HOSPITAL",
+        "ACUTE CARE HOSPITAL",
+        "HOSPITAL (ACUTE)",
+        "CRITICAL ACCESS HOSPITAL",
+        "INDIAN HEALTH HOSPITAL",
+    ],
+    "Psychiatric hospital": ["PSYCHIATRIC HOSPITAL", "PSYCHIATRIC HOSPITALS"],
+    "Surgery center": [
+        "AMBULATORY SURGICAL FACILITY",
+        "AMBULATORY SURGICAL CENTER (ASC)",
+        "AMBULATORY SURGICAL CENTER",
+        "AMBULATORY SURG CNTR",
+        "AMBULATORY SURGICAL SERVICES",
+    ],
+    "Urgent care": [
+        "URGENT CARE",
+        "URGENT CARE CENTER",
+        "URGENT CARE CENTERS",
+        "URGENT CARE FACILITIES",
+        "URGENT CARE / AFTER HOURS CLINIC",
+    ],
+    "Lab": [
+        "LABORATORY",
+        "INDEPENDENT LAB",
+        "INDEPENDENT LABORATORY",
+        "LABORATORIES",
+        "LABORATORY DIAGNOSTIC",
+        "LABORATORY PATIENT SITE",
+    ],
+    "Clinic": ["CLINIC/CENTER", "RETAIL HEALTH CLINIC"],
+    "Community health center": [
+        "FEDERALLY QUALIFIED HEALTH CENTER (FQHC)",
+        "FEDERALLY QUALIFIED HEALTH CENTER",
+    ],
+    "Rural health clinic": [
+        "RURAL HEALTH CENTER",
+        "RURAL HEALTH FACILITY",
+        "RURAL HEALTH CLINIC",
+    ],
+    "Mental health clinic": [
+        "COMMUNITY MENTAL HEALTH CLINIC",
+        "MENTAL HEALTH CLINIC",
+        "OUTPATIENT MENTAL HEALTH FAC",
+    ],
+    "Dialysis": [
+        "DIALYSIS",
+        "RENAL DIALYSIS CENTER",
+        "DIALYSIS CENTER",
+        "DIALYSIS FACILITY",
+        "DIALYSIS SERVICES",
+        "RENAL DIALYSIS FACILITY",
+        "RENAL DIALYSIS UNIT",
+    ],
+    "Medical equipment": [
+        "DURABLE MEDICAL EQUIPMENT",
+        "MEDICAL EQUIPMENT",
+        "DME SUPPLIER",
+        "MEDICAL SUPPLY CO",
+        "DURABLE MEDICAL EQUIP SUPPLIER",
+    ],
+    "Skilled nursing": [
+        "SKILLED NURSING FACILITY",
+        "SKILLED NURSING",
+        "SKILLED NURSING FAC",
+    ],
+    "Hospice": ["HOSPICE", "HOSPICE CARE", "HOSPICE PROVIDER"],
+    "Home health": [
+        "HOME HEALTH SERVICES",
+        "HOME HEALTH",
+        "HOME HEALTH AGENCY",
+        "HOME HEALTH AGENCIES",
+    ],
+    "Rehabilitation": [
+        "REHABILITATION FACILITY",
+        "OUTPATIENT REHABILITATION",
+        "REHAB FACILITY-OUTPATIENT",
+        "COMPREHENSIVE OUTPT REHAB FAC",
+    ],
+    "Other facility": ["HOSPITALS AND FACILITIES", "INSTITUTION", "FACILITY"],
+}.items():
+    CATEGORIES.update(dict.fromkeys(names, label))
+
+
 def inputs(cache):
+    for url in EXTRA:
+        yield filename(cache / "networks", url)
     for n in (1, 2):
         yield filename(cache / "providers", NC + str(n) + ".json")
     for url in (
         Path(__file__).with_name("national_pharmacies.txt").read_text().splitlines()
     ):
-        if url.startswith(
-            "https://api.centene.com/ambetter/reference/provider_facility_"
-        ):
+        if "provider_facility_" in url or "/acadirectory/" in url:
             yield filename(cache / "networks", url)
+    for url in (
+        Path(__file__).with_name("national_clinicians.txt").read_text().splitlines()
+    ):
+        if "provider_individual_" not in url and not url.startswith(NC):
+            yield filename(cache / "providers", url)
 
 
 def listings(row, postal, catalogs):
@@ -42,10 +138,14 @@ def listings(row, postal, catalogs):
         r"\d{10}", str(row.get("npi"))
     ):
         return
-    kinds = {s.upper() for s in row.get("facility_type") or []}
+    kinds = {s.strip().upper() for s in row.get("facility_type") or []}
     kind = next((label for k, label in CATEGORIES.items() if k in kinds), None)
     name = (row.get("facility_name") or "").strip()
-    if not kind or not name or "PHARMACY" in kinds:
+    if (
+        not kind
+        or not name
+        or kinds.intersection({"PHARMACY", "RETAIL, INCLUDING CHAINS"})
+    ):
         return
     for address in row.get("addresses") or []:
         state = address.get("state")
@@ -60,7 +160,8 @@ def listings(row, postal, catalogs):
         matches = {
             p["plan_id"] + suffix
             for p in row.get("plans") or []
-            if p.get("plan_id") in ids and year in (p.get("years") or [])
+            if p.get("plan_id") in ids
+            and (year in (p.get("years") or []) or str(year) in (p.get("years") or []))
         }
         if not matches:
             continue
@@ -74,7 +175,25 @@ def listings(row, postal, catalogs):
         )
 
 
-def build(cache, raw, out):
+def extract(files, postal, catalogs, pharmacies):
+    rows = []
+    for file in files:
+        moda = any(
+            filename(file.parent, u).stem == file.name.split(".")[0] for u in MODA
+        )
+        with gzip.open(file) if file.suffix == ".gz" else file.open("rb") as stream:
+            for row in ijson.items(stream, "item"):
+                if (
+                    moda
+                    and row.get("facility_type") == ["FACILITY"]
+                    and str(row.get("npi")) in pharmacies
+                ):
+                    continue
+                rows.extend(listings(row, postal, catalogs))
+    return rows
+
+
+def build(cache, raw, out, workers):
     catalogs = {}
     states = {}
     for path in sorted((US / "data").glob("??.json")):
@@ -93,17 +212,26 @@ def build(cache, raw, out):
             )
             states[county] = path.stem
     postal, centers = zip_info(cache, raw, states)
+    with (cache / "pharmacies.csv").open() as f:
+        pharmacies = {row[-1] for row in csv.reader(f)}
     local = defaultdict(dict)
-    for file in inputs(cache):
-        if not file.exists():
-            file = file.with_suffix(".json.gz")
-        with gzip.open(file) if file.suffix == ".gz" else file.open("rb") as stream:
-            for row in ijson.items(stream, "item"):
-                for county, site, phone, plans in listings(row, postal, catalogs):
-                    phones, matched = local[county].setdefault(site, (set(), set()))
-                    if phone:
-                        phones.add(phone)
-                    matched.update(plans)
+    files = [
+        file if file.exists() else file.with_suffix(".json.gz")
+        for file in inputs(cache)
+    ]
+    files.sort(key=lambda f: f.stat().st_size, reverse=True)
+    # Parse independent feeds in parallel, and merge in a stable order.
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        jobs = [
+            pool.submit(extract, files[i::workers], postal, catalogs, pharmacies)
+            for i in range(workers)
+        ]
+        for job in jobs:
+            for county, site, phone, plans in job.result():
+                phones, matched = local[county].setdefault(site, (set(), set()))
+                if phone:
+                    phones.add(phone)
+                matched.update(plans)
     if not local:
         raise ValueError("Empty facility directories")
     for county, entries in sorted(local.items()):
@@ -137,5 +265,10 @@ if __name__ == "__main__":
     parser.add_argument("cache", type=Path)
     parser.add_argument("--raw", type=Path)
     parser.add_argument("--out", type=Path, default=US / "places")
+    parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--download", action="store_true")
     args = parser.parse_args()
-    build(args.cache, args.raw or args.cache, args.out)
+    if args.download:
+        with ThreadPoolExecutor(4) as pool:
+            list(pool.map(lambda u: download(args.cache / "networks", u), EXTRA))
+    build(args.cache, args.raw or args.cache, args.out, args.workers)

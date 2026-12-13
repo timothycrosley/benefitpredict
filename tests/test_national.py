@@ -1809,3 +1809,61 @@ def test_local_facility_networks():
                 unique.add((kind, name, street, city, z))
             assert len(unique) == len(data["sites"])
     assert sorted(covered) == counties and "37119" in covered
+
+
+def test_mixed_facility_and_retail_files(monkeypatch, tmp_path):
+    monkeypatch.syspath_prepend(str(SITE.parent.parent / "scripts"))
+    import national_facilities as fac
+    import national_pharmacies as ph
+
+    pid = "73836AK0930001"
+    county = "02020"
+    postal = {("AK", "99501"): county}
+    catalogs = {county: (2027, {pid}, "")}
+    address = {
+        "state": "AK",
+        "city": "Anchorage",
+        "zip": "99501",
+        "address": "101 Main St",
+        "phone": "9075550100",
+    }
+    row = {
+        "type": "FACILITY",
+        "npi": "1234567890",
+        "facility_name": "Example",
+        "facility_type": ["HOSPITAL"],
+        "addresses": [address],
+        "plans": [{"plan_id": pid, "years": [2027]}],
+    }
+    assert next(fac.listings(row, postal, catalogs))[3] == {pid}
+    for change in [
+        {"type": "GROUP"},
+        {"facility_type": ["HOSPITAL", "PHARMACY"]},
+        {"plans": [{"plan_id": pid, "years": [2026]}]},
+        {"plans": [{"plan_id": "99999AK0930001", "years": [2027]}]},
+        {"addresses": [dict(address, state="OR")]},
+    ]:
+        assert not list(fac.listings(dict(row, **change), postal, catalogs))
+
+    monkeypatch.setattr(ph, "US", tmp_path)
+    monkeypatch.setattr(ph, "SOURCES", [])
+    url = next(u for u in ph.MODA if "AK.json" in u)
+    monkeypatch.setattr(ph, "MIXED", {url})
+    data = tmp_path / "data/AK"
+    data.mkdir(parents=True)
+    (data / "plans.json").write_text(json.dumps({"year": 2027, "plans": [{"id": pid}]}))
+    (tmp_path / "pharmacies.csv").write_text(
+        "AK,99501,Example,101 Main St,Anchorage,9075550100,1234567890\n"
+    )
+    file = ph.filename(tmp_path / "providers", url)
+    file.parent.mkdir()
+    row["facility_type"] = ["FACILITY"]
+    for street, expected in [
+        ("101 Main St", {"1234567890": [pid]}),
+        ("102 Main St", {}),
+    ]:
+        address["address"] = street
+        file.write_text(json.dumps([row]))
+        ph.build(tmp_path)
+        assert json.loads((tmp_path / "listed.json").read_bytes()) == expected
+        assert not fac.extract([file], postal, catalogs, {"1234567890"})

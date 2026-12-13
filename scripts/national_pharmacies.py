@@ -16,6 +16,23 @@ from national_rx import SANFORD_PHARMACIES, US, download, filename
 SOURCES = Path(__file__).with_suffix(".txt").read_text().splitlines()
 
 
+# Reuse the mixed medical and retail directories downloaded for clinicians.
+MODA = {
+    "https://www.modahealth.com/cms-data/providers-AK.json",
+    "https://www.modahealth.com/cms-data/providers-OR.json",
+}
+MIXED = {
+    *MODA,
+    "https://apps.hf.org/applications/dn/cms_json/files/providers.json",
+    "https://assets.harborhealth.com/qhp/mrf/providers.json",
+    "https://doc.uhealthplan.utah.edu/individual/json/42261_UT_provider.json",
+    "https://senderohealth.com/files/json/providers.json",
+    "https://www.healthpartners.com/cms/ffm/PROVIDER.json",
+    "https://www22.elevancehealth.com/cms/PROVIDERS_GA_45334.json",
+    "https://www22.elevancehealth.com/cms/PROVIDERS_GA_49046.json",
+}
+
+
 def normalized(s):
     return re.sub("[^A-Z0-9]", "", s.upper())
 
@@ -35,8 +52,8 @@ def build(cache):
         for p in json.loads(path.read_bytes())["plans"]
     }
     links = defaultdict(set)
-    for url in SOURCES:
-        path = filename(cache / "networks", url)
+    for url in [*SOURCES, *sorted(MIXED)]:
+        path = filename(cache / ("providers" if url in MIXED else "networks"), url)
         if not path.exists() and path.with_suffix(".json.gz").exists():
             path = path.with_suffix(".json.gz")
         if not path.exists():
@@ -44,10 +61,17 @@ def build(cache):
             continue
         with gzip.open(path) if path.suffix == ".gz" else path.open("rb") as f:
             for item in ijson.items(f, "item"):
-                if url == SANFORD_PHARMACIES and "PHARMACY" not in (
-                    item.get("facility_type") or []
-                ):
-                    continue
+                if url in MIXED or url == SANFORD_PHARMACIES or "/acadirectory/" in url:
+                    kinds = {s.strip().upper() for s in item.get("facility_type") or []}
+                    # Moda uses FACILITY for retail stores and other sites. Require a
+                    # registered pharmacy NPI and matching street for generic records.
+                    retail = kinds.intersection(
+                        {"PHARMACY", "RETAIL, INCLUDING CHAINS"}
+                    )
+                    if item.get("type") != "FACILITY" or not (
+                        retail or (url in MODA and kinds == {"FACILITY"})
+                    ):
+                        continue
                 npi = str(item.get("npi"))
                 if npi not in lookup:
                     continue
@@ -63,7 +87,8 @@ def build(cache):
                             )
                         )
                         or (
-                            len(phone) == 10
+                            url not in MODA
+                            and len(phone) == 10
                             and normalized(str(a.get("phone"))) == phone
                         )
                     )

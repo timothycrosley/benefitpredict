@@ -138,3 +138,5 @@ https://www.bcbsil.com/aca-json/il/pharmacy_provider_il-NON-HMO-4.json
 https://www.bcbsnm.com/aca-json/nm/pharmacy_provider_nm-1.json
 https://legacy.providerlookuponline.com/mrf/optumrx/providers/2877216/JSON_Providers_BLUEKC_HIX.json
 https://tools.sanfordhealthplan.com/json/JSON_Providers_SANHP_HIX.json
+https://www.lablue.com/acadirectory/19636/facilityprovidersfile.json
+https://www.lablue.com/acadirectory/97176/facilityprovidersfile.json

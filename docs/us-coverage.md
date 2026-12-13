@@ -5,7 +5,7 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 | Market | Year | Counties | Plans | With drug lists | With Rx estimates | Rates | Pharmacies | With plan matches | Clinician listings | With plan matches | Hospitals | Health centers |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Alabama | 2027 | 67 | 60 | 60 | 60 | 47 | 1,652 | 971 | 38,342 | 16,164 | 96 | 218 |
-| Alaska | 2027 | 30 | 12 | 12 | 12 | 10 | 163 | 0 | 9,406 | 4,060 | 25 | 212 |
+| Alaska | 2027 | 30 | 12 | 12 | 12 | 10 | 163 | 52 | 9,406 | 4,060 | 25 | 212 |
 | Arizona | 2027 | 15 | 140 | 140 | 140 | 9 | 1,477 | 689 | 73,109 | 11,773 | 107 | 266 |
 | Arkansas | 2027 | 75 | 38 | 38 | 38 | 74 | 1,012 | 645 | 25,265 | 11,864 | 88 | 274 |
 | California | 2027 | 58 | 213 | 146 | 146 | 33 | 7,832 | 0 | 298,530 | 0 | 371 | 2,886 |
@@ -13,7 +13,7 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 | Connecticut | 2026 | 8 | 22 | 0 | 0 | 0 | 948 | 0 | 43,280 | 0 | 29 | 452 |
 | Delaware | 2027 | 3 | 29 | 29 | 29 | 0 | 264 | 103 | 12,569 | 0 | 11 | 13 |
 | District of Columbia | 2027 | 1 | 24 | 11 | 0 | 1 | 183 | 0 | 9,452 | 0 | 10 | 75 |
-| Florida | 2027 | 67 | 373 | 348 | 348 | 63 | 6,981 | 4,079 | 269,450 | 23,730 | 222 | 739 |
+| Florida | 2027 | 67 | 373 | 348 | 348 | 63 | 6,981 | 4,091 | 269,450 | 23,730 | 222 | 739 |
 | Georgia | 2027 | 159 | 216 | 216 | 192 | 149 | 2,839 | 1,746 | 97,980 | 34,712 | 143 | 452 |
 | Hawaii | 2027 | 5 | 16 | 16 | 16 | 4 | 266 | 0 | 11,397 | 4,157 | 23 | 122 |
 | Idaho | 2027 | 44 | 143 | 0 | 0 | 32 | 487 | 0 | 22,918 | 0 | 49 | 238 |
@@ -22,7 +22,7 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 | Iowa | 2027 | 99 | 71 | 61 | 61 | 73 | 870 | 444 | 35,692 | 5,528 | 118 | 121 |
 | Kansas | 2027 | 105 | 57 | 57 | 57 | 91 | 795 | 529 | 35,397 | 8,561 | 138 | 174 |
 | Kentucky | 2026 | 120 | 85 | 78 | 16 | 107 | 1,509 | 855 | 49,929 | 8,063 | 101 | 640 |
-| Louisiana | 2027 | 64 | 105 | 105 | 105 | 24 | 1,680 | 847 | 40,326 | 5,251 | 160 | 554 |
+| Louisiana | 2027 | 64 | 105 | 105 | 105 | 24 | 1,680 | 998 | 40,326 | 5,251 | 160 | 554 |
 | Maine | 2026 | 16 | 69 | 27 | 0 | 0 | 441 | 0 | 19,721 | 0 | 35 | 183 |
 | Maryland | 2027 | 24 | 47 | 10 | 0 | 11 | 1,713 | 0 | 83,483 | 0 | 56 | 164 |
 | Massachusetts | 2026 | 14 | 48 | 0 | 0 | 0 | 1,394 | 0 | 92,614 | 0 | 81 | 260 |
@@ -41,18 +41,18 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 | North Dakota | 2027 | 53 | 46 | 30 | 30 | 44 | 197 | 144 | 11,406 | 6,048 | 45 | 30 |
 | Ohio | 2027 | 88 | 149 | 139 | 139 | 72 | 2,771 | 1,814 | 116,943 | 26,064 | 188 | 652 |
 | Oklahoma | 2027 | 77 | 147 | 147 | 147 | 42 | 1,181 | 743 | 33,643 | 5,456 | 130 | 207 |
-| Oregon | 2027 | 36 | 39 | 39 | 39 | 36 | 841 | 0 | 45,676 | 16,763 | 61 | 303 |
+| Oregon | 2027 | 36 | 39 | 39 | 39 | 36 | 841 | 343 | 45,676 | 16,763 | 61 | 303 |
 | Pennsylvania | 2027 | 67 | 326 | 20 | 20 | 39 | 3,617 | 1,292 | 176,865 | 11,454 | 182 | 502 |
 | Rhode Island | 2027 | 5 | 18 | 0 | 0 | 0 | 287 | 0 | 13,559 | 0 | 12 | 63 |
 | South Carolina | 2027 | 46 | 136 | 136 | 136 | 46 | 1,346 | 885 | 50,183 | 13,562 | 64 | 302 |
 | South Dakota | 2027 | 66 | 60 | 46 | 46 | 49 | 230 | 136 | 13,890 | 4,070 | 60 | 40 |
 | Tennessee | 2027 | 95 | 176 | 176 | 176 | 95 | 1,935 | 1,186 | 74,390 | 12,056 | 118 | 249 |
-| Texas | 2027 | 254 | 907 | 895 | 895 | 145 | 7,566 | 4,484 | 242,628 | 43,694 | 467 | 790 |
-| Utah | 2027 | 29 | 49 | 37 | 37 | 0 | 681 | 0 | 23,460 | 7,534 | 48 | 60 |
+| Texas | 2027 | 254 | 907 | 895 | 895 | 145 | 7,566 | 4,573 | 242,628 | 43,694 | 467 | 790 |
+| Utah | 2027 | 29 | 49 | 37 | 37 | 0 | 681 | 345 | 23,460 | 7,534 | 48 | 60 |
 | Vermont | 2027 | 14 | 26 | 0 | 0 | 0 | 180 | 0 | 7,706 | 0 | 17 | 94 |
 | Virginia | 2026 | 133 | 83 | 18 | 0 | 18 | 1,886 | 420 | 89,935 | 0 | 96 | 227 |
 | West Virginia | 2027 | 55 | 20 | 20 | 20 | 0 | 705 | 394 | 20,188 | 0 | 55 | 531 |
-| Wisconsin | 2027 | 72 | 279 | 230 | 214 | 0 | 1,332 | 687 | 81,511 | 11,183 | 141 | 319 |
+| Wisconsin | 2027 | 72 | 279 | 230 | 214 | 0 | 1,332 | 692 | 81,511 | 11,183 | 141 | 319 |
 | Wyoming | 2027 | 23 | 29 | 29 | 29 | 0 | 169 | 75 | 5,775 | 886 | 31 | 23 |
 
 1,409 base plans have at least one medical benefit note mentioning preapproval in CMS filings. Notes may describe exceptions or conditional requirements. Missing notes do not establish that approval is unnecessary.
@@ -73,7 +73,7 @@ All three standardized patient cost examples (birth, diabetes and fracture) are 
 
 Complete family deductible and out-of-pocket thresholds are available for 5,616 of 6,163 base products. This requires both per-person and group amounts for all medical and drug balances. A missing drug threshold alone does not block a medical estimate.
 
-Separate facility directories contain 91,674 location listings for 670 products across 1,643 counties in 24 states. The median compressed file is 0.7 KiB. These listings may overlap the general hospital directory and do not establish individual clinician participation.
+Separate facility directories contain 137,594 location listings for 2,405 products across 2,163 counties in 33 states. The median compressed file is 0.8 KiB. These listings may overlap the general hospital directory and do not establish individual clinician participation.
 
 The median initial compressed county plan JSON is 15.3 KiB. The largest is 90.6 KiB. This calculation uses gzip level 6 and excludes the application shell and separately loaded data.
 
@@ -93,6 +93,6 @@ Another 45 Kaiser plans support a prescription estimate using a pharmacy quote f
 
 6,163 plans across 3,104 county areas. 4,412 plans have matched drug lists and 3,454 include insurer-level denial counts. 1,853 counties have rate examples.
 
-3,420,644 clinician listings (438,885 matched, 803,030 with Medicare telehealth evidence), 86,387 retail pharmacy registrations (33,392 matched), 5,154 hospitals and 17,561 health centers.
+3,420,644 clinician listings (438,885 matched, 803,030 with Medicare telehealth evidence), 86,387 retail pharmacy registrations (34,389 matched), 5,154 hospitals and 17,561 health centers.
 
-Markets with some coverage include 35 for prices, 43 for drug lists, 34 for pharmacy matches and 32 for clinician matches.
+Markets with some coverage include 35 for prices, 43 for drug lists, 37 for pharmacy matches and 32 for clinician matches.
