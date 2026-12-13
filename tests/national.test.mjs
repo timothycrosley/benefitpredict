@@ -2448,3 +2448,41 @@ test('Pharmacy verification resources respect archived years, state networks and
   assert.match(pharmacyLink({ id: '70525AR' })[1], /ambetterhealth.com\/en\/ar\//);
   assert.match(pharmacyLink({ id: 'ID27-abc', issuer: 'Regence BlueShield of Idaho' })[1], /regence.com/);
 });
+
+test('Independence plans price each 2027 schedule using its own guide and shared therapy limits', () => {
+  const { plans } = JSON.parse(readFileSync(new URL('../site/us/data/PA27/42101.json', import.meta.url)));
+  let schedules = 0;
+  for (const p of plans.filter((p) => /^(31609|33871)PA/.test(p.id))) {
+    for (const variant of [null, ...Object.keys(p.variants || {})]) {
+      const { plan } = applySavings(price(p, Object.keys(p.rates)[0], 40, -1), { credit: 0, variant }, -1);
+      if (variant) assert.equal(plan.links['Summary of benefits'], p.variants[variant].summary);
+      for (const service of Object.keys(plan.benefits)) {
+        for (const met of [0, plan.ded[0]]) {
+          const visit = estimateCare(plan, [{ service, allowed: 900 }], met);
+          assert.ok(visit && visit.owe >= 0 && visit.owe <= 900, p.id + ' ' + service);
+        }
+      }
+      schedules++;
+    }
+  }
+  assert.equal(schedules, 44);
+  assert.equal(plans.filter((p) => travelTerms(null, p)).length, 11);
+  assert.equal(plans.filter((p) => p.ibxPharmacy === 'Preferred').length, 17);
+  assert.equal(plans.filter((p) => p.ibxPharmacy === 'Standard').length, 6);
+  assert.ok(plans.filter((p) => p.ibxTravel).every((p) => p.referral === 'No'));
+  const lite = plans.find((p) => p.id === '33871PA0040010');
+  const item = (service) => ({ service, allowed: 2000 });
+  assert.equal(estimateCare(lite, [item('Preferred brand drugs')]).owe, 315);
+  assert.equal(estimateCare(lite, [item('Non-preferred drugs')]).owe, 725);
+  assert.equal(estimateCare(lite, [item('Outpatient facility fee')], 1900).owe, 450);
+  const pt = Array(30).fill(item('Rehabilitative PT and OT'));
+  assert.equal(estimateCare(lite, pt).owe, 2700);
+  assert.equal(estimateCare(lite, [...pt, item('Rehabilitative PT and OT (hospital)')]), null);
+  const cat = plans.find((p) => p.id === '31609PA0160001');
+  assert.equal(estimateCare(cat, Array(4).fill(item('Primary care'))).owe, 2150);
+  const silver = plans.find((p) => p.id === '31609PA0070003');
+  assert.equal(estimateCare(silver, [item('Imaging')], 3500).owe, 600);
+  assert.equal(estimateCare(silver, [item('Imaging (hospital)')], 3500).owe, 1000);
+  const therapy = [item('Outpatient mental health')];
+  assert.equal(videoComparison(silver, therapy, 1, videoVisits(null, silver)).videoSavings, 75);
+});

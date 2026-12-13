@@ -11,11 +11,12 @@ from itertools import pairwise
 from pathlib import Path
 
 if __package__:
-    from . import national_geisinger, national_highmark
+    from . import national_geisinger, national_highmark, national_ibx
     from .national_sbc import ambetter, examples, fetch
 else:
     import national_geisinger
     import national_highmark
+    import national_ibx
     from national_sbc import ambetter, examples, fetch
 
 US = Path(__file__).resolve().parents[1] / "site/us"
@@ -368,6 +369,8 @@ def publish(cache, out=US / "data/PA27"):
     # The emergency and Extra site copays are manually checked against
     # pages 10–15. Re-review them if the carrier revises the guide.
     highmark = national_highmark.catalogs(cache)
+    ibx = national_ibx.guide(cache)
+    remaining_ibx = set(national_ibx.BASE)
     guide = fetch(cache / "geisinger.pdf", GEISINGER)
     if (
         hashlib.sha256(guide.read_bytes()).hexdigest()
@@ -415,6 +418,9 @@ def publish(cache, out=US / "data/PA27"):
                 reported = p["variants"]["04"] if p["metal"] == "Silver" else p
                 assert exhibit == (reported["ded"], reported["max"])
                 del p["links"]["Filed benefits"]
+            elif key in ("qcc", "khpe"):
+                remaining_ibx.remove(p["id"])
+                national_ibx.attach(p, ibx)
             elif key == "oscar":
                 oscar(cache, p)
                 p["links"].pop("Filed benefits", None)
@@ -429,6 +435,8 @@ def publish(cache, out=US / "data/PA27"):
                     "rates": {area: band},
                 }
             )
+    if remaining_ibx:
+        raise ValueError(remaining_ibx)
     assert data.keys() == counties.keys()
     assert sum(map(len, data.values())) == 3842
     assert len({p["id"] for rows in data.values() for p in rows}) == 326

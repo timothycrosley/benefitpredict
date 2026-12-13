@@ -215,9 +215,21 @@ def test_pa_exchange_rate_decisions():
                     "06",
                 }
     assert (len(unique), locations) == (326, 3842)
-    assert sum(p["ded"][0] is not None for p in unique.values()) == 324
-    assert sum(bool(p["benefits"]) for p in unique.values()) == 231
-    assert sum(bool(p.get("variants")) for p in unique.values()) == 32
+    assert sum(p["ded"][0] is not None for p in unique.values()) == 325
+    assert sum(bool(p["benefits"]) for p in unique.values()) == 254
+    assert sum(bool(p.get("variants")) for p in unique.values()) == 39
+    from scripts.national_ibx import BASE, URL
+
+    assert set(BASE) == {
+        pid for pid in unique if pid.startswith(("31609PA", "33871PA"))
+    }
+    for pid, page in BASE.items():
+        p = unique[pid]
+        assert p["links"]["Summary of benefits"] == URL + "#page=" + str(page)
+        for item in [p, *p.get("variants", {}).values()]:
+            assert len(item["benefits"]) >= 24
+            assert item["max"][0] == item["family"]["max"][0][0]
+            assert item["ded"] == [pair[0] for pair in item["family"]["ded"]]
     assert unique["15983PA0010006"]["ded"] == [6300]
     assert unique["15983PA0010006"]["variants"]["06"]["ded"] == [0]
     assert unique["98517PA0010058"]["ded"] == [4700, 450]

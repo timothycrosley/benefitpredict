@@ -608,8 +608,18 @@ function addTravel(container, plan) {
       'small',
     ),
   );
-  const source = element('a', 'CMS plan filing (ZIP) · ' + plan.id + '-' + (plan.suffix || '01'));
-  source.href = travelData.source;
+  const source = element(
+    'a',
+    plan.ibxTravel
+      ? 'IBX network chart (PDF)'
+      : 'CMS plan filing (ZIP) · ' + plan.id + '-' + (plan.suffix || '01'),
+  );
+  source.href = plan.ibxTravel || travelData.source;
+  if (plan.ibxTravel) {
+    const approval = element('a', 'BlueCard preapprovals (PDF)');
+    approval.href = plan.ibxTravel.split('#')[0] + '#page=80';
+    box.append(approval, ' · ');
+  }
   box.append(source);
   container.append(box);
 }
@@ -632,15 +642,15 @@ function videoDetails(plan, offers, savings, used) {
       'small',
     ),
   );
-  const coloradoSummary =
+  const benefitSummary =
     plan.virtualCare &&
-    plan.id.slice(5, 7) === 'CO' &&
+    (plan.id.slice(5, 7) === 'CO' || ibx(plan)) &&
     !plan.links['Member payment summary'] &&
     plan.links['Summary of benefits'];
   const source = element(
     'a',
-    coloradoSummary
-      ? 'Summary of benefits (PDF)'
+    benefitSummary
+      ? 'Video benefit source (PDF)'
       : plan.links['Member payment summary']
         ? 'Select Health member payment summary (PDF)'
         : plan.virtualCare && plan.links['Plan contract']
@@ -650,7 +660,7 @@ function videoDetails(plan, offers, savings, used) {
             : 'CMS benefits file (ZIP) · ' + plan.id + '-' + (plan.suffix || '01'),
   );
   source.href = plan.virtualCare
-    ? coloradoSummary ||
+    ? benefitSummary ||
       plan.links['Member payment summary'] ||
       plan.links['Plan contract'] ||
       plan.links['Highmark plan guide']
@@ -711,6 +721,7 @@ function card(
     p.type,
     p.coloradoOption && 'Colorado Option',
     p.designatedNetwork && 'Designated Network rates',
+    ibx(p) && p.network === 'Keystone HMO Proactive' && 'Tier 1 Preferred rates',
     (p.rateExamples || p.quoteRequired) &&
       premium != null &&
       (premiumQuotes.has(p.id) ? 'Your premium quote' : 'Proposed premium · Confirm final price'),
@@ -1737,7 +1748,26 @@ function planIdLabel(p) {
       : 'HealthSource RI chart'
     : 'Plan ID ' + p.id + '-' + (p.suffix || '01');
 }
+function ibx(p) {
+  return !!p?.ibxPharmacy;
+}
+function pharmacyNetworkNote(p) {
+  return p.ibxPharmacy === 'Preferred'
+    ? 'IBX Preferred Pharmacy network. The guide lists Walgreens as out of network. Check mandatory generic rules and brand substitution costs.'
+    : 'IBX Standard Pharmacy network. Confirm the drug tier and any brand substitution charges.';
+}
+function screeningNote(p) {
+  if (!ibx(p)) return '';
+  return (
+    'For a preventive colonoscopy, the guide lists $0 with a Preventive Plus provider and ' +
+    p.benefits['Screening colonoscopy (hospital)'] +
+    ' at a hospital. Confirm the provider and site before scheduling.'
+  );
+}
 function networkNote(p) {
+  if (ibx(p) && p.network === 'Keystone HMO Proactive')
+    return 'Estimates use Tier 1 Preferred providers. Other tiers can have different deductibles and visit costs. Walgreens Health Clinic uses Tier 3.';
+
   if (p?.designatedNetwork)
     return 'Estimates use Designated Network providers. Other in-network providers can cost more.';
   return p?.id.startsWith('43314NV') && p.suffix && p.summaryApprovals
@@ -1747,6 +1777,17 @@ function networkNote(p) {
 function addServiceNotes(details, p) {
   const note = networkNote(p);
   if (note) details.append(element('p', note, 'hint'));
+  if (ibx(p))
+    details.append(
+      element(
+        'p',
+        pharmacyNetworkNote(p) +
+          ' ' +
+          screeningNote(p) +
+          ' PT and OT share a 30-visit limit. Confirm per-day inpatient charges and admission limits in the guide.',
+        'small',
+      ),
+    );
   if (p.links?.['Highmark plan guide'])
     details.append(
       element(
@@ -1982,6 +2023,7 @@ function refreshNotes(only) {
           cost ? 'Eligible preventive care · ' + cost : 'Confirm preventive costs with the plan',
         ),
       );
+      if (ibx(plan)) target.append(element('p', screeningNote(plan)));
       target.append(
         element(
           'p',
@@ -2276,7 +2318,8 @@ function priceBill() {
         'Emergency room',
       ]
     : Object.keys(p.benefits).sort();
-  if (p?.hcsc || p?.ambetter2026) choices.push(customChoice);
+  const allowCustom = p?.hcsc || p?.ambetter2026 || ibx(p);
+  if (allowCustom) choices.push(customChoice);
   if (service.length !== choices.length || choices.some((k, i) => service.options[i].value !== k))
     service.replaceChildren(
       ...choices.map(
@@ -2285,7 +2328,7 @@ function priceBill() {
     );
   if (p)
     service.value =
-      p.benefits[old] || ((p.hcsc || p.ambetter2026) && old === customChoice)
+      p.benefits[old] || (allowCustom && old === customChoice)
         ? old
         : p.benefits['Primary care']
           ? 'Primary care'
@@ -2322,6 +2365,14 @@ function priceBill() {
     : '';
   $('billNote').textContent =
     (networkNote(p) ? networkNote(p) + ' ' : '') +
+    (ibx(p) &&
+    (service.value === 'Eligible preventive care' || service.value.startsWith('Screening colonoscopy'))
+      ? screeningNote(p) + ' '
+      : '') +
+    (ibx(p) && service.value === 'Emergency room'
+      ? 'This estimate assumes no admission. Ask whether admission waives your ER copay. '
+      : '') +
+    (ibx(p) && service.value.endsWith(' drugs') ? pharmacyNetworkNote(p) + ' ' : '') +
     (p?.blueRetail && service.value.endsWith(' drugs') ? pharmacyNote(p) + ' ' : '') +
     (p?.links?.['Member payment summary'] && service.value.endsWith(' drugs')
       ? 'Use the tier for a covered 30-day fill. Confirm specialty rules, drug exceptions and brand substitution charges. '

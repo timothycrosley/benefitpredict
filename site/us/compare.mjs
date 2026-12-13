@@ -821,6 +821,7 @@ export function limitNote(info) {
         ' ' +
         info.unit.replace('(s)', info.quantity === 1 ? '' : 's').toLowerCase(),
     );
+  if (info.pool) notes.push('Shared across settings for ' + info.pool);
   if (info.unspecified) notes.push('Check quantity limits');
   if (info.excluded) notes.push('Excluded from the in-network out-of-pocket limit');
   return notes.join(' · ');
@@ -879,9 +880,10 @@ export function estimateCare(plan, items, met = 0, paid = 0, members = 1, priorV
     const info = plan.limits?.[service];
     if (info?.excluded) return null;
     if (info?.quantity && ['Visit(s) per Year', 'Visit(s) per Benefit Period'].includes(info.unit)) {
-      const visits = (person.visits.get(service) || 0) + 1;
+      const counter = info.pool || service;
+      const visits = (person.visits.get(counter) || 0) + 1;
       if (visits > info.quantity) return null;
-      person.visits.set(service, visits);
+      person.visits.set(counter, visits);
     }
     const rx = service.endsWith(' drugs');
     const d = rx ? ded.length - 1 : 0,

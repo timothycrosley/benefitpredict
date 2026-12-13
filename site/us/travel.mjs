@@ -14,6 +14,11 @@ export async function travelFile(state, year) {
 
 export function travelTerms(file, plan) {
   if (!plan || plan.missingReduction) return null;
+  if (plan.ibxTravel)
+    return [
+      'Personal Choice includes the national BlueCard network. Ask the provider to verify participation for your exact plan. When using a BlueCard PPO provider, you must contact Independence Clinical Services yourself for required preapprovals.',
+      'Participating BlueCard PPO providers',
+    ];
   const index = file?.plans?.[plan.id + '-' + (plan.suffix || '01')];
   return file?.terms?.[index] ?? null;
 }
