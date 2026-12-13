@@ -444,3 +444,16 @@ button:hover:not(:disabled) {
 #stateHelp input {
   max-width: 9rem;
 }
+.fillEditor {
+  grid-column: 1/-1;
+  background: var(--tint);
+  padding: 16px;
+  border-radius: 12px;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+}
+.fillEditor :is(h3, p, button) {
+  grid-column: 1/-1;
+  margin: 0;
+}

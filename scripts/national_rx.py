@@ -55,7 +55,8 @@ def normalize(drug, entry):
         "1" if entry.get(k) is True else "0" if entry.get(k) is False else "?"
         for k in ("prior_authorization", "step_therapy", "quantity_limit")
     )
-    return (name, tier, flags)
+    code = str(drug.get("rxnorm_id") or "").strip()
+    return (name, tier, flags, code if code.isdigit() else "")
 
 
 def extract(path, plans):
@@ -117,9 +118,9 @@ def publish(cache, out, *, oregon=False):
     files = set()
     for pid, values in sorted(grouped.items()):
         # Union duplicate rows, keeping conflicting limits visible.
-        rules = sorted({(tier, flags) for _, tier, flags in values})
+        rules = sorted({(tier, flags) for _, tier, flags, _ in values})
         codes = {r: i for i, r in enumerate(rules)}
-        rows = [[n, codes[t, f]] for n, t, f in sorted(values)]
+        rows = [[n, codes[t, f], code] for n, t, f, code in sorted(values)]
         data = (
             json.dumps(
                 {

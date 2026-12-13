@@ -163,6 +163,11 @@ SERVICES = {
     "Urgent Care Centers or Facilities": "Urgent care",
     "Emergency Room Services": "Emergency room",
     "Generic Drugs": "Generic drugs",
+    "Preferred Generic Drugs": "Preferred generic drugs",
+    "Non-Preferred Generic Drugs": "Non-preferred generic drugs",
+    "Preferred Brand Drugs": "Preferred brand drugs",
+    "Non-Preferred Brand Drugs": "Non-preferred brand drugs",
+    "Specialty Drugs": "Specialty drugs",
     "Imaging (CT/PET Scans, MRIs)": "Imaging",
     "Laboratory Outpatient and Professional Services": "Lab tests",
 }

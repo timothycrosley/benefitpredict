@@ -116,7 +116,7 @@ def test_us_network_and_pricing_integrity():
             file = json.loads((SITE / "rx" / (key + ".json")).read_text())
             assert file["year"] == data["year"] and file["rows"]
             assert all(re.fullmatch("[01?]{3}", flag) for _, flag in file["rules"])
-            assert all(0 <= rule < len(file["rules"]) for _, rule in file["rows"])
+            assert all(0 <= rule < len(file["rules"]) for _, rule, _ in file["rows"])
 
 
 def test_oregon_2027_separate_from_archive():
@@ -171,3 +171,22 @@ def test_billing_schedules():
             assert all(
                 isinstance(n, int) and 100 <= n <= 1000000 for n in schedule.values()
             )
+
+
+def test_prescription_snapshot_and_formulary_references():
+    prices = json.loads((SITE / "rx/products.json").read_bytes())
+    assert re.fullmatch(r"\d{4}-\d\d-\d\d", prices["date"])
+    assert (
+        prices["products"]["251872"][0]
+        == "pantoprazole 20 MG Delayed Release Oral Tablet"
+    )
+    for code, (name, unit, dose) in prices["products"].items():
+        assert (
+            code.isdigit()
+            and unit > 0
+            and dose in {"tablet", "capsule"}
+            and dose in name.lower()
+        )
+    for file in (SITE / "rx").rglob("????????????????.json"):
+        data = json.loads(file.read_bytes())
+        assert all(code == "" or code.isdigit() for _, _, code in data["rows"])

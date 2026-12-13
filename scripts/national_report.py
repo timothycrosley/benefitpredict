@@ -3,6 +3,7 @@
 import gzip
 import json
 import statistics
+import subprocess
 from collections import Counter
 from pathlib import Path
 
@@ -16,14 +17,19 @@ def read(path):
 def report():
     totals = Counter()
     sizes = []
+    audit = json.loads(
+        subprocess.check_output(
+            ["node", Path(__file__).with_name("national_rx_audit.mjs")]
+        )
+    )
     print("# US comparison coverage\n")
     print(
         "Washington uses its [own calculator and audit](wa-coverage.md). All other markets are below. Each product is counted once per state using its 14-character identifier. A pharmacy or clinician match counts a local listing with at least one plan ID in the county catalog, before ZIP restrictions. An absent match is inconclusive. Clinic groups, individual clinicians and multiple locations can have separate listings. Rates count counties with at least one Ambetter billing-code benchmark.\n"
     )
     print(
-        "| Market | Year | Counties | Plans | With drug lists | Rates | Pharmacies | With plan matches | Clinician listings | With plan matches | Hospitals | Health centers |"
+        "| Market | Year | Counties | Plans | With drug lists | With Rx estimates | Rates | Pharmacies | With plan matches | Clinician listings | With plan matches | Hospitals | Health centers |"
     )
-    print("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
+    print("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
     for code, (state, year) in sorted(
         read(US / "data/states.json").items(), key=lambda row: row[1][0]
     ):
@@ -65,6 +71,7 @@ def report():
         c["plans"] = len(plans)
         c["extras"] = sum(bool(p.get("includes")) for p in plans.values())
         c["rx"] = len(rx)
+        c["pricedRx"] = audit["states"][code]
         c["denials"] = sum("denied" in p.get("claims", {}) for p in plans.values())
         for k in ["rates", "stores", "docs", "rx"]:
             if c[k]:
@@ -82,6 +89,7 @@ def report():
                     "counties",
                     "plans",
                     "rx",
+                    "pricedRx",
                     "rates",
                     "Pharmacy",
                     "stores",
@@ -101,6 +109,9 @@ def report():
         "KiB. This calculation uses gzip level 6 and excludes the application shell and separately loaded data.",
     )
     print("\n## Catalog totals\n")
+    print(
+        f"Using the {audit['date']} CMS price snapshot, {audit['matched']:,} tablet and capsule products match an insurer list. Of those, {audit['priced']:,} have an interpretable cost-sharing rule on at least one standard plan. The Rx estimates column counts the {totals['pricedRx']:,} plans with at least one such product. Individual restrictions, differing rules and missing local matches can still prevent a specific estimate.\n"
+    )
     print(
         f"{totals['extras']:,} plans have at least one searchable additional benefit. Oregon uses its 2027 workbook. Its historical 2026 catalog is excluded from the totals. New Jersey’s separate 2027 premium sheet has no plan IDs and is excluded too.\n"
     )

@@ -65,6 +65,9 @@ SERVICES = {
     "Imaging": "AG AH AI",
     "Emergency room": "AM AN AO",
     "Generic drugs": "AY AZ BA",
+    "Preferred brand drugs": "BE BF BG",
+    "Non-preferred brand drugs": "BK BL BM",
+    "Specialty drugs": "BQ BR BS",
     "Outpatient mental health": "BW BX BY",
     "Medical equipment": "CU CV CW",
 }

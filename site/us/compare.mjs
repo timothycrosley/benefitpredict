@@ -100,12 +100,37 @@ export function estimateVisit(rule, allowed, remaining, room) {
   return { deductible, owe: Math.round(Math.min(room, deductible + cost) * 100) / 100 };
 }
 
+// A numbered tier has no consistent meaning across insurers. Use only a named
+// class with a filed cost-sharing rule, and never assume that a missing drug is free.
+export function drugService(plan, entries) {
+  if (!entries || entries.length !== 1) return null;
+  const key = entries[0][0]
+    .toUpperCase()
+    .replace(/[^A-Z]/g, '')
+    .replace(/DRUGS?$/, '');
+  const services = new Map([
+    ['GENERIC', 'Generic drugs'],
+    ['GENERICS', 'Generic drugs'],
+    ['PREFERREDGENERIC', 'Preferred generic drugs'],
+    ['NONPREFERREDGENERIC', 'Non-preferred generic drugs'],
+    ['PREFERREDBRAND', 'Preferred brand drugs'],
+    ['NONPREFERREDBRAND', 'Non-preferred brand drugs'],
+    ['SPECIALTY', 'Specialty drugs'],
+  ]);
+  const label = services.get(key);
+  if (label && plan.benefits[label]) return label;
+  if (key === 'PREFERREDGENERIC' && plan.benefits['Generic drugs']) return 'Generic drugs';
+  return null;
+}
+
 export function estimateCare(plan, items, met = 0, paid = 0) {
   const ded = plan.ded.slice(),
     limit = plan.max.slice();
   const parts = [];
   for (const item of items) {
-    const rx = item.service === 'Generic drugs';
+    const service = item.rules ? drugService(plan, item.rules.get(plan.id)) : item.service;
+    if (!service) return null;
+    const rx = service.endsWith(' drugs');
     const d = rx ? ded.length - 1 : 0,
       m = rx ? limit.length - 1 : 0;
     if (ded[d] == null || limit[m] == null) return null;
@@ -113,7 +138,7 @@ export function estimateCare(plan, items, met = 0, paid = 0) {
       ded[d] = Math.max(0, ded[d] - met);
       limit[m] = Math.max(0, limit[m] - paid);
     }
-    const visit = estimateVisit(plan.benefits[item.service], item.allowed, ded[d], limit[m]);
+    const visit = estimateVisit(plan.benefits[service], item.allowed, ded[d], limit[m]);
     if (!visit) return null;
     ded[d] -= visit.deductible;
     limit[m] -= visit.owe;

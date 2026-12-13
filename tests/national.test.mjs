@@ -103,3 +103,30 @@ test('family tiers use published prices even for multiple dependents', () => {
   assert.equal(premiumFor(tiers, [35], 7), 223584);
   assert.equal(premiumFor(tiers, [35], 8), null);
 });
+
+test('named prescription tiers use the drug balances and leave uncertain tiers unpriced', () => {
+  const plan = {
+    id: 'a',
+    ded: [500, 40],
+    max: [900, 55],
+    benefits: {
+      'Generic drugs': '$10',
+      'Preferred brand drugs': '25% Coinsurance after deductible',
+      'Specialty drugs': '$100',
+      Imaging: 'No Charge after deductible',
+    },
+  };
+  const fill = (...tiers) => ({
+    service: 'example',
+    rules: new Map([['a', tiers.map((t) => [t, '000'])]]),
+    allowed: 80,
+  });
+  assert.equal(estimateCare(plan, [fill('PREFERRED-BRAND')]).owe, 50);
+  assert.equal(estimateCare(plan, [fill('PREFERRED-BRAND'), fill('GENERIC')]).owe, 55);
+  assert.equal(estimateCare(plan, [fill('GENERIC'), { service: 'Imaging', allowed: 500 }]).owe, 510);
+  assert.equal(estimateCare(plan, [fill('SPECIALTY-DRUGS')]).owe, 55);
+  assert.equal(estimateCare(plan, [fill('NON-PREFERRED-GENERIC')]), null);
+  assert.equal(estimateCare(plan, [fill('TIER-ONE')]), null);
+  assert.equal(estimateCare(plan, [fill('GENERIC', 'SPECIALTY')]), null);
+  assert.equal(estimateCare({ ...plan, id: 'b' }, [fill('GENERIC')]), null);
+});

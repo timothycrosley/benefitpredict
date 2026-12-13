@@ -178,10 +178,11 @@
             </p>
           </section>
           <section id="medicines" class="panel" hidden>
-            <h2>Compare drug rules</h2>
+            <h2>Compare prescription costs and rules</h2>
             <p>
               Check the exact strength and form. Insurer lists can change. A missing match leaves coverage
-              unknown.
+              unknown. You can show rules on plan cards or include priced fills in expected care. If a plan
+              reports only a generic rate, we use it for preferred generics.
             </p>
             <p id="drugStatus" role="status"></p>
             <label
@@ -306,6 +307,16 @@
                 <button id="custom" class="secondary">Add expected care</button>
                 <details id="filters" open>
                   <summary>Filter plans</summary>
+                  <label id="drugFilterField" hidden
+                    >Prescription coverage<select id="drugFilter">
+                      <option value="">Any plan</option>
+                      <option value="listed">Lists all my medicines</option>
+                      <option value="clear">All listed without preapproval</option></select
+                    ><span class="hint"
+                      >Missing files can hide participating plans. Step therapy and quantity limits may
+                      apply.</span
+                    ></label
+                  >
                   <label>Insurance company<select id="company"></select></label>
                   <label>Metal level<select id="metal"></select></label>
                   <label>Plan type<select id="type"></select></label>

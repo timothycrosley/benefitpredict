@@ -1,3 +1,4 @@
+import { estimateCare } from './compare.mjs';
 // Fetch whole matched lists on demand. A query never changes the requested URLs.
 const $ = (id) => document.getElementById(id);
 let pin;
@@ -22,6 +23,7 @@ export function clear() {
   version++;
   document.querySelectorAll('.rxLinks').forEach((n) => n.remove());
   index = new Map();
+  priceIds = new Map();
   names = new Set();
   current = null;
   $('drug').value = '';
@@ -36,16 +38,111 @@ const normalize = (s) =>
     .replace(/(\d)([a-z])/g, '$1 $2')
     .replace(/[^a-z0-9.]+/g, ' ')
     .trim();
+// The same national file loads for every visitor who opens prescriptions.
+// Changing a drug, quantity, or estimate makes no network request.
+let catalog,
+  priceIds = new Map();
+function editor(name, mapped, outputs) {
+  const form = node('section', '', 'fillEditor');
+  const product = catalog?.products[priceIds.get(name)];
+  const create = (title, value, max, id, step = 1) => {
+    const label = node('label', title);
+    const input = node('input');
+    Object.assign(input, {
+      type: 'number',
+      min: String(step),
+      step: String(step),
+      max: String(max),
+      required: true,
+      id,
+      value,
+    });
+    label.append(input);
+    form.append(label);
+    return input;
+  };
+  form.append(node('h3', 'Estimate prescription costs'));
+  let units;
+  if (product) {
+    const source = node('a', 'CMS pharmacy cost survey ↗');
+    source.href = 'https://www.medicaid.gov/medicaid/nadac';
+    source.target = '_blank';
+    source.rel = 'noopener noreferrer';
+    const note = node(
+      'p',
+      'Approximate price before insurance using the national median cost for this product plus an assumed $10 dispensing fee per fill. Survey dated ' +
+        catalog.date +
+        '. ',
+      'small',
+    );
+    note.append(source);
+    form.append(note);
+    units = create(product[2] === 'tablet' ? 'Tablets per fill' : 'Capsules per fill', 30, 9999, 'rxUnits');
+  }
+  const price = create('Price per fill before insurance ($)', '', 1000000, 'rxPrice', 0.01);
+  const fills = create('Fills this year', 12, 365, 'rxFills');
+  const info = node(
+    'p',
+    'Enter the pharmacy’s full negotiated price if known. Check the amount per fill and your plan’s supply limits. The examples below start with no deductible met and assume required approvals.',
+    'hint',
+  );
+  const status = node('p', '');
+  status.setAttribute('role', 'status');
+  const add = node('button', 'Include in expected care');
+  const format = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+  form.append(info, status, add);
+  let benchmark = false;
+  function update() {
+    let count = 0;
+    const valid = price.validity.valid && fills.validity.valid && (!benchmark || units.validity.valid);
+    for (const { plan, output } of outputs) {
+      const visit = valid && estimateCare(plan, [{ rules: mapped, allowed: price.valueAsNumber }]);
+      output.textContent = visit
+        ? 'First fill · ' + format.format(visit.owe)
+        : valid
+          ? 'Price unavailable · confirm drug tier and cost sharing.'
+          : '';
+      if (visit) count++;
+    }
+    status.textContent = valid
+      ? count
+        ? 'First-fill estimate available for ' +
+          count +
+          ' of ' +
+          local.length +
+          ' plans. Adding this prescription switches to your expected care.'
+        : 'No unambiguous price for these plans. You can still show coverage rules on plan cards.'
+      : 'Enter a valid price and number of fills.';
+    add.disabled = !count;
+  }
+  if (units) {
+    units.oninput = () => {
+      benchmark = true;
+      price.value = units.validity.valid ? (units.valueAsNumber * product[1] + 10).toFixed(2) : '';
+      update();
+    };
+    units.oninput();
+  }
+  price.oninput = () => {
+    benchmark = false;
+    update();
+  };
+  fills.oninput = update;
+  add.onclick = () =>
+    pin(name, mapped, { qty: fills.valueAsNumber, allowed: price.valueAsNumber, benchmark });
+  update();
+  return form;
+}
+
 function show(name) {
   $('drugChoices').replaceChildren();
   $('drug').value = name;
   const list = $('drugPlans');
   const button = node('button', 'Show this medicine on plan cards');
-  button.onclick = () => {
-    const mapped = new Map();
-    for (const { plan } of local) mapped.set(plan.id, index.get(plan.id)?.items.get(name));
-    pin(name, mapped);
-  };
+  const outputs = [];
+  const mapped = new Map();
+  for (const { plan } of local) mapped.set(plan.id, index.get(plan.id)?.items.get(name));
+  button.onclick = () => pin(name, mapped);
   list.replaceChildren(node('h3', name), button);
   let matches = 0;
   const rows = local.map(({ plan }) => {
@@ -81,6 +178,11 @@ function show(name) {
       a.href = plan.links['Drug list'];
       row.append(a);
     }
+    if (rules) {
+      const output = node('p', '', 'applied');
+      row.append(output);
+      outputs.push({ plan, output });
+    }
     return { row, found: !!rules };
   });
   list.append(
@@ -89,9 +191,10 @@ function show(name) {
       matches +
         ' of ' +
         rows.length +
-        ' local plans list this exact name. Preapproval means the insurer must agree before coverage. Confirm with your plan.',
+        ' local plans list this product. Preapproval means the insurer must agree before coverage. Confirm with your plan.',
     ),
   );
+  if (local.some((r) => Object.keys(r.plan.benefits).length)) list.append(editor(name, mapped, outputs));
   const sources = new Set();
   for (const [id, data] of index) if (data.items.has(name)) for (const src of data.sources) sources.add(src);
   if (sources.size) {
@@ -141,7 +244,7 @@ $('drug').oninput = () => {
 };
 export async function start(state, county, year, rows, add) {
   pin = add;
-  const key = county + rows.map((r) => r.plan.id).join();
+  const key = county + year + rows.map((r) => r.plan.id + (r.plan.suffix || '01')).join();
   local = rows;
   if (key === current) return;
   clear();
@@ -151,7 +254,10 @@ export async function start(state, county, year, rows, add) {
   const folder = state === 'OR' && year === 2027 ? '2027/' : '';
   let mapping;
   try {
-    mapping = await read(folder + state);
+    [mapping, catalog] = await Promise.all([
+      read(folder + state),
+      catalog || read('products').catch(() => null),
+    ]);
   } catch {
     if (token === version) current = null;
     throw new Error('Drug file index unavailable');
@@ -163,10 +269,13 @@ export async function start(state, county, year, rows, add) {
       const data = await read(folder + hash);
       if (token !== version || data.year !== year) return;
       const items = new Map();
-      for (const [name, i] of data.rows) {
+      for (const [raw, i, code] of data.rows) {
+        const name = catalog?.products[code]?.[0] || raw;
+        if (!priceIds.has(name)) priceIds.set(name, code);
+        else if (priceIds.get(name) !== code) priceIds.set(name, null);
         names.add(name);
         if (!items.has(name)) items.set(name, []);
-        items.get(name).push(data.rules[i]);
+        if (!items.get(name).includes(data.rules[i])) items.get(name).push(data.rules[i]);
       }
       for (const { plan } of rows)
         if (mapping[plan.id] === hash) index.set(plan.id, { items, sources: data.sources });

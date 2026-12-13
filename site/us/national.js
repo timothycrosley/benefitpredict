@@ -79,8 +79,16 @@ function mode(id) {
       .then((m) => {
         rxModule = m;
         if (active === id && priced.length)
-          m.start(state.value, county.value, yearNow, priced, (name, summary) => {
+          m.start(state.value, county.value, yearNow, priced, (name, summary, fill) => {
             medicines.set(name, summary);
+            if (fill) {
+              const item = { ...fill, service: name, rules: summary };
+              const old = basket.findIndex((i) => i.rules && i.service === name);
+              if (old >= 0) basket[old] = item;
+              else basket.push(item);
+              $('scenario').querySelector('[value="-2"]').disabled = false;
+              $('scenario').value = '-2';
+            }
             mode('results');
             render();
             $('medList').scrollIntoView({ block: 'nearest' });
@@ -422,10 +430,11 @@ function render() {
     };
     line.append(
       item.qty +
-        ' × ' +
+        (item.rules ? ' fills of ' : ' × ') +
         item.service +
         ' at ' +
         cents.format(item.allowed) +
+        (item.benchmark ? ' (CMS estimate)' : '') +
         (item.reference ? ' (Ambetter ' + item.reference + ')' : '') +
         ' ',
       element('br'),
@@ -451,13 +460,21 @@ function render() {
         : '12 months of premiums plus the plan’s standardized example. Your actual costs may differ.';
   $('medList').hidden = !medicines.size;
   $('medList').replaceChildren(
-    'Prescription rules only. Adding medicines here does not change your estimate.',
+    scenario === -2 && basket.some((i) => i.rules)
+      ? 'Priced prescriptions assume coverage and approval of any restrictions. Plans with unmatched drugs or unclear tiers have no annual estimate.'
+      : 'Prescription rules only. The current estimate excludes these medicines.',
   );
   for (const name of medicines.keys()) {
-    const row = element('div', name + ' ');
+    const inCost = scenario === -2 && basket.some((i) => i.rules && i.service === name);
+    const row = element('div', name + (inCost ? ' · In annual estimate ' : ' · Rules only '));
     const remove = element('button', 'Remove', 'secondary');
     remove.onclick = () => {
       medicines.delete(name);
+      basket = basket.filter((i) => !i.rules || i.service !== name);
+      if (!basket.length) {
+        if ($('scenario').value === '-2') $('scenario').value = '-1';
+        $('scenario').querySelector('[value="-2"]').disabled = true;
+      }
       render();
     };
     row.append(remove);
@@ -490,10 +507,18 @@ function render() {
     );
     if (counts.has(previous)) $('includes').value = previous;
   }
+  $('drugFilterField').hidden = !medicines.size;
+  if (!medicines.size) $('drugFilter').value = '';
+  const drugFilter = $('drugFilter').value;
   const matches = local.filter(({ plan: p }) =>
     onlySelected
       ? selected.has(p.id)
       : [...networks.values()].every((ids) => ids.includes(p.id)) &&
+        (!drugFilter ||
+          [...medicines.values()].every((summary) => {
+            const rules = summary.get(p.id);
+            return rules?.length && (drugFilter === 'listed' || rules.every(([, flags]) => flags[0] === '0'));
+          })) &&
         (!$('includes').value || p.includes?.includes($('includes').value)) &&
         (!$('hsa').checked || p.hsa) &&
         ($('cat').checked || p.metal !== 'Catastrophic') &&
@@ -503,7 +528,7 @@ function render() {
   $('filters').querySelector('summary').textContent =
     'Filter plans' +
     (matches.length < local.length &&
-    ($('includes').value || $('hsa').checked || Object.keys(filters).some((id) => $(id).value))
+    (drugFilter || $('includes').value || $('hsa').checked || Object.keys(filters).some((id) => $(id).value))
       ? ' · Active'
       : '');
   $('count').textContent = matches.length + (matches.length === 1 ? ' plan' : ' plans');
@@ -697,6 +722,7 @@ function resetFilters() {
     $(id).closest('label').hidden = values.every((v) => !v);
     $(id).replaceChildren(new Option('All', ''), ...values.map((v) => new Option(v, v)));
   }
+  $('drugFilter').value = '';
   $('includes').value = '';
   $('cat').checked = $('hsa').checked = false;
   limit = 12;
@@ -858,6 +884,7 @@ for (const id of [
   'company',
   'metal',
   'type',
+  'drugFilter',
   'includes',
   'cat',
   'hsa',
