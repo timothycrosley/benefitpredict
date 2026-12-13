@@ -2349,15 +2349,17 @@ async function selectCounty() {
         ? '2027 · Check insurers and estimate premiums in '
         : '2027 · Estimate premiums and compare quotes in ') + counties[id][0];
   }
-  $('standardDesigns').hidden = !['CT', 'MN', 'ME', 'MA'].includes(state.value);
+  $('standardDesigns').hidden = !['CT', 'MN', 'ME', 'MA', 'NM'].includes(state.value);
   $('standardDesigns').querySelector('summary').textContent =
-    state.value === 'MA'
-      ? '2027 Massachusetts · Plan directory and ConnectorCare costs'
-      : state.value === 'ME'
-        ? '2027 Maine · Compare Clear Choice care costs and county premium examples'
-        : state.value === 'MN'
-          ? '2027 Minnesota · Insurers and Silver premiums in ' + counties[id][0]
-          : '2027 Connecticut · Compare standard care costs and county premium examples';
+    state.value === 'NM'
+      ? '2027 New Mexico · Compare Blue Cross Blue Shield plans'
+      : state.value === 'MA'
+        ? '2027 Massachusetts · Plan directory and ConnectorCare costs'
+        : state.value === 'ME'
+          ? '2027 Maine · Compare Clear Choice care costs and county premium examples'
+          : state.value === 'MN'
+            ? '2027 Minnesota · Insurers and Silver premiums in ' + counties[id][0]
+            : '2027 Connecticut · Compare standard care costs and county premium examples';
   const [name, region, file] = counties[id];
   try {
     const [data, travel, video, retail, historical] = await Promise.all([

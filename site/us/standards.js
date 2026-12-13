@@ -188,11 +188,41 @@ export async function show(box, fips, county, state) {
   if (state === 'MN') return minnesota(box, county, area, data.source);
   const maine = state === 'ME';
   const ma = state === 'MA';
-  const rates = ma
-    ? massachusetts(county, area, data)
-    : maine
-      ? maineRates(county, area, data)
-      : connecticutRates(county, area, data);
+  const nm = state === 'NM';
+  const variant = el('select');
+  const pharmacy = el('select');
+  const rates = nm
+    ? el('div')
+    : ma
+      ? massachusetts(county, area, data)
+      : maine
+        ? maineRates(county, area, data)
+        : connecticutRates(county, area, data);
+  if (nm) {
+    rates.append(
+      link('BCBSNM statewide coverage (PDF) ↗', data.network + '#page=2'),
+      document.createTextNode(' · '),
+      link('Plan documents and other variants ↗', data.familySource),
+    );
+    variant.id = 'nmVariant';
+    for (const name of ['Base', 'Silver 73', 'Turquoise 1', 'Turquoise 2', 'Turquoise 3'])
+      variant.append(new Option(name, name));
+    pharmacy.id = 'nmPharmacy';
+    pharmacy.append(
+      new Option('Participating (non-preferred)', 'other'),
+      new Option('Preferred', 'preferred'),
+    );
+    field(rates, 'Benefit version on your BeWell quote', variant);
+    field(rates, 'Retail pharmacy network level', pharmacy);
+    variant.onchange = pharmacy.onchange = update;
+    rates.append(
+      el(
+        'p',
+        'Only compare versions you qualify for. Check plan availability by ZIP and confirm your pharmacy’s level for each plan. Other versions, including tribal benefits, may have different costs.',
+        'hint',
+      ),
+    );
+  }
   const editor = el('div');
   editor.id = 'designCare';
   const add = el('button', '+ Add another service', 'secondary');
@@ -371,7 +401,7 @@ export async function show(box, fips, county, state) {
       care = el('strong'),
       annual = el('p');
     card.append(
-      link((ma ? '' : 'Standard ') + plan.name + ' ↗', plan.source),
+      link((ma || nm ? '' : 'Standard ') + plan.name + (nm ? ' · ' + plan.variant : '') + ' ↗', plan.source),
       el(
         'p',
         ma
@@ -445,6 +475,14 @@ export async function show(box, fips, county, state) {
         card.hidden = !type.value || !plan.types.includes(type.value);
         if (card.hidden) continue;
       }
+      if (nm) {
+        thresholds.parentElement.hidden = plan.variant !== variant.value;
+        if (plan.variant !== variant.value) continue;
+      }
+      const active =
+        nm && pharmacy.value === 'preferred'
+          ? { ...plan, benefits: { ...plan.benefits, ...plan.preferred } }
+          : plan;
       thresholds.hidden = !family;
       thresholds.textContent = family
         ? ma
@@ -464,7 +502,7 @@ export async function show(box, fips, county, state) {
       quote.parentElement.firstChild.textContent = label;
       quote.setAttribute('aria-label', label + ' for ' + plan.name);
       const costs = designCosts(
-        plan,
+        active,
         ma
           ? lines.map((line) => ({
               ...line,
@@ -488,7 +526,7 @@ export async function show(box, fips, county, state) {
               service +
               ' · ' +
               (free ? 'First visit free, then ' : '') +
-              plan.benefits[service] +
+              active.benefits[service] +
               (plan.annualCopayCaps?.[service]
                 ? ' · Annual copay cap ' + money.format(plan.annualCopayCaps[service])
                 : '') +
@@ -545,11 +583,13 @@ export async function show(box, fips, county, state) {
   box.replaceChildren(
     el(
       'p',
-      ma
-        ? 'The main plan cards use 2026 data. Use this 2027 directory to check product names, then estimate care if you qualify for ConnectorCare.'
-        : maine
-          ? 'Compare seven 2027 Clear Choice designs. Availability varies by insurer and ZIP. Check your exact plan, network tier and any shared visit limits. These designs exclude catastrophic plans and reduced Silver variants.'
-          : 'Compare 2027 standard designs. Check the exact design on your plan. Silver 73, 87 and 94 require eligibility for reduced cost sharing. Other designs and insurer exceptions can differ.',
+      nm
+        ? 'Compare eight 2027 BCBS New Mexico plans and selected reduced-cost versions using your quotes. The main comparison still shows 2026 plans. Each plan name links to its 2027 benefit summary.'
+        : ma
+          ? 'The main plan cards use 2026 data. Use this 2027 directory to check product names, then estimate care if you qualify for ConnectorCare.'
+          : maine
+            ? 'Compare seven 2027 Clear Choice designs. Availability varies by insurer and ZIP. Check your exact plan, network tier and any shared visit limits. These designs exclude catastrophic plans and reduced Silver variants.'
+            : 'Compare 2027 standard designs. Check the exact design on your plan. Silver 73, 87 and 94 require eligibility for reduced cost sharing. Other designs and insurer exceptions can differ.',
     ),
     rates,
     ...(maine ? [silverLimits(data)] : []),
@@ -562,7 +602,16 @@ export async function show(box, fips, county, state) {
         ? 'Use the same plan type for everyone here. Enter covered visits or retail fills. We use the listed copay unless you enter a lower price. Some chronic condition medicines may be free. Check your formulary.'
         : 'Add services in the order you expect them. Each row uses the remaining deductible and spending limit after the earlier rows.',
     ),
-    ...(!maine && !ma
+    ...(nm
+      ? [
+          el(
+            'p',
+            'Use freestanding lab and imaging prices. Check preapproval before tests or scans. Virtual primary care excludes specialists. For a covered 30-day fill, confirm the drug tier on each plan. Clear Cost uses one generic tier. Insulin, preventive and behavioral health drugs can have lower costs.',
+            'hint',
+          ),
+        ]
+      : []),
+    ...(!maine && !ma && !nm
       ? [
           el(
             'p',
@@ -584,13 +633,15 @@ export async function show(box, fips, county, state) {
     ),
     summary,
     results,
-    ma
-      ? link(
-          'Check ConnectorCare eligibility and benefits ↗',
-          'https://betterhealthconnector.com/wp-content/uploads/ConnectorCare-Overview-2027-ENG.pdf',
-        )
-      : maine
-        ? link('Check 2027 plans and get quotes at CoverME.gov ↗', 'https://www.coverme.gov/')
-        : link('Check 2027 plans and get quotes at Access Health CT ↗', 'https://www.accesshealthct.com/'),
+    nm
+      ? link('Check eligibility and get 2027 quotes on BeWell ↗', 'https://bewellnm.com/')
+      : ma
+        ? link(
+            'Check ConnectorCare eligibility and benefits ↗',
+            'https://betterhealthconnector.com/wp-content/uploads/ConnectorCare-Overview-2027-ENG.pdf',
+          )
+        : maine
+          ? link('Check 2027 plans and get quotes at CoverME.gov ↗', 'https://www.coverme.gov/')
+          : link('Check 2027 plans and get quotes at Access Health CT ↗', 'https://www.accesshealthct.com/'),
   );
 }

@@ -156,6 +156,14 @@ The refresh joins [BCBS Illinois plan records](https://www.bcbsil.com/aca-json/i
 
 The estimator assumes participating providers, freestanding diagnostics, office mental health visits and 30-day retail fills. Where pharmacy prices differ it uses the non-preferred in-network price. Check preferred discounts, brand differences and free-drug exceptions with the insurer. Matched insulin products with a recognized units-per-mL strength use the 30-day in-network cap. Combination drugs containing a non-insulin ingredient and listings without a verified product name use standard tiers. Two Clear Cost plans have no formulary tier assignments. Their published tier prices are available for manual selection. Some combined facility and professional fees require a personal quote. These schedules do not apply to reduced Silver or other special versions.
 
+## New Mexico 2027 BCBSNM quotes
+
+Run `python scripts/national_new_mexico.py CACHE/new-mexico` with Poppler to build the on-demand comparison. The [carrier’s 2027 index](https://www.bcbsnm.com/nm/documents/individual/summary-plan-nm-2027.pdf) links eight on-exchange base policies and 12 reviewed Silver 73 and Turquoise variants. Match by SBC identifier and variant. The [carrier brochure](https://www.bcbsnm.com/nm/documents/individual/brochure-nm-2027.pdf) confirms carrier coverage in all 33 counties. Confirm exact products by ZIP with [BeWell](https://bewellnm.com/). The calculator uses the visitor’s monthly quotes. It leaves the 2026 plan catalog, directories and formularies separate.
+
+Review hashes in `scripts/national_new_mexico_sources.json` before accepting source changes. Use final carrier SBC page 1 for embedded medical and drug thresholds. For example, [Clear Cost Gold](https://www.bcbsnm.com/nm/documents/individual/sbc/2027/sbc-ghsd01cnninmp-nm-2027.pdf) specifies a $7,700 family deductible, which differs from the [initial design](https://api.realfile.rtsclients.com/PublicFiles/6c91aefc960e463485b3474662fd7fd2/f63fdb86-d12a-4ab0-aeff-d96a1c32bdab/FINAL%20PY27%20BeWell%20Standardized%20Health%20Plan%20Requirements%20signed.pdf#page=6). Pages 2–4 supply office, virtual primary care, freestanding diagnostic, urgent, outpatient behavioral and retail drug costs. A preferred pharmacy is independent of a preferred drug tier. The five-tier Clear Cost plans have one generic tier, so both generic choices use its price.
+
+The calculator excludes other carriers, unverified variants, hospital services, plan-specific drug exceptions, and combined copay and coinsurance rules. Specialty pharmacy requirements and prior approvals still need confirmation.
+
 ## Massachusetts ConnectorCare and product directory
 
 Run `python scripts/national_massachusetts.py CACHE/massachusetts` to reproduce the 2027 supplement. The refresh checks both PDFs by SHA-256. Review the footnotes and service order if either changes.

@@ -1711,3 +1711,30 @@ test('ConnectorCare keeps medical and retail spending separate for people and ho
     assert.equal(designCosts(plan, [{ service: 'Generic drugs', amount: 4, count: 12 }]).owe, 48);
   }
 });
+
+test('BCBSNM 2027 uses issued family thresholds and separate Turquoise and pharmacy schedules', () => {
+  const { plans, counties } = JSON.parse(
+    readFileSync(new URL('../site/us/standards/NM2027.json', import.meta.url)),
+  );
+  assert.equal(Object.keys(counties).length, 33);
+  assert.equal(new Set(plans.map((p) => p.id)).size, 20);
+  const line = (service, amount = 100, member = 0) => ({ service, amount, count: 1, member });
+  for (const plan of plans) {
+    for (const service of Object.keys(plan.benefits))
+      assert.ok(designCosts(plan, [line(service)]), plan.id + service);
+    assert.equal(designCosts(plan, [line('Behavioral health office visit')]).owe, 0);
+  }
+  const byId = (id) => plans.find((p) => p.id === '75605NM039' + id);
+  const gold = byId('0243-01');
+  assert.deepEqual(gold.family, { ded: [[3850, 7700]], max: [[6850, 13700]] });
+  assert.equal(designCosts(gold, [line('Non-preferred brand drugs', 600)]).owe, 600);
+  assert.equal(designCosts(byId('0244-99'), [line('Non-preferred brand drugs', 600)]).owe, 15);
+  const turq = byId('0078-95');
+  assert.deepEqual(
+    designCosts(turq, [line('Virtual primary care', 700), line('Virtual primary care', 700)]).breakdown,
+    [500, 0],
+  );
+  const bronze = byId('0142-01');
+  assert.equal(designCosts(bronze, [line('MRI or CT scan', 7000)]).owe, 6400);
+  assert.equal(byId('0072-01').preferred['Preferred generic drugs'], 'No Charge');
+});

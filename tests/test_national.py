@@ -2229,3 +2229,27 @@ Family $17,000 $34,000"""
         family_thresholds(schedule.replace("$100 ", "$150 "), 2000, 50, 8500)
     with pytest.raises(ValueError, match="family schedule"):
         family_thresholds(schedule.split("Family $17")[0], 2000, 50, 8500)
+
+
+def test_bcbsnm_issued_limits():
+    import pytest
+
+    from scripts.national_new_mexico import plan
+
+    raw = """01/01/2027 75605NM0390243-01
+    $3,850 Individual / $7,700 Family
+    individual deductible until
+    $6,850 Individual / $13,700 Family"""
+    assert plan(raw, "", 15)["family"] == {
+        "ded": [[3850, 7700]],
+        "max": [[6850, 13700]],
+    }
+    for change in (
+        raw.replace("7,700", "6,000"),
+        raw.replace("2027", "2026"),
+        raw.replace("individual deductible until", ""),
+    ):
+        with pytest.raises(ValueError):
+            plan(change, "", 15)
+    zero = "01/01/2027 75605NM0390244-99 overall $0 See chart $300 Individual / $600 Family"
+    assert plan(zero, "", 42)["family"]["ded"] == [[0, 0]]
