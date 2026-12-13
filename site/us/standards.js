@@ -292,11 +292,60 @@ export async function show(box, fips, county, state) {
       'hint',
     );
     notice.hidden = true;
-    maineOptions.append(notice);
+    const drugs = el('details');
+    drugs.id = 'meRetail';
+    drugs.hidden = true;
+    const content = el('div');
+    drugs.append(el('summary', 'Find a medicine and check preapproval'), content);
+    let loading = false;
+    drugs.ontoggle = async () => {
+      if (!drugs.open || loading || content.querySelector('input')) return;
+      loading = true;
+      content.textContent = 'Loading the 2027 drug list…';
+      try {
+        const [mod, response] = await Promise.all([
+          import('./me-retail.mjs'),
+          fetch('./standards/ME2027-retail.json'),
+        ]);
+        if (!response.ok) throw new Error();
+        mod.renderMaineDrugs(
+          content,
+          await response.json(),
+          (tier, note) => {
+            if (!variant.value) return;
+            const service = services().find((name) => name.startsWith('Tier ' + tier + ' '));
+            if (!service) return;
+            const initial = rows[0];
+            const row =
+              rows.length === 1 &&
+              initial.service.value === 'Primary care' &&
+              !initial.allowed.value &&
+              initial.quantity.value === '1' &&
+              initial.person.value === '0'
+                ? initial
+                : appendService();
+            row.service.value = service;
+            row.drug = note;
+            row.legend.after(note);
+            row.allowed.placeholder = 'Price for one 30-day fill';
+            fillSamples(row);
+            update();
+            row.allowed.focus();
+          },
+          { el, field, link },
+        );
+      } catch {
+        content.textContent = 'Drug list unavailable. Close and reopen to retry.';
+      } finally {
+        loading = false;
+      }
+    };
+    maineOptions.append(notice, drugs);
     variant.onchange = () => {
-      notice.hidden = !variant.value;
+      notice.hidden = drugs.hidden = !variant.value;
       for (const row of rows) {
-        const old = row.service.value;
+        const old = row.drug && !variant.value ? '' : row.service.value;
+        if (!old) clearDrug(row);
         row.service.replaceChildren(...services().map((name) => new Option(name, name)));
         if (!services().includes(old)) {
           row.service.prepend(new Option('Choose a service for this version', ''));
@@ -432,6 +481,11 @@ export async function show(box, fips, county, state) {
     }
   };
 
+  function clearDrug(row) {
+    row.drug?.remove();
+    row.drug = null;
+    row.allowed.placeholder = 'Enter a negotiated price';
+  }
   function appendService() {
     const group = el('fieldset');
     const legend = el('legend');
@@ -463,6 +517,7 @@ export async function show(box, fips, county, state) {
     editor.append(group);
     fillSamples(row);
     service.onchange = () => {
+      if (row.drug) clearDrug(row);
       allowed.value = '';
       quantity.value = 1;
       fillSamples(row);

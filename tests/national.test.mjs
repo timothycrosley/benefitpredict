@@ -1838,3 +1838,31 @@ test('Maine reduced Silver schedules match the state thresholds and individual i
     assert.equal(estimateCare(p, Array(61).fill({ service: 'Physical therapy', allowed: 80 })), null);
   }
 });
+
+test('Core ME searches exact strengths, retains limitations and withholds disputed tiers', async () => {
+  const { retailIndex, findMedicines } = await import('../site/us/me-retail.mjs');
+  const { rows } = JSON.parse(
+    readFileSync(new URL('../site/us/standards/ME2027-retail.json', import.meta.url)),
+  );
+  assert.equal(rows.length, 2413);
+  assert.equal(rows.filter((r) => /\bPA\b/.test(r[2])).length, 411);
+  assert.equal(rows.filter((r) => /\bQL\b/.test(r[2])).length, 370);
+  assert.equal(rows.filter((r) => /\bST\b/.test(r[2])).length, 29);
+  const index = retailIndex(rows);
+  assert.equal(index.length, 2400);
+  assert.equal(index.filter((r) => r[1] === null).length, 7);
+  const search = (q) => findMedicines(index, q);
+  assert.deepEqual(search('pantoprazole 20mg'), []);
+  assert.deepEqual(search('pantoprazole 40mg'), [['pantoprazole sodium oral packet 40 mg', '3', 'PA', [75]]]);
+  assert.equal(search('thyroid 120mg')[0][1], null);
+  assert.ok(search('thyroid 20mg').every(([name]) => !name.includes('120 mg')));
+  assert.match(search('amitriptyline 10mg')[0][2], /12 and younger/);
+  assert.match(search('ozempic 2mg')[0][2], /PA; QL: 1 pen/);
+  assert.match(search('trintellix')[0][2], /ST/);
+  assert.ok(
+    index.every(
+      ([, tier, , pages]) =>
+        [null, '1', '2', '3', '4', '5', 'MD', '$0'].includes(tier) && pages.every((p) => p >= 4 && p <= 120),
+    ),
+  );
+});

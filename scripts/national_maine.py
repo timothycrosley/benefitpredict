@@ -209,6 +209,7 @@ def harvard(cache):
                 x in text
                 for x in (
                     name,
+                    "027CoreME5T",
                     f"${ded:,} member/ ${2 * ded:,} family",
                     f"${limit:,} member/ ${2 * limit:,} family",
                     f"Level 1: ${office} copay/visit",
@@ -269,9 +270,7 @@ def harvard(cache):
                     if bronze or ded == 3000
                     else "$5",
                     "Tier 2 generic drugs": "$30" if bronze else "$25",
-                    "Tier 3 preferred brand drugs": "$50 after deductible"
-                    if bronze
-                    else "$50",
+                    "Tier 3 drugs": "$50 after deductible" if bronze else "$50",
                     "Tier 4 drugs": "30% up to $300" + drug_ded
                     if capped
                     else "$80 after deductible"

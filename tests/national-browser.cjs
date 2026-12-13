@@ -1659,14 +1659,34 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
       /Preferred providers only.*Care for the year · .40.00/,
     );
     assert.equal(await silverCards.first().locator('input').inputValue(), '');
+    assert.ok(!urls.some((u) => u.includes('ME2027-retail')));
+    await page.click('#meRetail summary');
+    await page.fill('#meDrug', 'thyroid 120mg');
+    assert.match(await page.textContent('#meRetail'), /Multiple tiers/);
+    assert.equal(
+      await page.locator('#meRetail .panel').filter({ hasText: 'Multiple tiers' }).locator('button').count(),
+      0,
+    );
+    await page.fill('#meDrug', 'pantoprazole 40mg');
+    assert.match(await page.textContent('#meRetail'), /Preapproval required/);
+    await audit();
+    await page.click('#meRetail button');
+    const drugRow = page.locator('#designCare fieldset').nth(2);
+    assert.equal(await drugRow.locator('select').first().inputValue(), 'Tier 3 drugs');
+    await drugRow.locator('input').first().fill('125');
+    assert.match(await silverCards.first().textContent(), /Care for the year · .100.00/);
     await silverCards.first().locator('input').fill('125');
     await page.selectOption('#meVariant', '94');
     assert.equal(await silverCards.first().locator('input').inputValue(), '');
+    assert.match(await drugRow.textContent(), /pantoprazole.*Preapproval required/);
     await secondService.locator('select').first().selectOption('Hospital CT, PET or MRI');
     await secondService.locator('input').first().fill('2000');
     await audit();
     await page.selectOption('#meVariant', '');
     assert.match(await page.textContent('.designSummary'), /Choose a service/);
+    assert.equal(await drugRow.locator('select').first().inputValue(), '');
+    assert.doesNotMatch(await drugRow.textContent(), /pantoprazole/);
+    await drugRow.locator('button:text("Remove")').click();
     assert.equal(await page.locator('.designGrid input').first().inputValue(), '400');
     await secondService.locator('select').first().selectOption('Primary care');
     await secondService.locator('input').first().fill('125');
