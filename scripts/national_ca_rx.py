@@ -30,7 +30,57 @@ SOURCES = [
         107,
         3322,
     ),
+    (
+        "67138CA",
+        "https://www.healthnet.com/content/dam/centene/healthnet/pdfs/general/ca/pharmacy/hn-ambetter-essential-drug-list-2027.pdf",
+        "74b3dc83392c9eec792b3780570865164e06218e0d260d824dcd5edba973dedf",
+        15,
+        113,
+        3162,
+    ),
 ]
+ISSUERS = {
+    "70285CA": {"Blue Shield PPO", "Blue Shield HMO"},
+    "40513CA": {"Kaiser"},
+    "67138CA": {"Health Net PPO", "Health Net HMO"},
+}
+
+
+def health_net_cells(page):
+    # Two independent tables per page. Only centered digits in the gray
+    # tier column count. The SGLT2 heading also has a standalone numeral.
+    words = page.extract_words()
+    for start in (30, 309):
+        lines = sorted(
+            e["top"]
+            for e in page.edges
+            if e["object_type"] == "line"
+            and abs(e["x0"] - start) < 1
+            and e["width"] > 100
+        )
+        for top, bottom in itertools.pairwise(lines):
+            name, tier, limits = (
+                " ".join(
+                    w["text"]
+                    for w in words
+                    if top <= w["top"] < bottom and low <= w["x0"] - start < high
+                )
+                for low, high in [(0, 148), (164, 167), (188, 275)]
+            )
+            if re.fullmatch("[1-5]", tier):
+                assert name
+                yield name, "Tier " + tier, limits
+
+
+def strengths(name):
+    match = re.fullmatch(
+        r"([a-z]+) (TABS|CAPS|CPDR) (\d+(?:\.\d+)? MG(?:, \d+(?:\.\d+)? MG)*)", name
+    )
+    if not match:
+        return [name]
+    return [
+        f"{match[1]} {match[2].lower()} {dose.lower()}" for dose in match[3].split(", ")
+    ]
 
 
 def cells(kaiser, page):
@@ -100,6 +150,26 @@ def rule(kaiser, tier, limits):
     return tier, flags, limits
 
 
+def health_net_rule(name, tier, limits):
+    tier, flags, note = rule(False, tier, limits)
+    tokens = set(re.findall(r"\b[A-Z]+\b", limits))
+    if "PV" in tokens or tier == "Tier 5":
+        tier = "Check preventive benefits · " + tier
+    elif "AC" in tokens:
+        tier = "Check anti-cancer drug limits · " + tier
+    elif "Medical Benefit" in limits:
+        tier = "Medical benefit · " + tier
+    if "AL" in tokens and flags[0] == "0":
+        flags = "?" + flags[1:]
+    if re.search(
+        r"max (?:fill|supply)|per fill|limited to|per season|tests per month", limits
+    ):
+        flags = flags[:2] + "1"
+    if not re.search(r"\d", name):
+        note = "Strength unspecified" + (" · " + note if note else "")
+    return tier, flags, note
+
+
 def publish(cache, root, out):
     products = json.loads((root / "rx/products.json").read_bytes())["products"]
     codes = {}
@@ -117,15 +187,29 @@ def publish(cache, root, out):
             raise ValueError("Review updated California formulary " + url)
         rows = []
         rules = {}
+        source_count = 0
+        health_net = prefix == "67138CA"
+        kaiser = prefix == "40513CA"
         with pdfplumber.open(path, pages=range(start, end + 1)) as doc:
             for page in doc.pages:
-                for name, tier, limits in cells(index, page):
-                    info = rule(index, tier, limits)
+                entries = health_net_cells(page) if health_net else cells(kaiser, page)
+                for name, tier, limits in entries:
+                    source_count += 1
+                    info = (
+                        health_net_rule(name, tier, limits)
+                        if health_net
+                        else rule(kaiser, tier, limits)
+                    )
                     ref = rules.setdefault(info, len(rules))
-                    code = codes.get(product_name(name), "") if info[0] == tier else ""
-                    rows.append([name, ref, code])
+                    for label in strengths(name) if health_net else [name]:
+                        code = (
+                            codes.get(product_name(label), "")
+                            if info[0] == tier
+                            else ""
+                        )
+                        rows.append([label, ref, code])
                 page.close()
-        assert len(rows) == count
+        assert source_count == count
         data = (
             json.dumps(
                 {
@@ -143,11 +227,9 @@ def publish(cache, root, out):
         (out / (key + ".json")).write_text(data)
         for pid, p in plans.items():
             if pid.startswith(prefix):
-                assert p["issuer"] in (
-                    ("Kaiser",) if index else ("Blue Shield PPO", "Blue Shield HMO")
-                )
+                assert p["issuer"] in ISSUERS[prefix]
                 mapping[pid] = key
-    assert len(mapping) == 85
+    assert len(mapping) == 146
     (out / "CA.json").write_text(
         json.dumps(mapping, sort_keys=True, separators=(",", ":")) + "\n"
     )

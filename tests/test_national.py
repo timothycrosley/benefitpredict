@@ -1224,9 +1224,16 @@ def test_california_individual_formularies():
         p["id"]
         for path in (SITE / "data/CA27").glob("*.json")
         for p in json.loads(path.read_bytes())["plans"]
-        if p["issuer"] in {"Blue Shield PPO", "Blue Shield HMO", "Kaiser"}
+        if p["issuer"]
+        in {
+            "Blue Shield PPO",
+            "Blue Shield HMO",
+            "Kaiser",
+            "Health Net PPO",
+            "Health Net HMO",
+        }
     }
-    assert ids == mapping.keys() and len(ids) == 85
+    assert ids == mapping.keys() and len(ids) == 146
     for prefix, count, flags in [("40513", 3322, "??0"), ("70285", 3353, "001")]:
         (key,) = {k for pid, k in mapping.items() if pid.startswith(prefix)}
         data = json.loads((root / (key + ".json")).read_bytes())
@@ -1247,3 +1254,30 @@ def test_california_individual_formularies():
         product_name("pantoprazole sodium for delayed release susp packet 40 mg")
         is None
     )
+
+
+def test_health_net_dual_column_drug_list():
+    from scripts.national_ca_rx import strengths
+
+    root = SITE / "rx/2027"
+    mapping = json.loads((root / "CA.json").read_bytes())
+    keys = [v for k, v in mapping.items() if k.startswith("67138CA")]
+    assert len(keys) == 61 and len(set(keys)) == 1
+    data = json.loads((root / (keys[0] + ".json")).read_bytes())
+    assert data["year"] == 2027 and len(data["rows"]) == 3208
+    assert all(re.fullmatch("[01?]{3}", flags) for _, flags, _ in data["rules"])
+    items = {n: (data["rules"][ref], code) for n, ref, code in data["rows"]}
+    assert "Sodium-Glucose Co-Transporter Inhibitors" not in items
+    assert items["ibuprofen tabs 800 mg"] == (["Tier 1", "000", ""], "197807")
+    assert items["pantoprazole sodium TBEC"] == (
+        ["Tier 1", "001", "Strength unspecified · QL(1 EA daily)"],
+        "",
+    )
+    assert items["armodafinil 50 MG"][0][1] == "100"
+    assert items["modafinil"][0][1] == "011"
+    assert items["aspirin CHEW"][0][0].startswith("Check preventive")
+    assert strengths("ibuprofen TABS 400 MG, 600 MG") == [
+        "ibuprofen tabs 400 mg",
+        "ibuprofen tabs 600 mg",
+    ]
+    assert strengths("ibuprofen TABS 400, 600 MG") == ["ibuprofen TABS 400, 600 MG"]

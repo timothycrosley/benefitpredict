@@ -26,6 +26,7 @@ export function clear() {
   priceIds = new Map();
   names = new Set();
   aliases.clear();
+  unspecified.clear();
   current = null;
   $('drug').value = '';
   $('drug').disabled = true;
@@ -42,6 +43,7 @@ const normalize = (s) =>
 // The same national file loads for every visitor who opens prescriptions.
 // Changing a drug, quantity, or estimate makes no network request.
 const aliases = new Map();
+const unspecified = new Set();
 let catalog,
   priceIds = new Map();
 function editor(name, mapped, outputs) {
@@ -199,6 +201,14 @@ function show(name) {
   const mapped = currentRules(name);
   button.onclick = () => pin(name, mapped);
   list.replaceChildren(node('h3', name), button);
+  if (unspecified.has(name))
+    list.append(
+      node(
+        'p',
+        'This listing does not confirm a particular strength. Ask the insurer about your dose.',
+        'hint',
+      ),
+    );
   let matches = 0;
   const rows = local.map(({ plan }) => {
     const data = index.get(plan.id);
@@ -288,7 +298,31 @@ function search() {
     btn.onclick = () => show(name);
     list.append(btn);
   }
-  if (!matches.length)
+  // Keep unstrengthened listings separate. Choosing one must not carry the
+  // typed dose into the selected product or its coverage rules.
+  const drugWords = words.filter((w) => !/^\d/.test(w) && !['mg', 'mcg', 'ml', 'gm'].includes(w));
+  const other =
+    unspecified.size && words.some((w) => /^\d/.test(w)) && drugWords.some((w) => w.length >= 3)
+      ? [...unspecified].filter((name) => matchesWords(name, drugWords) && !matches.includes(name)).sort()
+      : [];
+  if (other.length) {
+    const group = node('details', '');
+    group.append(node('summary', 'Strength unspecified (' + other.length + ')'));
+    group.append(
+      node(
+        'p',
+        'These listings don’t confirm the strength you searched for. Check your dose with the insurer.',
+        'small',
+      ),
+    );
+    for (const name of other) {
+      const btn = node('button', name, 'secondary');
+      btn.onclick = () => show(name);
+      group.append(btn);
+    }
+    list.append(group);
+  }
+  if (!matches.length && !other.length)
     list.textContent = 'No matching name in these files. Try another name or check the insurer’s drug list.';
   if (matches.length > limit) {
     const more = node('button', 'Show more matches');
@@ -341,6 +375,7 @@ export async function start(state, county, year, rows, add) {
         if (!priceIds.has(name)) priceIds.set(name, code);
         else if (priceIds.get(name) !== code) priceIds.set(name, null);
         names.add(name);
+        if (data.rules[i][2]?.startsWith('Strength unspecified')) unspecified.add(name);
         if (raw !== name) {
           if (!aliases.has(raw)) aliases.set(raw, new Set());
           aliases.get(raw).add(name);

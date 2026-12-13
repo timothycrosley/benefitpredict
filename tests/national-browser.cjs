@@ -66,6 +66,23 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.selectOption('#kind', 'Pharmacy');
     assert.ok(await page.isHidden('#remoteField'));
     await page.click('[data-mode="results"]');
+    await page.click('[data-mode="medicines"]');
+    await page.waitForSelector('#drug:enabled');
+    await page.fill('#drug', 'pantoprazole 20mg');
+    await page.click('#drugChoices details summary');
+    await page.locator('#drugChoices details button').filter({ hasText: 'pantoprazole sodium TBEC' }).click();
+    assert.match(await page.textContent('#drugPlans'), /does not confirm a particular strength/);
+    assert.match(await page.textContent('#drugPlans'), /Health Net.*QL\(1 EA daily\)/);
+    assert.equal(await page.locator('#rxUnits').count(), 0);
+    await page.fill('#drug', 'ibuprofen 800mg');
+    await page
+      .locator('#drugChoices button')
+      .filter({ hasText: 'ibuprofen 800 MG Oral Tablet' })
+      .first()
+      .click();
+    assert.match(await page.textContent('#drugPlans'), /Health Net.*Tier 1/);
+    await audit();
+    await page.click('[data-mode="results"]');
     await page.fill('#zip', '90134');
     await page.waitForSelector('#cards article');
     await page.click('#household summary');
