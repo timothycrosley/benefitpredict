@@ -58,6 +58,7 @@ uv run --frozen python scripts/national_kaiser.py "$cache" --download
 uv run --frozen python scripts/national_specialties.py "$cache" --raw "$cache"
 uv run --frozen python scripts/national_sanford.py "$cache" --download
 uv run --frozen python scripts/national_moda.py "$cache" --download
+uv run --frozen python scripts/national_cambia.py "$cache" --download
 python3 scripts/national_benchmarks.py
 python3 scripts/national_price_maps.py
 python3 scripts/national_distance.py "$cache"

@@ -831,10 +831,8 @@ def test_nonlocal_samples():
     codes = json.loads((SITE / "prices/index.json").read_bytes())["codes"]
     for state, values in expected.items():
         assert values == json.loads((folder / (state + ".json")).read_bytes())
-        # California and Oregon have at least five qualifying counties for acupuncture.
-        assert set(values) == set(codes) - (
-            set() if state in {"06", "41"} else {"97810"}
-        )
+        # Acupuncture now meets the five-state threshold for nonlocal samples.
+        assert set(values) == set(codes)
         for median, n, unit, low, high in values.values():
             assert (
                 unit in ("counties", "states") and n >= 5 and 0 < low <= median <= high
@@ -2276,7 +2274,12 @@ def test_group_price_geography():
 
     root = SITE / "prices"
     index = json.loads((root / "index.json").read_bytes())
-    counties = set(index["counties"]) | set(index["kaiser"]) | set(index["moda"])
+    counties = (
+        set(index["counties"])
+        | set(index["kaiser"])
+        | set(index["moda"])
+        | set(index["networks"])
+    )
     assert {p.stem for p in (root / "maps").glob("*.json")} == counties
     for county in counties:
         data = json.loads((root / "maps" / f"{county}.json").read_bytes())
@@ -3047,3 +3050,80 @@ def test_all_billing_group_contacts():
                     )
                     found += 1
         assert found
+
+
+def test_cambia_individual_medical_networks(monkeypatch):
+    import pytest
+
+    monkeypatch.syspath_prepend(str(SITE.parent.parent / "scripts"))
+    from national_cambia import BASE, ISSUERS, schedules
+
+    prefix = "77969OR"
+    issuer = ISSUERS[prefix][0]
+    month = "2026-12-01"
+
+    def entry(code, pid):
+        return {
+            "reporting_plans": [
+                {
+                    "plan_market_type": "individual",
+                    "plan_id_type": "hios",
+                    "issuer_name": issuer,
+                    "plan_id": pid,
+                }
+            ],
+            "in_network_files": [
+                {"location": f"{BASE}{month}_{code}_NonRLRX_in-network-rates.json.gz"}
+            ],
+        }
+
+    rows = [
+        entry("OLHP", prefix + "0000001"),
+        entry("ORCN", prefix + "0000002"),
+        entry("UTCN", prefix + "0000001"),
+        entry("ORCN", "71281WA1350020"),
+        entry("ORCN", prefix + "0000003"),
+    ]
+    rows[-1]["reporting_plans"][0]["plan_market_type"] = "group"
+    index = {"reporting_entity_name": issuer, "reporting_structure": rows}
+    assert {key: ids for key, url, ids in schedules(index, prefix, month)} == {
+        "OLHP": {prefix + "0000001"},
+        "ORCN": {prefix + "0000002"},
+    }
+    rows.append(entry("ORCN", prefix + "0000001"))
+    with pytest.raises(ValueError, match="Multiple local networks"):
+        list(schedules(index, prefix, month))
+
+
+def test_cambia_county_schedules():
+    root = SITE / "prices/networks"
+    catalog = json.loads((root.parent / "index.json").read_bytes())
+    assert sorted(p.stem for p in root.glob("*.json")) == catalog["networks"]
+    states = {"16": "ID", "49": "UT", "41": "OR"}
+    expected = set()
+    for county in catalog["networks"]:
+        state = states[county[:2]]
+        key = json.loads((SITE / "data" / f"{state}.json").read_bytes())[county][2]
+        path = (
+            SITE / "data" / state / f"{key}.json"
+            if state == "UT"
+            else SITE / "data" / (state + "27") / f"{county}.json"
+        )
+        plans = {p["id"] for p in json.loads(path.read_bytes())["plans"]}
+        seen = set()
+        for item in json.loads((root / f"{county}.json").read_bytes()):
+            assert item["prices"] and item["prices"].keys() <= catalog["codes"].keys()
+            assert item["source"].endswith(
+                f"_{item['schedule']}_NonRLRX_in-network-rates.json.gz"
+            )
+            assert item["index"].startswith("https://tic-mrf.regence.com/mrf/current/")
+            if state == "ID":
+                assert item["benchmarkOnly"] and not item["plans"]
+                continue
+            ids = set(item["plans"])
+            assert ids and ids <= plans and not seen & ids
+            seen.update(ids)
+            groups = root / "groups" / item["schedule"] / f"{county}.json"
+            expected.add(groups)
+            check_specialties(item, json.loads(groups.read_bytes()), catalog["codes"])
+    assert expected == set((root / "groups").glob("*/*.json"))

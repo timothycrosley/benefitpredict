@@ -20,6 +20,7 @@ def report():
     ambetter = set(refs["counties"])
     kaiser = set(refs["kaiser"])
     sanford = set(refs["sanford"])
+    networks = set(refs["networks"])
     moda = set(refs["moda"])
     sizes = []
     directory_sizes = []
@@ -47,7 +48,7 @@ def report():
     )
     print("# US comparison coverage\n")
     print(
-        "Washington uses its [own calculator and audit](wa-coverage.md). All other markets are below. Each product is counted once per state using its plan identifier. Vermont, Rhode Island and some DC, Idaho and New Jersey plans use local identifiers. A pharmacy or clinician match counts a local listing with at least one plan ID in the county catalog, before ZIP restrictions. An absent match is inconclusive. Clinic groups, individual clinicians and multiple locations can have separate listings. Rates count counties with at least one Ambetter, Kaiser, Moda or Sanford billing-code benchmark.\n"
+        "Washington uses its [own calculator and audit](wa-coverage.md). All other markets are below. Each product is counted once per state using its plan identifier. Vermont, Rhode Island and some DC, Idaho and New Jersey plans use local identifiers. A pharmacy or clinician match counts a local listing with at least one plan ID in the county catalog, before ZIP restrictions. An absent match is inconclusive. Clinic groups, individual clinicians and multiple locations can have separate listings. Rates count counties with at least one Ambetter, Kaiser, Moda, Regence, BridgeSpan or Sanford billing-code benchmark.\n"
     )
     print(
         "| Market | Year | Counties | Plans | With drug lists | With Rx estimates | Rates | Pharmacies | With plan matches | Clinician listings | With plan matches | Hospitals | Health centers |"
@@ -80,7 +81,11 @@ def report():
             eligible = {pid + "@27" for pid in ids} if current else ids.keys()
             c["counties"] += 1
             c["rates"] += (
-                fips in ambetter or fips in kaiser or fips in sanford or fips in moda
+                fips in ambetter
+                or fips in kaiser
+                or fips in sanford
+                or fips in moda
+                or fips in networks
             )
             local = read(US / "places" / (fips + ".json"))
             origin_file = US / "places" / "centers" / (fips + ".json")
@@ -267,7 +272,7 @@ def report():
         )
     map_sizes = [
         len(gzip.compress((US / f"prices/maps/{county}.json").read_bytes(), 6))
-        for county in ambetter | kaiser | moda
+        for county in ambetter | kaiser | moda | networks
     ]
     print(
         f"\nBilling group prices can be mapped in {examples['mappedPrices']:,} county areas with 2027 catalogs. In {examples['multipleZips']:,} areas the same service has prices in at least two ZIPs. This requires a matching plan or product, a listed service benefit, a related specialty and a known ZIP center. Counts exclude ZIP-specific schedules and precede household filters. Of the price listings with matching 2027 plans or products, {examples['contacts']:,} distinct billing group contacts in {examples['contactCounties']:,} counties have a registry address and phone number. The median on-demand map file is {statistics.median(map_sizes) / 1024:.1f} KiB compressed and the largest is {max(map_sizes) / 1024:.1f} KiB."
@@ -308,7 +313,7 @@ def report():
         f"Local pricing covers {len(refs['codes'])} billing codes across the available schedules. {totals['visitCaps']:,} base plans have at least one annual or benefit-period visit limit in the modeled benefits. Availability varies by county and service.\n"
     )
     print(
-        f"Ambetter supplies billing group rates in {len(ambetter):,} counties and Kaiser in {len(kaiser):,}. Both have data in {len(ambetter & kaiser):,} counties. Moda supplies billing group rates in {len(moda):,} counties. Sanford adds county benchmarks in {len(sanford):,} counties without a direct plan match. These examples do not establish that a specific office provides a service.\n"
+        f"Ambetter supplies billing group rates in {len(ambetter):,} counties and Kaiser in {len(kaiser):,}. Both have data in {len(ambetter & kaiser):,} counties. Moda supplies billing group rates in {len(moda):,} counties. Regence and BridgeSpan provide prices in {len(networks):,} counties, with Idaho limited to county benchmarks. Sanford adds county benchmarks in {len(sanford):,} counties without a direct plan match. These examples do not establish that a specific office provides a service.\n"
     )
     print(
         f"Using the {audit['date']} CMS price snapshot, {audit['matched']:,} products match an insurer list, including {audit['measured']:,} priced per gram or milliliter. Of the matched products, {audit['priced']:,} have an interpretable cost-sharing rule on at least one standard plan. The Rx estimates column counts the {totals['pricedRx']:,} plans with at least one such product. Individual restrictions, differing rules and missing local matches can still prevent a specific estimate.\n"

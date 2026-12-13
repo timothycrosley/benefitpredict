@@ -119,7 +119,7 @@ def ingest(path, folder):
         return stats
 
 
-def records(folder, cache, state, ids, site):
+def records(folder, cache, state, ids, site, *, supplement=False):
     local = defaultdict(lambda: defaultdict(list))
     for county, name, city, z, code, amount in prices(
         folder, cache / "npi.parquet", state
@@ -145,7 +145,11 @@ def records(folder, cache, state, ids, site):
     for county, (_, _, key) in directory.items():
         if not local[county]:
             continue
-        plans = json.loads((site / "data" / state / f"{key}.json").read_bytes())[
+        if supplement:
+            state_dir, key = state + "27", county
+        else:
+            state_dir = state
+        plans = json.loads((site / "data" / state_dir / f"{key}.json").read_bytes())[
             "plans"
         ]
         matched = sorted({p["id"] for p in plans if p["id"] in ids})

@@ -59,6 +59,9 @@ def build(site=US):
             yield fips, {"related": record["prices"]}
         for fips in index.get("moda", []):
             yield fips, json.loads((root / "moda" / f"{fips}.json").read_bytes())
+        for fips in index.get("networks", []):
+            for record in json.loads((root / "networks" / f"{fips}.json").read_bytes()):
+                yield fips, record
         for fips in index["kaiser"]:
             for record in json.loads((root / "kaiser" / f"{fips}.json").read_bytes()):
                 yield fips, record

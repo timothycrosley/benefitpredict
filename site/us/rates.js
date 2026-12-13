@@ -41,6 +41,7 @@ async function sources(fips) {
       requests.push(
         load('kaiser/' + fips).then((arr) => arr.map((d) => ({ ...d, carrier: 'Kaiser Permanente' }))),
       );
+    if (catalog.networks?.includes(fips)) requests.push(load('networks/' + fips));
     if (catalog.moda?.includes(fips))
       requests.push(load('moda/' + fips).then((d) => [{ ...d, carrier: 'Moda Health' }]));
     cache = { id: fips, request: Promise.allSettled(requests).then((r) => r.flatMap((x) => x.value || [])) };
@@ -58,7 +59,7 @@ function sampleRange([, , , low, high]) {
 function sampleNote() {
   return node(
     'p',
-    'Illustrative prices from Ambetter, Kaiser, Moda and Sanford schedules across other areas. These are not local quotes or verified rates for your plan. Ask for the allowed price before booking.',
+    'Illustrative prices from Ambetter, Kaiser, Regence, BridgeSpan, Moda and Sanford schedules across other areas. These are not local quotes or verified rates for your plan. Ask for the allowed price before booking.',
   );
 }
 const normalize = (text) =>
@@ -269,7 +270,9 @@ export async function display(fips, p, service, use, quote) {
       (same
         ? (data.plans ? 'This plan ID' : 'This product') + ' appears in the rate index. '
         : data.benchmarkOnly
-          ? 'These Sanford rates combine several networks. We couldn’t match them to a specific plan. '
+          ? data.schedule
+            ? 'These Idaho prices come from an earlier plan catalog. We couldn’t match the current plan IDs. '
+            : 'These Sanford rates combine several networks. We couldn’t match them to a specific plan. '
           : 'Different product. Use these prices only as a rough benchmark. ') +
         'County medians for a single billing code. Prices can differ by clinic and year. Confirm the allowed price and network. Additional charges may apply.',
     );
@@ -538,7 +541,9 @@ function groupSearch(fips, matches, use, quote, data) {
     if (!details.open) return;
     if (records) return filter();
     status.textContent = 'Loading local billing groups…';
-    const path = (data.carrier === 'Moda Health' ? 'moda/' : data.region ? 'kaiser/' : '') + 'groups/' + fips;
+    const path = data.schedule
+      ? 'networks/groups/' + data.schedule + '/' + fips
+      : (data.carrier === 'Moda Health' ? 'moda/' : data.region ? 'kaiser/' : '') + 'groups/' + fips;
     try {
       if (groupFile?.path !== path) groupFile = { path, request: load(path) };
       const file = await groupFile.request;

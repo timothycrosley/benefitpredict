@@ -23,7 +23,12 @@ def build(site=US):
     index = json.loads((prices / "index.json").read_bytes())
     target = prices / "maps"
     target.mkdir(exist_ok=True)
-    counties = set(index["counties"]) | set(index["kaiser"]) | set(index["moda"])
+    counties = (
+        set(index["counties"])
+        | set(index["kaiser"])
+        | set(index["moda"])
+        | set(index["networks"])
+    )
     for county in sorted(counties):
         (target / f"{county}.json").write_text(
             json.dumps(geography(site, county), separators=(",", ":")) + "\n"

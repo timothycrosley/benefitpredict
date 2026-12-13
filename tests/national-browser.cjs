@@ -1345,6 +1345,27 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.waitForFunction(() => document.title.includes('2026'));
     assert.equal(await page.inputValue('#county'), '50007');
     await page.selectOption('#scenario', '-1');
+    await page.selectOption('#state', 'UT');
+    await page.selectOption('#county', '49035');
+    await page.waitForSelector('#cards article');
+    await mode('estimate');
+    await page.selectOption('#service', 'Primary care');
+    for (const [id, network] of [
+      ['22013UT2630017', 'UTCN'],
+      ['34541UT0280005', 'UTVN'],
+    ]) {
+      await page.selectOption('#billPlan', id);
+      await page.waitForSelector('#groupPrices summary');
+      assert.match(await page.textContent('#rates'), /This plan ID/);
+      const path = '/prices/networks/groups/' + network + '/49035.json';
+      assert.ok(!urls.some((url) => url.endsWith(path)));
+      await page.click('#groupPrices summary');
+      await page.waitForSelector('#groupPrices div button');
+      assert.ok(urls.some((url) => url.endsWith(path)));
+      await page.click('#showPriceMap');
+      await page.waitForSelector('#priceMap circle');
+    }
+    await mode('results');
     await page.selectOption('#state', 'HI');
     await page.selectOption('#county', '15003');
     await page.waitForSelector('#cards article');

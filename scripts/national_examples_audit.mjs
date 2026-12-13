@@ -8,7 +8,7 @@ import { applies, buildExamples, buildServices } from '../site/us/examples.mjs';
 import { attachHistorical, estimateCare, hasSupplement, premiumFor } from '../site/us/compare.mjs';
 const file = (name) => new URL('../site/us/' + name + '.json', import.meta.url);
 const read = (name) => JSON.parse(readFileSync(file(name)));
-const { codes, counties, kaiser, sanford, moda } = read('prices/index');
+const { codes, counties, kaiser, sanford, moda, networks } = read('prices/index');
 const rewards = new Map(),
   video = new Map();
 const result = {
@@ -37,7 +37,9 @@ function mappedAreas(county, plans, files) {
     const eligible = plans.filter((p) => applies(d, p));
     if (!eligible.length) continue;
     const prefix = d.region ? 'kaiser/' : d.carrier === 'Moda Health' ? 'moda/' : '';
-    const data = read('prices/' + prefix + 'groups/' + county);
+    const data = d.schedule
+      ? read('prices/networks/groups/' + d.schedule + '/' + county)
+      : read('prices/' + prefix + 'groups/' + county);
     const records = d.region ? data[d.region] : data;
     geography ??= read('prices/maps/' + county);
     for (const code of Object.keys(d.prices)) {
@@ -109,6 +111,7 @@ for (const state of Object.keys(read('data/states'))) {
         benchmarkOnly: true,
       });
     if (moda.includes(county)) files.push({ ...read('prices/moda/' + county), carrier: 'Moda Health' });
+    if (networks.includes(county)) files.push(...read('prices/networks/' + county));
     const mapped = mappedAreas(county, plans, files);
     if (mapped) result.mappedPrices++;
     if (mapped > 1) result.multipleZips++;
@@ -129,6 +132,7 @@ for (const state of Object.keys(read('data/states'))) {
         !counties.includes(county) &&
         !kaiser.includes(county) &&
         !sanford.includes(county) &&
+        !networks.includes(county) &&
         !moda.includes(county)
       )
         result.withoutLocalFiles++;

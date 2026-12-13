@@ -1,6 +1,6 @@
 # US comparison coverage
 
-Washington uses its [own calculator and audit](wa-coverage.md). All other markets are below. Each product is counted once per state using its plan identifier. Vermont, Rhode Island and some DC, Idaho and New Jersey plans use local identifiers. A pharmacy or clinician match counts a local listing with at least one plan ID in the county catalog, before ZIP restrictions. An absent match is inconclusive. Clinic groups, individual clinicians and multiple locations can have separate listings. Rates count counties with at least one Ambetter, Kaiser, Moda or Sanford billing-code benchmark.
+Washington uses its [own calculator and audit](wa-coverage.md). All other markets are below. Each product is counted once per state using its plan identifier. Vermont, Rhode Island and some DC, Idaho and New Jersey plans use local identifiers. A pharmacy or clinician match counts a local listing with at least one plan ID in the county catalog, before ZIP restrictions. An absent match is inconclusive. Clinic groups, individual clinicians and multiple locations can have separate listings. Rates count counties with at least one Ambetter, Kaiser, Moda, Regence, BridgeSpan or Sanford billing-code benchmark.
 
 | Market | Year | Counties | Plans | With drug lists | With Rx estimates | Rates | Pharmacies | With plan matches | Clinician listings | With plan matches | Hospitals | Health centers |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -16,7 +16,7 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 | Florida | 2027 | 67 | 373 | 348 | 348 | 63 | 6,981 | 4,091 | 269,450 | 26,206 | 222 | 739 |
 | Georgia | 2027 | 159 | 216 | 216 | 192 | 149 | 2,839 | 1,746 | 97,980 | 34,712 | 143 | 452 |
 | Hawaii | 2027 | 5 | 16 | 16 | 16 | 4 | 266 | 0 | 11,397 | 4,836 | 23 | 122 |
-| Idaho | 2027 | 44 | 143 | 37 | 37 | 32 | 487 | 0 | 22,919 | 2,819 | 49 | 238 |
+| Idaho | 2027 | 44 | 143 | 37 | 37 | 42 | 487 | 0 | 22,919 | 2,819 | 49 | 238 |
 | Illinois | 2026 | 102 | 285 | 264 | 231 | 25 | 2,769 | 1,705 | 154,263 | 45,554 | 190 | 522 |
 | Indiana | 2027 | 92 | 55 | 55 | 55 | 91 | 1,338 | 949 | 67,917 | 18,374 | 141 | 502 |
 | Iowa | 2027 | 99 | 71 | 61 | 61 | 73 | 870 | 444 | 35,692 | 5,528 | 118 | 121 |
@@ -48,7 +48,7 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 | South Dakota | 2027 | 66 | 60 | 46 | 46 | 49 | 230 | 136 | 13,890 | 4,070 | 60 | 40 |
 | Tennessee | 2027 | 95 | 176 | 176 | 176 | 95 | 1,935 | 1,331 | 74,392 | 16,754 | 118 | 249 |
 | Texas | 2027 | 254 | 907 | 895 | 895 | 145 | 7,566 | 4,573 | 242,629 | 79,653 | 467 | 790 |
-| Utah | 2027 | 29 | 49 | 37 | 37 | 0 | 681 | 345 | 23,460 | 9,279 | 48 | 60 |
+| Utah | 2027 | 29 | 49 | 37 | 37 | 16 | 681 | 345 | 23,460 | 9,279 | 48 | 60 |
 | Vermont | 2027 | 14 | 26 | 0 | 0 | 0 | 180 | 0 | 7,706 | 0 | 17 | 94 |
 | Virginia | 2026 | 133 | 83 | 18 | 0 | 18 | 1,886 | 420 | 89,935 | 0 | 96 | 227 |
 | West Virginia | 2027 | 55 | 20 | 20 | 20 | 0 | 705 | 394 | 20,188 | 3,614 | 55 | 531 |
@@ -71,31 +71,31 @@ Separate 2027 carrier guides in Kentucky and Virginia cover 253 county areas. 10
 
 Missing base premiums by market · CO 2,617, DC 11.
 
-Billing group prices can be mapped in 1,533 county areas with 2027 catalogs. In 1,180 areas the same service has prices in at least two ZIPs. This requires a matching plan or product, a listed service benefit, a related specialty and a known ZIP center. Counts exclude ZIP-specific schedules and precede household filters. Of the price listings with matching 2027 plans or products, 7,273 distinct billing group contacts in 1,021 counties have a registry address and phone number. The median on-demand map file is 0.4 KiB compressed and the largest is 3.2 KiB.
+Billing group prices can be mapped in 1,573 county areas with 2027 catalogs. In 1,212 areas the same service has prices in at least two ZIPs. This requires a matching plan or product, a listed service benefit, a related specialty and a known ZIP center. Counts exclude ZIP-specific schedules and precede household filters. Of the price listings with matching 2027 plans or products, 7,357 distinct billing group contacts in 1,040 counties have a registry address and phone number. The median on-demand map file is 0.4 KiB compressed and the largest is 3.1 KiB.
 
-Individual service search can price at least one visit, test or supply on a non-catastrophic base plan in 2,591 of 2,591 county areas with 2027 data. The median is 98 services per area before household and ZIP filters. In 1,621 areas at least one service uses a county benchmark. Another 243 areas have historical comparisons using nonlocal samples only.
+Individual service search can price at least one visit, test or supply on a non-catastrophic base plan in 2,591 of 2,591 county areas with 2027 data. The median is 98 services per area before household and ZIP filters. In 1,650 areas at least one service uses a county benchmark. Another 243 areas have historical comparisons using nonlocal samples only.
 
-Additional care examples can be priced in 2,591 of 2,591 county areas with 2027 data, including 888 with no local rate file. In 1,618 areas at least one example uses only county prices. This tests a complete example for one member on at least one non-catastrophic base plan before ZIP and household filters. Nonlocal samples never count toward the Rates column.
+Additional care examples can be priced in 2,591 of 2,591 county areas with 2027 data, including 862 with no local rate file. In 1,647 areas at least one example uses only county prices. This tests a complete example for one member on at least one non-catastrophic base plan before ZIP and household filters. Nonlocal samples never count toward the Rates column.
 
 All three standardized patient cost examples (birth, diabetes and fracture) are available for 5,204 of 6,163 base products. Reduced cost-sharing variants are counted separately from their base plan in the calculator and excluded from this count.
 
 Complete family deductible and out-of-pocket thresholds are available for 5,713 of 6,163 base products. This requires both per-person and group amounts for all medical and drug balances. A missing drug threshold alone does not block a medical estimate.
 
-Practice group directories cover 70,943 locations across 1,017 products in 646 counties and 8 states. The largest compressed county file is 281.6 KiB. A group listing does not establish individual clinician participation.
+Practice group directories cover 70,943 locations across 1,017 products in 646 counties and 8 states. The largest compressed county file is 275.3 KiB. A group listing does not establish individual clinician participation.
 
 Separate facility directories contain 199,556 listings for 3,254 products across 2,483 counties in 40 states. The median compressed file is 0.9 KiB. Of these, 4,439 lack a usable street address and stay out of map and distance results. Listings may overlap the general hospital directory and do not establish individual clinician participation.
 
-The median initial compressed county plan JSON is 15.3 KiB. The largest is 90.6 KiB. This calculation uses gzip level 6 and excludes the application shell and separately loaded data.
+The median initial compressed county plan JSON is 15.0 KiB. The largest is 88.2 KiB. This calculation uses gzip level 6 and excludes the application shell and separately loaded data.
 
 Distance filters support 33,040 distinct starting ZIP areas across 3,104 county areas. Approximate distances are available for 3,420,655 clinician listings and 86,387 pharmacy registrations before network filters. The median on-demand ZIP file is 0.1 KiB compressed and the largest is 2.3 KiB.
 
-Clinician data loads on demand for one county. The median compressed directory is 2.7 KiB and the largest is 791.4 KiB, including its index and all name groups. Search and plan filters run locally.
+Clinician data loads on demand for one county. The median compressed directory is 2.7 KiB and the largest is 780.7 KiB, including its index and all name groups. Search and plan filters run locally.
 
 ## Catalog totals
 
 Local pricing covers 99 billing codes across the available schedules. 3,875 base plans have at least one annual or benefit-period visit limit in the modeled benefits. Availability varies by county and service.
 
-Ambetter supplies billing group rates in 1,608 counties and Kaiser in 115. Both have data in 30 counties. Moda supplies billing group rates in 78 counties. Sanford adds county benchmarks in 93 counties without a direct plan match. These examples do not establish that a specific office provides a service.
+Ambetter supplies billing group rates in 1,608 counties and Kaiser in 115. Both have data in 30 counties. Moda supplies billing group rates in 78 counties. Regence and BridgeSpan provide prices in 94 counties, with Idaho limited to county benchmarks. Sanford adds county benchmarks in 93 counties without a direct plan match. These examples do not establish that a specific office provides a service.
 
 Using the 2026-12-09 CMS price snapshot, 3,983 products match an insurer list, including 1,146 priced per gram or milliliter. Of the matched products, 3,948 have an interpretable cost-sharing rule on at least one standard plan. The Rx estimates column counts the 4,330 plans with at least one such product. Individual restrictions, differing rules and missing local matches can still prevent a specific estimate.
 
@@ -105,13 +105,13 @@ Another 45 Kaiser plans support a prescription estimate using a pharmacy quote f
 
 5,012 plans have at least one searchable additional benefit. California, Colorado, DC, Georgia, Idaho, Maryland, Nevada, New Jersey, New York, Oregon, Pennsylvania, Rhode Island and Vermont use 2027 state files. Their historical 2026 catalogs are excluded from the totals.
 
-6,163 plans across 3,104 county areas. 4,694 plans have matched drug lists and 3,454 include insurer-level denial counts. 1,853 counties have rate examples.
+6,163 plans across 3,104 county areas. 4,694 plans have matched drug lists and 3,454 include insurer-level denial counts. 1,879 counties have rate examples.
 
 3,420,655 clinician listings (614,393 matched, 803,031 with Medicare telehealth evidence), 86,387 retail pharmacy registrations (34,996 matched), 5,154 hospitals and 17,561 health centers.
 
 Insurer pharmacy tiers are available for 29,123 local registrations in 1,897 county areas across 33 markets. Of those, 27,722 have at least one preferred match in the default county catalog. Confirm the exact plan and drug price before filling.
 
-Markets with some coverage include 35 for prices, 45 for drug lists, 37 for pharmacy matches and 40 for clinician matches.
+Markets with some coverage include 36 for prices, 45 for drug lists, 37 for pharmacy matches and 40 for clinician matches.
 
 Pharmacy finders and insurer resources are linked for 2,002 default plans across 50 markets. These 56 external destinations do not count as store matches.
 
