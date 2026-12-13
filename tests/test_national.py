@@ -216,8 +216,26 @@ def test_pa_exchange_rate_decisions():
                 }
     assert (len(unique), locations) == (326, 3842)
     assert sum(p["ded"][0] is not None for p in unique.values()) == 325
-    assert sum(bool(p["benefits"]) for p in unique.values()) == 254
-    assert sum(bool(p.get("variants")) for p in unique.values()) == 39
+    assert sum(bool(p["benefits"]) for p in unique.values()) == 270
+    assert sum(bool(p.get("variants")) for p in unique.values()) == 43
+    from scripts.national_jefferson import schedules
+
+    jefferson = [p for p in unique.values() if "Jefferson" in p["issuer"]]
+    assert len(jefferson) == 16
+    pending = schedules()
+    for p in jefferson:
+        assert p["name"].startswith("Jefferson Health Plans + ")
+        assert p["referral"] == "No"
+        assert p["summaryApprovals"]["Imaging"]
+        for item in [p, *p.get("variants", {}).values()]:
+            summary = item.get("summary", p["links"]["Summary of benefits"])
+            pending.pop(
+                summary.split("jefferson-health-plans-")[-1].removesuffix("-pa.pdf")
+            )
+            assert all(x is not None for x in item["examples"])
+            assert item["ded"] == [x[0] for x in item["family"]["ded"]]
+            assert item["max"] == [item["family"]["max"][0][0]]
+    assert not pending
     from scripts.national_ibx import BASE, URL
 
     assert set(BASE) == {

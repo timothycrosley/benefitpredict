@@ -644,7 +644,7 @@ function videoDetails(plan, offers, savings, used) {
   );
   const benefitSummary =
     plan.virtualCare &&
-    (plan.id.slice(5, 7) === 'CO' || ibx(plan)) &&
+    (plan.id.slice(5, 7) === 'CO' || ibx(plan) || jefferson(plan)) &&
     !plan.links['Member payment summary'] &&
     plan.links['Summary of benefits'];
   const source = element(
@@ -721,6 +721,7 @@ function card(
     p.type,
     p.coloradoOption && 'Colorado Option',
     p.designatedNetwork && 'Designated Network rates',
+    jefferson(p) && p.type === 'HMO' && 'Tier 1 Enhanced rates',
     ibx(p) && p.network === 'Keystone HMO Proactive' && 'Tier 1 Preferred rates',
     (p.rateExamples || p.quoteRequired) &&
       premium != null &&
@@ -1764,7 +1765,15 @@ function screeningNote(p) {
     ' at a hospital. Confirm the provider and site before scheduling.'
   );
 }
+function jefferson(p) {
+  return p?.links?.['Summary of benefits']?.startsWith(
+    'https://www.jeffersonhealthplans.com/content/dam/jeffersonhealthplans/documents/sbc/2027/',
+  );
+}
 function networkNote(p) {
+  if (jefferson(p) && p.type === 'HMO')
+    return 'Estimates use Tier 1 Enhanced providers. Tier 2 may have a higher deductible and different charges.';
+
   if (ibx(p) && p.network === 'Keystone HMO Proactive')
     return 'Estimates use Tier 1 Preferred providers. Other tiers can have different deductibles and visit costs. Walgreens Health Clinic uses Tier 3.';
 
@@ -1777,6 +1786,14 @@ function networkNote(p) {
 function addServiceNotes(details, p) {
   const note = networkNote(p);
   if (note) details.append(element('p', note, 'hint'));
+  if (jefferson(p))
+    details.append(
+      element(
+        'p',
+        'Check your summary for daily hospital charges and services where deductible rules are unclear. Jefferson also lists eligible specialist video visits through its designated providers at $0. Specialist estimates use office prices.',
+        'small',
+      ),
+    );
   if (ibx(p))
     details.append(
       element(
@@ -2318,7 +2335,7 @@ function priceBill() {
         'Emergency room',
       ]
     : Object.keys(p.benefits).sort();
-  const allowCustom = p?.hcsc || p?.ambetter2026 || ibx(p);
+  const allowCustom = p?.hcsc || p?.ambetter2026 || ibx(p) || jefferson(p);
   if (allowCustom) choices.push(customChoice);
   if (service.length !== choices.length || choices.some((k, i) => service.options[i].value !== k))
     service.replaceChildren(
@@ -2365,6 +2382,15 @@ function priceBill() {
     : '';
   $('billNote').textContent =
     (networkNote(p) ? networkNote(p) + ' ' : '') +
+    (jefferson(p) && service.value === 'Specialist'
+      ? 'This uses office prices. Jefferson lists eligible specialist video visits through its designated providers at $0. Confirm availability for your specialty. '
+      : '') +
+    (jefferson(p) && service.value === 'Urgent care'
+      ? 'Use a designated urgent care center or facility. '
+      : '') +
+    (jefferson(p) && service.value.endsWith(' drugs')
+      ? 'Confirm the tier for a 1–30 day fill. Some generics may cost less. '
+      : '') +
     (ibx(p) &&
     (service.value === 'Eligible preventive care' || service.value.startsWith('Screening colonoscopy'))
       ? screeningNote(p) + ' '

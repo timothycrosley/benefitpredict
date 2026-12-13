@@ -2486,3 +2486,55 @@ test('Independence plans price each 2027 schedule using its own guide and shared
   const therapy = [item('Outpatient mental health')];
   assert.equal(videoComparison(silver, therapy, 1, videoVisits(null, silver)).videoSavings, 75);
 });
+
+test('Jefferson schedules separate medical and drug balances and preserve the selected Silver version', () => {
+  const { plans } = JSON.parse(readFileSync(new URL('../site/us/data/PA27/42101.json', import.meta.url)));
+  const jefferson = plans.filter((p) => /^(19702|93909)PA/.test(p.id));
+  assert.equal(jefferson.length, 16);
+  let schedules = 0;
+  for (const base of jefferson) {
+    for (const variant of [null, ...Object.keys(base.variants || {})]) {
+      const { plan } = applySavings(
+        price(base, Object.keys(base.rates)[0], 40, -1),
+        { credit: 0, variant },
+        -1,
+      );
+      assert.match(plan.links['Summary of benefits'], /jeffersonhealthplans/);
+      if (variant) assert.equal(plan.links['Summary of benefits'], base.variants[variant].summary);
+      for (const service of Object.keys(plan.benefits)) {
+        for (const met of [0, plan.ded.at(-1), plan.ded[0]]) {
+          const cost = estimateCare(plan, [{ service, allowed: 1800 }], met);
+          assert.ok(cost && cost.owe >= 0 && cost.owe <= 1800, plan.id + ' ' + service);
+        }
+      }
+      schedules++;
+    }
+  }
+  assert.equal(schedules, 28);
+  const bronze = jefferson.find((p) => p.id === '19702PA0010001');
+  assert.deepEqual(bronze.ded, [0, 5000]);
+  assert.equal(
+    estimateCare(bronze, [
+      { service: 'Imaging', allowed: 900 },
+      { service: 'Preferred brand drugs', allowed: 800 },
+    ]).owe,
+    1400,
+  );
+  const hmo = jefferson.find((p) => p.id === '93909PA0010004');
+  assert.deepEqual(hmo.ded, [3000, 500]);
+  assert.deepEqual(hmo.family.ded, [
+    [3000, 6000],
+    [500, 1000],
+  ]);
+  const items = [
+    { service: 'Preferred brand drugs', allowed: 700 },
+    { service: 'Outpatient facility fee', allowed: 1400 },
+  ];
+  assert.equal(estimateCare(hmo, items).owe, 2000);
+  const primary = [{ service: 'Primary care', allowed: 150 }];
+  assert.equal(videoComparison(hmo, primary, 1, videoVisits(null, hmo)).videoSavings, 45);
+  assert.equal(
+    estimateCare(hmo, Array(31).fill({ service: 'Rehabilitative PT and OT', allowed: 200 })),
+    null,
+  );
+});
