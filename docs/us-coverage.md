@@ -83,6 +83,8 @@ Separate facility directories contain 137,594 location listings for 2,405 produc
 
 The median initial compressed county plan JSON is 15.3 KiB. The largest is 90.6 KiB. This calculation uses gzip level 6 and excludes the application shell and separately loaded data.
 
+Distance filters support 33,040 distinct starting ZIP areas across 3,104 county areas. Approximate distances are available for 3,420,644 clinician listings and 86,387 pharmacy registrations before network filters. The median on-demand ZIP file is 0.1 KiB compressed and the largest is 2.3 KiB.
+
 Clinician data loads on demand for one county. The median compressed directory is 2.7 KiB and the largest is 791.4 KiB, including its index and all name groups. Search and plan filters run locally.
 
 ## Catalog totals

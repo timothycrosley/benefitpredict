@@ -1564,3 +1564,23 @@ test('Clinic map uses specialty-matched prices and keeps unmapped locations in t
   assert.equal(areas.get('01500').price, 4000);
   assert.equal(areas.get('01500').count, 2);
 });
+
+import { miles, distanceLabel, nearby } from '../site/us/distance.mjs';
+test('Straight-line distance across ZIP centers handles the date line and unknown sites', () => {
+  assert.equal(miles([46, -122], [46, -122]), 0);
+  assert.ok(Math.abs(miles([0, 179.5], [0, -179.5]) - 69.1) < 0.1);
+  assert.ok(Math.abs(miles([60, 0], [60, 1]) - 34.55) < 0.1);
+  assert.equal(distanceLabel(undefined), 'Distance unavailable');
+  assert.equal(distanceLabel(0), 'Same ZIP area');
+});
+
+test('Distance filters keep unknown locations only at any distance and preserve price order', () => {
+  const rows = ['unknown', 'other', 'close', 'here'];
+  const locations = { other: [35, -119], close: [35, -120.03], here: [35, -120] };
+  const filter = (max, nearest) => nearby(rows, (r) => r, locations.here, locations, max, nearest);
+  assert.deepEqual(filter(Infinity, true).rows, ['here', 'close', 'other', 'unknown']);
+  assert.deepEqual(filter(5, false).rows, ['close', 'here']);
+  assert.deepEqual(filter(5, true).rows, ['here', 'close']);
+  assert.equal(filter(Infinity, true).distances.has('unknown'), false);
+  assert.deepEqual(filter(Infinity, false).rows, rows);
+});

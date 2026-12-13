@@ -1,3 +1,4 @@
+import { distanceFilter, distanceLabel } from './distance.mjs';
 import { drawCounty } from './county-map.mjs';
 // Local-only directory. Nothing typed in the search box is sent to a provider.
 import facilityCounties from './places/facilities.mjs';
@@ -11,6 +12,7 @@ let localPlans = [],
   selected,
   version = 0,
   results = [];
+let distance, distances;
 let pendingSites, pendingDoctors, pendingFacilities;
 function cachedFacilities() {
   const county = id;
@@ -78,6 +80,8 @@ async function read(path) {
 }
 export function clear() {
   id = data = doctors = selected = null;
+  $('directoryDistance').replaceChildren();
+  distance = distances = null;
   $('kind').disabled = $('find').disabled = true;
   limit = 15;
   pendingDoctors = pendingSites = pendingFacilities = null;
@@ -102,6 +106,11 @@ export async function start(county, plans, choose, preset) {
   if (id !== county) {
     clear();
     id = county;
+    distance = distanceFilter($('directoryDistance'), county, 'directory', () => {
+      if (id !== county) return;
+      selected = null;
+      update();
+    });
     $('facilityOption').hidden = !facilityCounties.has(county);
   }
   const filter = $('directoryPlan');
@@ -193,15 +202,15 @@ function draw(sites) {
 }
 function list() {
   const fragment = document.createDocumentFragment();
-  for (const [type, name, address, city, z, phone, extra, point, provider] of results
-    .slice(0, limit)
-    .map((row) => listing(row))) {
+  for (const result of results.slice(0, limit)) {
+    const [type, name, address, city, z, phone, extra, , provider] = listing(result);
     const row = document.createElement('article');
     row.append(
       node('strong', name),
       node('div', [type, Number.isInteger(extra) ? '' : extra].filter(Boolean).join(' · ')),
       node('div', [address, city, z].filter(Boolean).join(', ')),
     );
+    if (distances) row.append(node('div', distanceLabel(distances.get(result))));
     if (provider?.remote) row.append(node('div', 'Telehealth history · Medicare claims'));
     if (phone && phone.replace(/\D/g, '').length === 10) {
       const link = node('a', phone);
@@ -236,8 +245,10 @@ function list() {
   $('sites').replaceChildren(fragment);
   $('moreSites').hidden = results.length <= limit;
   $('placesStatus').textContent = results.length
-    ? results.length.toLocaleString() + ' matching listings'
-    : 'No listings found. Check the insurer’s directory for other options.';
+    ? results.length.toLocaleString() + ' matching listings' + (distances ? ' · nearest first' : '')
+    : distance?.limited
+      ? 'No listings within that distance. Try a wider radius.'
+      : 'No listings found. Check the insurer’s directory for other options.';
 }
 async function update() {
   const current = ++version;
@@ -368,6 +379,19 @@ async function update() {
           s.slice(1, 5).join(' ').toUpperCase().includes(q),
       );
     }
+    const nearby = distance.apply(
+      matches,
+      (row) => {
+        if (clinician) {
+          const zip = doctors.markers[row[3]].zip;
+          return doctors.points?.[zip] || zip;
+        }
+        return row[7] || data.points?.[row[4]] || row[4];
+      },
+      true,
+    );
+    distances = nearby.distances;
+    matches = nearby.rows;
     draw(matches);
     results = selected ? matches.filter((s) => marker(s).key === selected) : matches;
     $('allSites').hidden = !selected;

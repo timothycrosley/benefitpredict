@@ -1,3 +1,4 @@
+import { distanceFilter, distanceLabel } from './distance.mjs';
 import { groupRows } from './group-prices.mjs';
 import { applies, benchmark, buildExamples, buildServices, sampleLabel, scopesLabel } from './examples.mjs';
 let catalog, key, cache;
@@ -411,14 +412,19 @@ function groupSearch(fips, matches, use, quote, data) {
     }
     reset();
   };
-  details.append(title, caution, serviceLabel, label, mapToggle, mapBox, status, results, more);
+  const distanceBox = node('section', '');
+  const distance = distanceFilter(distanceBox, fips, 'group', reset);
+  details.append(title, caution, serviceLabel, label, distanceBox, mapToggle, mapBox, status, results, more);
   let records,
     limit = 10;
   function filter() {
     if (!records || !details.open) return;
     const query = input.value.toLowerCase().trim();
     const code = select.value;
-    const matches = groupRows(records, code, catalog.codes, query);
+    const { rows: matches, distances } = distance.apply(
+      groupRows(records, code, catalog.codes, query),
+      (row) => row.postal,
+    );
     const estimates = new Map();
     const share = (price) => {
       if (!estimates.has(price)) estimates.set(price, quote(price));
@@ -431,12 +437,18 @@ function groupSearch(fips, matches, use, quote, data) {
         ' of ' +
         rows.length +
         ' group locations, lowest allowed price first.'
-      : 'No match for this service. Try a different name or location.';
+      : distance.limited
+        ? 'No matches within that distance. Try a wider radius.'
+        : 'No match for this service. Try a different name or location.';
     results.replaceChildren();
     more.hidden = rows.length <= limit;
-    for (const { price, name, city, postal } of rows.slice(0, limit)) {
+    for (const row of rows.slice(0, limit)) {
+      const { price, name, city, postal } = row;
       const owe = share(price / 100);
-      const button = node('button', name + ' · ' + city + ' ' + postal);
+      const button = node(
+        'button',
+        name + ' · ' + city + ' ' + postal + (distances ? ' · ' + distanceLabel(distances.get(row)) : ''),
+      );
       button.className = 'secondary';
       button.append(
         document.createElement('br'),

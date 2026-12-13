@@ -23,6 +23,9 @@ def report():
     moda = set(refs["moda"])
     sizes = []
     directory_sizes = []
+    origin_sizes = []
+    origins = set()
+    measured = Counter()
     facility_plans = set()
     facility_states = set()
     facility_sizes = []
@@ -75,7 +78,14 @@ def report():
                 fips in ambetter or fips in kaiser or fips in sanford or fips in moda
             )
             local = read(US / "places" / (fips + ".json"))
+            origin_file = US / "places" / "centers" / (fips + ".json")
+            points = read(origin_file)
+            if points:
+                origins.update(points)
+                origin_sizes.append(len(gzip.compress(origin_file.read_bytes(), 6)))
             for row in local["sites"]:
+                if points and (row[7] or row[4] in local["points"] or row[4] in points):
+                    measured[row[0]] += 1
                 c[row[0]] += 1
                 if (
                     row[0] == "Pharmacy"
@@ -95,9 +105,14 @@ def report():
             doc = read(folder / "index.json")
             size = len(gzip.compress((folder / "index.json").read_bytes(), 6))
             c["clinicians"] += doc["count"]
+            located = [
+                bool(points and (place[2] in doc["points"] or place[2] in points))
+                for place in doc["places"]
+            ]
             for group in doc["groups"]:
                 size += len(gzip.compress((folder / (group + ".json")).read_bytes(), 6))
                 rows = read(folder / (group + ".json"))
+                measured["clinicians"] += sum(located[row[3]] for row in rows)
                 c["telehealth"] += sum(len(row) == 6 and row[5] == 1 for row in rows)
                 c["docs"] += sum(
                     1
@@ -238,6 +253,9 @@ def report():
         "KiB. The largest is",
         round(max(sizes) / 1024, 1),
         "KiB. This calculation uses gzip level 6 and excludes the application shell and separately loaded data.",
+    )
+    print(
+        f"\nDistance filters support {len(origins):,} distinct starting ZIP areas across {len(origin_sizes):,} county areas. Approximate distances are available for {measured['clinicians']:,} clinician listings and {measured['Pharmacy']:,} pharmacy registrations before network filters. The median on-demand ZIP file is {statistics.median(origin_sizes) / 1024:.1f} KiB compressed and the largest is {max(origin_sizes) / 1024:.1f} KiB."
     )
     print(
         f"\nClinician data loads on demand for one county. The median compressed directory is {statistics.median(directory_sizes) / 1024:.1f} KiB and the largest is {max(directory_sizes) / 1024:.1f} KiB, including its index and all name groups. Search and plan filters run locally."

@@ -2087,3 +2087,40 @@ def test_group_price_geography():
         for postal, (lat, lon) in data["points"].items():
             assert re.fullmatch(r"\d{5}", postal)
             assert -90 <= lat <= 90 and -180 <= lon <= 180
+
+
+def test_county_zip_centers():
+    counties = {
+        county
+        for path in (SITE / "data").glob("??.json")
+        for county in json.loads(path.read_bytes())
+    }
+    root = SITE / "places" / "centers"
+    assert {p.stem for p in root.glob("*.json")} == counties
+    unique = {}
+    for county in counties:
+        points = json.loads((root / f"{county}.json").read_bytes())
+        assert points
+        for postal, xy in points.items():
+            assert re.fullmatch(r"\d{5}", postal)
+            assert -90 <= xy[0] <= 90 and -180 <= xy[1] <= 180
+            assert unique.setdefault(postal, xy) == xy
+    assert "01001" in unique
+    assert len(unique) > 30000
+
+
+def test_county_zip_overlap(tmp_path):
+    from scripts.national_distance import load_centers
+
+    (tmp_path / "reference").mkdir()
+    (tmp_path / "reference/zcta.txt").write_text(
+        "GEOID|INTPTLAT|INTPTLONG\n01001|42.01|-72.63\n"
+    )
+    (tmp_path / "tab20_zcta520_county20_natl.txt").write_text(
+        "GEOID_COUNTY_20|GEOID_ZCTA5_20|AREALAND_PART\n"
+        "01001|01001|4\n01003|01001|222\n01005|01001|0\n"
+    )
+    assert load_centers(tmp_path, {"01001", "01003", "01005"}) == {
+        "01001": {"01001": [42.01, -72.63]},
+        "01003": {"01001": [42.01, -72.63]},
+    }
