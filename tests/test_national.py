@@ -937,7 +937,27 @@ def test_dc_2027_rate_columns_and_benefit_versions():
     )
     kp = [p for p in plans if not p.get("localId")]
     assert sum(len(p.get("variants", {})) for p in kp) == 9
+    assert {p["id"][-2:] for p in kp if "proposedRates" not in p} == {"05", "07", "08"}
+    age40 = {
+        "01": 92012,
+        "02": 83360,
+        "17": 90030,
+        "11": 87262,
+        "13": 72335,
+        "04": 69783,
+        "16": 62742,
+        "10": 58896,
+    }
     for p in kp:
+        if "proposedRates" in p:
+            band = p["proposedRates"]
+            assert len(band) == 51 and band == sorted(band)
+            assert band[26] == age40[p["id"][-2:]]
+            assert p["links"]["Proposed premiums"].endswith(
+                "#page=13" if p["id"].endswith("10") else "#page=12"
+            )
+            for age, (low, high) in p["rateExamples"].items():
+                assert low <= (band[int(age) - 14] + 50) // 100 <= high
         assert not p["rates"] and p["rateExamples"]["27"]
         assert p["id"] + "-01" in p["links"]["Summary of benefits"]
         assert all(v is not None for v in p["examples"])

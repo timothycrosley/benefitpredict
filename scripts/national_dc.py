@@ -18,6 +18,7 @@ CF = "https://individual.carefirst.com/carefirst-resources/pdf/"
 RATES = CF + "consumer-health-insurance-plans-2027-dc-amd.pdf"
 CHART = CF + "benefits-comparison-chart-dc-2027-cds1218.pdf"
 DISB = "https://disb.dc.gov/sites/default/files/2026-09/2027ApprovedIndividualRates.pdf"
+FILING = "https://disb.dc.gov/sites/default/files/dc/sites/disb/publication/attachments/Kaiser%20individual%20PY2027%20entire%20filing%20part%201.pdf"
 KP = "https://healthy.kaiserpermanente.org/content/dam/kporg/final/documents/health-plan-documents/summary-of-benefits/mas/dc/individual-family/2027/"
 HASHES = json.loads(Path(__file__).with_name("national_dc_sources.json").read_bytes())
 
@@ -212,8 +213,41 @@ RANGES = {
 }
 
 
+def proposed_rates(cache):
+    """Match the two appendices by HIOS ID. Never publish as final premiums."""
+    pages = source(cache, "file1", FILING).split("\f")
+    result = {}
+    for page, count in [(12, 9), (13, 2)]:
+        text = pages[page - 1]
+        assert "Rates Effective January 1, 2027" in text
+        ids = re.findall(r"94506DC03900[0-9]{2}", text)
+        assert len(ids) == count
+        rows = []
+        for line in text.split("20 and under", 1)[1].splitlines():
+            fields = line.split()
+            if not fields:
+                continue
+            if rows:
+                assert fields.pop(0) == str(20 + len(rows)) + (
+                    "+" if len(rows) == 44 else ""
+                )
+            assert len(fields) == count and all(
+                re.fullmatch(r"[0-9,]+\.\d{2}", v) for v in fields
+            )
+            rows.append([int(v.replace(",", "").replace(".", "")) for v in fields])
+        assert len(rows) == 45
+        for pid, band in zip(
+            ids, zip(*([rows[0]] * 6 + rows), strict=True), strict=True
+        ):
+            assert list(band) == sorted(band) and pid not in result
+            result[pid] = (band, page)
+    assert set(result) == {"94506DC03900" + s[:2] for s in KAISER}
+    return result
+
+
 def kaiser(cache):
     source(cache, "dc0", DISB)
+    proposed = proposed_rates(cache)
     plans = {}
     for key, fees in KAISER.items():
         code = "94506DC03900" + key
@@ -265,6 +299,16 @@ def kaiser(cache):
             ),
             links={"Summary of benefits": url, "DC rate examples": DISB},
         )
+        # Exclude even one disagreement with the final regulator ranges.
+        band, page = proposed[pid]
+        matches = all(
+            low <= (band[age - 14] + 50) // 100 <= high
+            for age, (low, high) in p["rateExamples"].items()
+        )
+        assert matches == (key not in ("05-01", "07-01", "08-01"))
+        if matches:
+            p["proposedRates"] = band
+            p["links"]["Proposed premiums"] = FILING + f"#page={page}"
         if key in ("08-01", "16-01"):
             count = 3 if key == "08-01" else 1
             p.update(

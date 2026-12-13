@@ -8,6 +8,7 @@ import { showStateHelp } from './assistance.js';
 import {
   hasSupplement,
   localPlans,
+  premiumFor,
   sortBy,
   applySavings,
   federal2027,
@@ -150,6 +151,7 @@ function resetLocation() {
   expectedCode = null;
   $('lineCheck').open = $('hsaTool').open = false;
   $('dcSilver').value = '';
+  $('dcProposed').checked = false;
   $('dcSilverField').hidden = true;
   $('saveLocal').disabled = true;
   $('sharedStatus').hidden = true;
@@ -609,7 +611,9 @@ function card(
     p.issuer,
     p.metal,
     p.type,
-    p.rateExamples && premium != null && 'Your premium quote',
+    p.rateExamples &&
+      premium != null &&
+      (premiumQuotes.has(p.id) ? 'Your premium quote' : 'Proposed premium · Confirm final price'),
     p.hsa && 'HSA eligible',
   ].filter(Boolean);
   article.append(element('p', meta.join(' · '), 'meta'), element('h3', p.name));
@@ -746,7 +750,7 @@ function card(
         'small',
       ),
     );
-  if (p.rateExamples) article.append(premiumEntry(p, premium));
+  if (p.rateExamples) article.append(premiumEntry(p, premiumQuotes.get(p.id)));
   else if (premium == null)
     article.append(
       element(
@@ -909,7 +913,7 @@ function render() {
   const family = !['NY', 'VT'].includes(state.value);
   $('tierField').hidden = family;
   const dc = state.value === 'DC' && yearNow === 2027;
-  $('dcSilverField').hidden = !dc;
+  $('dcProposedField').hidden = $('dcSilverField').hidden = !dc;
   const federal = yearNow === 2027 && !isOregon() && state.value !== 'NY' && !dc;
   $('household').querySelector('summary').textContent = federal ? 'Household & savings' : 'Household ages';
   const vermont = state.value === 'VT' && !archive;
@@ -966,7 +970,9 @@ function render() {
     invalidAge || invalidAid ? [] : localPlans(plans, area, postal, ages, scenario, +$('tier').value);
   if (dc)
     local = local.map((row) => {
-      const premium = premiumQuotes.get(row.plan.id);
+      const premium =
+        premiumQuotes.get(row.plan.id) ??
+        ($('dcProposed').checked ? premiumFor(row.plan.proposedRates, ages) : null);
       const current =
         premium == null
           ? row
@@ -1427,7 +1433,11 @@ function render() {
       element('strong', amount(best.total / 100) + ' / year'),
       element(
         'p',
-        (best.plan.rateExamples ? 'Your quote · ' : '') +
+        (best.plan.rateExamples
+          ? premiumQuotes.has(best.plan.id)
+            ? 'Your quote · '
+            : 'Proposed premium · Confirm final price · '
+          : '') +
           monthly(best.premium) +
           ' monthly premium' +
           (scenario === -1 ? ' · Care costs excluded' : ' · ' + amount(best.care) + ' for care') +
@@ -2285,7 +2295,7 @@ async function selectState(wanted, historical = false) {
         );
       if (code === 'DC' && !archive)
         $('year').append(
-          'Before savings. CareFirst publishes age-specific premiums. Enter a DC Health Link quote on a Kaiser plan to include it in annual rankings. Quotes clear when you change ages or location and are never saved or shared. ',
+          'Before savings. CareFirst publishes age-specific premiums. Enter a DC Health Link quote on any Kaiser plan. Your quote overrides proposed rates. Quotes clear when you change ages or location and are never saved or shared. ',
         );
       if (code === 'ID' && !archive)
         $('year').append(
@@ -2369,6 +2379,7 @@ for (const id of [
   'age',
   'ages',
   'dcSilver',
+  'dcProposed',
   'tier',
   'dependents',
   'size',
