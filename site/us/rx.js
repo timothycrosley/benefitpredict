@@ -438,6 +438,10 @@ function show(name) {
             detail.append(
               'Up to 31 days per fill. Check preventive, insulin and oral cancer drug exceptions. ',
             );
+          if (plan.id.startsWith('13219NH'))
+            detail.append(
+              'Uses 30-day retail prices. Some generics are Tier 2. Check preventive and oral cancer drug exceptions. ',
+            );
           if (plan.retail?.coreNH)
             detail.append(
               'Core NH ' +

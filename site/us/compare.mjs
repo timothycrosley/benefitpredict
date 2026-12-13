@@ -932,6 +932,25 @@ export function verifiedTierService(plan, tier) {
     return service && plan.benefits[service] ? service : null;
   }
   if (plan.missingReduction) return null;
+  if (plan.id?.startsWith('13219NH')) {
+    const summary = plan.links?.['Summary of benefits'];
+    const suffix = { '01': '01', '04': 'Core3', '05': 'Core2', '06': 'Core1' }[plan.suffix || '01'];
+    if (
+      !suffix ||
+      plan.links?.['Drug list'] !== 'https://www.wellsense.org/members/nh/clarity-plans/prescriptions' ||
+      !summary?.startsWith('https://www.wellsense.org/hubfs/Plans/NH_Clarity/2027/2027_SBC_Clarity_NH_') ||
+      !summary.endsWith('_' + suffix + '.pdf') ||
+      (plan.suffix && plan.variants?.[plan.suffix]?.summary !== summary)
+    )
+      return null;
+    const service = [
+      'Generic drugs',
+      'Preferred brand drugs',
+      'Non-preferred brand drugs',
+      'Specialty drugs',
+    ][['Tier 1', 'Tier 2', 'Tier 3', 'Tier 4'].indexOf(tier)];
+    return service && plan.benefits?.[service] ? service : null;
+  }
   if (plan.retail && plan.retail.url === plan.links?.['Summary of benefits']) {
     if (plan.retail.coreNH) {
       const n = /^Tier ([1-5])$/.exec(tier)?.[1];
@@ -1070,6 +1089,7 @@ export function drugService(plan, entries, ncTiers) {
     careFirstExchange.test(plan.id) ||
     plan.id?.startsWith('61589ID') ||
     plan.id?.startsWith('56503FL') ||
+    plan.id?.startsWith('13219NH') ||
     plan.id?.startsWith('59025NH') ||
     plan.id?.startsWith('80627OH') ||
     plan.medica2026 ||

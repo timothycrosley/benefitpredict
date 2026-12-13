@@ -1800,6 +1800,16 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     assert.match(await nhFive.textContent(), /Tier 2.*Core NH 5-tier.*First fill · .45.00/);
     assert.match(await nhFour.textContent(), /Tier 1.*Core NH 4-tier.*First fill · .15.00/);
     assert.ok(await nhFive.locator('a[href$="HPHC-NH-5T-Comprehensive.pdf#page=4"]').count());
+    await page.fill('#drug', 'pantoprazole 20mg');
+    await page
+      .locator('#drugChoices button')
+      .filter({ hasText: '20 MG Delayed Release Oral Tablet' })
+      .first()
+      .click();
+    await page.fill('#rxPrice', '100');
+    const clarity = page.locator('#drugPlans article').filter({ hasText: '13219NH0010001' });
+    assert.match(await clarity.textContent(), /Tier 2.*Quantity limit.*1 per 1 day.*First fill · .30.00/);
+    assert.ok(await clarity.locator('a[href$="2027.pdf?hsLang=en#page=94"]').count());
     await page.selectOption('#state', 'WI');
     await page.selectOption('#county', '55137');
     await mode('medicines');

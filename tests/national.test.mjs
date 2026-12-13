@@ -3095,3 +3095,40 @@ test('Core NH verifies retail tiers across plan variants and distinguishes age-b
   }
   assert.equal(seen.size, 18);
 });
+
+test('WellSense Clarity keeps medical and conditional drugs separate and recovers compressed PDF columns', () => {
+  const read = (path) => JSON.parse(readFileSync(new URL('../site/us/' + path + '.json', import.meta.url)));
+  const refs = read('rx/NH');
+  const list = read('rx/' + refs['13219NH0010001']);
+  assert.equal(list.rows.length, 2433);
+  const rules = new Map([...formularyRows(list)].map(([name, r, code]) => [code, list.rules[r]]));
+  const drug = (prefix) => list.rules[list.rows.find(([name]) => name.startsWith(prefix))[1]];
+  assert.deepEqual(rules.get('251872'), ['Tier 2', '001', '1 per 1 day · PDF page 94']);
+  assert.deepEqual(rules.get('197319'), ['Tier 1', '001', '8 per 1 day · PDF page 101']);
+  assert.equal(drug('ACTIMMUNE SUBCUTANEOUS')[1], '100');
+  assert.equal(drug('OMNITROPE SUBCUTANEOUS CARTRIDGE')[1], '101');
+  assert.equal(drug('ERTACZO TOPICAL')[1], '011');
+  const plans = read('data/NH/' + read('data/NH')['33001'][2]).plans.filter((p) =>
+    p.id.startsWith('13219NH'),
+  );
+  assert.equal(plans.length, 7);
+  let checked = 0;
+  for (const base of plans) {
+    for (const [suffix, v] of Object.entries({ '01': base, ...base.variants })) {
+      const p =
+        suffix === '01'
+          ? base
+          : { ...base, ...v, suffix, links: { ...base.links, 'Summary of benefits': v.summary } };
+      const entries = [rules.get('251872')];
+      assert.equal(drugService(p, entries), 'Preferred brand drugs');
+      assert.equal(drugService({ ...p, links: {} }, entries), null);
+      assert.equal(drugService(p, [drug('VANCOMYCIN IN 0.9')]), null);
+      assert.equal(drugService(p, [drug('CAYA CONTOURED')]), null);
+      const price = estimateCare(p, [{ rules: new Map([[p.id, entries]]), allowed: 100 }]);
+      assert.ok(price);
+      if (base.id === '13219NH0010001') assert.equal(price.owe, 30);
+      checked++;
+    }
+  }
+  assert.equal(checked, 16);
+});
