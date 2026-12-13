@@ -849,7 +849,12 @@ function card(
   for (const [name, summary] of medicines) {
     const line = element('p', name + ' · ', 'small');
     const entries = summary.get(p.id);
-    if (!entries) line.append('Coverage unverified');
+    if (!entries)
+      line.append(
+        p.ibxPharmacy
+          ? 'Coverage unverified · IBX data includes January 2027 changes only.'
+          : 'Coverage unverified',
+      );
     else
       for (const [tier, flags, note] of entries) {
         if (tier === 'Not covered') {
@@ -1645,7 +1650,15 @@ function render() {
         (!drugFilter ||
           [...medicines.values()].every((summary) => {
             const rules = summary.get(p.id);
-            return rules?.length && (drugFilter === 'listed' || rules.every(([, flags]) => flags[0] === '0'));
+            return (
+              rules?.length &&
+              rules.every(
+                ([tier, flags]) =>
+                  tier !== 'Not covered' &&
+                  !tier.includes('Requires weight loss benefit') &&
+                  (drugFilter === 'listed' || flags[0] === '0'),
+              )
+            );
           })) &&
         (!$('includes').value || p.includes?.includes($('includes').value)) &&
         (!$('travel').value || travelTerms(travelData, p)?.[1] === $('travel').value) &&

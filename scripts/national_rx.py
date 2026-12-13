@@ -337,6 +337,7 @@ def publish(cache, out, *, supplement=False):
                 national_excellus,
                 national_geisinger,
                 national_healthfirst,
+                national_ibx_rx,
                 national_jefferson_rx,
                 national_uhc_rx,
                 national_upmc_rx,
@@ -348,11 +349,13 @@ def publish(cache, out, *, supplement=False):
             import national_excellus
             import national_geisinger
             import national_healthfirst
+            import national_ibx_rx
             import national_jefferson_rx
             import national_uhc_rx
             import national_upmc_rx
         files.update(national_upmc_rx.add(cache, out, US, mapping["PA"]))
         files.update(national_geisinger.add(cache, out, US, mapping["PA"]))
+        files.update(national_ibx_rx.add(cache, out, US, mapping["PA"]))
         files.update(national_jefferson_rx.add(cache, out, US, mapping["PA"]))
         files.update(national_bci_rx.add(cache, out, US, mapping["ID"]))
         files.update(national_carefirst_rx.add(cache, out, US, mapping))

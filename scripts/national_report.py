@@ -191,6 +191,13 @@ def report():
         )
         c["extras"] = sum(bool(p.get("includes")) for p in plans.values())
         c["rx"] = len(rx)
+        if code == "PA":
+            partial = {
+                key
+                for key in set(rx.values())
+                if read(rx_folder / (key + ".json")).get("partial")
+            }
+            c["partialRx"] = sum(key in partial for key in rx.values())
         c["pricedRx"] = audit["states"][code]
         c["denials"] = sum("denied" in p.get("claims", {}) for p in plans.values())
         for k in ["rates", "stores", "docs", "rx", "tiered"]:
@@ -331,6 +338,10 @@ def report():
     print(
         f"{totals['extras']:,} plans have at least one searchable additional benefit. California, Colorado, DC, Georgia, Idaho, Maryland, Nevada, New Jersey, New York, Oregon, Pennsylvania, Rhode Island and Vermont use 2027 state files. Their historical 2026 catalogs are excluded from the totals.\n"
     )
+    if totals["partialRx"]:
+        print(
+            f"Pennsylvania includes {totals['partialRx']} plans with only January 2027 IBX Value formulary changes. Missing drugs may still be covered.\n"
+        )
     print(
         f"{totals['plans']:,} plans across {totals['counties']:,} county areas. {totals['rx']:,} plans have matched drug lists and {totals['denials']:,} include insurer-level denial counts. {totals['rates']:,} counties have rate examples."
     )

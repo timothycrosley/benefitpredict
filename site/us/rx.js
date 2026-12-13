@@ -296,8 +296,26 @@ export function currentPrice(name, units, pricingUnit, rxCode) {
   if (pricingUnit ? product[2] !== pricingUnit : !['tablet', 'capsule'].includes(product[2])) return null;
   return Number(fillPrice(product, units)) || null;
 }
+function drugDirectory(plan) {
+  return plan.ibxPharmacy
+    ? 'https://client.formularynavigator.com/Search.aspx?siteCode=2031521554'
+    : plan.links?.['Drug list'];
+}
 function isPdf(url) {
   return /[./]pdf(?:[?]|$)/i.test(url) || url.startsWith('https://assets.healthfirst.org/pdf_');
+}
+function ruleDetail(note, sources) {
+  const detail = node('span', ' · ', 'small');
+  const text = note.replace(/^Age-based preapproval · /, '');
+  const page = /PDF page (\d+)$/.exec(text);
+  if (page && sources?.length === 1 && sources[0].startsWith('https://') && isPdf(sources[0])) {
+    const link = node('a', 'Drug list, page ' + page[1] + ' ↗');
+    link.href = sources[0] + '#page=' + page[1];
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    detail.append(text.slice(0, page.index), link);
+  } else detail.append(text);
+  return detail;
 }
 function show(name) {
   $('drugChoices').replaceChildren();
@@ -323,6 +341,7 @@ function show(name) {
     const rules = mapped.get(plan.id);
     const row = node('article', '');
     row.append(node('strong', plan.name), node('p', plan.issuer + ' · ' + plan.id, 'small'));
+    if (data?.partial) row.append(node('p', data.partial, 'hint'));
     if (rules) {
       if (rules.every(([tier]) => tier === 'Not covered')) exclusions++;
       else matches++;
@@ -330,7 +349,7 @@ function show(name) {
         if (tier === 'Not covered') {
           const line = node('p', '');
           line.append(node('strong', tier, 'flag excluded'));
-          if (note) line.append(node('span', note, 'small'));
+          if (note) line.append(ruleDetail(note, data.sources));
           row.append(line);
           continue;
         }
@@ -350,18 +369,7 @@ function show(name) {
           line.append(node('span', 'Preapproval and step therapy unknown', 'flag'));
         else if (flags.includes('?')) line.append(node('span', 'Some rules unknown', 'flag'));
         if (note) {
-          const detail = node('span', ' · ', 'small');
-          const text = note.replace(/^Age-based preapproval · /, '');
-          const page = /PDF page (\d+)$/.exec(text);
-          const sources = index.get(plan.id)?.sources;
-          if (page && sources?.length === 1 && sources[0].startsWith('https://') && isPdf(sources[0])) {
-            const link = node('a', 'Drug list, page ' + page[1] + ' ↗');
-            link.href = sources[0] + '#page=' + page[1];
-            link.target = '_blank';
-            link.rel = 'noopener noreferrer';
-            detail.append(text.slice(0, page.index), link);
-          } else detail.append(text);
-          line.append(detail);
+          line.append(ruleDetail(note, data.sources));
         }
         if (flags === '000' && !note) line.append(node('span', 'No restrictions flagged', 'applied'));
         row.append(line);
@@ -418,6 +426,10 @@ function show(name) {
                 plan.guidePage +
                 '. ',
             );
+          if (plan.ibxPharmacy)
+            detail.append(
+              'Uses the IBX ' + plan.ibxPharmacy + ' Pharmacy network. Confirm generic substitution rules. ',
+            );
           if (plan.medica2026)
             detail.append(
               'Up to 31 days per fill. Check preventive, insulin and oral cancer drug exceptions. ',
@@ -442,9 +454,11 @@ function show(name) {
       row.append(
         node(
           'p',
-          data
-            ? 'No exact match. Check other names or formulations.'
-            : 'No matched drug file. Confirm with insurer.',
+          data?.partial
+            ? 'No match in these changes. Check the full formulary for coverage.'
+            : data
+              ? 'No exact match. Check other names or formulations.'
+              : 'No matched drug file. Confirm with insurer.',
           'muted',
         ),
       );
@@ -479,18 +493,20 @@ function show(name) {
       link.rel = 'noopener noreferrer';
       row.append(link);
     }
-    if (plan.links?.['Drug list']) {
-      const directory = plan.links['Drug list'];
+    const directory = drugDirectory(plan);
+    if (directory) {
       const listName = directory.includes('/bcbsnc-comm-formulary5/')
         ? 'Essential Q (D)'
         : directory.includes('/bcbsnc-comm-formulary6/')
           ? 'Essential QS (F)'
-          : 'Insurer drug list';
+          : plan.ibxPharmacy
+            ? 'Check the full IBX Value formulary'
+            : 'Insurer drug list';
       const a = node('a', listName + ' ↗');
-      a.href = plan.links['Drug list'];
+      a.href = directory;
       row.append(a);
     }
-    if (rules) {
+    if (rules?.some(([tier]) => tier !== 'Not covered')) {
       const output = node('p', '', 'applied');
       row.append(output);
       outputs.push({ plan, output });
@@ -660,7 +676,8 @@ export async function start(state, county, year, rows, add) {
         if (!items.get(name).includes(data.rules[i])) items.get(name).push(data.rules[i]);
       }
       for (const { plan } of rows)
-        if (mapping[plan.id] === hash) index.set(plan.id, { items, sources: data.sources });
+        if (mapping[plan.id] === hash)
+          index.set(plan.id, { items, sources: data.sources, partial: data.partial });
     }),
   );
   if (token !== version) return;
@@ -672,6 +689,15 @@ export async function start(state, county, year, rows, add) {
       rows.length +
       ' local plans. Search stays on this device.'
     : 'No matching drug files for these plans. Ask the insurer to check the medication and strength.';
+  const partial = [...index.values()].filter((data) => data.partial);
+  if (partial.length)
+    $('drugStatus').append(
+      ' Partial data for ' +
+        partial.length +
+        ' plans. ' +
+        [...new Set(partial.map((d) => d.partial))].join('. ') +
+        '. Missing drugs may still be covered.',
+    );
   $('drug').disabled = !index.size;
   const links = node('details', '');
   links.append(node('summary', 'Insurer drug directories'));
@@ -679,7 +705,7 @@ export async function start(state, county, year, rows, add) {
   for (const { plan } of rows) {
     const sources = index.get(plan.id)?.sources;
     const url =
-      plan.links?.['Drug list'] ||
+      drugDirectory(plan) ||
       (sources?.length === 1 && /^https:.*[.]pdf$/i.test(sources[0]) ? sources[0] : null);
     if (url && !seen.has(url)) {
       const a = node('a', plan.issuer + ' · ' + plan.name + ' ↗');

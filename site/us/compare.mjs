@@ -591,11 +591,32 @@ export function medicaList(plan) {
     return document;
 }
 
+const ibx = /^(31609|33871)PA/;
 const upmc = /^(16481|52899)PA/;
 const wellmark = /^(25896IA|50305SD)/;
 const careFirstExchange = /^(DC27-CF|(?:28137|45532|94084)MD)/;
 
 export function verifiedTierService(plan, tier) {
+  if (ibx.test(plan.id)) {
+    const summary = plan.links?.['Summary of benefits'];
+    if (
+      !plan.ibxPharmacy ||
+      plan.missingReduction ||
+      !summary?.startsWith(
+        'https://www.ibx.com/pdfs/find-a-plan/individuals/2027-plan-overview-brochure.pdf#page=',
+      ) ||
+      (plan.suffix && plan.variants?.[plan.suffix]?.summary !== summary)
+    )
+      return null;
+    const service = new Map([
+      ['Low-cost generic', 'Preferred generic drugs'],
+      ['Generic', 'Generic drugs'],
+      ['Preferred brand', 'Preferred brand drugs'],
+      ['Non-preferred', 'Non-preferred drugs'],
+      ['Specialty', 'Specialty drugs'],
+    ]).get(tier);
+    return service && plan.benefits?.[service] ? service : null;
+  }
   if (upmc.test(plan.id)) {
     const guide = plan.links?.['UPMC plan guide'];
     if (
@@ -979,6 +1000,7 @@ export function drugService(plan, entries, ncTiers) {
   // California publishes the numbered tiers directly in its benefit designs.
   const tier = entries[0][0];
   if (
+    ibx.test(plan.id) ||
     upmc.test(plan.id) ||
     wellmark.test(plan.id) ||
     careFirstExchange.test(plan.id) ||

@@ -908,6 +908,30 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
       /Tier 2 · Generic.*Quantity limit.*60 .*30 days.*First fill · \$0.00/s,
     );
     assert.match(await jeffRx.locator('a').first().getAttribute('href'), /jeffersonhealthplans.*#page=91/);
+    const ibxRx = page.locator('#drugPlans article').filter({ hasText: '31609PA0070002' });
+    assert.match(await page.textContent('#drugStatus'), /Partial data for 23 plans/);
+    assert.match(await ibxRx.textContent(), /No match in these changes/);
+    await page.fill('#drug', 'allopurinol 200mg');
+    await page
+      .locator('#drugChoices button')
+      .filter({ hasText: /allopurinol 200 MG Oral Tablet/i })
+      .first()
+      .click();
+    assert.match(await ibxRx.textContent(), /Low-cost generic.*Preapproval required/);
+    await page.fill('#rxPrice', '100');
+    assert.match(await ibxRx.textContent(), /First fill · \$3[.]00/);
+    await page.fill('#drug', 'Stelara Solution 45mg');
+    await page.getByRole('button', { name: 'Stelara Solution 45mg/0.5ml Subcutaneous', exact: true }).click();
+    assert.match(await ibxRx.textContent(), /Not covered.*Excluded/);
+    assert.equal(await ibxRx.locator('a[href$="#page=22"]').count(), 1);
+    await page.click('#drugPlans > button');
+    await page.evaluate(() => (document.querySelector('#filters').open = true));
+    await page.selectOption('#drugFilter', 'listed');
+    assert.doesNotMatch(await page.textContent('#cards'), /Personal Choice PPO Gold/);
+    await page.selectOption('#drugFilter', 'clear');
+    assert.doesNotMatch(await page.textContent('#cards'), /Personal Choice PPO Gold/);
+    await page.click('#medList button');
+    await mode('medicines');
     await page.fill('#drug', 'ozempic');
     await page
       .locator('#drugChoices button')

@@ -259,7 +259,18 @@ def test_pa_exchange_rate_decisions():
         pid
         for pid in unique
         if pid.startswith(
-            ("15983", "98517", "22444", "75729", "19702", "93909", "16481", "52899")
+            (
+                "15983",
+                "98517",
+                "22444",
+                "75729",
+                "19702",
+                "93909",
+                "16481",
+                "52899",
+                "31609",
+                "33871",
+            )
         )
     }
     for key in set(mapping.values()):
@@ -3858,3 +3869,30 @@ def test_upmc_advantage_choice():
         35, "test", "PG", "PA < 12 years of age; ST > 12 years\nof age; QL"
     )
     assert flags == "??1" and "Step therapy over age 12" in note
+
+
+def test_ibx_january_changes():
+    from scripts.national_ibx_rx import SOURCE
+
+    folder = SITE / "rx/2027"
+    mapping = json.loads((folder / "PA.json").read_bytes())
+    data = json.loads((folder / (mapping["31609PA0070002"] + ".json")).read_bytes())
+    assert data["sources"] == [SOURCE]
+    assert data["partial"] == "IBX Value · January 2027 changes only"
+    entries = {n: data["rules"][i] for n, i, _ in data["rows"]}
+    assert len(entries) == 254
+    assert sum(t == "Not covered" for t, _, _ in entries.values()) == 77
+    assert entries["allopurinol oral tablet 200 mg"] == [
+        "Low-cost generic",
+        "100",
+        "PDF page 1",
+    ]
+    assert entries["allopurinol oral tablet 100 mg, 300 mg"][1] == "000"
+    assert entries["Epclusa Tablet 200-50mg Oral"][:2] == ["Specialty", "101"]
+    assert entries["Epclusa Tablet 400-100mg Oral"][0] == "Not covered"
+    assert "exception" in entries["Epclusa Tablet 400-100mg Oral"][2]
+    assert (
+        entries["Stelara Solution 45mg/0.5ml Subcutaneous"][2]
+        == "Excluded · PDF page 22"
+    )
+    assert not any("Hympavzi" in n or "Xanax" in n for n in entries)

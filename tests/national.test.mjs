@@ -2977,3 +2977,31 @@ test('UPMC Advantage Choice connects generic strengths to 52 base and 36 reduced
   }
   assert.deepEqual([seen.size, priced, reduced], [56, 52, 36]);
 });
+
+test('IBX Value January changes price only eligible five-tier entries', () => {
+  const read = (name) => JSON.parse(readFileSync(new URL('../site/us/' + name + '.json', import.meta.url)));
+  const mapping = read('rx/2027/PA');
+  const list = read('rx/2027/' + mapping['31609PA0070002']);
+  const rules = new Map([...formularyRows(list)].map(([name, i, code]) => [name, [list.rules[i], code]]));
+  const [low, code] = rules.get('allopurinol oral tablet 100 mg');
+  assert.equal(code, '197319');
+  let designs = 0;
+  for (const p of read('data/PA27/42101').plans.filter((p) => p.ibxPharmacy)) {
+    assert.equal(mapping[p.id], mapping['31609PA0070002']);
+    assert.equal(drugService({ ...p, links: {} }, [low]), null);
+    assert.equal(drugService({ ...p, missingReduction: true }, [low]), null);
+    for (const variant of [null, ...Object.keys(p.variants || {})]) {
+      const { plan } = applySavings({ plan: p, premium: 10000 }, { credit: 0, variant }, -1);
+      const item = { rules: new Map([[plan.id, [low]]]), allowed: 100 };
+      assert.equal(
+        estimateCare(plan, [item]).owe,
+        estimateCare(plan, [{ service: 'Preferred generic drugs', allowed: 100 }]).owe,
+      );
+      assert.equal(drugService(plan, [rules.get('Epclusa Tablet 200-50mg Oral')[0]]), 'Specialty drugs');
+      assert.equal(drugService(plan, [rules.get('Epclusa Tablet 400-100mg Oral')[0]]), null);
+      assert.equal(drugService(plan, [rules.get('phentermine tab 8mg, 37.5mg')[0]]), null);
+      designs++;
+    }
+  }
+  assert.equal(designs, 44);
+});
