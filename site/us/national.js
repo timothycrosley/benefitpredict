@@ -282,7 +282,7 @@ function introNote(plan) {
       : 'The first three qualifying visits per member are free across primary care, mental health and substance use. Other visits may count.';
   if (plan?.earlyCopay)
     return 'The first three primary and urgent care visits combined cost $30 each per person before the deductible.';
-  if (plan?.id?.startsWith('ID27-') && plan.freeVisits)
+  if (/^(ID27-|38128ID)/.test(plan?.id) && plan.freeVisits)
     return plan.freeVisits['Primary care']
       ? 'The first three primary care visits are free per person.'
       : 'The first outpatient mental health visit is free per person.';
@@ -828,7 +828,11 @@ function card(
         'small',
       ),
     );
-    if ((p.localId || p.links?.['UPMC plan guide']) && person.ded[0] === group.ded[0] && group.ded[0] > 0)
+    if (
+      (p.localId || p.id.startsWith('38128ID') || p.links?.['UPMC plan guide']) &&
+      person.ded[0] === group.ded[0] &&
+      group.ded[0] > 0
+    )
       article.append(
         element(
           'p',

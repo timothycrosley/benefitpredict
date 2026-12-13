@@ -1368,9 +1368,24 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     const idahoRx = page.locator('#drugPlans article').filter({ hasText: '61589ID2360168' });
     assert.match(await idahoRx.textContent(), /Preferred generic.*First fill · \$10[.]00/);
     assert.ok(await idahoRx.locator('a[href$="2027-Blue-Cross-of-Idaho-QHP-Formulary.pdf#page=92"]').count());
+    const coopGold = page.locator('#drugPlans article').filter({ hasText: '38128ID0100002' });
+    assert.match(await coopGold.textContent(), /PREFERRED-GENERIC.*First fill · .5.00/);
     const idahoGold = page.locator('#drugPlans article').filter({ hasText: 'Hometown Southwest Gold 2000' });
     assert.match(await idahoGold.textContent(), /Preferred generic/);
     assert.doesNotMatch(await idahoGold.textContent(), /First fill/);
+    await page.fill('#drug', 'lisinopril 10mg');
+    assert.equal(
+      await page.locator('#drugChoices button').first().textContent(),
+      'lisinopril 10 MG Oral Tablet',
+    );
+    await page
+      .locator('#drugChoices button')
+      .filter({ hasText: /^lisinopril 10 MG Oral Tablet$/i })
+      .first()
+      .click();
+    await page.fill('#rxPrice', '100');
+    assert.match(await coopGold.textContent(), /Value preventive · .0.*First fill · .0.00/);
+    assert.ok(await coopGold.locator('a[href$="B935F2A#page=45"]').count());
     await audit();
     await mode('results');
     await page.selectOption('#state', 'NY');

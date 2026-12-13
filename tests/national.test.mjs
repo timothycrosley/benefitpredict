@@ -3132,3 +3132,47 @@ test('WellSense Clarity keeps medical and conditional drugs separate and recover
   }
   assert.equal(checked, 16);
 });
+
+test('2027 CO-OP and University of Utah prescriptions use verified tiers on standard and Silver variants', () => {
+  const read = (path) => JSON.parse(readFileSync(new URL('../site/us/' + path + '.json', import.meta.url)));
+  for (const [state, prefix, count] of [
+    ['ID', '38128ID', 11],
+    ['MT', '32225MT', 13],
+    ['UT', '42261UT', 12],
+  ]) {
+    const folder = state === 'ID' ? 'rx/2027/' : 'rx/';
+    const mapping = read(folder + state);
+    const plans = new Map();
+    for (const [county, [, , hash]] of Object.entries(read('data/' + state))) {
+      const items = read(state === 'ID' ? 'data/ID27/' + county : 'data/' + state + '/' + hash);
+      for (const p of items.plans) if (p.id.startsWith(prefix)) plans.set(p.id, p);
+    }
+    assert.equal(plans.size, count);
+    for (const base of plans.values()) {
+      const data = read(folder + mapping[base.id]);
+      const rules = new Map(data.rows.map(([, i, id]) => [id, data.rules[i]]));
+      assert.equal(data.year, 2027);
+      assert.equal(rules.get('251872')[1], '001');
+      if (state !== 'UT') {
+        assert.match(rules.get('251872')[2], /PDF page 165/);
+        assert.equal(rules.get('1364447')[0], 'PREFERRED-BRAND');
+        assert.match(rules.get('1364447')[2], /PDF page 22/);
+      }
+      for (const [suffix, v] of Object.entries({ '01': base, ...base.variants })) {
+        const p =
+          suffix === '01'
+            ? base
+            : { ...base, ...v, suffix, links: { ...base.links, 'Summary of benefits': v.summary } };
+        const cost = (id) => estimateCare(p, [{ rules: new Map([[p.id, [rules.get(id)]]]), allowed: 100 }]);
+        assert.ok(cost('251872'));
+        assert.equal(drugService(p, [rules.get('197541')]), 'Preferred brand drugs');
+        assert.equal(drugService({ ...p, links: {} }, [rules.get('251872')]), null);
+        if (state !== 'UT') {
+          assert.equal(cost('314076').owe, 0);
+          assert.equal(drugService(p, [['Check brand tier', '000']]), null);
+          if (p.id === '38128ID0100002') assert.equal(cost('1364447').owe, 45);
+        }
+      }
+    }
+  }
+});

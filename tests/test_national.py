@@ -985,7 +985,7 @@ def test_idaho_county_rates_and_silver_documents():
     assert (listings, len(plans)) == (1974, 143)
     assert sum(bool(p["benefits"]) for p in plans.values()) == 128
     assert sum("variants" in p for p in plans.values()) == 52
-    assert sum(not p["localId"] for p in plans.values()) == 105
+    assert sum(not p["localId"] for p in plans.values()) == 116
 
 
 def test_dc_2027_rate_columns_and_benefit_versions():
@@ -3896,3 +3896,39 @@ def test_ibx_january_changes():
         == "Excluded · PDF page 22"
     )
     assert not any("Hympavzi" in n or "Xanax" in n for n in entries)
+
+
+def test_mountain_coop_local_networks_follow_county_and_year():
+    for state, prefix, suffix in (("ID", "38128ID", "@27"), ("MT", "32225MT", "")):
+        catalogs = json.loads((SITE / f"data/{state}.json").read_bytes())
+        matched = {"index": set(), "facilities": set()}
+        available = set()
+        for county, (_, _, key) in catalogs.items():
+            file = SITE / (
+                "data/ID27/" + county + ".json"
+                if suffix
+                else "data/MT/" + key + ".json"
+            )
+            plans = json.loads(file.read_bytes())["plans"]
+            ids = set()
+            for p in plans:
+                if not p["id"].startswith(prefix):
+                    continue
+                if suffix:
+                    assert p["previousId"].startswith("ID27-") and not p["localId"]
+                ids.add(p["id"] + suffix)
+            available.update(ids)
+            for category, found in matched.items():
+                directory = SITE / "places" / county / (category + ".json")
+                if not directory.exists():
+                    continue
+                groups = json.loads(directory.read_bytes())["matches"]
+                local = {
+                    pid
+                    for g in groups
+                    for pid in g
+                    if pid.startswith(prefix) and (not suffix or pid.endswith(suffix))
+                }
+                assert local <= ids
+                found.update(local)
+        assert available and matched["index"] == matched["facilities"] == available

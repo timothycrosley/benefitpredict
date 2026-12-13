@@ -312,9 +312,10 @@ function ruleDetail(note, sources) {
   const detail = node('span', ' · ', 'small');
   const text = note.replace(/^Age-based preapproval · /, '');
   const page = /PDF page (\d+)$/.exec(text);
-  if (page && sources?.length === 1 && sources[0].startsWith('https://') && isPdf(sources[0])) {
+  const pdfs = sources?.filter((url) => url.startsWith('https://') && isPdf(url));
+  if (page && pdfs?.length === 1) {
     const link = node('a', 'Drug list, page ' + page[1] + ' ↗');
-    link.href = sources[0] + '#page=' + page[1];
+    link.href = pdfs[0] + '#page=' + page[1];
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
     detail.append(text.slice(0, page.index), link);
@@ -397,7 +398,7 @@ function show(name) {
                         ? 'Tiers 2 and 3'
                         : service.replace(' drugs', '')) + ' · '
                     : '') +
-                  plan.benefits[service] +
+                  (service === 'Value preventive drugs' ? 'No Charge' : plan.benefits[service]) +
                   (plan.id.startsWith('91237NY')
                     ? '. Check the plan for diabetes benefits, copay waivers and specialty pharmacy requirements. '
                     : plan.id.startsWith('35107NV')
@@ -438,6 +439,11 @@ function show(name) {
             detail.append(
               'Up to 31 days per fill. Check preventive, insulin and oral cancer drug exceptions. ',
             );
+          if (service === 'Value preventive drugs') {
+            const preventive = node('a', 'CO-OP $0 prescription benefit ↗');
+            preventive.href = 'https://mountainhealth.coop/wp-content/uploads/MHC_RealRx-VBID-2027_FINAL.pdf';
+            detail.append(preventive, ' · ');
+          }
           if (plan.id.startsWith('13219NH'))
             detail.append(
               'Uses 30-day retail prices. Some generics are Tier 2. Check preventive and oral cancer drug exceptions. ',
@@ -573,7 +579,7 @@ function show(name) {
         new URL(url).hostname +
           (isPdf(url)
             ? ' · PDF ↗'
-            : /\.json(?:$|[?])/i.test(url)
+            : /[./]json(?:$|[?])/i.test(url)
               ? ' · large JSON file ↗'
               : ' · Drug directory ↗'),
       );
@@ -599,7 +605,15 @@ function search() {
   for (const [raw, canonical] of aliases) {
     if (matchesWords(raw, words)) for (const name of canonical) aliasMatches.add(name);
   }
-  const matches = [...names].filter((name) => aliasMatches.has(name) || matchesWords(name, words)).sort();
+  // For a named dose, show direct matches ahead of combinations that
+  // happen to contain that ingredient as a later component.
+  const direct = [],
+    otherMatches = [];
+  for (const name of names) {
+    if (!aliasMatches.has(name) && !matchesWords(name, words)) continue;
+    (normalize(name).startsWith(q) ? direct : otherMatches).push(name);
+  }
+  const matches = direct.sort().concat(otherMatches.sort());
   for (const name of matches.slice(0, limit)) {
     const btn = node('button', name, 'secondary');
     btn.onclick = () => show(name);

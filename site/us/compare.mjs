@@ -551,6 +551,28 @@ const ncBronze = {
 
 // Match the current variant and summary before using a published schedule.
 // The same HIOS ID can have different benefits in an older catalog.
+const mountainRx = /^(38128ID|32225MT|42261UT)/;
+function mountainService(plan, tier) {
+  const state = plan.id.slice(5, 7);
+  const summary = plan.links?.['Summary of benefits'];
+  const utah = state === 'UT';
+  const prefix = utah
+    ? 'https://doc.uhealthplan.utah.edu/individual/2027/sbc/'
+    : 'https://mountainhealth.coop/wp-content/uploads/plans/2027/' +
+      (state === 'MT' ? 'Montana' : 'Idaho') +
+      '/Individual/';
+  if (!summary?.startsWith(prefix) || (plan.suffix && plan.variants?.[plan.suffix]?.summary !== summary))
+    return null;
+  if (!utah && tier === 'Value preventive · $0') return 'Value preventive drugs';
+  const labels = utah
+    ? ['PREFERRED-GENERICS', 'PREFERRED-BRANDS', 'NON-PREFERRED-BRANDS', 'SPECIALTY']
+    : ['PREFERRED-GENERIC', 'PREFERRED-BRAND', 'NON-PREFERRED-BRAND', 'SPECIALTY'];
+  const service = ['Generic drugs', 'Preferred brand drugs', 'Non-preferred brand drugs', 'Specialty drugs'][
+    labels.indexOf(tier)
+  ];
+  return service && plan.benefits?.[service] ? service : null;
+}
+
 const selectHealth = /^(26002ID|84445NV|55584CO)/;
 
 function selectTier(plan, tier, confirmed) {
@@ -932,6 +954,7 @@ export function verifiedTierService(plan, tier) {
     return service && plan.benefits[service] ? service : null;
   }
   if (plan.missingReduction) return null;
+  if (mountainRx.test(plan.id)) return mountainService(plan, tier);
   if (plan.id?.startsWith('13219NH')) {
     const summary = plan.links?.['Summary of benefits'];
     const suffix = { '01': '01', '04': 'Core3', '05': 'Core2', '06': 'Core1' }[plan.suffix || '01'];
@@ -1089,6 +1112,7 @@ export function drugService(plan, entries, ncTiers) {
     careFirstExchange.test(plan.id) ||
     plan.id?.startsWith('61589ID') ||
     plan.id?.startsWith('56503FL') ||
+    mountainRx.test(plan.id) ||
     plan.id?.startsWith('13219NH') ||
     plan.id?.startsWith('59025NH') ||
     plan.id?.startsWith('80627OH') ||
@@ -1242,7 +1266,7 @@ export function estimateCare(plan, items, met = 0, paid = 0, members = 1, priorV
         group.max[m] = Math.max(0, group.max[m] - paid);
       }
     }
-    let rule = plan.benefits[service];
+    let rule = item.rules && service === 'Value preventive drugs' ? 'No Charge' : plan.benefits[service];
     if (item.rules && ageCopayWaiver(plan, item.rules.get(plan.id), item.memberAge)) rule = 'No Charge';
     let creditCopay = false;
     if (plan.initialCopays?.[service]) {

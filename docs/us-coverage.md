@@ -16,7 +16,7 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 | Florida | 2027 | 67 | 373 | 373 | 373 | 63 | 6,981 | 4,206 | 269,452 | 54,442 | 222 | 739 |
 | Georgia | 2027 | 159 | 216 | 216 | 192 | 149 | 2,839 | 1,813 | 97,980 | 36,991 | 143 | 452 |
 | Hawaii | 2027 | 5 | 16 | 16 | 16 | 4 | 266 | 0 | 11,397 | 4,836 | 23 | 122 |
-| Idaho | 2027 | 44 | 143 | 101 | 100 | 42 | 487 | 0 | 22,919 | 2,819 | 49 | 238 |
+| Idaho | 2027 | 44 | 143 | 112 | 111 | 42 | 487 | 0 | 22,919 | 2,946 | 49 | 238 |
 | Illinois | 2026 | 102 | 285 | 264 | 231 | 25 | 2,769 | 1,705 | 154,263 | 45,554 | 190 | 522 |
 | Indiana | 2027 | 92 | 55 | 55 | 55 | 91 | 1,338 | 949 | 67,917 | 18,839 | 141 | 502 |
 | Iowa | 2027 | 99 | 71 | 71 | 71 | 73 | 870 | 558 | 35,692 | 11,590 | 118 | 121 |
@@ -30,7 +30,7 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 | Minnesota | 2026 | 87 | 243 | 84 | 5 | 0 | 1,307 | 0 | 93,781 | 0 | 134 | 93 |
 | Mississippi | 2027 | 82 | 43 | 43 | 43 | 81 | 1,020 | 577 | 26,095 | 7,558 | 107 | 335 |
 | Missouri | 2027 | 115 | 98 | 98 | 98 | 109 | 1,622 | 1,054 | 65,009 | 17,867 | 116 | 481 |
-| Montana | 2027 | 56 | 73 | 60 | 60 | 0 | 344 | 191 | 13,395 | 7,244 | 62 | 131 |
+| Montana | 2027 | 56 | 73 | 73 | 73 | 0 | 344 | 191 | 13,395 | 7,258 | 62 | 131 |
 | Nebraska | 2027 | 93 | 127 | 127 | 127 | 85 | 581 | 372 | 19,935 | 9,540 | 91 | 87 |
 | Nevada | 2027 | 17 | 110 | 44 | 44 | 16 | 646 | 416 | 20,690 | 4,031 | 46 | 74 |
 | New Hampshire | 2027 | 10 | 28 | 28 | 28 | 0 | 321 | 191 | 16,220 | 7,350 | 26 | 72 |
@@ -48,7 +48,7 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 | South Dakota | 2027 | 66 | 60 | 60 | 60 | 49 | 230 | 154 | 13,890 | 5,184 | 60 | 40 |
 | Tennessee | 2027 | 95 | 176 | 176 | 176 | 95 | 1,935 | 1,339 | 74,392 | 22,164 | 118 | 249 |
 | Texas | 2027 | 254 | 907 | 895 | 895 | 145 | 7,566 | 4,761 | 242,629 | 89,550 | 467 | 790 |
-| Utah | 2027 | 29 | 49 | 37 | 37 | 16 | 681 | 345 | 23,463 | 9,421 | 48 | 60 |
+| Utah | 2027 | 29 | 49 | 49 | 49 | 16 | 681 | 345 | 23,463 | 9,421 | 48 | 60 |
 | Vermont | 2027 | 14 | 26 | 0 | 0 | 0 | 180 | 0 | 7,706 | 0 | 17 | 94 |
 | Virginia | 2026 | 133 | 83 | 18 | 0 | 18 | 1,886 | 420 | 89,935 | 0 | 96 | 227 |
 | West Virginia | 2027 | 55 | 20 | 20 | 20 | 0 | 705 | 394 | 20,188 | 7,042 | 55 | 531 |
@@ -83,7 +83,7 @@ Complete family deductible and out-of-pocket thresholds are available for 5,726 
 
 Practice group directories cover 162,529 locations across 1,313 products in 942 counties and 17 states. The largest compressed county file is 275.3 KiB. A group listing does not establish individual clinician participation.
 
-Separate facility directories contain 251,617 listings for 4,169 products across 2,506 counties in 40 states. The median compressed file is 1.0 KiB. Of these, 4,485 lack a usable street address and stay out of map and distance results. Listings may overlap the general hospital directory and do not establish individual clinician participation.
+Separate facility directories contain 252,923 listings for 4,193 products across 2,510 counties in 40 states. The median compressed file is 1.0 KiB. Of these, 4,492 lack a usable street address and stay out of map and distance results. Listings may overlap the general hospital directory and do not establish individual clinician participation.
 
 The median initial compressed county plan JSON is 15.0 KiB. The largest is 88.2 KiB. This calculation uses gzip level 6 and excludes the application shell and separately loaded data.
 
@@ -97,7 +97,7 @@ Local pricing covers 99 billing codes across the available schedules. 3,875 base
 
 Ambetter supplies billing group rates in 1,608 counties and Kaiser in 115. Both have data in 30 counties. Moda supplies billing group rates in 78 counties. Regence, BridgeSpan and Blue Cross Blue Shield of Wyoming and North Dakota provide prices in 170 counties, with Idaho limited to county benchmarks. Sanford adds county benchmarks in 93 counties without a direct plan match. These examples do not establish that a specific office provides a service.
 
-Using the 2026-12-09 CMS price snapshot, 3,983 products match an insurer list, including 1,146 priced per gram or milliliter. Of the matched products, 3,948 have an interpretable cost-sharing rule on at least one standard plan. The Rx estimates column counts the 4,730 plans with at least one such product. Individual restrictions, differing rules and missing local matches can still prevent a specific estimate.
+Using the 2026-12-09 CMS price snapshot, 3,983 products match an insurer list, including 1,146 priced per gram or milliliter. Of the matched products, 3,949 have an interpretable cost-sharing rule on at least one standard plan. The Rx estimates column counts the 4,766 plans with at least one such product. Individual restrictions, differing rules and missing local matches can still prevent a specific estimate.
 
 Another 153 Blue Cross NC plans support estimates after the visitor confirms the drug tier for Essential Q or QS. These plans are excluded from the automatic Rx estimates column.
 
@@ -107,9 +107,9 @@ Another 45 Kaiser plans support a prescription estimate using a pharmacy quote f
 
 Pennsylvania includes 23 plans with only January 2027 IBX Value formulary changes. Missing drugs may still be covered.
 
-6,163 plans across 3,104 county areas. 5,178 plans have matched drug lists and 3,454 include insurer-level denial counts. 1,911 counties have rate examples.
+6,163 plans across 3,104 county areas. 5,214 plans have matched drug lists and 3,454 include insurer-level denial counts. 1,911 counties have rate examples.
 
-3,420,665 clinician listings (723,131 matched, 803,031 with Medicare telehealth evidence), 86,387 retail pharmacy registrations (36,289 matched), 5,154 hospitals and 17,561 health centers.
+3,420,665 clinician listings (723,272 matched, 803,031 with Medicare telehealth evidence), 86,387 retail pharmacy registrations (36,289 matched), 5,154 hospitals and 17,561 health centers.
 
 Insurer pharmacy tiers are available for 32,128 local registrations in 1,968 county areas across 33 markets. Of those, 30,479 have at least one preferred match in the default county catalog. Confirm the exact plan and drug price before filling.
 

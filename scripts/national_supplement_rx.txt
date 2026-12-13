@@ -3,6 +3,7 @@ https://api.centene.com/ambetter/reference/drugs-AMB-GA.json
 https://api.centene.com/ambetter/reference/drugs-AMB-NJ.json
 https://api.centene.com/ambetter/reference/drugs-AMB-NV.json
 https://api.centene.com/ambetter/reference/drugs-AMB-PA.json
+https://cbg.adaptiverx.com/web/json?key=8F02B26A288102C27BAC82D14C006C6FC54D480F80409B681AF5B773482B2817
 https://cms-machine-readable.cambiahealth.com/drugs1.json
 https://cms-machine-readable.cambiahealth.com/drugs2.json
 https://d3ul0st9g52g6o.cloudfront.net/ffm/drugs.json

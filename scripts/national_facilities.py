@@ -433,11 +433,20 @@ GHC_TYPES = {
     "SPECIALTY CLINIC": "Specialty clinic",
     "BEHAVIORAL HEALTH PRACTICE": "Mental health clinic",
 }
+# The CO-OP identifies facilities explicitly but publishes a blank subtype.
+COOP_TYPES = {"": "Other facility"}
 FEED_TYPES = {
     filename(Path("."), u).stem: OSCAR_TYPES if u.startswith(OSCAR) else GHC_TYPES
     for u in URLS
     if u.startswith((OSCAR, GHC))
 }
+FEED_TYPES.update(
+    {
+        filename(Path("."), u).stem: COOP_TYPES
+        for u in URLS
+        if u.startswith("https://rmm.mhc.coop/plans_providers/")
+    }
+)
 
 
 def listings(row, postal, catalogs, *, groups=False, florida=False, extra_types=None):
@@ -583,6 +592,11 @@ def extract(files, postal, catalogs, pharmacies, groups=False):
                     generic
                     and row.get("facility_type") == ["FACILITY"]
                     and str(row.get("npi")) in pharmacies
+                ):
+                    continue
+                if extra_types is COOP_TYPES and (
+                    str(row.get("npi")) in pharmacies
+                    or "PHARMACY" in str(row.get("facility_name")).upper()
                 ):
                     continue
                 if groups and str(row.get("npi")) in pharmacies:

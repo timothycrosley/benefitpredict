@@ -230,6 +230,60 @@ def verify_select(cache, url, items):
             raise ValueError("Review Select Health drug tiers " + pid)
 
 
+def encode_list(values, sources, year, cache):
+    # Union duplicate rows, keeping conflicting limits visible.
+    if any(url.endswith(("482B2817", "B41ACF36")) for url in sources):
+        if __package__:
+            from . import national_coop_rx as coop
+        else:
+            import national_coop_rx as coop
+        index = coop.guide(cache)
+        records = [
+            (n, coop.reconcile(index, n, t, f), code)
+            for n, t, f, code in sorted(values)
+        ]
+        sources = {*sources, coop.PDF}
+    else:
+        records = [(n, (t, f), code) for n, t, f, code in sorted(values)]
+    rules = sorted({r for _, r, _ in records})
+    codes = {r: i for i, r in enumerate(rules)}
+    rows = [[n, codes[r], code] for n, r, code in records]
+    data = (
+        json.dumps(
+            {
+                "rules": rules,
+                "rows": rows,
+                "sources": sorted(sources),
+                "year": year,
+            },
+            separators=(",", ":"),
+            ensure_ascii=False,
+        )
+        + "\n"
+    )
+    key = hashlib.sha256(data.encode()).hexdigest()[:16]
+    return key, data
+
+
+def verify_adaptive(url, plans, items):
+    # Plan and formulary indexes are separate. Reject partial replacements
+    # or an older year even if the endpoint still responds successfully.
+    prefix, count, minimum = {
+        "482B2817": ("38128ID", 11, 4300),
+        "B41ACF36": ("32225MT", 13, 4300),
+        "18D721E7": ("42261UT", 12, 4200),
+    }[url[-8:]]
+    expected = {
+        pid for pid, year in plans.items() if pid.startswith(prefix) and year == 2027
+    }
+    if (
+        len(expected) != count
+        or items.keys() != expected
+        or any(len(rows) < minimum for rows in items.values())
+    ):
+        raise ValueError("Review AdaptiveRx plan roster and year for " + prefix)
+
+
 def publish(cache, out, *, supplement=False):
     plans = {}
     for path in (US / "data").glob("??27/*.json" if supplement else "??/*.json"):
@@ -255,6 +309,8 @@ def publish(cache, out, *, supplement=False):
             unavailable.add(url)
             print("Skipped", url, e, flush=True)
             continue
+        if url.startswith("https://cbg.adaptiverx.com/web/json?key="):
+            verify_adaptive(url, plans, items)
         if supplement and url in SELECT:
             verify_select(cache, url, items)
         if supplement and url.endswith("/62/308/drugs.json"):
@@ -284,24 +340,7 @@ def publish(cache, out, *, supplement=False):
     mapping = defaultdict(dict)
     files = set()
     for pid, values in sorted(grouped.items()):
-        # Union duplicate rows, keeping conflicting limits visible.
-        rules = sorted({(tier, flags) for _, tier, flags, _ in values})
-        codes = {r: i for i, r in enumerate(rules)}
-        rows = [[n, codes[t, f], code] for n, t, f, code in sorted(values)]
-        data = (
-            json.dumps(
-                {
-                    "rules": rules,
-                    "rows": rows,
-                    "sources": sorted(links[pid]),
-                    "year": plans[pid],
-                },
-                separators=(",", ":"),
-                ensure_ascii=False,
-            )
-            + "\n"
-        )
-        key = hashlib.sha256(data.encode()).hexdigest()[:16]
+        key, data = encode_list(values, links[pid], plans[pid], cache)
         mapping[pid[5:7]][pid] = key
         if key not in files:
             (out / (key + ".json")).write_text(data)

@@ -190,3 +190,5 @@ https://www.bcbsil.com/aca-json/il/drugs_il-1.json
 https://www.bcbsnm.com/aca-json/nm/drugs_nm-1.json
 https://assets.bcbsnc.com/assets/cms/data/drugs-1.json
 https://assets.bcbsnc.com/assets/cms/data/drugs-2.json
+https://cbg.adaptiverx.com/web/json?key=8F02B26A288102C27BAC82D14C006C6FC54D480F80409B682185E00A18D721E7
+https://cbg.adaptiverx.com/web/json?key=8F02B26A288102C27BAC82D14C006C6FC54D480F80409B689DD02D6FB41ACF36

@@ -244,3 +244,5 @@ https://www.bcbstx.com/aca-json/tx/medical_provider_INDIVIDUAL_TX1_BFT_12.json
 https://www.bcbstx.com/aca-json/tx/medical_provider_INDIVIDUAL_TX1_BFT_13.json
 https://www.lablue.com/acadirectory/19636/individualprovidersfile.json
 https://www.lablue.com/acadirectory/97176/individualprovidersfile.json
+https://rmm.mhc.coop/plans_providers/32225_MT_Provider_2027.json
+https://rmm.mhc.coop/plans_providers/38128_ID_Provider_2027.json

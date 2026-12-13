@@ -509,6 +509,70 @@ def parse(page, county):
         yield issuer, name, metal, int(dollars.translate(str.maketrans("", "", ",$.")))
 
 
+COOP_PLANS = "https://rmm.mhc.coop/plans_providers/38128_ID_Plans_2027.json"
+COOP_FORMULARY = "https://cbg.adaptiverx.com/web/json?key=8F02B26A288102C27BAC82D14C006C6FC54D480F80409B681AF5B773482B2817"
+# Standard, 73%, 87%, 94% silver. Brand tiers and specialty in SBC order.
+COOP_RETAIL = {
+    "ACCESS": [(65, 300, 350), (65, 300, 350), (35, 225, 250), (25, 200, 220)],
+    "LINK": [(65, 300, 350), (65, 250, 300), (30, 120, 150), (20, 100, 120)],
+}
+
+
+def attach_coop(plans, source):
+    roster = {}
+    for row in source:
+        if (
+            2027 in row["years"]
+            and row["plan_id_type"] == "HIOS-PLAN-ID"
+            and row["formulary_url"] == COOP_FORMULARY
+        ):
+            roster.setdefault((row["marketing_name"], row["summary_url"]), set()).add(
+                row["plan_id"]
+            )
+    ids = set()
+    for plan in plans:
+        if plan["issuer"] != "Mountain Health CO-OP":
+            continue
+        name = plan["name"]
+        summary = plan["links"]["Summary of benefits"]
+        (pid,) = roster[name, summary]
+        if not re.fullmatch(r"38128ID\d{7}", pid):
+            raise ValueError(pid)
+        plan.update(id=pid, localId=False, previousId=plan["id"])
+        plan["links"]["Drug list"] = (
+            "https://cbg.adaptiverx.com/webSearch/index?key=8F02B26A288102C27BAC82D14C006C6FC54D480F80409B68D1EFFB8E6687A341"
+        )
+        ids.add(pid)
+        fees = (
+            COOP_RETAIL[plan["network"]]
+            if plan["metal"] == "Silver"
+            else [
+                (45, 250, 300) if plan["metal"] in ("Gold", "Platinum") else ("0d",) * 3
+            ]
+        )
+        targets = [plan]
+        for suffix, percent in zip(("04", "05", "06"), ("73", "87", "94"), strict=True):
+            if plan["metal"] != "Silver":
+                break
+            variant = plan["variants"][suffix]
+            if roster[name + " " + percent, variant["summary"]] != {pid}:
+                raise ValueError(pid)
+            targets.append(variant)
+        for target, charges in zip(targets, fees, strict=True):
+            for tier, cost in zip(
+                (
+                    "Preferred brand drugs",
+                    "Non-preferred brand drugs",
+                    "Specialty drugs",
+                ),
+                charges,
+                strict=True,
+            ):
+                target["benefits"][tier] = rule(cost)
+    if len(ids) != 11:
+        raise ValueError("Review Idaho CO-OP plan roster")
+
+
 def build(cache):
     texts = documents(cache)
     rates = luke_rates(cache)
@@ -533,6 +597,10 @@ def build(cache):
             assert band[26] == cents and 10000 < cents < 250000
             rows.append((p, band))
         listings[fips] = (area, url, rows)
+    attach_coop(
+        plans.values(),
+        json.loads(fetch(cache / "38128_ID_Plans_2027.json", COOP_PLANS).read_bytes()),
+    )
     attach(cache / "selecthealth", "ID", plans.values())
     for fips, (area, url, rows) in listings.items():
         assert rows and len(rows) == len({p["id"] for p, _ in rows})
