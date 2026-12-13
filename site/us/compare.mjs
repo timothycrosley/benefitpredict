@@ -310,6 +310,15 @@ export function pharmacyNote(plan) {
   );
 }
 
+const ohioList = 'https://www.medmutual.com/2027Drugs';
+const ohioTiers = [
+  'Tier 1B · Generic',
+  'Tier 2 · Preferred brand',
+  'Tier 3 · Non-preferred brand',
+  'Tier 4 · Specialty',
+  'Tier 1A · Standard Plus preventive generic',
+];
+
 export function attachRetail(plan, schedules) {
   for (const [suffix, target] of Object.entries({ '01': plan, ...plan.variants })) {
     const record = schedules?.[plan.id + '-' + suffix];
@@ -330,6 +339,23 @@ export function attachRetail(plan, schedules) {
       continue;
     }
     target.retail = null;
+    if (plan.id.startsWith('80627OH') && plan.links?.['Drug list'] === ohioList) {
+      // The filing can show the preventive-only copay for all generics.
+      delete target.benefits['Generic drugs'];
+      delete target.benefits['Standard Plus preventive generic drugs'];
+      if (
+        !record?.medmutual ||
+        record.url !== url ||
+        suffix !== record.suffix ||
+        record.charges?.length !== ohioTiers.length
+      )
+        continue;
+      target.retail = record;
+      ohioTiers.forEach((tier, i) => {
+        if (record.charges[i]) target.benefits[tier.split(' · ')[1] + ' drugs'] = record.charges[i];
+      });
+      continue;
+    }
     if (!record || record.url !== url) continue;
     if (record.fhcp) {
       const list = plan.links?.['Drug list'];
@@ -891,6 +917,18 @@ export function verifiedTierService(plan, tier) {
   }
   if (plan.missingReduction) return null;
   if (plan.retail && plan.retail.url === plan.links?.['Summary of benefits']) {
+    if (plan.retail.medmutual) {
+      const index = ohioTiers.indexOf(tier);
+      const service = tier.split(' · ')[1] + ' drugs';
+      return index >= 0 &&
+        !!plan.retail.charges[index] &&
+        plan.id.startsWith('80627OH') &&
+        plan.links['Drug list'] === ohioList &&
+        plan.retail.suffix === (plan.suffix || '01') &&
+        plan.benefits[service] === plan.retail.charges[index]
+        ? service
+        : null;
+    }
     if (plan.retail.fhcp) {
       const n = /^Tier ([2-7])$/.exec(tier)?.[1];
       const service = tier + ' drugs';
@@ -1006,6 +1044,7 @@ export function drugService(plan, entries, ncTiers) {
     careFirstExchange.test(plan.id) ||
     plan.id?.startsWith('61589ID') ||
     plan.id?.startsWith('56503FL') ||
+    plan.id?.startsWith('80627OH') ||
     plan.medica2026 ||
     medica.test(plan.id) ||
     kaiserRegions[plan.id?.slice(0, 7)] ||

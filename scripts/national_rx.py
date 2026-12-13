@@ -317,13 +317,16 @@ def publish(cache, out, *, supplement=False):
                 national_dean,
                 national_fhcp,
                 national_medica,
+                national_medmutual,
                 national_wellmark,
             )
         else:
             import national_dean
             import national_fhcp
             import national_medica
+            import national_medmutual
             import national_wellmark
+        files.update(national_medmutual.add(cache, out, US, mapping["OH"]))
         files.update(national_fhcp.add(cache, out, US, mapping["FL"]))
         files.update(national_medica.add(cache, out, US, mapping))
         files.update(national_dean.add(cache, out, US, mapping["WI"]))

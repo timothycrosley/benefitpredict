@@ -1770,6 +1770,20 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     assert.match(await fhcpDrug.textContent(), /Tier 3.*preferred pharmacy prices.*First fill · .30.00/);
     assert.ok(await fhcpDrug.locator('a[href$="2027_QHP_NS.pdf#page=81"]').count());
     assert.equal(await fhcpDrug.locator('a[href*="2027_QHP_Formulary.pdf"]').count(), 0);
+    await page.selectOption('#state', 'OH');
+    await page.selectOption('#county', '39099');
+    await mode('medicines');
+    await page.waitForSelector('#drug:enabled');
+    await page.fill('#drug', 'pantoprazole 20mg');
+    await page
+      .locator('#drugChoices button')
+      .filter({ hasText: '20 MG Delayed Release Oral Tablet' })
+      .first()
+      .click();
+    await page.fill('#rxPrice', '100');
+    const ohioDrug = page.locator('#drugPlans article').filter({ hasText: '80627OH0250005' });
+    assert.match(await ohioDrug.textContent(), /Tier 1B.*30-day retail prices.*First fill · .20.00/);
+    assert.ok(await ohioDrug.locator('a[href$="2027Drugs#page=111"]').count());
     await page.selectOption('#state', 'WI');
     await page.selectOption('#county', '55137');
     await mode('medicines');

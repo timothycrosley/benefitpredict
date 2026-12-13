@@ -39,7 +39,7 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 | New York | 2027 | 62 | 236 | 77 | 77 | 0 | 7,716 | 0 | 228,292 | 0 | 190 | 861 |
 | North Carolina | 2027 | 100 | 251 | 251 | 98 | 63 | 3,266 | 1,494 | 117,845 | 26,869 | 113 | 841 |
 | North Dakota | 2027 | 53 | 46 | 46 | 46 | 53 | 197 | 144 | 11,406 | 7,501 | 45 | 30 |
-| Ohio | 2027 | 88 | 149 | 139 | 139 | 72 | 2,771 | 1,834 | 116,943 | 47,873 | 188 | 652 |
+| Ohio | 2027 | 88 | 149 | 149 | 149 | 72 | 2,771 | 1,834 | 116,943 | 47,873 | 188 | 652 |
 | Oklahoma | 2027 | 77 | 147 | 147 | 147 | 42 | 1,181 | 746 | 33,644 | 13,004 | 130 | 207 |
 | Oregon | 2027 | 36 | 39 | 39 | 39 | 36 | 841 | 343 | 45,676 | 16,763 | 61 | 303 |
 | Pennsylvania | 2027 | 67 | 326 | 181 | 177 | 39 | 3,617 | 1,292 | 176,865 | 11,454 | 182 | 502 |
@@ -97,7 +97,7 @@ Local pricing covers 99 billing codes across the available schedules. 3,875 base
 
 Ambetter supplies billing group rates in 1,608 counties and Kaiser in 115. Both have data in 30 counties. Moda supplies billing group rates in 78 counties. Regence, BridgeSpan and Blue Cross Blue Shield of Wyoming and North Dakota provide prices in 170 counties, with Idaho limited to county benchmarks. Sanford adds county benchmarks in 93 counties without a direct plan match. These examples do not establish that a specific office provides a service.
 
-Using the 2026-12-09 CMS price snapshot, 3,983 products match an insurer list, including 1,146 priced per gram or milliliter. Of the matched products, 3,948 have an interpretable cost-sharing rule on at least one standard plan. The Rx estimates column counts the 4,704 plans with at least one such product. Individual restrictions, differing rules and missing local matches can still prevent a specific estimate.
+Using the 2026-12-09 CMS price snapshot, 3,983 products match an insurer list, including 1,146 priced per gram or milliliter. Of the matched products, 3,948 have an interpretable cost-sharing rule on at least one standard plan. The Rx estimates column counts the 4,714 plans with at least one such product. Individual restrictions, differing rules and missing local matches can still prevent a specific estimate.
 
 Another 153 Blue Cross NC plans support estimates after the visitor confirms the drug tier for Essential Q or QS. These plans are excluded from the automatic Rx estimates column.
 
@@ -107,7 +107,7 @@ Another 45 Kaiser plans support a prescription estimate using a pharmacy quote f
 
 Pennsylvania includes 23 plans with only January 2027 IBX Value formulary changes. Missing drugs may still be covered.
 
-6,163 plans across 3,104 county areas. 5,152 plans have matched drug lists and 3,454 include insurer-level denial counts. 1,911 counties have rate examples.
+6,163 plans across 3,104 county areas. 5,162 plans have matched drug lists and 3,454 include insurer-level denial counts. 1,911 counties have rate examples.
 
 3,420,665 clinician listings (723,131 matched, 803,031 with Medicare telehealth evidence), 86,387 retail pharmacy registrations (36,289 matched), 5,154 hospitals and 17,561 health centers.
 

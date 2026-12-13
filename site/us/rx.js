@@ -302,7 +302,11 @@ function drugDirectory(plan) {
     : plan.links?.['Drug list'];
 }
 function isPdf(url) {
-  return /[./]pdf(?:[?]|$)/i.test(url) || url.startsWith('https://assets.healthfirst.org/pdf_');
+  return (
+    url === 'https://www.medmutual.com/2027Drugs' ||
+    /[./]pdf(?:[?]|$)/i.test(url) ||
+    url.startsWith('https://assets.healthfirst.org/pdf_')
+  );
 }
 function ruleDetail(note, sources) {
   const detail = node('span', ' · ', 'small');
@@ -433,6 +437,10 @@ function show(name) {
           if (plan.medica2026)
             detail.append(
               'Up to 31 days per fill. Check preventive, insulin and oral cancer drug exceptions. ',
+            );
+          if (plan.retail?.medmutual)
+            detail.append(
+              'Uses 30-day retail prices. Check preventive eligibility and specialty pharmacy requirements. ',
             );
           if (plan.retail?.fhcp)
             detail.append(

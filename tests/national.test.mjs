@@ -3005,3 +3005,47 @@ test('IBX Value January changes price only eligible five-tier entries', () => {
   }
   assert.equal(designs, 44);
 });
+
+test('Medical Mutual retail costs distinguish regular generics, preventive exceptions and dose limits', () => {
+  const read = (path) => JSON.parse(readFileSync(new URL('../site/us/' + path + '.json', import.meta.url)));
+  const schedules = read('rx/retail/OH2027');
+  const mapping = read('rx/OH');
+  const seen = new Set();
+  const list = read('rx/' + mapping['80627OH0250005']);
+  assert.equal(list.rows.length, 3052);
+  const drugs = new Map([...formularyRows(list)].map(([name, i, code]) => [code, list.rules[i]]));
+  assert.deepEqual(drugs.get('251872'), ['Tier 1B · Generic', '001', 'PDF page 111']);
+  assert.deepEqual(drugs.get('314200'), ['Tier 1B · Generic', '000', 'PDF page 111']);
+  const aimovig = list.rows.find(([name]) => name.startsWith('AIMOVIG AUTOINJECTOR'));
+  assert.equal(list.rules[aimovig[1]][1], '101');
+  for (const [, , hash] of Object.values(read('data/OH'))) {
+    for (const p of read('data/OH/' + hash).plans) {
+      if (!p.id.startsWith('80627OH')) continue;
+      assert.equal(mapping[p.id], mapping['80627OH0250005']);
+      attachRetail(p, null);
+      assert.equal(p.benefits['Generic drugs'], undefined);
+      assert.equal(drugService(p, [drugs.get('251872')]), null);
+      attachRetail(p, schedules);
+      for (const [suffix, variant] of Object.entries({ '01': p, ...p.variants })) {
+        const plan =
+          suffix === '01'
+            ? p
+            : { ...p, ...variant, suffix, links: { ...p.links, 'Summary of benefits': variant.summary } };
+        seen.add(p.id + '-' + suffix);
+        assert.equal(drugService(plan, [drugs.get('251872')]), 'Generic drugs');
+        const preventive = drugService(plan, [['Tier 1A · Standard Plus preventive generic', '000']]);
+        if (Number(p.id.slice(-2)) < 15) {
+          assert.equal(preventive, 'Standard Plus preventive generic drugs');
+          assert.equal(estimateCare(plan, [{ service: preventive, allowed: 100 }]).owe, 0);
+        } else assert.equal(preventive, null);
+        assert.equal(drugService(plan, [['Tier 5 · ACA preventive', '000']]), null);
+        assert.ok(estimateCare(plan, [{ service: 'Generic drugs', allowed: 100 }]));
+      }
+      if (p.id === '80627OH0250005') {
+        assert.equal(p.benefits['Generic drugs'], '$20');
+        assert.equal(p.variants['06'].benefits['Generic drugs'], '$5');
+      }
+    }
+  }
+  assert.equal(seen.size, 19);
+});

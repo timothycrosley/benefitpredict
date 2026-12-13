@@ -2668,8 +2668,12 @@ async function selectCounty() {
       catalog,
       travelFile(state.value, currentSupplement() ? 2027 : states[state.value][1]),
       videoFile(state.value, currentSupplement() ? 2027 : states[state.value][1]),
-      market === 'FL' && states[market][1] === 2027
-        ? catalog.then((data) => (data.plans.some((p) => p.id.startsWith('56503FL')) ? loadRetail() : null))
+      ['FL', 'OH'].includes(market) && states[market][1] === 2027
+        ? catalog.then((data) =>
+            data.plans.some((p) => p.id.startsWith(market === 'FL' ? '56503FL' : '80627OH'))
+              ? loadRetail()
+              : null,
+          )
         : ['AL', 'LA', 'MT', 'NC', 'OK', 'TX', 'WY'].includes(market) && states[market][1] === 2027
           ? loadRetail()
           : null,
@@ -2716,7 +2720,7 @@ async function selectCounty() {
       if (list) plan.links['Drug list'] = list;
     }
     if (historical) for (const plan of plans) attachHistorical(plan, historical, data.year);
-    if (retail) for (const plan of plans) attachRetail(plan, retail);
+    if (retail || market === 'OH') for (const plan of plans) attachRetail(plan, retail);
     for (const plan of plans)
       if (['Bronze', 'Expanded Bronze', 'Catastrophic'].includes(plan.metal)) plan.hsa = true;
     for (const option of $('scenario').options) {
