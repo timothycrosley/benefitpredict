@@ -1124,3 +1124,42 @@ def check_filing_matches(dataset):
                 else:
                     label, name, _, explanation, exclusions = data["notes"][i]
                     assert label and name and (explanation or exclusions)
+
+
+def test_virtual_visit_evidence_and_exceptions():
+    from scripts.national_video import offers
+
+    folder = SITE / "video"
+    markets = json.loads(
+        (folder / "markets.mjs")
+        .read_text()
+        .removeprefix("export default ")
+        .strip()
+        .rstrip(";")
+    )
+    assert sorted(p.stem for p in folder.glob("*.json")) == markets
+    for market in markets:
+        source = json.loads((SITE / "filings" / (market + ".json")).read_bytes())
+        terms = json.loads((folder / (market + ".json")).read_bytes())
+        assert source["source"] == terms["source"]
+        assert terms["plans"] == {
+            pid: eligible
+            for pid, ids in source["plans"].items()
+            if (eligible := offers(source, ids))
+        }
+    sample = [
+        "Urgent care",
+        "Urgent Care Centers or Facilities",
+        "Covered",
+        "Virtual urgent care services provided by Oscar-designated virtual care providers are covered in full.",
+        "",
+    ]
+    assert offers({"notes": [sample]}, [0])
+    for changed in [
+        sample[:3] + [sample[3] + " After deductible.", ""],
+        sample[:4] + ["Only one visit"],
+        ["Specialist", *sample[1:]],
+    ]:
+        assert not offers({"notes": [changed]}, [0])
+        if changed[0] == sample[0]:
+            assert not offers({"notes": [sample, changed]}, [0, 1])

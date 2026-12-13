@@ -13,6 +13,7 @@ const fields = [
   'dependents',
   'scenario',
   'rewards',
+  'video',
   'company',
   'metal',
   'type',

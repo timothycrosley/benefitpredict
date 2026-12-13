@@ -161,6 +161,10 @@ def report():
     print(
         f"\n{totals['filings']:,} base plans have searchable filing explanations or exclusions. Of those, {totals['prevention']:,} include a note for the preventive care, screening and immunization benefit. Notes can be generic and are separate from the cost-sharing rules."
     )
+    video = examples["video"]
+    print(
+        f"\n{video['plans']:,} base plans have a reviewed $0 virtual visit option. This includes {video['Primary care']:,} for primary care, {video['Urgent care']:,} for urgent care and {video['Outpatient mental health']:,} for outpatient mental health. A plan can have several options. Provider and service restrictions apply."
+    )
     rewards = examples["rewards"]
     print(
         f"\n{sum(rewards.values()):,} base plans match a reviewed 2027 insurer rewards program ("

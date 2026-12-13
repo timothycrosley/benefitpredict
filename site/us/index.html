@@ -166,6 +166,7 @@
             <div id="rates" hidden></div>
             <p id="rateUsed" class="small"></p>
             <p id="rule"></p>
+            <p id="videoAlternative" class="applied" hidden></p>
             <div id="billApproval"></div>
             <div id="bill" role="status"></div>
             <button id="billPrevention" class="secondary" hidden>Check preventive benefits</button>
@@ -633,6 +634,20 @@
                   </select></label
                 >
                 <p id="description" class="hint"></p>
+                <div id="videoOption" hidden>
+                  <label class="check"
+                    ><input type="checkbox" id="video" autocomplete="off" /> I’d use eligible $0 video
+                    visits</label
+                  >
+                  <p class="hint">
+                    Applies to My expected care only. Assumes eligible primary, urgent or mental health visits
+                    use the provider shown on each plan. Other specialists, in-person tests and procedures
+                    keep their usual prices.
+                  </p>
+                </div>
+                <p id="videoMissing" class="hint" hidden>
+                  Video benefits could not load. Estimates use office prices.
+                </p>
                 <p class="small">Uses base rates before tobacco charges.</p>
                 <details id="presets" hidden>
                   <summary>More care examples</summary>

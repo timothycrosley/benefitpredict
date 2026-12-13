@@ -233,7 +233,7 @@ footer {
   border-radius: 8px;
   font-weight: 600;
 }
-.applied {
+.applied:not([hidden]) {
   display: inline-block;
   font-size: 14px;
 }

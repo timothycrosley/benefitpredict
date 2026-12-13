@@ -807,3 +807,36 @@ test('Health Perks excludes unavailable activities by state and network', () => 
   assert.equal(program({ ...uhc, id: '54235NY0010001' }, 'NY', 2027), null);
   assert.equal(program({ ...uhc, issuer: 'Unrelated' }, 'TX', 2027), null);
 });
+
+import { videoVisits, videoComparison } from '../site/us/video.mjs';
+
+test('Virtual care is matched to the exact service and Silver variant, and the yearly deductible is replayed', () => {
+  const p = {
+    id: 'example',
+    ded: [100],
+    max: [1000],
+    benefits: { 'Primary care': '$20 after deductible', Specialist: '$50 after deductible' },
+  };
+  const terms = { plans: { 'example-01': { 'Primary care': 'Designated clinic' } } };
+  const offers = videoVisits(terms, p);
+  assert.deepEqual(offers, { 'Primary care': 'Designated clinic' });
+  assert.equal(videoVisits(terms, { ...p, suffix: '04' }), null);
+  assert.equal(videoVisits(terms, { ...p, missingReduction: true }), null);
+  assert.equal(videoVisits(terms, { ...p, metal: 'Catastrophic' }), null);
+  const visits = [
+    { service: 'Primary care', allowed: 140 },
+    { service: 'Specialist', allowed: 180 },
+  ];
+  const normal = videoComparison(p, visits, 1, null);
+  const adjusted = videoComparison(p, visits, 1, offers);
+  assert.equal(normal.result.owe, 170);
+  assert.equal(adjusted.result.owe, 150);
+  assert.equal(adjusted.videoSavings, 20);
+  assert.deepEqual(adjusted.videoServices, ['Primary care']);
+  assert.equal(p.benefits['Primary care'], '$20 after deductible');
+  assert.equal(
+    videoComparison(p, [...visits, { service: 'Lab tests', allowed: 99 }], 1, offers).result,
+    null,
+  );
+  assert.equal(videoComparison(p, [visits[1]], 1, offers).videoSavings, undefined);
+});

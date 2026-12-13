@@ -1,3 +1,4 @@
+import { videoFile, videoVisits, videoComparison } from './video.mjs';
 import { withRewards } from './rewards.mjs';
 import approvalMarkets from './approvals/markets.mjs';
 import { hsaProjection, checkLine } from './checks.mjs';
@@ -131,7 +132,10 @@ const pinMedicine = (name, summary, fill) => {
   $('medList').scrollIntoView({ block: 'nearest' });
 };
 const premiumQuotes = new Map();
+let videoData;
 function resetLocation() {
+  videoData = null;
+  $('video').checked = false;
   $('rewards').checked = false;
   $('standardDesigns').open = false;
   $('standardDesigns').hidden = true;
@@ -510,6 +514,30 @@ $('clearLine').onclick = () => {
   reviewLine();
 };
 
+function videoDetails(plan, offers, savings, used) {
+  const box = element('details');
+  box.append(
+    element(
+      'summary',
+      savings
+        ? 'Video saves ' + cents.format(savings) + ' this year'
+        : '$0 video visits · ' + Object.keys(offers).join(', '),
+    ),
+  );
+  for (const [name, provider] of Object.entries(offers))
+    box.append(element('p', name + ' · ' + provider + (used?.includes(name) ? ' · Used in estimate' : '')));
+  box.append(
+    element(
+      'p',
+      'Confirm the visit and provider qualify. Regular video appointments, tests and other services can cost more.',
+      'small',
+    ),
+  );
+  const source = element('a', 'CMS benefits file (ZIP) · ' + plan.id + '-' + (plan.suffix || '01'));
+  source.href = videoData.source;
+  box.append(source);
+  return box;
+}
 function rewardDetails(offer) {
   const box = element('details');
   const value = offer.estimated ? 'estimated ' : 'up to ';
@@ -539,7 +567,23 @@ function rewardDetails(offer) {
   }
   return box;
 }
-function card({ plan: p, premium, care, total, ded, max, discount, group, breakdown, reward }, scenario) {
+function card(
+  {
+    plan: p,
+    premium,
+    care,
+    total,
+    ded,
+    max,
+    discount,
+    group,
+    breakdown,
+    reward,
+    videoSavings,
+    videoServices,
+  },
+  scenario,
+) {
   const article = element('article', null, 'panel');
   const meta = [
     p.issuer,
@@ -570,6 +614,8 @@ function card({ plan: p, premium, care, total, ded, max, discount, group, breakd
     metric(group ? 'Family out-of-pocket limit' : 'Out-of-pocket limit', amount(max)),
   );
   article.append(metrics);
+  const offers = videoVisits(videoData, p);
+  if (offers) article.append(videoDetails(p, offers, videoSavings, videoServices));
   if (reward) {
     if (reward.credit)
       article.append(
@@ -979,6 +1025,7 @@ function render() {
     return;
   }
   if (memberCount > 1) local = local.map(familyRow);
+  $('videoOption').hidden = !local.some((row) => videoVisits(videoData, row.plan));
   const stale = basket.some((item) => item.member >= memberCount);
   $('assignment').textContent =
     scenario === -2 && stale
@@ -987,7 +1034,12 @@ function render() {
   if (scenario === -2) {
     const items = basket.flatMap((item) => Array(item.qty).fill(item));
     local = local.map((row) => {
-      const result = estimateCare(row.plan, items, 0, 0, memberCount);
+      const { result, videoSavings, videoServices } = videoComparison(
+        row.plan,
+        items,
+        memberCount,
+        $('video').checked ? videoVisits(videoData, row.plan) : null,
+      );
       const care = result?.owe ?? null;
       const spending = new Map();
       if (result && memberCount > 1)
@@ -997,6 +1049,8 @@ function render() {
         });
       return {
         ...row,
+        videoSavings,
+        videoServices,
         breakdown: [...spending].map(([i, cost]) => members[i] + ' ' + cents.format(cost)).join(' · '),
         care,
         total: care == null || row.premium == null ? null : row.premium * 12 + Math.round(care * 100),
@@ -1350,6 +1404,19 @@ function render() {
       ),
       link,
     );
+    if (best.videoSavings)
+      $('leader').append(
+        element(
+          'p',
+          'Includes ' +
+            cents.format(best.videoSavings) +
+            ' in video savings · ' +
+            best.videoServices
+              .map((name) => name + ' via ' + videoVisits(videoData, best.plan)[name])
+              .join(' · '),
+          'small',
+        ),
+      );
     const illustration = hsaNote(best.plan, best.care, scenario);
     if (illustration) $('leader').append(element('p', illustration, 'small'));
     if (scenario === -2 && basket.some((item) => item.service === 'Outpatient surgery professional fee'))
@@ -1567,6 +1634,8 @@ function renderGuide() {
   } else {
     box.append(element('p', 'Ask the insurer for this plan’s benefit summary and coverage rules.'));
   }
+  const video = videoVisits(videoData, p);
+  if (video) box.append(videoDetails(p, video));
   const offer = priced.find((row) => row.plan.id === p.id)?.reward;
   if (offer) box.append(rewardDetails(offer));
   addPlanLinks(box, p);
@@ -1842,6 +1911,8 @@ function priceBill() {
   const p = priced.find((row) => row.plan.id === $('billPlan').value)?.plan;
   const service = $('service');
   const old = service.value;
+  $('videoAlternative').hidden = true;
+  $('videoAlternative').textContent = '';
   const premiumOnly = premiumsOnly(p);
   const manual = !Object.keys(p?.benefits || {}).length;
   $('allowed').disabled = premiumOnly;
@@ -1888,6 +1959,14 @@ function priceBill() {
         ($('after').checked ? ' after deductible' : '')
       : null;
   const rule = manual ? custom : p?.benefits[service.value];
+  const provider = videoVisits(videoData, p)?.[service.value];
+  if (provider) {
+    $('videoAlternative').hidden = false;
+    $('videoAlternative').textContent =
+      'Video option · $0 for eligible visits via ' +
+      provider +
+      '. This bill estimate uses the office benefit. Confirm eligibility first.';
+  }
   const details = limitNote(p?.limits?.[service.value]);
   const introductory = p && hasIntroVisits(p, service.value);
   $('priorField').hidden = !introductory;
@@ -2030,9 +2109,14 @@ async function selectCounty() {
   $('standardDesigns').hidden = state.value !== 'CT';
   const [name, region, file] = counties[id];
   try {
-    const data = await load(currentSupplement() ? state.value + '27/' + id : state.value + '/' + file);
+    const [data, video] = await Promise.all([
+      load(currentSupplement() ? state.value + '27/' + id : state.value + '/' + file),
+      videoFile(state.value, currentSupplement() ? 2027 : states[state.value][1]),
+    ]);
     if (current !== request) return;
     if (data.year !== (currentSupplement() ? 2027 : states[state.value][1])) throw new Error('Year mismatch');
+    videoData = video;
+    $('videoMissing').hidden = !video?.unavailable;
     area = data.areas || region;
     plans = data.plans;
     for (const plan of plans)
@@ -2253,6 +2337,7 @@ for (const id of [
   'zip',
   'scenario',
   'rewards',
+  'video',
   'sort',
   'company',
   'metal',
