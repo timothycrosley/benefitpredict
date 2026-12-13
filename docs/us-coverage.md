@@ -10,7 +10,7 @@ Largest county counts show matched pharmacies and clinicians. Connecticut’s hi
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Florida | 4,538,772 | 4 | 3 | Miami-Dade County (531 / 7,988) | 98.8% | 2027 | 67 | 373 | 373 | 373 | 63 | 6,981 | 4,206 | 269,452 | 54,442 | 222 | 739 |
 | Texas | 4,172,233 | 4 | 3 | Harris County (855 / 17,565) | 92.7% | 2027 | 254 | 907 | 895 | 895 | 145 | 7,566 | 4,761 | 242,629 | 89,550 | 467 | 790 |
-| California | 1,927,371 | 1 | 3 | Los Angeles County (0 / 0) | 93.0% | 2027 | 58 | 213 | 146 | 146 | 33 | 7,832 | 0 | 298,530 | 0 | 371 | 2,886 |
+| California | 1,927,371 | 1 | 3 | Los Angeles County (0 / 0) | 93.0% | 2027 | 58 | 213 | 166 | 157 | 33 | 7,832 | 0 | 298,530 | 0 | 371 | 2,886 |
 | Georgia | 1,324,295 | 4 | 3 | Fulton County (189 / 5,619) | 94.8% | 2027 | 159 | 216 | 216 | 192 | 149 | 2,839 | 1,813 | 97,980 | 36,991 | 143 | 452 |
 | North Carolina | 761,457 | 4 | 3 | Wake County (185 / 2,731) | 81.3% | 2027 | 100 | 251 | 251 | 98 | 63 | 3,266 | 1,494 | 117,845 | 26,869 | 113 | 841 |
 | South Carolina | 587,567 | 4 | 3 | Greenville County (117 / 2,665) | 100.0% | 2027 | 46 | 136 | 136 | 136 | 46 | 1,346 | 897 | 50,184 | 15,721 | 64 | 302 |
@@ -66,6 +66,7 @@ Largest county counts show matched pharmacies and clinicians. Connecticut’s hi
 - Florida · Level 4. All 67 counties passed the premium and subsidy check. All 373 plans have a drug list.
 - Texas · Level 4. All 254 counties passed. Drug lists match 895 of 907 plans. The 12 unmatched Molina plans leave coverage above 90%.
 - Florida and Texas · Full Python, Node, Rust and both browser checks passed separately for each state.
+- California · Level 1. Added 11 [Anthem](https://fm.formularynavigator.com/FBO/143/2027_Select_4_Tier_CA_IND.pdf) and 9 provisional [Sharp](https://www.sharphealthplan.com/docs/default-source/formulary/2027/offexchange_onexchange_formulary.pdf) matches. Sharp’s draft counts in the listing total only. Level 2 data unavailable as of December 13. Even counting the draft, 166 of 213 plans are below the 192 needed. [CCHP](https://balancebycchp.com/providers/provider-resources/), [IEHP](https://www.iehp.org/content/dam/iehp-org/en/documents/coveredcalifornia/Formulary.pdf) and [L.A. Care](https://www.lacare.org/members/getting-care/pharmacy-services) posted December 2026 lists. [CalOptima](https://content.caloptima.org/api/public/content/2027-CalOptima-Health-Covered-Formulary-List-of-Covered-Drugs-English) supplied an 11-page guide without drug rows. Those four carriers alone account for 27 missing plans. [Western Health](https://www.westernhealth.com/pharmacy-information/) links to a 2027 drug lookup. No complete 2027 list was verified there. Level 3 depends on Level 2 and Los Angeles County lacks both kinds of matches.
 
 ## Coverage details
 
@@ -111,7 +112,7 @@ Local pricing covers 99 billing codes across the available schedules. 3,875 base
 
 Ambetter supplies billing group rates in 1,608 counties and Kaiser in 115. Both have data in 30 counties. Moda supplies billing group rates in 78 counties. Regence, BridgeSpan, Highmark, Mountain Health CO-OP and Blue Cross Blue Shield of Wyoming and North Dakota provide prices in 299 counties. Highmark in Delaware, Pennsylvania and West Virginia supplies derived estimates, excluded from nonlocal samples. Idaho includes CO-OP plan matches and Regence county benchmarks. Sanford adds county benchmarks in 93 counties without a direct plan match. These examples do not establish that a specific office provides a service.
 
-Using the 2026-12-09 CMS price snapshot, 3,983 products match an insurer list, including 1,146 priced per gram or milliliter. Of the matched products, 3,949 have an interpretable cost-sharing rule on at least one standard plan. The Rx estimates column counts the 4,788 plans with at least one such product. Individual restrictions, differing rules and missing local matches can still prevent a specific estimate.
+Using the 2026-12-09 CMS price snapshot, 3,983 products match an insurer list, including 1,146 priced per gram or milliliter. Of the matched products, 3,949 have an interpretable cost-sharing rule on at least one standard plan. The Rx estimates column counts the 4,799 plans with at least one such product. Individual restrictions, differing rules and missing local matches can still prevent a specific estimate.
 
 Another 153 Blue Cross NC plans support estimates after the visitor confirms the drug tier for Essential Q or QS. These plans are excluded from the automatic Rx estimates column.
 
@@ -121,7 +122,7 @@ Another 45 Kaiser plans support a prescription estimate using a pharmacy quote f
 
 Pennsylvania includes 23 plans with only January 2027 IBX Value formulary changes. Missing drugs may still be covered.
 
-6,163 plans across 3,104 county areas. 5,248 plans have matched drug lists and 3,454 include insurer-level denial counts. 2,032 counties have rate examples.
+6,163 plans across 3,104 county areas. 5,268 plans have matched drug lists and 3,454 include insurer-level denial counts. 2,032 counties have rate examples.
 
 3,420,665 clinician listings (723,272 matched, 803,031 with Medicare telehealth evidence), 86,387 retail pharmacy registrations (36,289 matched), 5,154 hospitals and 17,561 health centers.
 

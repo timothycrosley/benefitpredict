@@ -231,21 +231,26 @@ def report():
         )
         c["extras"] = sum(bool(p.get("includes")) for p in plans.values())
         c["rx"] = len(plans.keys() & rx.keys())
+        # Listing totals include provisional matches, which cannot qualify a market.
+        verified = 0
+        for key, count in Counter(rx[pid] for pid in plans.keys() & rx.keys()).items():
+            data = read(rx_folder / (key + ".json"))
+            if (
+                data.get("year") == 2027
+                and data.get("rows")
+                and not data.get("partial")
+            ):
+                verified += count
+            elif code == "PA" and data.get("partial"):
+                c["partialRx"] += count
         score = level(
             year == 2027 and expected == counties.keys() and expected <= ready,
-            c["rx"],
+            verified,
             len(plans),
             stores,
             docs,
             share,
         )
-        if code == "PA":
-            partial = {
-                key
-                for key in set(rx.values())
-                if read(rx_folder / (key + ".json")).get("partial")
-            }
-            c["partialRx"] = sum(key in partial for key in rx.values())
         c["pricedRx"] = audit["states"][code]
         c["denials"] = sum("denied" in p.get("claims", {}) for p in plans.values())
         for k in ["rates", "stores", "docs", "rx", "tiered"]:

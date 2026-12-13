@@ -1362,9 +1362,12 @@ def test_california_individual_formularies():
             "Kaiser",
             "Health Net PPO",
             "Health Net HMO",
+            "Anthem HMO",
+            "Anthem EPO",
+            "Sharp",
         }
     }
-    assert ids == mapping.keys() and len(ids) == 146
+    assert ids == mapping.keys() and len(ids) == 166
     for prefix, count, flags in [("40513", 3322, "??0"), ("70285", 3353, "001")]:
         (key,) = {k for pid, k in mapping.items() if pid.startswith(prefix)}
         data = json.loads((root / (key + ".json")).read_bytes())
@@ -4111,3 +4114,30 @@ def test_marketplace_level_gates():
     assert level(True, 90, 100, 2, 0, 1) == 2
     assert level(True, 90, 100, 2, 2, 0.5) == 3
     assert level(True, 90, 100, 2, 2, 0.51) == 4
+
+
+def test_california_anthem_and_sharp():
+    from scripts.national_ca_individual import LISTS
+
+    folder = SITE / "rx/2027"
+    mapping = json.loads((folder / "CA.json").read_bytes())
+    for prefix, (url, _, _, count, _, _, total) in LISTS.items():
+        keys = [key for pid, key in mapping.items() if pid.startswith(prefix)]
+        assert len(keys) == count and len(set(keys)) == 1
+        data = json.loads((folder / (keys[0] + ".json")).read_bytes())
+        assert data["sources"] == [url] and data["year"] == 2027
+        assert len(data["rows"]) == total
+        ozempic = [
+            data["rules"][i]
+            for name, i, _ in data["rows"]
+            if name.startswith("OZEMPIC")
+        ]
+        if prefix == "92499CA":
+            assert data["partial"] == "Sharp 2027 draft"
+            assert len(ozempic) == 2 and all(
+                rule[1] == "?11" and "Preapproval if step not met" in rule[2]
+                for rule in ozempic
+            )
+        else:
+            assert len(ozempic) == 3 and all(rule[1] == "101" for rule in ozempic)
+            assert len(data["strengths"]) == 145

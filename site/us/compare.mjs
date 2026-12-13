@@ -1137,7 +1137,11 @@ export function drugService(plan, entries, ncTiers) {
     tier.startsWith('TIER-')
   )
     return verifiedTierService(plan, tier);
-  if (/^Tier [1-4]$/.test(tier) && /^(40513|70285|67138)CA/.test(plan.id) && plan.benefits[tier + ' drugs'])
+  if (
+    /^Tier [1-4]$/.test(tier) &&
+    /^(40513|70285|67138|27603)CA/.test(plan.id) &&
+    plan.benefits[tier + ' drugs']
+  )
     return tier + ' drugs';
   const key = entries[0][0]
     .toUpperCase()

@@ -8,8 +8,10 @@ import re
 import pdfplumber
 
 if __package__:
+    from .national_ca_individual import add
     from .national_sbc import fetch
 else:
+    from national_ca_individual import add
     from national_sbc import fetch
 
 # Pin both the layout and the list of applicable individual products.
@@ -230,6 +232,7 @@ def publish(cache, root, out):
                 assert p["issuer"] in ISSUERS[prefix]
                 mapping[pid] = key
     assert len(mapping) == 146
+    add(cache, out, plans, products, mapping)
     (out / "CA.json").write_text(
         json.dumps(mapping, sort_keys=True, separators=(",", ":")) + "\n"
     )
