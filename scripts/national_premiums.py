@@ -77,9 +77,9 @@ def normalize(name):
     )
 
 
-def prices(cache, names):
-    result = {code: {} for code in STATES}
-    for prefix in PREFIXES:
+def prices(cache, names, prefixes=PREFIXES):
+    result = {code: {} for code in names}
+    for prefix in prefixes:
         path = fetch(cache / "zip" / (prefix + ".json"), DATA + prefix + ".json")
         raw = path.read_text().strip()
         if not raw.startswith("merge_zip_data(") or not raw.endswith(");"):
@@ -110,6 +110,27 @@ def prices(cache, names):
     return result
 
 
+def new_york(cache):
+    # Individual community rating. Do not apply an age curve to a household tier.
+    index = json.loads((SITE / "data/NY.json").read_bytes())
+    names = {normalize(row[0]): fips for fips, row in index.items()}
+    areas = prices(cache, {"NY": names}, ["10", "11", "12", "13", "14"])["NY"]
+    if areas.keys() != index.keys() or len(index) != 62:
+        raise ValueError("Incomplete New York benchmark coverage")
+    counties = {}
+    for fips, matches in sorted(areas.items()):
+        ((bronze, silver),) = set(matches.values())
+        area = index[fips][1]
+        catalog = json.loads((SITE / "data/NY27" / (fips + ".json")).read_bytes())
+        lowest = min(
+            p["rates"][area][0] for p in catalog["plans"] if p["metal"] == "Bronze"
+        )
+        if catalog["year"] != 2027 or bronze != lowest * 12 or silver % 12:
+            raise ValueError("Review New York benchmark for " + fips)
+        counties[fips] = {"singleAdult": True, "rates": [[bronze, silver]]}
+    return {"counties": counties}
+
+
 def build(cache):
     bands = curves(cache)
     names = {}
@@ -120,7 +141,7 @@ def build(cache):
         names[code] = {normalize(row[0]): fips for fips, row in index.items()}
         if len(names[code]) != len(index):
             raise ValueError(code)
-    output = {}
+    output = {"NY": new_york(cache)}
     for code, areas in prices(cache, names).items():
         if areas.keys() != set(names[code].values()):
             raise ValueError("Incomplete county coverage for " + code)

@@ -7,6 +7,8 @@ export function householdRates(curve, county, ages, zip = '') {
   const rates = county.rates[county.zips ? county.zips[zip] : 0];
   if (!rates || !ages.length || ages.some((age) => !Number.isInteger(age) || age < 0 || age > 64))
     return null;
+  if (county.singleAdult)
+    return ages.length === 1 && ages[0] >= 21 ? rates.map((annual) => annual / 12) : null;
   const base = county.baseAge === 21 ? curve[7] : curve[26];
   const monthly = rates.map((annual) =>
     premiumFor(
@@ -181,10 +183,10 @@ export async function show(slot, code, fips, exchange) {
   const data = await response.json();
   const county = data.counties[fips];
   slot.innerHTML = `
-    <p>These 2027 estimates are for nonsmokers. ${['CO', 'DC', 'OR'].includes(code) ? 'These figures are separate from the plan cards below.' : 'The plan cards below use 2026 prices and benefits.'} This calculator stays on this device and clears when you change counties or reload.</p>
+    <p>These 2027 estimates are for nonsmokers. ${['CO', 'DC', 'OR', 'NY'].includes(code) ? 'These figures are separate from the plan cards below.' : 'The plan cards below use 2026 prices and benefits.'} This calculator stays on this device and clears when you change counties or reload.</p>
     ${county.carriers ? '<section id="carrierGuide"></section>' : ''}
     <div class="fields">
-      <label>Ages to cover, separated by commas<input id="referenceAges" value="40" autocomplete="off"></label>
+      <label>${county.singleAdult ? 'One adult, age 21–64' : 'Ages to cover, separated by commas'}<input id="referenceAges" value="40" autocomplete="off"></label>
       ${county.zips ? '<label>2027 ZIP code<input id="referenceZip" inputmode="numeric" maxlength="5" autocomplete="off"></label>' : ''}
     </div>
     <p><label><input type="checkbox" id="referenceAid"> Estimate a federal tax credit for everyone listed</label></p>
@@ -230,14 +232,19 @@ export async function show(slot, code, fips, exchange) {
   get('quoteLink').append(link('Get personal quotes and check savings on the marketplace', exchange));
   quotes(get('quoteRows'));
   const notes = get('referenceNotes');
-  notes.append(
-    'Age ' + (county.baseAge ?? 40) + ' prices adjusted using ',
-    link(
-      'CMS age factors',
-      'https://www.cms.gov/cciio/programs-and-initiatives/health-insurance-market-reforms/state-rating',
-    ),
-    '. ',
-  );
+  if (county.singleAdult)
+    notes.append(
+      'New York uses household tiers. This example covers one adult only. The Silver benchmark comes from KFF, so it can differ from the second Silver price in the plan list. ',
+    );
+  else
+    notes.append(
+      'Age ' + (county.baseAge ?? 40) + ' prices adjusted using ',
+      link(
+        'CMS age factors',
+        'https://www.cms.gov/cciio/programs-and-initiatives/health-insurance-market-reforms/state-rating',
+      ),
+      '. ',
+    );
   if (code === 'CO')
     notes.append(
       link(
@@ -305,8 +312,9 @@ export async function show(slot, code, fips, exchange) {
     }
     const monthly = householdRates(data.curve, county, ages, zip);
     if (!monthly) {
-      result.textContent =
-        'Enter ages from 0 to 64, separated by commas. For older members check the marketplace.';
+      result.textContent = county.singleAdult
+        ? 'Enter one age from 21 to 64. For family quotes, check NY State of Health.'
+        : 'Enter ages from 0 to 64, separated by commas. For older members check the marketplace.';
       return;
     }
     const size =
@@ -319,6 +327,9 @@ export async function show(slot, code, fips, exchange) {
       if (!Number.isInteger(size) || size < ages.length || !Number.isFinite(income) || income < 0)
         message =
           'Enter household income and count everyone on the tax return, including those listed above.';
+      else if (county.singleAdult && income <= povertyGuideline(code, size) * 2)
+        message =
+          'Check Medicaid or Essential Plan eligibility with NY State of Health first. No credit estimated here.';
       else if (income <= povertyGuideline(code, size) * 1.38)
         message = 'Check Medicaid eligibility first. No credit estimated here.';
       else {

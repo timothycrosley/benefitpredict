@@ -12,6 +12,7 @@ import {
   estimateCare,
   federal2027,
   hasSupplement,
+  hasReferencePrices,
   localPlans,
   premiumFor,
 } from '../site/us/compare.mjs';
@@ -21,6 +22,7 @@ const { codes, counties, kaiser, sanford, moda, networks } = read('prices/index'
 const rewards = new Map(),
   video = new Map();
 const result = {
+  referenceChecks: {},
   missingPremiums: {},
   ready: [],
   negotiated: [],
@@ -78,8 +80,11 @@ function individualServices(plans, files, sample) {
 }
 for (const state of Object.keys(read('data/states'))) {
   if (state === 'WA') continue;
-  // Oregon uses a separate county calculator with a published Silver benchmark.
-  const reference = state === 'OR' ? read('premiums/OR2027') : null;
+  const path = 'premiums/' + state + '2027';
+  if (hasReferencePrices(state) !== existsSync(file(path)))
+    throw Error('Check premium calculator for ' + state);
+  const reference = hasReferencePrices(state) ? read(path) : null;
+  if (reference) result.referenceChecks[state] = { counties: 0, passed: 0, listings: 0, priced: 0 };
   const key = 'video/' + state + '2027';
   const terms = existsSync(file(key)) ? read(key) : null;
   for (const [county, [, area, hash]] of Object.entries(read('data/' + state))) {
@@ -87,6 +92,23 @@ for (const state of Object.keys(read('data/states'))) {
     if (hasSupplement(state) !== existsSync(file(supplement)))
       throw Error('Unexpected supplement coverage for ' + state + ' ' + county);
     const { year, plans, areas } = read(hasSupplement(state) ? supplement : 'data/' + state + '/' + hash);
+    let referencePassed = false;
+    if (reference) {
+      const check = result.referenceChecks[state];
+      check.counties++;
+      const record = reference.counties[county];
+      const locations = record?.zips ? Object.keys(record.zips) : [''];
+      referencePassed =
+        record &&
+        locations.length &&
+        locations.every((zip) => {
+          const benchmark = householdRates(reference.curve, record, [40], zip)?.[1];
+          return (
+            benchmark > 0 && Number.isFinite(benchmarkSavings2027(benchmark, state, 1, 35000, [40])?.credit)
+          );
+        });
+      if (referencePassed) check.passed++;
+    }
     if (year !== 2027) {
       const path = 'standards/' + state + year;
       if (existsSync(file(path))) {
@@ -106,18 +128,19 @@ for (const state of Object.keys(read('data/states'))) {
     if (typeof region === 'string') zips.add('');
     else for (const zip of Object.keys(region)) zips.add(zip.padEnd(5, '0'));
     if (
-      !['CO', 'DC', 'NY'].includes(state) &&
       zips.size &&
       [...zips].every((zip) => {
         const rows = localPlans(plans, region, zip, [40], -1);
         if (!rows.length || rows.some((r) => !(r.premium > 0))) return false;
-        if (reference) {
-          const record = reference.counties[county];
-          const benchmark = record && householdRates(reference.curve, record, [40], zip)?.[1];
-          return (
-            benchmark > 0 && Number.isFinite(benchmarkSavings2027(benchmark, state, 1, 35000, [40])?.credit)
-          );
-        }
+        if (
+          ['NY', 'VT'].includes(state) &&
+          rows.some(({ plan }) => {
+            const tiers = plan.rates[region];
+            return tiers?.length !== 8 || tiers.some((amount) => !(amount > 0));
+          })
+        )
+          return false;
+        if (reference) return referencePassed;
         return Number.isFinite(federal2027(rows, state, 1, 35000, [40])?.credit);
       })
     )
@@ -128,7 +151,12 @@ for (const state of Object.keys(read('data/states'))) {
       if (visits) video.set(plan.id, Object.keys(visits));
       const offer = program(plan, state, year);
       if (offer) rewards.set(plan.id, offer.name);
-      if (!codesForCounty.some((code) => premiumFor(plan.rates[code], [40]) != null)) {
+      const priced = codesForCounty.some((code) => premiumFor(plan.rates[code], [40]) > 0);
+      if (reference) {
+        result.referenceChecks[state].listings++;
+        if (priced) result.referenceChecks[state].priced++;
+      }
+      if (!priced) {
         result.missingPremiums[state] = (result.missingPremiums[state] || 0) + 1;
       }
     }

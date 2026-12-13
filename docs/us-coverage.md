@@ -2,7 +2,7 @@
 
 Ranked by [CMS 2026 open enrollment plan selections](https://www.cms.gov/files/zip/2026-oep-state-level-public-use-file.zip), including renewals. County rankings and shares use [Census July 2025 population estimates](https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/counties/totals/co-est2025-alldata.csv). The first 15 markets target Level 3. The others target Level 2.
 
-Levels are cumulative. Level 1 requires 2027 plans and premiums with a working subsidy estimate in every county. The audit checks an age-40 applicant earning $35,000 across rating areas and listed ZIP restrictions. Level 2 requires matched drug lists on at least 90% of unique plans. Level 3 adds pharmacy and clinician plan matches in the largest county. Level 4 adds plan-matched negotiated clinic prices in counties with over half the population. Derived amounts and nonlocal samples are excluded from this share. A dash means Level 1 has not been verified. The progress log identifies the sources checked for each unavailable level. Oregon’s subsidy estimate uses its separate county benchmark calculator.
+Levels are cumulative. Level 1 requires 2027 plans and premiums with a working subsidy estimate in every county. The audit checks one adult earning $35,000 across rating areas and listed ZIP restrictions. It uses age 40 for age-rated premiums and checks all eight household tiers in New York and Vermont. Level 2 requires matched drug lists on at least 90% of unique plans. Level 3 adds pharmacy and clinician plan matches in the largest county. Level 4 adds plan-matched negotiated clinic prices in counties with over half the population. Derived amounts and nonlocal samples are excluded from this share. A dash means Level 1 has not been verified. The progress log identifies the sources checked for each unavailable level. Oregon and New York use separate county benchmarks. New York passes the pricing calculation provisionally because county availability still depends on continuing plan IDs. See the [2027 premium review](us-premium-audit.md).
 
 Largest county counts show matched pharmacies and clinicians. Connecticut’s historical county boundaries differ from the Census planning regions. [Washington’s separate audit](wa-coverage.md) supplies its plan counts. The detailed totals below the table exclude Washington. The Rates column includes benchmarks. Listings are counted before ZIP restrictions.
 
@@ -34,7 +34,7 @@ Largest county counts show matched pharmacies and clinicians. Connecticut’s hi
 | Colorado | 277,238 | — | 2 | Level 1 data unavailable | El Paso County (0 / 445) | 85.8% | 2027 | 64 | 148 | 140 | 140 | 138 | 17 | 1,104 | 0 | 61,715 | 6,063 | 96 | 269 |
 | Oklahoma | 261,887 | 4 | 2 | Met | Oklahoma County (167 / 4,334) | 82.0% | 2027 | 77 | 147 | 147 | 147 | 147 | 42 | 1,181 | 746 | 33,644 | 13,004 | 130 | 207 |
 | Maryland | 255,612 | 2 | 2 | Met | Montgomery County (0 / 0) | 86.5% | 2027 | 24 | 47 | 47 | 47 | 27 | 11 | 1,713 | 0 | 83,483 | 0 | 56 | 164 |
-| New York | 210,704 | — | 2 | Level 1 data unavailable | Kings County (0 / 0) | 0.0% | 2027 | 62 | 236 | 98 | 98 | 86 | 0 | 7,716 | 0 | 228,292 | 0 | 190 | 861 |
+| New York | 210,704 | 1 | 2 | Provisional county roster | Kings County (0 / 0) | 0.0% | 2027 | 62 | 236 | 98 | 98 | 86 | 0 | 7,716 | 0 | 228,292 | 0 | 190 | 861 |
 | Kansas | 192,811 | 4 | 2 | Met | Johnson County (110 / 2,808) | 95.2% | 2027 | 105 | 57 | 57 | 57 | 57 | 91 | 795 | 541 | 35,397 | 15,798 | 138 | 174 |
 | Arkansas | 160,307 | 4 | 2 | Met | Pulaski County (89 / 2,955) | 99.9% | 2027 | 75 | 38 | 38 | 38 | 38 | 74 | 1,012 | 645 | 25,265 | 11,864 | 88 | 274 |
 | Connecticut | 156,745 | — | 2 | Level 1 data unavailable | — | 0.0% | 2026 | 8 | 22 | 0 | 0 | 0 | 0 | 948 | 0 | 43,280 | 9,021 | 29 | 452 |
@@ -59,6 +59,25 @@ Largest county counts show matched pharmacies and clinicians. Connecticut’s hi
 | Alaska | 26,079 | 4 | 2 | Met | Anchorage Municipality (25 / 1,904) | 82.3% | 2027 | 30 | 12 | 12 | 12 | 12 | 10 | 163 | 52 | 9,406 | 4,060 | 25 | 212 |
 | Hawaii | 23,380 | 2 | 2 | Met | Honolulu County (0 / 3,273) | 100.0% | 2027 | 5 | 16 | 16 | 16 | 16 | 4 | 266 | 0 | 11,397 | 4,836 | 23 | 122 |
 | District of Columbia | 16,053 | — | 2 | Level 1 data unavailable | District of Columbia (0 / 0) | 100.0% | 2027 | 1 | 24 | 24 | 24 | 13 | 1 | 183 | 0 | 9,452 | 0 | 10 | 75 |
+
+## Separate 2027 subsidy calculators
+
+The first count tests a federal credit for one adult earning $35,000 in every county and listed ZIP. The second counts 2027 comparison cards with a gross premium for that adult. A benchmark can support a credit estimate even when individual plan prices are missing. Historical catalogs and standalone issuer guides are excluded.
+
+| Market | Counties passing / tested | Priced listings / current listings |
+|---|---:|---:|
+| Colorado | 64 / 64 | 0 / 2,617 |
+| Connecticut | 8 / 8 | Historical catalog |
+| District of Columbia | 1 / 1 | 13 / 24 |
+| Illinois | 102 / 102 | Historical catalog |
+| Kentucky | 120 / 120 | Historical catalog |
+| Massachusetts | 14 / 14 | Historical catalog |
+| Maine | 16 / 16 | Historical catalog |
+| Minnesota | 87 / 87 | Historical catalog |
+| New Mexico | 33 / 33 | Historical catalog |
+| New York | 62 / 62 | 4,473 / 4,473 |
+| Oregon | 36 / 36 | 694 / 694 |
+| Virginia | 133 / 133 | Historical catalog |
 
 ## Progress log
 
@@ -90,7 +109,7 @@ Largest county counts show matched pharmacies and clinicians. Connecticut’s hi
 - Colorado · Level 1 data unavailable. The [2027 directory and county prices](https://coloradohealthinsurance.com/reports/colorado-health-insurance-prices-2027) and [DOI announcement](https://content.govdelivery.com/accounts/CODORA/bulletins/42c0779) provide price examples and rate changes. The 148 plans still require individual quotes. All 64 counties have benchmark estimates. Full suite passed.
 - Oklahoma · Level 4. All 77 counties passed. Verified drug lists for 147 of 147 plans. Full suite passed.
 - Maryland · Level 2. All 47 plans matched. Added ten [Wellpoint Essential plans](https://www.wellpoint.com/md/pharmacy/drug-list-formulary) using the [2027 Maryland Select list](https://fm.formularynavigator.com/FBO/143/2027_Select_4_Tier_MD_IND.pdf), including 2,333 entries with page references. Full suite passed.
-- New York · Level 1 data unavailable. [Approved rates](https://myportal.dfs.ny.gov/en/web/prior-approval/ind-and-sg-medical/additional-information-2027) and [carrier filings](https://myportal.dfs.ny.gov/en/web/prior-approval/2027-final-exhibits) cover eight household tiers. The [state announcement](https://www.health.ny.gov/press/releases/2026/2026-10-28_open_enrollment_2027_coverage.htm) does not establish the exact plan roster for each county. County participation still relies on prior-year listings, so Silver benchmarks remain unverified. Full suite passed.
+- New York · Provisional Level 1. [Approved rates](https://myportal.dfs.ny.gov/en/web/prior-approval/ind-and-sg-medical/additional-information-2027) and [carrier filings](https://myportal.dfs.ny.gov/en/web/prior-approval/2027-final-exhibits) cover eight household tiers. The [state announcement](https://www.health.ny.gov/press/releases/2026/2026-10-28_open_enrollment_2027_coverage.htm) does not establish the exact plan roster for each county. The separate [KFF calculator](https://www.kff.org/interactive/subsidy-calculator/) supplies a one-adult benchmark in all 62 counties. County participation remains provisional. Level 2 data unavailable with 98 of 236 drug lists. Full suite passed.
 - Kansas · Level 4. All 105 counties passed. Verified drug lists for 57 of 57 plans. Full suite passed.
 - Arkansas · Level 4. All 75 counties passed. Verified drug lists for 38 of 38 plans. Full suite passed.
 - Connecticut · Level 1 data unavailable. [Access Health CT’s analysis, page 38](https://agency.accesshealthct.com/wp-content/uploads/2026/11/PY2027-AHCT-Consumer-Impact-Full-Report-2026.10.27.pdf#page=38) shows ranges and averages for age 45. [Regulator decisions](https://portal.ct.gov/cid/press-releases/2026-press-releases/2026-09-11-health-insurance-rate-decision-for-2027?language=en_US) and CMS state files did not supply final premiums by plan and county. Full suite passed.
@@ -126,7 +145,7 @@ Largest county counts show matched pharmacies and clinicians. Connecticut’s hi
 
 1,385 base plans match a reviewed 2027 insurer rewards program (Health Perks 363, My Health Pays 538, Oscar Unlocks 484). These are program matches, not individual eligibility determinations. Rewards are excluded by default.
 
-Separate 2027 premium benchmarks and personal quote comparisons cover 614 county areas in CO, CT, DC, IL, KY, MA, ME, MN, NM, OR, VA. Of these, 513 have only historical 2026 plan catalogs. Benchmarks are excluded from plan-level coverage counts.
+Separate 2027 premium benchmarks and personal quote comparisons cover 676 county areas in CO, CT, DC, IL, KY, MA, ME, MN, NM, NY, OR, VA. Of these, 513 have only historical 2026 plan catalogs. Benchmarks are excluded from plan-level coverage counts.
 
 Separate 2027 carrier guides in Kentucky and Virginia cover 253 county areas. 10 have ZIP-specific carrier restrictions. Virginia lists intended participation. These listings do not verify plan prices or provider networks.
 

@@ -3181,3 +3181,35 @@ test('2027 CO-OP and University of Utah prescriptions use verified tiers on stan
     }
   }
 });
+
+test('New York single-adult benchmarks stay separate from community-rated plan tiers', () => {
+  const read = (path) => JSON.parse(readFileSync(new URL('../site/us/' + path + '.json', import.meta.url)));
+  const { counties } = read('premiums/NY2027');
+  assert.deepEqual(Object.keys(counties).sort(), Object.keys(read('data/NY')).sort());
+  for (const state of ['NY', 'VT']) {
+    for (const [fips, [, area]] of Object.entries(read('data/' + state))) {
+      const { plans } = read('data/' + state + '27/' + fips);
+      for (const plan of plans) {
+        const band = plan.rates[area];
+        assert.equal(band.length, 8);
+        band.forEach((amount, tier) => {
+          assert.ok(amount > 0);
+          for (const age of [21, 40, 64]) assert.equal(price(plan, area, age, -1, tier).premium, amount);
+        });
+      }
+      if (state === 'VT') continue;
+      const row = counties[fips];
+      const rates = (ages) => householdRates(undefined, row, ages);
+      assert.deepEqual(rates([21]), rates([64]));
+      assert.equal(rates([40, 41]), null);
+      assert.equal(rates([20]), null);
+      const [bronze, silver] = rates([40]);
+      assert.equal(
+        bronze,
+        Math.min(...plans.filter((p) => p.metal === 'Bronze').map((p) => p.rates[area][0])),
+      );
+      assert.ok(benchmarkSavings2027(silver, state, 1, 35000, [40]).credit > 0);
+    }
+  }
+  assert.deepEqual(householdRates(undefined, counties['36005'], [40]), [71928, 105273]);
+});

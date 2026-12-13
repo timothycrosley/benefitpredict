@@ -334,7 +334,9 @@ The insurer guide loads the calculator on request in seven Northern Virginia cit
 
 ## Household premium benchmarks for 2027
 
-Run `python scripts/national_premiums.py CACHE/premiums` after the county indexes, state guides and Colorado and Oregon catalogs. The national refresh does this in order. Use a fresh cache for each snapshot. Each state has a small file loaded only when the visitor opens the calculator. No ZIP, household or quote input goes into a request, saved comparison or shared URL.
+See the [state-by-state verification review](us-premium-audit.md). New York uses one adult’s community-rated price without an age curve. The separate estimate never reduces a plan card’s gross premium.
+
+Run `python scripts/national_premiums.py CACHE/premiums` after the county indexes, state guides and Colorado, New York and Oregon catalogs. The national refresh does this in order. Use a fresh cache for each snapshot. Each state has a small file loaded only when the visitor opens the calculator. No ZIP, household or quote input goes into a request, saved comparison or shared URL.
 
 The [KFF Marketplace Calculator](https://www.kff.org/interactive/subsidy-calculator/) supplies 2027 age-40 annual price observations for the lowest Bronze and second-lowest Silver premiums. KFF’s [terms of use](https://www.kff.org/about-us/terms-of-use/) include noncommercial and no-derivatives conditions. The project license does not relicense KFF materials. The estimates here use independent calculations and [CMS age factors](https://www.cms.gov/cciio/programs-and-initiatives/health-insurance-market-reforms/state-rating). The pipeline parses numeric data without executing remote scripts, checks county coverage, and keeps ZIP mappings in the nine Massachusetts counties with multiple price pairs.
 

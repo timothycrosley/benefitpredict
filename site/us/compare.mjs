@@ -4,6 +4,9 @@ import tierDocuments from './rx/tiers.mjs';
 export const hasSupplement = (code) =>
   ['OR', 'CA', 'CO', 'GA', 'RI', 'NJ', 'NV', 'PA', 'VT', 'NY', 'ID', 'DC', 'MD'].includes(code);
 
+export const hasReferencePrices = (code) =>
+  ['CO', 'CT', 'DC', 'IL', 'KY', 'MA', 'ME', 'MN', 'NM', 'NY', 'OR', 'VA'].includes(code);
+
 // Premium amounts are cents. Benefit amounts and care examples are dollars.
 export function premiumFor(band, ages, tier = 0) {
   if (!band) return null;

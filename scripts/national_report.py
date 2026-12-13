@@ -56,6 +56,8 @@ def report():
     progress = Path(__file__).with_name("national_progress.md").read_text().strip()
 
     def status(state, score, target):
+        if state == "New York" and score == 1:
+            return "Provisional county roster"
         if score >= target:
             return "Met"
         gap = f"Level {score + 1} data unavailable"
@@ -77,7 +79,7 @@ def report():
         f"Ranked by [CMS 2026 open enrollment plan selections]({CMS}), including renewals. County rankings and shares use [Census July 2025 population estimates]({CENSUS}). The first 15 markets target Level 3. The others target Level 2.\n"
     )
     print(
-        "Levels are cumulative. Level 1 requires 2027 plans and premiums with a working subsidy estimate in every county. The audit checks an age-40 applicant earning $35,000 across rating areas and listed ZIP restrictions. Level 2 requires matched drug lists on at least 90% of unique plans. Level 3 adds pharmacy and clinician plan matches in the largest county. Level 4 adds plan-matched negotiated clinic prices in counties with over half the population. Derived amounts and nonlocal samples are excluded from this share. A dash means Level 1 has not been verified. The progress log identifies the sources checked for each unavailable level. Oregon’s subsidy estimate uses its separate county benchmark calculator.\n"
+        "Levels are cumulative. Level 1 requires 2027 plans and premiums with a working subsidy estimate in every county. The audit checks one adult earning $35,000 across rating areas and listed ZIP restrictions. It uses age 40 for age-rated premiums and checks all eight household tiers in New York and Vermont. Level 2 requires matched drug lists on at least 90% of unique plans. Level 3 adds pharmacy and clinician plan matches in the largest county. Level 4 adds plan-matched negotiated clinic prices in counties with over half the population. Derived amounts and nonlocal samples are excluded from this share. A dash means Level 1 has not been verified. The progress log identifies the sources checked for each unavailable level. Oregon and New York use separate county benchmarks. New York passes the pricing calculation provisionally because county availability still depends on continuing plan IDs. See the [2027 premium review](us-premium-audit.md).\n"
     )
     print(
         "Largest county counts show matched pharmacies and clinicians. Connecticut’s historical county boundaries differ from the Census planning regions. [Washington’s separate audit](wa-coverage.md) supplies its plan counts. The detailed totals below the table exclude Washington. The Rates column includes benchmarks. Listings are counted before ZIP restrictions.\n"
@@ -303,6 +305,21 @@ def report():
                 ]
             ),
             "|",
+        )
+    print("\n## Separate 2027 subsidy calculators\n")
+    print(
+        "The first count tests a federal credit for one adult earning $35,000 in every county and listed ZIP. The second counts 2027 comparison cards with a gross premium for that adult. A benchmark can support a credit estimate even when individual plan prices are missing. Historical catalogs and standalone issuer guides are excluded.\n"
+    )
+    print("| Market | Counties passing / tested | Priced listings / current listings |")
+    print("|---|---:|---:|")
+    for code, check in sorted(examples["referenceChecks"].items()):
+        priced = (
+            f"{check['priced']:,} / {check['listings']:,}"
+            if check["listings"]
+            else "Historical catalog"
+        )
+        print(
+            f"| {states[code][0]} | {check['passed']} / {check['counties']} | {priced} |"
         )
     print("\n" + progress + "\n")
     print("## Coverage details")

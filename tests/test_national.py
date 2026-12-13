@@ -4182,3 +4182,23 @@ def test_regence_idaho_requires_common_rules(tmp_path):
     with pytest.raises(ValueError, match="diverging"):
         regence_common_list(data, {**links, bad: set()}, local)
     assert regence_common_list(data, links, local) == set(range(6000))
+
+
+def test_new_york_reference_refresh(monkeypatch, tmp_path):
+    import pytest
+
+    from scripts import national_premiums
+
+    expected = json.loads((SITE / "premiums/NY2027.json").read_bytes())
+    areas = {
+        fips: {"example": tuple(row["rates"][0])}
+        for fips, row in expected["counties"].items()
+    }
+    monkeypatch.setattr(national_premiums, "prices", lambda *_: {"NY": areas})
+    assert national_premiums.new_york(tmp_path) == expected
+    areas["36005"]["example"] = (1, 12)
+    with pytest.raises(ValueError, match="36005"):
+        national_premiums.new_york(tmp_path)
+    del areas["36005"]
+    with pytest.raises(ValueError, match="Incomplete New York"):
+        national_premiums.new_york(tmp_path)

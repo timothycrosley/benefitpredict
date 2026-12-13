@@ -16,6 +16,7 @@ import {
   pharmacyPricing,
   pharmacyNote,
   hasSupplement,
+  hasReferencePrices,
   localPlans,
   premiumFor,
   sortBy,
@@ -2640,12 +2641,14 @@ async function selectCounty() {
   history.replaceState(null, '', '#' + state.value + (id ? '/' + id : '') + (archive ? '/2026' : ''));
   hide(id ? 'Loading plans…' : 'Choose a county to see its plans.');
   if (!id) return;
-  if (!archive && ['CO', 'DC', 'OR', 'CT', 'IL', 'KY', 'MA', 'ME', 'MN', 'NM', 'VA'].includes(state.value)) {
+  if (!archive && hasReferencePrices(state.value)) {
     $('currentPremiums').hidden = false;
     $('currentPremiums').querySelector('summary').textContent =
-      (['KY', 'VA'].includes(state.value)
-        ? '2027 · Check insurers and estimate premiums in '
-        : '2027 · Estimate premiums and compare quotes in ') + counties[id][0];
+      (state.value === 'NY'
+        ? '2027 · Estimate savings for one adult in '
+        : ['KY', 'VA'].includes(state.value)
+          ? '2027 · Check insurers and estimate premiums in '
+          : '2027 · Estimate premiums and compare quotes in ') + counties[id][0];
   }
   $('standardDesigns').hidden = !['CT', 'MN', 'ME', 'MA', 'NM', 'IL'].includes(state.value);
   $('standardDesigns').querySelector('summary').textContent =
