@@ -86,6 +86,13 @@ def report():
                 )
             directory_sizes.append(size)
         c["plans"] = len(plans)
+        c["family"] = sum(
+            bool(p.get("family"))
+            and all(
+                None not in pair for pairs in p["family"].values() for pair in pairs
+            )
+            for p in plans.values()
+        )
         c["extras"] = sum(bool(p.get("includes")) for p in plans.values())
         c["rx"] = len(rx)
         c["pricedRx"] = audit["states"][code]
@@ -118,6 +125,9 @@ def report():
             ),
             "|",
         )
+    print(
+        f"\nComplete family deductible and out-of-pocket thresholds are available for {totals['family']:,} of {totals['plans']:,} base products. This requires both per-person and group amounts for all medical and drug balances. A missing drug threshold alone does not block a medical estimate."
+    )
     print(
         "\nThe median initial compressed county plan JSON is",
         round(statistics.median(sizes) / 1024, 1),

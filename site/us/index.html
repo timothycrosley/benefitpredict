@@ -251,6 +251,15 @@
                     <option value="7">Couple and 3+ dependents</option>
                   </select></label
                 >
+                <label id="dependentsField" hidden
+                  >Number of dependents<input
+                    id="dependents"
+                    type="number"
+                    min="3"
+                    max="99"
+                    value="3"
+                    required
+                /></label>
                 <details id="household">
                   <summary>Household &amp; savings</summary>
                   <label
@@ -299,9 +308,7 @@
                   </select></label
                 >
                 <p id="description" class="hint"></p>
-                <p class="small">
-                  Uses base rates before tobacco charges. Care and limits shown are for one person.
-                </p>
+                <p class="small">Uses base rates before tobacco charges.</p>
                 <details id="presets" hidden>
                   <summary>More care examples</summary>
                   <p class="hint">
@@ -311,6 +318,7 @@
                   </p>
                   <div id="presetsList"></div>
                 </details>
+                <p id="assignment" role="status" class="hint"></p>
                 <div id="basket"></div>
                 <button id="custom" class="secondary">Add expected care</button>
                 <details id="filters" open>

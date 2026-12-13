@@ -134,21 +134,53 @@ export function drugService(plan, entries) {
   return null;
 }
 
-export function estimateCare(plan, items, met = 0, paid = 0) {
-  const ded = plan.ded.slice(),
-    limit = plan.max.slice();
+// A pair in the family filing is [per member, whole family]. Never infer
+// either threshold from self-only coverage, even for the same plan ID.
+export function familyThresholds(plan, index) {
+  return {
+    ded: plan.ded.map((_, i) => plan.family?.ded[i]?.[index] ?? null),
+    max: plan.max.map((_, i) => plan.family?.max[i]?.[index] ?? null),
+  };
+}
+
+export function familyRow(row) {
+  const group = familyThresholds(row.plan, 1);
+  return {
+    ...row,
+    group,
+    ded: group.ded[0],
+    max: group.max.includes(null) ? null : group.max.reduce((a, b) => a + b, 0),
+  };
+}
+
+export function estimateCare(plan, items, met = 0, paid = 0, members = 1) {
+  const group = members > 1 ? familyThresholds(plan, 1) : null;
+  const people = new Map();
   const parts = [];
-  let early = 0;
   for (const item of items) {
+    const member = item.member ?? 0;
+    if (!Number.isInteger(member) || member < 0 || member >= members) return null;
+    if (!people.has(member))
+      people.set(member, {
+        ...(group ? familyThresholds(plan, 0) : { ded: plan.ded.slice(), max: plan.max.slice() }),
+        early: 0,
+      });
+    const person = people.get(member);
+    const { ded, max: limit } = person;
     const service = item.rules ? drugService(plan, item.rules.get(plan.id)) : item.service;
     if (!service) return null;
     const rx = service.endsWith(' drugs');
     const d = rx ? ded.length - 1 : 0,
       m = rx ? limit.length - 1 : 0;
-    if (ded[d] == null || limit[m] == null) return null;
+    if (limit[m] == null || (group && group.max[m] == null)) return null;
+    const missingDed = ded[d] == null || (group && group.ded[d] == null);
     if (!parts.length) {
-      ded[d] = Math.max(0, ded[d] - met);
+      if (!missingDed) ded[d] = Math.max(0, ded[d] - met);
       limit[m] = Math.max(0, limit[m] - paid);
+      if (group) {
+        if (!missingDed) group.ded[d] = Math.max(0, group.ded[d] - met);
+        group.max[m] = Math.max(0, group.max[m] - paid);
+      }
     }
     let rule = plan.benefits[service];
     if (
@@ -156,14 +188,26 @@ export function estimateCare(plan, items, met = 0, paid = 0) {
       ['Primary care', 'Urgent care', 'Outpatient mental health', 'Specialist'].includes(service)
     ) {
       if (plan.design === 'Bronze') {
-        if (early++ >= 3) rule += ' after deductible';
-      } else if (service !== 'Specialist' && early++ < 3) rule = 'No Charge';
+        if (person.early++ >= 3) rule += ' after deductible';
+      } else if (service !== 'Specialist' && person.early++ < 3) rule = 'No Charge';
     }
+    // A flat copay can still be priced when the filing omits the Rx deductible.
+    // Keep the missing value intact for later fills that require the deductible.
+    if (missingDed && /after deductible/i.test(rule)) return null;
     const allowed = item.localRates?.get(plan.id)?.amount ?? item.allowed;
-    const visit = estimateVisit(rule, allowed, ded[d], limit[m]);
+    const visit = estimateVisit(
+      rule,
+      allowed,
+      missingDed ? 0 : Math.min(ded[d], group?.ded[d] ?? Infinity),
+      Math.min(limit[m], group?.max[m] ?? Infinity),
+    );
     if (!visit) return null;
-    ded[d] -= visit.deductible;
+    if (!missingDed) ded[d] -= visit.deductible;
     limit[m] -= visit.owe;
+    if (group) {
+      if (!missingDed) group.ded[d] -= visit.deductible;
+      group.max[m] -= visit.owe;
+    }
     parts.push(visit);
   }
   return { parts, owe: Math.round(parts.reduce((sum, v) => sum + v.owe, 0) * 100) / 100 };

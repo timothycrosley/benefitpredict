@@ -144,6 +144,9 @@ def design(metal, kind):
     return {
         "ded": ded,
         "max": [limit],
+        # Individual-market designs, pp. 2–12 and notes 4–5. Each listed
+        # group threshold in these designs is twice the member threshold.
+        "family": {"ded": [[d, 2 * d] for d in ded], "max": [[limit, 2 * limit]]},
         "benefits": b,
         "summary": BENEFITS + f"#page={page}",
     }

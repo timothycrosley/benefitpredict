@@ -45,6 +45,13 @@ def test_national_catalog():
                         len(prices) in ((8,) if code in {"NY", "VT"} else (51,))
                         and min(prices) > 0
                     )
+                for variant in [p, *p.get("variants", {}).values()]:
+                    for key in ["ded", "max"]:
+                        pairs = variant["family"][key]
+                        assert len(pairs) == len(variant[key])
+                        assert all(
+                            a is None or b is None or 0 <= a <= b for a, b in pairs
+                        )
                 assert len(p["examples"]) == 3
                 assert all(v is None or v > 0 for v in p["examples"])
                 assert all(re.fullmatch("[0-9]{5}", z) for z in p["zips"] or [])
@@ -412,3 +419,18 @@ def check_specialties(record, groups, codes):
             if code in groups["schedules"][groups["rows"][i][3]]
         }
         assert len(names) == n and 0 < q1 <= q3 and 0 < median <= 10000
+
+
+def test_family_fields():
+    from scripts.national import family_limits
+
+    row = {
+        "tehbinntier1familymoop": "$5,000 per person | $10,000 per group",
+        "mehbdedinntier1familyperperson": "$0.0 per person",
+        "mehbdedinntier1familypergroup": "$0 per group",
+        "dehbdedinntier1familyperperson": "per person not applicable",
+        "dehbdedinntier1familypergroup": "$200 per group",
+    }
+    assert family_limits(row, "inntier1individualmoop", False) == [[5000, 10000]]
+    assert family_limits(row, "dedinntier1individual", True) == [[0, 0], [None, 200]]
+    assert family_limits({}, "dedinntier1individual", False) == [[None, None]]

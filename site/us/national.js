@@ -1,5 +1,13 @@
 import { showStateHelp } from './assistance.js';
-import { localPlans, sortBy, applySavings, federal2027, estimateCare } from './compare.mjs';
+import {
+  localPlans,
+  sortBy,
+  applySavings,
+  federal2027,
+  estimateCare,
+  familyRow,
+  familyThresholds,
+} from './compare.mjs';
 
 const $ = (id) => document.getElementById(id);
 const state = $('state'),
@@ -92,7 +100,7 @@ function mode(id, directoryPlan) {
             if (fill) {
               const item = { ...fill, service: name, rules: summary };
               const old = basket.findIndex((i) => i.rules && i.service === name);
-              if (old >= 0) basket[old] = item;
+              if (old >= 0) basket[old] = { ...item, member: basket[old].member };
               else basket.push(item);
               $('scenario').querySelector('[value="-2"]').disabled = false;
               $('scenario').value = '-2';
@@ -151,7 +159,7 @@ function metric(label, value) {
   return div;
 }
 
-function card({ plan: p, premium, care, total, ded, max, discount }, scenario) {
+function card({ plan: p, premium, care, total, ded, max, discount, group, breakdown }, scenario) {
   const article = element('article', null, 'panel');
   const meta = [p.issuer, p.metal, p.type, p.hsa && 'HSA eligible'].filter(Boolean);
   article.append(element('p', meta.join(' · '), 'meta'), element('h3', p.name));
@@ -172,10 +180,30 @@ function card({ plan: p, premium, care, total, ded, max, discount }, scenario) {
   metrics.append(
     metric('Annual estimate', total == null ? 'Unavailable' : amount(total / 100)),
     metric('Premium / month', monthly(premium)),
-    metric('Medical deductible', amount(ded)),
-    metric('Out-of-pocket limit', amount(max)),
+    metric(group ? 'Family medical deductible' : 'Medical deductible', amount(ded)),
+    metric(group ? 'Family out-of-pocket limit' : 'Out-of-pocket limit', amount(max)),
   );
   article.append(metrics);
+  if (group) {
+    const person = familyThresholds(p, 0);
+    const cap = person.max.includes(null) ? null : person.max.reduce((a, b) => a + b, 0);
+    article.append(
+      element(
+        'p',
+        'Per member · Medical deductible ' + amount(person.ded[0]) + ' · Out-of-pocket limit ' + amount(cap),
+        'small',
+      ),
+    );
+    if (breakdown) article.append(element('p', 'Estimated care · ' + breakdown, 'small'));
+    if (group.ded.length === 2)
+      article.append(
+        element(
+          'p',
+          'Drug deductible · ' + amount(person.ded[1]) + ' per member · ' + amount(group.ded[1]) + ' family',
+          'small',
+        ),
+      );
+  }
   for (const [name, summary] of medicines) {
     const line = element('p', name + ' · ', 'small');
     const entries = summary.get(p.id);
@@ -278,8 +306,19 @@ function card({ plan: p, premium, care, total, ded, max, discount }, scenario) {
       ),
     );
   const benefits = element('dl');
-  if (p.ded.length === 2) benefits.append(metric('Separate drug deductible', amount(p.ded[1])));
-  if (p.max.length === 2) benefits.append(metric('Medical / drug limits', p.max.map(amount).join(' / ')));
+  if (!group && p.ded.length === 2) benefits.append(metric('Separate drug deductible', amount(p.ded[1])));
+  if (p.max.length === 2) {
+    benefits.append(
+      metric(
+        group ? 'Family medical / drug limits' : 'Medical / drug limits',
+        (group ?? p).max.map(amount).join(' / '),
+      ),
+    );
+    if (group)
+      benefits.append(
+        metric('Per member medical / drug limits', familyThresholds(p, 0).max.map(amount).join(' / ')),
+      );
+  }
   for (const [name, value] of Object.entries(p.benefits)) benefits.append(metric(name, value));
   details.append(
     benefits,
@@ -375,6 +414,7 @@ function hide(message) {
 }
 
 let rareBenefits = new Set();
+let memberCount = 1;
 function render() {
   if (!plans.length) return;
   if (!age.validity.valid) return hide('Enter a whole age from 18 to 120.');
@@ -397,7 +437,23 @@ function render() {
           .map((x) => (/^\s*\d{1,3}\s*$/.test(x) ? Number(x) : NaN))
       : [];
   const ages = [age.valueAsNumber, ...others];
-  const invalidAge = ages.some((n) => !Number.isInteger(n) || n > 120);
+  const tier = family ? 0 : +$('tier').value;
+  const extended = tier === 4 || tier === 7;
+  $('dependentsField').hidden = !extended;
+  const adults = tier === 1 || tier >= 5 ? 2 : 1;
+  const dependents = extended
+    ? $('dependents').validity.valid
+      ? +$('dependents').value
+      : 3
+    : [0, 0, 1, 2, 3, 1, 2, 3][tier];
+  memberCount = family ? ages.length : adults + dependents;
+  const members = family
+    ? ages.map((a, i) => 'Person ' + (i + 1) + ' · age ' + (Number.isInteger(a) ? a : '?'))
+    : Array.from({ length: memberCount }, (_, i) =>
+        i < adults ? 'Adult ' + (i + 1) : 'Dependent ' + (i - adults + 1),
+      );
+  const invalidAge =
+    (extended && !$('dependents').validity.valid) || ages.some((n) => !Number.isInteger(n) || n > 120);
   const size = $('size').value ? Number($('size').value) : ages.length;
   const california = state.value === 'CA' && !archive;
   $('aidLabel').textContent = california
@@ -419,34 +475,51 @@ function render() {
     useAid && !invalidAid && !invalidAge
       ? federal2027(local, state.value, size, Number($('income').value))
       : null;
-  const message = invalidAge
-    ? 'Check the ages. Use whole numbers from 0 to 120 separated by commas.'
-    : invalidAid
-      ? 'Enter annual income and a household size at least as large as the number enrolling.'
-      : !useAid
-        ? ''
-        : !help
-          ? 'No federal savings applied. Check eligibility and coverage options with the marketplace.'
-          : 'Estimated federal credit up to ' +
-            monthly(help.credit) +
-            '/month.' +
-            (california
-              ? (help.stateCredit
-                  ? ' Up to ' + monthly(help.stateCredit) + '/month in additional California assistance.'
+  const message =
+    extended && !$('dependents').validity.valid
+      ? 'Enter a whole number of dependents from 3 to 99.'
+      : invalidAge
+        ? 'Check the ages. Use whole numbers from 0 to 120 separated by commas.'
+        : invalidAid
+          ? 'Enter annual income and a household size at least as large as the number enrolling.'
+          : !useAid
+            ? ''
+            : !help
+              ? 'No federal savings applied. Check eligibility and coverage options with the marketplace.'
+              : 'Estimated federal credit up to ' +
+                monthly(help.credit) +
+                '/month.' +
+                (california
+                  ? (help.stateCredit
+                      ? ' Up to ' + monthly(help.stateCredit) + '/month in additional California assistance.'
+                      : '') +
+                    ' Assumes the entire premium qualifies. Confirm the final amount with Covered California.'
                   : '') +
-                ' Assumes the entire premium qualifies. Confirm the final amount with Covered California.'
-              : '') +
-            (help.variant ? ' Silver plans include estimated cost-sharing reductions.' : '') +
-            (help.percent <= 138 ? ' Check Medicaid eligibility before relying on these prices.' : '');
+                (help.variant ? ' Silver plans include estimated cost-sharing reductions.' : '') +
+                (help.percent <= 138 ? ' Check Medicaid eligibility before relying on these prices.' : '');
   $('savings').hidden = !message;
   $('savings').textContent = message;
   if (help) local = local.map((row) => applySavings(row, help, scenario));
+  if (memberCount > 1) local = local.map(familyRow);
+  const stale = basket.some((item) => item.member >= memberCount);
+  $('assignment').textContent =
+    scenario === -2 && stale
+      ? 'Someone was removed. Choose who needs each unassigned service to restore annual estimates.'
+      : '';
   if (scenario === -2) {
     const items = basket.flatMap((item) => Array(item.qty).fill(item));
     local = local.map((row) => {
-      const care = estimateCare(row.plan, items)?.owe ?? null;
+      const result = estimateCare(row.plan, items, 0, 0, memberCount);
+      const care = result?.owe ?? null;
+      const spending = new Map();
+      if (result && memberCount > 1)
+        result.parts.forEach((part, i) => {
+          const who = items[i].member ?? 0;
+          spending.set(who, (spending.get(who) ?? 0) + part.owe);
+        });
       return {
         ...row,
+        breakdown: [...spending].map(([i, cost]) => members[i] + ' ' + cents.format(cost)).join(' · '),
         care,
         total: care == null || row.premium == null ? null : row.premium * 12 + Math.round(care * 100),
       };
@@ -497,6 +570,33 @@ function render() {
       plus,
       remove,
     );
+    if (memberCount > 1 || item.member >= memberCount) {
+      const pick = element('select');
+      pick.setAttribute('aria-label', 'Who needs ' + item.service + '?');
+      if (item.member >= memberCount) {
+        const prompt = new Option('Choose a person', '');
+        prompt.disabled = true;
+        pick.add(prompt);
+      }
+      members.forEach((name, j) => pick.add(new Option(name, j)));
+      pick.value = item.member >= memberCount ? '' : String(item.member ?? 0);
+      pick.onchange = () => {
+        item.member = Number(pick.value);
+        render();
+        $('basket').children[i].querySelector('select')?.focus({ preventScroll: true });
+      };
+      line.insertBefore(pick, minus);
+      if (item.qty > 1 && memberCount > 1 && !item.rules) {
+        const split = element('button', 'Split visits', 'secondary');
+        split.onclick = () => {
+          item.qty--;
+          basket.splice(i + 1, 0, { ...item, qty: 1, member: ((item.member ?? 0) + 1) % memberCount });
+          render();
+          $('basket').children[i + 1].querySelector('select').focus();
+        };
+        line.append(split);
+      }
+    }
     $('basket').append(line);
   }
   const ids = new Set(priced.map((row) => row.plan.id));
@@ -509,10 +609,12 @@ function render() {
 
   $('description').textContent =
     scenario === -2
-      ? 'Your quotes are applied in order for one person, starting at zero. Prices may vary between plans.'
+      ? memberCount > 1
+        ? 'Choose who needs each service. We apply each person’s costs in order against their own and the family’s limits, starting at zero. Check assignments if you change the order of ages. Missing limits can prevent an estimate.'
+        : 'Your quotes are applied in order for one person, starting at zero. Prices may vary between plans.'
       : scenario < 0
         ? '12 months of premiums. Care costs are excluded.'
-        : '12 months of premiums plus the plan’s standardized example. Your actual costs may differ.';
+        : '12 months of premiums plus the plan’s standardized example for one person. Your actual costs may differ.';
   $('medList').hidden = !medicines.size;
   $('medList').replaceChildren(
     scenario === -2 && basket.some((i) => i.rules)
@@ -726,6 +828,9 @@ function bill() {
     (p && ['Bronze', 'Catastrophic'].includes(p.design)
       ? 'Assumes all three early visits are still available. '
       : '') +
+    (memberCount > 1
+      ? 'This quote assumes one family member has incurred all spending entered. Assign visits to people in My expected care for the annual comparison. '
+      : '') +
     'Use a quote from the insurer or clinic. Check special rules for early visits and separately billed services.';
   $('addVisit').disabled = true;
   const allowed = Number($('allowed').value),
@@ -735,7 +840,15 @@ function bill() {
   const qty = +$('visits').value;
   const plan = manual ? { ...p, benefits: { [service.value]: rule } } : p;
   quoteFor = (price) =>
-    valid ? estimateCare(plan, Array(qty).fill({ service: service.value, allowed: price }), met, paid) : null;
+    valid
+      ? estimateCare(
+          plan,
+          Array(qty).fill({ service: service.value, allowed: price }),
+          met,
+          paid,
+          memberCount,
+        )
+      : null;
   if (!valid || !$('allowed').value || !$('allowed').validity.valid) {
     $('bill').textContent = !p
       ? 'Check the household inputs.'
@@ -939,6 +1052,7 @@ for (const id of [
   'age',
   'ages',
   'tier',
+  'dependents',
   'size',
   'income',
   'aid',

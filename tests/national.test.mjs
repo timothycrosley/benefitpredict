@@ -166,3 +166,100 @@ test('Expected care uses plan-matched rates without mutating shared or quoted pr
   assert.equal(estimateCare(base, [example], 1200).owe, 40);
   assert.equal(example.allowed, 300);
 });
+
+import { familyRow } from '../site/us/compare.mjs';
+
+test('Household care applies both caps, tracks separate balances and respects variant terms', () => {
+  const p = {
+    ...plan,
+    benefits: { Imaging: '20% after deductible', 'Generic drugs': '$15 after deductible' },
+    family: {
+      ded: [
+        [100, 150],
+        [20, 40],
+      ],
+      max: [
+        [150, 260],
+        [40, 65],
+      ],
+    },
+  };
+  const visit = (member) => ({ member, service: 'Imaging', allowed: 500 });
+  const fill = (member) => ({ member, service: 'Generic drugs', allowed: 80 });
+  const items = [visit(0), visit(0), visit(1), visit(2), fill(0), fill(1), fill(2)];
+  const family = estimateCare(p, items, 0, 0, 3);
+  assert.deepEqual(
+    family.parts.map((part) => part.owe),
+    [150, 0, 110, 0, 35, 30, 0],
+  );
+  assert.deepEqual(
+    family.parts.map((part) => part.deductible),
+    [100, 0, 50, 0, 20, 20, 0],
+  );
+  assert.equal(family.owe, 325);
+  assert.equal(estimateCare(p, items, 0, 0, 2), null);
+  assert.equal(estimateCare(p, [visit(0)], 90, 140, 2).owe, 10);
+  assert.equal(estimateCare({ ...p, family: undefined }, items, 0, 0, 3), null);
+  const row = familyRow({ plan: p });
+  assert.equal(row.ded, 150);
+  assert.equal(row.max, 325);
+  const variant = {
+    ...p,
+    family: {
+      ded: [
+        [0, 0],
+        [0, 0],
+      ],
+      max: [
+        [10, 20],
+        [5, 10],
+      ],
+    },
+  };
+  const adjusted = familyRow(
+    applySavings({ plan: { ...p, variants: { '06': variant } }, premium: null }, { variant: '06' }, -1),
+  );
+  assert.equal(adjusted.max, 30);
+  assert.equal(estimateCare(adjusted.plan, items, 0, 0, 3).owe, 30);
+});
+
+test('Family early visits and integrated limits follow the person receiving care', () => {
+  const p = {
+    ...plan,
+    design: 'Bronze',
+    ded: [300],
+    max: [500],
+    family: { ded: [[300, 600]], max: [[500, 1000]] },
+    benefits: { 'Primary care': '$60', 'Generic drugs': 'No Charge after deductible' },
+  };
+  const visit = { service: 'Primary care', allowed: 200 };
+  const fill = { service: 'Generic drugs', allowed: 200 };
+  const result = estimateCare(p, [visit, visit, visit, { ...visit, member: 1 }, visit, fill, fill], 0, 0, 2);
+  assert.deepEqual(
+    result.parts.map((part) => part.owe),
+    [60, 60, 60, 60, 200, 100, 0],
+  );
+  assert.equal(estimateCare(p, [visit, visit, visit, visit], 0, 0, 2).owe, 380);
+});
+
+test('A missing drug deductible only blocks services that use it', () => {
+  const p = {
+    ...plan,
+    ded: [100, null],
+    max: [1000],
+    family: {
+      ded: [
+        [100, 200],
+        [null, null],
+      ],
+      max: [[1000, 2000]],
+    },
+    benefits: { 'Generic drugs': '$10.00', 'Specialty drugs': '50% after deductible' },
+  };
+  const generic = { service: 'Generic drugs', allowed: 30 };
+  const specialty = { service: 'Specialty drugs', allowed: 1000 };
+  for (const members of [1, 2]) {
+    assert.equal(estimateCare(p, [generic], 0, 0, members).owe, 10);
+    assert.equal(estimateCare(p, [generic, specialty], 0, 0, members), null);
+  }
+});

@@ -343,6 +343,25 @@ def money(s):
     return int(float(value)) if re.fullmatch(r"\d+(?:\.0+)?", value) else None
 
 
+def family_limits(row, key, separate):
+    """Read either split CMS fields or a state PUF's combined person | group field."""
+    result = []
+    for prefix in "md" if separate else "t":
+        field = prefix + "ehb" + key
+        pair = []
+        for scope in ("person", "group"):
+            split = field.replace("individual", "familyper" + scope)
+            raw = row.get(split, row.get(field.replace("individual", "family"), ""))
+            values = [
+                money(part.strip().removesuffix(" per " + scope))
+                for part in raw.lower().split("|")
+                if part.strip().endswith(" per " + scope) or split in row
+            ]
+            pair.append(values[0] if len(values) == 1 else None)
+        result.append(pair)
+    return result
+
+
 def examples(r):
     totals = []
     for case in ["havingababy", "havingdiabetes", "havingsimplefracture"]:
@@ -417,12 +436,14 @@ def read_plans(files, companies, counties, areas, year, federal, ratings, eviden
             "rates": {},
             "benefits": {},
         }
+        plan["family"] = {}
         for field, key in [
             ("ded", "dedinntier1individual"),
             ("max", "inntier1individualmoop"),
         ]:
             total, medical, drug = [money(r[k + "ehb" + key]) for k in "tmd"]
             plan[field] = [total] if total is not None else [medical, drug]
+            plan["family"][field] = family_limits(r, key, total is None)
         for label, k in [
             ("Summary of benefits", "urlforsummaryofbenefitscoverage"),
             ("Drug list", "formularyurl"),
@@ -441,7 +462,7 @@ def read_plans(files, companies, counties, areas, year, federal, ratings, eviden
                 assert plan["metal"] == "Silver"
                 variants[pid][suffix] = {
                     key: plan[key]
-                    for key in ["max", "ded", "examples", "benefits", "hsa"]
+                    for key in ["max", "ded", "family", "examples", "benefits", "hsa"]
                 }
                 variants[pid][suffix]["summary"] = plan.get("links", {}).get(
                     "Summary of benefits"

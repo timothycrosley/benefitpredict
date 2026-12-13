@@ -13,7 +13,7 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 | Connecticut | 2026 | 8 | 22 | 0 | 0 | 0 | 948 | 0 | 43,280 | 0 | 29 | 452 |
 | Delaware | 2027 | 3 | 29 | 29 | 29 | 0 | 264 | 103 | 12,569 | 0 | 11 | 13 |
 | District of Columbia | 2026 | 1 | 27 | 0 | 0 | 1 | 183 | 0 | 9,452 | 0 | 10 | 75 |
-| Florida | 2027 | 67 | 373 | 324 | 307 | 63 | 6,981 | 4,006 | 269,448 | 18,165 | 222 | 739 |
+| Florida | 2027 | 67 | 373 | 324 | 309 | 63 | 6,981 | 4,006 | 269,448 | 18,165 | 222 | 739 |
 | Georgia | 2027 | 159 | 216 | 192 | 173 | 149 | 2,839 | 1,739 | 97,980 | 34,356 | 143 | 452 |
 | Hawaii | 2027 | 5 | 16 | 16 | 16 | 4 | 266 | 0 | 11,397 | 4,150 | 23 | 122 |
 | Idaho | 2026 | 44 | 158 | 48 | 0 | 0 | 487 | 0 | 22,918 | 0 | 49 | 238 |
@@ -48,14 +48,16 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 | South Dakota | 2027 | 66 | 60 | 46 | 46 | 0 | 230 | 0 | 13,890 | 0 | 60 | 40 |
 | Tennessee | 2027 | 95 | 176 | 160 | 160 | 95 | 1,935 | 1,138 | 74,390 | 8,276 | 118 | 249 |
 | Texas | 2027 | 254 | 907 | 850 | 827 | 145 | 7,566 | 4,462 | 242,627 | 36,266 | 467 | 790 |
-| Utah | 2027 | 29 | 49 | 37 | 25 | 0 | 681 | 0 | 23,460 | 4,743 | 48 | 60 |
+| Utah | 2027 | 29 | 49 | 37 | 37 | 0 | 681 | 0 | 23,460 | 4,743 | 48 | 60 |
 | Vermont | 2026 | 14 | 28 | 0 | 0 | 0 | 180 | 0 | 7,706 | 0 | 17 | 94 |
 | Virginia | 2026 | 133 | 83 | 5 | 0 | 18 | 1,886 | 0 | 89,935 | 0 | 96 | 227 |
 | West Virginia | 2027 | 55 | 20 | 20 | 20 | 0 | 705 | 391 | 20,188 | 0 | 55 | 531 |
 | Wisconsin | 2027 | 72 | 279 | 214 | 150 | 0 | 1,332 | 681 | 81,511 | 9,789 | 141 | 319 |
 | Wyoming | 2027 | 23 | 29 | 14 | 0 | 0 | 169 | 0 | 5,774 | 0 | 31 | 23 |
 
-The median initial compressed county plan JSON is 10.0 KiB. The largest is 54.5 KiB. This calculation uses gzip level 6 and excludes the application shell and separately loaded data.
+Complete family deductible and out-of-pocket thresholds are available for 5,980 of 6,239 base products. This requires both per-person and group amounts for all medical and drug balances. A missing drug threshold alone does not block a medical estimate.
+
+The median initial compressed county plan JSON is 10.4 KiB. The largest is 57.0 KiB. This calculation uses gzip level 6 and excludes the application shell and separately loaded data.
 
 Clinician data loads on demand for one county. The median compressed directory is 2.6 KiB and the largest is 759.4 KiB, including its index and all name groups. Search and plan filters run locally.
 
@@ -63,7 +65,7 @@ Clinician data loads on demand for one county. The median compressed directory i
 
 Ambetter supplies billing group rates in 1,608 counties and Kaiser in 115. Both have data in 30 counties. These examples do not establish that a specific office provides a service.
 
-Using the 2026-12-09 CMS price snapshot, 2,837 tablet and capsule products match an insurer list. Of those, 2,799 have an interpretable cost-sharing rule on at least one standard plan. The Rx estimates column counts the 2,981 plans with at least one such product. Individual restrictions, differing rules and missing local matches can still prevent a specific estimate.
+Using the 2026-12-09 CMS price snapshot, 2,837 tablet and capsule products match an insurer list. Of those, 2,799 have an interpretable cost-sharing rule on at least one standard plan. The Rx estimates column counts the 2,995 plans with at least one such product. Individual restrictions, differing rules and missing local matches can still prevent a specific estimate.
 
 5,953 plans have at least one searchable additional benefit. California, Georgia and Oregon use 2027 state files. Their historical 2026 catalogs are excluded from the totals. New Jersey’s separate 2027 premium sheet has no plan IDs and is excluded too.
 
