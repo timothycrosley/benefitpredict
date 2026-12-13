@@ -32,6 +32,24 @@ URLS = (
 )
 
 
+OSCAR = "https://d3ul0st9g52g6o.cloudfront.net/ffm/"
+GHC = "https://planfinder.ghcscw.com/cms/"
+
+
+def check_mixed_rosters(cache):
+    from national_sbc import fetch
+
+    for key, base, name in [
+        ("oscar", OSCAR, "cms-data-index.json"),
+        ("ghc", GHC, "index.json"),
+    ]:
+        path = fetch(cache / f"{key}-index.json", base + name)
+        published = json.loads(path.read_bytes())["provider_urls"]
+        reviewed = [u for u in MIXED_SOURCES if u.startswith(base)]
+        if not reviewed or sorted(published) != sorted(reviewed):
+            raise ValueError(f"Review {key} provider directory changes")
+
+
 def florida_sources(cache):
     from national_sbc import fetch
 
@@ -135,6 +153,7 @@ if __name__ == "__main__":
     directory = args.cache / "providers"
     directory.mkdir(parents=True, exist_ok=True)
     if args.download:
+        check_mixed_rosters(args.cache)
         required = (
             hcsc_sources(args.cache) | set(MIXED_SOURCES) | florida_sources(args.cache)
         )

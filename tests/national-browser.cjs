@@ -2213,6 +2213,23 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
         assert.match(await page.textContent('#directoryNote'), /every doctor in the practice/);
     }
     await audit();
+    for (const [state, county, id] of [
+      ['WI', '55025', '94529WI0240019'],
+      ['NJ', '34013', '23818NJ0010001@27'],
+    ]) {
+      await page.selectOption('#state', state);
+      await page.selectOption('#county', county);
+      await mode('directory');
+      await page.selectOption('#kind', 'Pharmacy');
+      await page.selectOption('#directoryPlan', id);
+      for (const kind of ['Pharmacy', 'Clinician', 'Facility']) {
+        await page.selectOption('#kind', kind);
+        await page.waitForSelector('#sites button');
+        assert.equal(await page.inputValue('#directoryPlan'), id);
+        assert.match(await page.textContent('#directoryNote'), /Showing directory matches/);
+      }
+      await audit();
+    }
     await page.selectOption('#state', 'ND');
     assert.ok(!urls.some((url) => url.includes('/prices/sanford/')));
     await page.selectOption('#county', '38017');

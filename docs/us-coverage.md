@@ -4,55 +4,55 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 
 | Market | Year | Counties | Plans | With drug lists | With Rx estimates | Rates | Pharmacies | With plan matches | Clinician listings | With plan matches | Hospitals | Health centers |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Alabama | 2027 | 67 | 60 | 60 | 60 | 47 | 1,652 | 1,014 | 38,342 | 16,164 | 96 | 218 |
+| Alabama | 2027 | 67 | 60 | 60 | 60 | 47 | 1,652 | 1,025 | 38,342 | 16,469 | 96 | 218 |
 | Alaska | 2027 | 30 | 12 | 12 | 12 | 10 | 163 | 52 | 9,406 | 4,060 | 25 | 212 |
-| Arizona | 2027 | 15 | 140 | 140 | 140 | 9 | 1,477 | 800 | 73,111 | 29,770 | 107 | 266 |
+| Arizona | 2027 | 15 | 140 | 140 | 140 | 9 | 1,477 | 1,046 | 73,111 | 30,614 | 107 | 266 |
 | Arkansas | 2027 | 75 | 38 | 38 | 38 | 74 | 1,012 | 645 | 25,265 | 11,864 | 88 | 274 |
 | California | 2027 | 58 | 213 | 146 | 146 | 33 | 7,832 | 0 | 298,530 | 0 | 371 | 2,886 |
 | Colorado | 2027 | 64 | 148 | 140 | 138 | 17 | 1,104 | 0 | 61,715 | 6,063 | 96 | 269 |
 | Connecticut | 2026 | 8 | 22 | 0 | 0 | 0 | 948 | 0 | 43,280 | 9,021 | 29 | 452 |
 | Delaware | 2027 | 3 | 29 | 29 | 29 | 0 | 264 | 103 | 12,569 | 3,584 | 11 | 13 |
 | District of Columbia | 2027 | 1 | 24 | 11 | 0 | 1 | 183 | 0 | 9,452 | 0 | 10 | 75 |
-| Florida | 2027 | 67 | 373 | 348 | 348 | 63 | 6,981 | 4,185 | 269,452 | 46,897 | 222 | 739 |
-| Georgia | 2027 | 159 | 216 | 216 | 192 | 149 | 2,839 | 1,746 | 97,980 | 34,712 | 143 | 452 |
+| Florida | 2027 | 67 | 373 | 348 | 348 | 63 | 6,981 | 4,206 | 269,452 | 54,442 | 222 | 739 |
+| Georgia | 2027 | 159 | 216 | 216 | 192 | 149 | 2,839 | 1,813 | 97,980 | 36,991 | 143 | 452 |
 | Hawaii | 2027 | 5 | 16 | 16 | 16 | 4 | 266 | 0 | 11,397 | 4,836 | 23 | 122 |
 | Idaho | 2027 | 44 | 143 | 37 | 37 | 42 | 487 | 0 | 22,919 | 2,819 | 49 | 238 |
 | Illinois | 2026 | 102 | 285 | 264 | 231 | 25 | 2,769 | 1,705 | 154,263 | 45,554 | 190 | 522 |
 | Indiana | 2027 | 92 | 55 | 55 | 55 | 91 | 1,338 | 949 | 67,917 | 18,839 | 141 | 502 |
-| Iowa | 2027 | 99 | 71 | 61 | 61 | 73 | 870 | 450 | 35,692 | 5,680 | 118 | 121 |
-| Kansas | 2027 | 105 | 57 | 57 | 57 | 91 | 795 | 536 | 35,397 | 15,174 | 138 | 174 |
+| Iowa | 2027 | 99 | 71 | 61 | 61 | 73 | 870 | 558 | 35,692 | 11,590 | 118 | 121 |
+| Kansas | 2027 | 105 | 57 | 57 | 57 | 91 | 795 | 541 | 35,397 | 15,798 | 138 | 174 |
 | Kentucky | 2026 | 120 | 85 | 78 | 16 | 107 | 1,509 | 855 | 49,929 | 8,063 | 101 | 640 |
 | Louisiana | 2027 | 64 | 105 | 105 | 105 | 24 | 1,680 | 998 | 40,328 | 20,189 | 160 | 554 |
 | Maine | 2026 | 16 | 69 | 27 | 0 | 0 | 441 | 0 | 19,721 | 3,215 | 35 | 183 |
 | Maryland | 2027 | 24 | 47 | 19 | 9 | 11 | 1,713 | 0 | 83,483 | 0 | 56 | 164 |
 | Massachusetts | 2026 | 14 | 48 | 0 | 0 | 0 | 1,394 | 0 | 92,614 | 0 | 81 | 260 |
-| Michigan | 2027 | 83 | 143 | 143 | 143 | 35 | 3,553 | 1,956 | 140,936 | 47,251 | 146 | 463 |
+| Michigan | 2027 | 83 | 143 | 143 | 143 | 35 | 3,553 | 1,956 | 140,936 | 47,435 | 146 | 463 |
 | Minnesota | 2026 | 87 | 243 | 0 | 0 | 0 | 1,307 | 0 | 93,781 | 0 | 134 | 93 |
-| Mississippi | 2027 | 82 | 43 | 43 | 43 | 81 | 1,020 | 532 | 26,095 | 6,263 | 107 | 335 |
-| Missouri | 2027 | 115 | 98 | 82 | 82 | 109 | 1,622 | 1,042 | 65,009 | 16,682 | 116 | 481 |
+| Mississippi | 2027 | 82 | 43 | 43 | 43 | 81 | 1,020 | 577 | 26,095 | 7,558 | 107 | 335 |
+| Missouri | 2027 | 115 | 98 | 82 | 82 | 109 | 1,622 | 1,054 | 65,009 | 17,867 | 116 | 481 |
 | Montana | 2027 | 56 | 73 | 60 | 60 | 0 | 344 | 191 | 13,395 | 7,244 | 62 | 131 |
-| Nebraska | 2027 | 93 | 127 | 117 | 117 | 85 | 581 | 340 | 19,935 | 8,717 | 91 | 87 |
+| Nebraska | 2027 | 93 | 127 | 117 | 117 | 85 | 581 | 372 | 19,935 | 9,540 | 91 | 87 |
 | Nevada | 2027 | 17 | 110 | 44 | 44 | 16 | 646 | 416 | 20,690 | 4,031 | 46 | 74 |
 | New Hampshire | 2027 | 10 | 28 | 12 | 12 | 0 | 321 | 191 | 16,220 | 7,350 | 26 | 72 |
-| New Jersey | 2027 | 21 | 40 | 20 | 14 | 17 | 2,960 | 1,544 | 100,256 | 10,784 | 74 | 150 |
+| New Jersey | 2027 | 21 | 40 | 20 | 14 | 17 | 2,960 | 1,735 | 100,257 | 20,960 | 74 | 150 |
 | New Mexico | 2026 | 33 | 25 | 8 | 6 | 0 | 410 | 246 | 17,681 | 0 | 44 | 245 |
 | New York | 2027 | 62 | 236 | 32 | 32 | 0 | 7,716 | 0 | 228,292 | 0 | 190 | 861 |
-| North Carolina | 2027 | 100 | 251 | 251 | 98 | 63 | 3,266 | 1,444 | 117,845 | 23,561 | 113 | 841 |
+| North Carolina | 2027 | 100 | 251 | 251 | 98 | 63 | 3,266 | 1,494 | 117,845 | 26,869 | 113 | 841 |
 | North Dakota | 2027 | 53 | 46 | 30 | 30 | 53 | 197 | 144 | 11,406 | 7,501 | 45 | 30 |
-| Ohio | 2027 | 88 | 149 | 139 | 139 | 72 | 2,771 | 1,821 | 116,943 | 45,335 | 188 | 652 |
-| Oklahoma | 2027 | 77 | 147 | 147 | 147 | 42 | 1,181 | 743 | 33,644 | 12,840 | 130 | 207 |
+| Ohio | 2027 | 88 | 149 | 139 | 139 | 72 | 2,771 | 1,834 | 116,943 | 47,873 | 188 | 652 |
+| Oklahoma | 2027 | 77 | 147 | 147 | 147 | 42 | 1,181 | 746 | 33,644 | 13,004 | 130 | 207 |
 | Oregon | 2027 | 36 | 39 | 39 | 39 | 36 | 841 | 343 | 45,676 | 16,763 | 61 | 303 |
 | Pennsylvania | 2027 | 67 | 326 | 102 | 102 | 39 | 3,617 | 1,292 | 176,865 | 11,454 | 182 | 502 |
 | Rhode Island | 2027 | 5 | 18 | 0 | 0 | 0 | 287 | 0 | 13,559 | 0 | 12 | 63 |
-| South Carolina | 2027 | 46 | 136 | 136 | 136 | 46 | 1,346 | 885 | 50,184 | 15,369 | 64 | 302 |
+| South Carolina | 2027 | 46 | 136 | 136 | 136 | 46 | 1,346 | 897 | 50,184 | 15,721 | 64 | 302 |
 | South Dakota | 2027 | 66 | 60 | 46 | 46 | 49 | 230 | 154 | 13,890 | 5,184 | 60 | 40 |
-| Tennessee | 2027 | 95 | 176 | 176 | 176 | 95 | 1,935 | 1,331 | 74,392 | 18,558 | 118 | 249 |
-| Texas | 2027 | 254 | 907 | 895 | 895 | 145 | 7,566 | 4,741 | 242,629 | 86,607 | 467 | 790 |
+| Tennessee | 2027 | 95 | 176 | 176 | 176 | 95 | 1,935 | 1,339 | 74,392 | 22,164 | 118 | 249 |
+| Texas | 2027 | 254 | 907 | 895 | 895 | 145 | 7,566 | 4,761 | 242,629 | 89,550 | 467 | 790 |
 | Utah | 2027 | 29 | 49 | 37 | 37 | 16 | 681 | 345 | 23,463 | 9,421 | 48 | 60 |
 | Vermont | 2027 | 14 | 26 | 0 | 0 | 0 | 180 | 0 | 7,706 | 0 | 17 | 94 |
 | Virginia | 2026 | 133 | 83 | 18 | 0 | 18 | 1,886 | 420 | 89,935 | 0 | 96 | 227 |
 | West Virginia | 2027 | 55 | 20 | 20 | 20 | 0 | 705 | 394 | 20,188 | 7,042 | 55 | 531 |
-| Wisconsin | 2027 | 72 | 279 | 230 | 214 | 0 | 1,332 | 730 | 81,512 | 19,798 | 141 | 319 |
+| Wisconsin | 2027 | 72 | 279 | 230 | 214 | 0 | 1,332 | 817 | 81,512 | 20,681 | 141 | 319 |
 | Wyoming | 2027 | 23 | 29 | 29 | 29 | 23 | 169 | 75 | 5,775 | 3,908 | 31 | 23 |
 
 1,409 base plans have at least one medical benefit note mentioning preapproval in CMS filings. Another 32 have preapproval notes from insurer benefit summaries. Notes may describe exceptions or conditional requirements. Missing notes do not establish that approval is unnecessary.
@@ -83,11 +83,11 @@ Complete family deductible and out-of-pocket thresholds are available for 5,725 
 
 Practice group directories cover 162,529 locations across 1,313 products in 942 counties and 17 states. The largest compressed county file is 275.3 KiB. A group listing does not establish individual clinician participation.
 
-Separate facility directories contain 222,700 listings for 3,676 products across 2,485 counties in 40 states. The median compressed file is 0.9 KiB. Of these, 4,444 lack a usable street address and stay out of map and distance results. Listings may overlap the general hospital directory and do not establish individual clinician participation.
+Separate facility directories contain 251,617 listings for 4,169 products across 2,506 counties in 40 states. The median compressed file is 1.0 KiB. Of these, 4,485 lack a usable street address and stay out of map and distance results. Listings may overlap the general hospital directory and do not establish individual clinician participation.
 
 The median initial compressed county plan JSON is 15.0 KiB. The largest is 88.2 KiB. This calculation uses gzip level 6 and excludes the application shell and separately loaded data.
 
-Distance filters support 33,040 distinct starting ZIP areas across 3,104 county areas. Approximate distances are available for 3,420,664 clinician listings and 86,387 pharmacy registrations before network filters. The median on-demand ZIP file is 0.1 KiB compressed and the largest is 2.3 KiB.
+Distance filters support 33,040 distinct starting ZIP areas across 3,104 county areas. Approximate distances are available for 3,420,665 clinician listings and 86,387 pharmacy registrations before network filters. The median on-demand ZIP file is 0.1 KiB compressed and the largest is 2.3 KiB.
 
 Clinician data loads on demand for one county. The median compressed directory is 2.7 KiB and the largest is 780.7 KiB, including its index and all name groups. Search and plan filters run locally.
 
@@ -107,9 +107,9 @@ Another 45 Kaiser plans support a prescription estimate using a pharmacy quote f
 
 6,163 plans across 3,104 county areas. 4,715 plans have matched drug lists and 3,454 include insurer-level denial counts. 1,911 counties have rate examples.
 
-3,420,664 clinician listings (678,167 matched, 803,031 with Medicare telehealth evidence), 86,387 retail pharmacy registrations (35,358 matched), 5,154 hospitals and 17,561 health centers.
+3,420,665 clinician listings (723,131 matched, 803,031 with Medicare telehealth evidence), 86,387 retail pharmacy registrations (36,289 matched), 5,154 hospitals and 17,561 health centers.
 
-Insurer pharmacy tiers are available for 30,148 local registrations in 1,938 county areas across 33 markets. Of those, 28,468 have at least one preferred match in the default county catalog. Confirm the exact plan and drug price before filling.
+Insurer pharmacy tiers are available for 32,128 local registrations in 1,968 county areas across 33 markets. Of those, 30,479 have at least one preferred match in the default county catalog. Confirm the exact plan and drug price before filling.
 
 Markets with some coverage include 37 for prices, 45 for drug lists, 37 for pharmacy matches and 40 for clinician matches.
 

@@ -10,7 +10,14 @@ from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 
 import ijson
-from national_clinicians import FLORIDA_MEDICAL, SHARED_MEDICAL, URLS, hcsc_sources
+from national_clinicians import (
+    FLORIDA_MEDICAL,
+    GHC,
+    OSCAR,
+    SHARED_MEDICAL,
+    URLS,
+    hcsc_sources,
+)
 from national_pharmacies import GENERIC_SITES, RETAIL_TYPES
 from national_places import US, save, zip_info
 from national_rx import download, filename
@@ -398,11 +405,50 @@ def inputs(cache):
             yield filename(cache / "providers", url)
 
 
-def listings(row, postal, catalogs, *, groups=False, florida=False):
+# Oscar lists multiple specialties per site. GHC sometimes puts the
+# services in a single comma-separated entry. Keep explicit hospital and
+# urgent care labels ahead of more general clinic descriptions.
+OSCAR_TYPES = {
+    "MEDICAL EQUIPMENT STORE": "Medical equipment",
+    "PHYSICAL THERAPY OFFICE": "Physical therapy",
+    "OCCUPATIONAL THERAPY CENTER": "Occupational therapy",
+    "HOME INFUSION SERVICE": "Home infusion",
+    "HOME HEALTH CARE ORGANIZATION": "Home health",
+    "SLEEP MEDICINE CENTER": "Sleep center",
+    "PEDIATRICS OFFICE": "Pediatrics",
+    "INTERNAL MEDICINE OFFICE": "Internal medicine",
+    "OBGYN (OBSTETRICS & GYNECOLOGY) PRACTICE": "Obstetrics and gynecology",
+    "RHEUMATOLOGY PRACTICE": "Rheumatology",
+    "ALCOHOL & SUBSTANCE ABUSE CLINIC": "Substance use treatment",
+    "EMERGENCY ROOM": "Emergency room",
+    "HEARING CENTER": "Hearing care",
+    "NEUROLOGY CENTER": "Neurology",
+    "CARDIOLOGY CENTER": "Cardiology",
+    "ALLERGY CENTER": "Allergy clinic",
+    "GASTROENTEROLOGY SERVICE": "Gastroenterology",
+    "MEDICAL CLINIC": "Clinic",
+}
+GHC_TYPES = {
+    "PRIMARY CARE CLINIC": "Primary care clinic",
+    "SPECIALTY CLINIC": "Specialty clinic",
+    "BEHAVIORAL HEALTH PRACTICE": "Mental health clinic",
+}
+FEED_TYPES = {
+    filename(Path("."), u).stem: OSCAR_TYPES if u.startswith(OSCAR) else GHC_TYPES
+    for u in URLS
+    if u.startswith((OSCAR, GHC))
+}
+
+
+def listings(row, postal, catalogs, *, groups=False, florida=False, extra_types=None):
     expected = "GROUP" if groups else "FACILITY"
     if row.get("type") != expected or not re.fullmatch(r"\d{10}", str(row.get("npi"))):
         return
     kinds = {s.strip().upper() for s in row.get("facility_type") or []}
+    if extra_types is GHC_TYPES:
+        kinds = {part.strip() for kind in kinds for part in kind.split(",")}
+        if "TELEHEALTH ONLY PRACTICE" in kinds:
+            return
     if kinds.intersection(
         {
             "NON-PLN BC PROV",
@@ -417,6 +463,8 @@ def listings(row, postal, catalogs, *, groups=False, florida=False):
         if groups
         else next((label for k, label in CATEGORIES.items() if k in kinds), None)
     )
+    if extra_types and not kind:
+        kind = next((label for key, label in extra_types.items() if key in kinds), None)
     if florida and not groups:
         kind = next(
             (label for code, label in FLORIDA_TYPES.items() if code in kinds),
@@ -515,6 +563,7 @@ FLORIDA_TYPES = {
 def extract(files, postal, catalogs, pharmacies, groups=False):
     rows = []
     for file in files:
+        extra_types = FEED_TYPES.get(file.name.split(".")[0])
         avera = file.name.split(".")[0] in AVERA_FILES
         florida = file.name.split(".")[0] in FLORIDA_FILES
         generic = any(
@@ -539,7 +588,14 @@ def extract(files, postal, catalogs, pharmacies, groups=False):
                 if groups and str(row.get("npi")) in pharmacies:
                     continue
                 rows.extend(
-                    listings(row, postal, catalogs, groups=groups, florida=florida)
+                    listings(
+                        row,
+                        postal,
+                        catalogs,
+                        groups=groups,
+                        florida=florida,
+                        extra_types=extra_types,
+                    )
                 )
     return rows
 

@@ -2917,7 +2917,7 @@ def test_shared_directory_sources(monkeypatch, tmp_path):
     import national_pharmacies as ph
 
     sources = clinicians.MIXED_SOURCES
-    assert len(sources) == len(set(sources)) == 130
+    assert len(sources) == len(set(sources)) == 217
     assert set(sources) <= ph.MIXED
     assert set(sources).isdisjoint(ph.SOURCES)
     assert {ph.filename(tmp_path / "providers", url) for url in sources} <= set(
@@ -3430,6 +3430,10 @@ def test_shared_provider_cache_for_local_groups(tmp_path, monkeypatch):
 
 def test_verified_directories_by_service():
     for county, pid, files in [
+        ("12086", "21525FL0020001", ["", "/index", "/facilities"]),
+        ("13089", "58081GA0010056@27", ["", "/index", "/facilities"]),
+        ("34013", "23818NJ0010001@27", ["", "/index", "/facilities"]),
+        ("55025", "94529WI0240019", ["", "/index", "/facilities"]),
         ("19041", "74980IA0070001", ["", "/index", "/facilities"]),
         ("46083", "60536SD0060014", ["", "/index", "/facilities"]),
         ("26077", "29698MI0540594", ["", "/index", "/facilities"]),
@@ -3537,3 +3541,51 @@ def test_avera_rejects_system_address_lists(tmp_path, monkeypatch):
     row["addresses"].append(dict(address, address="555 Main St"))
     path.write_text(json.dumps([row]))
     assert not fac.extract([path], postal, catalogs, set())
+
+
+def test_oscar_and_ghc_directory_changes(tmp_path, monkeypatch):
+    import pytest
+
+    monkeypatch.syspath_prepend(str(SITE.parent.parent / "scripts"))
+    import national_clinicians as cl
+    import national_facilities as fac
+
+    for key, base, count in [("oscar", cl.OSCAR, 35), ("ghc", cl.GHC, 52)]:
+        urls = [u for u in cl.MIXED_SOURCES if u.startswith(base)]
+        assert len(urls) == count
+        (tmp_path / (key + "-index.json")).write_text(
+            json.dumps({"provider_urls": urls[::-1]})
+        )
+    cl.check_mixed_rosters(tmp_path)
+    for key in ["ghc", "oscar"]:
+        path = tmp_path / (key + "-index.json")
+        original = path.read_bytes()
+        urls = json.loads(original)["provider_urls"]
+        urls[0] = urls[-1]
+        path.write_text(json.dumps({"provider_urls": urls}))
+        with pytest.raises(ValueError, match=key):
+            cl.check_mixed_rosters(tmp_path)
+        path.write_bytes(original)
+
+    pid = "94529WI0240019"
+    row = {
+        "type": "FACILITY",
+        "facility_name": "Example clinic",
+        "npi": "1234567890",
+        "addresses": [
+            {"state": "WI", "zip": "53703", "city": "Madison", "address": "500 Main St"}
+        ],
+        "plans": [{"plan_id": pid, "years": [2027]}],
+    }
+    postal = {("WI", "53703"): "55025"}
+    catalogs = {"55025": (2027, {pid}, "")}
+    file = fac.filename(tmp_path, cl.GHC + "provider-51.json")
+    for label, expected in [
+        ("Primary care clinic, Urgent care", "Urgent care"),
+        ("Behavioral health practice, Telehealth only practice", None),
+        ("Pharmacy", None),
+        ("Hospital, Emergency room", "Hospital"),
+    ]:
+        file.write_text(json.dumps([dict(row, facility_type=[label])]))
+        results = fac.extract([file], postal, catalogs, set())
+        assert [site[1][0] for site in results] == ([expected] if expected else [])
