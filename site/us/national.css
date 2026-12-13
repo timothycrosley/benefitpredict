@@ -483,3 +483,27 @@ button:hover:not(:disabled) {
 #priceChoices button {
   text-align: left;
 }
+#guideBenefits a {
+  display: inline-block;
+  margin: 4px 16px 4px 0;
+}
+.guideActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0;
+}
+#appeals li {
+  margin-bottom: 10px;
+  line-height: 1.6;
+}
+#appeals blockquote {
+  margin: 0;
+  padding: 12px 16px;
+  background: var(--panel);
+  border-left: 3px solid var(--brand);
+  line-height: 1.65;
+}
+#guide {
+  overflow-wrap: anywhere;
+}

@@ -63,7 +63,7 @@ let archive = false;
 const hasSupplement = (code) => ['OR', 'CA', 'GA', 'RI', 'NJ', 'NV', 'PA'].includes(code);
 const currentSupplement = () => hasSupplement(state.value) && !archive;
 const isOregon = () => state.value === 'OR' && !archive;
-function mode(id, directoryPlan) {
+function mode(id, directoryPlan, fromBill = false) {
   active = id;
   for (const btn of $('modes').children) {
     const chosen = btn.dataset.mode === id;
@@ -71,6 +71,7 @@ function mode(id, directoryPlan) {
     $(btn.dataset.mode).hidden = !chosen;
   }
   if (id === 'estimate') showRates();
+  if (id === 'guide') showGuide(fromBill);
   if (id === 'directory')
     import('./places.js')
       .then((m) => {
@@ -351,17 +352,7 @@ function card({ plan: p, premium, care, total, ded, max, discount, group, breakd
   details.append(
     element('summary', 'Benefits and network'),
     element('p', p.network || 'Check network with insurer'),
-    element(
-      'p',
-      (p.localId
-        ? state.value === 'NJ'
-          ? 'New Jersey rate sheet'
-          : 'HealthSource RI chart'
-        : 'Plan ID ' + p.id + '-' + (p.suffix || '01')) +
-        ' · Specialist referral required? ' +
-        p.referral,
-      'small',
-    ),
+    element('p', planIdLabel(p) + ' · Specialist referral required? ' + p.referral, 'small'),
   );
   if (p.includes?.length) {
     details.append(
@@ -378,39 +369,7 @@ function card({ plan: p, premium, care, total, ded, max, discount, group, breakd
     if (highlights.length)
       article.append(element('p', highlights.slice(0, 3).join(' · ') + ' · Check limits', 'applied'));
   }
-  if (p.design) {
-    details.append(
-      element(
-        'p',
-        'California standard design. ER facility charge assumes no admission. Drug tiers are for up to 30 days. Confirm service-specific exceptions.',
-        'hint',
-      ),
-    );
-    if (p.design === 'Bronze' || p.design === 'Catastrophic')
-      details.append(
-        element(
-          'p',
-          'We assume the first three eligible visits combined bypass the deductible. Confirm which visits count and how many remain.',
-          'hint',
-        ),
-      );
-  }
-  if (p.localId && state.value === 'RI')
-    details.append(
-      element(
-        'p',
-        'Primary care uses the regular sick visit rate unless you select a patient-centered medical home. Confirm the network, drug tier and coverage exceptions in the chart.',
-        'hint',
-      ),
-    );
-  if (p.issuer === 'AmeriHealth' && currentSupplement())
-    details.append(
-      element(
-        'p',
-        'Uses Tier 1 where applicable. Lab estimates assume Labcorp. Check the exact site and network before care.',
-        'hint',
-      ),
-    );
+  addServiceNotes(details, p);
   if (p.rating)
     details.append(
       element(
@@ -438,8 +397,7 @@ function card({ plan: p, premium, care, total, ded, max, discount, group, breakd
         metric('Per member medical / drug limits', familyThresholds(p, 0).max.map(amount).join(' / ')),
       );
   }
-  for (const [name, value] of Object.entries(p.benefits))
-    benefits.append(metric(name, [value, limitNote(p.limits?.[name])].filter(Boolean).join(' · ')));
+  addBenefitRows(benefits, p);
   details.append(
     benefits,
     element(
@@ -450,13 +408,7 @@ function card({ plan: p, premium, care, total, ded, max, discount, group, breakd
       'hint',
     ),
   );
-  for (const [name, url] of Object.entries(p.links || {})) {
-    const link = element('a', name + ' ↗');
-    link.href = url;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    details.append(link);
-  }
+  addPlanLinks(details, p);
   article.append(details);
   if (p.claims) {
     const evidence = element('details');
@@ -924,6 +876,140 @@ $('clearSelection').onclick = () => {
   onlySelected = false;
   selected.clear();
   render();
+};
+
+function planIdLabel(p) {
+  if (p.missingReduction && !p.localId) return 'Plan ID ' + p.id + ' · Silver version unverified';
+  return p.localId
+    ? state.value === 'NJ'
+      ? 'New Jersey rate sheet'
+      : 'HealthSource RI chart'
+    : 'Plan ID ' + p.id + '-' + (p.suffix || '01');
+}
+function addServiceNotes(details, p) {
+  if (p.design) {
+    details.append(
+      element(
+        'p',
+        'California standard design. ER facility charge assumes no admission. Drug tiers are for up to 30 days. Confirm service-specific exceptions.',
+        'hint',
+      ),
+    );
+    if (p.design === 'Bronze' || p.design === 'Catastrophic')
+      details.append(
+        element(
+          'p',
+          'We assume the first three eligible visits combined bypass the deductible. Confirm which visits count and how many remain.',
+          'hint',
+        ),
+      );
+  }
+  if (p.localId && state.value === 'RI')
+    details.append(
+      element(
+        'p',
+        'Primary care uses the regular sick visit rate unless you select a patient-centered medical home. Confirm the network, drug tier and coverage exceptions in the chart.',
+        'hint',
+      ),
+    );
+  if (p.issuer === 'AmeriHealth' && currentSupplement())
+    details.append(
+      element(
+        'p',
+        'Uses Tier 1 where applicable. Lab estimates assume Labcorp. Check the exact site and network before care.',
+        'hint',
+      ),
+    );
+}
+function addBenefitRows(benefits, p) {
+  for (const [name, value] of Object.entries(p.benefits))
+    benefits.append(metric(name, [value, limitNote(p.limits?.[name])].filter(Boolean).join(' · ')));
+}
+function addPlanLinks(details, p) {
+  for (const [name, url] of Object.entries(p.links || {})) {
+    if (!url || (p.missingReduction && /benefits/i.test(name))) continue;
+    const link = element('a', name + ' ↗');
+    link.href = url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    details.append(link);
+  }
+}
+
+// Browsing other plans here must leave a partially entered bill intact.
+function guideChoice() {
+  return priced.find(({ plan }) => plan.id === $('guidePlan').value)?.plan;
+}
+function showGuide(fromBill = false) {
+  const select = $('guidePlan');
+  const previous = fromBill ? $('billPlan').value : select.value;
+  select.replaceChildren(...Array.from($('billPlan').options, (o) => new Option(o.text, o.value)));
+  select.value = previous;
+  if (!guideChoice()) select.value = $('billPlan').value;
+  renderGuide();
+}
+function renderGuide() {
+  const p = guideChoice();
+  const box = $('guideBenefits');
+  box.replaceChildren();
+  $('guidePlan').disabled = $('guideEstimate').disabled = $('guideFind').disabled = !p;
+  $('stateConsumer').href =
+    'https://www.cms.gov/cciio/resources/consumer-assistance-grants/' + state.value.toLowerCase();
+  $('stateConsumer').textContent = 'find consumer assistance in ' + states[state.value][0];
+  const identity = p ? [yearNow, p.issuer, p.name].join(' · ') : '[plan and year]';
+  $('appealExample').textContent =
+    'I’m appealing the denial of [service] on [date] under ' +
+    identity +
+    '. Your notice says [reason]. Page [number] of my policy says “[exact language].” The attached [evidence] shows [how I meet that requirement]. Please reconsider and send a written decision with the specific policy provision and next review steps.';
+  if (!p) {
+    box.append(element('p', 'Check your household details to see plan benefits.'));
+    return;
+  }
+  box.append(
+    element(
+      'p',
+      [yearNow, planIdLabel(p), p.type, p.network, p.suffix && 'Reduced Silver benefits']
+        .filter(Boolean)
+        .join(' · '),
+      'small',
+    ),
+  );
+  if (p.missingReduction) {
+    box.append(
+      element('p', 'Reduced Silver benefits are unavailable. Request the exact version from your insurer.'),
+    );
+  } else if (Object.keys(p.benefits).length) {
+    const rules = element('dl');
+    addBenefitRows(rules, p);
+    const more = element('details');
+    more.append(element('summary', 'Check in-network costs and visit limits'), rules);
+    addServiceNotes(more, p);
+    if (p.includes?.length) more.append(element('p', 'Other benefits to check · ' + p.includes.join(' · ')));
+    box.append(more);
+    if (introNote(p)) box.append(element('p', introNote(p)));
+    box.append(
+      element(
+        'p',
+        'First in-network tier. Check the policy for exceptions and services missing here.',
+        'small',
+      ),
+    );
+  } else {
+    box.append(element('p', 'Ask the insurer for this plan’s benefit summary and coverage rules.'));
+  }
+  addPlanLinks(box, p);
+}
+$('guidePlan').onchange = renderGuide;
+$('guideEstimate').onclick = () => openBill($('guidePlan').value);
+$('guideFind').onclick = () => {
+  mode('directory', guideChoice());
+  $('modes').scrollIntoView({ block: 'start' });
+};
+$('billHelp').onclick = () => {
+  mode('guide', undefined, true);
+  $('appeals').open = true;
+  $('appeals').querySelector('summary').focus({ preventScroll: true });
+  $('guide').scrollIntoView({ block: 'start' });
 };
 
 function openBill(id) {

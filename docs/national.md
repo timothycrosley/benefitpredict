@@ -2,6 +2,8 @@
 
 Open `/us/` or link to a county such as `/us/#TX/48201`. The landing page loads a state directory. Choosing a state fetches its county index, then one file for the selected county. Identical listings share a content hash. The estimator loads local price examples where available. Directory, map and drug data load on demand. The URL normally holds the state and county. Shared shortlist fragments also include the exact catalog year and up to 100 plan IDs. Recipients enter their own ZIP where required. Age, income, ZIP and search terms stay in the browser. Washington routes still use the independent full calculator.
 
+**Save money** uses the same plan benefits, limits and summary links as the estimate, including verified Silver reductions. **Question a bill or denial** opens it for the current bill plan. Browsing the guide leaves the quote untouched. The example letter stays in the browser and never requests claim details. Consumer help links use the [CMS state directory](https://www.cms.gov/cciio/resources/consumer-assistance-grants).
+
 Saving is optional and explicit. One local browser snapshot stores comparison inputs, care assignments, medicines, selected directory labels, filters and plan choices. Use **Open saved comparison** to reload it and **Delete saved copy** to remove it. The snapshot is accessible to anyone with access to that browser profile. Changes, searches and standalone bill fields are never automatically saved. On reopening, the app checks current plan files, prescription rules, provider matches and preset rates. Individual quotes keep the entered amounts.
 
 See the [state-by-state coverage report](us-coverage.md) for product counts, rate availability and directory matches.

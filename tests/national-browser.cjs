@@ -515,6 +515,22 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.selectOption('#service', 'Primary care');
     await page.fill('#allowed', '120');
     assert.match(await page.textContent('#bill'), /\$40.00/);
+    await page.click('#billHelp');
+    assert.equal(await page.inputValue('#guidePlan'), '98517PA0010006');
+    assert.match(
+      await page.textContent('#appealExample'),
+      /2027 · Oscar Health Plan of Pennsylvania · Silver Classic/,
+    );
+    assert.match(await page.getAttribute('#stateConsumer', 'href'), /consumer-assistance-grants\/pa$/);
+    const summaryLink = page.locator('#guideBenefits a', { hasText: 'Summary of benefits' });
+    assert.match(await summaryLink.getAttribute('href'), /000601.pdf$/);
+    await page.click('#guideBenefits summary');
+    await audit();
+    await page.selectOption('#guidePlan', '15983PA0010002');
+    assert.match(await page.textContent('#appealExample'), /Ambetter/);
+    await mode('estimate');
+    assert.equal(await page.inputValue('#allowed'), '120');
+    assert.equal(await page.inputValue('#billPlan'), '98517PA0010006');
     await mode('results');
     await page.evaluate(() => (document.querySelector('#household').open = true));
     await page.check('#aid');
@@ -522,7 +538,13 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await mode('estimate');
     await page.selectOption('#billPlan', '31609PA0070003');
     assert.match(await page.textContent('#bill'), /Reduced Silver benefits/);
-    await page.selectOption('#billPlan', '98517PA0010006');
+    await page.click('#billHelp');
+    assert.match(await page.textContent('#guideBenefits'), /Reduced Silver benefits are unavailable/);
+    assert.equal(await summaryLink.count(), 0);
+    await page.selectOption('#guidePlan', '98517PA0010006');
+    assert.match(await summaryLink.getAttribute('href'), /000606.pdf$/);
+    await page.click('#guideEstimate');
+    assert.equal(await page.inputValue('#billPlan'), '98517PA0010006');
     await page.selectOption('#service', 'Primary care');
     await page.fill('#allowed', '120');
     assert.match(await page.textContent('#bill'), /\$3.00/);

@@ -167,6 +167,7 @@
               whether services share a limit.
             </p>
             <button id="addVisit">Add to expected care</button>
+            <button id="billHelp" class="secondary">Question a bill or denial</button>
           </section>
           <section id="directory" class="panel" hidden>
             <h2>Find local care</h2>
@@ -238,14 +239,78 @@
           </section>
           <section id="guide" class="panel" hidden>
             <h2>Save money on care</h2>
-            <h3>Start with the network</h3>
+            <label>Plan to check<select id="guidePlan"></select></label>
+            <div id="guideBenefits" aria-live="polite"></div>
+            <div class="guideActions">
+              <button id="guideEstimate">Estimate care costs</button>
+              <button id="guideFind" class="secondary">Find care for this plan</button>
+            </div>
+            <details id="appeals">
+              <summary>Question a bill or denial</summary>
+              <h3>Check the bill first</h3>
+              <p>
+                Ask for an itemized bill. Match the service date, codes and amount due to the insurer’s
+                explanation of benefits. For duplicate charges or a coding mistake, ask the billing office to
+                correct and resubmit the claim. Ask if they can pause collection while they investigate. Keep
+                the appeal deadline on your calendar.
+              </p>
+              <h3>Appeal a coverage decision</h3>
+              <p>
+                Use the address, form and deadline on the denial notice. Check that the plan and year above
+                match your coverage on the service date. Find the relevant benefit, exclusions and
+                authorization rules in your policy. Ask the insurer for the criteria it used. Attach any
+                authorization, records or clinician’s letter that answers the stated reason for denial.
+              </p>
+              <p><strong>Adapt this example in your own document</strong></p>
+              <blockquote id="appealExample"></blockquote>
+              <p>
+                Include your member and claim numbers when sending it securely to the insurer. Keep copies and
+                proof of delivery.
+                <a href="https://www.healthcare.gov/appeal-insurance-company-decision/internal-appeals/"
+                  >Check the internal appeal steps</a
+                >.
+              </p>
+              <h3>When to get outside help</h3>
+              <ul>
+                <li>
+                  If the insurer upholds a denial over medical necessity or experimental treatment, check the
+                  final letter for
+                  <a href="https://www.healthcare.gov/appeal-insurance-company-decision/external-review/"
+                    >independent external review</a
+                  >. If delay could put your health at serious risk, ask immediately about expedited internal
+                  and external review at the same time.
+                </li>
+                <li>
+                  For unexpected out-of-network charges for emergency care or certain services at an
+                  in-network hospital, ask whether the No Surprises Act applies.
+                  <a href="https://www.cms.gov/initiatives/your-patient-rights/medical-bill-rights/get-help"
+                    >Get federal billing help or file a complaint</a
+                  >.
+                </li>
+                <li>
+                  For help understanding a denial or reporting an insurer’s handling of a claim,
+                  <a id="stateConsumer"></a>. Keep following the appeal deadlines while you seek help.
+                </li>
+              </ul>
+            </details>
+            <h3>Stay in network</h3>
             <p>
-              Confirm the clinician, exact facility and lab with your plan. Compare the same procedure code at
-              several locations and ask about facility fees. Check urgent care networks ahead of time. In an
-              emergency, seek care immediately.
-              <a href="https://www.cms.gov/medical-bill-rights/know-your-rights/using-insurance"
-                >Read about federal surprise billing protections</a
-              >.
+              Check the clinician, exact facility and lab with your insurer. Some marketplace plans leave you
+              responsible for the entire out-of-network bill for routine visits, even after you reach your
+              in-network limit. Check nearby urgent care centers in advance.
+            </p>
+            <p>
+              In an emergency, get help immediately. Marketplace plans generally apply in-network cost sharing
+              for emergency services at any ER. An ordinary urgent care center may lack those protections.
+              Ground ambulances generally fall outside the federal surprise billing rules.
+              <a href="https://www.healthcare.gov/using-marketplace-coverage/getting-emergency-care/"
+                >Emergency coverage</a
+              >
+              ·
+              <a
+                href="https://www.cms.gov/initiatives/your-patient-rights/medical-bill-rights/know-your-rights"
+                >Federal billing protections</a
+              >
             </p>
             <h3>Check preventive care</h3>
             <p>
@@ -253,19 +318,26 @@
               <a href="https://www.healthcare.gov/coverage/preventive-care-benefits/"
                 >recommended screenings and vaccines</a
               >
-              are free in network if you meet the criteria. Ask how a visit will be billed, especially for
-              symptoms or follow-up tests. Check for lower-cost virtual visits and preferred generic drugs.
+              are free in network when you meet age, risk and frequency requirements. Ask whether a test is a
+              screening or an investigation of symptoms. For example, a colonoscopy to evaluate pain may cost
+              more than a routine screening. Ask about separate charges for other concerns at a checkup.
             </p>
-            <h3>Question a bill or denial</h3>
             <p>
-              Compare an itemized bill with your explanation of benefits. Ask the provider to correct billing
-              errors. For a coverage denial, use the deadline in your letter, quote the relevant plan section,
-              and include supporting records. Keep copies.
-              <a href="https://www.healthcare.gov/appeal-insurance-company-decision/">Start an appeal</a> or
-              check eligibility for
-              <a href="https://www.healthcare.gov/appeal-insurance-company-decision/external-review/"
-                >independent external review</a
-              >.
+              <a
+                href="https://www.uspreventiveservicestaskforce.org/uspstf/recommendation-topics/uspstf-a-and-b-recommendations"
+                >USPSTF screening recommendations</a
+              >
+              ·
+              <a href="https://www.healthcare.gov/preventive-care-adults/">Adult vaccines and screenings</a> ·
+              <a href="https://www.cdc.gov/vaccines-children/schedules/">Childhood vaccine schedules</a>
+            </p>
+            <h3>Compare the full price</h3>
+            <p>
+              For a scheduled MRI or ultrasound, ask for the billing code and compare an independent imaging
+              center with a hospital outpatient department. Include facility fees and the radiologist’s
+              reading. For routine visits, ask which video providers and specialties qualify for a lower rate.
+              For prescriptions, check the drug’s strength, preferred pharmacy and preapproval rules before
+              filling.
             </p>
             <h3>Ask about lower-cost options</h3>
             <p>
