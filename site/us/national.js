@@ -190,6 +190,8 @@ const pinMedicine = (name, summary, fill) => {
 const premiumQuotes = new Map();
 let videoData, travelData;
 function resetLocation() {
+  $('countyPrompt').hidden = true;
+  county.removeAttribute('aria-describedby');
   networkPanel = null;
   $('designNetwork').replaceChildren();
   resetInputs('publicGuide');
@@ -2639,8 +2641,14 @@ async function selectCounty() {
   $('countyReference')?.remove();
   const id = county.value;
   history.replaceState(null, '', '#' + state.value + (id ? '/' + id : '') + (archive ? '/2026' : ''));
-  hide(id ? 'Loading plans…' : 'Choose a county to see its plans.');
-  if (!id) return;
+  hide(id ? 'Loading plans…' : '');
+  if (!id) {
+    $('countyPrompt').hidden = false;
+    $('countyHint').textContent = 'Choose your county to see available plans in ' + states[state.value][0] + '.';
+    county.setAttribute('aria-describedby', 'countyHint');
+    $('previewDenver').hidden = state.value !== 'CO' || archive || !Object.hasOwn(counties, '08031');
+    return;
+  }
   if (!archive && hasReferencePrices(state.value)) {
     $('currentPremiums').hidden = false;
     $('currentPremiums').querySelector('summary').textContent =
@@ -2916,6 +2924,11 @@ async function selectState(wanted, historical = false) {
 }
 
 if (matchMedia('(max-width:800px)').matches) $('filters').open = false;
+$('previewDenver').onclick = () => {
+  county.value = '08031';
+  county.dispatchEvent(new Event('change', { bubbles: true }));
+  county.focus();
+};
 state.onchange = () => {
   shared = null;
   selectState();
