@@ -214,6 +214,16 @@ def report():
     print(
         f"\nSeparate 2027 premium benchmarks and personal quote comparisons cover {sum(references.values()):,} county areas in {', '.join(references)}. Of these, {historical:,} have only historical 2026 plan catalogs. Benchmarks are excluded from plan-level coverage counts."
     )
+    participation = [
+        area["carriers"]
+        for path in (US / "premiums").glob("??2027.json")
+        for area in read(path)["counties"].values()
+        if area.get("carriers")
+    ]
+    partial = sum(any("zips" in offer for offer in offers) for offers in participation)
+    print(
+        f"\nSeparate 2027 carrier guides in Kentucky and Virginia cover {len(participation):,} county areas. {partial} have ZIP-specific carrier restrictions. Virginia lists intended participation. These listings do not verify plan prices or provider networks."
+    )
     missing = examples["missingPremiums"]
     priced = examples["listings"] - sum(missing.values())
     print(

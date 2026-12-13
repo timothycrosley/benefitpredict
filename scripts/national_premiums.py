@@ -9,10 +9,11 @@ from decimal import Decimal
 from pathlib import Path
 
 if __package__:
-    from . import national_illinois
+    from . import national_carriers, national_illinois
     from .national import SITE, save
     from .national_sbc import fetch
 else:
+    import national_carriers
     import national_illinois
     from national import SITE, save
     from national_sbc import fetch
@@ -128,12 +129,20 @@ def build(cache):
         if code == "IL":
             official = national_illinois.references(cache, names[code], regions[code])
             output[code]["source"] = national_illinois.SOURCE
+        if code == "KY":
+            output[code]["carrierSource"] = national_carriers.KY
+            carriers = national_carriers.kentucky(names[code])
+        if code == "VA":
+            output[code]["carrierSource"] = national_carriers.VA
+            carriers = national_carriers.virginia(cache, names[code])
         if code in ("CT", "MN", "ME"):
             guide = json.loads((SITE / "standards" / (code + "2027.json")).read_text())
             output[code]["source"] = guide["source"]
         for fips, matches in sorted(areas.items()):
             rates = sorted(set(matches.values()))
             row = counties[fips] = {"rates": rates}
+            if code in ("KY", "VA"):
+                row["carriers"] = carriers[fips]
             if len(rates) > 1:
                 if code != "MA":
                     raise ValueError("Review ZIP pricing in " + fips)

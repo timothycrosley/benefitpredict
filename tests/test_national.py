@@ -2164,3 +2164,45 @@ def test_illinois_reference_exceptions():
         "17097": (33389, "HCSC"),
         "17111": (44706, "United"),
     }
+
+
+def test_marketplace_participation_guides():
+    from scripts.national_carriers import KY, VA, kentucky, virginia_areas
+    from scripts.national_premiums import normalize
+
+    ky = json.loads((SITE / "premiums/KY2027.json").read_bytes())
+    assert ky["carrierSource"] == KY
+    index = json.loads((SITE / "data/KY.json").read_bytes())
+    names = {normalize(v[0]): k for k, v in index.items()}
+    carriers = kentucky(names)
+    assert carriers == {k: v["carriers"] for k, v in ky["counties"].items()}
+    assert len(carriers[names["bourbon"]]) == 1
+    assert "Transition" in carriers[names["bourbon"]][0]["network"]
+    assert len(carriers[names["adair"]]) == 2
+    assert "Transition" not in carriers[names["adair"]][0]["network"]
+    va = json.loads((SITE / "premiums/VA2027.json").read_bytes())
+    assert va["carrierSource"] == VA
+    areas = va["counties"]
+    assert len(areas) == 133
+    assert all(area["carriers"] for area in areas.values())
+    assert (
+        sum("zips" in offer for area in areas.values() for offer in area["carriers"])
+        == 14
+    )
+    assert (
+        sum(
+            any("zips" in offer for offer in area["carriers"])
+            for area in areas.values()
+        )
+        == 10
+    )
+    restrictions = [c["zips"] for c in areas["51059"]["carriers"] if "zips" in c]
+    assert list(map(len, restrictions)) == [62, 60, 37]
+    assert "20598" in restrictions[0] and "20598" not in restrictions[1]
+    assert all("zips" not in c for c in areas["51600"]["carriers"])
+    assert list(
+        virginia_areas(
+            "James City County, Fairfax County (following zip codes only): 22003, 22009 Fairfax City",
+            {"jamescity": "51095", "fairfax": "51059", "fairfaxcity": "51600"},
+        )
+    ) == [("51095", []), ("51059", ["22003", "22009"]), ("51600", [])]

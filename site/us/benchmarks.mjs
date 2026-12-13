@@ -109,6 +109,72 @@ function quotes(slot) {
   }
 }
 
+// A current-year service area does not identify a particular plan, network
+// provider or premium. Keep these listings separate from historical cards.
+function carrierGuide(box, county, source, code) {
+  const va = code === 'VA';
+  box.append(
+    Object.assign(document.createElement('h3'), {
+      textContent: va
+        ? 'Insurers planning to offer coverage here in 2027'
+        : '2027 insurers and networks in this county',
+    }),
+  );
+  const note = document.createElement('p');
+  note.className = 'hint';
+  note.append(
+    link(va ? 'Virginia carrier filing · September 14, 2026' : 'Kentucky exchange service maps', source),
+    '. Confirm your address and plan on the marketplace. The premium examples below are separate from this list.',
+  );
+  box.append(note);
+  const hasPartial = county.carriers.some((c) => c.zips);
+  let input;
+  if (hasPartial) {
+    const label = document.createElement('label');
+    label.textContent = 'Check a ZIP in this county';
+    input = document.createElement('input');
+    input.id = 'carrierZip';
+    input.inputMode = 'numeric';
+    input.maxLength = 5;
+    input.autocomplete = 'off';
+    input.placeholder = 'Optional · five digits';
+    label.append(input);
+    box.append(label);
+  }
+  const list = document.createElement('ul');
+  list.setAttribute('aria-live', 'polite');
+  box.append(list);
+  function refresh() {
+    const zip = input?.value.trim();
+    list.replaceChildren();
+    for (const carrier of county.carriers) {
+      const li = document.createElement('li');
+      li.textContent = carrier.name;
+      if (carrier.network) li.append(' · ' + carrier.network);
+      if (carrier.phone) {
+        const phone = document.createElement('a');
+        phone.href = 'tel:+1' + carrier.phone.replaceAll('-', '');
+        phone.textContent = carrier.phone;
+        li.append(' · ', phone);
+      }
+      if (carrier.zips) {
+        const status = document.createElement('strong');
+        status.textContent = !zip
+          ? 'Selected ZIPs only'
+          : !/^\d{5}$/.test(zip)
+            ? 'Enter five digits'
+            : carrier.zips.includes(zip)
+              ? 'ZIP listed'
+              : 'ZIP absent from filing';
+        li.append(' · ', status);
+      } else if (hasPartial) li.append(' · Countywide filing');
+      list.append(li);
+    }
+  }
+  if (input) input.oninput = refresh;
+  refresh();
+}
+
 export async function show(slot, code, fips, exchange) {
   const response = await fetch('./premiums/' + code + '2027.json');
   if (!response.ok) throw Error('Missing rates');
@@ -116,6 +182,7 @@ export async function show(slot, code, fips, exchange) {
   const county = data.counties[fips];
   slot.innerHTML = `
     <p>These 2027 estimates are for nonsmokers. ${['CO', 'DC', 'OR'].includes(code) ? 'These figures are separate from the plan cards below.' : 'The plan cards below use 2026 prices and benefits.'} This calculator stays on this device and clears when you change counties or reload.</p>
+    ${county.carriers ? '<section id="carrierGuide"></section>' : ''}
     <div class="fields">
       <label>Ages to cover, separated by commas<input id="referenceAges" value="40" autocomplete="off"></label>
       ${county.zips ? '<label>2027 ZIP code<input id="referenceZip" inputmode="numeric" maxlength="5" autocomplete="off"></label>' : ''}
@@ -136,6 +203,7 @@ export async function show(slot, code, fips, exchange) {
       <div id="quoteRows"></div>
     </details>`;
   const get = (id) => slot.querySelector('#' + id);
+  if (county.carriers) carrierGuide(get('carrierGuide'), county, data.carrierSource, code);
   get('quoteLink').append(link('Get personal quotes and check savings on the marketplace', exchange));
   quotes(get('quoteRows'));
   const notes = get('referenceNotes');
@@ -262,7 +330,7 @@ export async function show(slot, code, fips, exchange) {
     result.append(grid, message);
   }
   slot.addEventListener('input', (event) => {
-    if (!event.target.closest('#quoteRows')) update();
+    if (!event.target.closest('#quoteRows, #carrierGuide')) update();
   });
   update();
 }

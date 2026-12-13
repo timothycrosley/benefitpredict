@@ -2345,7 +2345,9 @@ async function selectCounty() {
   if (!archive && ['CO', 'DC', 'OR', 'CT', 'IL', 'KY', 'MA', 'ME', 'MN', 'NM', 'VA'].includes(state.value)) {
     $('currentPremiums').hidden = false;
     $('currentPremiums').querySelector('summary').textContent =
-      '2027 · Estimate premiums and compare quotes in ' + counties[id][0];
+      (['KY', 'VA'].includes(state.value)
+        ? '2027 · Check insurers and estimate premiums in '
+        : '2027 · Estimate premiums and compare quotes in ') + counties[id][0];
   }
   $('standardDesigns').hidden = !['CT', 'MN', 'ME'].includes(state.value);
   $('standardDesigns').querySelector('summary').textContent =

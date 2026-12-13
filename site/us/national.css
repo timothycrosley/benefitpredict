@@ -641,3 +641,21 @@ button:hover:not(:disabled) {
 .distanceFields + p:empty {
   display: none;
 }
+#carrierGuide {
+  border-left: 3px solid var(--brand);
+  padding: 2px 14px;
+  margin: 12px 0;
+}
+#carrierGuide h3 {
+  margin: 6px 0;
+}
+#carrierGuide ul {
+  padding-left: 18px;
+}
+#carrierGuide li {
+  margin: 6px 0;
+}
+#carrierZip {
+  max-width: 15rem;
+  display: block;
+}
