@@ -766,8 +766,10 @@ def test_nonlocal_samples():
     codes = json.loads((SITE / "prices/index.json").read_bytes())["codes"]
     for state, values in expected.items():
         assert values == json.loads((folder / (state + ".json")).read_bytes())
-        # Only California has five qualifying counties for acupuncture.
-        assert set(values) == set(codes) - (set() if state == "06" else {"97810"})
+        # California and Oregon have at least five qualifying counties for acupuncture.
+        assert set(values) == set(codes) - (
+            set() if state in {"06", "41"} else {"97810"}
+        )
         for median, n, unit, low, high in values.values():
             assert (
                 unit in ("counties", "states") and n >= 5 and 0 < low <= median <= high
@@ -1500,3 +1502,74 @@ def test_sanford_county_benchmarks_only():
         assert data["prices"] and data["prices"].keys() <= catalog["codes"].keys()
         for amount, count, q1, q3 in data["prices"].values():
             assert amount > 0 and count >= 1 and 0 < q1 <= q3
+
+
+def test_moda_standard_schedules(monkeypatch):
+    import pytest
+
+    monkeypatch.syspath_prepend(str(SITE.parent.parent / "scripts"))
+    from national_moda import BASE, schedules
+
+    date = "2026-12-01"
+    source = f"{BASE}InNetwork/{date}_moda_0280_in-network-rates.json.gz"
+
+    def entry(pid, name, location):
+        return {
+            "reporting_plans": [
+                {
+                    "plan_market_type": "individual",
+                    "plan_id_type": "hios",
+                    "plan_id": pid,
+                    "plan_name": name,
+                }
+            ],
+            "in_network_files": [
+                {"location": location},
+                {"location": "https://example.org/rental"},
+            ],
+        }
+
+    pid = "73836AK0940001"
+    index = {
+        "reporting_entity_name": "Moda Health Plan, Inc",
+        "last_updated_on": date,
+        "reporting_structure": [
+            entry(pid, "Standard", source),
+            entry(pid, "Standard OOA", "unused"),
+            entry(pid, "Standard - AI/AN Limited", "unused"),
+            entry("80588ID0010008", "Standard", "unused"),
+        ],
+    }
+    assert schedules(index, {"AK"}) == {"AK": (source, {pid})}
+    index["reporting_structure"].append(
+        entry(pid, "Standard", source.replace("0280", "0281"))
+    )
+    with pytest.raises(ValueError):
+        schedules(index, {"AK"})
+
+
+def test_moda_group_rates():
+    root = SITE / "prices"
+    catalog = json.loads((root / "index.json").read_bytes())
+    counties = catalog["moda"]
+    for folder in [root / "moda", root / "moda/groups"]:
+        assert counties == sorted(p.stem for p in folder.glob("*.json"))
+    states = {"02": "AK", "16": "ID", "41": "OR"}
+    assert set(states) == {county[:2] for county in counties}
+    for county in counties:
+        state = states[county[:2]]
+        key = json.loads((SITE / "data" / f"{state}.json").read_bytes())[county][2]
+        plans = json.loads((SITE / "data" / state / f"{key}.json").read_bytes())[
+            "plans"
+        ]
+        data = json.loads((root / "moda" / f"{county}.json").read_bytes())
+        assert data["plans"] and set(data["plans"]) <= {p["id"] for p in plans}
+        assert data["network"] == ("Affinity" if state == "OR" else "ModaSelect")
+        assert data["source"].startswith(
+            "https://mrf.modahealth.com/mrf/Moda/InNetwork/"
+        )
+        assert data["prices"] and data["prices"].keys() <= catalog["codes"].keys()
+        groups = json.loads((root / "moda/groups" / f"{county}.json").read_bytes())
+        assert groups["rows"] and groups["schedules"]
+        for indices in groups["related"].values():
+            assert 0 <= min(indices) <= max(indices) < len(groups["rows"])

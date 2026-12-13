@@ -5,6 +5,9 @@ export function benchmark(data, code) {
 }
 export function applies(data, p) {
   if (data.benchmarkOnly) return false;
+  // Oregon reuses some Affinity IDs for Select and Pathways plans.
+  if (data.network === 'Affinity' && !/\bAffinity\b/i.test(p.name)) return false;
+  if (data.network === 'ModaSelect' && !/\bModa Select\b/i.test(p.name)) return false;
   return data.plans ? data.plans.includes(p.id) : data.products.includes(p.id.slice(0, 10));
 }
 

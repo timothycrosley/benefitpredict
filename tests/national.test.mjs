@@ -488,7 +488,7 @@ test('NJ cap includes the deductible, and unverified Silver designs cannot use s
   assert.equal(shortlist('NJ', '34001', 2026, [p.id]), null);
 });
 
-import { buildExamples } from '../site/us/examples.mjs';
+import { applies, buildExamples } from '../site/us/examples.mjs';
 test('County rates win over samples, and samples never become plan matches', () => {
   const p = { id: 'id', ded: [5000], max: [7500], benefits: { 'Primary care': '30% after deductible' } };
   const codes = { 99213: ['Primary care', 'Established visit'] };
@@ -1012,4 +1012,16 @@ test('Insulin caps apply to matched 30-day fills including before the deductible
     assert.equal(quote('insulin pen needle').owe, 100);
     assert.equal(quote('3 ML insulin glargine 100 UNT/ML / lixisenatide 0.033 MG/ML').owe, 100);
   }
+});
+
+test('Moda schedules require both the ID and network to match', () => {
+  const id = '39424OR1660002';
+  const data = { network: 'Affinity', plans: [id] };
+  assert.equal(applies(data, { id, name: 'Moda Health Affinity Bronze 9000' }), true);
+  assert.equal(applies(data, { id, name: 'Moda Select Oregon Bronze 9000' }), false);
+  assert.equal(applies(data, { id, name: 'Moda Pathways Bronze' }), false);
+  assert.equal(
+    applies({ ...data, network: 'ModaSelect' }, { id: 'ID27-local', name: 'Moda Select Idaho' }),
+    false,
+  );
 });

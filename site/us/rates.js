@@ -28,6 +28,8 @@ async function sources(fips) {
       requests.push(
         load('kaiser/' + fips).then((arr) => arr.map((d) => ({ ...d, carrier: 'Kaiser Permanente' }))),
       );
+    if (catalog.moda?.includes(fips))
+      requests.push(load('moda/' + fips).then((d) => [{ ...d, carrier: 'Moda Health' }]));
     cache = { id: fips, request: Promise.allSettled(requests).then((r) => r.flatMap((x) => x.value || [])) };
   }
   const files = await cache.request;
@@ -40,7 +42,7 @@ function sampleRange([, , , low, high]) {
 function sampleNote() {
   return node(
     'p',
-    'Illustrative prices from Ambetter, Kaiser and Sanford schedules across other areas. These are not local quotes or verified rates for your plan. Ask for the allowed price before booking.',
+    'Illustrative prices from Ambetter, Kaiser, Moda and Sanford schedules across other areas. These are not local quotes or verified rates for your plan. Ask for the allowed price before booking.',
   );
 }
 const aliases = {
@@ -258,7 +260,7 @@ export async function display(fips, p, service, use, quote) {
       range.className = 'hint';
       prices.append(btn, range);
     }
-    if (same) box.append(groupSearch(fips, matches, choose, quote, data.region));
+    if (same) box.append(groupSearch(fips, matches, choose, quote, data));
     const a = node('a', data.carrier + ' rate source ↗');
     a.href = data.index || 'https://www.centene.com/price-transparency-files.html';
     a.target = '_blank';
@@ -281,7 +283,7 @@ export async function presets(fips, plans, restoring = false) {
 // Download each available county schedule together so a plan, code or search
 // string is never part of the request. Keep only the most recent county.
 let groupFile;
-function groupSearch(fips, matches, use, quote, region) {
+function groupSearch(fips, matches, use, quote, data) {
   const details = document.createElement('details');
   details.id = 'groupPrices';
   const title = node('summary', 'Compare billing group prices');
@@ -372,10 +374,16 @@ function groupSearch(fips, matches, use, quote, region) {
           request: Promise.allSettled([
             catalog.counties.includes(fips) ? load('groups/' + fips) : null,
             catalog.kaiser?.includes(fips) ? load('kaiser/groups/' + fips) : null,
+            catalog.moda?.includes(fips) ? load('moda/groups/' + fips) : null,
           ]),
         };
-      const [ambetter, kaiser] = await groupFile.request;
-      records = region ? kaiser.value?.[region] : ambetter.value;
+      const [ambetter, kaiser, moda] = await groupFile.request;
+      records =
+        data.carrier === 'Moda Health'
+          ? moda.value
+          : data.region
+            ? kaiser.value?.[data.region]
+            : ambetter.value;
       if (!records) throw new Error('Missing group prices');
       filter();
     } catch {
