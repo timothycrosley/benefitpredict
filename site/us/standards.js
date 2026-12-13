@@ -1,3 +1,4 @@
+import { premiumFor } from './compare.mjs';
 import { designCosts, sampleChoices } from './design-costs.mjs';
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 function el(tag, text, cls) {
@@ -189,6 +190,13 @@ export async function show(box, fips, county, state) {
   const maine = state === 'ME';
   const ma = state === 'MA';
   const nm = state === 'NM';
+  const php = nm ? data.presbyterian : null;
+  const pageIndex = nm ? php.areas[fips] : null;
+  const bands = nm ? php.bands[pageIndex] : null;
+  const localPlans = nm ? [...data.plans, ...php.plans.filter((plan) => bands[plan.column])] : data.plans;
+  const ageFields = el('div', null, 'fields');
+  const ageNote = el('p', null, 'hint');
+  ageNote.setAttribute('role', 'status');
   const variant = el('select');
   const pharmacy = el('select');
   const rates = nm
@@ -202,7 +210,18 @@ export async function show(box, fips, county, state) {
     rates.append(
       link('BCBSNM statewide coverage (PDF) ↗', data.network + '#page=2'),
       document.createTextNode(' · '),
-      link('Plan documents and other variants ↗', data.familySource),
+      link('BCBS plan documents ↗', data.familySource),
+      document.createTextNode(' · '),
+      link('Presbyterian rates (PDF) ↗', php.source + '#page=' + (pageIndex + 1)),
+      el(
+        'p',
+        county +
+          ' · ' +
+          (pageIndex === 2
+            ? 'Presbyterian’s rate sheet lists standard networks here.'
+            : 'Presbyterian Select plans have a limited service area. Check your ZIP before comparing them.'),
+        'hint',
+      ),
     );
     variant.id = 'nmVariant';
     for (const name of ['Base', 'Silver 73', 'Turquoise 1', 'Turquoise 2', 'Turquoise 3'])
@@ -213,7 +232,7 @@ export async function show(box, fips, county, state) {
       new Option('Preferred', 'preferred'),
     );
     field(rates, 'Benefit version on your BeWell quote', variant);
-    field(rates, 'Retail pharmacy network level', pharmacy);
+    field(rates, 'BCBS retail pharmacy network level', pharmacy);
     variant.onchange = pharmacy.onchange = update;
     rates.append(
       el(
@@ -254,6 +273,9 @@ export async function show(box, fips, county, state) {
     link('family limits ↗', data.familySource),
     ' for everyone.',
   );
+  if (nm)
+    limitsNote.textContent =
+      'Each person has an individual deductible and spending limit. Spending also counts toward the family limits shown in each plan summary.';
   if (maine)
     limitsNote.append(
       ' We count primary care and behavioral health office copays toward the deductible on Silver, Gold and Platinum. Confirm how your Bronze HSA plan handles the ',
@@ -261,6 +283,33 @@ export async function show(box, fips, county, state) {
       '.',
     );
   household.append(people, addPerson, removePerson, assignmentNote, limitsNote);
+  if (nm)
+    household.append(
+      el(
+        'p',
+        'Optional · Enter ages at enrollment for Presbyterian’s published premiums before savings. Use personal quotes below for comparisons after savings.',
+        'hint',
+      ),
+      ageFields,
+      ageNote,
+    );
+  function publishedAges() {
+    while (ageFields.children.length > members) ageFields.lastElementChild.remove();
+    while (ageFields.children.length < members) {
+      const input = number(ageFields, 'Person ' + (ageFields.children.length + 1) + ' age', 120, 1, false);
+      input.oninput = update;
+    }
+    const ages = [...ageFields.querySelectorAll('input')].map((input) =>
+      input.validity.valid ? input.valueAsNumber : NaN,
+    );
+    const complete = ages.every(Number.isInteger);
+    ageNote.textContent = complete
+      ? 'Published prices appear on Presbyterian cards. Verify final premiums with BeWell.'
+      : ages.some(Number.isInteger)
+        ? 'Enter an age for each person to see the household premium.'
+        : '';
+    return complete ? ages : null;
+  }
   function assignOptions(person) {
     const value = person.value || '0';
     person.replaceChildren(
@@ -395,13 +444,19 @@ export async function show(box, fips, county, state) {
     };
     samplesButton.hidden = true;
   }
-  for (const plan of data.plans) {
+  for (const plan of localPlans) {
     const card = el('div', null, 'panel');
     const rule = el('div'),
       care = el('strong'),
       annual = el('p');
     card.append(
-      link((ma || nm ? '' : 'Standard ') + plan.name + (nm ? ' · ' + plan.variant : '') + ' ↗', plan.source),
+      link(
+        (nm && plan.column === undefined ? 'BCBS ' : ma || nm ? '' : 'Standard ') +
+          plan.name +
+          (nm ? ' · ' + plan.variant : '') +
+          ' ↗',
+        plan.source,
+      ),
       el(
         'p',
         ma
@@ -426,13 +481,25 @@ export async function show(box, fips, county, state) {
     );
     const thresholds = el('p', null, 'small');
     card.insertBefore(thresholds, rule);
+    const published = el('p', null, 'small');
+    if (plan.column !== undefined) {
+      if (plan.id === '57173NM0320003-01')
+        card.append(
+          el(
+            'p',
+            'This summary gives conflicting answers about additional deductibles. Confirm drug costs with Presbyterian.',
+            'hint',
+          ),
+        );
+      card.append(published);
+    }
     const quote = number(card, 'Your monthly premium after savings ($)', 99999, 0.01, false);
     quote.placeholder = 'Optional quote';
     quote.setAttribute('aria-label', 'Your monthly premium after savings ($) for ' + plan.name);
     card.append(annual);
     results.append(card);
     quote.oninput = update;
-    cards.push({ plan, rule, care, annual, quote, thresholds, quotes: new Map() });
+    cards.push({ plan, rule, care, annual, quote, thresholds, published, quotes: new Map() });
   }
 
   function update() {
@@ -469,7 +536,8 @@ export async function show(box, fips, county, state) {
           '. Enter your actual monthly quote below.'
         : '';
     const quoted = [];
-    for (const { plan, rule, care, annual, quote, thresholds } of cards) {
+    const ages = nm ? publishedAges() : null;
+    for (const { plan, rule, care, annual, quote, thresholds, published } of cards) {
       if (ma) {
         const card = thresholds.parentElement;
         card.hidden = !type.value || !plan.types.includes(type.value);
@@ -480,7 +548,7 @@ export async function show(box, fips, county, state) {
         if (plan.variant !== variant.value) continue;
       }
       const active =
-        nm && pharmacy.value === 'preferred'
+        plan.preferred && pharmacy.value === 'preferred'
           ? { ...plan, benefits: { ...plan.benefits, ...plan.preferred } }
           : plan;
       thresholds.hidden = !family;
@@ -536,6 +604,20 @@ export async function show(box, fips, county, state) {
         }),
       );
       care.textContent = costs ? 'Care for the year · ' + money.format(costs.owe) : '';
+      if (plan.column !== undefined) {
+        const monthly = ages ? premiumFor(bands[plan.column], ages) : null;
+        published.textContent =
+          monthly == null
+            ? ''
+            : 'Before savings · ' +
+              money.format(monthly / 100) +
+              '/mo premium' +
+              (costs
+                ? ' · ' +
+                  money.format((12 * monthly + Math.round(costs.owe * 100)) / 100) +
+                  '/year including care'
+                : '');
+      }
       annual.textContent = '';
       if (costs && quote.validity.valid && quote.value !== '') {
         const total = Math.round(costs.owe * 100) + 12 * Math.round(quote.valueAsNumber * 100);
@@ -584,7 +666,7 @@ export async function show(box, fips, county, state) {
     el(
       'p',
       nm
-        ? 'Compare eight 2027 BCBS New Mexico plans and selected reduced-cost versions using your quotes. The main comparison still shows 2026 plans. Each plan name links to its 2027 benefit summary.'
+        ? 'Compare 2027 BCBS New Mexico and Presbyterian plans, including selected reduced-cost versions. The main comparison still shows 2026 plans. Each plan name links to its 2027 benefit summary.'
         : ma
           ? 'The main plan cards use 2026 data. Use this 2027 directory to check product names, then estimate care if you qualify for ConnectorCare.'
           : maine
@@ -606,7 +688,7 @@ export async function show(box, fips, county, state) {
       ? [
           el(
             'p',
-            'Use freestanding lab and imaging prices. Check preapproval before tests or scans. Virtual primary care excludes specialists. For a covered 30-day fill, confirm the drug tier on each plan. Clear Cost uses one generic tier. Insulin, preventive and behavioral health drugs can have lower costs.',
+            'Use freestanding lab and imaging prices. Check preapproval before tests or scans. Virtual primary care excludes specialists. For a covered 30-day fill, confirm the drug tier on each plan. Clear Cost uses one generic tier. Other Presbyterian plans use one specialty tier. Insulin, preventive and behavioral health drugs can have lower costs.',
             'hint',
           ),
         ]

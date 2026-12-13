@@ -1449,7 +1449,10 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.click('#standardDesigns > summary');
     await page.waitForSelector('#nmVariant');
     const nmDesigns = page.locator('.designGrid .panel:visible');
-    assert.equal(await nmDesigns.count(), 8);
+    assert.equal(await nmDesigns.count(), 16);
+    const phpSelect = nmDesigns.filter({ hasText: 'Presbyterian Gold Select' });
+    await page.getByLabel('Person 1 age', { exact: true }).fill('40');
+    assert.match(await phpSelect.textContent(), /Before savings · [$]631.94/);
     await page.selectOption('#designCare .fields select:first-of-type', 'Preferred generic drugs');
     await page.fill('#designCare .fields input:not([required])', '100');
     assert.match(await nmDesigns.first().textContent(), /Gold 205.*Care for the year · [$]10.00/s);
@@ -1457,10 +1460,15 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.selectOption('#nmPharmacy', 'preferred');
     assert.match(await nmDesigns.first().textContent(), /With premiums · [$]3,600.00/);
     await page.selectOption('#nmVariant', 'Turquoise 2');
-    assert.equal(await nmDesigns.count(), 3);
+    assert.equal(await nmDesigns.count(), 6);
     assert.equal(await nmDesigns.first().locator('input').inputValue(), '');
     await page.click('#designAddPerson');
-    assert.match(await nmDesigns.last().textContent(), /Family deductible [$]800.00/);
+    assert.doesNotMatch(await nmDesigns.last().textContent(), /Before savings/);
+    await page.getByLabel('Person 2 age', { exact: true }).fill('12');
+    assert.match(
+      await nmDesigns.last().textContent(),
+      /Family deductible [$]800.00.*Before savings · [$]1,457.98/s,
+    );
     await audit();
     await page.click('#standardDesigns > summary');
     await mode('medicines');

@@ -2352,7 +2352,7 @@ async function selectCounty() {
   $('standardDesigns').hidden = !['CT', 'MN', 'ME', 'MA', 'NM'].includes(state.value);
   $('standardDesigns').querySelector('summary').textContent =
     state.value === 'NM'
-      ? '2027 New Mexico · Compare Blue Cross Blue Shield plans'
+      ? '2027 New Mexico · Compare BCBS and Presbyterian plans'
       : state.value === 'MA'
         ? '2027 Massachusetts · Plan directory and ConnectorCare costs'
         : state.value === 'ME'

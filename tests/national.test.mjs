@@ -1738,3 +1738,45 @@ test('BCBSNM 2027 uses issued family thresholds and separate Turquoise and pharm
   assert.equal(designCosts(bronze, [line('MRI or CT scan', 7000)]).owe, 6400);
   assert.equal(byId('0072-01').preferred['Preferred generic drugs'], 'No Charge');
 });
+
+test('Presbyterian rates follow county, age and service area for all 21 reviewed schedules', () => {
+  const {
+    presbyterian: { plans, areas, bands },
+  } = JSON.parse(readFileSync(new URL('../site/us/standards/NM2027.json', import.meta.url)));
+  assert.equal(plans.length, 21);
+  assert.deepEqual(
+    Object.keys(areas).filter((id) => areas[id] === 0),
+    ['35001', '35043', '35057', '35061'],
+  );
+  assert.deepEqual(
+    Object.keys(areas).filter((id) => areas[id] === 1),
+    ['35049'],
+  );
+  assert.equal(Object.values(areas).filter((i) => i === 2).length, 28);
+  assert.deepEqual(
+    bands.map((area) => Object.keys(area).length),
+    [8, 8, 4],
+  );
+  assert.deepEqual(
+    bands.map((area) => premiumFor(area[0], [40])),
+    [63194, 69746, null],
+  );
+  assert.deepEqual(
+    bands.map((area) => premiumFor(area[9], [40])),
+    [91204, 100659, 116586],
+  );
+  for (const plan of plans) {
+    assert.ok(plan.source.startsWith('https://onbaseext.phs.org/'));
+    assert.equal(plan.name.includes('Select'), !bands[2][plan.column]);
+    for (const service of Object.keys(plan.benefits)) {
+      const item = { service, count: 1, amount: 300, member: 1 };
+      assert.ok(designCosts(plan, [item], 2), plan.id + service);
+    }
+  }
+  const silver = plans.filter((p) => p.name.includes('Clear Cost Silver') && p.variant === 'Silver 73');
+  const fill = { service: 'Non-preferred brand drugs', count: 1, amount: 400 };
+  assert.deepEqual(
+    silver.map((p) => designCosts(p, [fill]).owe),
+    [400, 225],
+  );
+});

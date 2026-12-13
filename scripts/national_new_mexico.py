@@ -9,9 +9,11 @@ from pathlib import Path
 
 if __package__:
     from .national import SITE, save
+    from .national_presbyterian import supplement
     from .national_sbc import fetch
 else:
     from national import SITE, save
+    from national_presbyterian import supplement
     from national_sbc import fetch
 
 INDEX = "https://www.bcbsnm.com/nm/documents/individual/summary-plan-nm-2027.pdf"
@@ -160,6 +162,9 @@ def build(cache):
             "network": NETWORK,
             "counties": dict.fromkeys(index, True),
             "plans": plans,
+            "presbyterian": supplement(
+                cache / "phs", index, MEDICAL, DRUGS, VARIANTS, rule
+            ),
         },
     )
 
