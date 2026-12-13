@@ -60,7 +60,7 @@ const exchanges = {
   VA: 'https://www.marketplace.virginia.gov/',
 };
 let archive = false;
-const hasSupplement = (code) => ['OR', 'CA', 'GA', 'RI', 'NJ'].includes(code);
+const hasSupplement = (code) => ['OR', 'CA', 'GA', 'RI', 'NJ', 'NV'].includes(code);
 const currentSupplement = () => hasSupplement(state.value) && !archive;
 const isOregon = () => state.value === 'OR' && !archive;
 function mode(id, directoryPlan) {
@@ -197,13 +197,22 @@ function metric(label, value) {
 }
 
 function premiumsOnly(p) {
-  return !!p && state.value === 'NJ' && !archive && p.ded[0] == null;
+  return (
+    !!p &&
+    !archive &&
+    ((state.value === 'NJ' && p.ded[0] == null) || (state.value === 'NV' && !Object.keys(p.benefits).length))
+  );
 }
 
 function estimateAction(plan, featured = false) {
   if (premiumsOnly(plan)) {
-    const link = element('a', 'Check benefits at Get Covered New Jersey ↗');
-    link.href = exchanges.NJ;
+    const link = element(
+      'a',
+      state.value === 'NV'
+        ? 'Check benefits at Nevada Health Link ↗'
+        : 'Check benefits at Get Covered New Jersey ↗',
+    );
+    link.href = exchanges[state.value];
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
     return link;
@@ -238,13 +247,15 @@ function card({ plan: p, premium, care, total, ded, max, discount, group, breakd
     metric(group ? 'Family out-of-pocket limit' : 'Out-of-pocket limit', amount(max)),
   );
   article.append(metrics);
-  if (state.value === 'NJ' && !archive && p.ded[0] == null)
+  if (premiumsOnly(p))
     article.append(
       element(
         'p',
         p.missingReduction
           ? 'Premium only. Reduced Silver benefits need confirmation with the insurer.'
-          : 'Premium only. Check the plan documents for benefits and limits.',
+          : state.value === 'NV'
+            ? 'Visit costs unavailable. Confirm benefits and limits with the insurer.'
+            : 'Premium only. Check the plan documents for benefits and limits.',
         'small',
       ),
     );
@@ -604,6 +615,9 @@ function render() {
                       : '') +
                     ' Assumes the entire premium qualifies. Confirm the final amount with Covered California.'
                   : '') +
+                (state.value === 'NV'
+                  ? ' Assumes the full premium qualifies. Confirm the amount at Nevada Health Link.'
+                  : '') +
                 (state.value === 'NJ'
                   ? ' Assumes the full premium qualifies. New Jersey Health Plan Savings are separate and may lower your cost further.'
                   : '') +
@@ -920,13 +934,7 @@ function updateBillPlans() {
     .sort(sortBy('total'))
     .map(
       ({ plan: p }) =>
-        new Option(
-          p.issuer +
-            ' · ' +
-            p.name +
-            (state.value === 'NJ' && !archive && p.ded[0] == null ? ' (premium only)' : ''),
-          p.id,
-        ),
+        new Option(p.issuer + ' · ' + p.name + (premiumsOnly(p) ? ' (visit costs unavailable)' : ''), p.id),
     );
   $('billPlan').replaceChildren(...options);
   if (prev && !options.some((o) => o.value === prev)) {
@@ -1006,7 +1014,9 @@ function bill() {
     $('rule').textContent = $('rateUsed').textContent = $('billNote').textContent = '';
     $('bill').textContent = p.missingReduction
       ? 'Reduced Silver benefits are unavailable. Check the plan documents for this version.'
-      : 'Only premiums are available for this plan. Choose a plan with benefit details to estimate care costs.';
+      : state.value === 'NV'
+        ? 'Visit costs are unavailable for this plan. Choose a plan with benefit details.'
+        : 'Only premiums are available for this plan. Choose a plan with benefit details to estimate care costs.';
     return;
   }
   $('manual').hidden = !manual;
@@ -1247,6 +1257,10 @@ async function selectState(wanted, historical = false) {
     if (hasSupplement(code)) {
       if (code === 'CA' && !archive)
         $('year').append('2027 rates use your ZIP and county. Standard plan benefits may have exceptions.');
+      if (code === 'NV' && !archive)
+        $('year').append(
+          '2027 premiums and individual deductibles come from Nevada’s rate review. Visit estimates are limited to plans with verified marketplace benefits. Confirm plan details at Nevada Health Link.',
+        );
       if (code === 'NJ' && !archive)
         $('year').append(
           element(

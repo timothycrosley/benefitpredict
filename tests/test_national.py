@@ -163,6 +163,49 @@ def test_oregon_2027_separate_from_archive():
         assert json.loads((rx / (key + ".json")).read_bytes())["year"] == 2027
 
 
+def test_nevada_2027_exchange():
+    data = SITE / "data"
+    counties = json.loads((data / "NV.json").read_bytes())
+    assert len(counties) == 17
+    unique = {}
+    total = 0
+    for county, (_, area, _) in counties.items():
+        doc = json.loads((data / "NV27" / (county + ".json")).read_bytes())
+        assert doc["year"] == 2027
+        plans = doc["plans"]
+        assert len({p["id"] for p in plans}) == len(plans)
+        total += len(plans)
+        for p in plans:
+            pid = p["id"]
+            assert pid[5:7] == "NV"
+            assert "Schedule of Benefits" not in p["links"] or pid.startswith("95865")
+            assert len(p["rates"][area]) == 51
+            assert p["rates"][area] == sorted(p["rates"][area])
+            assert unique.setdefault(
+                pid, {k: v for k, v in p.items() if k != "rates"}
+            ) == {k: v for k, v in p.items() if k != "rates"}
+            if p["metal"] == "Silver":
+                assert p.get("unverifiedCSR") or set(p["variants"]) == {
+                    "04",
+                    "05",
+                    "06",
+                }
+            if county == "32003" and pid == "45142NV0010002":
+                assert p["rates"][area][26] == 60432
+        if county == "32003":
+            assert len(plans) == 90
+    assert (len(unique), total) == (110, 1016)
+    assert sum(bool(p["benefits"]) for p in unique.values()) == 45
+    assert sum(bool(p.get("variants")) for p in unique.values()) == 6
+    assert unique["95865NV0030018"]["benefits"]["Primary care"] == "50% up to $25"
+    assert unique["45142NV0010002"]["benefits"]["Preferred generic drugs"] == "$3"
+    rx = SITE / "rx/2027"
+    mapping = json.loads((rx / "NV.json").read_bytes())
+    assert set(mapping) == {pid for pid in unique if pid.startswith("45142")}
+    for key in set(mapping.values()):
+        assert json.loads((rx / (key + ".json")).read_bytes())["year"] == 2027
+
+
 def test_nj_2027_premiums():
     root = SITE / "data"
     index = json.loads((root / "NJ.json").read_bytes())

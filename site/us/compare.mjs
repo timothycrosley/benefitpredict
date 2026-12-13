@@ -83,6 +83,7 @@ export function applySavings(row, aid, scenario) {
       ? {
           ...base,
           missingReduction: true,
+          examples: [null, null, null],
           hsa: false,
           benefits: {},
           limits: {},
@@ -119,9 +120,22 @@ export function applySavings(row, aid, scenario) {
   };
 }
 
-// Only model unambiguous first-tier rules. Decline combined or conditional terms.
+// The copay and coinsurance fields can both be populated. Drop a zero
+// component only when both fields agree on whether the deductible applies.
+function simpleCost(rule) {
+  const components = rule.split(' + ');
+  if (components.length === 2) {
+    const after = (part) => / after deductible$/i.test(part);
+    if (after(components[0]) !== after(components[1])) return rule;
+    const free = components.findIndex((part) => /^No Charge(?: after deductible)?$/i.test(part));
+    if (free !== -1) rule = components[1 - free];
+  }
+  return rule.replace(/^\$\d{1,3}(?:,\d{3})+(?=\.| |$)/, (amount) => amount.replaceAll(',', ''));
+}
+
 export function estimateVisit(rule, allowed, remaining, room) {
   if (!rule || [allowed, remaining, room].some((n) => !Number.isFinite(n) || n < 0)) return null;
+  rule = simpleCost(rule);
   const totalCap = /^(\d+% after deductible) with \$(\d+) total cap$/.exec(rule);
   if (totalCap) {
     const cap = Number(totalCap[2]);

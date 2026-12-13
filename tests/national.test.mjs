@@ -81,6 +81,18 @@ test('Bill engine caps visits, accounts for prior balances, and leaves unclear r
   assert.equal(estimateVisit('150%', 150, 100, 500), null);
   assert.equal(estimateVisit('Not covered', 250, 0, 0), null);
   assert.equal(estimateVisit('$30 + 20% Coinsurance', 250, 100, 500), null);
+  assert.equal(estimateVisit('$1,500.00', 3500, 100, 5000).owe, 1500);
+  assert.equal(estimateVisit('$1,50.00', 3500, 100, 5000), null);
+  assert.equal(estimateVisit('No Charge + No Charge', 150, 100, 500).owe, 0);
+  assert.deepEqual(
+    estimateVisit('No Charge after deductible + 20.00% Coinsurance after deductible', 150, 100, 500),
+    {
+      deductible: 100,
+      owe: 110,
+    },
+  );
+  assert.equal(estimateVisit('$30.00 + No Charge after deductible', 250, 100, 500), null);
+  assert.equal(estimateVisit('$1,500.00 Copay per Day', 3500, 100, 5000), null);
   const p = {
     ded: [100, 25],
     max: [120, 50],
@@ -452,11 +464,13 @@ test('NJ cap includes the deductible, and unverified Silver designs cannot use s
     id: 'NJ27-50697',
     metal: 'Silver',
     unverifiedCSR: true,
+    examples: [8000, 1200, 400],
     ehb: 1,
     benefits: { 'Primary care': '$50' },
   };
   const row = applySavings({ plan: p, premium: 50000 }, { credit: 10000, variant: '06' }, -1);
   assert.equal(row.premium, 40000);
+  assert.equal(applySavings({ plan: p, premium: 50000 }, { credit: 10000, variant: '06' }, 0).total, null);
   assert.equal(estimateCare(row.plan, [{ service: 'Primary care', allowed: 100 }]), null);
   assert.equal(shortlist('NJ', '34001', 2027, [p.id]), '#NJ/34001/2027/NJ27-50697');
   assert.equal(shortlist('NJ', '34001', 2026, [p.id]), null);

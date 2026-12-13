@@ -264,7 +264,7 @@ export async function start(state, county, year, rows, add) {
   current = key;
   const token = version;
   $('drugStatus').textContent = 'Checking drug lists for local plans…';
-  const folder = ['OR', 'GA', 'NJ'].includes(state) && year === 2027 ? '2027/' : '';
+  const folder = ['OR', 'GA', 'NJ', 'NV'].includes(state) && year === 2027 ? '2027/' : '';
   if (['CA', 'RI'].includes(state) && year === 2027) {
     $('drugStatus').textContent =
       (state === 'RI' ? 'Rhode Island' : 'California') +
