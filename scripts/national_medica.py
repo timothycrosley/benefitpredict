@@ -1,4 +1,4 @@
-"""Medica individual 2027 drug lists for the four federal exchange markets."""
+"""Medica individual drug lists for four 2027 markets and historical Minnesota."""
 
 import hashlib
 import json
@@ -16,6 +16,13 @@ else:
 
 BASE = "https://www.medica.com/-/media/Documents/Pharmacy/Individual/2027/2027-IFB-Formulary-"
 # Issuer, plan count, last table page before the index, counts by tier, file hash.
+MINNESOTA = (
+    "31616",
+    84,
+    112,
+    (370, 1104, 349, 172, 335),
+    "2dc9c4d9bdd55f68cc52a28267629d679b7a18f9ba4b0b78867d213d1fab1fe0",
+)
 MARKETS = {
     "MO": (
         "53461",
@@ -61,9 +68,12 @@ NOTES = {
     "MAT": "Medication-assisted treatment",
 }
 
-# Three cells lose borders in the PDF table grid. Transcribed from the
+# Some cells lose borders in the PDF table grid. Transcribed from the
 # pinned pages and checked against the tier column below.
 REPAIRS = {
+    ("MN", 61): ("permethrin topical cream 5 %", "2", ""),
+    ("MN", 98): ("levobunolol ophthalmic (eye) drops 0.5 %", "2", ""),
+    ("MN", 107): ("alfuzosin oral tablet extended release 24 hr 10 mg", "2", ""),
     ("NE", 26): ("divalproex oral capsule, delayed rel sprinkle 125 mg", "2", ""),
     ("ND", 26): ("divalproex oral capsule, delayed rel sprinkle 125 mg", "2", ""),
     ("NE", 60): (
@@ -132,7 +142,9 @@ def rule(page, name, tier, note):
             details.append(c[4:-1])
         elif c in NOTES:
             details.append(NOTES[c])
-        elif c.startswith(("Coverage for", "ND only:")):
+        elif c.startswith(
+            ("Coverage for", "ND only:", "MN:", "Covered for MN", "PPI:", "GH:", "NSA:")
+        ):
             label += " · Check eligibility"
             details.append(c)
         else:
@@ -142,8 +154,9 @@ def rule(page, name, tier, note):
 
 
 def build(cache, state, products):
-    _, _, last, counts, digest = MARKETS[state]
-    url = BASE + state + ".pdf"
+    _, _, last, counts, digest = MINNESOTA if state == "MN" else MARKETS[state]
+    year = 2026 if state == "MN" else 2027
+    url = BASE.replace("2027", str(year)) + state + ".pdf"
     path = fetch(cache / (state + ".pdf"), url)
     if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
         raise ValueError("Review changed Medica list " + state)
@@ -164,7 +177,7 @@ def build(cache, state, products):
     )
     return {
         "sources": [url],
-        "year": 2027,
+        "year": year,
         "rows": rows,
         "rules": list(rules),
         "strengths": strengths,
@@ -174,14 +187,20 @@ def build(cache, state, products):
 def add(cache, out, root, mapping):
     files = set()
     products = json.loads((root / "rx/products.json").read_bytes())["products"]
-    for state, (issuer, count, *_) in MARKETS.items():
+    for state, (issuer, count, *_) in {**MARKETS, "MN": MINNESOTA}.items():
         ids = set()
         for path in (root / "data" / state).glob("*.json"):
             data = json.loads(path.read_bytes())
             for p in data["plans"]:
                 if not p["id"].startswith(issuer + state):
                     continue
-                if (
+                if state == "MN":
+                    if (
+                        data["year"] != 2026
+                        or p["issuer"] != "Medica Insurance Company"
+                    ):
+                        raise ValueError("Review Minnesota Medica plan " + p["id"])
+                elif (
                     data["year"] != 2027
                     or p["issuer"] != "Medica"
                     or p["links"]["Drug list"]

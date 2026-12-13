@@ -3800,3 +3800,30 @@ def test_wellmark_dose_form_and_quantity_exception():
     )
     assert doses["314200"][0] == "pantoprazole sodium 40 mg tab dr"
     assert all(rule[0] in {"Tier 1", "Tier 2", "Tier 3"} for _, rule in doses.values())
+
+
+def test_minnesota_historical_medica_rules():
+    from scripts.national_medica_mn import DOCS
+
+    refs = json.loads((SITE / "rx/MN.json").read_bytes())
+    assert len(refs) == 84 and all(pid.startswith("31616MN") for pid in refs)
+    (key,) = set(refs.values())
+    data = json.loads((SITE / f"rx/{key}.json").read_bytes())
+    assert data["year"] == 2026 and len(data["rows"]) == 2330
+    assert data["sources"][0].endswith("2026-IFB-Formulary-MN.pdf")
+    rules = {name: data["rules"][r] for name, r, _ in data["rows"]}
+    for name in [
+        "permethrin topical cream 5 %",
+        "levobunolol ophthalmic (eye) drops 0.5 %",
+        "alfuzosin oral tablet extended release 24 hr 10 mg",
+    ]:
+        assert rules[name][:2] == ["Tier 2 · Preferred generic", "000"]
+    tier, flags, note = rules["pantoprazole oral tablet,delayed release (dr/ec) 20 mg"]
+    assert "Check eligibility" in tier and flags == "001" and "34 per 34 days" in note
+    costs = json.loads((SITE / "standards/MN2026.json").read_bytes())["medica"]
+    assert (
+        len(costs) == 5 and costs.keys() == DOCS.keys() and costs.keys() <= refs.keys()
+    )
+    for pid, doc in costs.items():
+        assert doc["url"] == DOCS[pid][0]
+        assert len(doc["benefits"]) == 10

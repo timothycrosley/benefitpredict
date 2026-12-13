@@ -1780,6 +1780,8 @@ function dakotaBlue(p) {
   return p?.id.startsWith('37160ND248') && p.network?.startsWith('Tiered Network-');
 }
 function networkNote(p) {
+  if (p?.medica2026)
+    return 'Use office visit prices for in-network clinics. Hospital outpatient visits may cost more. Imaging may need preapproval.';
   if (p?.id.startsWith('91237NY') && p.links?.['Drug list'] && !p.nyStandard)
     return 'Healthfirst Leaf Premier estimates use outpatient facility rates for tests and imaging. Office charges may differ. Check preapproval before scheduling.';
   if (dakotaBlue(p))
@@ -2612,7 +2614,7 @@ async function selectCounty() {
         : ['AL', 'LA', 'MT', 'NC', 'OK', 'TX', 'WY'].includes(market) && states[market][1] === 2027
           ? loadRetail()
           : null,
-      ['IL', 'NM', 'KY'].includes(state.value) && !currentSupplement() && states[state.value][1] === 2026
+      ['IL', 'NM', 'KY', 'MN'].includes(state.value) && !currentSupplement() && states[state.value][1] === 2026
         ? fetch('./standards/' + state.value + '2026.json')
             .then((r) => (r.ok ? r.json() : null))
             .catch(() => null)
@@ -2815,7 +2817,7 @@ async function selectState(wanted, historical = false) {
     }
     if (year === 2026) {
       $('year').append('These rates apply only to 2026. ');
-      if (['IL', 'NM', 'KY'].includes(code))
+      if (['IL', 'NM', 'KY', 'MN'].includes(code))
         $('year').append('Selected plans include standard visit and prescription costs. ');
     }
     const official = element('a', 'Check 2027 plans and savings in ' + name + ' ↗');

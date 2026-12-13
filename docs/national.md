@@ -237,6 +237,8 @@ The [ConnectorCare shopping guide](https://betterhealthconnector.com/wp-content/
 
 ## Minnesota county benchmarks
 
+The historical comparison uses [Medica’s Minnesota 2026 individual drug list](https://www.medica.com/-/media/Documents/Pharmacy/Individual/2026/2026-IFB-Formulary-MN.pdf) for 84 products. Review pages 61, 98 and 107 for damaged table borders before changing the hash in `national_medica.py`. Keep restrictions on coverage and eligibility out of automated pricing. Five standard schedules use the [2026 policy library](https://www.medica.com/member-forms/individual/2026-plan-documents/) with exact plan ID, name, year and threshold checks in `national_medica_mn.py`. Run that script with a dedicated cache after the county build. Never apply the standard terms to reduced Silver versions or to 2027 benchmarks.
+
 The [Minnesota Department of Commerce supplemental table](https://mn.gov/commerce-stat/insurance/rates/2027/Rate%20Sheet%20Supplemental%20Table.pdf) lists individual market carriers and monthly second-lowest Silver premiums for two examples in each of 87 counties. The comparison loads this file only when the visitor expands the 2027 panel. Use [MNsure](https://www.mnsure.org/shop-compare/index.jsp) to check current plans and personal quotes. Individual plan IDs, age curves and subsidy estimates cannot be inferred from those examples. The detailed 2026 catalog stays separate.
 
 The refresh runs `scripts/national_minnesota.py` with Poppler. It verifies the source digest, matches every county by name, checks the carrier counts and stores amounts as integer cents. Review updated carrier names and columns before changing the digest.

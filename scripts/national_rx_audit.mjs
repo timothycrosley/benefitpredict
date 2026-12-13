@@ -33,7 +33,7 @@ for (const [state, [, year]] of Object.entries(read('data/states'))) {
       ? read('rx/retail/' + state + year)
       : null;
   const historical =
-    ['IL', 'NM', 'KY'].includes(state) && !current && year === 2026
+    ['IL', 'NM', 'KY', 'MN'].includes(state) && !current && year === 2026
       ? read('standards/' + state + year)
       : null;
   const known = new Set(),

@@ -6,6 +6,7 @@ cache=${1:?Supply a dedicated national cache directory}
 uv run --frozen python scripts/national.py "$cache" --download
 uv run --frozen python scripts/national_hcsc.py "$cache/hcsc"
 uv run --frozen python scripts/national_ambetter.py "$cache/ambetter"
+uv run --frozen python scripts/national_medica_mn.py "$cache/medica-mn"
 uv run --frozen python scripts/national_eligibility.py "$cache/elig"
 uv run --frozen python scripts/national_california.py "$cache"
 uv run --frozen python scripts/national_georgia.py "$cache"

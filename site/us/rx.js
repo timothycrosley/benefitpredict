@@ -412,6 +412,10 @@ function show(name) {
               : 'This tier combines a copay and coinsurance. Confirm the amount with the insurer. ',
             'small',
           );
+          if (plan.medica2026)
+            detail.append(
+              'Up to 31 days per fill. Check preventive, insulin and oral cancer drug exceptions. ',
+            );
           if (plan.retail?.fhcp)
             detail.append(
               'Uses preferred pharmacy prices. Confirm the pharmacy and any specialty requirements. ',

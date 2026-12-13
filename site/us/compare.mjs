@@ -219,9 +219,10 @@ export function attachHistorical(plan, schedules, year) {
     Object.keys(plan.benefits).length
   )
     return;
-  const key = schedules.plans[plan.id];
+  const mn = schedules.medica?.[plan.id];
+  const key = schedules.plans?.[plan.id];
   const ambetter = schedules.ambetter?.[plan.id];
-  const design = ambetter || schedules.designs[key];
+  const design = mn || ambetter || schedules.designs?.[key];
   if (
     !design ||
     plan.ded.length !== 1 ||
@@ -232,6 +233,12 @@ export function attachHistorical(plan, schedules, year) {
     return;
   plan.benefits = { ...design.benefits };
   plan.links = { ...plan.links, 'Summary of benefits': design.url };
+  if (mn) {
+    plan.medica2026 = true;
+    plan.links['Drug list'] =
+      'https://www.medica.com/-/media/Documents/Pharmacy/Individual/2026/2026-IFB-Formulary-MN.pdf';
+    return;
+  }
   if (ambetter) {
     plan.ambetter2026 = true;
     return;
@@ -640,13 +647,24 @@ export function verifiedTierService(plan, tier) {
       ? service
       : null;
   }
-  if (medica.test(plan.id)) {
+  if (medica.test(plan.id) || plan.medica2026) {
     // Specialty and preventive entries can have condition-specific pricing.
     const service = new Map([
       ['Tier 2 · Preferred generic', 'Generic drugs'],
       ['Tier 3 · Preferred brand or non-preferred generic', 'Preferred brand drugs'],
       ['Tier 4 · Non-preferred brand or generic', 'Non-preferred brand drugs'],
     ]).get(tier);
+    if (plan.medica2026)
+      return service &&
+        !plan.suffix &&
+        !plan.missingReduction &&
+        plan.id.startsWith('31616MN') &&
+        plan.links?.['Summary of benefits']?.startsWith(
+          'https://www.bolgerapps.com/medica_sb7/usum/output_cache/',
+        ) &&
+        plan.benefits?.[service]
+        ? service
+        : null;
     const summary =
       'https://portal.medica.com/visitor/sbcsearch/docdisplay?plancode=2027-' +
       plan.id +
@@ -938,6 +956,7 @@ export function drugService(plan, entries, ncTiers) {
     careFirstExchange.test(plan.id) ||
     plan.id?.startsWith('61589ID') ||
     plan.id?.startsWith('56503FL') ||
+    plan.medica2026 ||
     medica.test(plan.id) ||
     kaiserRegions[plan.id?.slice(0, 7)] ||
     plan.retail?.laBlue ||

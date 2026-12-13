@@ -2814,3 +2814,24 @@ test('Wellmark uses only the selected year and local benefit schedule for Blue R
   ])
     assert.equal(service(ia, tier), null);
 });
+
+test('Minnesota Medica historical charges stay with their exact standard 2026 plans', () => {
+  const read = (path) => JSON.parse(readFileSync(new URL('../site/us/' + path + '.json', import.meta.url)));
+  const schedules = read('standards/MN2026');
+  const { plans } = read('data/MN/' + read('data/MN')['27053'][2]);
+  const base = plans.find((p) => p.id === '31616MN0420005');
+  for (const [year, change] of [
+    [2027, {}],
+    [2026, { suffix: '05' }],
+    [2026, { ded: [0] }],
+    [2026, { id: '31616MN0420011' }],
+  ]) {
+    const p = { ...base, ...change };
+    attachHistorical(p, schedules, year);
+    assert.deepEqual(p.benefits, {});
+  }
+  attachHistorical(base, schedules, 2026);
+  assert.equal(estimateCare(base, [{ service: 'Specialist', allowed: 200 }]).owe, 150);
+  assert.equal(drugService(base, [['Tier 2 · Preferred generic', '000']]), 'Generic drugs');
+  assert.equal(drugService(base, [['Tier 2 · Preferred generic · Check eligibility', '001']]), null);
+});

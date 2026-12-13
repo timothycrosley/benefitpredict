@@ -2095,7 +2095,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.selectOption('#state', 'MN');
     await page.selectOption('#county', '27053');
     await page.waitForSelector('#standardDesigns:not([hidden])');
-    assert.ok(!urls.some((u) => u.includes('/standards/MN') || u.includes('/premiums/MN')));
+    assert.ok(!urls.some((u) => u.includes('/standards/MN2027') || u.includes('/premiums/MN')));
     await page.click('#currentPremiums > summary');
     await page.waitForSelector('#referenceResults strong');
     assert.match(await page.textContent('#referenceResults'), /482.92/);
@@ -2116,6 +2116,22 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     assert.equal(await page.locator('#standardDesigns li').count(), 4);
     assert.match(await page.textContent('#year'), /2026 historical/);
     await audit();
+    await mode('medicines');
+    await page.waitForSelector('#drug:enabled');
+    await page.fill('#drug', 'allopurinol 100mg');
+    await page
+      .locator('#drugChoices button')
+      .filter({ hasText: /allopurinol 100 MG Oral Tablet/i })
+      .first()
+      .click();
+    await page.fill('#rxPrice', '100');
+    const mnDrug = page.locator('#drugPlans article').filter({ hasText: '31616MN0420005' });
+    assert.match(await mnDrug.textContent(), /Preferred generic.*First fill · \$30[.]00/);
+    assert.doesNotMatch(
+      await page.locator('#drugPlans article').filter({ hasText: '31616MN0420011' }).textContent(),
+      /First fill/,
+    );
+    await mode('results');
     await page.selectOption('#county', '27001');
     assert.equal(await quotes.count(), 0);
     await page.waitForSelector('#standardDesigns:not([open])');
