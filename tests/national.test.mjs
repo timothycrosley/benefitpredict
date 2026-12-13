@@ -2121,7 +2121,7 @@ test('CareFirst Virginia separates direct Silver pricing and honors per-person v
   );
 });
 
-import { kentuckyCoverage } from '../site/us/design-retail.mjs';
+import { ambetterCoverage as kentuckyCoverage, combineIllinois } from '../site/us/design-retail.mjs';
 test('Kentucky Ambetter prices eligible drugs and services under each 2027 variant', () => {
   const read = (name) =>
     JSON.parse(readFileSync(new URL('../site/us/standards/KY2027' + name + '.json', import.meta.url)));
@@ -2156,4 +2156,48 @@ test('Kentucky Ambetter prices eligible drugs and services under each 2027 varia
   assert.equal(estimate('06-01', [line('Imaging', 8000), line(pantoprazole.service)]), 7900);
   assert.equal(estimate('05-05', [line('Primary care'), line('Imaging')]), 55);
   assert.equal(estimate('02-01', [line('Virtual 24/7 primary care')]), 0);
+});
+
+test('Illinois Ambetter coverage joins only exact drug IDs and keeps each insurer’s own tier', () => {
+  const read = (suffix) =>
+    JSON.parse(readFileSync(new URL('../site/us/standards/IL2027' + suffix + '.json', import.meta.url)));
+  const blue = read(''),
+    other = read('-ambetter');
+  const primary = read('-retail'),
+    additional = read('-ambetter-retail');
+  const merged = combineIllinois(primary, additional);
+  const matched = merged.rows.filter((r) => r[3]);
+  assert.ok(matched.length > 800);
+  assert.ok(matched.every((r) => r[1] && r[1] === r[2].IL[1]));
+  assert.equal(merged.rows.length, primary.rows.length + additional.rows.length - matched.length);
+  const pill = matched.find((row) => row[1] === '251872');
+  const gold = other.plans.find((plan) => plan.id === '27833IL0140019-01');
+  const champion = blue.plans.find((plan) => plan.id === 'ghsh30bav');
+  assert.equal(illinoisCoverage(champion, pill).service, 'Preferred generic drugs');
+  assert.equal(illinoisCoverage(gold, pill).service, 'Generic drugs');
+  assert.deepEqual(illinoisCoverage(gold, pill).warnings, ['Quantity limit']);
+  assert.equal(
+    illinoisCoverage(
+      gold,
+      merged.rows.find((r) => !r[1] && !r[2].IL),
+    ).service,
+    null,
+  );
+  assert.equal(
+    illinoisCoverage(
+      champion,
+      merged.rows.find((r) => !r[3] && r[2].IL),
+    ).service,
+    null,
+  );
+  assert.ok(!primary.rows.some((r) => r[2].IL));
+  const lines = Object.keys(champion.benefits).map((service) => ({ service, amount: 250, count: 1 }));
+  for (const plan of other.plans) {
+    assert.ok(designCosts(plan, lines), plan.id);
+    assert.equal(plan.benefits['Eligible preventive care'], 'No Charge');
+    for (const row of additional.rows) {
+      const { service } = kentuckyCoverage(row);
+      if (service) assert.ok(plan.benefits[service]);
+    }
+  }
 });

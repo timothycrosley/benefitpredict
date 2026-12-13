@@ -25,7 +25,31 @@ const flags = {
   OC: 'Oral cancer drug limit',
 };
 
+// Both sources can name the same drug differently. Keep unmatched rows
+// separate and join only on a specific, nonempty RxNorm product code.
+export function combineIllinois(blue, ambetter) {
+  const rows = blue.rows.map(([label, id, tiers]) => [label, id, { ...tiers }]);
+  const byCode = new Map(rows.filter((r) => r[1]).map((r) => [r[1], r]));
+  for (const entry of ambetter.rows) {
+    const [name, id] = entry;
+    const match = id && byCode.get(id);
+    if (match) {
+      match[2].IL = entry;
+      match.push(name);
+    } else rows.push([name, id, { IL: entry }]);
+  }
+  return { rows, urls: { ...blue.urls, ...ambetter.urls } };
+}
+
 export function coverage(plan, row) {
+  if (plan.drugList === 'IL')
+    return row[2].IL
+      ? ambetterCoverage(row[2].IL)
+      : {
+          service: null,
+          warnings: [],
+          reason: 'No matching Ambetter product code. Check the exact drug and dose.',
+        };
   const match = row[2][plan.drugList];
   const [number, note = '', page] = match || [];
   const service = tiers[plan.drugList?.at(-2)]?.[number - 1];
@@ -50,15 +74,15 @@ export function coverage(plan, row) {
   };
 }
 
-const kentuckyTiers = {
+const ambetterTiers = {
   PREFERREDGENERIC: ['1a', 'Preferred generic drugs'],
   GENERIC: ['1b', 'Generic drugs'],
   PREFERREDBRAND: ['2', 'Preferred brand drugs'],
   'NON-PREFERREDGENERIC-NON-PREFERREDBRAND': ['3', 'Non-preferred brand or generic drugs'],
   SPECIALTYDRUGS: ['4', 'Specialty drugs'],
 };
-export function kentuckyCoverage([, , tier, flags]) {
-  const [number, service] = kentuckyTiers[tier] || [];
+export function ambetterCoverage([, , tier, flags]) {
+  const [number, service] = ambetterTiers[tier] || [];
   const warnings = ['Preapproval required', 'Step therapy', 'Quantity limit'].filter(
     (_, i) => flags[i] === '1',
   );
@@ -100,7 +124,14 @@ export function renderRetail(
     survey?.manual();
     draw();
   };
+  const aliases = data.urls.IL ? data.rows.filter((r) => r[3]).map((r) => [r[3], r]) : [];
+  let lastLists;
+  const listKey = () =>
+    Array.from(new Set(visible().map((p) => p.drugList)))
+      .sort()
+      .join(',');
   search.oninput = () => {
+    lastLists = listKey();
     drug = survey = null;
     price.value = '';
     pricing.replaceChildren();
@@ -112,6 +143,13 @@ export function renderRetail(
       return;
     }
     const matches = searchRows(data.rows, query, true);
+    if (data.urls.IL || data.ambetterUnavailable) {
+      const included = new Set(matches);
+      for (const [, row] of searchRows(aliases, query, true)) if (!included.has(row)) matches.push(row);
+      const keys = new Set(visible().map((p) => p.drugList));
+      for (let i = matches.length - 1; i >= 0; i--)
+        if (!Object.keys(matches[i][2]).some((k) => keys.has(k))) matches.splice(i, 1);
+    }
     let start = 0;
     function more() {
       for (const row of matches.slice(start, start + 8)) {
@@ -148,7 +186,12 @@ export function renderRetail(
     results.replaceChildren();
     if (!drug) return;
     const row = drug;
-    const resolve = (plan) => (ky ? kentuckyCoverage(row) : coverage(plan, row));
+    const resolve = (plan) =>
+      data.ambetterUnavailable && plan.drugList === 'IL'
+        ? { service: null, warnings: [], reason: 'Ambetter drug data unavailable.' }
+        : ky
+          ? ambetterCoverage(row)
+          : coverage(plan, row);
     const plans = visible();
     const add = el('button', 'Add to yearly care', 'secondary');
     add.id = prefix + 'AddFill';
@@ -176,13 +219,14 @@ export function renderRetail(
       ),
     );
     for (const key of new Set(plans.map((p) => p.drugList))) {
+      if (!data.urls[key]) continue;
       const group = plans.filter((p) => p.drugList === key);
       const info = resolve(group[0]);
       const heading = el('p');
       heading.append(
         link(
-          ky
-            ? 'Ambetter Kentucky drug file (JSON) ↗'
+          ky || key === 'IL'
+            ? 'Ambetter ' + (ky ? 'Kentucky' : 'Illinois') + ' drug file (JSON) ↗'
             : (key.includes('h-') ? 'HMO and POS' : 'PPO') +
                 ' · ' +
                 key.at(-2) +
@@ -209,5 +253,8 @@ export function renderRetail(
     }
   }
   draw();
-  return draw;
+  return () => {
+    if (!drug && search.value && lastLists !== listKey()) search.oninput();
+    else draw();
+  };
 }

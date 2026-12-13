@@ -2514,7 +2514,8 @@ def test_virginia_carefirst_age_columns():
 def test_kentucky_exchange_variants():
     import pytest
 
-    from scripts.national_kentucky import HASHES, VARIANTS, charges
+    from scripts.national_ambetter_exchange import VARIANTS, charges
+    from scripts.national_kentucky import HASHES
 
     data = json.loads((SITE / "standards/KY2027.json").read_bytes())
     plans = {p["id"]: p for p in data["plans"]}
@@ -2537,3 +2538,27 @@ def test_kentucky_exchange_variants():
         == "$30 after deductible"
     )
     assert plans["72001KY0020015-05"]["benefits"]["Preferred brand drugs"] == "$20"
+
+
+def test_illinois_ambetter_areas_and_designs():
+    import pytest
+
+    from scripts.national_il_ambetter import HASHES, combine
+
+    directory = json.loads((SITE / "standards/IL2027.json").read_bytes())["counties"]
+    assert sum(a["ambetter"] for a in directory.values()) == 46
+    assert directory["17001"]["ambetter"] and directory["17031"]["ambetter"]
+    assert not directory["17111"]["ambetter"]
+    plans = json.loads((SITE / "standards/IL2027-ambetter.json").read_bytes())["plans"]
+    ids = set()
+    for p in plans:
+        for pid, link in [[p["id"], p["source"]], *p["also"]]:
+            assert pid not in ids and link.endswith("/" + pid + ".pdf")
+            assert pid.startswith("27833IL015") == p["dental"]
+            ids.add(pid)
+    assert ids == HASHES.keys() and len(ids) == 64
+    assert len(plans) == 42
+    assert sum(p["variant"] == "Base" for p in plans) == 15
+    p = plans[0]
+    with pytest.raises(ValueError, match="differing terms"):
+        combine([p, {**p, "max": [500]}])

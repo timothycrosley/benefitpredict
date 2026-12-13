@@ -195,6 +195,16 @@ export async function show(box, fips, county, state, serviceArea) {
   const ma = state === 'MA';
   const nm = state === 'NM';
   const il = state === 'IL';
+  let ambetter;
+  if (il && area.ambetter) {
+    try {
+      const response = await fetch('./standards/IL2027-ambetter.json');
+      if (!response.ok) throw new Error();
+      ambetter = await response.json();
+    } catch {
+      // Keep the independently sourced Blue Cross comparison available.
+    }
+  }
   let refreshRetail;
   const php = nm ? data.presbyterian : null;
   const pageIndex = nm ? php.areas[fips] : null;
@@ -204,7 +214,7 @@ export async function show(box, fips, county, state, serviceArea) {
     : maine
       ? [...data.plans, ...data.harvard]
       : il
-        ? data.plans.filter((plan) => plan.network !== 'blf' || area.pos)
+        ? [...data.plans.filter((plan) => plan.network !== 'blf' || area.pos), ...(ambetter?.plans ?? [])]
         : data.plans;
   const ageFields = el('div', null, 'fields');
   const ageNote = el('p', null, 'hint');
@@ -257,7 +267,16 @@ export async function show(box, fips, county, state, serviceArea) {
     return networks;
   }
   const optional = new Map();
+  const issuer = el('select');
+  const ilDental = el('input');
   function includeIllinois(plan) {
+    if (plan.drugList === 'IL')
+      return (
+        issuer.value !== 'blue' &&
+        plan.dental === ilDental.checked &&
+        (!plan.name.includes('Silver') || plan.variant === variant.value)
+      );
+    if (issuer.value === 'ambetter') return false;
     return (
       !(plan.id.startsWith('s') && plan.variant !== variant.value) &&
       (!optional.has(plan.network) || optional.get(plan.network).checked) &&
@@ -278,13 +297,43 @@ export async function show(box, fips, county, state, serviceArea) {
       ),
     );
     const fields = el('div', null, 'fields');
+    if (ambetter) {
+      issuer.id = 'ilIssuer';
+      issuer.append(
+        new Option('Both insurers', 'both'),
+        new Option('Blue Cross', 'blue'),
+        new Option('Ambetter', 'ambetter'),
+      );
+      field(fields, 'Insurer', issuer);
+      ilDental.type = 'checkbox';
+      ilDental.id = 'ilDental';
+      const label = el('label', null, 'check');
+      label.append(ilDental, ' Use Ambetter versions with vision and adult dental');
+      rates.append(
+        link('Ambetter service area ↗', ambetter.source),
+        label,
+        el(
+          'p',
+          'Confirm the plan ID on your quote. Identical medical designs share a card. Adult dental and vision costs are excluded.',
+          'hint',
+        ),
+      );
+      issuer.onchange = () => {
+        label.hidden = issuer.value === 'blue';
+        pharmacy.parentElement.hidden = issuer.value === 'ambetter';
+        for (const box of optional.values()) box.parentElement.hidden = issuer.value === 'ambetter';
+        update();
+      };
+      ilDental.onchange = update;
+    } else if (area.ambetter)
+      rates.append(el('p', 'Ambetter benefits unavailable. Reload the page to retry.', 'hint'));
     variant.id = 'ilVariant';
     for (const name of ['Base', 'Silver 73', 'Silver 87', 'Silver 94'])
       variant.append(new Option(name, name));
     pharmacy.id = 'ilPharmacy';
     pharmacy.append(new Option('Participating', 'other'), new Option('Preferred', 'preferred'));
     field(fields, 'Silver version on your quote', variant);
-    field(fields, 'Retail pharmacy where rates differ', pharmacy);
+    field(fields, 'Blue Cross retail pharmacy', pharmacy);
     variant.onchange = pharmacy.onchange = update;
     rates.append(fields, el('p', 'Other options · Include only if shown on your marketplace quote.', 'hint'));
     for (const [key, text] of [
@@ -346,13 +395,26 @@ export async function show(box, fips, county, state, serviceArea) {
           priceCatalog(),
         ]);
         if (!response.ok) throw new Error();
-        const listings = await response.json();
+        let listings = await response.json();
+        if (ambetter) {
+          try {
+            const other = await fetch('./standards/IL2027-ambetter-retail.json');
+            if (!other.ok) throw new Error();
+            listings = mod.combineIllinois(listings, await other.json());
+          } catch {
+            listings.ambetterUnavailable = true;
+          }
+        }
         content.replaceChildren(
           el(
             'p',
-            ky
-              ? '2027 Ambetter Kentucky drug list. Check your exact dose and pharmacy. Searches stay in your browser.'
-              : 'January 2027 BCBSIL drug lists. Confirm your exact product, strength and any changes with the insurer. Searches stay in your browser.',
+            listings.ambetterUnavailable
+              ? 'Ambetter drug data unavailable. Only Blue Cross drug listings and prices are available. Reload the page to retry.'
+              : ky
+                ? '2027 Ambetter Kentucky drug list. Check your exact dose and pharmacy. Searches stay in your browser.'
+                : ambetter
+                  ? '2027 Blue Cross and Ambetter drug lists. Only matching product codes link the same medicine across insurers. Missing matches need confirmation. Searches stay in your browser.'
+                  : 'January 2027 BCBSIL drug lists. Confirm your exact product, strength and any changes with the insurer. Searches stay in your browser.',
             'hint',
           ),
         );
@@ -784,7 +846,9 @@ export async function show(box, fips, county, state, serviceArea) {
               : 'Standard ') +
           plan.name +
           (ky ? ' · ' + plan.id + (plan.variant !== 'Base' ? ' · ' + plan.variant : '') : '') +
-          (nm || (il && plan.id.startsWith('s')) ? ' · ' + plan.variant : '') +
+          (nm || (il && (plan.id.startsWith('s') || (plan.drugList === 'IL' && plan.name.includes('Silver'))))
+            ? ' · ' + plan.variant
+            : '') +
           ' ↗',
         plan.source,
       ),
@@ -810,6 +874,13 @@ export async function show(box, fips, county, state, serviceArea) {
       rule,
       care,
     );
+    if (il && plan.drugList === 'IL') {
+      const documents = el('p', null, 'small');
+      documents.append('Plan documents · ');
+      for (const [id, url] of [[plan.id, plan.source], ...plan.also])
+        documents.append(link(id + ' ↗', url), ' ');
+      card.insertBefore(documents, rule);
+    }
     if (il && plan.firstPrimaryCopay)
       card.insertBefore(
         el(
@@ -1103,15 +1174,17 @@ export async function show(box, fips, county, state, serviceArea) {
         ? 'Estimate 2027 in-network Ambetter care and compare your monthly quotes after savings. Confirm which designs kynect offers at your address. Anthem is outside this calculator. The main comparison uses 2026 plans.'
         : va
           ? 'Compare in-network CareFirst benefits for 2027. Enter monthly quotes after savings to rank plans. Standard Silver costs exclude income-based reductions. The main comparison uses 2026 plans.'
-          : il
-            ? 'Estimate 2027 care on Blue Cross and Blue Shield of Illinois plans. Enter your monthly quotes after savings to compare annual totals. The main comparison still uses 2026 plans.'
-            : nm
-              ? 'Compare 2027 BCBS New Mexico and Presbyterian plans, including selected reduced-cost versions. The main comparison still shows 2026 plans. Each plan name links to its 2027 benefit summary.'
-              : ma
-                ? 'The main plan cards use 2026 data. Use this 2027 directory to check product names, then estimate care if you qualify for ConnectorCare.'
-                : maine
-                  ? 'Compare seven Clear Choice designs or select Harvard Pilgrim for plan-specific costs, including reduced Silver levels. Use the version confirmed by CoverME.gov. Availability varies by ZIP. The main comparison uses 2026 plans.'
-                  : 'Compare 2027 standard designs. Check the exact design on your plan. Silver 73, 87 and 94 require eligibility for reduced cost sharing. Other designs and insurer exceptions can differ.',
+          : ambetter
+            ? 'Compare 2027 Blue Cross and Ambetter care costs. Enter monthly quotes after savings to compare annual totals. The main comparison still uses 2026 plans.'
+            : il
+              ? 'Estimate 2027 care on Blue Cross and Blue Shield of Illinois plans. Enter your monthly quotes after savings to compare annual totals. The main comparison still uses 2026 plans.'
+              : nm
+                ? 'Compare 2027 BCBS New Mexico and Presbyterian plans, including selected reduced-cost versions. The main comparison still shows 2026 plans. Each plan name links to its 2027 benefit summary.'
+                : ma
+                  ? 'The main plan cards use 2026 data. Use this 2027 directory to check product names, then estimate care if you qualify for ConnectorCare.'
+                  : maine
+                    ? 'Compare seven Clear Choice designs or select Harvard Pilgrim for plan-specific costs, including reduced Silver levels. Use the version confirmed by CoverME.gov. Availability varies by ZIP. The main comparison uses 2026 plans.'
+                    : 'Compare 2027 standard designs. Check the exact design on your plan. Silver 73, 87 and 94 require eligibility for reduced cost sharing. Other designs and insurer exceptions can differ.',
     ),
     rates,
     ...(maine ? [silverLimits(data), maineOptions] : []),
@@ -1129,6 +1202,15 @@ export async function show(box, fips, county, state, serviceArea) {
           el(
             'p',
             'Use freestanding lab and imaging prices. Check preapproval before tests or scans. Virtual primary care excludes specialists. For a covered 30-day fill, confirm the drug tier on each plan. Clear Cost uses one generic tier. Other Presbyterian plans use one specialty tier. Insulin, preventive and behavioral health drugs can have lower costs.',
+            'hint',
+          ),
+        ]
+      : []),
+    ...(ambetter
+      ? [
+          el(
+            'p',
+            'For Ambetter, search by medicine to distinguish tier 1b generics from tier 3 non-preferred drugs. Both specialty options use tier 4. Office labs and freestanding surgery prices apply. Check eligibility for free Virtual 24/7 primary care with the designated provider.',
             'hint',
           ),
         ]

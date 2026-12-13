@@ -2404,7 +2404,7 @@ async function selectCounty() {
   $('standardDesigns').hidden = !['CT', 'MN', 'ME', 'MA', 'NM', 'IL'].includes(state.value);
   $('standardDesigns').querySelector('summary').textContent =
     state.value === 'IL'
-      ? '2027 Illinois · Compare Blue Cross care costs and personal quotes'
+      ? '2027 Illinois · Compare plan benefits, medicines and personal quotes'
       : state.value === 'NM'
         ? '2027 New Mexico · Compare BCBS and Presbyterian plans'
         : state.value === 'MA'
