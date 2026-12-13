@@ -37,7 +37,7 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 | New Jersey | 2027 | 21 | 40 | 14 | 14 | 17 | 2,960 | 1,544 | 100,256 | 10,784 | 74 | 150 |
 | New Mexico | 2026 | 33 | 25 | 8 | 6 | 0 | 410 | 246 | 17,681 | 0 | 44 | 245 |
 | New York | 2027 | 62 | 236 | 0 | 0 | 0 | 7,716 | 0 | 228,292 | 0 | 190 | 861 |
-| North Carolina | 2027 | 100 | 251 | 85 | 85 | 63 | 3,266 | 1,444 | 117,841 | 14,503 | 113 | 841 |
+| North Carolina | 2027 | 100 | 251 | 251 | 98 | 63 | 3,266 | 1,444 | 117,841 | 14,503 | 113 | 841 |
 | North Dakota | 2027 | 53 | 46 | 30 | 30 | 44 | 197 | 144 | 11,406 | 6,048 | 45 | 30 |
 | Ohio | 2027 | 88 | 149 | 139 | 139 | 72 | 2,771 | 1,814 | 116,943 | 26,064 | 188 | 652 |
 | Oklahoma | 2027 | 77 | 147 | 147 | 147 | 42 | 1,181 | 743 | 33,643 | 5,456 | 130 | 207 |
@@ -83,13 +83,13 @@ Local pricing covers 99 billing codes across the available schedules. 3,839 base
 
 Ambetter supplies billing group rates in 1,608 counties and Kaiser in 115. Both have data in 30 counties. Moda supplies billing group rates in 78 counties. Sanford adds county benchmarks in 93 counties without a direct plan match. These examples do not establish that a specific office provides a service.
 
-Using the 2026-12-09 CMS price snapshot, 3,983 products match an insurer list, including 1,146 priced per gram or milliliter. Of the matched products, 3,947 have an interpretable cost-sharing rule on at least one standard plan. The Rx estimates column counts the 4,043 plans with at least one such product. Individual restrictions, differing rules and missing local matches can still prevent a specific estimate.
+Using the 2026-12-09 CMS price snapshot, 3,983 products match an insurer list, including 1,146 priced per gram or milliliter. Of the matched products, 3,948 have an interpretable cost-sharing rule on at least one standard plan. The Rx estimates column counts the 4,056 plans with at least one such product. Individual restrictions, differing rules and missing local matches can still prevent a specific estimate.
 
 Another 45 Kaiser plans support a prescription estimate using a pharmacy quote for a single listed tier (DC 11, GA 24, MD 10). The check uses gabapentin. These lists omit strengths, so the Rx estimates column excludes them. Confirm the dose and formulation before relying on a quote.
 
 5,049 plans have at least one searchable additional benefit. California, Colorado, DC, Georgia, Idaho, Maryland, Nevada, New Jersey, New York, Oregon, Pennsylvania, Rhode Island and Vermont use 2027 state files. Their historical 2026 catalogs are excluded from the totals.
 
-6,163 plans across 3,104 county areas. 4,246 plans have matched drug lists and 3,454 include insurer-level denial counts. 1,853 counties have rate examples.
+6,163 plans across 3,104 county areas. 4,412 plans have matched drug lists and 3,454 include insurer-level denial counts. 1,853 counties have rate examples.
 
 3,420,640 clinician listings (430,417 matched, 803,030 with Medicare telehealth evidence), 86,387 retail pharmacy registrations (33,392 matched), 5,154 hospitals and 17,561 health centers.
 

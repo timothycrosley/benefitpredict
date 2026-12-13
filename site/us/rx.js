@@ -1,4 +1,5 @@
 import {
+  displayDrugTier,
   drugService,
   formularyRows,
   historicalNote,
@@ -230,7 +231,7 @@ function show(name) {
     if (rules) {
       matches++;
       for (const [tier, flags, note] of rules) {
-        const line = node('p', tier + ' ');
+        const line = node('p', displayDrugTier(tier) + ' ');
         for (const [i, label] of ['Preapproval required', 'Step therapy', 'Quantity limit'].entries()) {
           if (flags[i] === '1') line.append(node('span', label, 'flag'));
         }
@@ -291,7 +292,13 @@ function show(name) {
         ),
       );
     if (plan.links?.['Drug list']) {
-      const a = node('a', 'Insurer drug list ↗');
+      const directory = plan.links['Drug list'];
+      const listName = directory.includes('/bcbsnc-comm-formulary5/')
+        ? 'Essential Q (D)'
+        : directory.includes('/bcbsnc-comm-formulary6/')
+          ? 'Essential QS (F)'
+          : 'Insurer drug list';
+      const a = node('a', listName + ' ↗');
       a.href = plan.links['Drug list'];
       row.append(a);
     }

@@ -1290,3 +1290,40 @@ test('Kaiser retail estimates follow the regional guide and variant, keeping mix
   }
   assert.equal(schedules, 87);
 });
+
+test('Blue Cross NC lists restrictions but estimates only reviewed uniform retail tiers', () => {
+  const read = (name) => JSON.parse(readFileSync(new URL('../site/us/' + name + '.json', import.meta.url)));
+  const plans = new Map();
+  for (const [, , key] of Object.values(read('data/NC'))) {
+    for (const p of read('data/NC/' + key).plans) if (p.id.startsWith('11512NC')) plans.set(p.id, p);
+  }
+  assert.equal(plans.size, 166);
+  const mapping = read('rx/NC');
+  const lists = new Set([...plans.keys()].map((pid) => mapping[pid]));
+  assert.equal(lists.size, 1);
+  const list = read('rx/' + [...lists][0]);
+  assert.equal(list.year, 2027);
+  assert.equal(list.rows.length, 4223);
+  assert.equal(list.sources.length, 2);
+  assert.equal(list.rules.length, 8);
+  const [, index] = list.rows.find(([, , code]) => code === '251872');
+  assert.deepEqual(list.rules[index], ['GENERIC-BRAND-SPECIALTY', '000']);
+  const restricted = list.rules.find(([, flags]) => flags === '111');
+  let priced = 0;
+  for (const p of plans.values()) {
+    const rules = planDrugRules(p, [restricted]);
+    assert.equal(rules[0][1], '111');
+    const item = { allowed: 100, rules: new Map([[p.id, rules]]) };
+    const estimate = estimateCare(p, [item]);
+    if (!estimate) {
+      assert.match(rules[0][2], /without a specific tier/);
+      continue;
+    }
+    priced++;
+    assert.equal(estimate.owe, 100);
+    assert.equal(estimateCare(p, [item], 8680, 8680).owe, 20);
+    assert.equal(estimateCare({ ...p, links: {} }, [item]), null);
+    assert.equal(estimateCare({ ...p, benefits: { ...p.benefits, 'Specialty drugs': '$50' } }, [item]), null);
+  }
+  assert.equal(priced, 13);
+});

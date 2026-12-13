@@ -1104,6 +1104,22 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     );
     await audit();
     await page.setViewportSize({ width: 360, height: 800 });
+    await page.selectOption('#state', 'NC');
+    await page.selectOption('#county', '37119');
+    await mode('medicines');
+    await page.waitForSelector('#drug:enabled');
+    await page.fill('#drug', 'pantoprazole 20mg');
+    await page
+      .locator('#drugChoices button')
+      .filter({ hasText: 'pantoprazole 20 MG Delayed Release Oral Tablet' })
+      .first()
+      .click();
+    const ncBronze = page.locator('#drugPlans article').filter({ hasText: '11512NC0060059' });
+    assert.match(await ncBronze.textContent(), /Listed · tier unspecified.*All five tiers/);
+    assert.match(await ncBronze.textContent(), /Essential Q \(D\)/);
+    await page.fill('#rxPrice', '31.25');
+    assert.match(await ncBronze.textContent(), /First fill · \$31.25/);
+    await audit();
     await page.selectOption('#state', 'LA');
     await page.selectOption('#county', '22001');
     await mode('medicines');

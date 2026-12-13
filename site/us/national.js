@@ -7,6 +7,7 @@ import { hsaProjection, checkLine } from './checks.mjs';
 import { storageKey, snapshot, decode, restoreFields, shortlist, parseShortlist } from './saved.mjs';
 import { showStateHelp } from './assistance.js';
 import {
+  displayDrugTier,
   attachHistorical,
   historicalNote,
   attachRetail,
@@ -736,7 +737,7 @@ function card(
     if (!entries) line.append('Coverage unverified');
     else
       for (const [tier, flags, note] of entries) {
-        line.append(tier + ' ');
+        line.append(displayDrugTier(tier) + ' ');
         for (const [i, text] of ['Preapproval required', 'Step therapy', 'Quantity limit'].entries())
           if (flags[i] === '1') line.append(element('span', text, 'flag'));
         if (flags.includes('?')) line.append('Check restrictions');

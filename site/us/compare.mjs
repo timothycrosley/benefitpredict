@@ -289,7 +289,20 @@ function louisianaTier(count, label, product) {
     : null;
 }
 
+export function displayDrugTier(tier) {
+  return tier === 'GENERIC-BRAND-SPECIALTY' ? 'Listed · tier unspecified' : tier;
+}
+
 export function planDrugRules(plan, rules, productName) {
+  if (rules && plan.id?.startsWith('11512NC')) {
+    return rules.map(([tier, flags]) => [
+      tier,
+      flags,
+      verifiedTierService(plan, tier)
+        ? 'All five tiers have the same retail cost sharing'
+        : 'The insurer lists this drug without a specific tier. Check the plan’s drug list for your tier.',
+    ]);
+  }
   if (rules && plan.id?.startsWith('89942GA')) {
     return rules.map((entry) => {
       const [tier, flags, note] = entry;
@@ -353,9 +366,48 @@ const kaiserTiers = {
 };
 const kaiserRegions = { '89942GA': 'ga', '90296MD': 'mas/md', '94506DC': 'mas/dc' };
 
+// Reviewed 2027 Blue Cross NC Bronze 8700 summaries. Each lists the
+// same terms for all five tiers. Never assign an individual drug a tier.
+const ncBronze = {
+  '0060059': 'Advantage_Bronze_8700',
+  '0430010': 'Care_Bronze_8700',
+  '0430088': 'Care_Bronze_8700',
+  '0430089': 'Care_Bronze_8700',
+  '0430090': 'Care_Bronze_8700',
+  '0430091': 'Care_Bronze_8700',
+  '0100079': 'Value_Bronze_8700',
+  '0100080': 'Value_Bronze_8700',
+  '0390046': 'Home_Bronze_8700_with_UNC_Health_Alliance',
+  '0390047': 'Home_Bronze_8700_with_UNC_Health_Alliance',
+  '0390048': 'Home_Bronze_8700_with_UNC_Health_Alliance',
+  '0410061': 'Local_Bronze_8700_with_Atrium_Health',
+  '0410064': 'Local_Bronze_8700_with_Atrium_Health',
+};
+
 // Match the current variant and summary before using a published schedule.
 // The same HIOS ID can have different benefits in an older catalog.
 export function verifiedTierService(plan, tier) {
+  if (plan.id?.startsWith('11512NC')) {
+    const document = ncBronze[plan.id.slice(7)];
+    if (!document || tier !== 'GENERIC-BRAND-SPECIALTY' || plan.missingReduction || plan.suffix) return null;
+    const expected =
+      'https://buyonline.bcbsnc.com/assets/bol/public/pdf/sbc/Blue_' +
+      document +
+      '_HSA_Eligible_Plus_2027.pdf';
+    if (
+      plan.links?.['Summary of benefits'] !== expected ||
+      plan.ded?.length !== 1 ||
+      plan.ded[0] !== 8700 ||
+      plan.max?.[0] !== 8700
+    )
+      return null;
+    const labels = ['Generic drugs', 'Preferred brand drugs', 'Non-preferred brand drugs', 'Specialty drugs'];
+    return labels.every(
+      (label) => plan.benefits[label] === '0.00% Coinsurance after deductible' && !plan.limits?.[label],
+    )
+      ? labels[0]
+      : null;
+  }
   const region = kaiserRegions[plan.id?.slice(0, 7)];
   if (region) {
     const file = region + '/individual-family/2027/' + plan.id + '-' + (plan.suffix || '01') + '-en-2027.pdf';
@@ -441,7 +493,7 @@ export function drugService(plan, entries) {
   if (
     kaiserRegions[plan.id?.slice(0, 7)] ||
     plan.retail?.laBlue ||
-    /^(21032CO|45142NV|15983PA)/.test(plan.id) ||
+    /^(21032CO|45142NV|15983PA|11512NC)/.test(plan.id) ||
     tier.startsWith('TIER-')
   )
     return verifiedTierService(plan, tier);

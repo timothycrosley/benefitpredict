@@ -188,3 +188,5 @@ https://legacy.providerlookuponline.com/mrf/optumrx/drugs/2877216/JSON_Drugs_UHC
 https://legacy.providerlookuponline.com/mrf/optumrx/drugs/2877216/JSON_Drugs_UHCWYEX_HIX.json
 https://www.bcbsil.com/aca-json/il/drugs_il-1.json
 https://www.bcbsnm.com/aca-json/nm/drugs_nm-1.json
+https://assets.bcbsnc.com/assets/cms/data/drugs-1.json
+https://assets.bcbsnc.com/assets/cms/data/drugs-2.json

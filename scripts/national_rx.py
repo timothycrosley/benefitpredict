@@ -164,6 +164,17 @@ def publish(cache, out, *, supplement=False):
         for pid, values in items.items():
             grouped[pid].update(values)
             links[pid].add(url)
+    if not supplement:
+        nc = {
+            pid
+            for pid, year in plans.items()
+            if pid.startswith("11512NC") and year == 2027
+        }
+        for pid in nc:
+            if len(links[pid]) != 2 or len(grouped[pid]) < 4000:
+                raise ValueError(
+                    "Review incomplete Blue Cross NC drug files for " + pid
+                )
     check_sources(out, unavailable)
     out.mkdir(exist_ok=True, parents=True)
     mapping = defaultdict(dict)
