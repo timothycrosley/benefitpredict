@@ -13,10 +13,12 @@ from bs4 import BeautifulSoup
 if __package__:
     from .national import SITE, save
     from .national_dc import fee, schedule
+    from .national_kaiser_retail import apply_retail
     from .national_sbc import examples, fetch, numbers
 else:
     from national import SITE, save
     from national_dc import fee, schedule
+    from national_kaiser_retail import apply_retail
     from national_sbc import examples, fetch, numbers
 
 MIA = "https://www.apps.insurance.maryland.gov/ACARateDisclosure/AllRecentDecision.aspx"
@@ -288,7 +290,7 @@ CF_DESIGNS = {
     0: (10000, [30, 65, 80, 500, 30, 65, 250, 15, 50]),
 }
 KP_DESIGNS = {
-    "01-01": [20, 40, 40, 750, 30, 65, 500, 15, "55d"],
+    "01-01": [20, 40, 40, 750, 30, 65, 500, 15, 55],
     "07-01": ["0d"] * 9,
     "09-01": ["0d"] * 9,
     "11-01": [40, "50d", "50d", "40%d", "40%d", "40%d", "40%d", 20, "40%d"],
@@ -330,6 +332,7 @@ def kaiser(cache, p):
             rx = values.pop(0) if len(values) == 3 else 0
             cap, group = values
             changes = schedule(d, rx, cap, group, KP_DESIGNS[pid[-2:] + "-" + suffix])
+        apply_retail(cache, pid, suffix, changes, url)
         changes["examples"] = examples(text)
         if suffix == "01":
             p.update(changes, name=name)

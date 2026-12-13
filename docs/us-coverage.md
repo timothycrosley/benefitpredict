@@ -73,7 +73,7 @@ All three standardized patient cost examples (birth, diabetes and fracture) are 
 
 Complete family deductible and out-of-pocket thresholds are available for 5,616 of 6,163 base products. This requires both per-person and group amounts for all medical and drug balances. A missing drug threshold alone does not block a medical estimate.
 
-The median initial compressed county plan JSON is 15.2 KiB. The largest is 90.6 KiB. This calculation uses gzip level 6 and excludes the application shell and separately loaded data.
+The median initial compressed county plan JSON is 15.3 KiB. The largest is 90.6 KiB. This calculation uses gzip level 6 and excludes the application shell and separately loaded data.
 
 Clinician data loads on demand for one county. The median compressed directory is 2.7 KiB and the largest is 791.4 KiB, including its index and all name groups. Search and plan filters run locally.
 
@@ -84,6 +84,8 @@ Local pricing covers 99 billing codes across the available schedules. 3,839 base
 Ambetter supplies billing group rates in 1,608 counties and Kaiser in 115. Both have data in 30 counties. Moda supplies billing group rates in 78 counties. Sanford adds county benchmarks in 93 counties without a direct plan match. These examples do not establish that a specific office provides a service.
 
 Using the 2026-12-09 CMS price snapshot, 3,983 products match an insurer list, including 1,146 priced per gram or milliliter. Of the matched products, 3,947 have an interpretable cost-sharing rule on at least one standard plan. The Rx estimates column counts the 4,043 plans with at least one such product. Individual restrictions, differing rules and missing local matches can still prevent a specific estimate.
+
+Another 45 Kaiser plans support a prescription estimate using a pharmacy quote for a single listed tier (DC 11, GA 24, MD 10). The check uses gabapentin. These lists omit strengths, so the Rx estimates column excludes them. Confirm the dose and formulation before relying on a quote.
 
 5,049 plans have at least one searchable additional benefit. California, Colorado, DC, Georgia, Idaho, Maryland, Nevada, New Jersey, New York, Oregon, Pennsylvania, Rhode Island and Vermont use 2027 state files. Their historical 2026 catalogs are excluded from the totals.
 

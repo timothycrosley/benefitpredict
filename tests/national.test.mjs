@@ -1242,3 +1242,51 @@ test('Louisiana Blue matches the pharmacy design, formulation and exact summary'
   ).plan;
   assert.equal(cost(reduced, 'GENERIC-BRAND', generic), 7);
 });
+
+test('Kaiser retail estimates follow the regional guide and variant, keeping mixed benefits unpriced', () => {
+  const read = (path) => JSON.parse(readFileSync(new URL('../site/us/' + path + '.json', import.meta.url)));
+  const plans = new Map();
+  for (const state of ['GA', 'DC', 'MD']) {
+    for (const county of Object.keys(read('data/' + state))) {
+      for (const p of read('data/' + state + '27/' + county).plans) {
+        if (/^(89942GA|90296MD|94506DC)/.test(p.id)) plans.set(p.id, p);
+      }
+    }
+  }
+  assert.equal(plans.size, 45);
+  let schedules = 0;
+  for (const base of plans.values()) {
+    const state = base.id.slice(5, 7);
+    const mapping = read('rx/2027/' + state);
+    const data = read('rx/2027/' + mapping[base.id]);
+    const row = price(base, Object.keys(base.rates)[0], 40, -1);
+    for (const variant of [null, ...Object.keys(base.variants || {})]) {
+      const p = variant ? applySavings(row, { credit: 0, variant }, -1).plan : base;
+      schedules++;
+      const fill = (tier) => ({ allowed: 1000, rules: new Map([[p.id, planDrugRules(p, [[tier, '000']])]]) });
+      const labels = [...new Set(data.rules.map(([tier]) => tier))];
+      for (const label of labels) {
+        const item = fill(label);
+        if (
+          label.includes('/') ||
+          !label.startsWith('Tier ') ||
+          label.includes('preventive') ||
+          (p.id === '94506DC0390010' && label.includes('specialty'))
+        ) {
+          assert.equal(estimateCare(p, [item]), null);
+          continue;
+        }
+        assert.ok(estimateCare(p, [item]), p.id + label);
+        assert.equal(estimateCare({ ...p, links: {} }, [item]), null);
+        if (variant) assert.equal(estimateCare({ ...p, links: base.links }, [item]), null);
+        if (p.id === '90296MD0610001' && label.includes('preferred brand'))
+          assert.equal(estimateCare(p, [item]).owe, 55);
+        if (p.id === '90296MD0610001' && label.includes('specialty'))
+          assert.equal(estimateCare(p, [item]).owe, 300);
+        if (state === 'GA' && label.includes('specialty'))
+          assert.match(item.rules.get(p.id)[0][2], /exception process/);
+      }
+    }
+  }
+  assert.equal(schedules, 87);
+});

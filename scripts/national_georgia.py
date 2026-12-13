@@ -9,8 +9,10 @@ from pathlib import Path
 
 if __package__:
     from .national import SITE, quality_ratings, read_plans, save
+    from .national_kaiser_retail import apply_retail
 else:
     from national import SITE, quality_ratings, read_plans, save
+    from national_kaiser_retail import apply_retail
 
 # Snapshot from https://georgiaaccess.gov/public-use-files/
 BASE = "https://georgiaaccess.gov/wp-content/uploads/sites/4/2026/"
@@ -55,6 +57,11 @@ def build(cache, out):
     grouped = dict(read_plans(files, {}, {"GA": index}, areas, 2027, True, ratings, {}))
     assert grouped.keys() == index.keys()
     plans = {p["id"]: p for local in grouped.values() for p in local}
+    for pid, plan in plans.items():
+        if pid.startswith("89942GA"):
+            apply_retail(folder, pid, "01", plan, plan["links"]["Summary of benefits"])
+            for suffix, variant in plan.get("variants", {}).items():
+                apply_retail(folder, pid, suffix, variant, variant["summary"])
     # Cross-check the national issuer/type score against the state's plan IDs.
     quality = {
         r["planid"]: int(r["overallratingvalue"])

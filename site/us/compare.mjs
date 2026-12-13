@@ -290,6 +290,17 @@ function louisianaTier(count, label, product) {
 }
 
 export function planDrugRules(plan, rules, productName) {
+  if (rules && plan.id?.startsWith('89942GA')) {
+    return rules.map((entry) => {
+      const [tier, flags, note] = entry;
+      if (kaiserTiers.ga.indexOf(tier) < 2 || !verifiedTierService(plan, tier)) return entry;
+      return [
+        tier,
+        flags,
+        [note, 'Requires approval through the exception process'].filter(Boolean).join(' · '),
+      ];
+    });
+  }
   if (rules && plan.retail?.laBlue) {
     return rules.map(([label, flags]) => {
       const tier = louisianaTier(plan.retail.charges.length, label, productName);
@@ -326,9 +337,42 @@ export function planDrugRules(plan, rules, productName) {
   });
 }
 
+const kaiserTiers = {
+  ga: [
+    'Tier 2 (preferred generic)',
+    'Tier 3 (preferred brand)',
+    'Tier 4 (non-preferred)',
+    'Tier 5 (specialty)',
+  ],
+  mas: [
+    'Tier 1 (preferred generic)',
+    'Tier 2 (preferred brand or higher-cost generic)',
+    'Tier 3 (non-preferred)',
+    'Tier 4 (specialty)',
+  ],
+};
+const kaiserRegions = { '89942GA': 'ga', '90296MD': 'mas/md', '94506DC': 'mas/dc' };
+
 // Match the current variant and summary before using a published schedule.
 // The same HIOS ID can have different benefits in an older catalog.
 export function verifiedTierService(plan, tier) {
+  const region = kaiserRegions[plan.id?.slice(0, 7)];
+  if (region) {
+    const file = region + '/individual-family/2027/' + plan.id + '-' + (plan.suffix || '01') + '-en-2027.pdf';
+    if (
+      plan.missingReduction ||
+      !plan.links?.['Summary of benefits']?.endsWith('/summary-of-benefits/' + file)
+    )
+      return null;
+    const index = (region === 'ga' ? kaiserTiers.ga : kaiserTiers.mas).indexOf(tier);
+    const service = [
+      'Generic drugs',
+      'Preferred brand drugs',
+      'Non-preferred brand drugs',
+      'Specialty drugs',
+    ][index];
+    return service && plan.benefits[service] ? service : null;
+  }
   if (/^(45142NV|15983PA)/.test(plan.id)) {
     const expected = 'https://api.centene.com/SBC/2027/' + plan.id + '-' + (plan.suffix || '01') + '.pdf';
     if (plan.missingReduction || plan.links?.['Summary of benefits'] !== expected) return null;
@@ -394,7 +438,12 @@ export function drugService(plan, entries) {
   if (!entries || entries.length !== 1) return null;
   // California publishes the numbered tiers directly in its benefit designs.
   const tier = entries[0][0];
-  if (plan.retail?.laBlue || /^(21032CO|45142NV|15983PA)/.test(plan.id) || tier.startsWith('TIER-'))
+  if (
+    kaiserRegions[plan.id?.slice(0, 7)] ||
+    plan.retail?.laBlue ||
+    /^(21032CO|45142NV|15983PA)/.test(plan.id) ||
+    tier.startsWith('TIER-')
+  )
     return verifiedTierService(plan, tier);
   if (/^Tier [1-4]$/.test(tier) && /^(40513|70285|67138)CA/.test(plan.id) && plan.benefits[tier + ' drugs'])
     return tier + ' drugs';

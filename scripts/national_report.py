@@ -216,6 +216,13 @@ def report():
         f"Using the {audit['date']} CMS price snapshot, {audit['matched']:,} products match an insurer list, including {audit['measured']:,} priced per gram or milliliter. Of the matched products, {audit['priced']:,} have an interpretable cost-sharing rule on at least one standard plan. The Rx estimates column counts the {totals['pricedRx']:,} plans with at least one such product. Individual restrictions, differing rules and missing local matches can still prevent a specific estimate.\n"
     )
     print(
+        f"Another {sum(audit['manualKaiser'].values())} Kaiser plans support a prescription estimate using a pharmacy quote for a single listed tier ("
+        + ", ".join(
+            f"{state} {count}" for state, count in sorted(audit["manualKaiser"].items())
+        )
+        + "). The check uses gabapentin. These lists omit strengths, so the Rx estimates column excludes them. Confirm the dose and formulation before relying on a quote.\n"
+    )
+    print(
         f"{totals['extras']:,} plans have at least one searchable additional benefit. California, Colorado, DC, Georgia, Idaho, Maryland, Nevada, New Jersey, New York, Oregon, Pennsylvania, Rhode Island and Vermont use 2027 state files. Their historical 2026 catalogs are excluded from the totals.\n"
     )
     print(

@@ -15,6 +15,7 @@ function read(file) {
 }
 const { products, date } = read('rx/products');
 const states = {},
+  manualKaiser = {},
   matched = new Set(),
   priced = new Set();
 for (const [state, [, year]] of Object.entries(read('data/states'))) {
@@ -75,9 +76,20 @@ for (const [state, [, year]] of Object.entries(read('data/states'))) {
         for (const code of codes) priced.add(code);
       }
       if (used) plans++;
+      else if (current && /^(89942GA|90296MD|94506DC)/.test(plan.id)) {
+        // These lists omit strengths. Check a name with a single retail rule
+        // using a supplied quote without counting it as an RxNorm price.
+        const list = read(folder + file);
+        const refs = new Set(list.rows.filter(([name]) => name === 'gabapentin').map(([, i]) => i));
+        const rules = new Map([[plan.id, [...refs].map((i) => list.rules[i])]]);
+        const quote = estimateCare(plan, [{ rules, allowed: 100 }]);
+        if (quote && Number.isFinite(quote.owe)) manualKaiser[state] = (manualKaiser[state] || 0) + 1;
+      }
     }
   }
   states[state] = plans;
 }
 const measured = [...matched].filter((code) => ['ML', 'GM'].includes(products[code][2])).length;
-console.log(JSON.stringify({ states, date, matched: matched.size, measured, priced: priced.size }));
+console.log(
+  JSON.stringify({ states, manualKaiser, date, matched: matched.size, measured, priced: priced.size }),
+);

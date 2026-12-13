@@ -430,6 +430,15 @@ def test_georgia_2027_plans_and_network_years():
             prices = p["rates"][area]
             assert schedules.setdefault((pid, area), prices) == prices
             assert len(prices) == 51 and min(prices) > 0
+            for design in (p, *p.get("variants", {}).values()):
+                assert {
+                    "Inpatient hospital stay",
+                    "Emergency ambulance",
+                    "Chemotherapy",
+                    "Outpatient surgery professional fee",
+                    "Home health care",
+                } <= design["benefits"].keys()
+                assert "Rehabilitative speech therapy" in design["limits"]
             assert 0 < p["ehb"] <= 1 and p["benefits"]["Primary care"]
             assert {"Find providers", "Summary of benefits", "Drug list"} <= p[
                 "links"

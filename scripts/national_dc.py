@@ -9,9 +9,11 @@ from pathlib import Path
 
 if __package__:
     from .national import SITE, save
+    from .national_kaiser_retail import apply_retail
     from .national_sbc import examples, fetch, numbers
 else:
     from national import SITE, save
+    from national_kaiser_retail import apply_retail
     from national_sbc import examples, fetch, numbers
 
 CF = "https://individual.carefirst.com/carefirst-resources/pdf/"
@@ -277,6 +279,7 @@ def kaiser(cache):
             fees,
             aggregate="overall family deductible must be met before" in text,
         )
+        apply_retail(cache, pid, suffix, p, url)
         p["examples"] = examples(text)
         if suffix != "01":
             p.update(summary=url, hsa=False)
