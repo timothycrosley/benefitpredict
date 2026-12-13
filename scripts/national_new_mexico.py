@@ -153,7 +153,12 @@ def build(cache):
         raw = subprocess.check_output(
             ["pdftotext", "-layout", str(path), "-"], text=True
         )
-        plans.append(plan(raw, url, row))
+        product = plan(raw, url, row)
+        if (
+            "rx27/5T" if product["name"].startswith("Clear Cost") else "rx27/6T"
+        ) not in raw:
+            raise ValueError(url)
+        plans.append(product)
     index = json.loads((SITE / "data/NM.json").read_bytes())
     if len(index) != 33 or len({p["id"] for p in plans}) != 20:
         raise ValueError("Review BCBSNM coverage")

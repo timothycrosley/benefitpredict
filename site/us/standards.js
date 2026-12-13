@@ -263,7 +263,7 @@ export async function show(box, fips, county, state) {
           variant,
           pharmacy,
           update,
-          { el, link, field, number, money, catalog },
+          { el, link, field, number, money, catalog, localPlans, addFill },
         );
       } catch {
         content.textContent = 'BCBS listings unavailable. Close and reopen to retry.';
@@ -485,7 +485,33 @@ export async function show(box, fips, county, state) {
     }
   };
 
+  function addFill(rx, price) {
+    const initial = rows[0];
+    const row =
+      rows.length === 1 &&
+      initial.service.value === 'Primary care' &&
+      !initial.allowed.value &&
+      initial.quantity.value === '1' &&
+      initial.person.value === '0'
+        ? initial
+        : appendService();
+    row.service.append(new Option(rx.name, 'nmRx'));
+    row.service.value = 'nmRx';
+    row.rx = rx;
+    row.drug = rx.note;
+    row.legend.after(rx.note);
+    row.allowed.value = price;
+    row.quantity.parentElement.firstChild.textContent = 'Retail fills this year';
+    fillSamples(row);
+    update();
+    row.quantity.focus();
+  }
   function clearDrug(row) {
+    if (row.rx) {
+      row.rx = null;
+      row.quantity.parentElement.firstChild.textContent = 'Times this year';
+      row.service.querySelector('option[value="nmRx"]').remove();
+    }
     row.drug?.remove();
     row.drug = null;
     row.survey = null;
@@ -641,6 +667,7 @@ export async function show(box, fips, county, state) {
 
   function update() {
     refreshRetail?.();
+    for (const row of rows) row.rx?.refresh();
     const family = members > 1;
     people.textContent = members === 1 ? '1 person on this plan' : members + ' people on this plan';
     removePerson.hidden = !family;
@@ -708,6 +735,14 @@ export async function show(box, fips, county, state) {
         : 'Your monthly premium after savings ($)';
       quote.parentElement.firstChild.textContent = label;
       quote.setAttribute('aria-label', label + ' for ' + plan.name);
+      const resolved = nm
+        ? lines.map((line, i) => {
+            const rx = rows[i].rx;
+            if (!rx) return line;
+            const info = rx.resolve(plan);
+            return { ...line, service: info.service, info, name: rx.name };
+          })
+        : lines;
       const costs = designCosts(
         active,
         ma
@@ -716,22 +751,31 @@ export async function show(box, fips, county, state) {
               amount:
                 line.amount ?? Number(plan.benefits[line.service].replace('$', '').replace('No Charge', '0')),
             }))
-          : lines,
+          : resolved,
         members,
       );
       const seen = new Set();
       rule.replaceChildren(
-        ...lines.map(({ service, count, member }, i) => {
+        ...resolved.map(({ service, count, member, info, name }, i) => {
+          if (info && !service) {
+            const pending = el(
+              'p',
+              name + ' · Confirm the tier in service ' + (i + 1) + ' for a yearly total.',
+              'hint',
+            );
+            for (const warning of info.warnings) pending.append(el('span', warning, 'flag'));
+            return pending;
+          }
           if (!service) return el('p', 'Choose a service for row ' + (i + 1), 'hint');
           const key = member + '-' + service;
           const free = plan.freeVisits?.[service] && !seen.has(key);
           seen.add(key);
-          return el(
+          const line = el(
             'p',
             (family ? 'Person ' + (member + 1) + ' · ' : '') +
               (Number.isFinite(count) ? count : '—') +
               ' × ' +
-              service +
+              (info ? name + ' · ' + info.tier + (info.manual ? ' (confirmed by you)' : '') : service) +
               ' · ' +
               (free ? 'First visit free, then ' : '') +
               active.benefits[service] +
@@ -741,9 +785,16 @@ export async function show(box, fips, county, state) {
               (costs && lines.length > 1 ? ' · ' + money.format(costs.breakdown[i]) : ''),
             'small',
           );
+          if (info) {
+            for (const warning of info.warnings) line.append(el('span', warning, 'flag'));
+            if (info.unknown) line.append(' · Check restrictions');
+          }
+          return line;
         }),
       );
       care.textContent = costs ? 'Care for the year · ' + money.format(costs.owe) : '';
+      if (resolved.some((l) => l.info && !l.service))
+        care.textContent = 'Yearly total unavailable · drug tier unverified';
       if (
         !costs &&
         maine &&
@@ -780,6 +831,22 @@ export async function show(box, fips, county, state) {
           : 'Enter your monthly quote to include premiums.';
       return;
     }
+    let unresolved = '';
+    if (rows.some((row) => row.rx)) {
+      const missing = localPlans.filter(
+        (plan) =>
+          plan.variant === variant.value && rows.some((row) => row.rx && !row.rx.resolve(plan).service),
+      );
+      if (missing.length)
+        unresolved =
+          missing.length +
+          (missing.length === 1 ? ' plan needs' : ' plans need') +
+          ' drug tier confirmation. Check missing tiers under the medicine in yearly care.';
+      if (missing.length && quoted.length < 2) {
+        summary.textContent = unresolved + ' Only complete estimates with quotes can be ranked.';
+        return;
+      }
+    }
     if (quoted.length >= 2) {
       const best = Math.min(...quoted.map((x) => x.total));
       const names = quoted.filter((x) => x.total === best).map((x) => x.name);
@@ -789,7 +856,8 @@ export async function show(box, fips, county, state) {
         ' quoted designs · ' +
         names.join(' and ') +
         ' · ' +
-        money.format(best / 100);
+        money.format(best / 100) +
+        (unresolved ? ' · ' + unresolved : '');
       for (const { total, annual } of quoted)
         annual.append(
           el(

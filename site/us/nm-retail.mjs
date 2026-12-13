@@ -21,7 +21,12 @@ export function searchRows(rows, query, drug) {
 export function firstFill(plan, rules, preferred, amount) {
   const matches = rules.filter(([, , ids]) => ids.includes(plan.id.split('-')[0]));
   if (matches.length !== 1) return null;
-  const service = drugService({ ...plan, hcsc: true }, matches);
+  // Clear Cost combines generic drugs into one tier. Both generic
+  // schedule keys have the same price in every Clear Cost variant.
+  const service =
+    matches[0][0] === 'GENERIC' && plan.name.startsWith('Clear Cost')
+      ? 'Preferred generic drugs'
+      : drugService({ ...plan, hcsc: true }, matches);
   const rule = service && (preferred ? plan.preferred : plan.benefits)[service];
   return {
     service,
@@ -31,6 +36,96 @@ export function firstFill(plan, rules, preferred, amount) {
   };
 }
 
+const flags = ['Preapproval required', 'Step therapy', 'Quantity limit'];
+export function tierOptions(plan) {
+  const clear = plan.name.includes('Clear Cost');
+  const singleSpecialty = plan.column !== undefined && !clear;
+  return Object.keys(plan.benefits)
+    .filter(
+      (service) =>
+        service.endsWith(' drugs') &&
+        !(clear && service === 'Non-preferred generic drugs') &&
+        !(singleSpecialty && service === 'Non-preferred specialty drugs'),
+    )
+    .map((service, i) => {
+      const name =
+        clear && i === 0 ? 'Generic drugs' : singleSpecialty && i === 4 ? 'Specialty drugs' : service;
+      return [service, (clear || singleSpecialty ? 'Tier ' + (i + 1) + ' · ' : '') + name];
+    });
+}
+
+export function annualDrug(plan, rules, confirmed) {
+  const match = firstFill(plan, rules, false, 0);
+  const manual = confirmed.get(plan.id);
+  const service =
+    match?.service || (manual && tierOptions(plan).some(([key]) => key === manual) ? manual : null);
+  return {
+    service,
+    manual: !!service && !match?.service,
+    tier: tierOptions(plan).find(([key]) => key === service)?.[1],
+    warnings: flags.filter((_, i) => match?.flags[i] === '1'),
+    unknown: !match || match.flags.includes('?'),
+  };
+}
+
+function yearlyEntry(data, drug, plans, variant, update, { el, field, link }) {
+  const [name, code, index] = drug;
+  const confirmed = new Map();
+  const rules = data.rules[index];
+  const resolve = (plan) => annualDrug(plan, rules, confirmed);
+  const note = el('div');
+  note.append(
+    el('strong', name + ' · RxNorm ' + code),
+    el(
+      'p',
+      'This row uses the price copied from the lookup. Edit it here if your price changes. Totals assume approval. Check restrictions and drug exceptions for each plan.',
+      'hint',
+    ),
+  );
+  if (data.pages?.[code])
+    note.append(
+      link(
+        'Clear Cost tier · page ' + data.pages[code] + ' ↗',
+        data.clearSource + '#page=' + data.pages[code],
+      ),
+    );
+  const details = el('details');
+  note.append(details);
+  let current;
+  function refresh() {
+    if (current === variant.value) return;
+    current = variant.value;
+    const missing = plans.filter((p) => p.variant === current && !firstFill(p, rules, false, 0)?.service);
+    details.hidden = !missing.length;
+    details.replaceChildren(el('summary', 'Confirm missing drug tiers for other plans'));
+    details.append(
+      el(
+        'p',
+        'Use the exact 2027 product and strength. Leave a plan blank if coverage or the tier is uncertain. Its total will be unavailable.',
+        'hint',
+      ),
+    );
+    for (const plan of missing) {
+      const label = (plan.column === undefined ? 'BCBS ' : '') + plan.name;
+      const select = field(details, label, el('select'));
+      select.append(
+        new Option('Unverified', ''),
+        ...tierOptions(plan).map(([key, label]) => new Option(label, key)),
+      );
+      select.value = confirmed.get(plan.id) || '';
+      select.onchange = () => {
+        confirmed.set(plan.id, select.value);
+        update();
+      };
+      const url =
+        plan.formulary ||
+        (plan.name.includes('Clear Cost') ? data.clearSource : 'https://www.bcbsnm.com/rx27/6T');
+      details.append(link('Check ' + label + ' drug list ↗', url));
+    }
+  }
+  return { note, refresh, resolve, name, code };
+}
+
 export function renderRetail(
   box,
   data,
@@ -38,7 +133,7 @@ export function renderRetail(
   variant,
   pharmacy,
   update,
-  { el, link, field, number, money, catalog },
+  { el, link, field, number, money, catalog, localPlans, addFill },
 ) {
   const selected = el('p', null, 'hint');
   selected.setAttribute('role', 'status');
@@ -170,10 +265,25 @@ export function renderRetail(
         variant.value +
           ' · ' +
           level +
-          ' pharmacy. First fill with no previous spending. This check does not add the medicine to annual costs. Specialty dispensing and drug-specific exceptions may apply.',
+          ' pharmacy. First fill with no previous spending. Add a fill below to include it in yearly care. Specialty dispensing and drug-specific exceptions may apply.',
         'hint',
       ),
     );
+    const add = el('button', 'Add to yearly care', 'secondary');
+    add.id = 'nmAddFill';
+    add.disabled = !price.validity.valid || !Number.isFinite(price.valueAsNumber);
+    add.onclick = () =>
+      addFill(yearlyEntry(data, drug, localPlans, variant, update, { el, field, link }), price.value);
+    results.append(add);
+    if (add.disabled) results.append(el('p', 'Enter the price per fill to add this medicine.', 'hint'));
+    if (data.pages?.[code])
+      results.append(
+        ' ',
+        link(
+          'Clear Cost tier · page ' + data.pages[code] + ' ↗',
+          data.clearSource + '#page=' + data.pages[code],
+        ),
+      );
     for (const plan of plans.filter((p) => p.variant === variant.value)) {
       const match = firstFill(
         plan,
@@ -185,13 +295,16 @@ export function renderRetail(
       line.append(link(plan.name + ' ↗', plan.source));
       if (!match) line.append(' · Check formulary listing');
       else {
-        for (const [i, title] of ['Preapproval required', 'Step therapy', 'Quantity limit'].entries()) {
+        for (const [i, title] of flags.entries()) {
           if (match.flags[i] === '1') line.append(el('span', title, 'flag'));
         }
         if (match.flags.includes('?')) line.append(' · Check restrictions');
         line.append(
           match.rule
-            ? ' · ' + match.service + ' · ' + match.rule
+            ? ' · ' +
+                (tierOptions(plan).find(([key]) => key === match.service)?.[1] || match.service) +
+                ' · ' +
+                match.rule
             : ' · Listed without a usable tier. Confirm the price.',
         );
         if (Number.isFinite(match.cost))

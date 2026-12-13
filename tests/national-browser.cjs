@@ -1505,8 +1505,18 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     assert.match(await lookup.textContent(), /Using your price/);
     assert.match(
       await lookup.textContent(),
-      /Quantity limit.*First fill [$]10.00.*Listed without a usable tier/s,
+      /Clear Cost tier · page 45.*Quantity limit.*First fill [$]10.00.*Tier 1 · Generic drugs.*First fill [$]20.00/s,
     );
+    await page.click('#nmAddFill');
+    const annualRx = page.locator('#designCare fieldset').nth(1);
+    await annualRx.locator('.fields input[required]').fill('12');
+    assert.match(await nmDesigns.first().textContent(), /Quantity limit.*Care for the year · .130.00/s);
+    assert.match(await phpSelect.textContent(), /Yearly total unavailable/);
+    await annualRx.locator('summary').click();
+    const phpTier = annualRx.getByLabel(/Presbyterian Gold Select/);
+    await phpTier.selectOption('Non-preferred generic drugs');
+    assert.match(await phpSelect.textContent(), /confirmed by you.*Care for the year · .60.00/s);
+    await audit();
     await page.fill('#nmStore', 'Walgreens 9608');
     await lookup.getByRole('button', { name: /WALGREENS #9608/ }).click();
     assert.equal(await page.inputValue('#nmPharmacy'), 'preferred');
@@ -1515,6 +1525,8 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await lookup.getByRole('button', { name: /HIGHLAND PHARMACY.*Verify conflicting tiers/ }).click();
     assert.match(await lookup.textContent(), /level above is unchanged/);
     assert.equal(await page.inputValue('#nmPharmacy'), 'preferred');
+    assert.match(await nmDesigns.first().textContent(), /Care for the year · .0.00/);
+    assert.match(await phpSelect.textContent(), /Care for the year · .60.00/);
     await page.fill('#nmDrug', 'acthar');
     await lookup.getByRole('button', { name: /ACTHAR INJ/ }).click();
     assert.match(await lookup.textContent(), /Preapproval required/);
@@ -1523,6 +1535,9 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     assert.match(await nmDesigns.first().textContent(), /With premiums · [$]3,600.00/);
     await page.selectOption('#nmVariant', 'Turquoise 2');
     assert.equal(await nmDesigns.count(), 6);
+    assert.match(await annualRx.textContent(), /PANTOPRAZOLE/);
+    assert.equal(await annualRx.getByLabel(/Presbyterian Clear Cost Silver Select/).inputValue(), '');
+    await annualRx.locator('button:text("Remove")').click();
     assert.equal(await nmDesigns.first().locator('input').inputValue(), '');
     await page.click('#designAddPerson');
     assert.doesNotMatch(await nmDesigns.last().textContent(), /Before savings/);

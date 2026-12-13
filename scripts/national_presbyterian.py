@@ -134,6 +134,17 @@ def supplement(cache, index, medical, drugs, variants, rule):
         name, docs = product
         for doc in docs:
             link, text = read(doc)
+            urls = subprocess.check_output(
+                ["pdfinfo", "-url", cache / f"{doc}.pdf"], text=True
+            )
+            formularies = set(
+                re.findall(
+                    r"https://client\.formularynavigator\.com/Search\.aspx\?siteCode=\d+",
+                    urls,
+                )
+            )
+            if len(formularies) != 1:
+                raise ValueError(f"Review Presbyterian formulary for {doc}")
             first = text.split("\f")[0]
             code = re.search(r"57173NM\d{7}-\d\d", first)[0]
             costs = first.split("Important Questions")[1].split("Premiums,")[0]
@@ -161,6 +172,7 @@ def supplement(cache, index, medical, drugs, variants, rule):
                     "variant": variants[code[-2:]],
                     "source": link,
                     "column": col,
+                    "formulary": formularies.pop(),
                     "ded": [ded],
                     "max": [limit],
                     "family": {"ded": [[ded, fd]], "max": [[limit, fl]]},

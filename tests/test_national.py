@@ -2373,3 +2373,26 @@ def test_maine_retail_strengths_require_exact_form_release_and_dose():
             assert ("delayed release" in name) == ("Delayed Release" in product)
             count += 1
     assert count > 700
+
+
+def test_nm_clear_cost_preserves_tier_when_missing_or_conflicting():
+    from scripts.national_nm_retail import add_clear, clear_matches
+
+    ids = {"example sodium 20 mg delayed release oral tablet": "1"}
+    products = {"1": ["example 20 MG Delayed Release Oral Tablet", 0.5, "tablet"]}
+    row = (
+        "example sodium ec tab 20 mg (base equiv) (Example)",
+        "1",
+        "QL (60 tablets/30 days)",
+        45,
+    )
+    assert clear_matches([row], ids, products) == {"1": row[1:]}
+    assert not clear_matches([row, (row[0], "2", "", 20)], ids, products)
+    assert not clear_matches([("example sodium tab 20 mg", "1", "", 4)], ids, products)
+    rules = [["Tier unknown", "001", ["A"]]]
+    for note in ("PA", "BH", "AC, QL", ""):
+        assert add_clear(rules, ("1", note, 45), {"A"}) is None
+    assert add_clear(rules, row[1:], {"B"}) is None
+    assert rules[0][0] == "Tier unknown"
+    assert add_clear(rules, row[1:], {"A"}) == 45
+    assert rules[0] == ["GENERIC", "001", ["A"]]

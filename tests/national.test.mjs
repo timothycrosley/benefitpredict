@@ -1796,7 +1796,7 @@ test('BCBSNM fill estimates require exact 2027 product and tier and honor pharma
   assert.equal(firstFill(plans[0], entries, false, 100).cost, 10);
   assert.equal(firstFill(plans[0], entries, false, 4).cost, 4);
   const clear = plans.find((p) => p.name === 'Clear Cost Gold');
-  assert.equal(firstFill(clear, entries, false, 100).rule, null);
+  assert.equal(firstFill(clear, entries, false, 100).cost, 20);
   assert.equal(firstFill(clear, entries, false, 100).flags, '001');
   assert.equal(firstFill(clear, rules[searchRows(drugs, 'epinastine', true)[0][2]], false, 100), null);
   assert.ok(stores.length >= 300);
@@ -1875,4 +1875,40 @@ test('Survey benchmarks use fill units, never a fraction of a pill or an inferre
   assert.equal(fillPrice(null, 30), '');
   assert.equal(fillPrice(['example', 3, 'ML'], 1.5), '14.50');
   assert.equal(fillPrice(['example', 3, 'GM'], 0.5), '11.50');
+});
+
+test('New Mexico yearly prescriptions require plan-specific tiers and share the medical deductible', async () => {
+  const { tierOptions, annualDrug } = await import('../site/us/nm-retail.mjs');
+  const { plans, presbyterian } = JSON.parse(
+    readFileSync(new URL('../site/us/standards/NM2027.json', import.meta.url)),
+  );
+  const { drugs, rules, pages } = JSON.parse(
+    readFileSync(new URL('../site/us/standards/NM2027-retail.json', import.meta.url)),
+  );
+  assert.equal(pages['251872'], 45);
+  assert.ok(Object.keys(pages).length >= 350);
+  const entries = rules[drugs.find(([, code]) => code === '251872')[2]];
+  const confirmed = new Map();
+  for (const plan of plans) {
+    const info = annualDrug(plan, entries, confirmed);
+    assert.equal(info.service, 'Preferred generic drugs');
+    assert.deepEqual(info.warnings, ['Quantity limit']);
+    assert.equal(info.manual, false);
+    assert.equal(tierOptions(plan).length, plan.name.startsWith('Clear Cost') ? 5 : 6);
+  }
+  for (const plan of presbyterian.plans) {
+    assert.equal(tierOptions(plan).length, 5);
+    assert.equal(annualDrug(plan, entries, confirmed).service, null);
+    assert.match(plan.formulary, /^https:\/\/client.formularynavigator.com\//);
+  }
+  const [php, other] = presbyterian.plans;
+  confirmed.set(php.id, 'Preferred brand drugs');
+  assert.equal(annualDrug(php, entries, confirmed).manual, true);
+  assert.equal(annualDrug(other, entries, confirmed).service, null);
+  const p = plans[0];
+  const brand = annualDrug(p, [['PREFERRED-BRAND', '101', [p.id.split('-')[0]]]], confirmed);
+  assert.deepEqual(brand.warnings, ['Preapproval required', 'Quantity limit']);
+  const fill = { service: brand.service, amount: 100, count: 2 };
+  assert.equal(designCosts(p, [fill]).owe, 200);
+  assert.equal(designCosts(p, [{ service: 'MRI or CT scan', amount: 750, count: 1 }, fill]).owe, 800);
 });
