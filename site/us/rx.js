@@ -1,3 +1,4 @@
+import { pharmacyLink } from './pharmacy-finders.mjs';
 import { priceCatalog, fillPrice } from './fill-price.mjs';
 import {
   displayDrugTier,
@@ -376,6 +377,14 @@ function show(name) {
       source.href = plan.retail.url + '#page=2';
       detail.append(source);
       row.append(detail);
+    }
+    const finder = pharmacyLink(plan);
+    if (finder) {
+      const link = node('a', finder[0], 'pharmacyFinder');
+      link.href = finder[1];
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      row.append(link);
     }
     if (plan.links?.['Drug list']) {
       const directory = plan.links['Drug list'];

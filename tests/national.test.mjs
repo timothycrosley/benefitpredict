@@ -2221,3 +2221,17 @@ test('Ambetter county search handles accents and requires explicit new patient a
   assert.equal(filterLocations(rows, 'Pharmacy', '').length, 0);
   assert.deepEqual(filterLocations(rows, 'Clinician', 'Chicago', true), [rows[0]]);
 });
+
+import { pharmacyLink } from '../site/us/pharmacy-finders.mjs';
+
+test('Pharmacy verification resources respect archived years, state networks and unknown plans', () => {
+  const blue = { id: '70285CA7750015' };
+  assert.equal(pharmacyLink(blue), undefined);
+  assert.match(pharmacyLink({ ...blue, directoryId: blue.id + '@27' })[1], /rxultra\?yr=2027$/);
+  assert.match(pharmacyLink({ id: '31779MA', issuer: 'UnitedHealthcare Insurance Company' })[1], /IEXNTMA/);
+  assert.match(pharmacyLink({ id: '40220TX', issuer: 'UnitedHealthcare' })[1], /IEXNTWK/);
+  assert.equal(pharmacyLink({ id: '99999NV', issuer: 'UnitedHealthcare' }), undefined);
+  assert.equal(pharmacyLink({ id: '99999TX', issuer: 'Unknown' }), undefined);
+  assert.match(pharmacyLink({ id: '70525AR' })[1], /ambetterhealth.com\/en\/ar\//);
+  assert.match(pharmacyLink({ id: 'ID27-abc', issuer: 'Regence BlueShield of Idaho' })[1], /regence.com/);
+});

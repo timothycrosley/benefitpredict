@@ -60,6 +60,9 @@ uv run --frozen python scripts/national_moda.py "$cache" --download
 python3 scripts/national_benchmarks.py
 python3 scripts/national_price_maps.py
 python3 scripts/national_distance.py "$cache"
+if ! node scripts/national_pharmacy_links.mjs --check; then
+    echo 'Review pharmacy resource links before publishing.' >&2
+fi
 python3 scripts/national_report.py > "$cache/us-coverage.md"
 uv run --with pytest python -m pytest -q tests/test_national.py
 node --test tests/national.test.mjs

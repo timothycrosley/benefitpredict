@@ -111,4 +111,6 @@ Insurer pharmacy tiers are available for 29,123 local registrations in 1,897 cou
 
 Markets with some coverage include 35 for prices, 44 for drug lists, 37 for pharmacy matches and 40 for clinician matches.
 
+Pharmacy finders and insurer resources are linked for 2,002 default plans across 50 markets. These 56 external destinations do not count as store matches.
+
 Separate 2027 Ambetter directories for Illinois and Kentucky cover 154 county areas with 61,476 listings, including 43,266 clinician and 2,320 pharmacy locations. These counts are separate from the default catalogs above.

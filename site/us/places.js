@@ -1,3 +1,4 @@
+import { pharmacyLink } from './pharmacy-finders.mjs';
 import { distanceFilter, distanceLabel } from './distance.mjs';
 import { drawCounty } from './county-map.mjs';
 // Local-only directory. Nothing typed in the search box is sent to a provider.
@@ -12,7 +13,7 @@ let localPlans = [],
   selected,
   version = 0,
   results = [];
-let distance, distances;
+let distance, distances, unverifiedPharmacies;
 const levels = new WeakMap();
 function indexLevels(source) {
   for (const [group, mask, indices] of source.pharmacyLevels || []) {
@@ -59,23 +60,6 @@ function listingLabel(type, name, address, city, z, facility) {
   return [facility ? type : '', name, address, city, z].filter(Boolean).join(' · ');
 }
 const planKey = (p) => p.directoryId || p.id;
-// Keep verification links independent of site matches. A member can look up
-// a location even when the local file has no listing for this plan.
-function pharmacyLink(plan) {
-  if (!plan) return;
-  const issuer = plan.id.slice(0, 7);
-  if (['89364ND', '31195SD'].includes(issuer))
-    return [
-      'Sanford pharmacy information ↗',
-      'https://www.sanfordhealthplan.com/members/pharmacy-information',
-    ];
-  if (issuer === '37160ND')
-    return ['Find a pharmacy with BCBSND ↗', 'https://www.bcbsnd.com/members/rx-tools/find-pharmacy'];
-  if (['77969OR', '22013UT', '44648ID'].includes(issuer) || plan.issuer === 'Regence BlueShield of Idaho')
-    return ['Find a pharmacy with Regence ↗', 'https://www.shop.regence.com/individual/pharmacy'];
-  if (plan.links?.['Provider & RX Links'])
-    return ['Provider and pharmacy resources ↗', plan.links['Provider & RX Links']];
-}
 function cachedSites() {
   const county = id;
   return (pendingSites ??= read(county)
@@ -256,7 +240,9 @@ function list() {
       row.append(link);
     }
     const facility = $('kind').value === 'Facility';
-    if (type === 'Pharmacy' || provider || facility) {
+    if (type === 'Pharmacy' && unverifiedPharmacies) {
+      row.append(node('p', 'Unverified for this plan · call before filling'));
+    } else if (type === 'Pharmacy' || provider || facility) {
       const ids = provider ? doctors.matches?.[provider.group] || [] : data.matches[extra] || [];
       const preferred = type === 'Pharmacy' && $('kind').value === 'Pharmacy' && $('preferredOnly').checked;
       const matching = localPlans.filter(
@@ -297,7 +283,9 @@ function list() {
   $('sites').replaceChildren(fragment);
   $('moreSites').hidden = results.length <= limit;
   $('placesStatus').textContent = results.length
-    ? results.length.toLocaleString() + ' matching listings' + (distances ? ' · nearest first' : '')
+    ? results.length.toLocaleString() +
+      (unverifiedPharmacies ? ' local pharmacies · network unverified' : ' matching listings') +
+      (distances ? ' · nearest first' : '')
     : distance?.limited
       ? 'No listings within that distance. Try a wider radius.'
       : 'No listings found. Check the insurer’s directory for other options.';
@@ -368,6 +356,11 @@ async function update() {
       groups.forEach((ids, i) => {
         if (plan ? ids.includes(filter) : ids.some((id) => localIds.has(id))) listed.add(i);
       });
+    unverifiedPharmacies = kind === 'Pharmacy' && !!plan && !listed.size;
+    if (unverifiedPharmacies) {
+      $('preferredOnly').checked = false;
+      $('pharmacyLevelField').hidden = true;
+    }
     const note = $('directoryNote');
     note.hidden = !network;
     if (network) {
@@ -378,7 +371,12 @@ async function update() {
         : 'No local directory matches for ' +
           (plan ? plan.name : 'these plans') +
           '. Participation is unknown.';
-      if (filter && !listed.size) {
+      if (unverifiedPharmacies) {
+        note.textContent =
+          'We have no local pharmacy matches for ' +
+          plan.name +
+          '. These are local pharmacy registrations. Check the exact address, network and preferred tier with your insurer before filling.';
+      } else if (filter && !listed.size) {
         const reset = node('button', 'Show all listings');
         reset.className = 'secondary';
         reset.onclick = () => {
@@ -446,7 +444,7 @@ async function update() {
           (facility
             ? !$('facilityType').value || s[0] === $('facilityType').value
             : kind === 'All facilities' || s[0] === kind) &&
-          (!filter || listed.has(s[6])) &&
+          (!filter || unverifiedPharmacies || listed.has(s[6])) &&
           (!$('preferredOnly').checked || isPreferred(s)) &&
           s.slice(1, 5).join(' ').toUpperCase().includes(q),
       );

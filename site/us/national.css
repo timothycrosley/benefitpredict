@@ -286,6 +286,10 @@ footer {
   overflow-wrap: anywhere;
   font-size: 14px;
 }
+.pharmacyFinder {
+  display: block;
+  margin-block: 8px;
+}
 #drugPlans > p,
 #drugPlans > h3 {
   grid-column: 1/-1;

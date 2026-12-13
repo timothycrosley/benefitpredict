@@ -319,6 +319,14 @@ def report():
         f"\nMarkets with some coverage include {totals['ratesMarkets']} for prices, {totals['rxMarkets']} for drug lists, {totals['storesMarkets']} for pharmacy matches and {totals['docsMarkets']} for clinician matches."
     )
 
+    finders = json.loads(
+        subprocess.check_output(
+            ["node", Path(__file__).with_name("national_pharmacy_links.mjs")]
+        )
+    )
+    print(
+        f"\nPharmacy finders and insurer resources are linked for {finders['plans']:,} default plans across {finders['markets']} markets. These {finders['destinations']} external destinations do not count as store matches."
+    )
     directories = sorted((US / "standards/ambetter-network").glob("*.json"))
     listings = Counter()
     for path in directories:

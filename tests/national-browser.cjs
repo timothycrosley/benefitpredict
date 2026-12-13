@@ -93,6 +93,23 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await audit();
     await page.selectOption('#kind', 'Pharmacy');
     assert.ok(await page.isHidden('#remoteField'));
+    const blueShield = await page
+      .locator('#directoryPlan option[value^="70285CA"]')
+      .first()
+      .getAttribute('value');
+    await page.selectOption('#directoryPlan', blueShield);
+    await page.waitForSelector('#directoryNote a[href*="rxultra?yr=2027"]');
+    await page.fill('#find', '90024');
+    await page.waitForSelector('#sites article');
+    assert.match(await page.textContent('#placesStatus'), /network unverified/);
+    assert.match(await page.textContent('#sites'), /Unverified for this plan/);
+    assert.equal(await page.locator('#sites button').count(), 0);
+    assert.equal(await page.locator('#directoryNote a').getAttribute('rel'), 'noopener noreferrer');
+    assert.equal(await page.inputValue('#directoryPlan'), blueShield);
+    assert.ok(!urls.some((u) => u.includes('rxultra') || u.includes('90024')));
+    await audit();
+    await page.selectOption('#directoryPlan', '');
+    await page.waitForSelector('#placesStatus:text("matching listings")');
     await page.click('[data-mode="results"]');
     await page.click('[data-mode="medicines"]');
     await page.waitForSelector('#drug:enabled');
@@ -100,6 +117,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.click('#drugChoices details summary');
     await page.locator('#drugChoices details button').filter({ hasText: 'pantoprazole sodium TBEC' }).click();
     assert.match(await page.textContent('#drugPlans'), /does not confirm a particular strength/);
+    assert.ok((await page.locator('#drugPlans a[href*="rxultra?yr=2027"]').count()) > 0);
     assert.match(await page.textContent('#drugPlans'), /Health Net.*QL\(1 EA daily\)/);
     assert.equal(await page.locator('#rxUnits').count(), 0);
     await page.fill('#drug', 'ibuprofen 800mg');
