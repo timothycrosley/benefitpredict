@@ -1,0 +1,131 @@
+// One explicit local snapshot. Never persist plan documents, coverage decisions,
+// eligibility results, provider matches or calculated totals.
+export const storageKey = 'benefitpredict.us.comparison.v1';
+const fields = [
+  'age',
+  'zip',
+  'ages',
+  'size',
+  'income',
+  'aid',
+  'tier',
+  'dependents',
+  'scenario',
+  'company',
+  'metal',
+  'type',
+  'hsa',
+  'cat',
+  'includes',
+  'drugFilter',
+  'sort',
+];
+const validId = (id, state) =>
+  typeof id === 'string' && /^\d{5}[A-Z]{2}\d{7}$/.test(id) && id.slice(5, 7) === state;
+const place = (state, county, year) =>
+  /^[A-Z]{2}$/.test(state) && /^\d{5}$/.test(county) && [2026, 2027].includes(year);
+
+// Construct from an allowlist, never by editing the current URL.
+export function shortlist(state, county, year, picks) {
+  const ids = [...new Set(picks)];
+  if (
+    !place(state, county, year) ||
+    !ids.length ||
+    ids.length > 100 ||
+    !ids.every((id) => validId(id, state))
+  )
+    return null;
+  return '#' + [state, county, year, ids.join(',')].join('/');
+}
+
+export function parseShortlist(hash) {
+  const [state, county, year, ids] = hash.slice(1).split('/');
+  if (!ids || hash.length > 1600) return null;
+  const picks = ids.split(',');
+  return shortlist(state, county, Number(year), picks) === hash
+    ? { state, county, year: Number(year), picks }
+    : null;
+}
+
+export function snapshot({ state, county, year, selected, onlySelected, basket, medicines, providers }, get) {
+  const inputs = {};
+  for (const key of fields) {
+    const field = get(key);
+    if (
+      ['income', 'size'].includes(key) &&
+      (!get('aid').checked || get('household').hidden || get('aid').closest('label').hidden)
+    )
+      continue;
+    if (key === 'ages' && get('household').hidden) continue;
+    inputs[key] = field.type === 'checkbox' ? field.checked : field.value;
+  }
+  return {
+    state,
+    county,
+    year,
+    inputs,
+    selected: [...selected],
+    onlySelected,
+    medicines: [...medicines.keys()],
+    providers: [...providers],
+    basket: basket.map(
+      ({ service, qty, member, allowed, reference, rules, localRates, benchmark, units }) => ({
+        service,
+        qty,
+        member,
+        allowed,
+        reference,
+        medicine: !!rules,
+        preset: !!localRates,
+        benchmark,
+        units,
+      }),
+    ),
+  };
+}
+
+export function decode(raw) {
+  const s = JSON.parse(raw);
+  const label = (v) => typeof v === 'string' && v.length > 0 && v.length <= 2048;
+  const list = (a) => Array.isArray(a) && a.length <= 1000;
+  if (
+    !s ||
+    !place(s.state, s.county, s.year) ||
+    !s.inputs ||
+    !list(s.selected) ||
+    !s.selected.every((id) => validId(id, s.state)) ||
+    !list(s.medicines) ||
+    !s.medicines.every(label) ||
+    !list(s.providers) ||
+    !s.providers.every((pair) => Array.isArray(pair) && label(pair[0]) && typeof pair[1] === 'boolean') ||
+    !list(s.basket) ||
+    !s.basket.every(
+      (item) =>
+        item &&
+        label(item.service) &&
+        Number.isInteger(item.qty) &&
+        item.qty > 0 &&
+        item.qty <= 365 &&
+        (item.member == null || (Number.isInteger(item.member) && item.member >= 0)) &&
+        Number.isFinite(item.allowed) &&
+        item.allowed >= 0 &&
+        (!item.medicine || s.medicines.includes(item.service)) &&
+        (!item.benchmark || (Number.isInteger(item.units) && item.units > 0 && item.units <= 9999)) &&
+        (item.reference == null || label(item.reference)) &&
+        !(item.preset && item.medicine),
+    )
+  )
+    throw new Error('Invalid saved comparison');
+  return s;
+}
+
+export function restoreFields(inputs, get) {
+  for (const key of fields) {
+    const el = get(key);
+    const value = inputs[key];
+    if (el.type === 'checkbox') el.checked = value === true;
+    else if (el.options) {
+      if ([...el.options].some((o) => o.value === value && !o.disabled)) el.value = value;
+    } else el.value = typeof value === 'string' ? value : '';
+  }
+}

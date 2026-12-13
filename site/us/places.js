@@ -97,12 +97,12 @@ function marker(site) {
   if (typeof site[2] === 'number') return doctors.markers[site[3]];
   return { key: (site[7] || data.points[site[4]])?.join(','), city: site[3], zip: site[4] };
 }
-function listing(row) {
+function listing(row, source = doctors) {
   if (typeof row[2] !== 'number') return row;
   const [l, f, s, i, group] = row;
-  const [practice, city, zip, phone, street] = doctors.places[i];
+  const [practice, city, zip, phone, street] = source.places[i];
   const address = [practice, street].filter(Boolean).join(' · ');
-  return [doctors.specialties[s], f + ' ' + l, address, city, zip, phone, '', null, { group }];
+  return [source.specialties[s], f + ' ' + l, address, city, zip, phone, '', null, { group }];
 }
 function draw(sites) {
   const svg = $('countyMap');
@@ -168,7 +168,7 @@ function list() {
   const fragment = document.createDocumentFragment();
   for (const [type, name, address, city, z, phone, extra, point, provider] of results
     .slice(0, limit)
-    .map(listing)) {
+    .map((row) => listing(row))) {
     const row = document.createElement('article');
     row.append(
       node('strong', name),
@@ -197,6 +197,7 @@ function list() {
           pick(
             [name, address, city, z].filter(Boolean).join(' · '),
             matching.map((row) => row.plan.id),
+            !!provider,
           );
         row.append(document.createElement('br'), button);
       } else row.append(node('p', 'Plan participation unverified'));
@@ -335,3 +336,25 @@ $('mapArea').onchange = () => {
   selected = $('mapArea').value || null;
   update();
 };
+
+// Revalidate a saved listing against the latest county files. Group offsets
+// and matching plan IDs can change with each directory refresh.
+export async function restoreListings(county, plans, choices) {
+  const matches = new Map();
+  for (const clinician of [false, true]) {
+    const wanted = new Set(choices.filter(([, doctor]) => doctor === clinician).map(([label]) => label));
+    if (!wanted.size) continue;
+    const source = clinician ? await readDoctors(county) : await read(county);
+    for (const row of clinician ? source.rows : source.sites) {
+      const [type, name, address, city, z] = listing(row, source);
+      if (!clinician && type !== 'Pharmacy') continue;
+      const label = [name, address, city, z].filter(Boolean).join(' · ');
+      if (!wanted.has(label)) continue;
+      const ids = source.matches?.[row[clinician ? 4 : 6]] || [];
+      const found = plans.filter((plan) => ids.includes(planKey(plan))).map((plan) => plan.id);
+      // An ambiguous label cannot establish which listing was selected.
+      matches.set(label, matches.has(label) ? [] : found);
+    }
+  }
+  return matches;
+}

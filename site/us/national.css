@@ -457,3 +457,19 @@ button:hover:not(:disabled) {
   grid-column: 1/-1;
   margin: 0;
 }
+#saved {
+  margin: 12px 0;
+}
+#saved button {
+  margin: 4px 4px 4px 0;
+}
+#saveStatus:empty {
+  margin: 0;
+}
+#sharePanel {
+  padding: 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin-bottom: 12px;
+}

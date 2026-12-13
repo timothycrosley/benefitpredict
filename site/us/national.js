@@ -1,3 +1,4 @@
+import { storageKey, snapshot, decode, restoreFields, shortlist, parseShortlist } from './saved.mjs';
 import { showStateHelp } from './assistance.js';
 import {
   localPlans,
@@ -17,6 +18,10 @@ const state = $('state'),
 const filters = { company: 'issuer', metal: 'metal', type: 'type' };
 const states = {};
 const medicines = new Map();
+const providers = new Map();
+let shared = parseShortlist(location.hash);
+let restoring = false,
+  readyToDisplay = false;
 let reference = null;
 let quoteFor = () => null;
 let active = 'results',
@@ -72,7 +77,8 @@ function mode(id, directoryPlan) {
           m.start(
             county.value,
             priced,
-            (label, ids) => {
+            (label, ids, clinician) => {
+              providers.set(label, clinician);
               networks.set(label, ids);
               resetFilters();
               onlySelected = false;
@@ -94,28 +100,32 @@ function mode(id, directoryPlan) {
     import('./rx.js')
       .then((m) => {
         rxModule = m;
-        if (active === id && priced.length)
-          m.start(state.value, county.value, yearNow, priced, (name, summary, fill) => {
-            medicines.set(name, summary);
-            if (fill) {
-              const item = { ...fill, service: name, rules: summary };
-              const old = basket.findIndex((i) => i.rules && i.service === name);
-              if (old >= 0) basket[old] = { ...item, member: basket[old].member };
-              else basket.push(item);
-              $('scenario').querySelector('[value="-2"]').disabled = false;
-              $('scenario').value = '-2';
-            }
-            mode('results');
-            render();
-            $('medList').scrollIntoView({ block: 'nearest' });
-          });
+        if (active === id && priced.length) m.start(state.value, county.value, yearNow, priced, pinMedicine);
       })
       .catch(() => {
         $('drugStatus').textContent = 'Drug lists unavailable. Please reload.';
       });
 }
 for (const btn of $('modes').children) btn.onclick = () => mode(btn.dataset.mode);
+const pinMedicine = (name, summary, fill) => {
+  medicines.set(name, summary);
+  if (fill) {
+    const item = { ...fill, service: name, rules: summary };
+    const old = basket.findIndex((i) => i.rules && i.service === name);
+    if (old >= 0) basket[old] = { ...item, member: basket[old].member };
+    else basket.push(item);
+    $('scenario').querySelector('[value="-2"]').disabled = false;
+    $('scenario').value = '-2';
+  }
+  mode('results');
+  render();
+  $('medList').scrollIntoView({ block: 'nearest' });
+};
 function resetLocation() {
+  $('saveLocal').disabled = true;
+  $('sharedStatus').hidden = true;
+  $('sharePanel').hidden = true;
+  providers.clear();
   networks.clear();
   medicines.clear();
   selected.clear();
@@ -408,6 +418,7 @@ function card({ plan: p, premium, care, total, ded, max, discount, group, breakd
 }
 
 function hide(message) {
+  $('saveLocal').disabled = true;
   $('workspace').hidden = true;
   $('status').textContent = message;
   $('cards').replaceChildren();
@@ -500,6 +511,10 @@ function render() {
   $('savings').hidden = !message;
   $('savings').textContent = message;
   if (help) local = local.map((row) => applySavings(row, help, scenario));
+  if (restoring && !readyToDisplay) {
+    priced = local;
+    return;
+  }
   if (memberCount > 1) local = local.map(familyRow);
   const stale = basket.some((item) => item.member >= memberCount);
   $('assignment').textContent =
@@ -525,7 +540,29 @@ function render() {
       };
     });
   }
+  if (
+    shared &&
+    shared.state === state.value &&
+    shared.county === county.value &&
+    shared.year === yearNow &&
+    local.length
+  ) {
+    const choices = new Set(shared.picks);
+    selected = new Set(local.filter((row) => choices.has(row.plan.id)).map((row) => row.plan.id));
+    onlySelected = selected.size > 0;
+    limit = Math.max(12, selected.size);
+    $('sharedStatus').hidden = false;
+    $('sharedStatus').textContent = selected.size
+      ? 'Opened ' +
+        selected.size +
+        ' of ' +
+        choices.size +
+        ' shared plans. Prices use the details on this device.'
+      : 'None of the shared plans match this location. Showing local plans instead.';
+    shared = null;
+  }
   priced = local;
+  $('saveLocal').disabled = !local.length || restoring;
   $('workspace').hidden = false;
   $('custom').hidden = !plans.some((p) => Object.keys(p.benefits).length);
 
@@ -645,6 +682,7 @@ function render() {
     const remove = element('button', 'Remove', 'secondary');
     remove.onclick = () => {
       networks.delete(label);
+      providers.delete(label);
       render();
     };
     const choice = element('div');
@@ -731,6 +769,10 @@ function render() {
 }
 
 function showSelections() {
+  const hash = shortlist(state.value, county.value, yearNow, selected);
+  $('sharePicks').disabled = !hash;
+  $('sharePicks').textContent = selected.size > 100 ? 'Share up to 100 plans' : 'Share plans';
+  if ($('picksUrl').value !== location.origin + location.pathname + hash) $('sharePanel').hidden = true;
   $('selection').hidden = !selected.size;
   $('compare').textContent = onlySelected ? 'Back to results' : 'Compare selected (' + selected.size + ')';
 }
@@ -958,6 +1000,19 @@ async function selectCounty() {
           }
         })
         .catch(() => {});
+    if (shared && shared.state === state.value && shared.county === id && shared.year === data.year) {
+      if (!$('zipField').hidden) {
+        $('sharedStatus').hidden = false;
+        $('sharedStatus').textContent = 'Enter your ZIP to see which shared plans are available.';
+      }
+    } else {
+      if (shared) {
+        $('sharedStatus').hidden = false;
+        $('sharedStatus').textContent =
+          'This shared plan year is unavailable here. Showing the current local catalog.';
+      }
+      shared = null;
+    }
     render();
   } catch {
     if (current === request) hide('Could not load plans. Try reselecting your county.');
@@ -1046,7 +1101,13 @@ async function selectState(wanted, historical = false) {
 }
 
 if (matchMedia('(max-width:800px)').matches) $('filters').open = false;
-state.onchange = () => selectState();
+state.onchange = () => {
+  shared = null;
+  selectState();
+};
+window.addEventListener('hashchange', () => {
+  if (parseShortlist(location.hash)) location.reload();
+});
 county.onchange = selectCounty;
 for (const id of [
   'age',
@@ -1077,6 +1138,7 @@ $('more').onclick = () => {
   render();
 };
 $('reset').onclick = () => {
+  providers.clear();
   networks.clear();
   onlySelected = false;
   resetFilters();
@@ -1098,3 +1160,186 @@ try {
 } catch {
   hide('State directory unavailable. Please reload the page.');
 }
+
+$('sharePicks').onclick = () => {
+  const hash = shortlist(state.value, county.value, yearNow, selected);
+  if (!hash) return;
+  $('picksUrl').value = location.origin + location.pathname + hash;
+  $('sharePanel').hidden = false;
+  $('copyStatus').textContent = '';
+  $('picksUrl').select();
+};
+$('copyPicks').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($('picksUrl').value);
+    $('copyStatus').textContent = 'Link copied.';
+  } catch {
+    $('picksUrl').select();
+    $('copyStatus').textContent = 'Copy the selected link.';
+  }
+};
+
+function reportSave(message) {
+  $('saveStatus').textContent = message;
+}
+function savedControls() {
+  try {
+    const exists = localStorage.getItem(storageKey) !== null;
+    $('openLocal').hidden = $('eraseLocal').hidden = !exists;
+    $('saveLocal').textContent = exists ? 'Replace saved comparison' : 'Save on this device';
+    $('saved').querySelector('summary').textContent = exists
+      ? 'Open or update saved comparison'
+      : 'Save or reopen a comparison';
+  } catch {
+    reportSave('Browser storage is unavailable. You can still compare plans.');
+  }
+}
+savedControls();
+window.addEventListener('storage', savedControls);
+$('eraseLocal').onclick = () => {
+  try {
+    localStorage.removeItem(storageKey);
+    savedControls();
+    reportSave('Saved copy deleted. Current entries stay on screen until you reload.');
+  } catch {
+    reportSave('Could not delete the saved copy. Check your browser storage settings.');
+  }
+};
+$('saveLocal').onclick = () => {
+  try {
+    const raw = JSON.stringify(
+      snapshot(
+        {
+          state: state.value,
+          county: county.value,
+          year: yearNow,
+          selected,
+          onlySelected,
+          basket,
+          medicines,
+          providers,
+        },
+        $,
+      ),
+    );
+    decode(raw);
+    localStorage.setItem(storageKey, raw);
+    savedControls();
+    reportSave('Comparison saved in this browser. Save again to keep later changes.');
+  } catch {
+    reportSave('Could not save this comparison. Check your entries and available browser storage.');
+  }
+};
+
+async function reopen(s) {
+  if (
+    !Object.hasOwn(states, s.state) ||
+    s.state === 'WA' ||
+    (states[s.state][1] !== s.year && !(hasSupplement(s.state) && s.year === 2027))
+  )
+    throw new Error();
+  shared = null;
+  state.value = s.state;
+  age.value = s.inputs.age;
+  await selectState(s.county, s.year === 2026);
+  if (county.value !== s.county || !plans.length) throw new Error();
+  $('scenario').querySelector('[value="-2"]').disabled = !s.basket.length;
+  restoreFields(s.inputs, $);
+  priced = [];
+  // Resolve ZIP-specific plans and available filter options before fetching
+  // any optional data. Don't show an interim premiums-only recommendation.
+  render();
+  $('workspace').hidden = true;
+  if (!priced.length || yearNow !== s.year || (+$('scenario').value === -2 && !s.basket.length))
+    throw new Error();
+  const [matches, presets] = await Promise.all([
+    s.providers.length
+      ? import('./places.js').then((m) => m.restoreListings(s.county, plans, s.providers))
+      : new Map(),
+    s.basket.some((i) => i.preset) ? import('./rates.js').then((m) => m.presets(s.county, plans)) : [],
+    s.medicines.length
+      ? import('./rx.js').then((m) => {
+          rxModule = m;
+          return m.start(s.state, s.county, s.year, priced, pinMedicine);
+        })
+      : null,
+  ]);
+  const options = presets.flatMap(([, items]) => items);
+  const rules = new Map(s.medicines.map((name) => [name, rxModule.currentRules(name)]));
+  const items = s.basket.map(
+    ({ service, qty, member, allowed, reference, medicine, preset, benchmark, units }) => {
+      if (preset) {
+        const current = options.find((i) => i.reference === reference && i.service === service);
+        if (!current) throw new Error();
+        return { ...current, qty, member };
+      }
+      if (benchmark) {
+        allowed = rxModule.currentPrice(service, units);
+        if (allowed == null) throw new Error();
+      }
+      return {
+        service,
+        qty,
+        member,
+        allowed,
+        reference,
+        benchmark,
+        units,
+        rules: medicine ? rules.get(service) : undefined,
+      };
+    },
+  );
+  basket = items;
+  for (const [name, summary] of rules) medicines.set(name, summary);
+  for (const [label, clinician] of s.providers) {
+    providers.set(label, clinician);
+    networks.set(label, matches.get(label) || []);
+  }
+  selected = new Set(s.selected);
+  onlySelected = s.onlySelected === true;
+  if (onlySelected) limit = Math.max(limit, selected.size);
+  readyToDisplay = true;
+  render();
+  restoreFields(s.inputs, $);
+  $('household').open = !!s.inputs.ages || s.inputs.aid === true;
+  render();
+  const notes = ['Saved comparison reopened. Review prices and eligibility before choosing a plan.'];
+  if (s.providers.some(([label]) => !networks.get(label).length))
+    notes.push('A listing could not be matched. Remove it to see other plans.');
+  if (selected.size !== s.selected.length) notes.push('Some saved plans are unavailable.');
+  if ([...rules.values()].some((map) => ![...map.values()].some(Boolean)))
+    notes.push('Some medicines could not be verified.');
+  if (items.some((item) => item.reference && !item.localRates))
+    notes.push('Individual price quotes retain the amounts you saved.');
+  reportSave(notes.join(' '));
+}
+$('openLocal').onclick = async () => {
+  if (restoring) return;
+  restoring = true;
+  const controls = [
+    document.querySelector('.intro'),
+    $('workspace'),
+    $('year'),
+    $('saved'),
+    $('currentRates'),
+  ];
+  for (const node of controls) node.inert = true;
+  reportSave('Rechecking your saved comparison…');
+  try {
+    await reopen(decode(localStorage.getItem(storageKey)));
+  } catch {
+    reportSave(
+      'Could not fully reopen this comparison. The copy is unchanged. Try again or start a new comparison.',
+    );
+    if ($('workspace').hidden && plans.length) {
+      plans = [];
+      resetLocation();
+      hide('Reselect your county to start a fresh comparison.');
+    }
+  } finally {
+    restoring = readyToDisplay = false;
+    for (const node of controls) node.inert = false;
+    $('saveLocal').disabled = $('workspace').hidden || !priced.length;
+    $('openLocal').focus({ preventScroll: true });
+  }
+};

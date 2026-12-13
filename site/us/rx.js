@@ -129,19 +129,32 @@ function editor(name, mapped, outputs) {
   };
   fills.oninput = update;
   add.onclick = () =>
-    pin(name, mapped, { qty: fills.valueAsNumber, allowed: price.valueAsNumber, benchmark });
+    pin(name, mapped, {
+      qty: fills.valueAsNumber,
+      allowed: price.valueAsNumber,
+      benchmark,
+      units: benchmark ? units.valueAsNumber : undefined,
+    });
   update();
   return form;
 }
 
+export function currentRules(name) {
+  const mapped = new Map();
+  for (const { plan } of local) mapped.set(plan.id, index.get(plan.id)?.items.get(name));
+  return mapped;
+}
+export function currentPrice(name, units) {
+  const product = catalog?.products[priceIds.get(name)];
+  return product ? Number((units * product[1] + 10).toFixed(2)) : null;
+}
 function show(name) {
   $('drugChoices').replaceChildren();
   $('drug').value = name;
   const list = $('drugPlans');
   const button = node('button', 'Show this medicine on plan cards');
   const outputs = [];
-  const mapped = new Map();
-  for (const { plan } of local) mapped.set(plan.id, index.get(plan.id)?.items.get(name));
+  const mapped = currentRules(name);
   button.onclick = () => pin(name, mapped);
   list.replaceChildren(node('h3', name), button);
   let matches = 0;

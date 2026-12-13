@@ -45,6 +45,22 @@
         </div>
       </div>
       <div class="wrap">
+        <details id="saved">
+          <summary>Save or reopen a comparison</summary>
+          <p class="small">
+            Save one comparison in this browser, including household details, income used for savings,
+            expected care, medicines, provider choices and selected plans. Anyone using this browser profile
+            can reopen it. Avoid shared devices.
+          </p>
+          <p class="small">
+            Save again after making changes. Bill estimates and searches stay out of the saved comparison.
+          </p>
+          <button id="saveLocal" disabled>Save on this device</button>
+          <button id="openLocal" class="secondary" hidden>Open saved comparison</button>
+          <button id="eraseLocal" class="secondary" hidden>Delete saved copy</button>
+          <p id="saveStatus" role="status"></p>
+        </details>
+        <p id="sharedStatus" role="status" class="info" hidden></p>
         <section id="currentRates" class="panel" hidden></section>
         <p id="year" hidden></p>
         <details id="stateHelp" class="panel" hidden></details>
@@ -361,7 +377,17 @@
               <p id="savings" hidden></p>
               <div id="selection" hidden>
                 <button id="compare"></button>
+                <button id="sharePicks" class="secondary">Share plans</button>
                 <button id="clearSelection" class="secondary">Clear picks</button>
+              </div>
+              <div id="sharePanel" hidden>
+                <label>Link to selected plans<input id="picksUrl" readonly /></label>
+                <p class="small">
+                  Includes the county, year and plan IDs only. Anyone with the link can see the shortlist and
+                  enter their own details.
+                </p>
+                <button id="copyPicks" class="secondary">Copy link</button>
+                <span id="copyStatus" role="status"></span>
               </div>
               <div id="leader" hidden></div>
               <div class="bar">

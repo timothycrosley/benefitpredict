@@ -263,3 +263,49 @@ test('A missing drug deductible only blocks services that use it', () => {
     assert.equal(estimateCare(p, [generic, specialty], 0, 0, members), null);
   }
 });
+
+import { shortlist, parseShortlist, snapshot, decode } from '../site/us/saved.mjs';
+test('A shortlist only accepts canonical year, location and matching plan IDs', () => {
+  const ids = ['70525AR0070264', '13262AR0230002'];
+  const hash = shortlist('AR', '05007', 2027, ids);
+  assert.equal(hash, '#AR/05007/2027/70525AR0070264,13262AR0230002');
+  assert.deepEqual(parseShortlist(hash), { state: 'AR', county: '05007', year: 2027, picks: ids });
+  for (const bad of [
+    hash + '/123',
+    hash + '?income=100',
+    hash.replace('2027', '2028'),
+    hash.replace('70525AR', '70525CA'),
+    hash.replace('05007', '05007%23'),
+    hash + ',',
+    hash + ',' + ids[0],
+  ]) {
+    assert.equal(parseShortlist(bad), null);
+  }
+});
+test('Explicit saves omit unused income, cached rules, prices by plan and search terms', () => {
+  const item = {
+    service: 'Generic',
+    qty: 4,
+    allowed: 3.55,
+    rules: new Map([['secret', 'denied']]),
+    member: 1,
+  };
+  const data = snapshot(
+    {
+      state: 'AR',
+      county: '05007',
+      year: 2027,
+      selected: new Set(),
+      onlySelected: false,
+      medicines: new Map([['Generic', item.rules]]),
+      providers: new Map([['Example', false]]),
+      basket: [item, { service: 'Imaging', qty: 1, allowed: 300, localRates: new Map([['secret', 123]]) }],
+    },
+    (key) => ({ value: key === 'income' ? '123456' : key, checked: false, hidden: false }),
+  );
+  const raw = JSON.stringify(data);
+  assert.doesNotMatch(raw, /secret|denied|localRates|123456|income|allowedPrice|drugChoices/);
+  assert.equal(decode(raw).basket[0].member, 1);
+  assert.throws(() => decode(raw.replace('"qty":4', '"qty":9999999')));
+  assert.throws(() => decode(raw.replace('"medicines":["Generic"]', '"medicines":[]')));
+});
