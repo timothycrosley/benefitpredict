@@ -1,4 +1,4 @@
-import { estimateCare, hasIntroVisits } from './compare.mjs';
+import { estimateCare, hasIntroVisits, possibleTiers, tierDirectory } from './compare.mjs';
 import markets from './video/markets.mjs';
 
 export async function videoFile(state, year) {
@@ -45,5 +45,53 @@ export function videoComparison(plan, items, members, offers) {
     result: remote,
     videoSavings: Math.round((office.owe - remote.owe) * 100) / 100,
     videoServices: services,
+  };
+}
+
+// A drug keeps its tier across fills. Replay the entire basket for each
+// combination because deductibles, video savings and family limits interact.
+export function annualComparison(plan, items, members, offers) {
+  const choices = new Map();
+  let combinations = 1;
+  for (const item of items) {
+    if (!item.rules || choices.has(item.service)) continue;
+    const key = tierDirectory(plan, item.rules.get(plan.id));
+    if (!key || item.ncTiers?.[key] != null) continue;
+    const tiers = possibleTiers(plan, key);
+    combinations *= tiers.length;
+    // Bound work per plan on phones. Never price a subset of the possibilities.
+    if (combinations > 64 || combinations * items.length > 12000) return { result: null, needsTier: true };
+    choices.set(item.service, { key, tiers });
+  }
+  if (!choices.size) return videoComparison(plan, items, members, offers);
+  let low = Infinity,
+    high = -Infinity,
+    first;
+  let sameParts = true,
+    sameVideo = true;
+  for (let i = 0; i < combinations; i++) {
+    let n = i;
+    const selected = new Map();
+    for (const [name, { key, tiers }] of choices) {
+      selected.set(name, { [key]: tiers[n % tiers.length] });
+      n = Math.floor(n / tiers.length);
+    }
+    const fills = items.map((item) =>
+      item.rules && selected.has(item.service) ? { ...item, ncTiers: selected.get(item.service) } : item,
+    );
+    const quote = videoComparison(plan, fills, members, offers);
+    if (!quote.result) return { result: null };
+    first ??= quote;
+    low = Math.min(low, quote.result.owe);
+    high = Math.max(high, quote.result.owe);
+    if (quote.videoSavings !== first.videoSavings) sameVideo = false;
+    if (quote.result.parts.some((part, j) => part.owe !== first.result.parts[j].owe)) sameParts = false;
+  }
+  if (low !== high) return { result: null, careRange: [low, high] };
+  return {
+    result: { owe: low, parts: sameParts ? first.result.parts : null },
+    tierIndependent: true,
+    videoSavings: sameVideo ? first.videoSavings : undefined,
+    videoServices: sameVideo ? first.videoServices : undefined,
   };
 }

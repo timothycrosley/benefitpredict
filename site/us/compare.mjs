@@ -933,6 +933,10 @@ export function tierDirectory(plan, entries) {
   return ncDirectory(plan, entries);
 }
 
+export function possibleTiers(plan, key) {
+  return key === 'RxCore' ? [2, 3] : plan.retail.charges.map((_, i) => i + 1);
+}
+
 export function drugService(plan, entries, ncTiers) {
   if (!entries || entries.length !== 1) return null;
   if (selectHealth.test(plan.id)) return selectTier(plan, entries[0][0], ncTiers?.RxCore);

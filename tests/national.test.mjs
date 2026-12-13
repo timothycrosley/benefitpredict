@@ -821,7 +821,7 @@ test('Health Perks excludes unavailable activities by state and network', () => 
   assert.equal(program({ ...uhc, issuer: 'Unrelated' }, 'TX', 2027), null);
 });
 
-import { videoVisits, videoComparison } from '../site/us/video.mjs';
+import { videoVisits, videoComparison, annualComparison } from '../site/us/video.mjs';
 
 test('Virtual care is matched to the exact service and Silver variant, and the yearly deductible is replayed', () => {
   const p = {
@@ -1570,6 +1570,15 @@ test('Blue Cross NC confirmed tiers use only the matching drug list, year and sc
       seen.add(plan.id);
       const item = { allowed: 250, rules: new Map([[plan.id, entry]]) };
       assert.equal(estimateCare(plan, [item]), null);
+      const scenarios = plan.retail.charges.map(
+        (_, i) => estimateCare(plan, Array(12).fill({ ...item, ncTiers: { [key]: i + 1 } })).owe,
+      );
+      const annual = annualComparison(plan, Array(12).fill(item), 1);
+      if (new Set(scenarios).size === 1) assert.equal(annual.result.owe, scenarios[0]);
+      else {
+        assert.equal(annual.result, null);
+        assert.deepEqual(annual.careRange, [Math.min(...scenarios), Math.max(...scenarios)]);
+      }
       const other = key === 'Q' ? 'QS' : 'Q';
       assert.equal(estimateCare(plan, [{ ...item, ncTiers: { [other]: 1 } }]), null);
       assert.equal(ncDirectory({ ...plan, suffix: '05' }, entry), null);
@@ -1585,6 +1594,7 @@ test('Blue Cross NC confirmed tiers use only the matching drug list, year and sc
       if (plan.id === '11512NC0060028') {
         assert.equal(estimateCare(plan, [fill(2), fill(2)]).owe, 250);
         assert.equal(estimateCare(plan, [fill(2)], 0, 0, 2), null);
+        assert.deepEqual(annualComparison(plan, [item], 2), { result: null });
         assert.equal(estimateCare(plan, [fill(1)], 0, 0, 2).owe, 15);
       }
     }
@@ -2834,4 +2844,24 @@ test('Minnesota Medica historical charges stay with their exact standard 2026 pl
   assert.equal(estimateCare(base, [{ service: 'Specialist', allowed: 200 }]).owe, 150);
   assert.equal(drugService(base, [['Tier 2 · Preferred generic', '000']]), 'Generic drugs');
   assert.equal(drugService(base, [['Tier 2 · Preferred generic · Check eligibility', '001']]), null);
+});
+
+test('Annual ranges hold tiers fixed per product and replay all care before ranking', () => {
+  const p = JSON.parse(readFileSync(new URL('../site/us/data/ID27/16001.json', import.meta.url))).plans.find(
+    (p) => p.id === '26002ID0010068',
+  );
+  const rules = new Map([[p.id, [['GENERIC', '000']]]]);
+  const a = { service: 'A', allowed: 100, rules };
+  const b = { ...a, service: 'B' };
+  const visit = { service: 'Primary care', allowed: 100 };
+  const offers = { 'Primary care': 'Virtual' };
+  const quote = (items) => annualComparison(p, items, 1, offers);
+  assert.deepEqual(quote([a, visit, a, b]).careRange, [45, 105]);
+  assert.deepEqual(quote([a, visit, a, { ...b, ncTiers: { RxCore: 3 } }]).careRange, [65, 105]);
+  assert.equal(quote([a, { service: 'Unknown', allowed: 1 }]).result, null);
+  assert.equal(quote([{ ...a, ncTiers: { RxCore: 4 } }]).result, null);
+  assert.equal(quote([{ ...a, allowed: 5 }]).result.owe, 5);
+  assert.equal(quote([{ ...a, allowed: 5 }]).tierIndependent, true);
+  assert.equal(quote(Array.from({ length: 7 }, (_, i) => ({ ...a, service: String(i) }))).needsTier, true);
+  assert.deepEqual(annualComparison({ ...p, max: [25] }, [a, a], 1).result.owe, 25);
 });

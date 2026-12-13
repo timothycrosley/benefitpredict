@@ -1,6 +1,6 @@
 import { familyGuide } from './eligibility.mjs';
 import { travelFile, travelTerms } from './travel.mjs';
-import { videoFile, videoVisits, videoComparison } from './video.mjs';
+import { videoFile, videoVisits, annualComparison } from './video.mjs';
 import { withRewards } from './rewards.mjs';
 import approvalMarkets from './approvals/markets.mjs';
 import { hsaProjection, checkLine } from './checks.mjs';
@@ -711,6 +711,9 @@ function card(
     discount,
     group,
     breakdown,
+    careRange,
+    needsTier,
+    tierIndependent,
     reward,
     videoSavings,
     videoServices,
@@ -748,7 +751,14 @@ function card(
     );
   const metrics = element('dl', null, 'metrics');
   metrics.append(
-    metric('Annual estimate', total == null ? 'Unavailable' : amount(total / 100)),
+    metric(
+      careRange && premium != null ? 'Annual range before rewards' : 'Annual estimate',
+      careRange && premium != null
+        ? careRange.map((cost) => cents.format((premium * 12) / 100 + cost)).join(' – ')
+        : total == null
+          ? 'Unavailable'
+          : amount(total / 100),
+    ),
     metric('Premium / month', monthly(premium)),
     metric(group ? 'Family medical deductible' : 'Medical deductible', amount(ded)),
     metric(group ? 'Family out-of-pocket limit' : 'Out-of-pocket limit', amount(max)),
@@ -890,7 +900,21 @@ function card(
       if (info) article.append(element('p', service + ' · ' + limitNote(info), 'small'));
     }
     article.append(
-      element('p', care == null ? 'Check plan rules for your care.' : 'Your care · ' + amount(care), 'small'),
+      element(
+        'p',
+        careRange
+          ? 'Your care · ' +
+              careRange.map((cost) => cents.format(cost)).join(' to ') +
+              '. Confirm the drug tier in Check prescriptions to narrow this range. Excluded from ranking.'
+          : needsTier
+            ? 'Too many possible tier combinations. Confirm a drug tier in Check prescriptions to compare annual costs.'
+            : care == null
+              ? 'Check plan rules for your care.'
+              : 'Your care · ' +
+                amount(care) +
+                (tierIndependent ? ' · Same annual cost across possible drug tiers.' : ''),
+        'small',
+      ),
     );
   }
   if (scenario >= 0)
@@ -1269,7 +1293,7 @@ function render() {
       Array(item.qty).fill(item.rules ? { ...item, memberAge: ages[item.member ?? 0] } : item),
     );
     local = local.map((row) => {
-      const { result, videoSavings, videoServices } = videoComparison(
+      const { result, videoSavings, videoServices, careRange, needsTier, tierIndependent } = annualComparison(
         row.plan,
         items,
         memberCount,
@@ -1277,7 +1301,7 @@ function render() {
       );
       const care = result?.owe ?? null;
       const spending = new Map();
-      if (result && memberCount > 1)
+      if (result?.parts && memberCount > 1)
         result.parts.forEach((part, i) => {
           const who = items[i].member ?? 0;
           spending.set(who, (spending.get(who) ?? 0) + part.owe);
@@ -1286,6 +1310,9 @@ function render() {
         ...row,
         videoSavings,
         videoServices,
+        careRange,
+        needsTier,
+        tierIndependent,
         breakdown: [...spending].map(([i, cost]) => members[i] + ' ' + cents.format(cost)).join(' · '),
         care,
         total: care == null || row.premium == null ? null : row.premium * 12 + Math.round(care * 100),
@@ -1538,7 +1565,7 @@ function render() {
   $('medList').hidden = !medicines.size;
   $('medList').replaceChildren(
     scenario === -2 && basket.some((i) => i.rules)
-      ? 'Priced prescriptions assume coverage and approval of any restrictions. Plans with unmatched drugs or unclear tiers have no annual estimate.'
+      ? 'Priced prescriptions assume coverage and approval of any restrictions. When the drug tier is unclear, we compare possible tiers. Only single annual estimates count toward the ranking.'
       : 'Prescription rules only. The current estimate excludes these medicines.',
   );
   for (const name of medicines.keys()) {
@@ -1644,7 +1671,7 @@ function render() {
         : !matches.length
           ? 'Try clearing the filters.'
           : matches.some((row) => row.total == null)
-            ? 'Some prices or examples are unavailable. Missing values are excluded from the annual estimate ranking.'
+            ? 'Annual ranges and unavailable estimates are excluded from the ranking.'
             : '';
   const ranked = matches.filter((row) => row.total != null).length;
   const sorted = matches.slice().sort(sortBy('total'));
@@ -2614,7 +2641,9 @@ async function selectCounty() {
         : ['AL', 'LA', 'MT', 'NC', 'OK', 'TX', 'WY'].includes(market) && states[market][1] === 2027
           ? loadRetail()
           : null,
-      ['IL', 'NM', 'KY', 'MN'].includes(state.value) && !currentSupplement() && states[state.value][1] === 2026
+      ['IL', 'NM', 'KY', 'MN'].includes(state.value) &&
+      !currentSupplement() &&
+      states[state.value][1] === 2026
         ? fetch('./standards/' + state.value + '2026.json')
             .then((r) => (r.ok ? r.json() : null))
             .catch(() => null)
