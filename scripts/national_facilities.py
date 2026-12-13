@@ -10,7 +10,8 @@ from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 
 import ijson
-from national_pharmacies import MODA
+from national_clinicians import URLS
+from national_pharmacies import GENERIC_SITES, RETAIL_TYPES
 from national_places import US, save, zip_info
 from national_rx import download, filename
 
@@ -32,15 +33,36 @@ CATEGORIES = {
 
 # Use exact directory terms. Never promote a generic facility to a hospital.
 for label, names in {
+    "Imaging center": [
+        "MRI FACILITY",
+        "IMAGING CENTER",
+        "RADIOLOGY FACILITY",
+        "RADIOLOGY CENTER",
+        "MAGNETIC RESONANCE IMAGING",
+    ],
+    "Lab or imaging": ["LAB/PATHOLOGY/RADIOLOGY"],
+    "Medical practice": [
+        "ALLIED - MEDICAL PRACTICE",
+        "MEDICAL GROUP/MULTI-SPECIALTY",
+        "CLINIC OR GROUP PRACTICE",
+    ],
     "Hospital": [
+        "HOSPITALS",
+        "HOSPITALS - GENERAL ACUTE CARE HOSPITAL",
         "GENERAL ACUTE CARE HOSPITAL",
         "ACUTE CARE HOSPITAL",
         "HOSPITAL (ACUTE)",
         "CRITICAL ACCESS HOSPITAL",
         "INDIAN HEALTH HOSPITAL",
     ],
-    "Psychiatric hospital": ["PSYCHIATRIC HOSPITAL", "PSYCHIATRIC HOSPITALS"],
+    "Psychiatric hospital": [
+        "PSYCHIATRIC HOSPITAL",
+        "PSYCHIATRIC HOSPITALS",
+        "HOSPITALS - PSYCHIATRIC HOSPITAL",
+    ],
     "Surgery center": [
+        "SURGICAL CENTERS",
+        "AMBULATORY HEALTH CARE FACILITIES - AMBULATORY SURGICAL",
         "AMBULATORY SURGICAL FACILITY",
         "AMBULATORY SURGICAL CENTER (ASC)",
         "AMBULATORY SURGICAL CENTER",
@@ -48,6 +70,7 @@ for label, names in {
         "AMBULATORY SURGICAL SERVICES",
     ],
     "Urgent care": [
+        "URGENT CARE FACILITY",
         "URGENT CARE",
         "URGENT CARE CENTER",
         "URGENT CARE CENTERS",
@@ -63,7 +86,14 @@ for label, names in {
         "LABORATORY PATIENT SITE",
     ],
     "Clinic": ["CLINIC/CENTER", "RETAIL HEALTH CLINIC"],
+    "Mental health clinic": [
+        "COMMUNITY MENTAL HEALTH CLINIC",
+        "MENTAL HEALTH CLINIC",
+        "OUTPATIENT MENTAL HEALTH FAC",
+    ],
     "Community health center": [
+        "FEDERALLY QUALIFIED HEALTH CTR",
+        "AMBULATORY HEALTH CARE FACILITIES - FEDERALLY QUALIFIED HEALTH CENTER (FQHC)",
         "FEDERALLY QUALIFIED HEALTH CENTER (FQHC)",
         "FEDERALLY QUALIFIED HEALTH CENTER",
     ],
@@ -72,12 +102,10 @@ for label, names in {
         "RURAL HEALTH FACILITY",
         "RURAL HEALTH CLINIC",
     ],
-    "Mental health clinic": [
-        "COMMUNITY MENTAL HEALTH CLINIC",
-        "MENTAL HEALTH CLINIC",
-        "OUTPATIENT MENTAL HEALTH FAC",
-    ],
     "Dialysis": [
+        "DIALYSIS CENTERS",
+        "FS DIALYSIS FACILITY",
+        "AMBULATORY HEALTH CARE FACILITIES - END-STAGE RENAL DISEASE (ESRD) TREATMENT",
         "DIALYSIS",
         "RENAL DIALYSIS CENTER",
         "DIALYSIS CENTER",
@@ -94,12 +122,21 @@ for label, names in {
         "DURABLE MEDICAL EQUIP SUPPLIER",
     ],
     "Skilled nursing": [
+        "EXTENDED CARE FACILITY (SNF)",
         "SKILLED NURSING FACILITY",
         "SKILLED NURSING",
         "SKILLED NURSING FAC",
     ],
-    "Hospice": ["HOSPICE", "HOSPICE CARE", "HOSPICE PROVIDER"],
+    "Hospice": [
+        "FS HOSPICE FACILITY",
+        "AGENCIES - HOSPICE CARE, COMMUNITY BASED",
+        "HOSPICE",
+        "HOSPICE CARE",
+        "HOSPICE PROVIDER",
+    ],
     "Home health": [
+        "AGENCIES - HOME HEALTH",
+        "HOME HEALTH CARE",
         "HOME HEALTH SERVICES",
         "HOME HEALTH",
         "HOME HEALTH AGENCY",
@@ -126,10 +163,12 @@ def inputs(cache):
     ):
         if "provider_facility_" in url or "/acadirectory/" in url:
             yield filename(cache / "networks", url)
-    for url in (
-        Path(__file__).with_name("national_clinicians.txt").read_text().splitlines()
-    ):
-        if "provider_individual_" not in url and not url.startswith(NC):
+    for url in URLS:
+        if (
+            "provider_individual_" not in url
+            and "medical_provider_INDIVIDUAL" not in url
+            and not url.startswith(NC)
+        ):
             yield filename(cache / "providers", url)
 
 
@@ -141,11 +180,7 @@ def listings(row, postal, catalogs):
     kinds = {s.strip().upper() for s in row.get("facility_type") or []}
     kind = next((label for k, label in CATEGORIES.items() if k in kinds), None)
     name = (row.get("facility_name") or "").strip()
-    if (
-        not kind
-        or not name
-        or kinds.intersection({"PHARMACY", "RETAIL, INCLUDING CHAINS"})
-    ):
+    if not kind or not name or kinds.intersection(RETAIL_TYPES):
         return
     for address in row.get("addresses") or []:
         state = address.get("state")
@@ -167,6 +202,8 @@ def listings(row, postal, catalogs):
             continue
         city = (address.get("city") or "").strip()
         phone = re.sub(r"\D", "", str(address.get("phone") or ""))
+        if len(phone) == 11 and phone.startswith("1"):
+            phone = phone[1:]
         yield (
             county,
             (kind, name, street, city, z),
@@ -178,13 +215,14 @@ def listings(row, postal, catalogs):
 def extract(files, postal, catalogs, pharmacies):
     rows = []
     for file in files:
-        moda = any(
-            filename(file.parent, u).stem == file.name.split(".")[0] for u in MODA
+        generic = any(
+            filename(file.parent, u).stem == file.name.split(".")[0]
+            for u in GENERIC_SITES
         )
         with gzip.open(file) if file.suffix == ".gz" else file.open("rb") as stream:
             for row in ijson.items(stream, "item"):
                 if (
-                    moda
+                    generic
                     and row.get("facility_type") == ["FACILITY"]
                     and str(row.get("npi")) in pharmacies
                 ):

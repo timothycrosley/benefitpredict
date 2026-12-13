@@ -1899,6 +1899,8 @@ def test_mixed_facility_and_retail_files(monkeypatch, tmp_path):
     for change in [
         {"type": "GROUP"},
         {"facility_type": ["HOSPITAL", "PHARMACY"]},
+        {"facility_type": ["HOSPITAL", "ITS PHARMACY"]},
+        {"facility_type": ["HOSPITAL", "RETAIL PHARMACY"]},
         {"plans": [{"plan_id": pid, "years": [2026]}]},
         {"plans": [{"plan_id": "99999AK0930001", "years": [2027]}]},
         {"addresses": [dict(address, state="OR")]},
@@ -2691,3 +2693,72 @@ def test_clinician_match_requires_year_state_and_street(tmp_path, monkeypatch):
         assert list(csv.reader(f)) == [
             ["1234567890", "77002", street, pid] for street in ("1MAINST", "1 MAIN ST")
         ]
+
+
+def test_shared_directory_sources(monkeypatch, tmp_path):
+    import csv
+    import gzip
+
+    monkeypatch.syspath_prepend(str(SITE.parent.parent / "scripts"))
+    import national_clinicians as clinicians
+    import national_facilities as fac
+    import national_pharmacies as ph
+
+    sources = clinicians.MIXED_SOURCES
+    assert len(sources) == len(set(sources)) == 78
+    assert set(sources) <= ph.MIXED
+    assert set(sources).isdisjoint(ph.SOURCES)
+    assert {ph.filename(tmp_path / "providers", url) for url in sources} <= set(
+        fac.inputs(tmp_path)
+    )
+    pid = "73107SC0010001"
+    row = {
+        "name": {"last": "Example"},
+        "npi": "1234567890",
+        "plans": [{"plan_id": pid, "years": [2027]}],
+        "addresses": [
+            {
+                "address": "Downtown Practice",
+                "address_2": "120 Main St",
+                "state": "SC",
+                "zip": "29485",
+            }
+        ],
+    }
+    path = tmp_path / "feed.json"
+    path.write_text(json.dumps([row]))
+    clinicians.extract(path, {pid: 2027}, {}, "sample")
+    clinicians.extract(path, {pid: 2027}, {}, "sample", street_field="address_2")
+    with gzip.open(path.with_suffix(".years.csv.gz"), "rt") as f:
+        assert list(csv.reader(f)) == [
+            ["1234567890", "29485", key, pid] for key in ("120MAINST", "120 MAIN ST")
+        ]
+
+
+def test_mixed_directory_market_years():
+    for fips, pid in [
+        ("33017", "13219NH0010001"),
+        ("10005", "76168DE0690001"),
+        ("15009", "60612HI0110006"),
+        ("08123", "55584CO0030001"),
+        ("09015", "86545CT1230005"),
+        ("23031", "48396ME0710071"),
+    ]:
+        index = json.loads((SITE / "places" / fips / "index.json").read_bytes())
+        assert any(pid in group for group in index["matches"])
+
+
+def test_wellsense_directory_preserves_plan_across_services():
+    pid = "13219NH0010001"
+    for path, category, expected in [
+        ("33017.json", "Pharmacy", "30 GRAPEVINE DR"),
+        ("33017/facilities.json", "Community health center", "311 Route 108"),
+    ]:
+        data = json.loads((SITE / "places" / path).read_bytes())
+        assert any(
+            r[0] == category
+            and r[2] == expected
+            and isinstance(r[6], int)
+            and pid in data["matches"][r[6]]
+            for r in data["sites"]
+        )

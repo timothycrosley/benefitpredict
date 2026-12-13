@@ -11,6 +11,7 @@ from pathlib import Path
 
 import ijson
 from national_address import street_keys
+from national_clinicians import MIXED_SOURCES, OFFICE_FIRST
 from national_rx import SANFORD_PHARMACIES, US, download, filename
 
 SOURCES = Path(__file__).with_suffix(".txt").read_text().splitlines()
@@ -21,7 +22,15 @@ MODA = {
     "https://www.modahealth.com/cms-data/providers-AK.json",
     "https://www.modahealth.com/cms-data/providers-OR.json",
 }
+GENERIC_SITES = MODA | {"https://www.bcbsks.com/qhp-data/ProvidersBCBSKS.JSON"}
+RETAIL_TYPES = {
+    "PHARMACY",
+    "RETAIL, INCLUDING CHAINS",
+    "RETAIL PHARMACY",
+    "ITS PHARMACY",
+}
 MIXED = {
+    *MIXED_SOURCES,
     *MODA,
     "https://apps.hf.org/applications/dn/cms_json/files/providers.json",
     "https://assets.harborhealth.com/qhp/mrf/providers.json",
@@ -62,6 +71,7 @@ def build(cache):
     links = defaultdict(set)
     tiers = defaultdict(dict)
     for url in [*SOURCES, *sorted(MIXED)]:
+        street_field = "address_2" if url == OFFICE_FIRST else "address"
         path = filename(cache / ("providers" if url in MIXED else "networks"), url)
         if not path.exists() and path.with_suffix(".json.gz").exists():
             path = path.with_suffix(".json.gz")
@@ -72,13 +82,11 @@ def build(cache):
             for item in ijson.items(f, "item"):
                 if url in MIXED or url == SANFORD_PHARMACIES or "/acadirectory/" in url:
                     kinds = {s.strip().upper() for s in item.get("facility_type") or []}
-                    # Moda uses FACILITY for retail stores and other sites. Require a
+                    # Moda and Blue Cross Kansas use FACILITY for retail stores and other sites. Require a
                     # registered pharmacy NPI and matching street for generic records.
-                    retail = kinds.intersection(
-                        {"PHARMACY", "RETAIL, INCLUDING CHAINS"}
-                    )
+                    retail = kinds.intersection(RETAIL_TYPES)
                     if item.get("type") != "FACILITY" or not (
-                        retail or (url in MODA and kinds == {"FACILITY"})
+                        retail or (url in GENERIC_SITES and kinds == {"FACILITY"})
                     ):
                         continue
                 npi = str(item.get("npi"))
@@ -92,11 +100,11 @@ def build(cache):
                         (
                             street
                             and not street.isdisjoint(
-                                street_keys(a.get("address") or "")
+                                street_keys(a.get(street_field) or "")
                             )
                         )
                         or (
-                            url not in MODA
+                            url not in GENERIC_SITES
                             and len(phone) == 10
                             and normalized(str(a.get("phone"))) == phone
                         )

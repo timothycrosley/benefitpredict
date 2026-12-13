@@ -2010,6 +2010,25 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     for (const card of await page.locator('article').allTextContents())
       assert.match(card, /BlueCard PPO Network/);
     await audit();
+    await page.selectOption('#state', 'NH');
+    await page.selectOption('#county', '33017');
+    await mode('directory');
+    await page.selectOption('#kind', 'Clinician');
+    await page.selectOption('#directoryPlan', '13219NH0010001');
+    await page.waitForSelector('#sites button');
+    assert.match(await page.textContent('#directoryNote'), /Showing directory matches/);
+    for (const [kind, query] of [
+      ['Pharmacy', '30 Grapevine Dr'],
+      ['Facility', 'Goodwin Community Health'],
+    ]) {
+      await page.selectOption('#kind', kind);
+      await page.fill('#find', query);
+      await page.waitForSelector('#sites button');
+      assert.equal(await page.inputValue('#directoryPlan'), '13219NH0010001');
+      assert.match(await page.textContent('#sites'), new RegExp(query, 'i'));
+      assert.ok(!urls.some((u) => u.toLowerCase().includes(kind === 'Facility' ? 'goodwin' : 'grapevine')));
+    }
+    await audit();
     assert.deepEqual(errors, []);
     await page.selectOption('#state', 'WA');
     await page.waitForURL(origin + '/wa/');

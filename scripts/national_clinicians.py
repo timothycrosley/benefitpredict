@@ -12,7 +12,10 @@ import ijson
 from national_address import street_keys
 from national_rx import US, download, filename
 
-URLS = Path(__file__).with_suffix(".txt").read_text().splitlines()
+MIXED_SOURCES = Path(__file__).with_name("national_mixed.txt").read_text().splitlines()
+URLS = Path(__file__).with_suffix(".txt").read_text().splitlines() + MIXED_SOURCES
+# First Choice Next puts the practice name before the street on its SC feed.
+OFFICE_FIRST = "https://s3.us-west-2.amazonaws.com/prd2-directory-generation-service-machine-readable-json/FCNEXT/providers.json"
 
 
 def hcsc_sources(cache):
@@ -37,7 +40,8 @@ def hcsc_sources(cache):
     return required
 
 
-def extract(path, plans, current, catalog):
+def extract(path, plans, current, catalog, *, street_field="address"):
+    catalog += ":" + street_field if street_field != "address" else ""
     # Version the intermediate file so an older one-year extraction cannot be reused.
     out = path.with_suffix(".years.csv.gz")
     stamp = out.with_suffix(".catalog")
@@ -74,7 +78,7 @@ def extract(path, plans, current, catalog):
                 state = str(address.get("state")).upper()
                 z = str(address.get("zip"))[:5]
                 ids = sorted(p for p in matches if p[5:7] == state)
-                lines = street_keys(address.get("address") or "")
+                lines = street_keys(address.get(street_field) or "")
                 if ids and z.isdigit() and len(z) == 5 and lines:
                     for line in lines:
                         writer.writerow([npi, z, line, *ids])
@@ -90,7 +94,7 @@ if __name__ == "__main__":
     directory = args.cache / "providers"
     directory.mkdir(parents=True, exist_ok=True)
     if args.download:
-        required = hcsc_sources(args.cache)
+        required = hcsc_sources(args.cache) | set(MIXED_SOURCES)
         with ThreadPoolExecutor(4) as pool:
             list(pool.map(lambda url: download(directory, url), URLS))
         for url in required:
@@ -115,6 +119,12 @@ if __name__ == "__main__":
             path = path.with_suffix(".json.gz")
         if path.exists():
             print("Checking", url, flush=True)
-            extract(path, plans, current, catalog)
+            extract(
+                path,
+                plans,
+                current,
+                catalog,
+                street_field="address_2" if url == OFFICE_FIRST else "address",
+            )
         else:
             print("Missing", url, flush=True)
