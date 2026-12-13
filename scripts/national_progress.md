@@ -47,3 +47,9 @@
 - South Dakota · Level 3. All 66 counties passed. Verified drug lists for 60 of 60 plans. Full suite passed.
 - Delaware · Level 3. All 3 counties passed. Verified drug lists for 29 of 29 plans. Full suite passed.
 - Rhode Island · Level 2. Matched all 18 plans with [Blue Cross’s Direct list](https://www.bcbsri.com/individual/member/prescriptionlookup) and [Neighborhood’s 2027 individual list](https://www.nhpri.org/providers/provider-resources/pharmacy/formularies/). Verified search for all 18 in Providence County. Full suite passed.
+- Wyoming · Level 4. All 23 counties passed. Verified drug lists for 29 of 29 plans. Full suite passed.
+- North Dakota · Level 4. All 53 counties passed. Verified drug lists for 46 of 46 plans. Full suite passed.
+- Vermont · Level 1. Level 2 data unavailable. The [MVP individual list](https://www.mvphealthcare.com/providers/pharmacy) covers 13 of 26 plans. [Blue Cross Vermont](https://www.bluecrossvt.org/pharmacies-medications/lists-covered-medications) still links the [2026 booklet](https://www.bluecrossvt.org/documents/2026-blue-cross-vt-formulary-booklet), which cannot establish 2027 drug rules. Full suite passed.
+- Alaska · Level 4. All 30 counties passed. Verified drug lists for 12 of 12 plans. Full suite passed.
+- Hawaii · Level 2. All 5 counties passed. Verified drug lists for 16 of 16 plans. Full suite passed.
+- District of Columbia · Level 1 data unavailable. All 24 plans have drug lists. Three [Kaiser proposed schedules](https://disb.dc.gov/sites/default/files/dc/sites/disb/publication/attachments/Kaiser%20individual%20PY2027%20entire%20filing%20part%201.pdf#page=12) conflict with [approved ranges](https://disb.dc.gov/sites/default/files/2026-09/2027ApprovedIndividualRates.pdf). [Final insurer averages](https://disb.dc.gov/sites/default/files/dc/sites/disb/documents/2027FinalRateInformationbyInsurerandPlan20260928.pdf) cannot establish all 11 Kaiser premiums or the Silver benchmark. Full suite passed.

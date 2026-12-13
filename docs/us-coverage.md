@@ -2,63 +2,63 @@
 
 Ranked by [CMS 2026 open enrollment plan selections](https://www.cms.gov/files/zip/2026-oep-state-level-public-use-file.zip), including renewals. County rankings and shares use [Census July 2025 population estimates](https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/counties/totals/co-est2025-alldata.csv). The first 15 markets target Level 3. The others target Level 2.
 
-Levels are cumulative. Level 1 requires 2027 plans and premiums with a working subsidy estimate in every county. The audit checks an age-40 applicant earning $35,000 across rating areas and listed ZIP restrictions. Level 2 requires matched drug lists on at least 90% of unique plans. Level 3 adds pharmacy and clinician plan matches in the largest county. Level 4 adds plan-matched negotiated clinic prices in counties with over half the population. Derived amounts and nonlocal samples are excluded from this share. A dash in the level column means Level 1 is pending.
+Levels are cumulative. Level 1 requires 2027 plans and premiums with a working subsidy estimate in every county. The audit checks an age-40 applicant earning $35,000 across rating areas and listed ZIP restrictions. Level 2 requires matched drug lists on at least 90% of unique plans. Level 3 adds pharmacy and clinician plan matches in the largest county. Level 4 adds plan-matched negotiated clinic prices in counties with over half the population. Derived amounts and nonlocal samples are excluded from this share. A dash means Level 1 has not been verified. The progress log identifies the sources checked for each unavailable level. Oregon’s subsidy estimate uses its separate county benchmark calculator.
 
 Largest county counts show matched pharmacies and clinicians. Connecticut’s historical county boundaries differ from the Census planning regions. [Washington’s separate audit](wa-coverage.md) supplies its plan counts. The detailed totals below the table exclude Washington. The Rates column includes benchmarks. Listings are counted before ZIP restrictions.
 
-| Market | 2026 selections | Coverage level | Target | Largest county (Rx / clinicians) | Negotiated population | Year | Counties | Plans | With drug lists | Complete 2027 lists | With Rx estimates | Rates | Pharmacies | With plan matches | Clinician listings | With plan matches | Hospitals | Health centers |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Florida | 4,538,772 | 4 | 3 | Miami-Dade County (531 / 7,988) | 98.8% | 2027 | 67 | 373 | 373 | 373 | 373 | 63 | 6,981 | 4,206 | 269,452 | 54,442 | 222 | 739 |
-| Texas | 4,172,233 | 4 | 3 | Harris County (855 / 17,565) | 92.7% | 2027 | 254 | 907 | 895 | 895 | 895 | 145 | 7,566 | 4,761 | 242,629 | 89,550 | 467 | 790 |
-| California | 1,927,371 | 1 | 3 | Los Angeles County (0 / 0) | 93.0% | 2027 | 58 | 213 | 166 | 157 | 157 | 33 | 7,832 | 0 | 298,530 | 0 | 371 | 2,886 |
-| Georgia | 1,324,295 | 4 | 3 | Fulton County (189 / 5,619) | 94.8% | 2027 | 159 | 216 | 216 | 216 | 192 | 149 | 2,839 | 1,813 | 97,980 | 36,991 | 143 | 452 |
-| North Carolina | 761,457 | 4 | 3 | Wake County (185 / 2,731) | 81.3% | 2027 | 100 | 251 | 251 | 251 | 98 | 63 | 3,266 | 1,494 | 117,845 | 26,869 | 113 | 841 |
-| South Carolina | 587,567 | 4 | 3 | Greenville County (117 / 2,665) | 100.0% | 2027 | 46 | 136 | 136 | 136 | 136 | 46 | 1,346 | 897 | 50,184 | 15,721 | 64 | 302 |
-| Tennessee | 569,310 | 4 | 3 | Shelby County (136 / 3,012) | 100.0% | 2027 | 95 | 176 | 176 | 176 | 176 | 95 | 1,935 | 1,339 | 74,392 | 22,164 | 118 | 249 |
-| New Jersey | 509,192 | 1 | 3 | Bergen County (180 / 2,193) | 95.8% | 2027 | 21 | 40 | 39 | 28 | 14 | 17 | 2,960 | 1,735 | 100,257 | 20,960 | 74 | 150 |
-| Pennsylvania | 501,459 | 1 | 3 | Philadelphia County (255 / 2,346) | 66.7% | 2027 | 67 | 326 | 181 | 158 | 177 | 53 | 3,617 | 1,292 | 176,865 | 11,454 | 182 | 502 |
-| Michigan | 497,064 | 4 | 3 | Wayne County (484 / 7,955) | 81.0% | 2027 | 83 | 143 | 143 | 143 | 143 | 35 | 3,553 | 1,956 | 140,936 | 47,435 | 146 | 463 |
-| Ohio | 469,616 | 4 | 3 | Franklin County (219 / 8,630) | 90.7% | 2027 | 88 | 149 | 149 | 149 | 149 | 72 | 2,771 | 1,834 | 116,943 | 47,873 | 188 | 652 |
-| Alabama | 455,776 | 4 | 3 | Jefferson County (150 / 4,394) | 82.4% | 2027 | 67 | 60 | 60 | 60 | 60 | 47 | 1,652 | 1,025 | 38,342 | 16,469 | 96 | 218 |
-| Illinois | 448,568 | — | 3 | Cook County (666 / 23,619) | 0.0% | 2026 | 102 | 285 | 264 | 0 | 231 | 25 | 2,769 | 1,705 | 154,263 | 45,554 | 190 | 522 |
-| Massachusetts | 403,624 | — | 3 | Middlesex County (0 / 0) | 0.0% | 2026 | 14 | 48 | 0 | 0 | 0 | 0 | 1,394 | 0 | 92,614 | 0 | 81 | 260 |
-| Utah | 387,336 | 4 | 3 | Salt Lake County (153 / 3,596) | 87.6% | 2027 | 29 | 49 | 49 | 49 | 49 | 16 | 681 | 345 | 23,463 | 9,421 | 48 | 60 |
-| Virginia | 370,086 | — | 2 | Fairfax County (90 / 0) | 0.0% | 2026 | 133 | 83 | 18 | 0 | 0 | 18 | 1,886 | 420 | 89,935 | 0 | 96 | 227 |
-| Missouri | 365,734 | 4 | 2 | St. Louis County (182 / 3,651) | 98.1% | 2027 | 115 | 98 | 98 | 98 | 98 | 109 | 1,622 | 1,054 | 65,009 | 17,867 | 116 | 481 |
-| Arizona | 357,144 | 4 | 2 | Maricopa County (700 / 20,546) | 88.2% | 2027 | 15 | 140 | 140 | 140 | 140 | 9 | 1,477 | 1,046 | 73,111 | 30,614 | 107 | 266 |
-| Mississippi | 313,392 | 4 | 2 | Harrison County (50 / 719) | 100.0% | 2027 | 82 | 43 | 43 | 43 | 43 | 81 | 1,020 | 577 | 26,095 | 7,558 | 107 | 335 |
-| Indiana | 300,049 | 4 | 2 | Marion County (132 / 3,877) | 99.9% | 2027 | 92 | 55 | 55 | 55 | 55 | 91 | 1,338 | 949 | 67,917 | 18,839 | 141 | 502 |
-| Louisiana | 296,648 | 4 | 2 | East Baton Rouge Parish (90 / 2,934) | 57.6% | 2027 | 64 | 105 | 105 | 105 | 105 | 24 | 1,680 | 998 | 40,328 | 20,189 | 160 | 554 |
-| Wisconsin | 291,336 | 3 | 2 | Milwaukee County (158 / 2,592) | 0.0% | 2027 | 72 | 279 | 273 | 273 | 257 | 0 | 1,332 | 817 | 81,512 | 20,681 | 141 | 319 |
-| Washington | 290,109 | 2 | 2 | King County (see WA audit) | — | 2027 | 39 | 81 | 73 | 73 | — | — | — | — | — | — | — | — |
-| Colorado | 277,238 | — | 2 | El Paso County (0 / 445) | 85.8% | 2027 | 64 | 148 | 140 | 140 | 138 | 17 | 1,104 | 0 | 61,715 | 6,063 | 96 | 269 |
-| Oklahoma | 261,887 | 4 | 2 | Oklahoma County (167 / 4,334) | 82.0% | 2027 | 77 | 147 | 147 | 147 | 147 | 42 | 1,181 | 746 | 33,644 | 13,004 | 130 | 207 |
-| Maryland | 255,612 | 2 | 2 | Montgomery County (0 / 0) | 86.5% | 2027 | 24 | 47 | 47 | 47 | 27 | 11 | 1,713 | 0 | 83,483 | 0 | 56 | 164 |
-| New York | 210,704 | — | 2 | Kings County (0 / 0) | 0.0% | 2027 | 62 | 236 | 98 | 98 | 86 | 0 | 7,716 | 0 | 228,292 | 0 | 190 | 861 |
-| Kansas | 192,811 | 4 | 2 | Johnson County (110 / 2,808) | 95.2% | 2027 | 105 | 57 | 57 | 57 | 57 | 91 | 795 | 541 | 35,397 | 15,798 | 138 | 174 |
-| Arkansas | 160,307 | 4 | 2 | Pulaski County (89 / 2,955) | 99.9% | 2027 | 75 | 38 | 38 | 38 | 38 | 74 | 1,012 | 645 | 25,265 | 11,864 | 88 | 274 |
-| Connecticut | 156,745 | — | 2 | — | 0.0% | 2026 | 8 | 22 | 0 | 0 | 0 | 0 | 948 | 0 | 43,280 | 9,021 | 29 | 452 |
-| Minnesota | 139,251 | — | 2 | Hennepin County (0 / 0) | 0.0% | 2026 | 87 | 243 | 84 | 0 | 5 | 0 | 1,307 | 0 | 93,781 | 0 | 134 | 93 |
-| Nebraska | 128,492 | 4 | 2 | Douglas County (95 / 3,294) | 99.3% | 2027 | 93 | 127 | 127 | 127 | 127 | 85 | 581 | 372 | 19,935 | 9,540 | 91 | 87 |
-| Iowa | 123,304 | 4 | 2 | Polk County (81 / 1,595) | 78.2% | 2027 | 99 | 71 | 71 | 71 | 71 | 73 | 870 | 558 | 35,692 | 11,590 | 118 | 121 |
-| Idaho | 120,426 | 1 | 2 | Ada County (0 / 1,370) | 57.8% | 2027 | 44 | 143 | 123 | 123 | 111 | 42 | 487 | 0 | 22,919 | 2,946 | 49 | 238 |
-| Oregon | 118,372 | 4 | 2 | Multnomah County (78 / 4,167) | 100.0% | 2027 | 36 | 39 | 39 | 39 | 39 | 36 | 841 | 343 | 45,676 | 16,763 | 61 | 303 |
-| Nevada | 104,286 | 1 | 2 | Clark County (313 / 2,417) | 100.0% | 2027 | 17 | 110 | 97 | 97 | 44 | 16 | 646 | 416 | 20,690 | 4,031 | 46 | 74 |
-| Kentucky | 89,028 | — | 2 | Jefferson County (132 / 2,109) | 0.0% | 2026 | 120 | 85 | 78 | 0 | 16 | 107 | 1,509 | 855 | 49,929 | 8,063 | 101 | 640 |
-| New Mexico | 83,103 | — | 2 | Bernalillo County (92 / 0) | 0.0% | 2026 | 33 | 25 | 8 | 0 | 6 | 0 | 410 | 246 | 17,681 | 0 | 44 | 245 |
-| Montana | 73,255 | 4 | 2 | Yellowstone County (24 / 1,509) | 99.2% | 2027 | 56 | 73 | 73 | 73 | 73 | 51 | 344 | 191 | 13,395 | 7,258 | 62 | 131 |
-| New Hampshire | 66,024 | 3 | 2 | Hillsborough County (50 / 2,474) | 0.0% | 2027 | 10 | 28 | 28 | 28 | 28 | 0 | 321 | 191 | 16,220 | 7,350 | 26 | 72 |
-| Maine | 58,523 | — | 2 | Cumberland County (0 / 1,189) | 0.0% | 2026 | 16 | 69 | 27 | 0 | 0 | 0 | 441 | 0 | 19,721 | 3,215 | 35 | 183 |
-| West Virginia | 55,879 | 3 | 2 | Kanawha County (49 / 914) | 0.0% | 2027 | 55 | 20 | 20 | 20 | 20 | 53 | 705 | 394 | 20,188 | 7,042 | 55 | 531 |
-| South Dakota | 50,951 | 3 | 2 | Minnehaha County (29 / 1,424) | 0.0% | 2027 | 66 | 60 | 60 | 60 | 60 | 49 | 230 | 154 | 13,890 | 5,184 | 60 | 40 |
-| Delaware | 44,663 | 3 | 2 | New Castle County (58 / 1,969) | 0.0% | 2027 | 3 | 29 | 29 | 29 | 29 | 3 | 264 | 103 | 12,569 | 3,584 | 11 | 13 |
-| Rhode Island | 43,446 | 2 | 2 | Providence County (0 / 0) | 0.0% | 2027 | 5 | 18 | 18 | 18 | 0 | 0 | 287 | 0 | 13,559 | 0 | 12 | 63 |
-| Wyoming | 41,545 | 4 | 2 | Laramie County (12 / 589) | 100.0% | 2027 | 23 | 29 | 29 | 29 | 29 | 23 | 169 | 75 | 5,775 | 3,908 | 31 | 23 |
-| North Dakota | 41,014 | 4 | 2 | Cass County (28 / 2,777) | 97.6% | 2027 | 53 | 46 | 46 | 46 | 46 | 53 | 197 | 144 | 11,406 | 7,501 | 45 | 30 |
-| Vermont | 30,344 | 1 | 2 | Chittenden County (0 / 0) | 0.0% | 2027 | 14 | 26 | 13 | 13 | 13 | 0 | 180 | 0 | 7,706 | 0 | 17 | 94 |
-| Alaska | 26,079 | 4 | 2 | Anchorage Municipality (25 / 1,904) | 82.3% | 2027 | 30 | 12 | 12 | 12 | 12 | 10 | 163 | 52 | 9,406 | 4,060 | 25 | 212 |
-| Hawaii | 23,380 | 2 | 2 | Honolulu County (0 / 3,273) | 100.0% | 2027 | 5 | 16 | 16 | 16 | 16 | 4 | 266 | 0 | 11,397 | 4,836 | 23 | 122 |
-| District of Columbia | 16,053 | — | 2 | District of Columbia (0 / 0) | 100.0% | 2027 | 1 | 24 | 24 | 24 | 13 | 1 | 183 | 0 | 9,452 | 0 | 10 | 75 |
+| Market | 2026 selections | Coverage level | Target | Status | Largest county (Rx / clinicians) | Negotiated population | Year | Counties | Plans | With drug lists | Complete 2027 lists | With Rx estimates | Rates | Pharmacies | With plan matches | Clinician listings | With plan matches | Hospitals | Health centers |
+|---|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Florida | 4,538,772 | 4 | 3 | Met | Miami-Dade County (531 / 7,988) | 98.8% | 2027 | 67 | 373 | 373 | 373 | 373 | 63 | 6,981 | 4,206 | 269,452 | 54,442 | 222 | 739 |
+| Texas | 4,172,233 | 4 | 3 | Met | Harris County (855 / 17,565) | 92.7% | 2027 | 254 | 907 | 895 | 895 | 895 | 145 | 7,566 | 4,761 | 242,629 | 89,550 | 467 | 790 |
+| California | 1,927,371 | 1 | 3 | Level 2 data unavailable | Los Angeles County (0 / 0) | 93.0% | 2027 | 58 | 213 | 166 | 157 | 157 | 33 | 7,832 | 0 | 298,530 | 0 | 371 | 2,886 |
+| Georgia | 1,324,295 | 4 | 3 | Met | Fulton County (189 / 5,619) | 94.8% | 2027 | 159 | 216 | 216 | 216 | 192 | 149 | 2,839 | 1,813 | 97,980 | 36,991 | 143 | 452 |
+| North Carolina | 761,457 | 4 | 3 | Met | Wake County (185 / 2,731) | 81.3% | 2027 | 100 | 251 | 251 | 251 | 98 | 63 | 3,266 | 1,494 | 117,845 | 26,869 | 113 | 841 |
+| South Carolina | 587,567 | 4 | 3 | Met | Greenville County (117 / 2,665) | 100.0% | 2027 | 46 | 136 | 136 | 136 | 136 | 46 | 1,346 | 897 | 50,184 | 15,721 | 64 | 302 |
+| Tennessee | 569,310 | 4 | 3 | Met | Shelby County (136 / 3,012) | 100.0% | 2027 | 95 | 176 | 176 | 176 | 176 | 95 | 1,935 | 1,339 | 74,392 | 22,164 | 118 | 249 |
+| New Jersey | 509,192 | 1 | 3 | Level 2 data unavailable | Bergen County (180 / 2,193) | 95.8% | 2027 | 21 | 40 | 39 | 28 | 14 | 17 | 2,960 | 1,735 | 100,257 | 20,960 | 74 | 150 |
+| Pennsylvania | 501,459 | 1 | 3 | Level 2 data unavailable | Philadelphia County (255 / 2,346) | 66.7% | 2027 | 67 | 326 | 181 | 158 | 177 | 53 | 3,617 | 1,292 | 176,865 | 11,454 | 182 | 502 |
+| Michigan | 497,064 | 4 | 3 | Met | Wayne County (484 / 7,955) | 81.0% | 2027 | 83 | 143 | 143 | 143 | 143 | 35 | 3,553 | 1,956 | 140,936 | 47,435 | 146 | 463 |
+| Ohio | 469,616 | 4 | 3 | Met | Franklin County (219 / 8,630) | 90.7% | 2027 | 88 | 149 | 149 | 149 | 149 | 72 | 2,771 | 1,834 | 116,943 | 47,873 | 188 | 652 |
+| Alabama | 455,776 | 4 | 3 | Met | Jefferson County (150 / 4,394) | 82.4% | 2027 | 67 | 60 | 60 | 60 | 60 | 47 | 1,652 | 1,025 | 38,342 | 16,469 | 96 | 218 |
+| Illinois | 448,568 | — | 3 | Level 1 data unavailable | Cook County (666 / 23,619) | 0.0% | 2026 | 102 | 285 | 264 | 0 | 231 | 25 | 2,769 | 1,705 | 154,263 | 45,554 | 190 | 522 |
+| Massachusetts | 403,624 | — | 3 | Level 1 data unavailable | Middlesex County (0 / 0) | 0.0% | 2026 | 14 | 48 | 0 | 0 | 0 | 0 | 1,394 | 0 | 92,614 | 0 | 81 | 260 |
+| Utah | 387,336 | 4 | 3 | Met | Salt Lake County (153 / 3,596) | 87.6% | 2027 | 29 | 49 | 49 | 49 | 49 | 16 | 681 | 345 | 23,463 | 9,421 | 48 | 60 |
+| Virginia | 370,086 | — | 2 | Level 1 data unavailable | Fairfax County (90 / 0) | 0.0% | 2026 | 133 | 83 | 18 | 0 | 0 | 18 | 1,886 | 420 | 89,935 | 0 | 96 | 227 |
+| Missouri | 365,734 | 4 | 2 | Met | St. Louis County (182 / 3,651) | 98.1% | 2027 | 115 | 98 | 98 | 98 | 98 | 109 | 1,622 | 1,054 | 65,009 | 17,867 | 116 | 481 |
+| Arizona | 357,144 | 4 | 2 | Met | Maricopa County (700 / 20,546) | 88.2% | 2027 | 15 | 140 | 140 | 140 | 140 | 9 | 1,477 | 1,046 | 73,111 | 30,614 | 107 | 266 |
+| Mississippi | 313,392 | 4 | 2 | Met | Harrison County (50 / 719) | 100.0% | 2027 | 82 | 43 | 43 | 43 | 43 | 81 | 1,020 | 577 | 26,095 | 7,558 | 107 | 335 |
+| Indiana | 300,049 | 4 | 2 | Met | Marion County (132 / 3,877) | 99.9% | 2027 | 92 | 55 | 55 | 55 | 55 | 91 | 1,338 | 949 | 67,917 | 18,839 | 141 | 502 |
+| Louisiana | 296,648 | 4 | 2 | Met | East Baton Rouge Parish (90 / 2,934) | 57.6% | 2027 | 64 | 105 | 105 | 105 | 105 | 24 | 1,680 | 998 | 40,328 | 20,189 | 160 | 554 |
+| Wisconsin | 291,336 | 3 | 2 | Met | Milwaukee County (158 / 2,592) | 0.0% | 2027 | 72 | 279 | 273 | 273 | 257 | 0 | 1,332 | 817 | 81,512 | 20,681 | 141 | 319 |
+| Washington | 290,109 | 2 | 2 | Met | King County (see WA audit) | — | 2027 | 39 | 81 | 73 | 73 | — | — | — | — | — | — | — | — |
+| Colorado | 277,238 | — | 2 | Level 1 data unavailable | El Paso County (0 / 445) | 85.8% | 2027 | 64 | 148 | 140 | 140 | 138 | 17 | 1,104 | 0 | 61,715 | 6,063 | 96 | 269 |
+| Oklahoma | 261,887 | 4 | 2 | Met | Oklahoma County (167 / 4,334) | 82.0% | 2027 | 77 | 147 | 147 | 147 | 147 | 42 | 1,181 | 746 | 33,644 | 13,004 | 130 | 207 |
+| Maryland | 255,612 | 2 | 2 | Met | Montgomery County (0 / 0) | 86.5% | 2027 | 24 | 47 | 47 | 47 | 27 | 11 | 1,713 | 0 | 83,483 | 0 | 56 | 164 |
+| New York | 210,704 | — | 2 | Level 1 data unavailable | Kings County (0 / 0) | 0.0% | 2027 | 62 | 236 | 98 | 98 | 86 | 0 | 7,716 | 0 | 228,292 | 0 | 190 | 861 |
+| Kansas | 192,811 | 4 | 2 | Met | Johnson County (110 / 2,808) | 95.2% | 2027 | 105 | 57 | 57 | 57 | 57 | 91 | 795 | 541 | 35,397 | 15,798 | 138 | 174 |
+| Arkansas | 160,307 | 4 | 2 | Met | Pulaski County (89 / 2,955) | 99.9% | 2027 | 75 | 38 | 38 | 38 | 38 | 74 | 1,012 | 645 | 25,265 | 11,864 | 88 | 274 |
+| Connecticut | 156,745 | — | 2 | Level 1 data unavailable | — | 0.0% | 2026 | 8 | 22 | 0 | 0 | 0 | 0 | 948 | 0 | 43,280 | 9,021 | 29 | 452 |
+| Minnesota | 139,251 | — | 2 | Level 1 data unavailable | Hennepin County (0 / 0) | 0.0% | 2026 | 87 | 243 | 84 | 0 | 5 | 0 | 1,307 | 0 | 93,781 | 0 | 134 | 93 |
+| Nebraska | 128,492 | 4 | 2 | Met | Douglas County (95 / 3,294) | 99.3% | 2027 | 93 | 127 | 127 | 127 | 127 | 85 | 581 | 372 | 19,935 | 9,540 | 91 | 87 |
+| Iowa | 123,304 | 4 | 2 | Met | Polk County (81 / 1,595) | 78.2% | 2027 | 99 | 71 | 71 | 71 | 71 | 73 | 870 | 558 | 35,692 | 11,590 | 118 | 121 |
+| Idaho | 120,426 | 1 | 2 | Level 2 data unavailable | Ada County (0 / 1,370) | 57.8% | 2027 | 44 | 143 | 123 | 123 | 111 | 42 | 487 | 0 | 22,919 | 2,946 | 49 | 238 |
+| Oregon | 118,372 | 4 | 2 | Met | Multnomah County (78 / 4,167) | 100.0% | 2027 | 36 | 39 | 39 | 39 | 39 | 36 | 841 | 343 | 45,676 | 16,763 | 61 | 303 |
+| Nevada | 104,286 | 1 | 2 | Level 2 data unavailable | Clark County (313 / 2,417) | 100.0% | 2027 | 17 | 110 | 97 | 97 | 44 | 16 | 646 | 416 | 20,690 | 4,031 | 46 | 74 |
+| Kentucky | 89,028 | — | 2 | Level 1 data unavailable | Jefferson County (132 / 2,109) | 0.0% | 2026 | 120 | 85 | 78 | 0 | 16 | 107 | 1,509 | 855 | 49,929 | 8,063 | 101 | 640 |
+| New Mexico | 83,103 | — | 2 | Level 1 data unavailable | Bernalillo County (92 / 0) | 0.0% | 2026 | 33 | 25 | 8 | 0 | 6 | 0 | 410 | 246 | 17,681 | 0 | 44 | 245 |
+| Montana | 73,255 | 4 | 2 | Met | Yellowstone County (24 / 1,509) | 99.2% | 2027 | 56 | 73 | 73 | 73 | 73 | 51 | 344 | 191 | 13,395 | 7,258 | 62 | 131 |
+| New Hampshire | 66,024 | 3 | 2 | Met | Hillsborough County (50 / 2,474) | 0.0% | 2027 | 10 | 28 | 28 | 28 | 28 | 0 | 321 | 191 | 16,220 | 7,350 | 26 | 72 |
+| Maine | 58,523 | — | 2 | Level 1 data unavailable | Cumberland County (0 / 1,189) | 0.0% | 2026 | 16 | 69 | 27 | 0 | 0 | 0 | 441 | 0 | 19,721 | 3,215 | 35 | 183 |
+| West Virginia | 55,879 | 3 | 2 | Met | Kanawha County (49 / 914) | 0.0% | 2027 | 55 | 20 | 20 | 20 | 20 | 53 | 705 | 394 | 20,188 | 7,042 | 55 | 531 |
+| South Dakota | 50,951 | 3 | 2 | Met | Minnehaha County (29 / 1,424) | 0.0% | 2027 | 66 | 60 | 60 | 60 | 60 | 49 | 230 | 154 | 13,890 | 5,184 | 60 | 40 |
+| Delaware | 44,663 | 3 | 2 | Met | New Castle County (58 / 1,969) | 0.0% | 2027 | 3 | 29 | 29 | 29 | 29 | 3 | 264 | 103 | 12,569 | 3,584 | 11 | 13 |
+| Rhode Island | 43,446 | 2 | 2 | Met | Providence County (0 / 0) | 0.0% | 2027 | 5 | 18 | 18 | 18 | 0 | 0 | 287 | 0 | 13,559 | 0 | 12 | 63 |
+| Wyoming | 41,545 | 4 | 2 | Met | Laramie County (12 / 589) | 100.0% | 2027 | 23 | 29 | 29 | 29 | 29 | 23 | 169 | 75 | 5,775 | 3,908 | 31 | 23 |
+| North Dakota | 41,014 | 4 | 2 | Met | Cass County (28 / 2,777) | 97.6% | 2027 | 53 | 46 | 46 | 46 | 46 | 53 | 197 | 144 | 11,406 | 7,501 | 45 | 30 |
+| Vermont | 30,344 | 1 | 2 | Level 2 data unavailable | Chittenden County (0 / 0) | 0.0% | 2027 | 14 | 26 | 13 | 13 | 13 | 0 | 180 | 0 | 7,706 | 0 | 17 | 94 |
+| Alaska | 26,079 | 4 | 2 | Met | Anchorage Municipality (25 / 1,904) | 82.3% | 2027 | 30 | 12 | 12 | 12 | 12 | 10 | 163 | 52 | 9,406 | 4,060 | 25 | 212 |
+| Hawaii | 23,380 | 2 | 2 | Met | Honolulu County (0 / 3,273) | 100.0% | 2027 | 5 | 16 | 16 | 16 | 16 | 4 | 266 | 0 | 11,397 | 4,836 | 23 | 122 |
+| District of Columbia | 16,053 | — | 2 | Level 1 data unavailable | District of Columbia (0 / 0) | 100.0% | 2027 | 1 | 24 | 24 | 24 | 13 | 1 | 183 | 0 | 9,452 | 0 | 10 | 75 |
 
 ## Progress log
 
@@ -109,6 +109,12 @@ Largest county counts show matched pharmacies and clinicians. Connecticut’s hi
 - South Dakota · Level 3. All 66 counties passed. Verified drug lists for 60 of 60 plans. Full suite passed.
 - Delaware · Level 3. All 3 counties passed. Verified drug lists for 29 of 29 plans. Full suite passed.
 - Rhode Island · Level 2. Matched all 18 plans with [Blue Cross’s Direct list](https://www.bcbsri.com/individual/member/prescriptionlookup) and [Neighborhood’s 2027 individual list](https://www.nhpri.org/providers/provider-resources/pharmacy/formularies/). Verified search for all 18 in Providence County. Full suite passed.
+- Wyoming · Level 4. All 23 counties passed. Verified drug lists for 29 of 29 plans. Full suite passed.
+- North Dakota · Level 4. All 53 counties passed. Verified drug lists for 46 of 46 plans. Full suite passed.
+- Vermont · Level 1. Level 2 data unavailable. The [MVP individual list](https://www.mvphealthcare.com/providers/pharmacy) covers 13 of 26 plans. [Blue Cross Vermont](https://www.bluecrossvt.org/pharmacies-medications/lists-covered-medications) still links the [2026 booklet](https://www.bluecrossvt.org/documents/2026-blue-cross-vt-formulary-booklet), which cannot establish 2027 drug rules. Full suite passed.
+- Alaska · Level 4. All 30 counties passed. Verified drug lists for 12 of 12 plans. Full suite passed.
+- Hawaii · Level 2. All 5 counties passed. Verified drug lists for 16 of 16 plans. Full suite passed.
+- District of Columbia · Level 1 data unavailable. All 24 plans have drug lists. Three [Kaiser proposed schedules](https://disb.dc.gov/sites/default/files/dc/sites/disb/publication/attachments/Kaiser%20individual%20PY2027%20entire%20filing%20part%201.pdf#page=12) conflict with [approved ranges](https://disb.dc.gov/sites/default/files/2026-09/2027ApprovedIndividualRates.pdf). [Final insurer averages](https://disb.dc.gov/sites/default/files/dc/sites/disb/documents/2027FinalRateInformationbyInsurerandPlan20260928.pdf) cannot establish all 11 Kaiser premiums or the Silver benchmark. Full suite passed.
 
 ## Coverage details
 

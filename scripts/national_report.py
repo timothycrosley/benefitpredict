@@ -53,6 +53,19 @@ def report():
     )
     baseline = read(SOURCE)
     selections = baseline["selections"]
+    progress = Path(__file__).with_name("national_progress.md").read_text().strip()
+
+    def status(state, score, target):
+        if score >= target:
+            return "Met"
+        gap = f"Level {score + 1} data unavailable"
+        if any(
+            line.startswith(f"- {state} ·") and gap in line
+            for line in progress.splitlines()
+        ):
+            return gap
+        return "Review pending"
+
     population = baseline["population"]
     ready = set(examples["ready"])
     negotiated = set(examples["negotiated"])
@@ -64,15 +77,15 @@ def report():
         f"Ranked by [CMS 2026 open enrollment plan selections]({CMS}), including renewals. County rankings and shares use [Census July 2025 population estimates]({CENSUS}). The first 15 markets target Level 3. The others target Level 2.\n"
     )
     print(
-        "Levels are cumulative. Level 1 requires 2027 plans and premiums with a working subsidy estimate in every county. The audit checks an age-40 applicant earning $35,000 across rating areas and listed ZIP restrictions. Level 2 requires matched drug lists on at least 90% of unique plans. Level 3 adds pharmacy and clinician plan matches in the largest county. Level 4 adds plan-matched negotiated clinic prices in counties with over half the population. Derived amounts and nonlocal samples are excluded from this share. A dash in the level column means Level 1 is pending.\n"
+        "Levels are cumulative. Level 1 requires 2027 plans and premiums with a working subsidy estimate in every county. The audit checks an age-40 applicant earning $35,000 across rating areas and listed ZIP restrictions. Level 2 requires matched drug lists on at least 90% of unique plans. Level 3 adds pharmacy and clinician plan matches in the largest county. Level 4 adds plan-matched negotiated clinic prices in counties with over half the population. Derived amounts and nonlocal samples are excluded from this share. A dash means Level 1 has not been verified. The progress log identifies the sources checked for each unavailable level. Oregon’s subsidy estimate uses its separate county benchmark calculator.\n"
     )
     print(
         "Largest county counts show matched pharmacies and clinicians. Connecticut’s historical county boundaries differ from the Census planning regions. [Washington’s separate audit](wa-coverage.md) supplies its plan counts. The detailed totals below the table exclude Washington. The Rates column includes benchmarks. Listings are counted before ZIP restrictions.\n"
     )
     print(
-        "| Market | 2026 selections | Coverage level | Target | Largest county (Rx / clinicians) | Negotiated population | Year | Counties | Plans | With drug lists | Complete 2027 lists | With Rx estimates | Rates | Pharmacies | With plan matches | Clinician listings | With plan matches | Hospitals | Health centers |"
+        "| Market | 2026 selections | Coverage level | Target | Status | Largest county (Rx / clinicians) | Negotiated population | Year | Counties | Plans | With drug lists | Complete 2027 lists | With Rx estimates | Rates | Pharmacies | With plan matches | Clinician listings | With plan matches | Hospitals | Health centers |"
     )
-    print("|---" + "|---:" * 18 + "|")
+    print("|---" + "|---:" * 3 + "|---" + "|---:" * 15 + "|")
     for rank, code in enumerate(
         sorted(selections, key=selections.get, reverse=True), 1
     ):
@@ -82,7 +95,7 @@ def report():
         if code == "WA":
             score, n, matched = washington(US.parent / "wa/data")
             print(
-                f"{prefix} {score or '—'} | {target} | King County (see WA audit) | — | 2027 | 39 | {n} | {matched} | {matched} |"
+                f"{prefix} {score or '—'} | {target} | {status(state, score, target)} | King County (see WA audit) | — | 2027 | 39 | {n} | {matched} | {matched} |"
                 + " — |" * 8
             )
             continue
@@ -264,6 +277,8 @@ def report():
             "|",
             target,
             "|",
+            status(state, score, target),
+            "|",
             matches,
             "|",
             f"{share:.1%}",
@@ -289,11 +304,7 @@ def report():
             ),
             "|",
         )
-    print(
-        "\n"
-        + Path(__file__).with_name("national_progress.md").read_text().strip()
-        + "\n"
-    )
+    print("\n" + progress + "\n")
     print("## Coverage details")
     print(
         f"\n{totals['approval']:,} base plans have at least one medical benefit note mentioning preapproval in CMS filings. Another {totals['summaryApprovals']:,} have preapproval notes from insurer benefit summaries. Notes may describe exceptions or conditional requirements. Missing notes do not establish that approval is unnecessary."
