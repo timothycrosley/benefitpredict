@@ -57,11 +57,13 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 
 Complete family deductible and out-of-pocket thresholds are available for 5,980 of 6,239 base products. This requires both per-person and group amounts for all medical and drug balances. A missing drug threshold alone does not block a medical estimate.
 
-The median initial compressed county plan JSON is 10.4 KiB. The largest is 57.0 KiB. This calculation uses gzip level 6 and excludes the application shell and separately loaded data.
+The median initial compressed county plan JSON is 11.1 KiB. The largest is 64.5 KiB. This calculation uses gzip level 6 and excludes the application shell and separately loaded data.
 
 Clinician data loads on demand for one county. The median compressed directory is 2.6 KiB and the largest is 759.4 KiB, including its index and all name groups. Search and plan filters run locally.
 
 ## Catalog totals
+
+Local pricing covers 32 billing codes across the available schedules. 3,603 base plans have at least one annual or benefit-period visit limit in the modeled benefits. Availability varies by county and service.
 
 Ambetter supplies billing group rates in 1,608 counties and Kaiser in 115. Both have data in 30 counties. These examples do not establish that a specific office provides a service.
 

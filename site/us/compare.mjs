@@ -153,6 +153,21 @@ export function familyRow(row) {
   };
 }
 
+export function limitNote(info) {
+  if (!info) return '';
+  const notes = [];
+  if (info.quantity)
+    notes.push(
+      'Limit of ' +
+        info.quantity +
+        ' ' +
+        info.unit.replace('(s)', info.quantity === 1 ? '' : 's').toLowerCase(),
+    );
+  if (info.unspecified) notes.push('Check quantity limits');
+  if (info.excluded) notes.push('Excluded from the in-network out-of-pocket limit');
+  return notes.join(' · ');
+}
+
 export function estimateCare(plan, items, met = 0, paid = 0, members = 1) {
   const group = members > 1 ? familyThresholds(plan, 1) : null;
   const people = new Map();
@@ -164,11 +179,19 @@ export function estimateCare(plan, items, met = 0, paid = 0, members = 1) {
       people.set(member, {
         ...(group ? familyThresholds(plan, 0) : { ded: plan.ded.slice(), max: plan.max.slice() }),
         early: 0,
+        visits: new Map(),
       });
     const person = people.get(member);
     const { ded, max: limit } = person;
     const service = item.rules ? drugService(plan, item.rules.get(plan.id)) : item.service;
     if (!service) return null;
+    const info = plan.limits?.[service];
+    if (info?.excluded) return null;
+    if (info?.quantity && ['Visit(s) per Year', 'Visit(s) per Benefit Period'].includes(info.unit)) {
+      const visits = (person.visits.get(service) || 0) + 1;
+      if (visits > info.quantity) return null;
+      person.visits.set(service, visits);
+    }
     const rx = service.endsWith(' drugs');
     const d = rx ? ded.length - 1 : 0,
       m = rx ? limit.length - 1 : 0;

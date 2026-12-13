@@ -86,6 +86,13 @@ def report():
                 )
             directory_sizes.append(size)
         c["plans"] = len(plans)
+        c["visitCaps"] = sum(
+            any(
+                v.get("unit") in ("Visit(s) per Year", "Visit(s) per Benefit Period")
+                for v in p.get("limits", {}).values()
+            )
+            for p in plans.values()
+        )
         c["family"] = sum(
             bool(p.get("family"))
             and all(
@@ -139,6 +146,9 @@ def report():
         f"\nClinician data loads on demand for one county. The median compressed directory is {statistics.median(directory_sizes) / 1024:.1f} KiB and the largest is {max(directory_sizes) / 1024:.1f} KiB, including its index and all name groups. Search and plan filters run locally."
     )
     print("\n## Catalog totals\n")
+    print(
+        f"Local pricing covers {len(refs['codes'])} billing codes across the available schedules. {totals['visitCaps']:,} base plans have at least one annual or benefit-period visit limit in the modeled benefits. Availability varies by county and service.\n"
+    )
     print(
         f"Ambetter supplies billing group rates in {len(ambetter):,} counties and Kaiser in {len(kaiser):,}. Both have data in {len(ambetter & kaiser):,} counties. These examples do not establish that a specific office provides a service.\n"
     )

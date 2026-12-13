@@ -22,6 +22,9 @@ SERVICES = {
     "Specialist": "specialist",
     "Lab tests": "lab",
     "Imaging": "imaging",
+    "X-rays": "imaging",
+    "Rehabilitative PT and OT": "pt",
+    "Chiropractic care": "chiro",
     "Outpatient mental health": "mental",
 }
 

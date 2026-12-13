@@ -46,6 +46,9 @@ def test_national_catalog():
                         and min(prices) > 0
                     )
                 for variant in [p, *p.get("variants", {}).values()]:
+                    assert (
+                        variant.get("limits", {}).keys() <= variant["benefits"].keys()
+                    )
                     for key in ["ded", "max"]:
                         pairs = variant["family"][key]
                         assert len(pairs) == len(variant[key])
@@ -434,3 +437,30 @@ def test_family_fields():
     assert family_limits(row, "inntier1individualmoop", False) == [[5000, 10000]]
     assert family_limits(row, "dedinntier1individual", True) == [[0, 0], [None, 200]]
     assert family_limits({}, "dedinntier1individual", False) == [[None, None]]
+
+
+def test_filed_service_limits_and_price_catalog():
+    from scripts.national import benefit_limits
+
+    assert benefit_limits(
+        {"quantlimitonsvc": "Yes", "limitqty": "20.0", "limitunit": "Visit(s) per Year"}
+    ) == {"quantity": 20, "unit": "Visit(s) per Year"}
+    assert benefit_limits({"isexclfrominnmoop": "Yes"}) == {"excluded": True}
+    assert benefit_limits({"quantlimitonsvc": "Yes"}) == {"unspecified": True}
+    assert benefit_limits({"quantlimitonsvc": "No"}) == {}
+    index = json.loads((SITE / "prices/index.json").read_text())
+    assert len(index["codes"]) >= 32
+    assert index["codes"]["71046"][0] == "X-rays"
+    assert index["codes"]["70450"][0] == "Imaging"
+    assert index["codes"]["97161"][0] == "Rehabilitative PT and OT"
+    observed = set()
+    for county in index["counties"]:
+        observed.update(
+            json.loads((SITE / "prices" / (county + ".json")).read_text())["prices"]
+        )
+    for county in index["kaiser"]:
+        for region in json.loads(
+            (SITE / "prices/kaiser" / (county + ".json")).read_text()
+        ):
+            observed.update(region["prices"])
+    assert set(index["codes"]) == observed

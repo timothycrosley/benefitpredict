@@ -31,6 +31,28 @@ CODES = {
     "73221": ("Imaging", "Shoulder MRI · 73221"),
     "72148": ("Imaging", "Lower back MRI · 72148"),
     "70551": ("Imaging", "Brain MRI · 70551"),
+    "74177": ("Imaging", "Abdomen and pelvis CT with contrast · 74177"),
+    "70450": ("Imaging", "Head CT without contrast · 70450"),
+    "71046": ("X-rays", "Chest X-ray · 71046"),
+    "73630": ("X-rays", "Foot X-ray · 73630"),
+    "73130": ("X-rays", "Hand X-ray · 73130"),
+    "72100": ("X-rays", "Lower back X-ray · 72100"),
+    "90847": ("Outpatient mental health", "Family therapy with patient · 90847"),
+    "90792": (
+        "Outpatient mental health",
+        "Psychiatric evaluation with medical services · 90792",
+    ),
+    "82306": ("Lab tests", "Vitamin D test · 82306"),
+    "82607": ("Lab tests", "Vitamin B12 test · 82607"),
+    "82728": ("Lab tests", "Ferritin test · 82728"),
+    "81001": ("Lab tests", "Urinalysis with microscopy · 81001"),
+    "87491": ("Lab tests", "Chlamydia test · 87491"),
+    "87591": ("Lab tests", "Gonorrhea test · 87591"),
+    "97161": (
+        "Rehabilitative PT and OT",
+        "Physical therapy evaluation, low complexity · 97161",
+    ),
+    "98941": ("Chiropractic care", "Spinal adjustment, 3–4 regions · 98941"),
 }
 
 

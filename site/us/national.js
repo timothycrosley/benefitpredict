@@ -6,6 +6,7 @@ import {
   applySavings,
   federal2027,
   estimateCare,
+  limitNote,
   familyRow,
   familyThresholds,
 } from './compare.mjs';
@@ -125,6 +126,8 @@ function resetLocation() {
   $('saveLocal').disabled = true;
   $('sharedStatus').hidden = true;
   $('sharePanel').hidden = true;
+  $('findPrice').value = '';
+  $('priceLookup').hidden = true;
   providers.clear();
   networks.clear();
   medicines.clear();
@@ -240,10 +243,15 @@ function card({ plan: p, premium, care, total, ded, max, discount, group, breakd
       });
     article.append(element('p', lines.join(' · '), 'hint'));
   }
-  if (scenario === -2)
+  if (scenario === -2) {
+    for (const service of new Set(basket.filter((item) => !item.rules).map((item) => item.service))) {
+      const info = p.limits?.[service];
+      if (info) article.append(element('p', service + ' · ' + limitNote(info), 'small'));
+    }
     article.append(
       element('p', care == null ? 'Check plan rules for your care.' : 'Your care · ' + amount(care), 'small'),
     );
+  }
   if (scenario >= 0)
     article.append(
       element(
@@ -329,7 +337,8 @@ function card({ plan: p, premium, care, total, ded, max, discount, group, breakd
         metric('Per member medical / drug limits', familyThresholds(p, 0).max.map(amount).join(' / ')),
       );
   }
-  for (const [name, value] of Object.entries(p.benefits)) benefits.append(metric(name, value));
+  for (const [name, value] of Object.entries(p.benefits))
+    benefits.append(metric(name, [value, limitNote(p.limits?.[name])].filter(Boolean).join(' · ')));
   details.append(
     benefits,
     element(
@@ -807,21 +816,30 @@ function updateBillPlans() {
   if (options.some((o) => o.value === prev)) $('billPlan').value = prev;
   bill();
 }
-function clearQuote() {
+function clearQuote(keepBalances = false) {
   reference = null;
-  $('allowed').value = $('share').value = $('met').value = $('paid').value = '';
+  $('allowed').value = $('share').value = '';
+  if (!keepBalances) $('met').value = $('paid').value = '';
   $('after').checked = false;
 }
 function showRates() {
   const p = priced.find((row) => row.plan.id === $('billPlan').value)?.plan;
-  $('rates').hidden = true;
+  $('rates').hidden = $('priceLookup').hidden = true;
   import('./rates.js')
     .then((m) =>
       m.display(
         county.value,
         p,
         $('service').value,
-        (amount, code) => {
+        (amount, code, category) => {
+          if (category) {
+            if (category !== $('service').value) {
+              clearQuote(!$('service').value.endsWith(' drugs'));
+              $('service').value = category;
+            }
+            $('findPrice').value = '';
+            showRates();
+          }
           reference = code;
           $('allowed').value = amount;
           bill();
@@ -847,6 +865,9 @@ function bill() {
         'Generic drugs',
         'Lab tests',
         'Imaging',
+        'X-rays',
+        'Chiropractic care',
+        'Rehabilitative PT and OT',
         'Urgent care',
         'Emergency room',
       ]
@@ -865,7 +886,8 @@ function bill() {
         ($('after').checked ? ' after deductible' : '')
       : null;
   const rule = manual ? custom : p?.benefits[service.value];
-  $('rule').textContent = rule ? 'First in-network tier · ' + rule : '';
+  const details = limitNote(p?.limits?.[service.value]);
+  $('rule').textContent = rule ? ['First in-network tier', rule, details].filter(Boolean).join(' · ') : '';
   $('billNote').textContent =
     (p && ['Bronze', 'Catastrophic'].includes(p.design)
       ? 'Assumes all three early visits are still available. '
@@ -905,7 +927,9 @@ function bill() {
       ' · ' +
       cents.format(result.parts.reduce((a, b) => a + b.deductible, 0)) +
       ' toward the deductible.'
-    : 'This rule needs individual review. Check the benefit summary.';
+    : details
+      ? 'Check the plan’s limits before estimating this amount.'
+      : 'This rule needs individual review. Check the benefit summary.';
   $('addVisit').disabled = !result;
   return item;
 }
@@ -1138,6 +1162,8 @@ $('more').onclick = () => {
   render();
 };
 $('reset').onclick = () => {
+  $('findPrice').value = '';
+  $('priceLookup').hidden = true;
   providers.clear();
   networks.clear();
   onlySelected = false;

@@ -169,6 +169,11 @@ SERVICES = {
     "Non-Preferred Brand Drugs": "Non-preferred brand drugs",
     "Specialty Drugs": "Specialty drugs",
     "Imaging (CT/PET Scans, MRIs)": "Imaging",
+    "X-rays and Diagnostic Imaging": "X-rays",
+    "Rehabilitative Occupational and Rehabilitative Physical Therapy": "Rehabilitative PT and OT",
+    "Chiropractic Care": "Chiropractic care",
+    "Durable Medical Equipment": "Medical equipment",
+    "Acupuncture": "Acupuncture",
     "Laboratory Outpatient and Professional Services": "Lab tests",
 }
 
@@ -393,6 +398,22 @@ def service_areas(records, counties):
     return result
 
 
+def benefit_limits(row):
+    """Keep the filing's units. Only visit counts can cap annual visit estimates."""
+    info = {}
+    if row.get("quantlimitonsvc") == "Yes":
+        qty = money(row.get("limitqty", ""))
+        unit = row.get("limitunit", "").strip()
+        if qty and unit:
+            info["quantity"] = qty
+            info["unit"] = unit
+        else:
+            info["unspecified"] = True
+    if row.get("isexclfrominnmoop") == "Yes":
+        info["excluded"] = True
+    return info
+
+
 def read_plans(files, companies, counties, areas, year, federal, ratings, evidence):
     service = service_areas(files("service-area", "serviceareas"), counties)
     networks = {
@@ -497,10 +518,14 @@ def read_plans(files, companies, counties, areas, year, federal, ratings, eviden
                 cost = "Not covered"
             if cost:
                 target["benefits"][label] = cost
+                if cost != "Not covered" and (info := benefit_limits(r)):
+                    target.setdefault("limits", {})[label] = info
     for plan in plans.values():
         plan["includes"] = sorted(set(plan.get("includes", [])))
         for variant in plan.get("variants", {}).values():
             labels = sorted(set(variant.pop("includes", [])))
+            if plan.get("limits") and "limits" not in variant:
+                variant["limits"] = {}
             if labels != plan["includes"]:
                 variant["includes"] = labels
     for r in files("rate", "rates"):

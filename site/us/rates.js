@@ -33,6 +33,82 @@ function applies(data, p) {
   return data.plans ? data.plans.includes(p.id) : data.products.includes(p.id.slice(0, 10));
 }
 
+const aliases = {
+  85025: 'cbc blood count',
+  80053: 'cmp blood chemistry',
+  80061: 'cholesterol',
+  84443: 'tsh',
+  83036: 'diabetes hemoglobin',
+  82728: 'iron',
+  81001: 'urine',
+  90791: 'therapy intake',
+  90834: 'therapist counseling',
+  90837: 'therapist counseling',
+  97161: 'pt rehab',
+  74177: 'abdominal stomach cat scan',
+  70450: 'cat scan brain',
+  72148: 'lumbar spine',
+  99213: 'pcp doctor',
+  99203: 'pcp doctor',
+};
+
+// Match only services available for this plan and ZIP. Search runs against
+// the loaded county schedules, with no request for the query or billing code.
+function searchPrices(files, plan, use) {
+  const lookup = document.getElementById('priceLookup');
+  const input = document.getElementById('findPrice');
+  const list = document.getElementById('priceChoices');
+  const categories = new Set([...document.getElementById('service').options].map((opt) => opt.value));
+  const normalize = (text) =>
+    text
+      .toLowerCase()
+      .replace(/x[ -]?rays?/g, 'xray')
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
+  const choices = [];
+  for (const [code, [service, label]] of Object.entries(catalog.codes)) {
+    if (!categories.has(service) || plan.benefits[service] === 'Not covered') continue;
+    const available = files.filter((file) => file.prices[code]);
+    const match = available.find((file) => applies(file, plan));
+    const file = match || available[0];
+    if (!file) continue;
+    const chosen = benchmark(file, code);
+    const [amount, n] = chosen;
+    const source = match ? file.carrier : file.carrier + ' · Different product';
+    const terms = normalize(label + ' ' + service + ' ' + (aliases[code] || ''));
+    const scope = chosen === file.related?.[code] ? 'Related specialties' : 'Broad fee schedules';
+    choices.push({ code, service, label, amount, source, terms, scope, n });
+  }
+  lookup.hidden = !choices.length;
+  input.oninput = () => {
+    list.replaceChildren();
+    const query = normalize(input.value);
+    if (!query) return;
+    const words = query.split(' ');
+    for (const { code, service, label, amount, source, terms, scope, n } of choices) {
+      if (!words.every((w) => terms.split(' ').some((t) => t.startsWith(w)))) continue;
+      const button = node(
+        'button',
+        label +
+          ' · ' +
+          money.format(amount) +
+          ' · ' +
+          source +
+          ' · ' +
+          scope +
+          (n < 10 ? ' · Limited data' : ''),
+      );
+      button.className = 'secondary';
+      button.onclick = () => use(amount, source + ' · ' + label + ' · ' + scope, service);
+      list.append(button);
+    }
+    if (!list.childElementCount)
+      list.textContent =
+        'No matching local price. Choose a category below and enter a quote from your insurer.';
+  };
+  input.oninput();
+}
+
 export async function display(fips, p, service, use, quote) {
   const box = document.getElementById('rates');
   const token = (key = {});
@@ -43,6 +119,11 @@ export async function display(fips, p, service, use, quote) {
     const files = await sources(fips);
     if (key !== token) return;
     const zip = document.getElementById('zip').value.trim();
+    searchPrices(
+      files.filter((d) => !d.zips || d.zips.includes(zip)),
+      p,
+      use,
+    );
     const eligible = files.filter(
       (d) =>
         (!d.zips || d.zips.includes(zip)) &&
@@ -105,6 +186,36 @@ const examples = [
     ],
   ],
   ['Weekly therapy', [['90834', 44]]],
+  [
+    'Chest X-ray and office visit',
+    [
+      ['99213', 1],
+      ['71046', 1],
+    ],
+  ],
+  [
+    'Foot injury and X-ray',
+    [
+      ['99213', 1],
+      ['73630', 1],
+    ],
+  ],
+  [
+    'Iron follow-up',
+    [
+      ['99213', 1],
+      ['85025', 1],
+      ['82728', 1],
+    ],
+  ],
+  [
+    'Mental health intake and follow-ups',
+    [
+      ['90792', 1],
+      ['90834', 6],
+    ],
+  ],
+  ['Physical therapy evaluation', [['97161', 1]]],
   [
     'Back pain with MRI',
     [

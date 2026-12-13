@@ -78,6 +78,16 @@
             <h2>Estimate an in-network bill</h2>
             <label>Plan<select id="billPlan"></select></label>
             <p id="billNote" class="small"></p>
+            <div id="priceLookup" hidden>
+              <label
+                >Find a local price by service or billing code<input
+                  type="search"
+                  id="findPrice"
+                  placeholder="Try chest X-ray, vitamin D or 73721"
+                  autocomplete="off"
+              /></label>
+              <div id="priceChoices" aria-live="polite"></div>
+            </div>
             <div class="fields">
               <label>Care or prescription<select id="service"></select></label>
               <label
@@ -142,7 +152,8 @@
             <p class="small">
               Use your insurer’s estimate for one service and that person’s applicable balances. For separate
               drug limits, enter drug balances when estimating prescriptions. Special visit allowances, family
-              limits and additional fees can change the result.
+              limits and additional fees can change the result. Confirm how many visits you have left and
+              whether services share a limit.
             </p>
             <button id="addVisit">Add to expected care</button>
           </section>

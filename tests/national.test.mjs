@@ -309,3 +309,27 @@ test('Explicit saves omit unused income, cached rules, prices by plan and search
   assert.throws(() => decode(raw.replace('"qty":4', '"qty":9999999')));
   assert.throws(() => decode(raw.replace('"medicines":["Generic"]', '"medicines":[]')));
 });
+
+import { limitNote } from '../site/us/compare.mjs';
+
+test('Visit limits follow the person and service across multiple expected care entries', () => {
+  const p = {
+    ...plan,
+    benefits: { 'Chiropractic care': '$20', 'Generic drugs': '$5', Acupuncture: '$30' },
+    limits: {
+      'Chiropractic care': { quantity: 2, unit: 'Visit(s) per Year' },
+      'Generic drugs': { quantity: 1, unit: 'Item(s) per Month' },
+      Acupuncture: { excluded: true },
+    },
+    family: { ded: [[100, 200]], max: [[1000, 2000]] },
+  };
+  const visit = { service: 'Chiropractic care', allowed: 100 };
+  const fill = { service: 'Generic drugs', allowed: 30 };
+  assert.equal(limitNote(p.limits[visit.service]), 'Limit of 2 visits per year');
+  assert.equal(estimateCare(p, [visit, fill, visit, fill]).owe, 50);
+  assert.equal(estimateCare(p, [visit, fill, visit, visit]), null);
+  assert.equal(estimateCare(p, [visit, visit, { ...visit, member: 1 }], 0, 0, 2).owe, 60);
+  assert.equal(estimateCare(p, [{ service: 'Acupuncture', allowed: 120 }]), null);
+  p.limits['Chiropractic care'].unit = 'Visit(s) per Benefit Period';
+  assert.equal(estimateCare(p, [visit, visit, visit]), null);
+});
