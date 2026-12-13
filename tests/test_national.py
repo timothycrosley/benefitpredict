@@ -274,7 +274,7 @@ def test_georgia_2027_plans_and_network_years():
                 assert set(group) <= allowed
                 matched[i].update(pid for pid in group if pid.endswith("@27"))
             if i:
-                assert all(len(place) == 4 for place in data["places"])
+                assert all(len(place) == 5 for place in data["places"])
     assert (len(plans), listings, partial, len(schedules) * 51) == (
         216,
         14738,
@@ -289,3 +289,45 @@ def test_georgia_2027_plans_and_network_years():
     for key in set(mapping.values()):
         data = json.loads((rx / (key + ".json")).read_bytes())
         assert data["year"] == 2027 and data["rows"] and data["sources"]
+
+
+def test_national_office_map_and_plan_years():
+    count = 0
+    for path in (SITE / "data").glob("??.json"):
+        for fips, (_, _, key) in json.loads(path.read_bytes()).items():
+            folder = SITE / "places" / fips
+            index = json.loads((folder / "index.json").read_bytes())
+            ids = {
+                p["id"]
+                for p in json.loads(
+                    (path.parent / path.stem / (key + ".json")).read_bytes()
+                )["plans"]
+            }
+            supplement = path.parent / (path.stem + "27") / (fips + ".json")
+            if supplement.exists():
+                ids.update(
+                    p["id"] + "@27"
+                    for p in json.loads(supplement.read_bytes())["plans"]
+                )
+            assert all(set(group) <= ids for group in index["matches"])
+            for practice, city, z, phone, street in index["places"]:
+                assert len(z) == 5
+                lat, lon = index["points"][z]
+                assert -90 <= lat <= 90 and -180 <= lon <= 180
+            total = 0
+            assert {p.stem for p in folder.glob("*.json")} == set(index["groups"]) | {
+                "index"
+            }
+            for name in index["groups"]:
+                rows = json.loads((folder / (name + ".json")).read_bytes())
+                total += len(rows)
+                for row in rows:
+                    assert 0 <= row[2] < len(index["specialties"]) and 0 <= row[
+                        3
+                    ] < len(index["places"])
+                    assert len(row) == 4 or (
+                        len(row) == 5 and 0 <= row[4] < len(index["matches"])
+                    )
+            assert total == index["count"]
+            count += total
+    assert count >= 3_400_000

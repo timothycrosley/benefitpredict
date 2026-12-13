@@ -47,7 +47,7 @@ let archive = false;
 const hasSupplement = (code) => ['OR', 'CA', 'GA'].includes(code);
 const currentSupplement = () => hasSupplement(state.value) && !archive;
 const isOregon = () => state.value === 'OR' && !archive;
-function mode(id) {
+function mode(id, directoryPlan) {
   active = id;
   for (const btn of $('modes').children) {
     const chosen = btn.dataset.mode === id;
@@ -60,14 +60,19 @@ function mode(id) {
       .then((m) => {
         placesModule = m;
         if (active === id && county.value)
-          m.start(county.value, priced, (label, ids) => {
-            networks.set(label, ids);
-            resetFilters();
-            onlySelected = false;
-            mode('results');
-            render();
-            $('modes').scrollIntoView({ block: 'start' });
-          });
+          m.start(
+            county.value,
+            priced,
+            (label, ids) => {
+              networks.set(label, ids);
+              resetFilters();
+              onlySelected = false;
+              mode('results');
+              render();
+              $('modes').scrollIntoView({ block: 'start' });
+            },
+            directoryPlan,
+          );
       })
       .catch(() => {
         $('placesStatus').textContent = 'Directory unavailable. Please reload.';
@@ -338,6 +343,13 @@ function card({ plan: p, premium, care, total, ded, max, discount }, scenario) {
     btn.onclick = () => openBill(p.id);
     actions.append(btn);
   }
+  const find = element('button', 'Find care', 'secondary');
+  find.setAttribute('aria-label', 'Find care for ' + p.name);
+  find.onclick = () => {
+    mode('directory', p);
+    $('modes').scrollIntoView({ block: 'start' });
+  };
+  actions.append(find);
   article.append(actions);
   return article;
 }

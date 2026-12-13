@@ -9,7 +9,34 @@ let localPlans = [],
   selected,
   version = 0,
   results = [];
-const groups = new Map();
+let pendingSites, pendingDoctors;
+const planKey = (p) => p.directoryId || p.id;
+function cachedSites() {
+  const county = id;
+  return (pendingSites ??= read(county).catch((err) => {
+    if (id === county) pendingSites = null;
+    throw err;
+  }));
+}
+async function readDoctors(county) {
+  const info = await read(county + '/index');
+  // Fetch exactly the same county files for every search. No search input or
+  // surname initial is sent to the server.
+  const groups = await Promise.all(info.groups.map((g) => read(county + '/' + g)));
+  info.rows = groups.flat();
+  info.locations = info.places.map(([practice, city, zip, , street]) =>
+    [practice, street, city, zip].join(' ').toUpperCase(),
+  );
+  info.markers = info.places.map(([, city, zip]) => ({ city, zip, key: info.points?.[zip]?.join(',') }));
+  return info;
+}
+function cachedDoctors() {
+  const county = id;
+  return (pendingDoctors ??= readDoctors(county).catch((err) => {
+    if (id === county) pendingDoctors = null;
+    throw err;
+  }));
+}
 function node(tag, text) {
   const el = document.createElement(tag);
   el.textContent = text;
@@ -24,7 +51,10 @@ export function clear() {
   id = data = doctors = selected = null;
   $('kind').disabled = $('find').disabled = true;
   limit = 15;
-  groups.clear();
+  pendingDoctors = pendingSites = null;
+  results = [];
+  $('directoryPlan').replaceChildren();
+  $('networkField').hidden = $('directoryNote').hidden = true;
   version++;
   $('find').value = '';
   $('kind').selectedIndex = 0;
@@ -33,28 +63,69 @@ export function clear() {
   $('placesStatus').textContent = '';
   $('moreSites').hidden = $('geo').hidden = $('specialtyField').hidden = true;
 }
-export async function start(county, plans, choose) {
+export async function start(county, plans, choose, preset) {
   localPlans = plans;
   pick = choose;
-  if (id === county) return update();
-  clear();
-  id = county;
+  if (id !== county) {
+    clear();
+    id = county;
+  }
+  const filter = $('directoryPlan');
+  const previous = preset ? planKey(preset) : filter.value;
+  if (preset) {
+    selected = null;
+    $('kind').value = 'Clinician';
+    $('find').value = '';
+    $('specialty').value = '';
+  }
+  const options = localPlans.map(({ plan }) => new Option(plan.issuer + ' · ' + plan.name, planKey(plan)));
+  options.sort((a, b) => a.text.localeCompare(b.text));
+  filter.replaceChildren(
+    new Option('All listings', ''),
+    new Option('Listed by any local plan', 'any'),
+    ...options,
+  );
+  if (previous && [...filter.options].some((o) => o.value === previous)) filter.value = previous;
+  if (filter.value !== previous) selected = null;
   $('kind').disabled = $('find').disabled = false;
+  if (preset) $('kind').focus({ preventScroll: true });
   await update();
+}
+function marker(site) {
+  // Clinician rows carry a practice index. Keep the compact rows until the
+  // listing is visible, especially for large urban counties.
+  if (typeof site[2] === 'number') return doctors.markers[site[3]];
+  return { key: (site[7] || data.points[site[4]])?.join(','), city: site[3], zip: site[4] };
+}
+function listing(row) {
+  if (typeof row[2] !== 'number') return row;
+  const [l, f, s, i, group] = row;
+  const [practice, city, zip, phone, street] = doctors.places[i];
+  const address = [practice, street].filter(Boolean).join(' · ');
+  return [doctors.specialties[s], f + ' ' + l, address, city, zip, phone, '', null, { group }];
 }
 function draw(sites) {
   const svg = $('countyMap');
   svg.replaceChildren();
   const markers = new Map();
   for (const site of sites) {
-    const xy = site[7] || data.points[site[4]];
-    if (!xy) continue;
-    const key = xy.join(',');
-    if (!markers.has(key)) markers.set(key, { xy, sites: [] });
-    markers.get(key).sites.push(site);
+    const { key, city, zip } = marker(site);
+    if (!key) continue;
+    if (!markers.has(key))
+      markers.set(key, {
+        xy: key.split(',').map(Number),
+        count: 0,
+        label: [city, zip].filter(Boolean).join(' · '),
+      });
+    markers.get(key).count++;
   }
   const border = data.border || [];
   const points = [...border.flat(), ...[...markers.values()].map((m) => m.xy)];
+  if (!markers.has(selected)) selected = null;
+  const areas = [...markers].map(([key, m]) => new Option(m.label + ' (' + m.count + ')', key));
+  areas.sort((a, b) => a.text.localeCompare(b.text));
+  $('mapArea').replaceChildren(new Option('All locations', ''), ...areas);
+  $('mapArea').value = selected || '';
   $('geo').hidden = !markers.size;
   if (!markers.size) return;
   const lat = points.map((p) => p[0]),
@@ -76,26 +147,28 @@ function draw(sites) {
     return el;
   }
   for (const ring of border) shape('path', { d: 'M' + ring.map(position).join('L') + 'Z' });
-  for (const [key, m] of [...markers].sort((a, b) => b[1].sites.length - a[1].sites.length)) {
+  for (const [key, m] of [...markers].sort((a, b) => b[1].count - a[1].count)) {
     const [cx, cy] = position(m.xy);
     const dot = shape('circle', {
       cx,
       cy,
-      r: Math.min(14, 5 + Math.sqrt(m.sites.length)),
+      r: Math.min(14, 5 + Math.sqrt(m.count)),
       class: key === selected ? 'picked' : '',
     });
     const title = shape('title', {});
-    title.textContent = m.sites[0][3] + ' · ' + m.sites[0][4] + ' · ' + m.sites.length + ' listings';
+    title.textContent = m.label + ' · ' + m.count + ' listings';
     dot.append(title);
     dot.onclick = () => {
-      selected = key;
+      selected = selected === key ? null : key;
       update();
     };
   }
 }
 function list() {
   const fragment = document.createDocumentFragment();
-  for (const [type, name, address, city, z, phone, extra, point, provider] of results.slice(0, limit)) {
+  for (const [type, name, address, city, z, phone, extra, point, provider] of results
+    .slice(0, limit)
+    .map(listing)) {
     const row = document.createElement('article');
     row.append(
       node('strong', name),
@@ -113,16 +186,20 @@ function list() {
       if (matching.length) {
         const button = node(
           'button',
-          'See ' + matching.length + ' plans listing this ' + (provider ? 'clinician' : 'pharmacy'),
+          'See ' +
+            matching.length +
+            (matching.length === 1 ? ' plan' : ' plans') +
+            ' listing this ' +
+            (provider ? 'clinician' : 'pharmacy'),
         );
         button.className = 'secondary';
         button.onclick = () =>
           pick(
-            name + ' · ' + (address || city),
+            [name, address, city, z].filter(Boolean).join(' · '),
             matching.map((row) => row.plan.id),
           );
         row.append(document.createElement('br'), button);
-      } else row.append(node('p', 'Plan participation unverified', 'hint'));
+      } else row.append(node('p', 'Plan participation unverified'));
     }
     fragment.append(row);
   }
@@ -138,64 +215,93 @@ async function update() {
   const kind = $('kind').value,
     clinician = kind === 'Clinician';
   const q = $('find').value.trim().toUpperCase();
-  $('searchLabel').textContent = clinician ? 'Last name or last name, first name' : 'Name, city or ZIP';
+  $('searchLabel').textContent = clinician ? 'Name, practice, street, city or ZIP' : 'Name, city or ZIP';
   $('geo').hidden = $('moreSites').hidden = true;
   $('specialtyField').hidden = !clinician;
   $('sites').replaceChildren();
   $('placesStatus').textContent = 'Loading local listings…';
   try {
-    if (clinician) {
-      if (!doctors) {
-        const info = await read(id + '/index');
-        if (current !== version) return;
-        // Request the same files for this county, independent of the name typed.
-        const all = await Promise.all(info.groups.map((g) => read(id + '/' + g)));
-        if (current !== version) return;
-        info.groups.forEach((key, i) => groups.set(key, all[i]));
-        doctors = info;
-        $('specialty').replaceChildren(
-          new Option('All specialties', ''),
-          ...[...doctors.specialties].sort().map((s) => new Option(s, s)),
-        );
-      }
-      const [surname, first = ''] = q.split(',').map((s) => s.trim());
-      const large = !doctors.groups.includes('all');
-      if (large && !surname && doctors.count) {
-        $('placesStatus').textContent =
-          'Enter the first letter of a last name to search ' + doctors.count.toLocaleString() + ' listings.';
-        return;
-      }
-      const key = large ? (/^[A-Z]/.test(surname) ? surname[0] : 'other') : 'all';
-      const specialty = $('specialty').value;
-      results = (groups.get(key) || [])
-        .filter(
-          ([l, f, s]) =>
-            l.startsWith(surname) &&
-            f.startsWith(first) &&
-            (!specialty || specialty === doctors.specialties[s]),
-        )
-        .map(([l, f, s, i, group]) => [
-          doctors.specialties[s],
-          f + ' ' + l,
-          ...doctors.places[i].slice(0, 3),
-          doctors.places[i][3] || '',
-          '',
-          null,
-          { group },
-        ]);
-    } else {
-      if (!data) {
-        const local = await read(id);
-        if (current !== version) return;
-        data = local;
-      }
-      const matches = data.sites.filter(
-        (s) =>
-          (kind === 'All facilities' || s[0] === kind) && s.slice(1, 5).join(' ').toUpperCase().includes(q),
+    const [sites, info] = await Promise.all([cachedSites(), clinician ? cachedDoctors() : null]);
+    if (current !== version) return;
+    data = sites;
+    if (info && !doctors) {
+      doctors = info;
+      $('specialty').replaceChildren(
+        new Option('All specialties', ''),
+        ...[...doctors.specialties].sort().map((s) => new Option(s, s)),
       );
-      draw(matches);
-      results = matches.filter((s) => !selected || (s[7] || data.points[s[4]])?.join(',') === selected);
     }
+    const network = clinician || kind === 'Pharmacy';
+    $('networkField').hidden = !network;
+    const filter = network ? $('directoryPlan').value : '';
+    const plan = localPlans.find(({ plan }) => planKey(plan) === filter)?.plan;
+    const localIds = new Set(localPlans.map(({ plan }) => planKey(plan)));
+    const groups = (clinician ? doctors.matches : data.matches) || [];
+    const listed = new Set();
+    if (network)
+      groups.forEach((ids, i) => {
+        if (plan ? ids.includes(filter) : ids.some((id) => localIds.has(id))) listed.add(i);
+      });
+    const note = $('directoryNote');
+    note.hidden = !network;
+    if (network) {
+      note.textContent = listed.size
+        ? filter
+          ? 'Showing directory matches only. Other locations may participate.'
+          : 'Choose a plan or select a listing to compare plans that include it.'
+        : 'No local directory matches for ' +
+          (plan ? plan.name : 'these plans') +
+          '. Participation is unknown.';
+      if (filter && !listed.size) {
+        const reset = node('button', 'Show all listings');
+        reset.className = 'secondary';
+        reset.onclick = () => {
+          $('directoryPlan').value = '';
+          selected = null;
+          update();
+        };
+        note.append(' ', reset);
+      }
+      const url = plan?.links?.['Find providers'];
+      if (url && clinician) {
+        const link = node('a', 'Check the insurer’s directory ↗');
+        link.href = url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        note.append(' ', link);
+      }
+    }
+    let matches;
+    if (clinician) {
+      const specialty = $('specialty').value;
+      const [surname, first = ''] = q.split(',').map((s) => s.trim());
+      const includeOffice = q.length >= 2;
+      matches = [];
+      for (const row of doctors.rows) {
+        const [l, f, s, i, group] = row;
+        if (filter && !listed.has(group)) continue;
+        if (specialty && specialty !== doctors.specialties[s]) continue;
+        if (
+          q &&
+          !(l.startsWith(surname) && f.startsWith(first)) &&
+          !(
+            includeOffice &&
+            (doctors.locations[i].includes(q) || (f + ' ' + l).startsWith(q) || (l + ' ' + f).startsWith(q))
+          )
+        )
+          continue;
+        matches.push(row);
+      }
+    } else {
+      matches = data.sites.filter(
+        (s) =>
+          (kind === 'All facilities' || s[0] === kind) &&
+          (!filter || listed.has(s[6])) &&
+          s.slice(1, 5).join(' ').toUpperCase().includes(q),
+      );
+    }
+    draw(matches);
+    results = selected ? matches.filter((s) => marker(s).key === selected) : matches;
     $('allSites').hidden = !selected;
     list();
   } catch {
@@ -221,4 +327,11 @@ $('find').oninput = () => {
   selected = null;
   update();
 };
-$('specialty').onchange = update;
+$('directoryPlan').onchange = $('specialty').onchange = () => {
+  selected = null;
+  update();
+};
+$('mapArea').onchange = () => {
+  selected = $('mapArea').value || null;
+  update();
+};

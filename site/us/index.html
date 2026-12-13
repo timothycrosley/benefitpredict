@@ -133,9 +133,9 @@
           <section id="directory" class="panel" hidden>
             <h2>Find local care</h2>
             <p>
-              Some clinicians and pharmacies link to plans that list them in their directories. Coverage
-              elsewhere is unverified. Confirm the exact location, network and current availability with your
-              insurer.
+              Search for a clinician, practice or pharmacy. Choose a plan to see locations listed in its
+              directory. Missing matches can mean incomplete data. Confirm the office, network and
+              availability with your insurer.
             </p>
             <div class="fields">
               <label
@@ -144,15 +144,18 @@
                   <option>Hospital</option>
                   <option>Health center</option>
                   <option>Pharmacy</option>
-                  <option>Clinician</option>
+                  <option value="Clinician">Clinicians &amp; practices</option>
                 </select></label
               >
               <label
                 ><span id="searchLabel">Name, city or ZIP</span><input id="find" type="search" disabled
               /></label>
+              <label id="networkField" hidden>Plan directory<select id="directoryPlan"></select></label>
               <label id="specialtyField" hidden>Specialty<select id="specialty"></select></label>
             </div>
+            <p id="directoryNote" class="hint" hidden></p>
             <div id="geo" hidden>
+              <label id="mapAreaField">Map area<select id="mapArea"></select></label>
               <svg
                 id="countyMap"
                 viewBox="0 0 640 335"
@@ -160,9 +163,9 @@
                 aria-label="County map of matching sites"
               ></svg>
               <p class="hint">
-                Select a dot to see nearby listings. Health centers use reported coordinates where available.
-                Other markers group sites by approximate ZIP center. County assignments can be approximate
-                near borders.
+                Choose an area or select a dot to narrow the list. Health centers use reported coordinates
+                where available. Other markers group sites by approximate ZIP center. County assignments can
+                be approximate near borders.
               </p>
               <button id="allSites" hidden>Clear map selection</button>
             </div>

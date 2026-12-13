@@ -211,7 +211,7 @@ def locations(cache, community, raw, index, postal, centers, out):
     print("Sites", sum(len(d["sites"]) for d in counties.values()), flush=True)
 
 
-def doctors(community, postal, out, cache):
+def doctors(community, postal, centers, out, cache):
     links = {}
     for file in sorted((cache / "providers").glob("*.years.csv.gz")):
         with gzip.open(file, "rt") as f:
@@ -253,8 +253,7 @@ def doctors(community, postal, out, cache):
                 continue
             # A practice can have several addresses within one ZIP, each with
             # different network matches. Show the address used in the join.
-            location = " · ".join(filter(None, (r[18], r[21])))
-            loc = (location, r[24], z, r[27])
+            loc = (r[18], r[24], z, r[27], r[21])
             place = places[fips].setdefault(loc, len(places[fips]))
             spec = specialties[fips].setdefault(r[11], len(specialties[fips]))
             values = links.get((r[0], z, re.sub("[^A-Z0-9]", "", r[21].upper())))
@@ -284,6 +283,10 @@ def doctors(community, postal, out, cache):
             {
                 "matches": list(match_groups[fips]),
                 "places": list(places[fips]),
+                # Some clinician ZIPs have no pharmacy or hospital marker.
+                "points": {
+                    z: centers[z] for z in sorted({place[2] for place in places[fips]})
+                },
                 "specialties": list(specialties[fips]),
                 "groups": list(groups),
                 "count": len(rows),
@@ -291,6 +294,11 @@ def doctors(community, postal, out, cache):
         )
         for key, group in groups.items():
             save(folder / (key + ".json"), group)
+        # When a county crosses the split threshold, retire the old generated
+        # chunks only after the new directory has been written.
+        for file in folder.glob("*.json"):
+            if re.fullmatch(r"all|other|[A-Z]", file.stem) and file.stem not in groups:
+                file.unlink()
 
 
 if __name__ == "__main__":
@@ -300,7 +308,9 @@ if __name__ == "__main__":
     ap.add_argument("--raw", type=Path, default=RAW)
     ap.add_argument("--out", type=Path, default=US / "places")
     ap.add_argument("--extract", action="store_true")
-    ap.add_argument("--skip-doctors", action="store_true")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--skip-doctors", action="store_true")
+    mode.add_argument("--only-doctors", action="store_true")
     ap.add_argument("--state", help="Only rebuild places in one state")
     args = ap.parse_args()
     index = {
@@ -314,15 +324,19 @@ if __name__ == "__main__":
     postal, centers = zip_info(args.cache, args.raw, index)
     if args.extract:
         pharmacies(args.raw / "nppes/nppes.zip", args.cache / "pharmacies.csv")
-    locations(args.cache, args.community, args.raw, index, postal, centers, args.out)
+    if not args.only_doctors:
+        locations(
+            args.cache, args.community, args.raw, index, postal, centers, args.out
+        )
     if not args.skip_doctors:
-        doctors(args.community, postal, args.out, args.cache)
+        doctors(args.community, postal, centers, args.out, args.cache)
         for fips in set(index) - set(postal.values()):
             save(
                 args.out / fips / "index.json",
                 {
                     "matches": [],
                     "places": [],
+                    "points": {},
                     "specialties": [],
                     "groups": [],
                     "count": 0,

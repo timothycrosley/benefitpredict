@@ -2,7 +2,7 @@
 
 **Compare 2027 health plans across Washington.** Start at the [county directory](site/wa/index.html) or use the full [King County calculator](site/wa/king/index.html).
 
-**National preview** — [Choose a state and county](site/us/index.html) to compare premiums, estimate care costs, find local care on a map and check prescriptions. Compare household premiums across markets. The 2027 federal markets and Georgia include optional federal savings. California includes 2027 ZIP-specific rates and estimated state savings. Oregon has a separate 2027 comparison and New Jersey has a 2027 premium table. Other state exchanges may only have historical plans. See [coverage by state](docs/us-coverage.md) and [sources and rebuild instructions](docs/national.md).
+**National preview** — [Choose a state and county](site/us/index.html) to compare premiums, estimate care costs, find local care on a map and check prescriptions. Search clinicians by name, practice, specialty or location and filter clinician and pharmacy listings by plan. Compare household premiums across markets. The 2027 federal markets and Georgia include optional federal savings. California includes 2027 ZIP-specific rates and estimated state savings. Oregon has a separate 2027 comparison and New Jersey has a 2027 premium table. Other state exchanges may only have historical plans. See [coverage by state](docs/us-coverage.md) and [sources and rebuild instructions](docs/national.md).
 
 All 39 Washington counties have local estimates, network searches and maps. Local prices can be sparse. The calculator flags estimates that use another insurer or a statewide benchmark. See [coverage by county](docs/wa-coverage.md) and the [independent review](docs/wa-county-review.md) for source checks and gaps.
 

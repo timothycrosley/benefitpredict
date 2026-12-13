@@ -17,6 +17,7 @@ def read(path):
 def report():
     totals = Counter()
     sizes = []
+    directory_sizes = []
     audit = json.loads(
         subprocess.check_output(
             ["node", Path(__file__).with_name("national_rx_audit.mjs")]
@@ -71,13 +72,16 @@ def report():
                     c["stores"] += 1
             folder = US / "places" / fips
             doc = read(folder / "index.json")
+            size = len(gzip.compress((folder / "index.json").read_bytes(), 6))
             c["clinicians"] += doc["count"]
             for group in doc["groups"]:
+                size += len(gzip.compress((folder / (group + ".json")).read_bytes(), 6))
                 c["docs"] += sum(
                     1
                     for row in read(folder / (group + ".json"))
                     if len(row) > 4 and eligible & set(doc["matches"][row[4]])
                 )
+            directory_sizes.append(size)
         c["plans"] = len(plans)
         c["extras"] = sum(bool(p.get("includes")) for p in plans.values())
         c["rx"] = len(rx)
@@ -117,6 +121,9 @@ def report():
         "KiB. The largest is",
         round(max(sizes) / 1024, 1),
         "KiB. This calculation uses gzip level 6 and excludes the application shell and separately loaded data.",
+    )
+    print(
+        f"\nClinician data loads on demand for one county. The median compressed directory is {statistics.median(directory_sizes) / 1024:.1f} KiB and the largest is {max(directory_sizes) / 1024:.1f} KiB, including its index and all name groups. Search and plan filters run locally."
     )
     print("\n## Catalog totals\n")
     print(
