@@ -103,6 +103,21 @@ export function pharmacyLink(plan) {
       'Search 2027 Rx Ultra pharmacies ↗',
       'https://www.blueshieldca.com/memberwebapp/unauth-pharmacy-locator/rxultra?yr=2027',
     ];
+  // The same issuer sells different regional networks. Use the 2027 guide in
+  // Pennsylvania and the filed 2027 product codes in New York.
+  let region;
+  if (issuer === '33709PA' || issuer === '79962PA') {
+    const guide = plan.links?.['Highmark plan guide'];
+    const area = guide?.match(/\/(cpa|sepa|wpa|nepa)-2027-aca-product-brochure\.pdf/)?.[1];
+    if (area) region = ['cpa', 'sepa'].includes(area) ? 'blueshield' : 'bcbs';
+  }
+  if (issuer === '40064NY' && plan.directoryId === plan.id + '@27') {
+    const product = plan.id.slice(7, 10);
+    if (['048', '049', '051', '052', '053', '054'].includes(product)) region = 'blueshieldneny';
+    if (['055', '056', '058', '059', '060', '061'].includes(product)) region = 'bcbswny';
+  }
+  if (region)
+    return ['Highmark pharmacy finder ↗', 'https://www.highmark.com/member/' + region + '/find-a-pharmacy'];
   if (lookup.has(issuer)) return lookup.get(issuer);
   if (plan.issuer === 'Regence BlueShield of Idaho') return lookup.get('44648ID');
   if (plan.issuer === 'Blue Cross & Blue Shield of Rhode Island') return lookup.get('15287RI');

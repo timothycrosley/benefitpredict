@@ -1184,6 +1184,7 @@ test('Highmark regional schedules price all 120 standard and 72 reduced designs'
     }
   }
   assert.equal(plans.size, 120);
+  for (const plan of plans.values()) assert.match(pharmacyLink(plan)[1], /highmark.com\/member\//);
   let reduced = 0;
   for (const plan of plans.values()) {
     const designs = [plan];
@@ -2588,5 +2589,25 @@ test('Healthfirst limits retail prices to verified Leaf tiers and leaves excepti
     assert.equal(service('Tier 3', { ...p, suffix: '04' }), null);
     assert.equal(service('Tier 3', { ...p, missingReduction: true }), null);
     assert.equal(estimateCare(p, [{ service: 'Preventive drugs', allowed: 100 }]).owe, 0);
+  }
+});
+
+test('Highmark NY pharmacy finders distinguish western and northeastern products by year', () => {
+  for (const [county, region] of [
+    ['36001', 'blueshieldneny'],
+    ['36029', 'bcbswny'],
+  ]) {
+    const data = JSON.parse(
+      readFileSync(new URL('../site/us/data/NY27/' + county + '.json', import.meta.url)),
+    );
+    const plans = data.plans.filter((p) => p.id.startsWith('40064NY'));
+    assert.ok(plans.length);
+    for (const plan of plans) {
+      assert.equal(pharmacyLink(plan), undefined);
+      assert.equal(
+        pharmacyLink({ ...plan, directoryId: plan.id + '@27' })[1],
+        'https://www.highmark.com/member/' + region + '/find-a-pharmacy',
+      );
+    }
   }
 });
