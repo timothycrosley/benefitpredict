@@ -13,6 +13,8 @@ from collections import defaultdict
 from pathlib import Path
 from zipfile import ZipFile
 
+from national_address import street_keys
+
 ROOT = Path(__file__).resolve().parents[1]
 US = ROOT / "site/us"
 RAW = Path.home() / ".cache/benefitpredict/raw"
@@ -234,6 +236,7 @@ def doctors(community, postal, centers, out, cache):
     places = defaultdict(dict)
     specialties = defaultdict(dict)
     people = defaultdict(set)
+    telehealth = defaultdict(set)
     with (community / "clinicians.csv").open(
         encoding="utf-8-sig", newline=""
     ) as stream:
@@ -242,6 +245,7 @@ def doctors(community, postal, centers, out, cache):
         assert (
             header[3] == "Provider Last Name"
             and header[26] == "ZIP Code"
+            and header[17] == "Telehlth"
             and header[18] == "Facility Name"
             and header[21] == "adr_ln_1"
             and header[27] == "Telephone Number"
@@ -256,7 +260,13 @@ def doctors(community, postal, centers, out, cache):
             loc = (r[18], r[24], z, r[27], r[21])
             place = places[fips].setdefault(loc, len(places[fips]))
             spec = specialties[fips].setdefault(r[11], len(specialties[fips]))
-            values = links.get((r[0], z, re.sub("[^A-Z0-9]", "", r[21].upper())))
+            values = sorted(
+                {
+                    pid
+                    for key in street_keys(r[21])
+                    for pid in links.get((r[0], z, key), ())
+                }
+            )
             row = (r[3], r[4], spec, place)
             if values:
                 values = tuple(
@@ -266,6 +276,8 @@ def doctors(community, postal, centers, out, cache):
                 bucket = match_groups[fips]
                 row = (*row, bucket.setdefault(values, len(bucket)))
             people[fips].add(row)
+            if r[17] == "Y":
+                telehealth[fips].add(row)
     print("Clinician listings", sum(map(len, people.values())), flush=True)
     for fips in sorted(set(postal.values())):
         rows = sorted(people[fips])
@@ -276,6 +288,10 @@ def doctors(community, postal, centers, out, cache):
                 if len(rows) < 9000
                 else (row[0][0] if "A" <= row[0][0] <= "Z" else "other")
             )
+            # Append only affirmative evidence, after deduplicating the CMS rows.
+            # A null directory group means there is no verified plan match.
+            if row in telehealth[fips]:
+                row = (*row[:4], row[4] if len(row) > 4 else None, 1)
             groups[key].append(row)
         folder = out / fips
         save(

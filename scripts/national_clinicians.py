@@ -5,18 +5,14 @@ import csv
 import gzip
 import hashlib
 import json
-import re
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import ijson
+from national_address import street_keys
 from national_rx import US, download, filename
 
 URLS = Path(__file__).with_suffix(".txt").read_text().splitlines()
-
-
-def street(value):
-    return re.sub("[^A-Z0-9]", "", value.upper())
 
 
 def extract(path, plans, current, catalog):
@@ -56,9 +52,10 @@ def extract(path, plans, current, catalog):
                 state = str(address.get("state")).upper()
                 z = str(address.get("zip"))[:5]
                 ids = sorted(p for p in matches if p[5:7] == state)
-                line = street(address.get("address") or "")
-                if ids and z.isdigit() and len(z) == 5 and line:
-                    writer.writerow([npi, z, line, *ids])
+                lines = street_keys(address.get("address") or "")
+                if ids and z.isdigit() and len(z) == 5 and lines:
+                    for line in lines:
+                        writer.writerow([npi, z, line, *ids])
     temp.replace(out)
     stamp.write_text(catalog)
 
@@ -84,7 +81,7 @@ if __name__ == "__main__":
     }
     # A newly added market can match plans in an unchanged provider file.
     catalog = hashlib.sha256(
-        json.dumps([plans, current], sort_keys=True).encode()
+        json.dumps(["postal-v1", plans, current], sort_keys=True).encode()
     ).hexdigest()
     for url in URLS:
         path = filename(directory, url)

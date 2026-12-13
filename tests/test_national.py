@@ -489,9 +489,11 @@ def test_national_office_map_and_plan_years():
                     assert 0 <= row[2] < len(index["specialties"]) and 0 <= row[
                         3
                     ] < len(index["places"])
-                    assert len(row) == 4 or (
-                        len(row) == 5 and 0 <= row[4] < len(index["matches"])
-                    )
+                    assert 4 <= len(row) <= 6
+                    if len(row) == 6:
+                        assert row[5] == 1
+                    if len(row) == 5 or (len(row) == 6 and row[4] is not None):
+                        assert 0 <= row[4] < len(index["matches"])
             assert total == index["count"]
             count += total
     assert count >= 3_400_000
@@ -706,3 +708,22 @@ def test_rhode_island_2027_chart_and_summaries():
     assert [
         round(plans["RI27-18"]["rates"]["1"][a - 14] / 100) for a in (21, 40, 60)
     ] == [303, 388, 823]
+
+
+def test_postal_street_aliases():
+    from scripts.national_address import street_keys
+
+    def matches(first, second):
+        return not set(street_keys(first)).isdisjoint(street_keys(second))
+
+    assert matches("80 East Adams Road", "80 E. Adams Rd")
+    assert matches("220 4th Avenue Southwest", "220 4TH AVE SW")
+    assert matches("3 E. 47th St.", "3 E 47TH ST")
+    assert not matches("80 East Adams Road", "80 West Adams Rd")
+    assert not matches("80 East Adams Road", "80 Adams Rd")
+    assert not matches("80 Adams Road", "80 Adams Ave")
+    assert not matches("80 Adams Road STE 2", "80 Adams Rd STE 3")
+    assert not matches("80 East Road", "80 E Rd")
+    assert not matches("80 Street James Road", "80 St James Rd")
+    assert not matches("1 23rd Avenue", "12 3rd Ave")
+    assert not matches("", "")

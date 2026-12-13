@@ -10,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import ijson
+from national_address import street_keys
 from national_rx import US, download, filename
 
 SOURCES = Path(__file__).with_suffix(".txt").read_text().splitlines()
@@ -23,7 +24,7 @@ def build(cache):
     lookup = {}
     with (cache / "pharmacies.csv").open() as f:
         for state, z, name, address, city, phone, npi in csv.reader(f):
-            lookup[npi] = (state, z, normalized(address), normalized(phone))
+            lookup[npi] = (state, z, set(street_keys(address)), normalized(phone))
     plans = {}
     for path in (US / "data").glob("??/*.json"):
         data = json.loads(path.read_bytes())
@@ -51,7 +52,12 @@ def build(cache):
                     a.get("state") == state
                     and str(a.get("zip"))[:5] == z
                     and (
-                        (street and normalized(a.get("address") or "") == street)
+                        (
+                            street
+                            and not street.isdisjoint(
+                                street_keys(a.get("address") or "")
+                            )
+                        )
                         or (
                             len(phone) == 10
                             and normalized(str(a.get("phone"))) == phone

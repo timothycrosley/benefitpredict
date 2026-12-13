@@ -192,6 +192,19 @@
               <label id="networkField" hidden>Plan directory<select id="directoryPlan"></select></label>
               <label id="specialtyField" hidden>Specialty<select id="specialty"></select></label>
             </div>
+            <div id="remoteField" hidden>
+              <label class="check"
+                ><input id="remoteOnly" type="checkbox" /> Only clinicians with a telehealth history</label
+              >
+              <p class="hint">
+                <a
+                  href="https://data.cms.gov/provider-data/sites/default/files/data_dictionaries/physician/DOC_Data_Dictionary.pdf#page=4"
+                  >Medicare claims</a
+                >
+                indicate prior phone or video care. Others may offer it too. Ask the office about availability
+                and check your plan’s network and virtual visit price.
+              </p>
+            </div>
             <p id="directoryNote" class="hint" hidden></p>
             <div id="geo" hidden>
               <label id="mapAreaField">Map area<select id="mapArea"></select></label>

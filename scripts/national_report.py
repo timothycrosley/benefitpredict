@@ -83,10 +83,14 @@ def report():
             c["clinicians"] += doc["count"]
             for group in doc["groups"]:
                 size += len(gzip.compress((folder / (group + ".json")).read_bytes(), 6))
+                rows = read(folder / (group + ".json"))
+                c["telehealth"] += sum(len(row) == 6 and row[5] == 1 for row in rows)
                 c["docs"] += sum(
                     1
-                    for row in read(folder / (group + ".json"))
-                    if len(row) > 4 and eligible & set(doc["matches"][row[4]])
+                    for row in rows
+                    if len(row) > 4
+                    and row[4] is not None
+                    and eligible & set(doc["matches"][row[4]])
                 )
             directory_sizes.append(size)
         c["plans"] = len(plans)
@@ -173,7 +177,7 @@ def report():
         f"{totals['plans']:,} plans across {totals['counties']:,} county areas. {totals['rx']:,} plans have matched drug lists and {totals['denials']:,} include insurer-level denial counts. {totals['rates']:,} counties have rate examples."
     )
     print(
-        f"\n{totals['clinicians']:,} clinician listings ({totals['docs']:,} matched), {totals['Pharmacy']:,} retail pharmacy registrations ({totals['stores']:,} matched), {totals['Hospital']:,} hospitals and {totals['Health center']:,} health centers."
+        f"\n{totals['clinicians']:,} clinician listings ({totals['docs']:,} matched, {totals['telehealth']:,} with Medicare telehealth evidence), {totals['Pharmacy']:,} retail pharmacy registrations ({totals['stores']:,} matched), {totals['Hospital']:,} hospitals and {totals['Health center']:,} health centers."
     )
     print(
         f"\nMarkets with some coverage include {totals['ratesMarkets']} for prices, {totals['rxMarkets']} for drug lists, {totals['storesMarkets']} for pharmacy matches and {totals['docsMarkets']} for clinician matches."

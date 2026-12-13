@@ -58,6 +58,8 @@ export function clear() {
   version++;
   $('find').value = '';
   $('kind').selectedIndex = 0;
+  $('remoteOnly').checked = false;
+  $('remoteField').hidden = true;
   $('sites').replaceChildren();
   $('countyMap').replaceChildren();
   $('placesStatus').textContent = '';
@@ -77,6 +79,7 @@ export async function start(county, plans, choose, preset) {
     $('kind').value = 'Clinician';
     $('find').value = '';
     $('specialty').value = '';
+    $('remoteOnly').checked = false;
   }
   const options = localPlans.map(({ plan }) => new Option(plan.issuer + ' · ' + plan.name, planKey(plan)));
   options.sort((a, b) => a.text.localeCompare(b.text));
@@ -102,7 +105,17 @@ function listing(row, source = doctors) {
   const [l, f, s, i, group] = row;
   const [practice, city, zip, phone, street] = source.places[i];
   const address = [practice, street].filter(Boolean).join(' · ');
-  return [source.specialties[s], f + ' ' + l, address, city, zip, phone, '', null, { group }];
+  return [
+    source.specialties[s],
+    f + ' ' + l,
+    address,
+    city,
+    zip,
+    phone,
+    '',
+    null,
+    { group, remote: row[5] === 1 },
+  ];
 }
 function draw(sites) {
   const svg = $('countyMap');
@@ -175,6 +188,7 @@ function list() {
       node('div', [type, Number.isInteger(extra) ? '' : extra].filter(Boolean).join(' · ')),
       node('div', [address, city, z].filter(Boolean).join(', ')),
     );
+    if (provider?.remote) row.append(node('div', 'Telehealth history · Medicare claims'));
     if (phone && phone.replace(/\D/g, '').length === 10) {
       const link = node('a', phone);
       link.href = 'tel:+1' + phone.replace(/\D/g, '');
@@ -218,7 +232,7 @@ async function update() {
   const q = $('find').value.trim().toUpperCase();
   $('searchLabel').textContent = clinician ? 'Name, practice, street, city or ZIP' : 'Name, city or ZIP';
   $('geo').hidden = $('moreSites').hidden = true;
-  $('specialtyField').hidden = !clinician;
+  $('remoteField').hidden = $('specialtyField').hidden = !clinician;
   $('sites').replaceChildren();
   $('placesStatus').textContent = 'Loading local listings…';
   try {
@@ -275,11 +289,13 @@ async function update() {
     let matches;
     if (clinician) {
       const specialty = $('specialty').value;
+      const remoteOnly = $('remoteOnly').checked;
       const [surname, first = ''] = q.split(',').map((s) => s.trim());
       const includeOffice = q.length >= 2;
       matches = [];
       for (const row of doctors.rows) {
         const [l, f, s, i, group] = row;
+        if (remoteOnly && row[5] !== 1) continue;
         if (filter && !listed.has(group)) continue;
         if (specialty && specialty !== doctors.specialties[s]) continue;
         if (
@@ -328,10 +344,13 @@ $('find').oninput = () => {
   selected = null;
   update();
 };
-$('directoryPlan').onchange = $('specialty').onchange = () => {
-  selected = null;
-  update();
-};
+$('remoteOnly').onchange =
+  $('directoryPlan').onchange =
+  $('specialty').onchange =
+    () => {
+      selected = null;
+      update();
+    };
 $('mapArea').onchange = () => {
   selected = $('mapArea').value || null;
   update();
