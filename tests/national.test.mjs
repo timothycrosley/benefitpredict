@@ -1803,3 +1803,38 @@ test('BCBSNM fill estimates require exact 2027 product and tier and honor pharma
   assert.ok(drugs.length >= 3500);
   assert.equal(searchRows(stores, 'Walgreens 9608')[0][1], true);
 });
+
+test('Maine reduced Silver schedules match the state thresholds and individual insurer rules', () => {
+  const { silver, harvard } = JSON.parse(
+    readFileSync(new URL('../site/us/standards/ME2027.json', import.meta.url)),
+  );
+  assert.equal(new Set(harvard.map((p) => p.source)).size, 27);
+  for (const p of harvard) {
+    const [ded] = p.ded,
+      [max] = p.max;
+    const reduced = p.variant !== 'standard';
+    if (reduced)
+      assert.ok(silver.some(([level, d, m]) => String(level) === p.variant && d === ded && m === max));
+    assert.equal(p.plus, p.name.includes('Plus'));
+    const coins = ded === 7500 ? 50 : p.variant === '94' ? 25 : 30;
+    assert.deepEqual(p.family, { ded: [[ded, 2 * ded]], max: [[max, 2 * max]] });
+    for (const service of Object.keys(p.benefits))
+      assert.ok(Number.isFinite(estimateCare(p, [{ service, allowed: 1000 }])?.owe), service);
+    assert.equal(
+      estimateCare(p, [{ service: 'Hospital CT, PET or MRI', allowed: ded + 100 }]).owe,
+      ded + coins,
+    );
+    assert.equal(
+      estimateCare(p, [{ service: 'Tier 4 drugs', allowed: ded + 2000 }]).owe,
+      ded === 3000
+        ? 300
+        : ded +
+            (ded === 2000 ? 80 : ded === 6000 || (reduced && [4500, 1000, 500].includes(ded)) ? 300 : 100),
+    );
+    assert.equal(
+      estimateCare(p, [{ service: 'Tier 2 generic drugs', allowed: 35 }]).owe,
+      ded === 7500 ? 30 : 25,
+    );
+    assert.equal(estimateCare(p, Array(61).fill({ service: 'Physical therapy', allowed: 80 })), null);
+  }
+});

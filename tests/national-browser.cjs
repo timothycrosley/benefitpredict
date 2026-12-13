@@ -1617,7 +1617,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.click('#standardDesigns > summary');
     await page.waitForSelector('.designGrid');
     assert.match(await page.textContent('#standardDesigns'), /Cumberland County.*597.98.*778.89/s);
-    assert.equal(await page.locator('.designGrid > div').count(), 7);
+    assert.equal(await page.locator('.designGrid > div:visible').count(), 7);
     await page.fill('#standardDesigns .fields input:not([required])', '150');
     await page.fill('#standardDesigns .fields input[required]', '3');
     await page.locator('.designGrid input').first().fill('250');
@@ -1645,6 +1645,31 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     );
     await page.locator('.designGrid input').first().fill('400');
     assert.match(await page.locator('.designGrid > div').first().textContent(), /4,890.00/);
+    await page.selectOption('#meVariant', 'standard');
+    assert.equal(await page.locator('.designGrid > div:visible').count(), 12);
+    await page.selectOption('#meVariant', '87');
+    const silverCards = page.locator('.designGrid > div:visible');
+    assert.equal(await silverCards.count(), 5);
+    assert.match(
+      await silverCards.first().textContent(),
+      /Harvard Pilgrim.*800 CSR 87.*Care for the year · .50.00/,
+    );
+    assert.match(
+      await silverCards.nth(1).textContent(),
+      /Preferred providers only.*Care for the year · .40.00/,
+    );
+    assert.equal(await silverCards.first().locator('input').inputValue(), '');
+    await silverCards.first().locator('input').fill('125');
+    await page.selectOption('#meVariant', '94');
+    assert.equal(await silverCards.first().locator('input').inputValue(), '');
+    await secondService.locator('select').first().selectOption('Hospital CT, PET or MRI');
+    await secondService.locator('input').first().fill('2000');
+    await audit();
+    await page.selectOption('#meVariant', '');
+    assert.match(await page.textContent('.designSummary'), /Choose a service/);
+    assert.equal(await page.locator('.designGrid input').first().inputValue(), '400');
+    await secondService.locator('select').first().selectOption('Primary care');
+    await secondService.locator('input').first().fill('125');
     await audit();
     await secondService.locator('button:text("Remove")').click();
     await page.click('#designRemovePerson');

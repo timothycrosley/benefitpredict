@@ -99,7 +99,7 @@ function silverLimits(data) {
     el('summary', 'Reduced Silver deductibles and spending limits'),
     el(
       'p',
-      'If CoverME.gov confirms cost-sharing reductions, check your Silver version below. The calculator uses standard benefits only.',
+      'If CoverME.gov confirms cost-sharing reductions, check your Silver version below. Choose the matching level in the calculator for Harvard Pilgrim examples.',
     ),
   );
   for (const [i, [level, ded, limit, percent]] of data.silver.entries())
@@ -194,7 +194,11 @@ export async function show(box, fips, county, state) {
   const php = nm ? data.presbyterian : null;
   const pageIndex = nm ? php.areas[fips] : null;
   const bands = nm ? php.bands[pageIndex] : null;
-  const localPlans = nm ? [...data.plans, ...php.plans.filter((plan) => bands[plan.column])] : data.plans;
+  const localPlans = nm
+    ? [...data.plans, ...php.plans.filter((plan) => bands[plan.column])]
+    : maine
+      ? [...data.plans, ...data.harvard]
+      : data.plans;
   const ageFields = el('div', null, 'fields');
   const ageNote = el('p', null, 'hint');
   ageNote.setAttribute('role', 'status');
@@ -272,6 +276,40 @@ export async function show(box, fips, county, state) {
         'hint',
       ),
     );
+  }
+  const maineOptions = el('div');
+  if (maine) {
+    variant.id = 'meVariant';
+    variant.append(
+      new Option('Standard designs', ''),
+      new Option('Standard · Harvard Pilgrim', 'standard'),
+      ...['73', '87', '94'].map((level) => new Option('Silver ' + level + ' · Harvard Pilgrim', level)),
+    );
+    field(maineOptions, 'Benefit version on your CoverME.gov quote', variant);
+    const notice = el(
+      'p',
+      'Harvard Pilgrim only. Maine’s Choice Plus prices assume preferred providers for all visits. Standard providers have different deductibles and charges. Confirm the referral and specialist level, and check your drug tier for each 30-day retail fill. Physical therapy shares 60 visits with occupational and speech therapy. Surgery prices cover the facility fee only.',
+      'hint',
+    );
+    notice.hidden = true;
+    maineOptions.append(notice);
+    variant.onchange = () => {
+      notice.hidden = !variant.value;
+      for (const row of rows) {
+        const old = row.service.value;
+        row.service.replaceChildren(...services().map((name) => new Option(name, name)));
+        if (!services().includes(old)) {
+          row.service.prepend(new Option('Choose a service for this version', ''));
+          row.allowed.value = '';
+        }
+        row.service.value = services().includes(old) ? old : '';
+        fillSamples(row);
+      }
+      update();
+    };
+  }
+  function services() {
+    return Object.keys((maine && variant.value ? data.harvard : data.plans)[0].benefits);
   }
   const editor = el('div');
   editor.id = 'designCare';
@@ -399,7 +437,7 @@ export async function show(box, fips, county, state) {
     const legend = el('legend');
     const fields = el('div', null, 'fields');
     const service = field(fields, 'In-network service', el('select'));
-    const names = Object.keys(data.plans[0].benefits);
+    const names = services();
     for (const name of names) service.append(new Option(name, name));
     service.value = names.find((name) => !rows.some((r) => r.service.value === name)) ?? names[0];
     const person = field(fields, 'Who needs care?', el('select'));
@@ -482,7 +520,13 @@ export async function show(box, fips, county, state) {
       annual = el('p');
     card.append(
       link(
-        (nm && plan.column === undefined ? 'BCBS ' : ma || nm ? '' : 'Standard ') +
+        (nm && plan.column === undefined
+          ? 'BCBS '
+          : plan.variant && maine
+            ? 'Harvard Pilgrim · '
+            : ma || nm
+              ? ''
+              : 'Standard ') +
           plan.name +
           (nm ? ' · ' + plan.variant : '') +
           ' ↗',
@@ -510,6 +554,7 @@ export async function show(box, fips, county, state) {
       rule,
       care,
     );
+    if (plan.plus) card.insertBefore(el('p', 'Preferred providers only', 'hint'), rule);
     const thresholds = el('p', null, 'small');
     card.insertBefore(thresholds, rule);
     const published = el('p', null, 'small');
@@ -575,9 +620,10 @@ export async function show(box, fips, county, state) {
         card.hidden = !type.value || !plan.types.includes(type.value);
         if (card.hidden) continue;
       }
-      if (nm) {
-        thresholds.parentElement.hidden = plan.variant !== variant.value;
-        if (plan.variant !== variant.value) continue;
+      if (maine || nm) {
+        const hidden = (plan.variant ?? '') !== variant.value;
+        thresholds.parentElement.hidden = hidden;
+        if (hidden) continue;
       }
       const active =
         plan.preferred && pharmacy.value === 'preferred'
@@ -615,6 +661,7 @@ export async function show(box, fips, county, state) {
       const seen = new Set();
       rule.replaceChildren(
         ...lines.map(({ service, count, member }, i) => {
+          if (!service) return el('p', 'Choose a service for row ' + (i + 1), 'hint');
           const key = member + '-' + service;
           const free = plan.freeVisits?.[service] && !seen.has(key);
           seen.add(key);
@@ -636,6 +683,13 @@ export async function show(box, fips, county, state) {
         }),
       );
       care.textContent = costs ? 'Care for the year · ' + money.format(costs.owe) : '';
+      if (
+        !costs &&
+        maine &&
+        variant.value &&
+        lines.every((line) => line.service && Number.isFinite(line.amount) && Number.isInteger(line.count))
+      )
+        care.textContent = 'Check quantities and the 60-visit physical therapy limit before comparing.';
       if (plan.column !== undefined) {
         const monthly = ages ? premiumFor(bands[plan.column], ages) : null;
         published.textContent =
@@ -683,9 +737,11 @@ export async function show(box, fips, county, state) {
           ),
         );
     } else
-      summary.textContent = lines.some((l) => !Number.isFinite(l.amount) || !Number.isFinite(l.count))
-        ? 'Enter a price and quantity for each service to see yearly costs.'
-        : 'Enter monthly premiums for two or more eligible designs to compare yearly totals.';
+      summary.textContent = lines.some((l) => !l.service)
+        ? 'Choose a service for each row to compare this version.'
+        : lines.some((l) => !Number.isFinite(l.amount) || !Number.isFinite(l.count))
+          ? 'Enter a price and quantity for each service to see yearly costs.'
+          : 'Enter monthly premiums for two or more eligible designs to compare yearly totals.';
   }
   add.onclick = () => {
     const row = appendService();
@@ -702,11 +758,11 @@ export async function show(box, fips, county, state) {
         : ma
           ? 'The main plan cards use 2026 data. Use this 2027 directory to check product names, then estimate care if you qualify for ConnectorCare.'
           : maine
-            ? 'Compare seven 2027 Clear Choice designs. Availability varies by insurer and ZIP. Check your exact plan, network tier and any shared visit limits. These designs exclude catastrophic plans and reduced Silver variants.'
+            ? 'Compare seven Clear Choice designs or select Harvard Pilgrim for plan-specific costs, including reduced Silver levels. Use the version confirmed by CoverME.gov. Availability varies by ZIP. The main comparison uses 2026 plans.'
             : 'Compare 2027 standard designs. Check the exact design on your plan. Silver 73, 87 and 94 require eligibility for reduced cost sharing. Other designs and insurer exceptions can differ.',
     ),
     rates,
-    ...(maine ? [silverLimits(data)] : []),
+    ...(maine ? [silverLimits(data), maineOptions] : []),
     el('h3', ma ? 'Estimate a year with ConnectorCare' : 'Estimate a year of care'),
     ...(ma ? [chooser, link('2027 copays and premium examples (PDF) ↗', data.familySource)] : []),
     household,
