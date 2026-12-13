@@ -11,8 +11,10 @@ from itertools import pairwise
 from pathlib import Path
 
 if __package__:
+    from . import national_highmark
     from .national_sbc import ambetter, examples, fetch
 else:
+    import national_highmark
     from national_sbc import ambetter, examples, fetch
 
 US = Path(__file__).resolve().parents[1] / "site/us"
@@ -363,6 +365,7 @@ def oscar(cache, p):
 def publish(cache, out=US / "data/PA27"):
     # The emergency and Extra site copays are manually checked against
     # pages 10–15. Re-review them if the carrier revises the guide.
+    highmark = national_highmark.catalogs(cache)
     guide = fetch(cache / "geisinger.pdf", GEISINGER)
     if (
         hashlib.sha256(guide.read_bytes()).hexdigest()
@@ -414,6 +417,9 @@ def publish(cache, out=US / "data/PA27"):
                 oscar(cache, p)
                 p["links"].pop("Filed benefits", None)
         for p, fips, area, band, page in rows:
+            if key in ("highmark", "hbg"):
+                p = dict(p)
+                national_highmark.attach(p, counties[fips][0], highmark)
             data[fips].append(
                 {
                     **p,

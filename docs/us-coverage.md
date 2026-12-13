@@ -59,7 +59,7 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 
 4,577 base plans have searchable filing explanations or exclusions. Of those, 1,417 include a note for the preventive care, screening and immunization benefit. Notes can be generic and are separate from the cost-sharing rules.
 
-1,476 base plans have a reviewed $0 virtual visit option. This includes 712 for primary care, 819 for urgent care and 110 for outpatient mental health. A plan can have several options. Provider and service restrictions apply.
+1,478 base plans have a reviewed $0 virtual visit option. This includes 714 for primary care, 821 for urgent care and 112 for outpatient mental health. A plan can have several options. Provider and service restrictions apply.
 
 1,385 base plans match a reviewed 2027 insurer rewards program (Health Perks 363, My Health Pays 538, Oscar Unlocks 484). These are program matches, not individual eligibility determinations. Rewards are excluded by default.
 
@@ -71,7 +71,7 @@ Additional care examples can be priced in 2,591 of 2,591 county areas with 2027 
 
 All three standardized patient cost examples (birth, diabetes and fracture) are available for 4,951 of 6,163 base products. Reduced cost-sharing variants are counted separately from their base plan in the calculator and excluded from this count.
 
-Complete family deductible and out-of-pocket thresholds are available for 5,496 of 6,163 base products. This requires both per-person and group amounts for all medical and drug balances. A missing drug threshold alone does not block a medical estimate.
+Complete family deductible and out-of-pocket thresholds are available for 5,616 of 6,163 base products. This requires both per-person and group amounts for all medical and drug balances. A missing drug threshold alone does not block a medical estimate.
 
 The median initial compressed county plan JSON is 15.2 KiB. The largest is 90.6 KiB. This calculation uses gzip level 6 and excludes the application shell and separately loaded data.
 
@@ -79,7 +79,7 @@ Clinician data loads on demand for one county. The median compressed directory i
 
 ## Catalog totals
 
-Local pricing covers 99 billing codes across the available schedules. 3,719 base plans have at least one annual or benefit-period visit limit in the modeled benefits. Availability varies by county and service.
+Local pricing covers 99 billing codes across the available schedules. 3,839 base plans have at least one annual or benefit-period visit limit in the modeled benefits. Availability varies by county and service.
 
 Ambetter supplies billing group rates in 1,608 counties and Kaiser in 115. Both have data in 30 counties. Moda supplies billing group rates in 78 counties. Sanford adds county benchmarks in 93 counties without a direct plan match. These examples do not establish that a specific office provides a service.
 

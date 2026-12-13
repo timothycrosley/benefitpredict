@@ -140,7 +140,11 @@ export function applySavings(row, aid, scenario) {
             suffix: aid.variant,
             links: {
               ...base.links,
-              [base.design ? 'Standard benefits' : 'Summary of benefits']: change.summary,
+              [base.links?.['Highmark plan guide']
+                ? 'Highmark plan guide'
+                : base.design
+                  ? 'Standard benefits'
+                  : 'Summary of benefits']: change.summary,
               ...(change.sbc ? { 'Summary of benefits': change.sbc } : {}),
             },
           }

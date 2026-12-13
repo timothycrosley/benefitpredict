@@ -15,7 +15,7 @@ export async function videoFile(state, year) {
 
 export function videoVisits(file, plan) {
   if (!plan || plan.missingReduction || plan.metal === 'Catastrophic') return null;
-  const terms = file?.plans?.[plan.id + '-' + (plan.suffix || '01')];
+  const terms = plan.virtualCare || file?.plans?.[plan.id + '-' + (plan.suffix || '01')];
   if (!terms) return null;
   const offers = Object.entries(terms).filter(
     ([service]) =>

@@ -207,8 +207,8 @@ def test_pa_exchange_rate_decisions():
                 }
     assert (len(unique), locations) == (326, 3842)
     assert sum(p["ded"][0] is not None for p in unique.values()) == 324
-    assert sum(bool(p["benefits"]) for p in unique.values()) == 215
-    assert sum(bool(p.get("variants")) for p in unique.values()) == 8
+    assert sum(bool(p["benefits"]) for p in unique.values()) == 231
+    assert sum(bool(p.get("variants")) for p in unique.values()) == 32
     assert unique["15983PA0010006"]["ded"] == [6300]
     assert unique["15983PA0010006"]["variants"]["06"]["ded"] == [0]
     assert unique["98517PA0010058"]["ded"] == [4700, 450]

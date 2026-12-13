@@ -252,6 +252,8 @@ function introNote(plan) {
     return 'The first three qualifying primary care and outpatient mental health visits combined are free. Other qualifying visits may count.';
   if (plan?.freeVisits) {
     const count = plan.freeVisits['Primary care'];
+    if (plan.links?.['Highmark plan guide'])
+      return 'The first three qualifying primary care visits are free per person.';
     if (plan.id?.startsWith('VT27-'))
       return (
         'First ' +
@@ -577,8 +579,13 @@ function videoDetails(plan, offers, savings, used) {
       'small',
     ),
   );
-  const source = element('a', 'CMS benefits file (ZIP) · ' + plan.id + '-' + (plan.suffix || '01'));
-  source.href = videoData.source;
+  const source = element(
+    'a',
+    plan.virtualCare
+      ? 'Highmark Virtual Choice benefits (PDF)'
+      : 'CMS benefits file (ZIP) · ' + plan.id + '-' + (plan.suffix || '01'),
+  );
+  source.href = plan.virtualCare ? plan.links['Highmark plan guide'] : videoData.source;
   box.append(source);
   return box;
 }
@@ -1577,6 +1584,17 @@ function planIdLabel(p) {
     : 'Plan ID ' + p.id + '-' + (p.suffix || '01');
 }
 function addServiceNotes(details, p) {
+  if (p.links?.['Highmark plan guide'])
+    details.append(
+      element(
+        'p',
+        (p.standardTier
+          ? 'Estimates use Enhanced providers. Check your provider’s tier before booking. '
+          : '') +
+          'Use the Essential Formulary for your prescription tier. Hospital stays combine facility and professional charges. The combined PT and OT limit has behavioral health exceptions.',
+        'hint',
+      ),
+    );
   if (p.hcsc || p.ambetter2026)
     details.append(
       element(
@@ -1676,13 +1694,24 @@ function addServiceNotes(details, p) {
       ),
     );
 }
+function benefitLabel(p, name, value) {
+  if (!p?.standardTier?.[name]) return value;
+  return 'Enhanced · ' + value + ' / Standard · ' + p.standardTier[name];
+}
 function addBenefitRows(benefits, p) {
   for (const [name, value] of Object.entries(p.benefits))
-    benefits.append(metric(name, [value, limitNote(p.limits?.[name])].filter(Boolean).join(' · ')));
+    benefits.append(
+      metric(name, [benefitLabel(p, name, value), limitNote(p.limits?.[name])].filter(Boolean).join(' · ')),
+    );
 }
 function addPlanLinks(details, p) {
   for (const [name, url] of Object.entries(p.links || {})) {
-    if (!url || (p.missingReduction && /benefits/i.test(name))) continue;
+    if (
+      !url ||
+      (p.missingReduction && /benefits/i.test(name)) ||
+      (p.suffix && p.links['Highmark plan guide'] && name === 'Filed benefits')
+    )
+      continue;
     const link = element('a', name + ' ↗');
     link.href = url;
     link.target = '_blank';
@@ -2107,6 +2136,9 @@ function priceBill() {
   $('billNote').textContent =
     (p?.localId && state.value === 'RI' && service.value === 'Primary care'
       ? 'Use this for sick visits outside a patient-centered medical home. Select the medical home rate if applicable. '
+      : '') +
+    (p?.standardTier?.[service.value] && !manual
+      ? 'Estimate uses Enhanced providers. Standard providers cost ' + p.standardTier[service.value] + '. '
       : '') +
     (p?.rxSublimit && service.value.endsWith(' drugs')
       ? 'Enter prior drug spending only. If you also paid for medical services, your overall remaining limit may be lower. '

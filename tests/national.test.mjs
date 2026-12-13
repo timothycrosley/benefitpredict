@@ -1112,3 +1112,50 @@ test('Ambetter only applies verified historical summaries to matching standard p
     assert.equal(found.size, state === 'KY' ? 16 : 11);
   }
 });
+
+test('Highmark regional schedules price all 120 standard and 72 reduced designs', () => {
+  const read = (name) =>
+    JSON.parse(readFileSync(new URL('../site/us/data/' + name + '.json', import.meta.url)));
+  const plans = new Map();
+  for (const county of Object.keys(read('PA'))) {
+    for (const plan of read('PA27/' + county).plans) {
+      if (/^(33709|79962)PA/.test(plan.id)) plans.set(plan.id, plan);
+    }
+  }
+  assert.equal(plans.size, 120);
+  let reduced = 0;
+  for (const plan of plans.values()) {
+    const designs = [plan];
+    for (const variant of Object.keys(plan.variants || {})) {
+      const result = applySavings(
+        price(plan, Object.keys(plan.rates)[0], 40, -1),
+        { credit: 0, variant },
+        -1,
+      );
+      assert.equal(result.plan.links['Highmark plan guide'], plan.variants[variant].summary);
+      assert.ok(result.max <= plan.max[0]);
+      designs.push(result.plan);
+      reduced++;
+    }
+    for (const p of designs) {
+      assert.equal(Object.keys(p.benefits).length, 14);
+      for (const service of Object.keys(p.benefits)) {
+        const item = { service, allowed: 500 };
+        for (const members of [1, 2]) {
+          const estimate = estimateCare(p, [item], 0, 0, members);
+          assert.ok(estimate && estimate.owe >= 0 && estimate.owe <= 500, p.id + ' ' + service);
+        }
+      }
+    }
+  }
+  assert.equal(reduced, 72);
+  const ne = plans.get('79962PA0270003');
+  assert.equal(ne.benefits['Primary care'], '$55');
+  assert.equal(ne.standardTier['Primary care'], '$65');
+  assert.equal(ne.variants['04'].ded[0], 3000);
+  assert.equal(ne.variants['06'].benefits['Primary care'], '$1');
+  const virtual = plans.get('33709PA1630008');
+  const items = [{ service: 'Specialist', allowed: 200 }];
+  assert.equal(videoComparison(virtual, items, 1, videoVisits(null, virtual)).videoSavings, 35);
+  assert.equal(videoVisits(null, ne), null);
+});
