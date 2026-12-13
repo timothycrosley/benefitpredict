@@ -1,3 +1,4 @@
+import { priceCatalog, fillPrice } from './fill-price.mjs';
 import {
   displayDrugTier,
   ageCopayWaiver,
@@ -217,8 +218,7 @@ function editor(name, mapped, outputs) {
   if (units) {
     units.oninput = () => {
       benchmark = true;
-      price.value =
-        units.value && units.validity.valid ? (units.valueAsNumber * product[1] + 10).toFixed(2) : '';
+      price.value = units.value && units.validity.valid ? fillPrice(product, units.valueAsNumber) : '';
       update();
     };
     units.oninput();
@@ -260,7 +260,7 @@ export function currentPrice(name, units, pricingUnit, rxCode) {
   if (!product || (rxCode && priceIds.get(name) !== rxCode)) return null;
   // Older comparisons supported only whole tablets and capsules.
   if (pricingUnit ? product[2] !== pricingUnit : !['tablet', 'capsule'].includes(product[2])) return null;
-  return Number((units * product[1] + 10).toFixed(2));
+  return Number(fillPrice(product, units)) || null;
 }
 function isPdf(url) {
   return /[./]pdf(?:[?]|$)/i.test(url);
@@ -524,10 +524,7 @@ export async function start(state, county, year, rows, add) {
   }
   let mapping;
   try {
-    [mapping, catalog] = await Promise.all([
-      read(folder + state),
-      catalog || read('products').catch(() => null),
-    ]);
+    [mapping, catalog] = await Promise.all([read(folder + state), catalog || priceCatalog()]);
   } catch {
     if (token === version) current = null;
     throw new Error('Drug file index unavailable');

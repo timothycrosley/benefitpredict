@@ -1495,7 +1495,14 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await lookup.locator('summary').click();
     await page.fill('#nmDrug', 'pantoprazole 20 mg');
     await lookup.getByRole('button', { name: /PANTOPRAZOLE TAB 20MG/ }).click();
+    const survey = require('../site/us/rx/products.json').products;
+    const expectedFill = (code, qty) => (survey[code][1] * qty + 10).toFixed(2);
+    assert.equal(await page.inputValue('#nmFill'), expectedFill('251872', 30));
+    await lookup.locator('.fillUnits').fill('60');
+    assert.equal(await page.inputValue('#nmFill'), expectedFill('251872', 60));
     await page.fill('#nmFill', '100');
+    assert.equal(await lookup.locator('.fillUnits').inputValue(), '');
+    assert.match(await lookup.textContent(), /Using your price/);
     assert.match(
       await lookup.textContent(),
       /Quantity limit.*First fill [$]10.00.*Listed without a usable tier/s,
@@ -1667,6 +1674,21 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
       await page.locator('#meRetail .panel').filter({ hasText: 'Multiple tiers' }).locator('button').count(),
       0,
     );
+    await page.fill('#meDrug', 'celecoxib 100mg');
+    await page.click('#meRetail button');
+    const pricedRow = page.locator('#designCare fieldset').nth(2);
+    const dose = pricedRow.getByLabel('Strength for this fill');
+    const allowedPrice = pricedRow.getByLabel('Allowed price per service ($)');
+    assert.equal(await allowedPrice.inputValue(), '');
+    await dose.selectOption({ label: '100 mg' });
+    assert.equal(await allowedPrice.inputValue(), expectedFill('205322', 30));
+    await dose.selectOption({ label: '200 mg' });
+    assert.equal(await allowedPrice.inputValue(), expectedFill('205323', 30));
+    await allowedPrice.fill('8');
+    assert.equal(await pricedRow.locator('.fillUnits').inputValue(), '');
+    assert.match(await silverCards.first().textContent(), /Care for the year · .58.00/);
+    await audit();
+    await pricedRow.locator('button:text("Remove")').click();
     await page.fill('#meDrug', 'pantoprazole 40mg');
     assert.match(await page.textContent('#meRetail'), /Preapproval required/);
     await audit();

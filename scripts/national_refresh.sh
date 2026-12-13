@@ -20,7 +20,6 @@ uv run --frozen --with python-calamine==0.10.0 python scripts/national_ny.py "$c
 uv run --frozen --with python-calamine==0.10.0 python scripts/national_idaho.py "$cache/idaho"
 uv run --frozen python scripts/national_minnesota.py "$cache/minnesota"
 uv run --frozen python scripts/national_maine.py "$cache/maine"
-uv run --frozen python scripts/national_maine_rx.py "$cache/maine"
 uv run --frozen python scripts/national_massachusetts.py "$cache/massachusetts"
 uv run --frozen python scripts/national_new_mexico.py "$cache/new-mexico"
 uv run --frozen python scripts/national_ct.py "$cache/ct"
@@ -35,6 +34,7 @@ uv run --frozen python scripts/national_video.py
 uv run --frozen python scripts/national_travel.py "$cache"
 uv run --frozen python scripts/national_inputs.py "$cache"
 uv run --frozen python scripts/national_drug_prices.py "$cache" --download
+uv run --frozen python scripts/national_maine_rx.py "$cache/maine"
 node scripts/national_nc.cjs "$cache"
 uv run --frozen python scripts/national_nc_retail.py "$cache/nc-sbc"
 uv run --frozen python scripts/national_rx.py "$cache/mr" --download

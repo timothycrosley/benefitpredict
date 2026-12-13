@@ -3,14 +3,15 @@
 import hashlib
 import json
 import re
-from collections import Counter, defaultdict
-from zipfile import ZipFile
+from collections import Counter
 
 import pdfplumber
 
 if __package__:
+    from .national_drug_labels import labels
     from .national_sbc import fetch
 else:
+    from national_drug_labels import labels
     from national_sbc import fetch
 
 FORMULARY = "https://www.geisinger.org/-/media/onegeisinger/files/pdfs/shared-pdfs/formulary-updates/marketplace-formulary-2027.pdf?sc_lang=en&hash=1B2FF3F3E239CA0DC11392D16DF61B69"
@@ -116,41 +117,6 @@ def attach(plan, page):
     b.setdefault("Emergency room", COMBINED[0])
     for i, price in enumerate(["No Charge", *tiers], 1):
         b[f"Tier {i} drugs"] = price
-
-
-def labels(rxnorm, prices):
-    # A generic must match one exact RxNorm product by its full name or a
-    # structured product label. Do not remove salts or guess release duration.
-    result = defaultdict(set)
-    for code, (name, _, unit) in prices["products"].items():
-        if unit in ("tablet", "capsule") and "[" not in name:
-            result[name.lower()].add(code)
-    with ZipFile(rxnorm) as book:
-        if prices["rxnorm"] not in book.namelist():
-            raise ValueError("Rebuild CMS prices using the current RxNorm release")
-        with book.open("rrf/RXNCONSO.RRF") as source:
-            for line in source:
-                if b"|MTHSPL|DP|" not in line:
-                    continue
-                f = line.decode().split("|")
-                if f[16] != "N":
-                    continue
-                name = f[14].lower()
-                if "[" in name:
-                    continue
-                name = re.sub(
-                    r"oral (tablet|capsule), delayed release$",
-                    r"delayed release oral \1",
-                    name,
-                )
-                result[name].add(f[0])
-    return {
-        name: code
-        for name, codes in result.items()
-        if len(codes) == 1
-        and (code := next(iter(codes))) in prices["products"]
-        and "[" not in prices["products"][code][0]
-    }
 
 
 def products(name, ids):

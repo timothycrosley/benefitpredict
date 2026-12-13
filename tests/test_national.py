@@ -2329,3 +2329,47 @@ def test_pharmacy_tiers_separate_market_years_and_conflicts(monkeypatch):
     assert sites["pharmacyLevels"] == [[0, "np-?", [0, 1]]]
     places.attach_levels(sites, "GA", {})
     assert "pharmacyLevels" not in sites
+
+
+def test_maine_retail_strengths_require_exact_form_release_and_dose():
+    from scripts.national_maine_rx import strengths
+
+    ids = {
+        "example 20 mg oral tablet": "123",
+        "example 20 mg delayed release oral tablet": "456",
+    }
+    assert strengths("example oral tablet 20 mg, 40 mg", ids) == [
+        ["20 mg", "123"],
+        ["40 mg", None],
+    ]
+    assert strengths("example oral tablet delayed release 20 mg", ids) == [
+        ["20 mg", "456"]
+    ]
+    for name in [
+        "EXAMPLE ORAL TABLET 20 MG",
+        "example oral tablet extended release 20 mg",
+        "example oral tablet 20-40 mg",
+        "example oral tablet 20 mg/5ml",
+        "example oral suspension 20 mg",
+    ]:
+        assert not strengths(name, ids)
+    for name in [
+        "example oral capsule 20 mg",
+        "example hcl oral tablet 20 mg",
+        "example oral tablet 20 mcg",
+    ]:
+        assert strengths(name, ids)[0][1] is None
+    data = json.loads((SITE / "standards/ME2027-retail.json").read_bytes())
+    catalog = json.loads((SITE / "rx/products.json").read_bytes())["products"]
+    count = 0
+    for name, choices in data["choices"].items():
+        for dose, code in choices:
+            if code is None:
+                continue
+            product, price, form = catalog[code]
+            assert price > 0
+            assert dose in name and dose in product.lower()
+            assert "oral " + form in name and "[" not in product
+            assert ("delayed release" in name) == ("Delayed Release" in product)
+            count += 1
+    assert count > 700

@@ -2,6 +2,8 @@
 
 import bisect
 import hashlib
+import json
+import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -10,9 +12,11 @@ import pdfplumber
 
 if __package__:
     from .national import SITE, save
+    from .national_drug_labels import labels
     from .national_sbc import fetch
 else:
     from national import SITE, save
+    from national_drug_labels import labels
     from national_sbc import fetch
 
 SOURCE = "https://contenthub-aem.optumrx.com/content/dam/contenthub/rx-assets/en/documents/clients/harvard-pilgrim/hphc-formulary-documents/2027-oe/HPHC-Core-ME-5T-Comprehensive.pdf"
@@ -52,6 +56,24 @@ def entries(page):
         yield name.replace("- ", "-"), tier, notes, page.page_number
 
 
+def strengths(name, ids):
+    # The list capitalizes brands. Never drop salts, combine ingredients or
+    # map releases that aren't explicit in the clinical product description.
+    match = re.fullmatch(
+        r"([a-z]+(?: [a-z]+)*) oral (tablet|capsule) (delayed release )?(.+)", name
+    )
+    if not match:
+        return []
+    ingredient, form, release, values = match.groups()
+    doses = values.split(", ")
+    if not all(re.fullmatch(r"\d+(?:\.\d+)? (?:mcg|mg)", dose) for dose in doses):
+        return []
+    return [
+        [dose, ids.get(f"{ingredient} {dose} {release or ''}oral {form}")]
+        for dose in doses
+    ]
+
+
 def build(cache):
     path = fetch(cache / "core.pdf", SOURCE)
     if hashlib.sha256(path.read_bytes()).hexdigest() != DIGEST:
@@ -71,9 +93,17 @@ def build(cache):
         "$0": 265,
     }:
         raise ValueError("Review Maine drug tiers")
+    prices = json.loads((SITE / "rx/products.json").read_bytes())
+    ids = labels(cache.parent / "rxnorm.zip", prices)
+    choices = {}
+    for name, tier, _, _ in rows:
+        if tier.isdigit():
+            options = strengths(name, ids)
+            if any(code for _, code in options):
+                choices[name] = options
     save(
         SITE / "standards/ME2027-retail.json",
-        {"source": SOURCE, "updated": "Nov 15, 2026", "rows": rows},
+        {"source": SOURCE, "updated": "Nov 15, 2026", "rows": rows, "choices": choices},
     )
 
 

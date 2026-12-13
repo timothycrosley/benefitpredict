@@ -115,7 +115,7 @@ export function renderMaineDrugs(box, data, add, { el, link, field }) {
             const note = el('div');
             note.append(el('strong', name), ' ');
             warnings(note, notes, el);
-            add(tier, note);
+            add(tier, note, data.choices?.[name]);
           };
           row.append(el('br'), button);
         }

@@ -1866,3 +1866,13 @@ test('Core ME searches exact strengths, retains limitations and withholds disput
     ),
   );
 });
+
+test('Survey benchmarks use fill units, never a fraction of a pill or an inferred liquid quantity', async () => {
+  const { fillPrice } = await import('../site/us/fill-price.mjs');
+  const pill = ['example', 0.04262, 'tablet'];
+  assert.equal(fillPrice(pill, 30), '11.28');
+  for (const n of [null, undefined, -1, 0, 0.5, Infinity, 10000]) assert.equal(fillPrice(pill, n), '');
+  assert.equal(fillPrice(null, 30), '');
+  assert.equal(fillPrice(['example', 3, 'ML'], 1.5), '14.50');
+  assert.equal(fillPrice(['example', 3, 'GM'], 0.5), '11.50');
+});

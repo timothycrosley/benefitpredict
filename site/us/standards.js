@@ -1,3 +1,4 @@
+import { priceCatalog, offerPrice } from './fill-price.mjs';
 import { premiumFor } from './compare.mjs';
 import { designCosts, sampleChoices } from './design-costs.mjs';
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
@@ -249,9 +250,10 @@ export async function show(box, fips, county, state) {
       loading = true;
       content.textContent = 'Loading 2027 BCBS listings…';
       try {
-        const [mod, response] = await Promise.all([
+        const [mod, response, catalog] = await Promise.all([
           import('./nm-retail.mjs'),
           fetch('./standards/NM2027-retail.json'),
+          priceCatalog(),
         ]);
         if (!response.ok) throw new Error();
         refreshRetail = mod.renderRetail(
@@ -261,7 +263,7 @@ export async function show(box, fips, county, state) {
           variant,
           pharmacy,
           update,
-          { el, link, field, number, money },
+          { el, link, field, number, money, catalog },
         );
       } catch {
         content.textContent = 'BCBS listings unavailable. Close and reopen to retry.';
@@ -303,15 +305,16 @@ export async function show(box, fips, county, state) {
       loading = true;
       content.textContent = 'Loading the 2027 drug list…';
       try {
-        const [mod, response] = await Promise.all([
+        const [mod, response, catalog] = await Promise.all([
           import('./me-retail.mjs'),
           fetch('./standards/ME2027-retail.json'),
+          priceCatalog(),
         ]);
         if (!response.ok) throw new Error();
         mod.renderMaineDrugs(
           content,
           await response.json(),
-          (tier, note) => {
+          (tier, note, choices) => {
             if (!variant.value) return;
             const service = services().find((name) => name.startsWith('Tier ' + tier + ' '));
             if (!service) return;
@@ -330,7 +333,8 @@ export async function show(box, fips, county, state) {
             row.allowed.placeholder = 'Price for one 30-day fill';
             fillSamples(row);
             update();
-            row.allowed.focus();
+            row.survey = offerPrice(note, row.allowed, choices, catalog, update, { el, field, number, link });
+            (row.survey?.focus || row.allowed).focus();
           },
           { el, field, link },
         );
@@ -484,6 +488,7 @@ export async function show(box, fips, county, state) {
   function clearDrug(row) {
     row.drug?.remove();
     row.drug = null;
+    row.survey = null;
     row.allowed.placeholder = 'Enter a negotiated price';
   }
   function appendService() {
@@ -528,6 +533,7 @@ export async function show(box, fips, county, state) {
       update();
     };
     allowed.oninput = () => {
+      row.survey?.manual();
       sample.value = '';
       update();
     };

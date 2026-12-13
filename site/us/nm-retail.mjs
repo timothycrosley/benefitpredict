@@ -1,3 +1,4 @@
+import { offerPrice } from './fill-price.mjs';
 import { drugService, estimateVisit } from './compare.mjs';
 
 const normalize = (s) =>
@@ -37,12 +38,13 @@ export function renderRetail(
   variant,
   pharmacy,
   update,
-  { el, link, field, number, money },
+  { el, link, field, number, money, catalog },
 ) {
   const selected = el('p', null, 'hint');
   selected.setAttribute('role', 'status');
   const results = el('div');
-  let drug;
+  let drug, survey;
+  const pricing = el('div');
   function search(title, id, rows, choose, isDrug = false) {
     const input = field(box, title, el('input'));
     input.type = 'search';
@@ -134,13 +136,21 @@ export function renderRetail(
     (row) => {
       drug = row;
       price.value = '';
+      pricing.replaceChildren();
+      survey = row
+        ? offerPrice(pricing, price, [[row[0], row[1]]], catalog, draw, { el, link, field, number })
+        : null;
       draw();
     },
     true,
   );
-  const price = number(box, 'Negotiated price per 30-day retail fill ($)', 1000000, 0.01, false);
+  box.append(pricing);
+  const price = number(box, 'Price before insurance per 30-day retail fill ($)', 1000000, 0.01, false);
   price.id = 'nmFill';
-  price.oninput = draw;
+  price.oninput = () => {
+    survey?.manual();
+    draw();
+  };
   box.append(
     results,
     link('BCBS drug file ↗', data.formulary),
