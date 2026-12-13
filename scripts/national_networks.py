@@ -9,9 +9,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import quote
 
+from national_hmhs import NETWORKS, regional_rates
 from national_moda import records
 from national_rates import CODES, US, save
-from national_wy_rates import wyoming
 
 from benefitpredict.warehouse import download_mrf, run_rust_ingest
 
@@ -94,14 +94,14 @@ def build(cache, download, site=US, month=None):
                 + "-non-ASO_index.json"
             )
             page = pages["bridge" if bridge else "regence"]
-            month = max(
+            index_month = max(
                 re.findall(
                     re.escape(BASE) + r"(\d{4}-\d\d-01)_" + re.escape(suffix), page
                 )
             )
-            url = f"{BASE}{month}_{suffix}"
+            url = f"{BASE}{index_month}_{suffix}"
             index = json.loads(fetch(url).read_bytes())
-            for code, source, ids in schedules(index, prefix, month):
+            for code, source, ids in schedules(index, prefix, index_month):
                 with TemporaryDirectory(dir=root) as work:
                     folder = Path(work)
                     stats = run_rust_ingest(fetch(source), folder, codes=list(CODES))
@@ -133,14 +133,17 @@ def build(cache, download, site=US, month=None):
                     print(code, count, flush=True)
                     if not count:
                         raise ValueError(f"No prices for {code}")
-        count = 0
-        for county, summary, groups in wyoming(cache, download, site, month):
-            summaries[county].append(summary)
-            save(stage / "groups" / summary["schedule"] / f"{county}.json", groups)
-            count += 1
-        if not count:
-            raise ValueError("No BlueSelect prices")
-        print("WYBS", count, flush=True)
+        for network in NETWORKS:
+            count = 0
+            for county, summary, groups in regional_rates(
+                cache, download, site, network, month
+            ):
+                summaries[county].append(summary)
+                save(stage / "groups" / network.code / f"{county}.json", groups)
+                count += 1
+            if not count:
+                raise ValueError(f"No prices for {network.name}")
+            print(network.code, count, flush=True)
         catalog_path = site / "prices/index.json"
         catalog = json.loads(catalog_path.read_bytes())
         if CODES.keys() != catalog["codes"].keys():
@@ -159,6 +162,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("cache", type=Path)
     parser.add_argument("--download", action="store_true")
-    parser.add_argument("--month", help="Wyoming index date, YYYY-MM-01")
+    parser.add_argument("--month", help="HMHS index date, YYYY-MM-01")
     args = parser.parse_args()
     build(args.cache, args.download, month=args.month)

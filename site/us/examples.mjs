@@ -5,6 +5,8 @@ export function benchmark(data, code) {
 }
 export function applies(data, p) {
   if (data.benchmarkOnly) return false;
+  // DakotaBlue Altru and Trinity share a HIOS product ID.
+  if (data.requiredNetwork && p.network !== data.requiredNetwork) return false;
   // Oregon reuses some Affinity IDs for Select and Pathways plans.
   if (data.network === 'Affinity' && !/\bAffinity\b/i.test(p.name)) return false;
   if (data.network === 'ModaSelect' && !/\bModa Select\b/i.test(p.name)) return false;

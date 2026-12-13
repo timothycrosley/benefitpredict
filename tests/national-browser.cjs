@@ -2211,6 +2211,26 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     assert.doesNotMatch(await page.textContent('#sites'), /unverified/);
     await audit();
     await mode('results');
+    for (const [county, id, network] of [
+      ['38035', '37160ND2480015', 'NDAL'],
+      ['38101', '37160ND2480018', 'NDTR'],
+      ['38017', '37160ND2410014', 'NDPP'],
+    ]) {
+      await page.selectOption('#county', county);
+      await page.waitForSelector('#cards article');
+      await mode('estimate');
+      await page.selectOption('#billPlan', id);
+      await page.selectOption('#service', 'Specialist');
+      await page.waitForSelector('#rates a[href*="mrfdata.hmhs.com"]');
+      assert.match(await page.textContent('#rates'), /This product/);
+      assert.equal((await page.textContent('#billNote')).includes('DakotaBlue Tier 1'), network !== 'NDPP');
+      await page.click('#groupPrices summary');
+      await page.waitForSelector('#groupPrices div button');
+      assert.ok(
+        urls.some((url) => url.endsWith('/prices/networks/groups/' + network + '/' + county + '.json')),
+      );
+      await mode('results');
+    }
     await page.selectOption('#county', '38051');
     await page.waitForSelector('#travel option[value="Participating BlueCard PPO providers"]', {
       state: 'attached',

@@ -147,15 +147,22 @@ CODES = {
 }
 
 
-def rate_filter(*, kaiser=False):
+def rate_filter(*, kaiser=False, specialist_af=False):
     # Match the exact setting and unit. Ambetter lists distinct prices by
     # location. Kaiser can include multiple settings in one schedule.
     office = "contains(places,'11')" if kaiser else "service_codes='11'"
     lab = "contains(places,'81')" if kaiser else "service_codes='81'"
+    # BCBSND reports the specialty physician (AF) allowance for these
+    # specialist visits. Never apply it to a primary care estimate.
+    modifier = (
+        "CASE WHEN billing_code IN ('99204','99214') THEN 'AF' ELSE '' END"
+        if specialist_af
+        else "''"
+    )
     allowed = ",".join(f"'{code}'" for code in CODES)
     return f"""
         billing_code in ({allowed}) AND (
-          (billing_code_type='CPT' AND modifiers='' AND
+          (billing_code_type='CPT' AND modifiers={modifier} AND
             CASE WHEN billing_code in ('45380','45385','43239','43235')
               THEN (contains(places,'22') OR contains(places,'24')) AND NOT contains(places,'11')
               ELSE ({office} OR ({lab} AND billing_code LIKE '8%')) END)

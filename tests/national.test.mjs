@@ -2566,3 +2566,12 @@ test('Jefferson drug pricing uses the selected Silver summary and explicit gener
   for (const tier of ['Tier 0 · Preventive', 'Tier 4 · Non-preferred generic', 'Tier 1 · Preferred generic'])
     assert.equal(drugService(hmo, [[tier, '000']]), null);
 });
+
+test('DakotaBlue requires both the local product and the selected tiered network', () => {
+  const data = { products: ['37160ND248'], requiredNetwork: 'Tiered Network- Trinity' };
+  const trinity = { id: '37160ND2480018', network: data.requiredNetwork };
+  assert.equal(applies(data, trinity), true);
+  assert.equal(applies(data, { ...trinity, network: 'Tiered Network- Altru' }), false);
+  assert.equal(applies(data, { id: trinity.id }), false);
+  assert.equal(applies(data, { ...trinity, id: '37160ND2410014' }), false);
+});

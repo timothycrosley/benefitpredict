@@ -721,6 +721,7 @@ function card(
     p.type,
     p.coloradoOption && 'Colorado Option',
     p.designatedNetwork && 'Designated Network rates',
+    dakotaBlue(p) && 'Tier 1 Preferred rates',
     jefferson(p) && p.type === 'HMO' && 'Tier 1 Enhanced rates',
     ibx(p) && p.network === 'Keystone HMO Proactive' && 'Tier 1 Preferred rates',
     (p.rateExamples || p.quoteRequired) &&
@@ -1772,7 +1773,13 @@ function jefferson(p) {
     'https://www.jeffersonhealthplans.com/content/dam/jeffersonhealthplans/documents/sbc/2027/',
   );
 }
+function dakotaBlue(p) {
+  return p?.id.startsWith('37160ND248') && p.network?.startsWith('Tiered Network-');
+}
 function networkNote(p) {
+  if (dakotaBlue(p))
+    return 'Estimates use DakotaBlue Tier 1 Preferred benefits. A listed price does not confirm the provider’s tier. Ask BCBSND to check the exact office and whether you need a referral for preferred benefits.';
+
   if (jefferson(p) && p.type === 'HMO')
     return 'Estimates use Tier 1 Enhanced providers. Tier 2 may have a higher deductible and different charges.';
 

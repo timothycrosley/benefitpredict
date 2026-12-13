@@ -52,7 +52,7 @@ def ingest(archive, folder):
         converted.unlink(missing_ok=True)
 
 
-def prices(folder, registry, state):
+def prices(folder, registry, state, *, specialist_af=False):
     # Kaiser lists multiple places of service per price. Use whole code tokens.
     return duckdb.sql(f"""
         WITH groups AS (
@@ -67,7 +67,7 @@ def prices(folder, registry, state):
         SELECT county,business_name,city,postal,billing_code,round(median(negotiated_rate),2)
         FROM rates JOIN '{folder}/rate_providers.parquet' USING(rate_group_id)
         JOIN groups USING(provider_group_id)
-        WHERE {rate_filter(kaiser=True)}
+        WHERE {rate_filter(kaiser=True, specialist_af=specialist_af)}
         GROUP BY ALL ORDER BY 1,5,6,2,3,4
     """).fetchall()
 

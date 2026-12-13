@@ -1176,6 +1176,16 @@ def test_rate_units_and_settings(monkeypatch):
             expected.append(("99214", "11,12", ""))
         assert sorted(rows) == sorted(expected)
 
+    special = duckdb.sql(f"""
+        WITH sample AS (SELECT *,string_split(service_codes,',') places FROM
+          (VALUES ('99214','CPT','11','AF'),('99204','CPT','11,12','AF'),
+          ('99213','CPT','11','AF'),('99214','CPT','11','53'),
+          ('99204','CPT','02','95,AF'),('99214','CPT','11',''),
+          ('90834','CPT','11','AF')) AS x(billing_code,billing_code_type,service_codes,modifiers))
+        SELECT billing_code FROM sample WHERE {rate_filter(kaiser=True, specialist_af=True)}
+    """).fetchall()
+    assert sorted(special) == [("99204",), ("99214",)]
+
 
 def test_medical_preapproval_wording():
     from scripts.national_approvals import note
@@ -3099,21 +3109,39 @@ def test_county_network_schedules():
     root = SITE / "prices/networks"
     catalog = json.loads((root.parent / "index.json").read_bytes())
     assert sorted(p.stem for p in root.glob("*.json")) == catalog["networks"]
-    states = {"16": "ID", "49": "UT", "41": "OR", "56": "WY"}
+    states = {"16": "ID", "49": "UT", "41": "OR", "56": "WY", "38": "ND"}
     expected = set()
     for county in catalog["networks"]:
         state = states[county[:2]]
         key = json.loads((SITE / "data" / f"{state}.json").read_bytes())[county][2]
         path = (
             SITE / "data" / state / f"{key}.json"
-            if state in {"UT", "WY"}
+            if state in {"UT", "WY", "ND"}
             else SITE / "data" / (state + "27") / f"{county}.json"
         )
-        plans = {p["id"] for p in json.loads(path.read_bytes())["plans"]}
+        local = json.loads(path.read_bytes())["plans"]
+        plans = {p["id"] for p in local}
         seen = set()
         for item in json.loads((root / f"{county}.json").read_bytes()):
             assert item["prices"] and item["prices"].keys() <= catalog["codes"].keys()
-            if state == "WY":
+            if state == "ND":
+                assert item["index"].startswith(
+                    "https://mrfdata.hmhs.com/files/320/nd/inbound/local/"
+                )
+                product, network = {
+                    "NDTR": ("37160ND248", "Tiered Network- Trinity"),
+                    "NDAL": ("37160ND248", "Tiered Network- Altru"),
+                    "NDPP": ("37160ND241", "Preferred Blue PPO-National"),
+                }[item["schedule"]]
+                assert (
+                    item["products"] == [product] and item["requiredNetwork"] == network
+                )
+                ids = {
+                    p["id"]
+                    for p in local
+                    if p["id"].startswith(product) and p["network"] == network
+                }
+            elif state == "WY":
                 assert item["index"].startswith(
                     "https://mrfdata.hmhs.com/files/460/wy/inbound/local/"
                 )
@@ -3143,21 +3171,21 @@ def test_wyoming_parts(monkeypatch):
     import pytest
 
     monkeypatch.syspath_prepend(str(SITE.parent.parent / "scripts"))
-    from national_wy_rates import BASE, ISSUER, parts
+    from national_hmhs import WY, parts
 
     day = "2026-11-25"
     links = [
-        {"location": f"{BASE}{day}_000005303_in-network-rates_{i:02}_of_02.json.gz"}
+        {"location": f"{WY.base}{day}_000005303_in-network-rates_{i:02}_of_02.json.gz"}
         for i in (1, 2)
     ]
     plan = {
-        "issuer_name": ISSUER,
+        "issuer_name": WY.issuer,
         "plan_id": "11269WY007",
         "plan_id_type": "hios",
         "plan_market_type": "individual",
     }
     index = {
-        "reporting_entity_name": ISSUER,
+        "reporting_entity_name": WY.issuer,
         "last_updated_on": day,
         "reporting_structure": [
             {
@@ -3169,17 +3197,17 @@ def test_wyoming_parts(monkeypatch):
             }
         ],
     }
-    assert parts(index) == ([x["location"] for x in links], {"11269WY007"})
+    assert parts(index, WY) == ([x["location"] for x in links], {"11269WY007"})
     links.pop()
     with pytest.raises(ValueError, match="Missing BlueSelect"):
-        parts(index)
+        parts(index, WY)
 
 
 def test_multipart_rate_links(tmp_path, monkeypatch):
     import duckdb
 
     monkeypatch.syspath_prepend(str(SITE.parent.parent / "scripts"))
-    from national_wy_rates import merge
+    from national_hmhs import merge
 
     for i in range(2):
         folder = tmp_path / str(i)
@@ -3201,3 +3229,54 @@ def test_multipart_rate_links(tmp_path, monkeypatch):
             for t in ("providers", "rate_providers", "rates")
         ],
     ).fetchall() == [(0, 0), (1, 1)]
+
+
+def test_dakotablue_network_identity(tmp_path, monkeypatch):
+    import gzip
+
+    import pytest
+
+    monkeypatch.syspath_prepend(str(SITE.parent.parent / "scripts"))
+    from national_hmhs import NETWORKS, check_network, parts
+
+    altru = next(n for n in NETWORKS if n.code == "NDAL")
+    day = "2026-11-25"
+    link = f"{altru.base}{day}_000005233_in-network-rates_01_of_01.json.gz"
+    plan = {
+        "plan_market_type": "individual",
+        "plan_id_type": "hios",
+        "plan_id": "37160ND248",
+        "issuer_name": altru.issuer,
+        "plan_name": "DakotaBlue Altru:Blue Cross Blue Shield of North Dakota:320000005233",
+    }
+    index = {
+        "reporting_entity_name": altru.issuer,
+        "last_updated_on": day,
+        "reporting_structure": [
+            {
+                "reporting_plans": [plan],
+                "in_network_files": [
+                    {"location": link},
+                    {"location": link.replace("5233", "5200")},
+                ],
+            }
+        ],
+    }
+    assert parts(index, altru) == ([link], {"37160ND248"})
+    plan["plan_name"] = plan["plan_name"].replace("Altru", "Trinity")
+    with pytest.raises(ValueError, match="Missing DakotaBlue Altru"):
+        parts(index, altru)
+    path = tmp_path / "mixed.gz"
+    with gzip.open(path, "wt") as out:
+        json.dump(
+            {
+                "provider_references": [
+                    {"network_name": ["Dakota Blue Altru"]},
+                    {"network_name": ["DakotaBlue Trinity"]},
+                ],
+                "in_network": [],
+            },
+            out,
+        )
+    with pytest.raises(ValueError, match="Unexpected network"):
+        check_network(path, altru)
