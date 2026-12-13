@@ -2021,7 +2021,13 @@ def test_separate_2027_reference_prices():
         total += len(areas)
         for row in areas.values():
             for rates in row["rates"]:
-                assert len(rates) == (3 if code == "ME" else 2)
+                if code == "IL":
+                    assert row["baseAge"] == 21
+                    assert len(row["issuers"]) == len(rates) in (3, 4)
+                    if len(rates) == 4:
+                        assert rates[3] <= rates[1]
+                else:
+                    assert len(rates) == (3 if code == "ME" else 2)
                 assert all(isinstance(amount, int) and amount > 0 for amount in rates)
             if len(row["rates"]) > 1:
                 split += 1
@@ -2123,4 +2129,38 @@ def test_county_zip_overlap(tmp_path):
     assert load_centers(tmp_path, {"01001", "01003", "01005"}) == {
         "01001": {"01001": [42.01, -72.63]},
         "01003": {"01001": [42.01, -72.63]},
+    }
+
+
+def test_illinois_reference_exceptions():
+    from scripts.national_illinois import SOURCE, table
+
+    data = json.loads((SITE / "premiums/IL2027.json").read_bytes())
+    assert data["source"] == SOURCE
+    counties = data["counties"]
+    assert len(counties) == 102
+    assert sum(len(c["issuers"]) == 3 for c in counties.values()) == 20
+    assert counties["17111"]["rates"] == [[33079 * 12, 54439 * 12, 46460 * 12]]
+    assert counties["17097"]["rates"] == [
+        [33079 * 12, 48654 * 12, 42864 * 12, 48079 * 12]
+    ]
+    assert counties["17177"]["issuers"] == [
+        "HCSC",
+        "MercyCare",
+        "MercyCare",
+        "MercyCare",
+    ]
+    assert counties["17049"]["rates"][0][0] == 53718 * 12
+    # One merged rating-area label, two distinct 2027 offers.
+    sample = """Old $120.01 HCSC2a $333.89
+    Rating Area 2 Old $333.30 United2b $447.06
+    Notes: 2a. In one county (Lake). 2b. In one county (McHenry)."""
+    assert table(
+        sample,
+        [2, 2],
+        {"lake": "17097", "mchenry": "17111"},
+        {"17097": "2", "17111": "2"},
+    ) == {
+        "17097": (33389, "HCSC"),
+        "17111": (44706, "United"),
     }

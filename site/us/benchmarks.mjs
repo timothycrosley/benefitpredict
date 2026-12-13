@@ -7,9 +7,10 @@ export function householdRates(curve, county, ages, zip = '') {
   const rates = county.rates[county.zips ? county.zips[zip] : 0];
   if (!rates || !ages.length || ages.some((age) => !Number.isInteger(age) || age < 0 || age > 64))
     return null;
+  const base = county.baseAge === 21 ? curve[7] : curve[26];
   const monthly = rates.map((annual) =>
     premiumFor(
-      curve.map((factor) => Math.round((annual * factor) / (12 * curve[26]))),
+      curve.map((factor) => Math.round((annual * factor) / (12 * base))),
       ages,
     ),
   );
@@ -139,7 +140,7 @@ export async function show(slot, code, fips, exchange) {
   quotes(get('quoteRows'));
   const notes = get('referenceNotes');
   notes.append(
-    'Age 40 prices adjusted using ',
+    'Age ' + (county.baseAge ?? 40) + ' prices adjusted using ',
     link(
       'CMS age factors',
       'https://www.cms.gov/cciio/programs-and-initiatives/health-insurance-market-reforms/state-rating',
@@ -162,7 +163,7 @@ export async function show(slot, code, fips, exchange) {
       ),
       '. ',
     );
-  else if (code !== 'ME')
+  else if (!['ME', 'IL'].includes(code))
     notes.append(
       link('KFF Marketplace Calculator', 'https://www.kff.org/interactive/subsidy-calculator/'),
       code === 'MN' ? ' for Bronze' : ' for Bronze and Silver',
@@ -174,14 +175,24 @@ export async function show(slot, code, fips, exchange) {
     notes.append(
       link(
         {
+          IL: 'Illinois Department of Insurance · pages 14, 16, 18 and 20 (PDF)',
           MN: 'Minnesota Silver examples',
           ME: 'Maine sample ZIP prices',
           CT: 'Connecticut Silver cross-check',
         }[code],
-        data.source,
+        code === 'IL' ? data.source + '#page=14' : data.source,
       ),
       '. ',
     );
+  if (code === 'IL') {
+    notes.append(
+      'The state lists these insurers for a 21-year-old nonsmoker. Availability and prices may vary within a rating area. Confirm the exact plan and premium on Get Covered Illinois. ',
+    );
+    if (county.issuers.length === 3)
+      notes.append(
+        'The state lists a lowest Silver price above the second-lowest price here. We omit the conflicting lowest price and use the benchmark on page 18 for tax credit estimates. ',
+      );
+  }
   if (code === 'ME') notes.append('Prices in your ZIP may differ. ');
   if (code === 'MN')
     notes.append('For age 40 with one child under 18 we use the published Silver family example. ');
@@ -230,11 +241,21 @@ export async function show(slot, code, fips, exchange) {
     result.textContent = 'Monthly premiums before savings';
     const grid = document.createElement('div');
     grid.className = 'fields';
-    monthly.forEach((amount, i) => {
+    const order = monthly.length === 4 ? [0, 3, 1, 2] : monthly.map((_, i) => i);
+    order.forEach((i) => {
+      const amount = monthly[i];
       const cell = document.createElement('div');
       const price = document.createElement('strong');
       price.textContent = money(amount);
-      cell.append(['Lowest Bronze', 'Benchmark Silver (second lowest)', 'Lowest Gold'][i], price);
+      cell.append(
+        ['Lowest Bronze', 'Benchmark Silver (second lowest)', 'Lowest Gold', 'Lowest Silver'][i],
+        price,
+      );
+      if (county.issuers) {
+        const issuer = document.createElement('div');
+        issuer.textContent = county.issuers[i] + ' · age 21 example';
+        cell.append(issuer);
+      }
       if (credit !== null) cell.append(money(Math.max(0, amount - credit)) + ' after estimated credit');
       grid.append(cell);
     });

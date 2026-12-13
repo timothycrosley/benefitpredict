@@ -9,9 +9,11 @@ from decimal import Decimal
 from pathlib import Path
 
 if __package__:
+    from . import national_illinois
     from .national import SITE, save
     from .national_sbc import fetch
 else:
+    import national_illinois
     from national import SITE, save
     from national_sbc import fetch
 
@@ -123,6 +125,9 @@ def build(cache):
             raise ValueError("Incomplete county coverage for " + code)
         counties = {}
         output[code] = {"curve": bands[code], "counties": counties}
+        if code == "IL":
+            official = national_illinois.references(cache, names[code], regions[code])
+            output[code]["source"] = national_illinois.SOURCE
         if code in ("CT", "MN", "ME"):
             guide = json.loads((SITE / "standards" / (code + "2027.json")).read_text())
             output[code]["source"] = guide["source"]
@@ -136,6 +141,13 @@ def build(cache):
                     key: rates.index(val) for key, val in sorted(matches.items())
                 }
             bronze, silver = rates[0]
+            if code == "IL":
+                # IDOI quotes age 21. Compare Bronze and benchmark Silver at
+                # age 40, allowing three cents monthly for source rounding.
+                for a, b in zip(official[fips]["rates"][0][:2], rates[0], strict=True):
+                    if abs(a * bands[code][26] - b * 1000) > 3 * 12 * 1000:
+                        raise ValueError("Review Illinois price in " + fips)
+                counties[fips] = official[fips]
             if code in ("CO", "OR"):
                 catalog = json.loads(
                     (SITE / "data" / (code + "27") / (fips + ".json")).read_text()

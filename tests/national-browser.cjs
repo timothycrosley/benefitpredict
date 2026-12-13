@@ -1381,6 +1381,29 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
       /DG166712159132.pdf$/,
     );
     await audit();
+    await page.selectOption('#state', 'IL');
+    await page.selectOption('#county', '17031');
+    await page.click('#currentPremiums > summary');
+    await page.waitForSelector('#referenceResults strong');
+    await page.fill('#referenceAges', '21');
+    assert.deepEqual(await page.locator('#referenceResults strong').allTextContents(), [
+      '$322.60',
+      '$440.08',
+      '$444.70',
+      '$388.04',
+    ]);
+    assert.match(await page.textContent('#referenceResults'), /United.*HCSC/);
+    await page.selectOption('#county', '17111');
+    await page.click('#currentPremiums > summary');
+    await page.waitForSelector('#referenceResults strong');
+    await page.fill('#referenceAges', '21');
+    assert.match(await page.textContent('#referenceNotes'), /conflicting lowest price/);
+    assert.deepEqual(await page.locator('#referenceResults strong').allTextContents(), [
+      '$330.79',
+      '$544.39',
+      '$464.60',
+    ]);
+    await audit();
     await page.selectOption('#state', 'KY');
     await page.selectOption('#county', '21001');
     await mode('medicines');

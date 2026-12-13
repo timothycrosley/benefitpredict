@@ -1385,6 +1385,14 @@ test('2027 reference prices respect county ZIP, age bands and published family e
   assert.equal(householdRates(curve, county, [40]), null);
   assert.equal(householdRates(curve, county, [40], '99999'), null);
   assert.deepEqual(householdRates(curve, county, [40], '01008'), [45515, 72973]);
+  const il = load('IL');
+  const cook = il.counties['17031'];
+  assert.deepEqual(householdRates(il.curve, cook, [21]), [32260, 44470, 38804, 44008]);
+  assert.deepEqual(
+    householdRates(il.curve, cook, [40]),
+    [32260, 44470, 38804, 44008].map((x) => Math.round((x * 1278) / 1000)),
+  );
+  assert.deepEqual(householdRates(il.curve, il.counties['17111'], [21, 21]), [66158, 108878, 92920]);
   const mn = load('MN');
   const rates = (ages) => householdRates(mn.curve, mn.counties['27001'], ages);
   assert.equal(rates([40])[1], 57302);
