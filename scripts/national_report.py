@@ -211,6 +211,9 @@ def report():
             + "."
         )
     print(
+        f"\nIndividual service search can price at least one visit, test or supply on a non-catastrophic base plan in {examples['individual']:,} of {examples['current']:,} county areas with 2027 data. The median is {examples['medianServices']} services per area before household and ZIP filters. In {examples['localIndividual']:,} areas at least one service uses a county benchmark. Another {examples['historicalIndividual']:,} areas have historical comparisons using nonlocal samples only."
+    )
+    print(
         f"\nAdditional care examples can be priced in {examples['priced']:,} of {examples['current']:,} county areas with 2027 data, including {examples['withoutLocalFiles']:,} with no local rate file. In {examples['local']:,} areas at least one example uses only county prices. This tests a complete example for one member on at least one non-catastrophic base plan before ZIP and household filters. Nonlocal samples never count toward the Rates column."
     )
     print(

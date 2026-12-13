@@ -69,6 +69,8 @@ Separate 2027 premium benchmarks and personal quote comparisons cover 614 county
 
 Missing base premiums by market · CO 2,617, DC 11.
 
+Individual service search can price at least one visit, test or supply on a non-catastrophic base plan in 2,591 of 2,591 county areas with 2027 data. The median is 98 services per area before household and ZIP filters. In 1,621 areas at least one service uses a county benchmark. Another 243 areas have historical comparisons using nonlocal samples only.
+
 Additional care examples can be priced in 2,591 of 2,591 county areas with 2027 data, including 888 with no local rate file. In 1,618 areas at least one example uses only county prices. This tests a complete example for one member on at least one non-catastrophic base plan before ZIP and household filters. Nonlocal samples never count toward the Rates column.
 
 All three standardized patient cost examples (birth, diabetes and fracture) are available for 5,040 of 6,163 base products. Reduced cost-sharing variants are counted separately from their base plan in the calculator and excluded from this count.

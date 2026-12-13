@@ -3,8 +3,8 @@ import { program } from '../site/us/rewards.mjs';
 // Measure whether a county can price at least one full example for a standard plan.
 // This is before ZIP, household and user filters. Nonlocal prices never count as local.
 import { readFileSync, existsSync } from 'node:fs';
-import { buildExamples } from '../site/us/examples.mjs';
-import { estimateCare, hasSupplement, premiumFor } from '../site/us/compare.mjs';
+import { buildExamples, buildServices } from '../site/us/examples.mjs';
+import { attachHistorical, estimateCare, hasSupplement, premiumFor } from '../site/us/compare.mjs';
 const file = (name) => new URL('../site/us/' + name + '.json', import.meta.url);
 const read = (name) => JSON.parse(readFileSync(file(name)));
 const { codes, counties, kaiser, sanford, moda } = read('prices/index');
@@ -13,12 +13,24 @@ const rewards = new Map(),
 const result = {
   missingPremiums: {},
   listings: 0,
+  individual: 0,
+  localIndividual: 0,
+  historicalIndividual: 0,
   current: 0,
   priced: 0,
   local: 0,
   mixed: 0,
   withoutLocalFiles: 0,
 };
+const counts = [];
+function individualServices(plans, files, sample) {
+  return buildServices(
+    plans.filter((p) => p.metal !== 'Catastrophic'),
+    files,
+    sample,
+    codes,
+  );
+}
 for (const state of Object.keys(read('data/states'))) {
   if (state === 'WA') continue;
   const key = 'video/' + state + '2027';
@@ -28,7 +40,16 @@ for (const state of Object.keys(read('data/states'))) {
     if (hasSupplement(state) !== existsSync(file(supplement)))
       throw Error('Unexpected supplement coverage for ' + state + ' ' + county);
     const { year, plans, areas } = read(hasSupplement(state) ? supplement : 'data/' + state + '/' + hash);
-    if (year !== 2027) continue;
+    if (year !== 2027) {
+      const path = 'standards/' + state + year;
+      if (existsSync(file(path))) {
+        const schedules = read(path);
+        for (const plan of plans) attachHistorical(plan, schedules, year);
+      }
+      if (individualServices(plans, [], read('prices/benchmarks/' + county.slice(0, 2))).length)
+        result.historicalIndividual++;
+      continue;
+    }
     result.current++;
     const region = areas || area;
     const codesForCounty = typeof region === 'string' ? [region] : [...new Set(Object.values(region))];
@@ -58,6 +79,10 @@ for (const state of Object.keys(read('data/states'))) {
       });
     if (moda.includes(county)) files.push({ ...read('prices/moda/' + county), carrier: 'Moda Health' });
     const sample = read('prices/benchmarks/' + county.slice(0, 2));
+    const services = individualServices(plans, files, sample);
+    counts.push(services.length);
+    if (services.length) result.individual++;
+    if (services.some(([, [item]]) => !item.nonlocal)) result.localIndividual++;
     const available = buildExamples(plans, files, sample, codes).filter(([, items]) => {
       const visits = items.flatMap((item) => Array(item.qty).fill(item));
       return plans.some(
@@ -78,6 +103,8 @@ for (const state of Object.keys(read('data/states'))) {
     if (available.some(([, items]) => items.some((i) => i.nonlocal))) result.mixed++;
   }
 }
+counts.sort((a, b) => a - b);
+result.medianServices = counts[Math.floor(counts.length / 2)];
 result.video = { plans: video.size };
 for (const services of video.values())
   for (const service of services) result.video[service] = (result.video[service] ?? 0) + 1;

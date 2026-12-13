@@ -1,4 +1,4 @@
-import { applies, benchmark, buildExamples, sampleLabel, scopesLabel } from './examples.mjs';
+import { applies, benchmark, buildExamples, buildServices, sampleLabel, scopesLabel } from './examples.mjs';
 let catalog, key, cache;
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const node = (tag, text) => {
@@ -45,6 +45,12 @@ function sampleNote() {
     'Illustrative prices from Ambetter, Kaiser, Moda and Sanford schedules across other areas. These are not local quotes or verified rates for your plan. Ask for the allowed price before booking.',
   );
 }
+const normalize = (text) =>
+  text
+    .toLowerCase()
+    .replace(/x[ -]?rays?/g, 'xray')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
 const aliases = {
   43239: 'egd esophagus barrett gastroscopy digestive scope',
   43235: 'egd esophagus gastroscopy digestive scope',
@@ -93,12 +99,6 @@ function searchPrices(files, sample, plan, use) {
   const input = document.getElementById('findPrice');
   const list = document.getElementById('priceChoices');
   const categories = new Set([...document.getElementById('service').options].map((opt) => opt.value));
-  const normalize = (text) =>
-    text
-      .toLowerCase()
-      .replace(/x[ -]?rays?/g, 'xray')
-      .replace(/[^a-z0-9]+/g, ' ')
-      .trim();
   const choices = [];
   for (const [code, [service, label]] of Object.entries(catalog.codes)) {
     if (!categories.has(service) || plan.benefits[service] === 'Not covered') continue;
@@ -272,12 +272,92 @@ export async function display(fips, p, service, use, quote) {
     if (key === token) box.hidden = true;
   }
 }
-export async function presets(fips, plans, restoring = false) {
-  // A split-region rate requires a ZIP. It is offered in the estimator only.
+export async function presets(fips, plans, year, restoring = false) {
+  // Split-region rates require a ZIP. Historical comparisons use samples only.
   const { files: all, sample } = await sources(fips);
-  const files = all.filter((d) => !d.zips);
-  if (document.getElementById('county').value !== fips) return [];
-  return buildExamples(plans, files, sample, catalog.codes, restoring);
+  const files = year === 2027 ? all.filter((d) => !d.zips) : [];
+  const args = [plans, files, sample, catalog.codes, restoring];
+  const examples = buildExamples(...args);
+  const services = buildServices(...args);
+  return restoring ? examples.concat(services) : { examples, services };
+}
+
+export function showChoices({ examples, services }, add) {
+  const get = (id) => document.getElementById(id);
+  const category = get('careCategory'),
+    query = get('presetQuery'),
+    qty = get('careQty');
+  const categories = new Set(services.map(([, [item]]) => item.service));
+  for (const name of [...categories].sort()) category.add(new Option(name, name));
+  const choices = [];
+  for (const group of [examples, services]) {
+    const single = group === services;
+    const list = get(single ? 'singleList' : 'presetsList');
+    for (const [label, items] of group) {
+      const item = items[0];
+      const button = node('button', '+ ' + label);
+      button.className = 'secondary';
+      if (single) {
+        button.append(
+          node(
+            'span',
+            item.service +
+              ' · ' +
+              money.format(item.allowed) +
+              (item.nonlocal ? ' nonlocal sample' : ' county benchmark'),
+          ),
+        );
+      } else if (items.some((i) => i.nonlocal)) button.append(' · nonlocal');
+      const terms = normalize(
+        [
+          label,
+          ...items.map(
+            (i) => i.label + ' ' + i.service + ' ' + (aliases[i.reference.split(' · ').at(-1)] || ''),
+          ),
+          /upper endoscopy/i.test(label) ? 'barrett egd digestive gi' : '',
+          /CPAP/.test(label) ? 'sleep apnea' : '',
+        ].join(' '),
+      );
+      button.onclick = () => {
+        if (single && !qty.reportValidity()) return;
+        add(
+          items.map((i) => ({
+            ...i,
+            member: Number(get('careMember').value),
+            qty: single ? qty.valueAsNumber : i.qty,
+          })),
+        );
+        if (single) qty.value = '1';
+      };
+      list.append(button);
+      choices.push({ single, button, terms, service: item.service });
+    }
+  }
+  function filter() {
+    const words = normalize(query.value).split(' ');
+    let singles = 0,
+      bundles = 0;
+    for (const { single, button, terms, service } of choices) {
+      button.hidden =
+        (!!category.value &&
+          (single ? !['single', service].includes(category.value) : category.value !== 'examples')) ||
+        !words.every((word) => terms.includes(word));
+      if (!button.hidden) single ? singles++ : bundles++;
+    }
+    get('exampleGroup').hidden = !bundles;
+    get('serviceGroup').hidden = !singles;
+    const box = get('careChoices');
+    box.prepend(get(query.value.trim() ? 'serviceGroup' : 'exampleGroup'));
+    box.scrollTop = 0;
+    const count = singles + bundles;
+    get('careStatus').textContent = !choices.length
+      ? 'No prices available. Enter a quote instead.'
+      : count
+        ? count + (count === 1 ? ' match' : ' matches') + ' · Select to add to your year.'
+        : 'No matches. Try another search or choose All care.';
+  }
+  query.oninput = category.onchange = filter;
+  filter();
 }
 
 // Download each available county schedule together so a plan, code or search

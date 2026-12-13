@@ -1035,6 +1035,11 @@ function render() {
     : Array.from({ length: memberCount }, (_, i) =>
         i < adults ? 'Adult ' + (i + 1) : 'Dependent ' + (i - adults + 1),
       );
+  const picker = $('careMember');
+  const selectedMember = picker.selectedIndex;
+  $('careMemberField').hidden = memberCount < 2;
+  picker.replaceChildren(...members.map((name, i) => new Option(name, i)));
+  picker.selectedIndex = selectedMember >= 0 && selectedMember < memberCount ? selectedMember : 0;
   const invalidAge =
     (extended && !$('dependents').validity.valid) || ages.some((n) => !Number.isInteger(n) || n > 120);
   const size = $('size').value ? Number($('size').value) : memberCount;
@@ -2409,66 +2414,42 @@ async function selectCounty() {
     $('zipField').hidden = typeof area === 'string' && !plans.some((p) => p.zips);
     document.title = name + ', ' + state.value + ' · ' + data.year + ' plans · BenefitPredict';
     resetFilters();
-    $('presets').hidden = data.year !== 2027;
+    $('presets').hidden = !plans.some((p) => Object.keys(p.benefits).length);
+    $('presets').open = false;
     $('presetsList').replaceChildren();
-    $('presetQuery').value = '';
-    $('presetEmpty').hidden = true;
-    $('presetQuery').oninput = () => {
-      const query = $('presetQuery').value.toLowerCase().trim().split(/\s+/);
-      const buttons = $('presetsList').querySelectorAll('button');
-      for (const button of buttons)
-        button.hidden = !query.every((word) => button.dataset.terms.includes(word));
-      $('presetEmpty').hidden = !buttons.length || [...buttons].some((button) => !button.hidden);
-    };
-    $('presets').ontoggle = () => {
-      if (!$('presets').open || $('presets').hidden || $('presetsList').childElementCount) return;
-      $('presetsList').textContent = 'Loading examples…';
-      import('./rates.js')
-        .then((m) => m.presets(id, data.plans))
-        .then((options) => {
-          if (current !== request) return;
-          if (!options.length) {
-            $('presetsList').textContent = 'No examples available. Add a quote from your insurer instead.';
-            return;
-          }
-          $('presetsList').replaceChildren();
-          for (const [label, items] of options) {
-            const btn = element(
-              'button',
-              '+ ' + label + (items.some((i) => i.nonlocal) ? ' · nonlocal' : ''),
-              'secondary',
-            );
-            btn.dataset.terms = [
-              label,
-              ...items.map((i) => i.label),
-              label.includes('Upper endoscopy') || label.includes('upper endoscopy')
-                ? 'barrett egd digestive gi'
-                : '',
-              label.includes('CPAP') ? 'sleep apnea' : '',
-            ]
-              .join(' ')
-              .toLowerCase();
-            btn.onclick = () => {
-              const start = basket.length;
-              basket.push(...items.map((item) => ({ ...item })));
-              $('scenario').querySelector('[value="-2"]').disabled = false;
-              $('scenario').value = '-2';
-              render();
-              const added = $('basket').children[start];
-              added.tabIndex = -1;
-              added.focus({ preventScroll: true });
-              added.scrollIntoView({ block: 'nearest' });
-            };
-            $('presetsList').append(btn);
-          }
-          $('presetQuery').oninput();
-        })
-        .catch(() => {
-          if (current === request)
-            $('presetsList').textContent = 'Examples could not load. Close and reopen to retry.';
+    $('singleList').replaceChildren();
+    $('exampleGroup').hidden = $('serviceGroup').hidden = true;
+    $('presetQuery').oninput = $('careCategory').onchange = null;
+    $('presetQuery').value = $('careCategory').value = '';
+    $('careCategory').options.length = 3;
+    $('careMember').selectedIndex = 0;
+    $('careQty').value = '1';
+    let loaded = false;
+    $('presets').ontoggle = async () => {
+      if (!$('presets').open || $('presets').hidden || loaded) return;
+      loaded = true;
+      $('careStatus').textContent = 'Loading care options…';
+      try {
+        const rates = await import('./rates.js');
+        const choices = await rates.presets(id, data.plans, data.year);
+        if (current !== request) return;
+        rates.showChoices(choices, (items) => {
+          const start = basket.length;
+          basket.push(...items);
+          $('scenario').querySelector('[value="-2"]').disabled = false;
+          $('scenario').value = '-2';
+          render();
+          const added = $('basket').children[start];
+          added.tabIndex = -1;
+          added.focus({ preventScroll: true });
+          added.scrollIntoView({ block: 'nearest' });
         });
+      } catch {
+        loaded = false;
+        if (current === request)
+          $('careStatus').textContent = 'Care options could not load. Close and reopen to retry.';
+      }
     };
-    if ($('presets').open) $('presets').ontoggle();
     if (shared && shared.state === state.value && shared.county === id && shared.year === data.year) {
       if (!$('zipField').hidden) {
         $('sharedStatus').hidden = false;
@@ -2768,7 +2749,9 @@ async function reopen(s) {
     s.providers.length
       ? import('./places.js').then((m) => m.restoreListings(s.county, plans, s.providers))
       : new Map(),
-    s.basket.some((i) => i.preset) ? import('./rates.js').then((m) => m.presets(s.county, plans, true)) : [],
+    s.basket.some((i) => i.preset)
+      ? import('./rates.js').then((m) => m.presets(s.county, plans, s.year, true))
+      : [],
     s.medicines.length
       ? import('./rx.js').then((m) => {
           rxModule = m;

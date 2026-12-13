@@ -750,28 +750,56 @@
                 </p>
                 <p class="small">Uses base rates before tobacco charges.</p>
                 <details id="presets" hidden>
-                  <summary>More care examples</summary>
-                  <p class="hint">
-                    Add visits and tests to your year, then adjust counts and prices. Examples use Kaiser,
-                    Ambetter, Moda or Sanford county prices when available. A “nonlocal” example uses at least
-                    one price from other areas. Check your plan and substitute your own quotes. These examples
-                    exclude medicines, facility fees and other services.
-                  </p>
+                  <summary>Add visits, tests or care examples</summary>
+                  <div class="careFields">
+                    <label id="careMemberField" hidden
+                      >Who needs care?<select id="careMember"></select
+                    ></label>
+                    <label
+                      >Browse<select id="careCategory">
+                        <option value="">All care</option>
+                        <option value="examples">Care examples</option>
+                        <option value="single">Individual services</option>
+                      </select></label
+                    >
+                  </div>
                   <label
-                    >Find a care example<input
+                    >Find care or a billing code<input
                       type="search"
                       id="presetQuery"
                       autocomplete="off"
-                      placeholder="Try heart, sleep or colonoscopy"
+                      placeholder="Try knee MRI, therapy or 85025"
                   /></label>
-                  <div id="presetsList"></div>
-                  <p id="presetEmpty" class="hint" role="status" hidden>
-                    No matching example. Try another term or add a service individually.
+                  <p class="hint" role="status" id="careStatus"></p>
+                  <div id="careChoices">
+                    <section id="exampleGroup" hidden>
+                      <strong>Care examples</strong>
+                      <div id="presetsList"></div>
+                    </section>
+                    <section id="serviceGroup" hidden>
+                      <strong>Individual services</strong>
+                      <label
+                        >Quantity per service<input
+                          id="careQty"
+                          type="number"
+                          inputmode="numeric"
+                          value="1"
+                          min="1"
+                          max="365"
+                          required
+                      /></label>
+                      <div id="singleList"></div>
+                    </section>
+                  </div>
+                  <p class="hint">
+                    Prices are per service before insurance. Estimates use matching plan rates when available,
+                    then county benchmarks or nonlocal samples from other areas. Replace them with your own
+                    quotes for more accuracy. Examples exclude medicines and facility fees.
                   </p>
                 </details>
                 <p id="assignment" role="status" class="hint"></p>
                 <div id="basket"></div>
-                <button id="custom" class="secondary">Add expected care</button>
+                <button id="custom" class="secondary">Estimate a bill or enter a quote</button>
                 <details id="filters" open>
                   <summary>Filter plans</summary>
                   <label id="drugFilterField" hidden

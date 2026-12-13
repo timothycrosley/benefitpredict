@@ -488,7 +488,7 @@ test('NJ cap includes the deductible, and unverified Silver designs cannot use s
   assert.equal(shortlist('NJ', '34001', 2026, [p.id]), null);
 });
 
-import { applies, buildExamples } from '../site/us/examples.mjs';
+import { applies, buildExamples, buildServices } from '../site/us/examples.mjs';
 test('County rates win over samples, and samples never become plan matches', () => {
   const p = { id: 'id', ded: [5000], max: [7500], benefits: { 'Primary care': '30% after deductible' } };
   const codes = { 99213: ['Primary care', 'Established visit'] };
@@ -500,6 +500,16 @@ test('County rates win over samples, and samples never become plan matches', () 
     related: { 99213: [70, 3] },
   };
   const example = (files, samples = sample) => buildExamples([p], files, samples, codes)[0]?.[1][0];
+  const single = buildServices([p], [file], sample, codes)[0][1][0];
+  assert.equal(single.qty, 1);
+  assert.equal(single.localRates.get('id').amount, 70);
+  const sparse = { ...file, prices: { 99213: [80, 2] } };
+  assert.deepEqual(buildServices([p], [sparse], {}, codes), []);
+  const fallback = buildServices([p], [sparse], sample, codes)[0][1][0];
+  assert.equal(fallback.allowed, 120);
+  assert.ok(fallback.nonlocal);
+  assert.equal(fallback.localRates.size, 0);
+  assert.deepEqual(buildServices([{ ...p, benefits: {} }], [], sample, codes), []);
   const local = example([file]);
   assert.equal(local.qty, 2);
   assert.equal(local.nonlocal, false);

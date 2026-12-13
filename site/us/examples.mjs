@@ -218,7 +218,16 @@ function combineScopes([lower, upper]) {
 }
 
 export function buildExamples(plans, files, sample, codes, restoring = false, only = null) {
-  return examples.flatMap(([label, items]) => {
+  return buildChoices(examples, plans, files, sample, codes, restoring, only);
+}
+
+export function buildServices(plans, files, sample, codes, restoring = false) {
+  const services = Object.entries(codes).map(([code, [, label]]) => [label, [[code, 1]]]);
+  return buildChoices(services, plans, files, sample, codes, restoring);
+}
+
+function buildChoices(choices, plans, files, sample, codes, restoring, only) {
+  return choices.flatMap(([label, items]) => {
     if (only && label !== only) return [];
     const base = files.find((d) => items.every(([code]) => d.prices[code]?.[1] >= 3));
     const entries = [];
