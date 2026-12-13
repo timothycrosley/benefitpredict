@@ -8,6 +8,7 @@ import { storageKey, snapshot, decode, restoreFields, shortlist, parseShortlist 
 import { showStateHelp } from './assistance.js';
 import {
   displayDrugTier,
+  ncDirectory,
   attachHistorical,
   historicalNote,
   attachRetail,
@@ -749,11 +750,16 @@ function card(
           if (note) line.append(' · ' + note);
           continue;
         }
-        line.append(displayDrugTier(tier) + ' ');
+        const key = ncDirectory(p, entries);
+        const picked = key && basket.find((item) => item.rules && item.service === name)?.ncTiers?.[key];
+        line.append(
+          (picked ? 'Essential ' + key + ' · Tier ' + picked + ' (your selection)' : displayDrugTier(tier)) +
+            ' ',
+        );
         for (const [i, text] of ['Preapproval required', 'Step therapy', 'Quantity limit'].entries())
           if (flags[i] === '1') line.append(element('span', text, 'flag'));
         if (flags.includes('?')) line.append('Check restrictions');
-        if (note) line.append(' · ' + note);
+        if (note && !picked) line.append(' · ' + note);
       }
     article.append(line);
   }
@@ -1264,6 +1270,11 @@ function render() {
                 ' per fill'
               : '') +
             ')'
+          : '') +
+        (item.ncTiers
+          ? Object.entries(item.ncTiers)
+              .map(([key, tier]) => ' · Essential ' + key + ' tier ' + tier)
+              .join('')
           : '') +
         (item.reference ? ' (' + item.reference + ')' : '') +
         ' ',
@@ -2340,7 +2351,7 @@ async function selectCounty() {
       load(currentSupplement() ? state.value + '27/' + id : state.value + '/' + file),
       travelFile(state.value, currentSupplement() ? 2027 : states[state.value][1]),
       videoFile(state.value, currentSupplement() ? 2027 : states[state.value][1]),
-      ['AL', 'LA', 'WY'].includes(state.value) && states[state.value][1] === 2027
+      ['AL', 'LA', 'NC', 'WY'].includes(state.value) && states[state.value][1] === 2027
         ? fetch('./rx/retail/' + state.value + '2027.json')
             .then((r) => (r.ok ? r.json() : null))
             .catch(() => null)
@@ -2776,6 +2787,7 @@ async function reopen(s) {
       units,
       pricingUnit,
       rxCode,
+      ncTiers,
     }) => {
       if (preset) {
         const code = reference?.split(' · ').at(-1);
@@ -2799,6 +2811,7 @@ async function reopen(s) {
         units,
         pricingUnit,
         rxCode,
+        ncTiers,
         rules: medicine ? rules.get(service) : undefined,
       };
     },

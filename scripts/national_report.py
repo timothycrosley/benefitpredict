@@ -243,6 +243,9 @@ def report():
         f"Using the {audit['date']} CMS price snapshot, {audit['matched']:,} products match an insurer list, including {audit['measured']:,} priced per gram or milliliter. Of the matched products, {audit['priced']:,} have an interpretable cost-sharing rule on at least one standard plan. The Rx estimates column counts the {totals['pricedRx']:,} plans with at least one such product. Individual restrictions, differing rules and missing local matches can still prevent a specific estimate.\n"
     )
     print(
+        f"Another {audit['confirmedNC']} Blue Cross NC plans support estimates after the visitor confirms the drug tier for Essential Q or QS. These plans are excluded from the automatic Rx estimates column.\n"
+    )
+    print(
         f"Another {sum(audit['manualKaiser'].values())} Kaiser plans support a prescription estimate using a pharmacy quote for a single listed tier ("
         + ", ".join(
             f"{state} {count}" for state, count in sorted(audit["manualKaiser"].items())

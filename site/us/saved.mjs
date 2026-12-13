@@ -104,6 +104,7 @@ export function snapshot({ state, county, year, selected, onlySelected, basket, 
         units,
         pricingUnit,
         rxCode,
+        ncTiers,
       }) => ({
         service,
         qty,
@@ -116,6 +117,7 @@ export function snapshot({ state, county, year, selected, onlySelected, basket, 
         units,
         pricingUnit,
         rxCode,
+        ncTiers,
       }),
     ),
   };
@@ -161,6 +163,20 @@ export function decode(raw) {
         item.allowed >= 0 &&
         (!item.medicine || s.medicines.includes(item.service)) &&
         (!item.benchmark || validFill(item)) &&
+        (item.ncTiers === undefined ||
+          (item.medicine &&
+            s.state === 'NC' &&
+            s.year === 2027 &&
+            item.ncTiers &&
+            typeof item.ncTiers === 'object' &&
+            !Array.isArray(item.ncTiers) &&
+            Object.entries(item.ncTiers).every(
+              ([key, tier]) =>
+                ['Q', 'QS'].includes(key) &&
+                Number.isInteger(tier) &&
+                tier >= 1 &&
+                tier <= (key === 'Q' ? 5 : 4),
+            ))) &&
         (item.reference == null || label(item.reference)) &&
         !(item.preset && item.medicine),
     )

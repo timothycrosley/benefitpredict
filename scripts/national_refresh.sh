@@ -33,6 +33,7 @@ uv run --frozen python scripts/national_travel.py "$cache"
 uv run --frozen python scripts/national_inputs.py "$cache"
 uv run --frozen python scripts/national_drug_prices.py "$cache" --download
 node scripts/national_nc.cjs "$cache"
+uv run --frozen python scripts/national_nc_retail.py "$cache/nc-sbc"
 uv run --frozen python scripts/national_rx.py "$cache/mr" --download
 uv run --frozen python scripts/national_louisiana.py "$cache/tiers/la"
 uv run --frozen python scripts/national_tiers.py "$cache/tiers/sbc"

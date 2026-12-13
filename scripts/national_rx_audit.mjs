@@ -14,6 +14,7 @@ function read(file) {
   return JSON.parse(readFileSync(new URL('../site/us/' + file + '.json', import.meta.url)));
 }
 const { products, date } = read('rx/products');
+let confirmedNC = 0;
 const states = {},
   manualKaiser = {},
   matched = new Set(),
@@ -28,7 +29,7 @@ for (const [state, [, year]] of Object.entries(read('data/states'))) {
   const folder = current ? 'rx/2027/' : 'rx/';
   const mapping = read(folder + state);
   const retail =
-    ['AL', 'LA', 'WY'].includes(state) && year === 2027 ? read('rx/retail/' + state + year) : null;
+    ['AL', 'LA', 'NC', 'WY'].includes(state) && year === 2027 ? read('rx/retail/' + state + year) : null;
   const historical =
     ['IL', 'NM', 'KY'].includes(state) && !current && year === 2026
       ? read('standards/' + state + year)
@@ -76,7 +77,19 @@ for (const [state, [, year]] of Object.entries(read('data/states'))) {
         for (const code of codes) priced.add(code);
       }
       if (used) plans++;
-      else if (current && /^(89942GA|90296MD|94506DC)/.test(plan.id)) {
+      else if (plan.retail?.nc) {
+        const raw = byList.get(groupKey).get('GENERIC-BRAND-SPECIALTY')?.entry;
+        const rules = new Map([[plan.id, [raw]]]);
+        if (
+          raw &&
+          plan.retail.charges.every((_, i) =>
+            Number.isFinite(
+              estimateCare(plan, [{ rules, allowed: 100, ncTiers: { [plan.retail.nc]: i + 1 } }])?.owe,
+            ),
+          )
+        )
+          confirmedNC++;
+      } else if (current && /^(89942GA|90296MD|94506DC)/.test(plan.id)) {
         // These lists omit strengths. Check a name with a single retail rule
         // using a supplied quote without counting it as an RxNorm price.
         const list = read(folder + file);
@@ -91,5 +104,13 @@ for (const [state, [, year]] of Object.entries(read('data/states'))) {
 }
 const measured = [...matched].filter((code) => ['ML', 'GM'].includes(products[code][2])).length;
 console.log(
-  JSON.stringify({ states, manualKaiser, date, matched: matched.size, measured, priced: priced.size }),
+  JSON.stringify({
+    confirmedNC,
+    states,
+    manualKaiser,
+    date,
+    matched: matched.size,
+    measured,
+    priced: priced.size,
+  }),
 );

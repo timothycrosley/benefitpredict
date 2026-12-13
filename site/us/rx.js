@@ -1,6 +1,8 @@
 import {
   displayDrugTier,
   drugService,
+  ncDirectory,
+  ncList,
   formularyRows,
   historicalNote,
   planDrugRules,
@@ -129,14 +131,68 @@ function editor(name, mapped, outputs) {
   const add = node('button', 'Include in expected care');
   const format = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
   form.append(info, status, add);
+  const ncTiers = {};
+  const directories = new Set(
+    outputs.map(({ plan }) => ncDirectory(plan, mapped.get(plan.id))).filter(Boolean),
+  );
+  if (directories.size) {
+    form.append(
+      node(
+        'p',
+        'Blue Cross NC lists this medicine without its tier. Check the exact dose and form in each drug list. Leave a tier blank to see possible first-fill prices. Only confirmed tiers or plans with one price across all tiers count toward annual estimates for Blue Cross NC.',
+        'small',
+      ),
+    );
+    for (const key of [...directories].sort()) {
+      const title = key === 'Q' ? 'Essential Q (D)' : 'Essential QS (F)';
+      const link = node('a', 'Check ' + title + ' ↗');
+      link.href = ncList(key);
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      const label = node('label', title + ' · confirmed tier');
+      const select = node('select', '');
+      select.id = 'rxTier' + key;
+      select.add(new Option('Unknown', ''));
+      for (let i = 1; i <= (key === 'Q' ? 5 : 4); i++) select.add(new Option('Tier ' + i, String(i)));
+      select.onchange = () => {
+        if (select.value) ncTiers[key] = Number(select.value);
+        else delete ncTiers[key];
+        update();
+      };
+      label.append(select);
+      const field = node('div', '');
+      field.append(label, link);
+      form.append(field);
+    }
+    form.append(status, add);
+  }
   let benchmark = false;
   function update() {
     let count = 0;
     const valid = price.validity.valid && fills.validity.valid && (!benchmark || units.validity.valid);
     for (const { plan, output } of outputs) {
-      const visit = valid && estimateCare(plan, [{ rules: mapped, allowed: price.valueAsNumber }]);
+      const key = ncDirectory(plan, mapped.get(plan.id));
+      const fill = (tiers) =>
+        estimateCare(plan, [{ rules: mapped, allowed: price.valueAsNumber, ncTiers: tiers }]);
+      if (valid && key && !ncTiers[key]) {
+        const costs = plan.retail.charges.map((_, i) => fill({ [key]: i + 1 })?.owe);
+        const low = Math.min(...costs),
+          high = Math.max(...costs);
+        output.textContent = Number.isFinite(high)
+          ? 'Possible first fill · ' +
+            format.format(low) +
+            (low === high ? '' : ' to ' + format.format(high)) +
+            ' · Confirm your Essential ' +
+            key +
+            ' tier above for yearly costs.'
+          : 'Confirm drug tier and deductible.';
+        continue;
+      }
+      const visit = valid && fill(ncTiers);
       output.textContent = visit
-        ? 'First fill · ' + format.format(visit.owe)
+        ? 'First fill · ' +
+          format.format(visit.owe) +
+          (key ? ' · Tier ' + ncTiers[key] + ' (your selection)' : '')
         : valid
           ? 'Price unavailable · confirm drug tier and cost sharing.'
           : '';
@@ -173,6 +229,7 @@ function editor(name, mapped, outputs) {
   add.onclick = () =>
     pin(name, mapped, {
       qty: fills.valueAsNumber,
+      ncTiers: Object.keys(ncTiers).length ? { ...ncTiers } : undefined,
       allowed: price.valueAsNumber,
       benchmark,
       units: benchmark ? units.valueAsNumber : undefined,
@@ -300,6 +357,18 @@ function show(name) {
           'muted',
         ),
       );
+    if (ncDirectory(plan, rules)) {
+      const detail = node('details', '');
+      detail.append(node('summary', 'See 30-day retail costs by tier'));
+      for (const [i, charge] of plan.retail.charges.entries())
+        detail.append(node('p', 'Tier ' + (i + 1) + ' · ' + charge, 'small'));
+      if (plan.retail.drugDed)
+        detail.append(node('p', 'Separate individual drug deductible · $' + plan.retail.drugDed, 'small'));
+      const source = node('a', 'Plan benefit summary ↗');
+      source.href = plan.retail.url + '#page=2';
+      detail.append(source);
+      row.append(detail);
+    }
     if (plan.links?.['Drug list']) {
       const directory = plan.links['Drug list'];
       const listName = directory.includes('/bcbsnc-comm-formulary5/')
@@ -334,7 +403,11 @@ function show(name) {
         ' Preapproval means the insurer must agree before coverage. Confirm with your plan.',
     ),
   );
-  if (outputs.some(({ plan }) => drugService(plan, mapped.get(plan.id)))) {
+  if (
+    outputs.some(
+      ({ plan }) => drugService(plan, mapped.get(plan.id)) || ncDirectory(plan, mapped.get(plan.id)),
+    )
+  ) {
     list.append(editor(name, mapped, outputs));
   } else if (matches) {
     list.append(

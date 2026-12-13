@@ -255,6 +255,19 @@ export function attachRetail(plan, schedules) {
     const url = suffix === '01' ? plan.links?.['Summary of benefits'] : target.summary;
     target.retail = null;
     if (!record || record.url !== url) continue;
+    if (record.nc) {
+      if (
+        suffix !== record.suffix ||
+        !plan.id.startsWith('11512NC') ||
+        plan.links?.['Drug list'] !== ncList(record.nc)
+      )
+        continue;
+      if (record.drugDed !== null) {
+        if (target.ded.length !== 2 || (target.ded[1] != null && target.ded[1] !== record.drugDed)) continue;
+        // Page 1 gives the individual amount only. Keep family amounts from the filing.
+        target.ded[1] = record.drugDed;
+      }
+    }
     target.retail = record;
     record.charges.forEach((rule, i) => {
       if (rule) target.benefits['Tier ' + (i + 1) + ' drugs'] = rule;
@@ -502,8 +515,48 @@ export function* formularyRows(data) {
   }
 }
 
-export function drugService(plan, entries) {
+export function ncList(key) {
+  return (
+    'https://welcome.benefitrx.com/bcbsnc-comm-formulary' +
+    (key === 'Q' ? '5' : '6') +
+    '/prescription-drug-list'
+  );
+}
+
+// A user-confirmed tier applies to a single directory and product. Never carry it
+// to a different formulary or a schedule without its own verified summary.
+export function ncDirectory(plan, entries) {
+  const key = plan.retail?.nc;
+  if (
+    !key ||
+    !plan.id.startsWith('11512NC') ||
+    (plan.suffix || '01') !== plan.retail.suffix ||
+    plan.missingReduction ||
+    plan.links?.['Summary of benefits'] !== plan.retail.url ||
+    plan.links?.['Drug list'] !== ncList(key) ||
+    entries?.length !== 1 ||
+    entries[0][0] !== 'GENERIC-BRAND-SPECIALTY' ||
+    verifiedTierService(plan, entries[0][0])
+  )
+    return null;
+  return key;
+}
+
+export function drugService(plan, entries, ncTiers) {
   if (!entries || entries.length !== 1) return null;
+  if (ncTiers && plan.retail?.nc) {
+    const key = ncDirectory(plan, entries);
+    if (key) {
+      const tier = ncTiers[key];
+      const label = 'Tier ' + tier + ' drugs';
+      return Number.isInteger(tier) &&
+        tier > 0 &&
+        tier <= plan.retail.charges.length &&
+        plan.benefits[label] === plan.retail.charges[tier - 1]
+        ? label
+        : null;
+    }
+  }
   // California publishes the numbered tiers directly in its benefit designs.
   const tier = entries[0][0];
   if (
@@ -607,7 +660,7 @@ export function estimateCare(plan, items, met = 0, paid = 0, members = 1, priorV
       });
     const person = people.get(member);
     const { ded, max: limit } = person;
-    const service = item.rules ? drugService(plan, item.rules.get(plan.id)) : item.service;
+    const service = item.rules ? drugService(plan, item.rules.get(plan.id), item.ncTiers) : item.service;
     if (!service) return null;
     const info = plan.limits?.[service];
     if (info?.excluded) return null;

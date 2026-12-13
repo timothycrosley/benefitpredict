@@ -89,6 +89,8 @@ Ambetter supplies billing group rates in 1,608 counties and Kaiser in 115. Both 
 
 Using the 2026-12-09 CMS price snapshot, 3,983 products match an insurer list, including 1,146 priced per gram or milliliter. Of the matched products, 3,948 have an interpretable cost-sharing rule on at least one standard plan. The Rx estimates column counts the 4,076 plans with at least one such product. Individual restrictions, differing rules and missing local matches can still prevent a specific estimate.
 
+Another 153 Blue Cross NC plans support estimates after the visitor confirms the drug tier for Essential Q or QS. These plans are excluded from the automatic Rx estimates column.
+
 Another 45 Kaiser plans support a prescription estimate using a pharmacy quote for a single listed tier (DC 11, GA 24, MD 10). The check uses gabapentin. These lists omit strengths, so the Rx estimates column excludes them. Confirm the dose and formulation before relying on a quote.
 
 5,012 plans have at least one searchable additional benefit. California, Colorado, DC, Georgia, Idaho, Maryland, Nevada, New Jersey, New York, Oregon, Pennsylvania, Rhode Island and Vermont use 2027 state files. Their historical 2026 catalogs are excluded from the totals.

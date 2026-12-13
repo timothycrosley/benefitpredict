@@ -1396,3 +1396,93 @@ test('Personal quote calculations require explicit care and premium and never re
   ])
     assert.equal(quote(...args), null);
 });
+
+import { ncDirectory } from '../site/us/compare.mjs';
+
+test('Blue Cross NC confirmed tiers use only the matching drug list, year and schedule', () => {
+  const read = (path) => JSON.parse(readFileSync(new URL('../site/us/' + path + '.json', import.meta.url)));
+  const schedules = read('rx/retail/NC2027');
+  const seen = new Set();
+  const entry = [['GENERIC-BRAND-SPECIALTY', '111']];
+  for (const [, , hash] of Object.values(read('data/NC'))) {
+    for (const plan of read('data/NC/' + hash).plans) {
+      if (!plan.id.startsWith('11512NC') || seen.has(plan.id)) continue;
+      attachRetail(plan, schedules);
+      assert.ok(plan.retail);
+      const key = ncDirectory(plan, entry);
+      if (!key) continue;
+      seen.add(plan.id);
+      const item = { allowed: 250, rules: new Map([[plan.id, entry]]) };
+      assert.equal(estimateCare(plan, [item]), null);
+      const other = key === 'Q' ? 'QS' : 'Q';
+      assert.equal(estimateCare(plan, [{ ...item, ncTiers: { [other]: 1 } }]), null);
+      assert.equal(ncDirectory({ ...plan, suffix: '05' }, entry), null);
+      assert.equal(ncDirectory({ ...plan, links: {} }, entry), null);
+      assert.equal(ncDirectory(plan, [...entry, ...entry]), null);
+      assert.equal(ncDirectory(plan, [['Not covered', '000']]), null);
+      const fill = (tier) => ({ ...item, ncTiers: { [key]: tier } });
+      for (let i = 1; i <= plan.retail.charges.length; i++) {
+        const price = estimateCare(plan, [fill(i)]);
+        assert.ok(price.owe > 0 && price.owe <= 250);
+      }
+      assert.equal(estimateCare(plan, [fill(plan.retail.charges.length + 1)]), null);
+      if (plan.id === '11512NC0060028') {
+        assert.equal(estimateCare(plan, [fill(2), fill(2)]).owe, 250);
+        assert.equal(estimateCare(plan, [fill(2)], 0, 0, 2), null);
+        assert.equal(estimateCare(plan, [fill(1)], 0, 0, 2).owe, 15);
+      }
+    }
+  }
+  assert.equal(seen.size, 153);
+});
+
+test('Local prescription snapshots keep confirmed tiers separate and reject invalid choices', () => {
+  const data = snapshot(
+    {
+      state: 'NC',
+      county: '37119',
+      year: 2027,
+      selected: [],
+      onlySelected: false,
+      medicines: new Map([['Example', []]]),
+      providers: [],
+      basket: [{ service: 'Example', rules: new Map(), qty: 12, allowed: 31.25, ncTiers: { Q: 5, QS: 2 } }],
+    },
+    (key) => ({ value: key, checked: false, hidden: false }),
+  );
+  assert.deepEqual(decode(JSON.stringify(data)).basket[0].ncTiers, { Q: 5, QS: 2 });
+  for (const ncTiers of [{ Q: 0 }, { QS: 5 }, { Q: '1' }, { other: 1 }]) {
+    data.basket[0].ncTiers = ncTiers;
+    assert.throws(() => decode(JSON.stringify(data)));
+  }
+});
+
+test('NC Silver cost-sharing reductions select the specific variant summary for every tier', () => {
+  const read = (path) => JSON.parse(readFileSync(new URL('../site/us/' + path + '.json', import.meta.url)));
+  const schedules = read('rx/retail/NC2027');
+  const seen = new Set();
+  const entry = [['GENERIC-BRAND-SPECIALTY', '000']];
+  for (const [, , hash] of Object.values(read('data/NC'))) {
+    for (const base of read('data/NC/' + hash).plans) {
+      if (!base.id.startsWith('11512NC') || !base.variants) continue;
+      attachRetail(base, schedules);
+      for (const variant of Object.keys(base.variants)) {
+        if (seen.has(base.id + variant)) continue;
+        seen.add(base.id + variant);
+        const { plan } = applySavings({ plan: base, premium: 10000 }, { variant, credit: 0 }, -1);
+        const key = ncDirectory(plan, entry);
+        assert.ok(key);
+        assert.equal(plan.retail.url, base.variants[variant].summary);
+        assert.equal(ncDirectory({ ...plan, retail: base.retail }, entry), null);
+        for (let tier = 1; tier <= plan.retail.charges.length; tier++) {
+          const item = { allowed: 500, rules: new Map([[plan.id, entry]]), ncTiers: { [key]: tier } };
+          const result = estimateCare(plan, [item]);
+          assert.ok(result.owe >= 0 && result.owe <= 500);
+          if (plan.id === '11512NC0060002' && tier === 1)
+            assert.equal(result.owe, { '04': 15, '05': 5, '06': 0 }[variant]);
+        }
+      }
+    }
+  }
+  assert.equal(seen.size, 153);
+});

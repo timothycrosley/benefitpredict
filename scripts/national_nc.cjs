@@ -11,10 +11,58 @@ const { pipeline } = require('node:stream/promises');
 const { createGzip } = require('node:zlib');
 const root = process.argv[2];
 
+async function summaries(browser) {
+  const dir = path.join(__dirname, '../site/us/data/NC');
+  const urls = new Set();
+  for (const file of fs.readdirSync(dir).filter((name) => name.endsWith('.json'))) {
+    for (const plan of JSON.parse(fs.readFileSync(path.join(dir, file))).plans) {
+      if (!plan.id.startsWith('11512NC')) continue;
+      urls.add(plan.links['Summary of benefits']);
+      for (const variant of Object.values(plan.variants || {})) urls.add(variant.summary);
+    }
+  }
+  const folder = path.join(root, 'nc-sbc');
+  fs.mkdirSync(folder, { recursive: true });
+  const missing = [...urls].filter((url) => {
+    assert.match(
+      url,
+      /^https:\/\/buyonline\.bcbsnc\.com\/assets\/bol\/public\/pdf\/sbc\/Blue_\w+_2027\.pdf$/,
+    );
+    return !fs.existsSync(path.join(folder, path.basename(url)));
+  });
+  if (!missing.length) return;
+  const page = await browser.newPage();
+  await Promise.all([
+    page.waitForResponse(
+      (r) => r.url() === missing[0] && r.headers()['content-type']?.includes('application/pdf'),
+    ),
+    page.goto(missing[0], { waitUntil: 'commit' }),
+  ]);
+  for (const url of missing) {
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.evaluate((href) => {
+        const link = document.createElement('a');
+        link.href = href;
+        link.download = href.split('/').pop();
+        link.click();
+      }, url),
+    ]);
+    assert.equal(download.url(), url);
+    const data = fs.readFileSync(await download.path());
+    assert.equal(data.subarray(0, 5).toString(), '%PDF-');
+    fs.writeFileSync(path.join(folder, path.basename(url)), data);
+    await download.delete();
+  }
+  await page.close();
+}
+
 async function collect() {
   fs.mkdirSync(root, { recursive: true });
   const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
   try {
+    await summaries(browser);
+    if (process.argv.includes('--summaries-only')) return;
     const page = await browser.newPage();
     await page.goto(base + 'cms-data-index.json', { timeout: 90000 });
     await page.locator('pre').waitFor({ timeout: 30000 });
