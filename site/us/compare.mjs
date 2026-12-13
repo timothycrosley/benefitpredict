@@ -322,6 +322,16 @@ export function attachRetail(plan, schedules) {
     }
     target.retail = null;
     if (!record || record.url !== url) continue;
+    if (record.fhcp) {
+      const list = plan.links?.['Drug list'];
+      if (
+        !plan.id.startsWith('56503FL') ||
+        ![record.filed, record.fhcp].includes(list) ||
+        !url.endsWith('/2027/' + plan.id + '-' + suffix + '.pdf')
+      )
+        continue;
+      if (suffix === '01') plan.links['Drug list'] = record.fhcp;
+    }
     if (record.nc) {
       if (
         suffix !== record.suffix ||
@@ -752,6 +762,18 @@ export function verifiedTierService(plan, tier) {
   }
   if (plan.missingReduction) return null;
   if (plan.retail && plan.retail.url === plan.links?.['Summary of benefits']) {
+    if (plan.retail.fhcp) {
+      const n = /^Tier ([2-7])$/.exec(tier)?.[1];
+      const service = tier + ' drugs';
+      return n &&
+        plan.id.startsWith('56503FL') &&
+        plan.links['Drug list'] === plan.retail.fhcp &&
+        plan.retail.url.endsWith('/2027/' + plan.id + '-' + (plan.suffix || '01') + '.pdf') &&
+        plan.retail.charges[n - 1] &&
+        plan.benefits[service] === plan.retail.charges[n - 1]
+        ? service
+        : null;
+    }
     if (plan.retail.laBlue) {
       const number = /^Tier ([1-4])$/.exec(tier)?.[1];
       return number && plan.retail.charges[number - 1] ? tier + ' drugs' : null;
@@ -845,6 +867,7 @@ export function drugService(plan, entries, ncTiers) {
   // California publishes the numbered tiers directly in its benefit designs.
   const tier = entries[0][0];
   if (
+    plan.id?.startsWith('56503FL') ||
     medica.test(plan.id) ||
     kaiserRegions[plan.id?.slice(0, 7)] ||
     plan.retail?.laBlue ||

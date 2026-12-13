@@ -2694,3 +2694,48 @@ test('Medica checks the year, state and benefit variant before applying retail t
     'Generic drugs',
   );
 });
+
+test('FHCP uses the benefit summary for 1340 and 1211, and each variant’s preferred retail price', () => {
+  const read = (path) => JSON.parse(readFileSync(new URL('../site/us/' + path + '.json', import.meta.url)));
+  const schedules = read('rx/retail/FL2027');
+  const ids = new Set();
+  const service = (p, tier) => drugService(p, [[tier, '000']]);
+  const byId = new Map();
+  for (const [, , hash] of Object.values(read('data/FL'))) {
+    for (const p of read('data/FL/' + hash).plans) {
+      if (!p.id.startsWith('56503FL') || byId.has(p.id)) continue;
+      byId.set(p.id, p);
+      attachRetail(p, schedules);
+      const list = read('rx/' + read('rx/FL')[p.id]);
+      assert.equal(p.links['Drug list'], list.sources[0]);
+      for (const [suffix, variant] of Object.entries({ '01': p, ...p.variants })) {
+        const plan =
+          suffix === '01'
+            ? p
+            : { ...p, ...variant, suffix, links: { ...p.links, 'Summary of benefits': variant.summary } };
+        ids.add(p.id + '-' + suffix);
+        assert.equal(service(plan, 'Tier 1'), null);
+        assert.equal(service(plan, 'Tier 3 · Check exception'), null);
+        for (let n = 2; n <= plan.retail.charges.length; n++) {
+          const key = service(plan, 'Tier ' + n);
+          assert.equal(key, 'Tier ' + n + ' drugs');
+          assert.ok(estimateCare(plan, [{ service: key, allowed: 80 }]));
+        }
+      }
+    }
+  }
+  assert.equal(byId.size, 25);
+  assert.equal(ids.size, 49);
+  const base = byId.get('56503FL3480001');
+  assert.equal(base.benefits['Tier 2 drugs'], '$3');
+  assert.equal(base.benefits['Tier 3 drugs'], '$10');
+  assert.equal(service({ ...base, suffix: '04' }, 'Tier 2'), null);
+  assert.equal(service({ ...base, links: {} }, 'Tier 3'), null);
+  assert.match(byId.get('56503FL3480008').links['Drug list'], /QHP_NS.pdf$/);
+  for (const pid of ['56503FL3480011', '56503FL3490011'])
+    assert.match(byId.get(pid).links['Drug list'], /QHP_Formulary.pdf$/);
+  const standard = byId.get('56503FL3480014');
+  assert.equal(standard.benefits['Tier 2 drugs'], '$20');
+  assert.equal(standard.variants['06'].benefits['Tier 2 drugs'], 'No Charge');
+  assert.equal(service(standard, 'Tier 6'), null);
+});

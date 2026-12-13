@@ -410,6 +410,8 @@ function show(name) {
               : 'This tier combines a copay and coinsurance. Confirm the amount with the insurer. ',
             'small',
           );
+          if (plan.retail?.fhcp)
+            detail.append('Uses preferred pharmacy prices. Confirm the pharmacy and any specialty requirements. ');
           detail.append(link);
           if (plan.retail?.laBlue) {
             const guide = node('a', 'Louisiana Blue drug tiers ↗');

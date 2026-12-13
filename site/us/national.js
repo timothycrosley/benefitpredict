@@ -2597,15 +2597,21 @@ async function selectCounty() {
               : '2027 Connecticut · Compare standard care costs and county premium examples';
   const [name, region, file] = counties[id];
   try {
+    const catalog = load(currentSupplement() ? state.value + '27/' + id : state.value + '/' + file);
+    const market = state.value;
+    const loadRetail = () =>
+      fetch('./rx/retail/' + market + '2027.json')
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null);
     const [data, travel, video, retail, historical] = await Promise.all([
-      load(currentSupplement() ? state.value + '27/' + id : state.value + '/' + file),
+      catalog,
       travelFile(state.value, currentSupplement() ? 2027 : states[state.value][1]),
       videoFile(state.value, currentSupplement() ? 2027 : states[state.value][1]),
-      ['AL', 'LA', 'MT', 'NC', 'OK', 'TX', 'WY'].includes(state.value) && states[state.value][1] === 2027
-        ? fetch('./rx/retail/' + state.value + '2027.json')
-            .then((r) => (r.ok ? r.json() : null))
-            .catch(() => null)
-        : null,
+      market === 'FL' && states[market][1] === 2027
+        ? catalog.then((data) => (data.plans.some((p) => p.id.startsWith('56503FL')) ? loadRetail() : null))
+        : ['AL', 'LA', 'MT', 'NC', 'OK', 'TX', 'WY'].includes(market) && states[market][1] === 2027
+          ? loadRetail()
+          : null,
       ['IL', 'NM', 'KY'].includes(state.value) && !currentSupplement() && states[state.value][1] === 2026
         ? fetch('./standards/' + state.value + '2026.json')
             .then((r) => (r.ok ? r.json() : null))

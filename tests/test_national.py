@@ -3645,3 +3645,32 @@ def test_medica_marketplace_drug_lists():
             entry[0].startswith(("Tier 2", "Tier 3", "Tier 4"))
             for entry in doses.values()
         )
+
+
+def test_fhcp_dose_rules_and_exchange_summaries():
+    from scripts.national_fhcp import BASE, LISTS
+
+    refs = json.loads((SITE / "rx/FL.json").read_bytes())
+    ids = {pid: key for pid, key in refs.items() if pid.startswith("56503FL")}
+    assert len(ids) == 25
+    assert len(set(ids.values())) == len(LISTS)
+    for key in set(ids.values()):
+        data = json.loads((SITE / f"rx/{key}.json").read_bytes())
+        source = data["sources"][0]
+        name = source.removeprefix(BASE).removesuffix(".pdf")
+        assert data["year"] == 2027 and len(data["rows"]) == LISTS[name][1]
+        rules = {n: data["rules"][ref] for n, ref, _ in data["rows"]}
+        assert all(
+            "FHCP pharmacy required" in note
+            for _, flags, note in rules.values()
+            if "1" in flags[:2]
+        )
+        doses = {
+            code: data["rules"][data["rows"][int(i)][1]]
+            for i, items in data["strengths"].items()
+            for _, code in items
+            if code
+        }
+        tier = "Tier 2" if name == "Standard_Formulary" else "Tier 3"
+        assert doses["251872"] == doses["314200"] == [tier, "000", "PDF page 81"]
+        assert doses["197806"][0] == "Tier 2"

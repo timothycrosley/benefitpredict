@@ -1,0 +1,247 @@
+{
+  "56503FL3480001-01": [
+    "3bd1d178b415b491b2c3465f3670ec273dd27802cd02b1bbc2c6261601a82554",
+    "Formulary",
+    "3 10 30 55 40% 50%"
+  ],
+  "56503FL3480004-01": [
+    "f6f59c1c84d0c2faa52f2ca66124205fd1c1aaf91988040a889d6452199f45fb",
+    "Formulary",
+    "3 10 30d 55d 40%d 50%d"
+  ],
+  "56503FL3480004-04": [
+    "0066f96b4554125c6343792a8677289c8c86d22fbd254574aaed799c001835fa",
+    "Formulary",
+    "3 10 30d 55d 40%d 50%d"
+  ],
+  "56503FL3480004-05": [
+    "5da3a10237be0919f0f7bb6efa7ba2f8b91b228cb89653a9baa6536aefa23956",
+    "Formulary",
+    "3 10 30 55 40%d 50%d"
+  ],
+  "56503FL3480004-06": [
+    "2c18af52e38ce9034201ca10b76952afd38e884d1c50ff962b04026ca5e07d92",
+    "Formulary",
+    "3 10 30 55 40%d 50%d"
+  ],
+  "56503FL3480005-01": [
+    "9fefda3b4a4abcd9aaf3170da697efa21313d895336a084fc6d7dff1798cd11c",
+    "Formulary",
+    "3 15 50d 100d 40%d 50%d"
+  ],
+  "56503FL3480005-04": [
+    "e56d3db3f6355dc150abad6f38bd770a4b81deb10006e355fc268821f25f1149",
+    "Formulary",
+    "3 15 50d 100d 40%d 50%d"
+  ],
+  "56503FL3480005-05": [
+    "61a6eba8f458bda77ae84cab0f9025b077488fb07cfac506c1088ab7e02bcf80",
+    "Formulary",
+    "3 15 50 100 40% 50%"
+  ],
+  "56503FL3480005-06": [
+    "d15342836ca9edd835a49871fe29fac6e3e17fd947d7e2c70d226cf2db3cfcd2",
+    "Formulary",
+    "0 2 10 25 15% 25%"
+  ],
+  "56503FL3480006-01": [
+    "c201c179dc3050475099e588b5d3274baf815c60d8cfb86b19fbda0f9355fc82",
+    "Formulary",
+    "3 10 40 75 20%d 30%d"
+  ],
+  "56503FL3480007-01": [
+    "1a5df69fa7f5b0d3c4575e19d5de1a86cdc8ce0d28a99be6d4bc75b760d71dde",
+    "Formulary",
+    "4 35 200 50%d 50%d 50%d"
+  ],
+  "56503FL3480008-01": [
+    "f5d2c7a9539dc7aabb4d354be8c0cccf37229effce40fa965e4983fb40b130e6",
+    "NS",
+    "4 30 0d 0d 0d 0d"
+  ],
+  "56503FL3480009-01": [
+    "d29f29dcd650b19893f50ad7f046f640620145ecf2f63b467b611c232907b49f",
+    "Formulary",
+    "3d 10d 30d 55d 40%d 50%d"
+  ],
+  "56503FL3480011-01": [
+    "ee99a67b38daa304b010cd1d39dbcc4db0ac94248b4f6dadd5681e6944c782fe",
+    "Formulary",
+    "4 30 250 50%d 50%d 50%d"
+  ],
+  "56503FL3480012-01": [
+    "fc438f3706fe0e7d07e206a0eeab25420affb4a03d4a2aa2362b2a2a974a7532",
+    "Formulary",
+    "4 35 200 50%d 50%d 50%d"
+  ],
+  "56503FL3480012-04": [
+    "15e44df1e7334eccb6ca470dc1cf59225ee1cf45b254d19a91327604360e567b",
+    "Formulary",
+    "4 35 200 50%d 50%d 50%d"
+  ],
+  "56503FL3480012-05": [
+    "3bf9023aaa16fd5c8a2ce2bb12624849e0af1633acb67750dfc2b4830f7e846f",
+    "Formulary",
+    "4 18 65 50%d 50%d 50%d"
+  ],
+  "56503FL3480012-06": [
+    "f4be2e6872e1f8498ce505df97713054a957ff1ef604e62a0a826d5e510ec397",
+    "Formulary",
+    "0 8 15 10%d 15%d 25%d"
+  ],
+  "56503FL3480013-01": [
+    "39fc7e00d1249ce449b6540bdbeaa1790b9605a36d5d6ba419ad8eb07b381b8a",
+    "Standard_Formulary",
+    "25 50d 100d 500d"
+  ],
+  "56503FL3480014-01": [
+    "9791f521a1c6c5ed588bee0284da4206268987faaea98d823ee8b01430684be6",
+    "Standard_Formulary",
+    "20 40 80d 350d"
+  ],
+  "56503FL3480014-04": [
+    "542818043cd479f25d2aca9cec234d5c9aace6c1020488c8590fbc772e350e8f",
+    "Standard_Formulary",
+    "20 40 80d 350d"
+  ],
+  "56503FL3480014-05": [
+    "d065c1a01db00d7c64f3447a8b40f22cc2d7f06860923d82879570f7d948ac56",
+    "Standard_Formulary",
+    "10 20 60d 250d"
+  ],
+  "56503FL3480014-06": [
+    "2db5eaf03b39e2a2f44f7ef7a279a55904e354af4842fe04fe8680dab2412b68",
+    "Standard_Formulary",
+    "0 15 50 150"
+  ],
+  "56503FL3480015-01": [
+    "b69e6adbf5a4e58c71bf77a816f3122b638a17224c6233e0c7bfe9df644e4a2d",
+    "Standard_Formulary",
+    "15 30 60 250"
+  ],
+  "56503FL3480017-01": [
+    "0aebd329c4fabaf94dd54f344518712b9df186eb1a0a8bdafaaf15c958a3e3d4",
+    "Formulary",
+    "0d 0d 0d 0d 0d 0d"
+  ],
+  "56503FL3490001-01": [
+    "313fa896b524154c5a7b7b729e01e53e5bc0e3f79e59f5e3eefcf5c4f2e8918d",
+    "Formulary",
+    "3 10 30 55d 40%d 50%d"
+  ],
+  "56503FL3490003-01": [
+    "39b7c9929b91d77405bc5f87a766024f2111b0b59a72b4aeb08a8b21331fe81e",
+    "Formulary",
+    "4 35 35%d 40%d 45%d 45%d"
+  ],
+  "56503FL3490004-01": [
+    "0f45a85c17d10e0b9b057cd4a6067eae9ad8112d2446eda39832a3227bc30925",
+    "Formulary",
+    "3 10 30d 55d 40%d 50%d"
+  ],
+  "56503FL3490004-04": [
+    "dcb0b69b2054a621f8f20dd2ea396ad7265b79f9dd58515d0c59b000cd03bb9a",
+    "Formulary",
+    "3 10 30d 55d 40%d 50%d"
+  ],
+  "56503FL3490004-05": [
+    "60adadb3b74361daa2bb0135f6dca705b79b965758d85f3a4cba4673dc4038e4",
+    "Formulary",
+    "3 10 30 55 40%d 50%d"
+  ],
+  "56503FL3490004-06": [
+    "38f452d607915bd64c415179394a76b8be037a102a1009929edad6cd25ce28ba",
+    "Formulary",
+    "3 10 30 55 40%d 50%d"
+  ],
+  "56503FL3490005-01": [
+    "72d97151be15bd2f9d24b1337ea3e54204e57842352907dc692323b721966d0c",
+    "Formulary",
+    "3 15 50d 100d 40%d 50%d"
+  ],
+  "56503FL3490005-04": [
+    "4cb12218ea456805751707d19e70015c18e6b90bdc8fdc10f24db870378e00a3",
+    "Formulary",
+    "3 15 50d 100d 40%d 50%d"
+  ],
+  "56503FL3490005-05": [
+    "67eeedd33a2f05172ce4503cc1043f36c77487f4d71a270fdb09b2b11b643dd5",
+    "Formulary",
+    "3 15 50 100 40% 50%"
+  ],
+  "56503FL3490005-06": [
+    "1897383dbd59b9fdff264af5b87e9d718fdb115c2c5c96c653aca7872a2d8ecf",
+    "Formulary",
+    "0 2 10 25 15% 25%"
+  ],
+  "56503FL3490006-01": [
+    "99dfcc9377f3cbe48c653aa4d0f602c0ff17c52deca6f8c999331c9d217ef665",
+    "Formulary",
+    "3 10 40 75 20%d 30%d"
+  ],
+  "56503FL3490007-01": [
+    "108fe7ac2c05acd79c93e41de44d37efe4f49193b0e0b21f814003c18aae4dab",
+    "Formulary",
+    "4 35 35%d 40%d 45%d 45%d"
+  ],
+  "56503FL3490008-01": [
+    "e61d6aae96df0305317ff354c8f751e7cf291385e9edb22c7c56a4b6106eda56",
+    "Standard_Formulary",
+    "25 50d 100d 500d"
+  ],
+  "56503FL3490009-01": [
+    "144aae0a606432a0593820d6d18692cba84419797537bf336002d58f1710e66f",
+    "Standard_Formulary",
+    "20 40 80d 350d"
+  ],
+  "56503FL3490009-04": [
+    "9933d105c5554cd51e1b7096ee9333966d85f1dd9c7cc32e29f9430d000449e8",
+    "Standard_Formulary",
+    "20 40 80d 350d"
+  ],
+  "56503FL3490009-05": [
+    "afd64107586e2add7bb2cca5a6cf67864216c4bb1d2c600eaab24f9ab74711e1",
+    "Standard_Formulary",
+    "10 20 60d 250d"
+  ],
+  "56503FL3490009-06": [
+    "ba3625681b9ab2a5408381f005a52ffb6ecb8f67109ce20d9c7000c240457968",
+    "Standard_Formulary",
+    "0 15 50 150"
+  ],
+  "56503FL3490010-01": [
+    "5fd4094b4148230d8d822afde4d2e06e495e74c5197d82ebe00a1f74e2f4c6c1",
+    "Standard_Formulary",
+    "15 30 60 250"
+  ],
+  "56503FL3490011-01": [
+    "279c213ccd2ae385e0f548a9c8063f29852fa7bd7bb92349e310a0a30aadd57f",
+    "Formulary",
+    "4 30 250 50%d 50%d 50%d"
+  ],
+  "56503FL3490012-01": [
+    "1a0340b8cf2f3d483e2972297bc370466fa0a9507b67d62714082d4dd8860b6a",
+    "Formulary",
+    "4 35 200 50%d 50%d 50%d"
+  ],
+  "56503FL3490012-04": [
+    "9220f8e7f4e787312f9e51984694187fb3ffa0c7aaa29d044ce34314e8e14336",
+    "Formulary",
+    "4 35 200 50%d 50%d 50%d"
+  ],
+  "56503FL3490012-05": [
+    "b8f4bd82ad3de494d2290d6dcc8720ce6254abd2527712f6c4222aa22a16d910",
+    "Formulary",
+    "4 18 65 50%d 50%d 50%d"
+  ],
+  "56503FL3490012-06": [
+    "c3bd699921d7186948691b1883dcf4703615b4c20bf191d0c3d4b96a86423138",
+    "Formulary",
+    "0 8 15 10%d 15%d 25%d"
+  ],
+  "56503FL3490015-01": [
+    "58dd1d3351eacc6b571f69ac2de586aa3039d8bad8c9c1f0892992561b06636e",
+    "Formulary",
+    "0d 0d 0d 0d 0d 0d"
+  ]
+}

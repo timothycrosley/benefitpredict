@@ -9,6 +9,11 @@ add(
   'Sanford pharmacy information',
   'https://www.sanfordhealthplan.com/members/pharmacy-information',
 );
+add(
+  '56503FL',
+  'FHCP pharmacy search instructions',
+  'https://www.fhcp.com/individuals-families/faqs/pharmacy/',
+);
 add('37160ND', 'Find a pharmacy with BCBSND', 'https://www.bcbsnd.com/members/rx-tools/find-pharmacy');
 add(
   '77969OR 22013UT 44648ID',

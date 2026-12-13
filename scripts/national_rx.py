@@ -313,9 +313,11 @@ def publish(cache, out, *, supplement=False):
     files.update(national_kaiser_rx.add(cache, out, plans, mapping, supplement))
     if not supplement:
         if __package__:
-            from . import national_medica
+            from . import national_fhcp, national_medica
         else:
+            import national_fhcp
             import national_medica
+        files.update(national_fhcp.add(cache, out, US, mapping["FL"]))
         files.update(national_medica.add(cache, out, US, mapping))
     if supplement:
         if __package__:
