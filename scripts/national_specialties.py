@@ -18,6 +18,13 @@ from benefitpredict.regions.wa.king.services import WHO
 # Share the calculator's broad specialty families. A taxonomy does not
 # establish the exact services available at a given practice.
 SERVICES = {
+    "Outpatient surgery professional fee": "gi",
+    "Medical equipment": "cpap",
+    "Acupuncture": "acupuncture",
+    "Cardiology": "cardio",
+    "Echocardiography": "echo",
+    "Sleep testing": "sleep",
+    "Ultrasound": "ultrasound",
     "Primary care": "primary",
     "Specialist": "specialist",
     "Lab tests": "lab",
@@ -65,9 +72,14 @@ def registry(raw, cache):
                 for code in sorted(codes):
                     write((r[0], code))
     duckdb.sql(
-        f"copy (select * from read_csv('{tmp}',header=true,all_varchar=true)) to '{cache}/specialties.parquet' (format parquet)"
+        f"copy (select * from read_csv('{tmp}',header=true,all_varchar=true)) to '{cache}/specialties-v2.parquet' (format parquet)"
     )
     tmp.unlink()
+
+
+def specialty_key(entry):
+    # Several diagnostic services share a benefit but use different specialists.
+    return entry[2] if len(entry) > 2 else entry[0]
 
 
 def annotate(file, groups, lookup, code_map):
@@ -80,7 +92,7 @@ def annotate(file, groups, lookup, code_map):
         for label in sorted(specialties):
             related[label].append(i)
         for code, amount in groups["schedules"][schedule].items():
-            if code_map[code][0] in specialties:
+            if specialty_key(code_map[code]) in specialties:
                 observations[code].append([name, city, z, amount / 100])
     groups["related"] = related
     file["related"] = summarize(observations)
@@ -103,7 +115,7 @@ def build(cache):
         by_state[states[county]].append(county)
     con = duckdb.connect()
     con.sql(f"""create temp table registry as select npi,city,postal,county,specialty
-       from '{cache}/npi.parquet' join '{cache}/specialties.parquet' using(npi)""")
+       from '{cache}/npi.parquet' join '{cache}/specialties-v2.parquet' using(npi)""")
     for kaiser, regions_by_area in [(False, by_state), (True, regions)]:
         out = root / "kaiser" if kaiser else root
         for area, counties in sorted(regions_by_area.items()):
@@ -137,7 +149,7 @@ if __name__ == "__main__":
     parser.add_argument("cache", type=Path)
     parser.add_argument("--raw", type=Path, default=RAW)
     args = parser.parse_args()
-    if not (args.cache / "specialties.parquet").exists():
+    if not (args.cache / "specialties-v2.parquet").exists():
         registry(args.raw, args.cache)
 
     build(args.cache)

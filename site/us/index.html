@@ -83,7 +83,7 @@
                 >Find a price by service or billing code<input
                   type="search"
                   id="findPrice"
-                  placeholder="Try chest X-ray, vitamin D or 73721"
+                  placeholder="Try CPAP, endoscopy or 73721"
                   autocomplete="off"
               /></label>
               <div id="priceChoices" aria-live="polite"></div>
@@ -602,7 +602,17 @@
                     other areas. Check your plan and substitute your own quotes. These examples exclude
                     medicines, facility fees and other services.
                   </p>
+                  <label
+                    >Find a care example<input
+                      type="search"
+                      id="presetQuery"
+                      autocomplete="off"
+                      placeholder="Try heart, sleep or colonoscopy"
+                  /></label>
                   <div id="presetsList"></div>
+                  <p id="presetEmpty" class="hint" role="status" hidden>
+                    No matching example. Try another term or add a service individually.
+                  </p>
                 </details>
                 <p id="assignment" role="status" class="hint"></p>
                 <div id="basket"></div>

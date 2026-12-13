@@ -71,7 +71,7 @@ Clinician data loads on demand for one county. The median compressed directory i
 
 ## Catalog totals
 
-Local pricing covers 32 billing codes across the available schedules. 3,719 base plans have at least one annual or benefit-period visit limit in the modeled benefits. Availability varies by county and service.
+Local pricing covers 99 billing codes across the available schedules. 3,719 base plans have at least one annual or benefit-period visit limit in the modeled benefits. Availability varies by county and service.
 
 Ambetter supplies billing group rates in 1,608 counties and Kaiser in 115. Both have data in 30 counties. These examples do not establish that a specific office provides a service.
 

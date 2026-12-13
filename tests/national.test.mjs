@@ -702,3 +702,25 @@ test('A single EOB line distinguishes plan pricing, billing and credits without 
   assert.equal(bad.notes.length, 6);
   assert.match(bad.notes.join(' '), /\$0.01 above the remaining share/);
 });
+
+test('Same-day scopes use one professional benefit and only pair rates from a matching schedule', () => {
+  const service = 'Outpatient surgery professional fee';
+  const p = { id: 'plan', ded: [0], max: [9000], benefits: { [service]: '$60' } };
+  const codes = { 45380: [service, 'Lower scope'], 43239: [service, 'Upper scope'] };
+  const sample = { 45380: [215, 10, 'states'], 43239: [130, 9, 'states'] };
+  const file = { products: ['plan'], carrier: 'Local', prices: { 45380: [190.1, 3], 43239: [120.2, 3] } };
+  const scopes = (files, prices = sample) =>
+    buildExamples([p], files, prices, codes).find(([name]) => name.includes('and upper endoscopy'))?.[1];
+  const items = scopes([file]);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].qty, 1);
+  assert.equal(items[0].allowed, 310.3);
+  assert.equal(items[0].localRates.get('plan').amount, 310.3);
+  assert.equal(estimateCare(p, items).owe, 60);
+  assert.equal(scopes([], {}), undefined);
+  const mixed = scopes([{ ...file, prices: { 45380: [200, 3] } }])[0];
+  assert.equal(mixed.allowed, 330);
+  assert.equal(mixed.nonlocal, true);
+  assert.equal(mixed.localRates.size, 0);
+  assert.match(mixed.reference, /45380\+43239$/);
+});

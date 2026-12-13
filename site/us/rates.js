@@ -1,4 +1,4 @@
-import { applies, benchmark, buildExamples, sampleLabel } from './examples.mjs';
+import { applies, benchmark, buildExamples, sampleLabel, scopesLabel } from './examples.mjs';
 let catalog, key, cache;
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const node = (tag, text) => {
@@ -38,6 +38,28 @@ function sampleNote() {
   );
 }
 const aliases = {
+  43239: 'egd esophagus barrett gastroscopy digestive scope',
+  43235: 'egd esophagus gastroscopy digestive scope',
+  45380: 'colon lower gi digestive scope',
+  45385: 'colon polyp gi digestive scope',
+  95806: 'apnea snoring sleep test',
+  95810: 'apnea polysomnography sleep test',
+  93306: 'echo cardiology cardiac',
+  93000: 'heart cardiology cardiac',
+  93015: 'heart cardiology cardiac treadmill',
+  77080: 'dexa osteoporosis',
+  76700: 'sonogram gallbladder liver',
+  76536: 'thyroid sonogram',
+  80048: 'bmp kidney',
+  80076: 'hepatic',
+  85610: 'pt inr',
+  86140: 'crp',
+  85652: 'esr',
+  84153: 'prostate',
+  87804: 'flu',
+  90832: 'therapist counseling',
+  E0470: 'bipap sleep apnea',
+  E0601: 'sleep apnea',
   85025: 'cbc blood count',
   80053: 'cmp blood chemistry',
   80061: 'cholesterol',
@@ -97,6 +119,21 @@ function searchPrices(files, sample, plan, use) {
     const scope = chosen === file.related?.[code] ? 'Related specialties' : 'Broad fee schedules';
     choices.push({ code, service, label, amount, source, terms, scope, n });
   }
+  const combined =
+    categories.has('Outpatient surgery professional fee') &&
+    buildExamples([plan], files, sample, catalog.codes, false, scopesLabel)[0]?.[1][0];
+  if (combined && categories.has(combined.service)) {
+    const match = combined.localRates.get(plan.id);
+    choices.push({
+      code: null,
+      service: combined.service,
+      label: scopesLabel,
+      amount: match?.amount ?? combined.allowed,
+      source: match?.carrier ?? (combined.nonlocal ? 'Nonlocal sample' : 'County benchmark'),
+      scope: '45380 + 43239 · one visit, no discount · excludes facility, anesthesia and pathology',
+      terms: normalize(scopesLabel + ' combined same day egd colon scope barrett 45380 43239'),
+    });
+  }
   lookup.hidden = !choices.length;
   input.oninput = () => {
     list.replaceChildren();
@@ -154,9 +191,18 @@ export async function display(fips, p, service, use, quote) {
         !eligible.some((d) => d.prices[code]) &&
         p.benefits[service] !== 'Not covered',
     );
+    // Keep the estimate close to the inputs even for categories with many codes.
+    function addPrices(count, kind) {
+      if (count <= 6) return box;
+      const more = node('details', '');
+      more.append(node('summary', 'Browse ' + count + ' ' + kind + ' prices'));
+      box.append(more);
+      return more;
+    }
     function addSamples() {
       if (!available.length) return;
       box.append(node('strong', 'Nonlocal price examples'), sampleNote());
+      const samples = addPrices(available.length, 'nonlocal');
       for (const [code, row] of available) {
         const label = catalog.codes[code][1];
         const btn = node('button', label + ' · Use ' + money.format(row[0]));
@@ -164,7 +210,7 @@ export async function display(fips, p, service, use, quote) {
         btn.onclick = () => use(row[0], sampleLabel(row) + ' · ' + label, null, code);
         const range = node('p', sampleLabel(row) + ' · ' + sampleRange(row));
         range.className = 'hint';
-        box.append(btn, range);
+        samples.append(btn, range);
       }
       box.hidden = false;
     }
@@ -181,6 +227,7 @@ export async function display(fips, p, service, use, quote) {
     );
     box.replaceChildren(head, note);
     const choose = (price, code) => use(price, data.carrier + ' · ' + code, null, code);
+    const prices = addPrices(matches.length, 'local');
     for (const [code] of matches) {
       const chosen = benchmark(data, code);
       const [amount, n, q1, q3] = chosen;
@@ -201,7 +248,7 @@ export async function display(fips, p, service, use, quote) {
               : ' · Middle half ' + money.format(q1) + '–' + money.format(q3)),
       );
       range.className = 'hint';
-      box.append(btn, range);
+      prices.append(btn, range);
     }
     if (same) box.append(groupSearch(fips, matches, choose, quote, data.region));
     const a = node('a', data.carrier + ' rate source ↗');
@@ -228,6 +275,7 @@ export async function presets(fips, plans, restoring = false) {
 let groupFile;
 function groupSearch(fips, matches, use, quote, region) {
   const details = document.createElement('details');
+  details.id = 'groupPrices';
   const title = node('summary', 'Compare billing group prices');
   const caution = node(
     'p',
@@ -256,7 +304,8 @@ function groupSearch(fips, matches, use, quote, region) {
     const query = input.value.toLowerCase().trim();
     const code = select.value;
     const rows = [];
-    for (const row of records.related?.[catalog.codes[code][0]] || []) {
+    const [benefit, , specialty] = catalog.codes[code];
+    for (const row of records.related?.[specialty ?? benefit] || []) {
       const [name, city, postal, idx] = records.rows[row];
       if (query && ![name, city, postal].some((v) => v.toLowerCase().includes(query))) continue;
       const price = records.schedules[idx][code];

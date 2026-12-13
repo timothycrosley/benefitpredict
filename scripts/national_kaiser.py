@@ -10,7 +10,7 @@ from pathlib import Path
 from zipfile import ZipFile
 
 import duckdb
-from national_rates import CODES, US, billing_groups, save, summarize
+from national_rates import CODES, US, billing_groups, rate_filter, save, summarize
 
 from benefitpredict.warehouse import download_mrf, run_rust_ingest
 
@@ -61,13 +61,13 @@ def prices(folder, registry, state):
             WHERE state='{state}' AND length(business_name)>2
         ), rates AS (
             SELECT *,string_split(service_codes,',') places FROM '{folder}/rates.parquet'
-            WHERE modifiers='' AND billing_code_type='CPT' AND negotiated_type='negotiated'
+            WHERE negotiated_type='negotiated'
             AND billing_class IN ('professional','both') AND negotiated_rate BETWEEN 1 AND 10000
         )
         SELECT county,business_name,city,postal,billing_code,round(median(negotiated_rate),2)
         FROM rates JOIN '{folder}/rate_providers.parquet' USING(rate_group_id)
         JOIN groups USING(provider_group_id)
-        WHERE contains(places,'11') OR (billing_code LIKE '8%' AND contains(places,'81'))
+        WHERE {rate_filter(kaiser=True)}
         GROUP BY ALL ORDER BY 1,5,6,2,3,4
     """).fetchall()
 

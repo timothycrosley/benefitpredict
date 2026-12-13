@@ -53,7 +53,117 @@ CODES = {
         "Physical therapy evaluation, low complexity · 97161",
     ),
     "98941": ("Chiropractic care", "Spinal adjustment, 3–4 regions · 98941"),
+    # Optional third column narrows the provider taxonomy without creating
+    # a new benefit. For example, ECGs use diagnostic cost sharing.
+    "93000": ("X-rays", "Electrocardiogram (ECG or EKG) · 93000", "Cardiology"),
+    "93015": ("X-rays", "Exercise stress test · 93015", "Cardiology"),
+    "93306": (
+        "X-rays",
+        "Heart ultrasound (echocardiogram) · 93306",
+        "Echocardiography",
+    ),
+    "95806": ("X-rays", "Home sleep study · 95806", "Sleep testing"),
+    "95810": ("X-rays", "Overnight sleep study · 95810", "Sleep testing"),
+    "76700": ("X-rays", "Complete abdominal ultrasound · 76700", "Ultrasound"),
+    "76770": ("X-rays", "Complete kidney and bladder ultrasound · 76770", "Ultrasound"),
+    "76856": ("X-rays", "Complete pelvic ultrasound · 76856", "Ultrasound"),
+    "76830": ("X-rays", "Transvaginal ultrasound · 76830", "Ultrasound"),
+    "76536": ("X-rays", "Head and neck ultrasound · 76536", "Ultrasound"),
+    "76642": ("X-rays", "Limited breast ultrasound · 76642", "Ultrasound"),
+    "77066": ("X-rays", "Diagnostic mammogram, both breasts · 77066"),
+    "77080": ("X-rays", "Bone density scan (DXA) · 77080"),
+    "73562": ("X-rays", "Knee X-ray, three views · 73562"),
+    "73030": ("X-rays", "Shoulder X-ray · 73030"),
+    "73610": ("X-rays", "Ankle X-ray · 73610"),
+    "72141": ("Imaging", "Neck MRI without contrast · 72141"),
+    "71250": ("Imaging", "Chest CT without contrast · 71250"),
+    "71260": ("Imaging", "Chest CT with contrast · 71260"),
+    "70486": ("Imaging", "Face or sinus CT without contrast · 70486"),
+    "70553": ("Imaging", "Brain MRI without and with contrast · 70553"),
+    "72197": ("Imaging", "Pelvic MRI without and with contrast · 72197"),
+    "72195": ("Imaging", "Pelvic MRI without contrast · 72195"),
+    "74183": ("Imaging", "Abdominal MRI without and with contrast · 74183"),
+    "99212": ("Primary care", "Brief established visit · 99212"),
+    "99205": ("Specialist", "Complex new patient visit · 99205"),
+    "99215": ("Specialist", "Complex established visit · 99215"),
+    "90832": ("Outpatient mental health", "30-minute therapy · 90832"),
+    "90846": ("Outpatient mental health", "Family therapy without patient · 90846"),
+    "97810": (
+        "Acupuncture",
+        "Acupuncture, initial 15 minutes without stimulation · 97810",
+    ),
+    "98940": ("Chiropractic care", "Spinal adjustment, 1–2 regions · 98940"),
+    "98942": ("Chiropractic care", "Spinal adjustment, 5 regions · 98942"),
+    "80048": ("Lab tests", "Basic metabolic panel · 80048"),
+    "80076": ("Lab tests", "Liver function panel · 80076"),
+    "83540": ("Lab tests", "Serum iron · 83540"),
+    "83550": ("Lab tests", "Iron binding capacity · 83550"),
+    "84439": ("Lab tests", "Free T4 thyroid test · 84439"),
+    "82570": ("Lab tests", "Urine creatinine · 82570"),
+    "82043": ("Lab tests", "Urine albumin · 82043"),
+    "85610": ("Lab tests", "Prothrombin time · 85610"),
+    "86140": ("Lab tests", "C-reactive protein · 86140"),
+    "85652": ("Lab tests", "Sedimentation rate · 85652"),
+    "84153": ("Lab tests", "Total PSA · 84153"),
+    "87086": ("Lab tests", "Urine culture · 87086"),
+    "87880": ("Lab tests", "Rapid strep test · 87880"),
+    "87635": ("Lab tests", "COVID-19 molecular test · 87635"),
+    "87426": ("Lab tests", "COVID-19 antigen test · 87426"),
+    "87804": ("Lab tests", "Influenza antigen test · 87804"),
+    "36415": ("Lab tests", "Blood draw · 36415"),
+    "87389": ("Lab tests", "HIV antigen and antibody test · 87389"),
+    "86803": ("Lab tests", "Hepatitis C antibody test · 86803"),
+    "45380": (
+        "Outpatient surgery professional fee",
+        "Diagnostic colonoscopy with biopsy, doctor only · 45380",
+    ),
+    "45385": (
+        "Outpatient surgery professional fee",
+        "Colonoscopy with snare removal, doctor only · 45385",
+    ),
+    "43239": (
+        "Outpatient surgery professional fee",
+        "Upper endoscopy with biopsy, doctor only · 43239",
+    ),
+    "43235": (
+        "Outpatient surgery professional fee",
+        "Upper endoscopy without biopsy, doctor only · 43235",
+    ),
+    "E0601": ("Medical equipment", "CPAP machine, one month of rental · E0601"),
+    "E0470": (
+        "Medical equipment",
+        "Bilevel PAP without backup rate, one month of rental · E0470",
+    ),
+    "A7030": ("Medical equipment", "CPAP full face mask · A7030"),
+    "A7031": ("Medical equipment", "CPAP full face mask cushion · A7031"),
+    "A7032": ("Medical equipment", "CPAP nasal mask cushion · A7032"),
+    "A7033": ("Medical equipment", "CPAP nasal pillows, one pair · A7033"),
+    "A7034": ("Medical equipment", "CPAP nasal interface · A7034"),
+    "A7035": ("Medical equipment", "CPAP headgear · A7035"),
+    "A7037": ("Medical equipment", "CPAP tubing · A7037"),
+    "A7038": ("Medical equipment", "CPAP disposable filter · A7038"),
+    "A4604": ("Medical equipment", "CPAP heated tubing · A4604"),
+    "A7046": ("Medical equipment", "CPAP humidifier water chamber · A7046"),
 }
+
+
+def rate_filter(*, kaiser=False):
+    # Match the exact setting and unit. Ambetter lists distinct prices by
+    # location. Kaiser can include multiple settings in one schedule.
+    office = "contains(places,'11')" if kaiser else "service_codes='11'"
+    lab = "contains(places,'81')" if kaiser else "service_codes='81'"
+    allowed = ",".join(f"'{code}'" for code in CODES)
+    return f"""
+        billing_code in ({allowed}) AND (
+          (billing_code_type='CPT' AND modifiers='' AND
+            CASE WHEN billing_code in ('45380','45385','43239','43235')
+              THEN (contains(places,'22') OR contains(places,'24')) AND NOT contains(places,'11')
+              ELSE ({office} OR ({lab} AND billing_code LIKE '8%')) END)
+          OR (billing_code_type='HCPCS' AND contains(places,'12') AND
+            ((billing_code LIKE 'A%' AND modifiers='NU') OR
+             (billing_code LIKE 'E%' AND modifiers='RR')))
+        )
+    """
 
 
 def registry(cache, raw):
@@ -96,14 +206,15 @@ def extract(path, folder, registry_file, state):
           FROM '{folder}/providers.parquet'
           JOIN '{registry_file}' USING(npi)
           WHERE state='{state}' AND length(business_name)>2
+        ), rates AS (
+          SELECT *,string_split(service_codes,',') places FROM '{folder}/rates.parquet'
         ), prices AS (
           SELECT county, business_name, city, postal, billing_code, median(negotiated_rate) amount
-          FROM '{folder}/rates.parquet'
+          FROM rates
           JOIN '{folder}/rate_providers.parquet' USING(rate_group_id)
           JOIN groups USING(provider_group_id)
           WHERE billing_class='professional' AND negotiated_type='negotiated'
-            AND modifiers='' AND billing_code_type='CPT'
-            AND (service_codes='11' OR (service_codes='81' AND billing_code LIKE '8%'))
+            AND {rate_filter()}
             AND negotiated_rate between 1 and 10000
           GROUP BY ALL
         )

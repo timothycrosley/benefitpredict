@@ -563,12 +563,15 @@ def test_kaiser_county_rates_and_specialties():
 
 def check_specialties(record, groups, codes):
     for service, refs in groups["related"].items():
-        assert service in {entry[0] for entry in codes.values()}
+        assert service in {
+            entry[2] if len(entry) > 2 else entry[0] for entry in codes.values()
+        }
         assert refs == sorted(set(refs))
         assert all(0 <= i < len(groups["rows"]) for i in refs)
     for code, (median, n, q1, q3) in record["related"].items():
         assert code in record["prices"] and n <= record["prices"][code][1]
-        locations = groups["related"][codes[code][0]]
+        entry = codes[code]
+        locations = groups["related"][entry[2] if len(entry) > 2 else entry[0]]
         names = {
             groups["rows"][i][0]
             for i in locations
@@ -602,7 +605,11 @@ def test_filed_service_limits_and_price_catalog():
     assert benefit_limits({"quantlimitonsvc": "Yes"}) == {"unspecified": True}
     assert benefit_limits({"quantlimitonsvc": "No"}) == {}
     index = json.loads((SITE / "prices/index.json").read_text())
-    assert len(index["codes"]) >= 32
+    assert len(index["codes"]) >= 99
+    assert index["codes"]["93000"][2] == "Cardiology"
+    assert index["codes"]["E0601"][0] == "Medical equipment"
+    for code in ["45380", "43239"]:
+        assert index["codes"][code][0] == "Outpatient surgery professional fee"
     assert index["codes"]["71046"][0] == "X-rays"
     assert index["codes"]["70450"][0] == "Imaging"
     assert index["codes"]["97161"][0] == "Rehabilitative PT and OT"
@@ -755,7 +762,8 @@ def test_nonlocal_samples():
     codes = json.loads((SITE / "prices/index.json").read_bytes())["codes"]
     for state, values in expected.items():
         assert values == json.loads((folder / (state + ".json")).read_bytes())
-        assert values.keys() == codes.keys()
+        # Only California has five qualifying counties for acupuncture.
+        assert set(values) == set(codes) - (set() if state == "06" else {"97810"})
         for median, n, unit, low, high in values.values():
             assert (
                 unit in ("counties", "states") and n >= 5 and 0 < low <= median <= high
@@ -995,3 +1003,43 @@ def test_exchange_network_and_drug_years():
             drug = json.loads((folder / f"{key}.json").read_bytes())
             assert drug["year"] == year and drug["rows"]
             assert any("/kporg/data/or/drugs.json" in url for url in drug["sources"])
+
+
+def test_rate_units_and_settings(monkeypatch):
+    import duckdb
+
+    monkeypatch.syspath_prepend(str(SITE.parent.parent / "scripts"))
+    from national_rates import rate_filter
+
+    for kaiser in (False, True):
+        rows = duckdb.sql(f"""
+          WITH sample AS (SELECT *, string_split(service_codes, ',') places
+            FROM (VALUES
+              ('E0601','HCPCS','12','RR'),
+              ('E0601','HCPCS','12','NU'),
+              ('A7038','HCPCS','12','NU'),
+              ('A7038','HCPCS','12','RR'),
+              ('45380','CPT','24',''),
+              ('45380','CPT','21',''),
+              ('43239','CPT','22',''),
+              ('43239','CPT','11,22',''),
+              ('43239','CPT','22','51'),
+              ('93306','CPT','11','26'),
+              ('93306','CPT','11',''),
+              ('80053','CPT','81',''),
+              ('99214','CPT','211',''),
+              ('99214','CPT','11,12','')
+            ) AS x(billing_code,billing_code_type,service_codes,modifiers))
+          SELECT billing_code,service_codes,modifiers FROM sample WHERE {rate_filter(kaiser=kaiser)}
+        """).fetchall()
+        expected = [
+            ("E0601", "12", "RR"),
+            ("A7038", "12", "NU"),
+            ("45380", "24", ""),
+            ("43239", "22", ""),
+            ("93306", "11", ""),
+            ("80053", "81", ""),
+        ]
+        if kaiser:
+            expected.append(("99214", "11,12", ""))
+        assert sorted(rows) == sorted(expected)

@@ -441,7 +441,10 @@ function reviewLine() {
   }
   const allowed = readCents('lineAllowed');
   const share = readCents('lineShare');
-  const cost = allowed == null || $('visits').valueAsNumber !== 1 ? null : quoteFor(allowed / 100)?.owe;
+  const combined =
+    reference && expectedCode === null && reference.includes('Colonoscopy and upper endoscopy');
+  const cost =
+    allowed == null || combined || $('visits').valueAsNumber !== 1 ? null : quoteFor(allowed / 100)?.owe;
   const { remaining, notes } = checkLine(
     {
       allowed,
@@ -452,7 +455,11 @@ function reviewLine() {
       paid: readCents('linePaid') ?? 0,
       balance: readCents('lineBalance'),
     },
-    { estimate: cost == null ? null : Math.round(cost * 100), quoted: readCents('allowed'), expectedCode },
+    {
+      estimate: cost == null ? null : Math.round(cost * 100),
+      quoted: combined ? null : readCents('allowed'),
+      expectedCode,
+    },
   );
   if (remaining != null)
     output.append(
@@ -468,9 +475,11 @@ function reviewLine() {
     output.append(
       element(
         'p',
-        $('visits').valueAsNumber === 1
-          ? 'The selected benefit could not be priced. You can still check the EOB against the bill.'
-          : 'Set the number of services to one to compare the estimate.',
+        combined
+          ? 'Choose an individual procedure to compare one EOB line.'
+          : $('visits').valueAsNumber === 1
+            ? 'The selected benefit could not be priced. You can still check the EOB against the bill.'
+            : 'Set the number of services to one to compare the estimate.',
       ),
     );
   if (share == null)
@@ -1063,6 +1072,36 @@ function render() {
       );
       line.append(editor);
     }
+    if (item.service === 'Outpatient surgery professional fee') {
+      line.append(
+        element(
+          'p',
+          'Doctor fees only. Add any facility fee separately and ask about anesthesia and pathology. For same-day scopes, we assume one professional visit without a multiple-procedure discount.',
+          'hint',
+        ),
+      );
+      if (!basket.some((i) => i.service === 'Outpatient facility fee')) {
+        const addFacility = element('button', 'Enter a facility fee', 'secondary');
+        const target = priced
+          .filter(
+            (r) =>
+              r.plan.benefits['Outpatient facility fee'] &&
+              r.plan.benefits['Outpatient facility fee'] !== 'Not covered',
+          )
+          .sort(sortBy('total'))[0];
+        if (target) {
+          addFacility.onclick = () => {
+            openBill(target.plan.id);
+            $('service').value = 'Outpatient facility fee';
+            $('service').dispatchEvent(new Event('change'));
+            $('visits').value = 1;
+            bill();
+            $('allowed').focus();
+          };
+          line.append(addFacility);
+        }
+      }
+    }
     $('basket').append(line);
   }
   const ids = new Set(priced.map((row) => row.plan.id));
@@ -1213,6 +1252,14 @@ function render() {
     );
     const illustration = hsaNote(best.plan, best.care, scenario);
     if (illustration) $('leader').append(element('p', illustration, 'small'));
+    if (scenario === -2 && basket.some((item) => item.service === 'Outpatient surgery professional fee'))
+      $('leader').append(
+        element(
+          'p',
+          'Procedure estimates include only the fees you added. Check facility, anesthesia and pathology charges.',
+          'small',
+        ),
+      );
     if (usesSamples)
       $('leader').append(
         element('p', 'Includes nonlocal price samples. Check your plan’s allowed amounts.', 'small'),
@@ -1489,6 +1536,7 @@ function showRates() {
             $('findPrice').value = '';
             showRates();
           }
+          if (category && billingCode === null) $('visits').value = '1';
           expectedCode = billingCode;
           reference = code;
           $('allowed').value = amount;
@@ -1502,6 +1550,12 @@ function showRates() {
 }
 function serviceNote(service) {
   switch (service) {
+    case 'X-rays':
+      return 'This uses the diagnostic imaging benefit. Check which benefit applies to ultrasounds, heart or sleep tests, and whether screening rules apply. ';
+    case 'Lab tests':
+      return 'These are diagnostic rates. Qualifying preventive tests may cost less. ';
+    case 'Medical equipment':
+      return 'Check rental months, purchase terms, replacement limits and preapproval with your supplier. ';
     case 'Outpatient facility fee':
     case 'Outpatient surgery professional fee':
       return 'Ask for separate facility and professional prices. Enter each fee once. If the quote bundles both, ask for a breakdown first. ';
@@ -1650,7 +1704,7 @@ function priceBill() {
 for (const id of ['met', 'paid', 'visits', 'method', 'share', 'after', 'priorVisits'])
   $(id).oninput = () => {
     bill();
-    $('rates').querySelector('details')?.dispatchEvent(new Event('requote'));
+    $('groupPrices')?.dispatchEvent(new Event('requote'));
   };
 $('allowed').oninput = () => {
   expectedCode = null;
@@ -1722,6 +1776,15 @@ async function selectCounty() {
     resetFilters();
     $('presets').hidden = data.year !== 2027;
     $('presetsList').replaceChildren();
+    $('presetQuery').value = '';
+    $('presetEmpty').hidden = true;
+    $('presetQuery').oninput = () => {
+      const query = $('presetQuery').value.toLowerCase().trim().split(/\s+/);
+      const buttons = $('presetsList').querySelectorAll('button');
+      for (const button of buttons)
+        button.hidden = !query.every((word) => button.dataset.terms.includes(word));
+      $('presetEmpty').hidden = !buttons.length || [...buttons].some((button) => !button.hidden);
+    };
     $('presets').ontoggle = () => {
       if (!$('presets').open || $('presets').hidden || $('presetsList').childElementCount) return;
       $('presetsList').textContent = 'Loading examples…';
@@ -1740,6 +1803,16 @@ async function selectCounty() {
               '+ ' + label + (items.some((i) => i.nonlocal) ? ' · nonlocal' : ''),
               'secondary',
             );
+            btn.dataset.terms = [
+              label,
+              ...items.map((i) => i.label),
+              label.includes('Upper endoscopy') || label.includes('upper endoscopy')
+                ? 'barrett egd digestive gi'
+                : '',
+              label.includes('CPAP') ? 'sleep apnea' : '',
+            ]
+              .join(' ')
+              .toLowerCase();
             btn.onclick = () => {
               const start = basket.length;
               basket.push(...items.map((item) => ({ ...item })));
@@ -1753,6 +1826,7 @@ async function selectCounty() {
             };
             $('presetsList').append(btn);
           }
+          $('presetQuery').oninput();
         })
         .catch(() => {
           if (current === request)

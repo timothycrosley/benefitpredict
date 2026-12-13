@@ -7,6 +7,7 @@ export function applies(data, p) {
   return data.plans ? data.plans.includes(p.id) : data.products.includes(p.id.slice(0, 10));
 }
 
+export const scopesLabel = 'Colonoscopy and upper endoscopy with biopsies · doctor fees only';
 const examples = [
   [
     'Routine care',
@@ -123,10 +124,98 @@ const examples = [
       ['84443', 2],
     ],
   ],
+  [
+    'Heart care with ECG and echo',
+    [
+      ['99214', 2],
+      ['93000', 1],
+      ['93306', 1],
+    ],
+  ],
+  ['Exercise stress test', [['93015', 1]]],
+  [
+    'Abdominal ultrasound and follow-up',
+    [
+      ['76700', 1],
+      ['99214', 1],
+    ],
+  ],
+  ['Diagnostic colonoscopy with biopsy · doctor only', [['45380', 1]]],
+  ['Upper endoscopy with biopsy · doctor only', [['43239', 1]]],
+  [
+    scopesLabel,
+    [
+      ['45380', 1],
+      ['43239', 1],
+    ],
+  ],
+  [
+    'Sleep apnea evaluation with home test',
+    [
+      ['99204', 1],
+      ['95806', 1],
+    ],
+  ],
+  ['CPAP rental · 12 months', [['E0601', 12]]],
+  [
+    'CPAP supplies · mask, tubing and two filters',
+    [
+      ['A7034', 1],
+      ['A7037', 1],
+      ['A7038', 2],
+    ],
+  ],
+  [
+    'Kidney tests',
+    [
+      ['80048', 1],
+      ['82043', 1],
+      ['82570', 1],
+    ],
+  ],
+  [
+    'Liver panel and follow-up',
+    [
+      ['80076', 1],
+      ['99213', 1],
+    ],
+  ],
+  [
+    'Thyroid tests and ultrasound',
+    [
+      ['84443', 1],
+      ['84439', 1],
+      ['76536', 1],
+    ],
+  ],
+  ['Short therapy visits · monthly', [['90832', 12]]],
 ];
 
-export function buildExamples(plans, files, sample, codes, restoring = false) {
+// A same-day professional benefit is applied once to the sum of two
+// unmodified allowances. Never infer a package discount or a facility price.
+function combineScopes([lower, upper]) {
+  const localRates = new Map();
+  const sum = (a, b) => Math.round((a + b) * 100) / 100;
+  for (const [id, a] of lower.localRates) {
+    const b = upper.localRates.get(id);
+    if (b && a.carrier === b.carrier)
+      localRates.set(id, { amount: sum(a.amount, b.amount), carrier: a.carrier });
+  }
+  const nonlocal = lower.nonlocal || upper.nonlocal;
+  return {
+    service: lower.service,
+    qty: 1,
+    label: scopesLabel,
+    nonlocal,
+    localRates,
+    allowed: sum(lower.allowed, upper.allowed),
+    reference: [lower.reference, upper.reference].join(' + ') + ' · 45380+43239',
+  };
+}
+
+export function buildExamples(plans, files, sample, codes, restoring = false, only = null) {
   return examples.flatMap(([label, items]) => {
+    if (only && label !== only) return [];
     const base = files.find((d) => items.every(([code]) => d.prices[code]?.[1] >= 3));
     const entries = [];
     for (const [code, qty] of items) {
@@ -147,6 +236,7 @@ export function buildExamples(plans, files, sample, codes, restoring = false) {
         label: codes[code][1],
       });
     }
+    if (label === scopesLabel) entries.splice(0, 2, combineScopes(entries));
     // Saved quantities may differ from the template and still fit visit limits.
     if (!restoring) {
       const visits = entries.flatMap((item) => Array(item.qty).fill(item));
