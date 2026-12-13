@@ -3761,3 +3761,42 @@ def test_carefirst_exchange_rules():
     assert "Check eligibility" in rules["glipizide tab 5 mg"][0][0]
     assert rules["alendronate sodium tab 10 mg"][0][0] == "Tier 1 · Generic"
     assert all(rule[0] == "Tier 1 · Generic" for rule, code in rules.values() if code)
+
+
+def test_wellmark_dose_form_and_quantity_exception():
+    from scripts.national_wellmark import MARKETS, PDF, schedule
+
+    assert len(schedule(SITE)) == 45
+    files = set()
+    for state, (prefix, count) in MARKETS.items():
+        refs = json.loads((SITE / f"rx/{state}.json").read_bytes())
+        keys = [key for pid, key in refs.items() if pid.startswith(prefix)]
+        assert len(keys) == count
+        files.update(keys)
+    (key,) = files
+    data = json.loads((SITE / f"rx/{key}.json").read_bytes())
+    assert data["sources"] == [PDF] and data["year"] == 2027
+    assert len(data["rows"]) == 3941
+    rules = {name: data["rules"][r] for name, r, _ in data["rows"]}
+    assert rules["nitazoxanide 500 mg tab"][1:] == [
+        "001",
+        "QL (20 TAB PER 10 DAY(S)), Preapproval for extra quantity (QL varies) · PDF page 23",
+    ]
+    assert rules["pantoprazole sodium 40 mg packet"][1] == "101"
+    assert rules["BYETTA 10 MCG PEN 10 MCG/0.04ML SOLN PEN exenatide"][1] == "101"
+    assert any(
+        flags == "?01" and "Preapproval varies" in note
+        for _, flags, note in data["rules"]
+    )
+    doses = {
+        code: (label, data["rules"][data["rows"][int(i)][1]])
+        for i, opts in data["strengths"].items()
+        for label, code in opts
+        if code
+    }
+    assert doses["251872"] == (
+        "pantoprazole sodium 20 mg tab dr",
+        ["Tier 1", "000", "PDF page 165"],
+    )
+    assert doses["314200"][0] == "pantoprazole sodium 40 mg tab dr"
+    assert all(rule[0] in {"Tier 1", "Tier 2", "Tier 3"} for _, rule in doses.values())

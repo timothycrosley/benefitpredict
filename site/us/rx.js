@@ -345,6 +345,8 @@ function show(name) {
           line.append(node('span', 'Age-based preapproval', 'flag'));
         } else if (flags[0] === '?' && note?.includes('Preapproval required for new starts'))
           line.append(node('span', 'Preapproval for new starts', 'flag'));
+        else if (flags[0] === '?' && note?.includes('Preapproval varies'))
+          line.append(node('span', 'Preapproval may apply', 'flag'));
         else if (flags === '??0' || flags === '??1')
           line.append(node('span', 'Preapproval and step therapy unknown', 'flag'));
         else if (flags.includes('?')) line.append(node('span', 'Some rules unknown', 'flag'));
@@ -411,7 +413,9 @@ function show(name) {
             'small',
           );
           if (plan.retail?.fhcp)
-            detail.append('Uses preferred pharmacy prices. Confirm the pharmacy and any specialty requirements. ');
+            detail.append(
+              'Uses preferred pharmacy prices. Confirm the pharmacy and any specialty requirements. ',
+            );
           detail.append(link);
           if (plan.retail?.laBlue) {
             const guide = node('a', 'Louisiana Blue drug tiers ↗');

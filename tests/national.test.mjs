@@ -2790,3 +2790,27 @@ test('CareFirst exchange fills use the local chart and the selected Maryland Val
   assert.equal(fill(md, 'Tier 1 · Generic · Check eligibility'), undefined);
   assert.equal(fill(md, 'Medical benefit only'), undefined);
 });
+
+test('Wellmark uses only the selected year and local benefit schedule for Blue Rx Essentials', () => {
+  const read = (path) =>
+    JSON.parse(readFileSync(new URL('../site/us/data/' + path + '.json', import.meta.url)));
+  const load = (state, fips, id) => read(state + '/' + read(state)[fips][2]).plans.find((p) => p.id === id);
+  const ia = load('IA', '19153', '25896IA0370003'),
+    sd = load('SD', '46005', '50305SD0310008');
+  const service = (p, tier = 'Tier 1') => drugService(p, [[tier, '000']]);
+  assert.equal(service(ia), 'Generic drugs');
+  assert.equal(service(sd, 'Tier 3'), 'Non-preferred brand drugs');
+  assert.equal(service({ ...ia, links: sd.links }), null);
+  assert.equal(service({ ...ia, suffix: '05' }), null);
+  assert.equal(
+    service(applySavings({ plan: ia, premium: 100 }, { credit: 0, variant: '05' }, -1).plan),
+    'Generic drugs',
+  );
+  for (const tier of [
+    'Preferred specialty',
+    'Specialty · Medical benefit',
+    'Tier 1 · Check eligibility',
+    'Not covered',
+  ])
+    assert.equal(service(ia, tier), null);
+});

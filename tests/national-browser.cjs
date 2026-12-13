@@ -2312,6 +2312,28 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
       }
       await audit();
     }
+    for (const [state, county, planId, price] of [
+      ['IA', '19153', '25896IA0370003', '$30.00'],
+      ['SD', '46005', '50305SD0310008', '$35.00'],
+    ]) {
+      await page.selectOption('#state', state);
+      await page.selectOption('#county', county);
+      await mode('medicines');
+      await page.waitForSelector('#drug:enabled');
+      await page.fill('#drug', 'pantoprazole 20mg');
+      await page
+        .locator('#drugChoices button')
+        .filter({ hasText: 'pantoprazole 20 MG Delayed Release Oral Tablet' })
+        .first()
+        .click();
+      await page.fill('#rxPrice', '100');
+      const wellmarkDrug = page.locator('#drugPlans article').filter({ hasText: planId });
+      assert.ok((await wellmarkDrug.textContent()).includes('First fill · ' + price));
+      assert.ok(
+        await wellmarkDrug.locator('a[href*="wellmark.adaptiverx.com/web/pdf"][href$="#page=165"]').count(),
+      );
+      await audit();
+    }
     await page.selectOption('#state', 'WI');
     await page.selectOption('#county', '55061');
     await mode('medicines');

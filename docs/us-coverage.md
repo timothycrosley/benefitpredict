@@ -19,7 +19,7 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 | Idaho | 2027 | 44 | 143 | 101 | 100 | 42 | 487 | 0 | 22,919 | 2,819 | 49 | 238 |
 | Illinois | 2026 | 102 | 285 | 264 | 231 | 25 | 2,769 | 1,705 | 154,263 | 45,554 | 190 | 522 |
 | Indiana | 2027 | 92 | 55 | 55 | 55 | 91 | 1,338 | 949 | 67,917 | 18,839 | 141 | 502 |
-| Iowa | 2027 | 99 | 71 | 61 | 61 | 73 | 870 | 558 | 35,692 | 11,590 | 118 | 121 |
+| Iowa | 2027 | 99 | 71 | 71 | 71 | 73 | 870 | 558 | 35,692 | 11,590 | 118 | 121 |
 | Kansas | 2027 | 105 | 57 | 57 | 57 | 91 | 795 | 541 | 35,397 | 15,798 | 138 | 174 |
 | Kentucky | 2026 | 120 | 85 | 78 | 16 | 107 | 1,509 | 855 | 49,929 | 8,063 | 101 | 640 |
 | Louisiana | 2027 | 64 | 105 | 105 | 105 | 24 | 1,680 | 998 | 40,328 | 20,189 | 160 | 554 |
@@ -45,7 +45,7 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 | Pennsylvania | 2027 | 67 | 326 | 102 | 102 | 39 | 3,617 | 1,292 | 176,865 | 11,454 | 182 | 502 |
 | Rhode Island | 2027 | 5 | 18 | 0 | 0 | 0 | 287 | 0 | 13,559 | 0 | 12 | 63 |
 | South Carolina | 2027 | 46 | 136 | 136 | 136 | 46 | 1,346 | 897 | 50,184 | 15,721 | 64 | 302 |
-| South Dakota | 2027 | 66 | 60 | 46 | 46 | 49 | 230 | 154 | 13,890 | 5,184 | 60 | 40 |
+| South Dakota | 2027 | 66 | 60 | 60 | 60 | 49 | 230 | 154 | 13,890 | 5,184 | 60 | 40 |
 | Tennessee | 2027 | 95 | 176 | 176 | 176 | 95 | 1,935 | 1,339 | 74,392 | 22,164 | 118 | 249 |
 | Texas | 2027 | 254 | 907 | 895 | 895 | 145 | 7,566 | 4,761 | 242,629 | 89,550 | 467 | 790 |
 | Utah | 2027 | 29 | 49 | 37 | 37 | 16 | 681 | 345 | 23,463 | 9,421 | 48 | 60 |
@@ -97,7 +97,7 @@ Local pricing covers 99 billing codes across the available schedules. 3,875 base
 
 Ambetter supplies billing group rates in 1,608 counties and Kaiser in 115. Both have data in 30 counties. Moda supplies billing group rates in 78 counties. Regence, BridgeSpan and Blue Cross Blue Shield of Wyoming and North Dakota provide prices in 170 counties, with Idaho limited to county benchmarks. Sanford adds county benchmarks in 93 counties without a direct plan match. These examples do not establish that a specific office provides a service.
 
-Using the 2026-12-09 CMS price snapshot, 3,983 products match an insurer list, including 1,146 priced per gram or milliliter. Of the matched products, 3,948 have an interpretable cost-sharing rule on at least one standard plan. The Rx estimates column counts the 4,600 plans with at least one such product. Individual restrictions, differing rules and missing local matches can still prevent a specific estimate.
+Using the 2026-12-09 CMS price snapshot, 3,983 products match an insurer list, including 1,146 priced per gram or milliliter. Of the matched products, 3,948 have an interpretable cost-sharing rule on at least one standard plan. The Rx estimates column counts the 4,624 plans with at least one such product. Individual restrictions, differing rules and missing local matches can still prevent a specific estimate.
 
 Another 153 Blue Cross NC plans support estimates after the visitor confirms the drug tier for Essential Q or QS. These plans are excluded from the automatic Rx estimates column.
 
@@ -105,7 +105,7 @@ Another 45 Kaiser plans support a prescription estimate using a pharmacy quote f
 
 5,012 plans have at least one searchable additional benefit. California, Colorado, DC, Georgia, Idaho, Maryland, Nevada, New Jersey, New York, Oregon, Pennsylvania, Rhode Island and Vermont use 2027 state files. Their historical 2026 catalogs are excluded from the totals.
 
-6,163 plans across 3,104 county areas. 4,965 plans have matched drug lists and 3,454 include insurer-level denial counts. 1,911 counties have rate examples.
+6,163 plans across 3,104 county areas. 4,989 plans have matched drug lists and 3,454 include insurer-level denial counts. 1,911 counties have rate examples.
 
 3,420,665 clinician listings (723,131 matched, 803,031 with Medicare telehealth evidence), 86,387 retail pharmacy registrations (36,289 matched), 5,154 hospitals and 17,561 health centers.
 

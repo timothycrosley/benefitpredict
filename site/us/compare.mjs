@@ -582,9 +582,28 @@ export function medicaList(plan) {
     return document;
 }
 
+const wellmark = /^(25896IA|50305SD)/;
 const careFirstExchange = /^(DC27-CF|(?:28137|45532|94084)MD)/;
 
 export function verifiedTierService(plan, tier) {
+  if (wellmark.test(plan.id)) {
+    const summary = plan.links?.['Summary of benefits'];
+    const prefix = 'https://public-cdn.wellmark.com/pdfs/sbc/2027/' + plan.id.slice(5, 7) + '/';
+    if (
+      plan.missingReduction ||
+      !summary?.startsWith(prefix) ||
+      (plan.suffix && plan.variants?.[plan.suffix]?.summary !== summary) ||
+      plan.links?.['Drug list'] !==
+        'https://wellmark.adaptiverx.com/webSearch/index?key=8F02B26A288102C27BAC82D14C006C6FC54D480F80409B686523E15BA50A3675'
+    )
+      return null;
+    const service = new Map([
+      ['Tier 1', 'Generic drugs'],
+      ['Tier 2', 'Preferred brand drugs'],
+      ['Tier 3', 'Non-preferred brand drugs'],
+    ]).get(tier);
+    return service && plan.benefits?.[service] ? service : null;
+  }
   if (careFirstExchange.test(plan.id)) {
     const chart = plan.links?.['Plan comparison'];
     const prefix = 'https://individual.carefirst.com/carefirst-resources/pdf/benefits-comparison-chart-';
@@ -915,6 +934,7 @@ export function drugService(plan, entries, ncTiers) {
   // California publishes the numbered tiers directly in its benefit designs.
   const tier = entries[0][0];
   if (
+    wellmark.test(plan.id) ||
     careFirstExchange.test(plan.id) ||
     plan.id?.startsWith('61589ID') ||
     plan.id?.startsWith('56503FL') ||
