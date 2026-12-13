@@ -497,9 +497,9 @@ def test_national_office_map_and_plan_years():
                 lat, lon = index["points"][z]
                 assert -90 <= lat <= 90 and -180 <= lon <= 180
             total = 0
-            assert {p.stem for p in folder.glob("*.json")} == set(index["groups"]) | {
-                "index"
-            }
+            assert {
+                p.stem for p in folder.glob("*.json") if p.stem != "facilities"
+            } == set(index["groups"]) | {"index"}
             for name in index["groups"]:
                 rows = json.loads((folder / (name + ".json")).read_bytes())
                 total += len(rows)
@@ -1769,3 +1769,43 @@ def test_louisiana_retail_schedules():
         records["97176LA0340010-06"]["charges"][1] == "20% up to $250 after deductible"
     )
     validate_lists(SITE, records)
+
+
+def test_local_facility_networks():
+    places = SITE / "places"
+    manifest = (places / "facilities.mjs").read_text()
+    counties = json.loads(manifest.split("Set(")[1].split(")")[0])
+    assert sorted(p.parent.name for p in places.glob("*/facilities.json")) == counties
+    covered = set()
+    for state in (SITE / "data").glob("??.json"):
+        current = state.parent / (state.stem + "27")
+        for county, (_, _, key) in json.loads(state.read_bytes()).items():
+            if county not in counties:
+                continue
+            covered.add(county)
+            path = (
+                current / (county + ".json")
+                if current.is_dir()
+                else state.parent / state.stem / (key + ".json")
+            )
+            plans = json.loads(path.read_bytes())
+            ids = {
+                p["id"] + ("@27" if current.is_dir() else "") for p in plans["plans"]
+            }
+            data = json.loads((places / county / "facilities.json").read_bytes())
+            assert data["year"] == plans["year"]
+            assert data["sites"] and data["matches"]
+            assert all(group and set(group) <= ids for group in data["matches"])
+            unique = set()
+            for kind, name, street, city, z, phone, group in data["sites"]:
+                assert (
+                    kind != "Pharmacy"
+                    and name
+                    and street
+                    and len(data["points"][z]) == 2
+                )
+                assert not phone or re.fullmatch(r"[0-9]{10}", phone)
+                assert 0 <= group < len(data["matches"])
+                unique.add((kind, name, street, city, z))
+            assert len(unique) == len(data["sites"])
+    assert sorted(covered) == counties and "37119" in covered

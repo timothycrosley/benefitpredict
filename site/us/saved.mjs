@@ -144,7 +144,10 @@ export function decode(raw) {
     !list(s.medicines) ||
     !s.medicines.every(label) ||
     !list(s.providers) ||
-    !s.providers.every((pair) => Array.isArray(pair) && label(pair[0]) && typeof pair[1] === 'boolean') ||
+    !s.providers.every(
+      (pair) =>
+        Array.isArray(pair) && label(pair[0]) && (typeof pair[1] === 'boolean' || pair[1] === 'facility'),
+    ) ||
     !list(s.basket) ||
     !s.basket.every(
       (item) =>

@@ -131,3 +131,4 @@ https://www.bcbsil.com/aca-json/il/medical_provider_INDIVIDUAL_IL1_BHD_1.json
 https://www.bcbsil.com/aca-json/il/medical_provider_INDIVIDUAL_IL1_BLF_1.json
 https://cms-machine-readable.cambiahealth.com/providers.json
 https://tools.sanfordhealthplan.com/json/providers.json
+https://assets.bcbsnc.com/assets/cms/data/providers-3.json

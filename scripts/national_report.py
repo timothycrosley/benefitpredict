@@ -23,6 +23,10 @@ def report():
     moda = set(refs["moda"])
     sizes = []
     directory_sizes = []
+    facility_plans = set()
+    facility_states = set()
+    facility_sizes = []
+    facility_rows = 0
     audit = json.loads(
         subprocess.check_output(
             ["node", Path(__file__).with_name("national_rx_audit.mjs")]
@@ -80,6 +84,14 @@ def report():
                 ):
                     c["stores"] += 1
             folder = US / "places" / fips
+            facilities = folder / "facilities.json"
+            if facilities.exists():
+                directory = read(facilities)
+                facility_sizes.append(len(gzip.compress(facilities.read_bytes(), 6)))
+                facility_rows += len(directory["sites"])
+                facility_states.add(code)
+                for group in directory["matches"]:
+                    facility_plans.update(group)
             doc = read(folder / "index.json")
             size = len(gzip.compress((folder / "index.json").read_bytes(), 6))
             c["clinicians"] += doc["count"]
@@ -194,6 +206,9 @@ def report():
     )
     print(
         f"\nComplete family deductible and out-of-pocket thresholds are available for {totals['family']:,} of {totals['plans']:,} base products. This requires both per-person and group amounts for all medical and drug balances. A missing drug threshold alone does not block a medical estimate."
+    )
+    print(
+        f"\nSeparate facility directories contain {facility_rows:,} location listings for {len(facility_plans):,} products across {len(facility_sizes):,} counties in {len(facility_states)} states. The median compressed file is {statistics.median(facility_sizes) / 1024:.1f} KiB. These listings may overlap the general hospital directory and do not establish individual clinician participation."
     )
     print(
         "\nThe median initial compressed county plan JSON is",

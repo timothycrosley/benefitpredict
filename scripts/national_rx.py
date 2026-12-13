@@ -35,6 +35,7 @@ def download(cache, url):
     directory = (
         url.startswith("https://providermrf.uhc.com/")
         or "/optumrx/providers/" in url
+        or url.startswith("https://assets.bcbsnc.com/assets/cms/data/providers-")
         or url == SANFORD_PHARMACIES
     )
     if path.exists() or (directory and path.with_suffix(".json.gz").exists()):

@@ -273,15 +273,16 @@
           <section id="directory" class="panel" hidden>
             <h2>Find local care</h2>
             <p>
-              Search for a clinician, practice or pharmacy. Choose a plan to see locations listed in its
-              directory. Missing matches can mean incomplete data. Confirm the location, availability and
+              Search for a clinician, practice, facility or pharmacy. Choose a plan to see locations listed in
+              its directory. Missing matches can mean incomplete data. Confirm the location, availability and
               preferred tier with your insurer. A listed provider or pharmacy can have higher costs than a
               preferred one.
             </p>
             <div class="fields">
               <label
                 >Show<select id="kind" disabled>
-                  <option>All facilities</option>
+                  <option value="All facilities">Hospitals, health centers &amp; pharmacies</option>
+                  <option value="Facility" id="facilityOption" hidden>Facilities by plan</option>
                   <option>Hospital</option>
                   <option>Health center</option>
                   <option>Pharmacy</option>
@@ -291,6 +292,7 @@
               <label
                 ><span id="searchLabel">Name, city or ZIP</span><input id="find" type="search" disabled
               /></label>
+              <label id="facilityField" hidden>Facility type<select id="facilityType"></select></label>
               <label id="networkField" hidden>Plan directory<select id="directoryPlan"></select></label>
               <label id="specialtyField" hidden>Specialty<select id="specialty"></select></label>
             </div>

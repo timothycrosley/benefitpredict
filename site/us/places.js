@@ -1,4 +1,5 @@
 // Local-only directory. Nothing typed in the search box is sent to a provider.
+import facilityCounties from './places/facilities.mjs';
 const $ = (id) => document.getElementById(id);
 let localPlans = [],
   pick,
@@ -9,7 +10,17 @@ let localPlans = [],
   selected,
   version = 0,
   results = [];
-let pendingSites, pendingDoctors;
+let pendingSites, pendingDoctors, pendingFacilities;
+function cachedFacilities() {
+  const county = id;
+  return (pendingFacilities ??= read(county + '/facilities').catch((err) => {
+    if (id === county) pendingFacilities = null;
+    throw err;
+  }));
+}
+function listingLabel(type, name, address, city, z, facility) {
+  return [facility ? type : '', name, address, city, z].filter(Boolean).join(' · ');
+}
 const planKey = (p) => p.directoryId || p.id;
 // Keep verification links independent of site matches. A member can look up
 // a location even when the local file has no listing for this plan.
@@ -68,7 +79,9 @@ export function clear() {
   id = data = doctors = selected = null;
   $('kind').disabled = $('find').disabled = true;
   limit = 15;
-  pendingDoctors = pendingSites = null;
+  pendingDoctors = pendingSites = pendingFacilities = null;
+  $('facilityField').hidden = $('facilityOption').hidden = true;
+  $('facilityType').replaceChildren();
   results = [];
   $('directoryPlan').replaceChildren();
   $('networkField').hidden = $('directoryNote').hidden = true;
@@ -88,6 +101,7 @@ export async function start(county, plans, choose, preset) {
   if (id !== county) {
     clear();
     id = county;
+    $('facilityOption').hidden = !facilityCounties.has(county);
   }
   const filter = $('directoryPlan');
   const previous = preset ? planKey(preset) : filter.value;
@@ -211,7 +225,8 @@ function list() {
       link.href = 'tel:+1' + phone.replace(/\D/g, '');
       row.append(link);
     }
-    if (type === 'Pharmacy' || provider) {
+    const facility = $('kind').value === 'Facility';
+    if (type === 'Pharmacy' || provider || facility) {
       const ids = provider ? doctors.matches?.[provider.group] || [] : data.matches[extra] || [];
       const matching = localPlans.filter(({ plan }) => ids.includes(plan.directoryId || plan.id));
       if (matching.length) {
@@ -221,14 +236,14 @@ function list() {
             matching.length +
             (matching.length === 1 ? ' plan' : ' plans') +
             ' listing this ' +
-            (provider ? 'clinician' : 'pharmacy'),
+            (provider ? 'clinician' : facility ? 'facility' : 'pharmacy'),
         );
         button.className = 'secondary';
         button.onclick = () =>
           pick(
-            [name, address, city, z].filter(Boolean).join(' · '),
+            listingLabel(type, name, address, city, z, facility),
             matching.map((row) => row.plan.id),
-            !!provider,
+            facility ? 'facility' : !!provider,
           );
         row.append(document.createElement('br'), button);
       } else row.append(node('p', 'Plan participation unverified'));
@@ -245,17 +260,31 @@ async function update() {
   const current = ++version;
   limit = 15;
   const kind = $('kind').value,
-    clinician = kind === 'Clinician';
+    clinician = kind === 'Clinician',
+    facility = kind === 'Facility';
+  $('facilityField').hidden = !facility;
   const q = $('find').value.trim().toUpperCase();
-  $('searchLabel').textContent = clinician ? 'Name, practice, street, city or ZIP' : 'Name, city or ZIP';
+  $('searchLabel').textContent = clinician
+    ? 'Name, practice, street, city or ZIP'
+    : 'Name, street, city or ZIP';
   $('geo').hidden = $('moreSites').hidden = true;
   $('remoteField').hidden = $('specialtyField').hidden = !clinician;
   $('sites').replaceChildren();
   $('placesStatus').textContent = 'Loading local listings…';
   try {
-    const [sites, info] = await Promise.all([cachedSites(), clinician ? cachedDoctors() : null]);
+    const [sites, info, facilities] = await Promise.all([
+      cachedSites(),
+      clinician ? cachedDoctors() : null,
+      facility ? cachedFacilities() : null,
+    ]);
     if (current !== version) return;
-    data = sites;
+    data = facilities ? { ...facilities, border: sites.border } : sites;
+    if (facilities && !$('facilityType').options.length) {
+      $('facilityType').replaceChildren(
+        new Option('All types', ''),
+        ...[...new Set(data.sites.map((row) => row[0]))].sort().map((type) => new Option(type, type)),
+      );
+    }
     if (info && !doctors) {
       doctors = info;
       $('specialty').replaceChildren(
@@ -263,7 +292,7 @@ async function update() {
         ...[...doctors.specialties].sort().map((s) => new Option(s, s)),
       );
     }
-    const network = clinician || kind === 'Pharmacy';
+    const network = clinician || facility || kind === 'Pharmacy';
     $('networkField').hidden = !network;
     const filter = network ? $('directoryPlan').value : '';
     const plan = localPlans.find(({ plan }) => planKey(plan) === filter)?.plan;
@@ -294,9 +323,22 @@ async function update() {
         };
         note.append(' ', reset);
       }
-      const [label, url] = clinician
-        ? ['Check the insurer’s directory ↗', plan?.links?.['Find providers']]
-        : pharmacyLink(plan) || [];
+      if (facility) {
+        const sources = new Set(
+          groups.flat().map((key) => (key.startsWith('11512NC') ? 'Blue Cross NC' : 'Ambetter')),
+        );
+        note.append(
+          ' Facility listings cover ' +
+            [...sources].sort().join(' and ') +
+            ' for ' +
+            data.year +
+            ' only. Confirm the exact address, service and individual clinician before booking.',
+        );
+      }
+      const [label, url] =
+        clinician || facility
+          ? ['Check the insurer’s directory ↗', plan?.links?.['Find providers']]
+          : pharmacyLink(plan) || [];
       if (url) {
         const link = node('a', label);
         link.href = url;
@@ -331,7 +373,9 @@ async function update() {
     } else {
       matches = data.sites.filter(
         (s) =>
-          (kind === 'All facilities' || s[0] === kind) &&
+          (facility
+            ? !$('facilityType').value || s[0] === $('facilityType').value
+            : kind === 'All facilities' || s[0] === kind) &&
           (!filter || listed.has(s[6])) &&
           s.slice(1, 5).join(' ').toUpperCase().includes(q),
       );
@@ -364,6 +408,7 @@ $('find').oninput = () => {
   update();
 };
 $('remoteOnly').onchange =
+  $('facilityType').onchange =
   $('directoryPlan').onchange =
   $('specialty').onchange =
     () => {
@@ -379,14 +424,19 @@ $('mapArea').onchange = () => {
 // and matching plan IDs can change with each directory refresh.
 export async function restoreListings(county, plans, choices) {
   const matches = new Map();
-  for (const clinician of [false, true]) {
-    const wanted = new Set(choices.filter(([, doctor]) => doctor === clinician).map(([label]) => label));
+  for (const category of [false, true, 'facility']) {
+    const facility = category === 'facility';
+    const clinician = category === true;
+    if (facility && !facilityCounties.has(county)) continue;
+    const wanted = new Set(choices.filter(([, value]) => value === category).map(([label]) => label));
     if (!wanted.size) continue;
-    const source = clinician ? await readDoctors(county) : await read(county);
+    const source = clinician
+      ? await readDoctors(county)
+      : await read(facility ? county + '/facilities' : county);
     for (const row of clinician ? source.rows : source.sites) {
       const [type, name, address, city, z] = listing(row, source);
-      if (!clinician && type !== 'Pharmacy') continue;
-      const label = [name, address, city, z].filter(Boolean).join(' · ');
+      if (!clinician && !facility && type !== 'Pharmacy') continue;
+      const label = listingLabel(type, name, address, city, z, facility);
       if (!wanted.has(label)) continue;
       const ids = source.matches?.[row[clinician ? 4 : 6]] || [];
       const found = plans.filter((plan) => ids.includes(planKey(plan))).map((plan) => plan.id);
