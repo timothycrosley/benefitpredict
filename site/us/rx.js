@@ -6,6 +6,7 @@ import {
   drugService,
   pharmacyNote,
   ncDirectory,
+  tierDirectory,
   ncList,
   formularyRows,
   historicalNote,
@@ -137,27 +138,36 @@ function editor(name, mapped, outputs) {
   form.append(info, status, add);
   const ncTiers = {};
   const directories = new Set(
-    outputs.map(({ plan }) => ncDirectory(plan, mapped.get(plan.id))).filter(Boolean),
+    outputs.map(({ plan }) => tierDirectory(plan, mapped.get(plan.id))).filter(Boolean),
   );
   if (directories.size) {
     form.append(
       node(
         'p',
-        'Blue Cross NC lists this medicine without its tier. Check the exact dose and form in each drug list. Leave a tier blank to see possible first-fill prices. Only confirmed tiers or plans with one price across all tiers count toward annual estimates for Blue Cross NC.',
+        directories.has('RxCore')
+          ? 'Select Health groups two generic tiers together. Check your exact drug, dose and form in RxCore. Where tiers 2 and 3 cost different amounts, confirm the tier to include this prescription in annual costs.'
+          : 'Blue Cross NC lists this medicine without its tier. Check the exact dose and form in each drug list. Leave a tier blank to see possible first-fill prices. Only confirmed tiers or plans with one price across all tiers count toward annual estimates for Blue Cross NC.',
         'small',
       ),
     );
     for (const key of [...directories].sort()) {
-      const title = key === 'Q' ? 'Essential Q (D)' : 'Essential QS (F)';
+      const selectPlan =
+        key === 'RxCore' && outputs.find(({ plan }) => tierDirectory(plan, mapped.get(plan.id)) === key).plan;
+      const title = selectPlan
+        ? 'Select Health RxCore (6 tiers)'
+        : key === 'Q'
+          ? 'Essential Q (D)'
+          : 'Essential QS (F)';
       const link = node('a', 'Check ' + title + ' ↗');
-      link.href = ncList(key);
+      link.href = selectPlan ? selectPlan.links['Drug list'] : ncList(key);
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
       const label = node('label', title + ' · confirmed tier');
       const select = node('select', '');
       select.id = 'rxTier' + key;
       select.add(new Option('Unknown', ''));
-      for (let i = 1; i <= (key === 'Q' ? 5 : 4); i++) select.add(new Option('Tier ' + i, String(i)));
+      for (let i = selectPlan ? 2 : 1; i <= (selectPlan ? 3 : key === 'Q' ? 5 : 4); i++)
+        select.add(new Option('Tier ' + i, String(i)));
       select.onchange = () => {
         if (select.value) ncTiers[key] = Number(select.value);
         else delete ncTiers[key];
@@ -176,18 +186,19 @@ function editor(name, mapped, outputs) {
     let count = 0;
     const valid = price.validity.valid && fills.validity.valid && (!benchmark || units.validity.valid);
     for (const { plan, output } of outputs) {
-      const key = ncDirectory(plan, mapped.get(plan.id));
+      const key = tierDirectory(plan, mapped.get(plan.id));
       const fill = (tiers) =>
         estimateCare(plan, [{ rules: mapped, allowed: price.valueAsNumber, ncTiers: tiers, memberAge }]);
       if (valid && key && !ncTiers[key]) {
-        const costs = plan.retail.charges.map((_, i) => fill({ [key]: i + 1 })?.owe);
+        const tiers = key === 'RxCore' ? [2, 3] : plan.retail.charges.map((_, i) => i + 1);
+        const costs = tiers.map((i) => fill({ [key]: i })?.owe);
         const low = Math.min(...costs),
           high = Math.max(...costs);
         output.textContent = Number.isFinite(high)
           ? 'Possible first fill · ' +
             format.format(low) +
             (low === high ? '' : ' to ' + format.format(high)) +
-            ' · Confirm your Essential ' +
+            (key === 'RxCore' ? ' · Confirm your ' : ' · Confirm your Essential ') +
             key +
             ' tier above for yearly costs.'
           : 'Confirm drug tier and deductible.';
@@ -320,11 +331,19 @@ function show(name) {
             : verifiedTierService(plan, tier);
         if (service || (plan.retail && tier === 'TIER-FOUR')) {
           const link = node('a', 'Plan benefit summary ↗');
-          link.href = plan.links['Summary of benefits'] || plan.links['Geisinger plan guide'];
+          link.href =
+            plan.links['Member payment summary'] ||
+            plan.links['Summary of benefits'] ||
+            plan.links['Geisinger plan guide'];
           const detail = node(
             'p',
             service
               ? 'One-month retail cost sharing · ' +
+                  (plan.links['Member payment summary'] && /^Tier /.test(service)
+                    ? (tier === 'GENERIC' && plan.benefits['Tier 6 drugs']
+                        ? 'Tiers 2 and 3'
+                        : service.replace(' drugs', '')) + ' · '
+                    : '') +
                   plan.benefits[service] +
                   (plan.blueRetail
                     ? '. ' + pharmacyNote(plan) + ' '
@@ -370,6 +389,17 @@ function show(name) {
           'muted',
         ),
       );
+    if (tierDirectory(plan, rules) === 'RxCore') {
+      const guide = node('a', 'Member payment summary ↗');
+      guide.href = plan.links['Member payment summary'];
+      const amounts = node(
+        'p',
+        'Tier 2 · ' + plan.benefits['Tier 2 drugs'] + ' · Tier 3 · ' + plan.benefits['Tier 3 drugs'] + ' · ',
+        'small',
+      );
+      amounts.append(guide);
+      row.append(amounts);
+    }
     if (ncDirectory(plan, rules)) {
       const detail = node('details', '');
       detail.append(node('summary', 'See 30-day retail costs by tier'));
@@ -426,7 +456,7 @@ function show(name) {
   );
   if (
     outputs.some(
-      ({ plan }) => drugService(plan, mapped.get(plan.id)) || ncDirectory(plan, mapped.get(plan.id)),
+      ({ plan }) => drugService(plan, mapped.get(plan.id)) || tierDirectory(plan, mapped.get(plan.id)),
     )
   ) {
     list.append(editor(name, mapped, outputs));

@@ -8,7 +8,7 @@ import { storageKey, snapshot, decode, restoreFields, shortlist, parseShortlist 
 import { showStateHelp } from './assistance.js';
 import {
   displayDrugTier,
-  ncDirectory,
+  tierDirectory,
   attachHistorical,
   historicalNote,
   attachRetail,
@@ -817,11 +817,12 @@ function card(
           if (note) line.append(' · ' + note);
           continue;
         }
-        const key = ncDirectory(p, entries);
+        const key = tierDirectory(p, entries);
         const picked = key && basket.find((item) => item.rules && item.service === name)?.ncTiers?.[key];
         line.append(
-          (picked ? 'Essential ' + key + ' · Tier ' + picked + ' (your selection)' : displayDrugTier(tier)) +
-            ' ',
+          (picked
+            ? (key === 'RxCore' ? '' : 'Essential ') + key + ' · Tier ' + picked + ' (your selection)'
+            : displayDrugTier(tier)) + ' ',
         );
         for (const [i, text] of ['Preapproval required', 'Step therapy', 'Quantity limit'].entries())
           if (flags[i] === '1') line.append(element('span', text, 'flag'));
@@ -1353,7 +1354,7 @@ function render() {
           : '') +
         (item.ncTiers
           ? Object.entries(item.ncTiers)
-              .map(([key, tier]) => ' · Essential ' + key + ' tier ' + tier)
+              .map(([key, tier]) => (key === 'RxCore' ? ' · ' : ' · Essential ') + key + ' tier ' + tier)
               .join('')
           : '') +
         (item.reference ? ' (' + item.reference + ')' : '') +

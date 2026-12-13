@@ -477,7 +477,42 @@ const ncBronze = {
 
 // Match the current variant and summary before using a published schedule.
 // The same HIOS ID can have different benefits in an older catalog.
+const selectHealth = /^(26002ID|84445NV|55584CO)/;
+
+function selectTier(plan, tier, confirmed) {
+  const n = plan.benefits?.['Tier 6 drugs'] ? 6 : 5;
+  const state = plan.id.slice(5, 7).toLowerCase();
+  const list =
+    'https://selecthealth.rxeob.com/mdb_sh/public/router?account=rxc_t' + n + '_' + state + '_ds_27';
+  const payment = plan.links?.['Member payment summary'];
+  if (
+    plan.missingReduction ||
+    plan.links?.['Drug list'] !== list ||
+    !/^https:\/\/selecthealth[.]org\/files\/mps\/I[A-Z0-9]+_20270101_GGGGGGGG_GGGG_GGGG[.]pdf$/.test(
+      payment,
+    ) ||
+    (plan.suffix && plan.variants?.[plan.suffix]?.payment !== payment)
+  )
+    return null;
+  const index = [
+    'ZERO-COST-SHARE-PREVENTIVE',
+    'GENERIC',
+    'PREFERRED-BRAND',
+    'NON-PREFERRED-BRAND',
+    'SPECIALTY',
+  ].indexOf(tier);
+  if (index < 0) return null;
+  let number = index === 0 ? 1 : n - 4 + index;
+  if (index === 1 && n === 6 && plan.benefits['Tier 2 drugs'] !== plan.benefits['Tier 3 drugs']) {
+    if (![2, 3].includes(confirmed)) return null;
+    number = confirmed;
+  }
+  const label = 'Tier ' + number + ' drugs';
+  return plan.benefits?.[label] ? label : null;
+}
+
 export function verifiedTierService(plan, tier) {
+  if (selectHealth.test(plan.id)) return selectTier(plan, tier);
   if (plan.id?.startsWith('11512NC')) {
     const document = ncBronze[plan.id.slice(7)];
     if (!document || tier !== 'GENERIC-BRAND-SPECIALTY' || plan.missingReduction || plan.suffix) return null;
@@ -641,8 +676,22 @@ export function ncDirectory(plan, entries) {
   return key;
 }
 
+export function tierDirectory(plan, entries) {
+  if (
+    selectHealth.test(plan.id) &&
+    entries?.length === 1 &&
+    entries[0][0] === 'GENERIC' &&
+    !selectTier(plan, 'GENERIC') &&
+    selectTier(plan, 'GENERIC', 2) &&
+    selectTier(plan, 'GENERIC', 3)
+  )
+    return 'RxCore';
+  return ncDirectory(plan, entries);
+}
+
 export function drugService(plan, entries, ncTiers) {
   if (!entries || entries.length !== 1) return null;
+  if (selectHealth.test(plan.id)) return selectTier(plan, entries[0][0], ncTiers?.RxCore);
   if (ncTiers && plan.retail?.nc) {
     const key = ncDirectory(plan, entries);
     if (key) {

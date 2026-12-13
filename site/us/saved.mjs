@@ -167,17 +167,18 @@ export function decode(raw) {
         (!item.benchmark || validFill(item)) &&
         (item.ncTiers === undefined ||
           (item.medicine &&
-            s.state === 'NC' &&
+            ['NC', 'CO', 'ID', 'NV'].includes(s.state) &&
             s.year === 2027 &&
             item.ncTiers &&
             typeof item.ncTiers === 'object' &&
             !Array.isArray(item.ncTiers) &&
-            Object.entries(item.ncTiers).every(
-              ([key, tier]) =>
-                ['Q', 'QS'].includes(key) &&
-                Number.isInteger(tier) &&
-                tier >= 1 &&
-                tier <= (key === 'Q' ? 5 : 4),
+            Object.entries(item.ncTiers).every(([key, tier]) =>
+              s.state !== 'NC'
+                ? key === 'RxCore' && [2, 3].includes(tier)
+                : ['Q', 'QS'].includes(key) &&
+                  Number.isInteger(tier) &&
+                  tier >= 1 &&
+                  tier <= (key === 'Q' ? 5 : 4),
             ))) &&
         (item.reference == null || label(item.reference)) &&
         !(item.preset && item.medicine),

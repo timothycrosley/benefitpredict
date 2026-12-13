@@ -1449,7 +1449,7 @@ test('Personal quote calculations require explicit care and premium and never re
     assert.equal(quote(...args), null);
 });
 
-import { ncDirectory } from '../site/us/compare.mjs';
+import { ncDirectory, tierDirectory, drugService } from '../site/us/compare.mjs';
 
 test('Blue Cross NC confirmed tiers use only the matching drug list, year and schedule', () => {
   const read = (path) => JSON.parse(readFileSync(new URL('../site/us/' + path + '.json', import.meta.url)));
@@ -1488,6 +1488,69 @@ test('Blue Cross NC confirmed tiers use only the matching drug list, year and sc
   assert.equal(seen.size, 153);
 });
 
+test('Select Health matches exact 2027 plans and preserves both possible generic tiers', () => {
+  const read = (path) => JSON.parse(readFileSync(new URL('../site/us/' + path + '.json', import.meta.url)));
+  let different = 0,
+    variants = 0;
+  for (const [state, count] of [
+    ['CO', 22],
+    ['NV', 10],
+    ['ID', 37],
+  ]) {
+    const mapping = read('rx/2027/' + state);
+    const plans = new Map();
+    for (const county of Object.keys(read('data/' + state)))
+      for (const plan of read('data/' + state + '27/' + county).plans)
+        if (plan.issuer.startsWith('Select')) plans.set(plan.id, plan);
+    assert.equal(plans.size, count);
+    for (const base of plans.values()) {
+      const data = read('rx/2027/' + mapping[base.id]);
+      assert.equal(data.year, 2027);
+      assert.deepEqual(data.sources, [
+        'https://ebu.intermountainhealthcare.org/shprovider/' + state.toLowerCase() + '_exchange_drugs.json',
+      ]);
+      const entries = data.rows.filter((r) => r[2] === '251872').map((r) => data.rules[r[1]]);
+      assert.deepEqual(entries, [['GENERIC', '000']]);
+      for (const suffix of ['', ...Object.keys(base.variants || {})]) {
+        const p = suffix ? applySavings({ plan: base }, { variant: suffix, credit: 0 }, -1).plan : base;
+        if (suffix) variants++;
+        const cost = (plan, tier) =>
+          estimateCare(plan, [
+            { allowed: 200, rules: new Map([[plan.id, entries]]), ncTiers: { RxCore: tier } },
+          ])?.owe;
+        assert.equal(cost({ ...p, links: {} }, 2), undefined);
+        assert.equal(cost({ ...p, missingReduction: true }, 2), undefined);
+        const n = p.benefits['Tier 6 drugs'] ? 6 : 5;
+        for (const [i, tier] of [
+          'ZERO-COST-SHARE-PREVENTIVE',
+          'PREFERRED-BRAND',
+          'NON-PREFERRED-BRAND',
+          'SPECIALTY',
+        ].entries()) {
+          const label = 'Tier ' + (i === 0 ? 1 : n - 3 + i) + ' drugs';
+          assert.equal(drugService(p, [[tier, '000']]), label);
+        }
+        if (n === 6 && p.benefits['Tier 2 drugs'] !== p.benefits['Tier 3 drugs']) {
+          if (!suffix) different++;
+          assert.equal(tierDirectory(p, entries), 'RxCore');
+          assert.equal(cost(p), undefined);
+          assert.equal(cost(p, 4), undefined);
+          for (const t of [2, 3])
+            assert.equal(
+              cost(p, t),
+              estimateCare(p, [{ allowed: 200, service: 'Tier ' + t + ' drugs' }]).owe,
+            );
+        } else {
+          assert.equal(tierDirectory(p, entries), null);
+          assert.ok(Number.isFinite(cost(p)));
+        }
+      }
+    }
+  }
+  assert.equal(different, 55);
+  assert.equal(variants, 84);
+});
+
 test('Local prescription snapshots keep confirmed tiers separate and reject invalid choices', () => {
   const data = snapshot(
     {
@@ -1503,7 +1566,18 @@ test('Local prescription snapshots keep confirmed tiers separate and reject inva
     (key) => ({ value: key, checked: false, hidden: false }),
   );
   assert.deepEqual(decode(JSON.stringify(data)).basket[0].ncTiers, { Q: 5, QS: 2 });
-  for (const ncTiers of [{ Q: 0 }, { QS: 5 }, { Q: '1' }, { other: 1 }]) {
+  const idaho = {
+    ...data,
+    state: 'ID',
+    county: '16001',
+    basket: [{ ...data.basket[0], ncTiers: { RxCore: 3 } }],
+  };
+  assert.deepEqual(decode(JSON.stringify(idaho)).basket[0].ncTiers, { RxCore: 3 });
+  for (const tier of [1, 4, '2']) {
+    idaho.basket[0].ncTiers.RxCore = tier;
+    assert.throws(() => decode(JSON.stringify(idaho)));
+  }
+  for (const ncTiers of [{ RxCore: 2 }, { Q: 0 }, { QS: 5 }, { Q: '1' }, { other: 1 }]) {
     data.basket[0].ncTiers = ncTiers;
     assert.throws(() => decode(JSON.stringify(data)));
   }

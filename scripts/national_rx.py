@@ -22,6 +22,13 @@ SUPPLEMENT = (
 )
 
 
+SELECT = {
+    url: url.replace("_drugs.json", "_plans.json")
+    for url in SUPPLEMENT
+    if url.startswith("https://ebu.intermountainhealthcare.org/")
+}
+
+
 def filename(cache, url):
     return cache / (
         url.split("/")[-1]
@@ -142,6 +149,69 @@ def check_sources(out, unavailable):
             )
 
 
+def verify_select(cache, url, items):
+    """Require the one-month schedule in the exchange file to agree with the reviewed member summary."""
+    state = url.split("/")[-1][:2].upper()
+    plans = {
+        p["id"]: p
+        for path in (US / "data" / (state + "27")).glob("*.json")
+        for p in json.loads(path.read_bytes())["plans"]
+        if p["issuer"] in ("SelectHealth", "Select Health")
+    }
+    if (
+        len(plans) != {"ID": 37, "NV": 10, "CO": 22}[state]
+        or items.keys() != plans.keys()
+    ):
+        raise ValueError("Check Select Health plan roster " + state)
+    labels = [
+        "ZERO-COST-SHARE-PREVENTIVE",
+        "GENERIC",
+        "PREFERRED-BRAND",
+        "NON-PREFERRED-BRAND",
+        "SPECIALTY",
+    ]
+    schedules = defaultdict(set)
+    for plan in json.loads(filename(cache, SELECT[url]).read_bytes()):
+        pid = plan["plan_id"]
+        if pid not in plans or 2027 not in plan["years"]:
+            continue
+        tiers = plan["formulary"]
+        if [r["drug_tier"] for r in tiers] != labels:
+            raise ValueError(pid)
+        charges = []
+        for r in tiers:
+            (retail,) = [
+                q
+                for q in r["cost_sharing"]
+                if q["pharmacy_type"] == "1-MONTH-IN-NETWORK-RETAIL"
+            ]
+            amount, rate = retail["copay_amount"], retail["coinsurance_rate"]
+            if amount and rate:
+                raise ValueError(pid)
+            charges.append(
+                f"${amount:g}"
+                if amount
+                else f"{100 * rate:g}%"
+                if rate
+                else "No Charge"
+            )
+        schedules[pid].add(tuple(charges))
+    for pid, p in plans.items():
+        # The feed collapses both generic tiers into one and reports the higher charge.
+        # Do not use it to price an individual generic when the two amounts differ.
+        n = 6 if "Tier 6 drugs" in p["benefits"] else 5
+        schedule = tuple(
+            p["benefits"][f"Tier {i} drugs"].removesuffix(" after deductible")
+            for i in [1, *range(n - 3, n + 1)]
+        )
+        if (
+            schedule not in schedules[pid]
+            or len(items[pid]) < 3500
+            or {r[1] for r in items[pid]} != set(labels)
+        ):
+            raise ValueError("Review Select Health drug tiers " + pid)
+
+
 def publish(cache, out, *, supplement=False):
     plans = {}
     for path in (US / "data").glob("??27/*.json" if supplement else "??/*.json"):
@@ -167,6 +237,8 @@ def publish(cache, out, *, supplement=False):
             unavailable.add(url)
             print("Skipped", url, e, flush=True)
             continue
+        if supplement and url in SELECT:
+            verify_select(cache, url, items)
         for pid, values in items.items():
             grouped[pid].update(values)
             links[pid].add(url)
@@ -260,7 +332,7 @@ if __name__ == "__main__":
             list(
                 pool.map(
                     lambda url: download(args.cache, url),
-                    sorted(set(SOURCES + SUPPLEMENT)),
+                    sorted(set(SOURCES + SUPPLEMENT + list(SELECT.values()))),
                 )
             )
     publish(args.cache, args.out)

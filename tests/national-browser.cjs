@@ -1155,6 +1155,23 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     assert.match(await page.textContent('#bill'), /25\.00/);
     await audit();
     await mode('results');
+    await mode('medicines');
+    await page.waitForSelector('#drug:enabled');
+    await page.fill('#drug', 'pantoprazole 20mg');
+    await page
+      .locator('#drugChoices button')
+      .filter({ hasText: 'pantoprazole 20 MG Delayed Release Oral Tablet' })
+      .click();
+    await page.waitForSelector('#rxTierRxCore');
+    const selectRx = page.locator('#drugPlans article').filter({ hasText: '26002ID0010068' });
+    assert.match(await selectRx.textContent(), /Possible first fill/);
+    await page.fill('#rxPrice', '100');
+    await page.selectOption('#rxTierRxCore', '2');
+    assert.match(await selectRx.textContent(), /First fill · \$15[.]00/);
+    await page.selectOption('#rxTierRxCore', '3');
+    assert.match(await selectRx.textContent(), /First fill · \$35[.]00/);
+    await audit();
+    await mode('results');
     await page.selectOption('#state', 'NY');
     await page.selectOption('#county', '36061');
     await page.waitForSelector('#tier');
