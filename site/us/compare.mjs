@@ -46,6 +46,16 @@ export function povertyGuideline(state, size) {
 }
 
 export function federal2027(rows, state, size, income, ages = []) {
+  // Use all local Silver plans before applying any display filters.
+  const silver = rows
+    .filter((row) => row.plan.metal === 'Silver' && row.premium != null)
+    .map((row) => Math.round(row.premium * row.plan.ehb))
+    .sort((a, b) => a - b);
+  if (silver.length < 2) return null;
+  return benchmarkSavings2027(silver[1], state, size, income, ages);
+}
+
+export function benchmarkSavings2027(benchmark, state, size, income, ages = []) {
   const percent = (income * 100) / povertyGuideline(state, size);
   if (percent < 100 || (percent > 400 && state !== 'RI')) return null;
   const brackets = [
@@ -56,21 +66,15 @@ export function federal2027(rows, state, size, income, ages = []) {
     [250, 300, 8.66, 10.22],
     [300, 401, 10.22, 10.22],
   ];
-  // Use all local Silver plans before applying any display filters.
-  const silver = rows
-    .filter((row) => row.plan.metal === 'Silver' && row.premium != null)
-    .map((row) => Math.round(row.premium * row.plan.ehb))
-    .sort((a, b) => a - b);
-  if (silver.length < 2) return null;
   // HealthSource RI 2027 RIMAP parameters, page 3. Above 400% FPL,
   // income must be the only reason federal credits are unavailable.
   if (percent > 400) {
-    const stateCredit = Math.max(0, Math.round(silver[1] - (income * 18) / 12));
+    const stateCredit = Math.max(0, Math.round(benchmark - (income * 18) / 12));
     return { credit: 0, variant: null, percent, stateCredit };
   }
   const [lo, hi, start, end] = brackets.find(([, top]) => percent < top);
   const contribution = (income * (start + ((percent - lo) / (hi - lo)) * (end - start))) / 12;
-  const credit = Math.max(0, Math.round(silver[1] - contribution));
+  const credit = Math.max(0, Math.round(benchmark - contribution));
   const variant = percent <= 150 ? '06' : percent <= 200 ? '05' : percent <= 250 ? '04' : null;
   if (state === 'MD') {
     // MHBE 2027 final subsidy parameters, pp. 21 and 25. Interpolate
@@ -90,7 +94,7 @@ export function federal2027(rows, state, size, income, ages = []) {
         : 0;
     const stateCredit = Math.max(
       0,
-      Math.round(silver[1] - (income * Math.max(0, share - young)) / 12) - credit,
+      Math.round(benchmark - (income * Math.max(0, share - young)) / 12) - credit,
     );
     return { credit, variant, percent, stateCredit };
   }
@@ -106,12 +110,12 @@ export function federal2027(rows, state, size, income, ages = []) {
   }
   if (state === 'RI' && percent < 200) {
     const share = (Math.max(0, percent - 150) * 2) / 50;
-    const stateCredit = Math.max(0, Math.round(silver[1] - (income * share) / 12) - credit);
+    const stateCredit = Math.max(0, Math.round(benchmark - (income * share) / 12) - credit);
     return { credit, variant, percent, stateCredit };
   }
   if (state === 'CA' && percent <= 200) {
     const share = percent <= 150 ? 0 : 2.8 + ((percent - 150) * (5.28 - 2.8)) / 50;
-    const stateCredit = Math.max(0, Math.round(silver[1] - (income * share) / 12) - credit);
+    const stateCredit = Math.max(0, Math.round(benchmark - (income * share) / 12) - credit);
     return { credit, variant, percent, stateCredit };
   }
   return { credit, variant, percent };

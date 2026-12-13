@@ -63,6 +63,8 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 
 1,385 base plans match a reviewed 2027 insurer rewards program (Health Perks 363, My Health Pays 538, Oscar Unlocks 484). These are program matches, not individual eligibility determinations. Rewards are excluded by default.
 
+Separate 2027 premium benchmarks and personal quote comparisons cover 614 county areas in CO, CT, DC, IL, KY, MA, ME, MN, NM, OR, VA. Of these, 513 have only historical 2026 plan catalogs. Benchmarks are excluded from plan-level coverage counts.
+
 121,065 of 123,693 plan listings in 2027 catalogs have a base premium at age 40 for at least one rating area in the county. This counts each plan once per county before eligibility, ZIP restrictions and savings. Manually entered quotes are excluded.
 
 Missing base premiums by market · CO 2,617, DC 11.

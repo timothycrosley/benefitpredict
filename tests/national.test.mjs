@@ -1363,3 +1363,36 @@ test('Select Health replaces Idaho chart amounts and applies the matching Silver
   assert.equal(estimateCare(blue, [{ service: 'Preferred brand drugs', allowed: 75 }], 1100).owe, 30);
   assert.equal(estimateCare(blue, [{ service: 'Preferred specialty drugs', allowed: 1000 }], 1100).owe, 300);
 });
+
+import { householdRates, quote } from '../site/us/benchmarks.mjs';
+import { benchmarkSavings2027 } from '../site/us/compare.mjs';
+
+test('2027 reference prices respect county ZIP, age bands and published family examples', () => {
+  const load = (state) =>
+    JSON.parse(readFileSync(new URL('../site/us/premiums/' + state + '2027.json', import.meta.url)));
+  const { curve, counties } = load('MA');
+  const county = counties['25003'];
+  assert.equal(householdRates(curve, county, [40]), null);
+  assert.equal(householdRates(curve, county, [40], '99999'), null);
+  assert.deepEqual(householdRates(curve, county, [40], '01008'), [45515, 72973]);
+  const mn = load('MN');
+  const rates = (ages) => householdRates(mn.curve, mn.counties['27001'], ages);
+  assert.equal(rates([40])[1], 57302);
+  assert.equal(rates([2, 40])[1], 99897);
+  assert.deepEqual(rates([40, 12, 7, 4, 0]), rates([40, 12, 7, 4]));
+  assert.equal(rates([65]), null);
+  assert.equal(benchmarkSavings2027(57302, 'MN', 1, 31920).credit, 39267);
+});
+
+test('Personal quote calculations require explicit care and premium and never reapply credits', () => {
+  assert.deepEqual(quote('0', '0', ''), { annual: 0, total: 0, high: null });
+  assert.deepEqual(quote('100.25', '30', '500'), { annual: 120300, total: 123300, high: 170300 });
+  for (const args of [
+    ['', '0', ''],
+    ['0', '', ''],
+    ['-1', '3', ''],
+    ['1', '200', '100'],
+    ['2.999', '1', ''],
+  ])
+    assert.equal(quote(...args), null);
+});

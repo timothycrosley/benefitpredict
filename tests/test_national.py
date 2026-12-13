@@ -2001,3 +2001,32 @@ def test_select_health_2027_schedules():
                 if "Primary care" in v["virtualCare"]:
                     assert v["benefits"]["Virtual care"] == "No Charge"
     assert seen == set(DOCUMENTS) and len(seen) == 153
+
+
+def test_separate_2027_reference_prices():
+    from scripts.national_premiums import STATES as reference_states
+
+    total = split = 0
+    for code in reference_states:
+        data = json.loads((SITE / "premiums" / (code + "2027.json")).read_text())
+        areas = data["counties"]
+        assert (
+            areas.keys()
+            == json.loads((SITE / "data" / (code + ".json")).read_text()).keys()
+        )
+        assert len(data["curve"]) == 51
+        assert data["curve"][26] == {"MA": 1393, "DC": 975}.get(code, 1278)
+        total += len(areas)
+        for row in areas.values():
+            for rates in row["rates"]:
+                assert len(rates) == (3 if code == "ME" else 2)
+                assert all(isinstance(amount, int) and amount > 0 for amount in rates)
+            if len(row["rates"]) > 1:
+                split += 1
+                assert code == "MA"
+                assert all(re.fullmatch(r"0\d{4}", z) for z in row["zips"])
+                assert set(row["zips"].values()) == set(range(len(row["rates"])))
+        if code == "MN":
+            for fips in ("27169", "27157", "27055", "27045"):
+                assert areas[fips]["rates"][0][1] == 65329 * 12
+    assert (total, split) == (614, 9)

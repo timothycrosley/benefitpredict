@@ -187,6 +187,18 @@ def report():
         + ", ".join(f"{name} {count:,}" for name, count in sorted(rewards.items()))
         + "). These are program matches, not individual eligibility determinations. Rewards are excluded by default."
     )
+    references = {
+        p.stem[:2]: len(read(p)["counties"])
+        for p in sorted((US / "premiums").glob("??2027.json"))
+    }
+    historical = sum(
+        n
+        for code, n in references.items()
+        if not (US / "data" / (code + "27")).is_dir()
+    )
+    print(
+        f"\nSeparate 2027 premium benchmarks and personal quote comparisons cover {sum(references.values()):,} county areas in {', '.join(references)}. Of these, {historical:,} have only historical 2026 plan catalogs. Benchmarks are excluded from plan-level coverage counts."
+    )
     missing = examples["missingPremiums"]
     priced = examples["listings"] - sum(missing.values())
     print(

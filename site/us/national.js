@@ -147,6 +147,9 @@ function resetLocation() {
   videoData = travelData = null;
   $('video').checked = false;
   $('rewards').checked = false;
+  $('currentPremiums').open = false;
+  $('currentPremiums').hidden = true;
+  $('currentPremiums').querySelector('div').replaceChildren();
   $('standardDesigns').open = false;
   $('standardDesigns').hidden = true;
   $('standardDesigns').querySelector('div').replaceChildren();
@@ -2277,6 +2280,21 @@ async function load(file) {
   return response.json();
 }
 
+$('currentPremiums').ontoggle = () => {
+  const panel = $('currentPremiums');
+  const target = panel.querySelector('div');
+  if (!panel.open || panel.hidden || target.querySelector('input')) return;
+  const fips = county.value;
+  const code = state.value;
+  const slot = element('div', 'Loading 2027 premiums…');
+  target.replaceChildren(slot);
+  import('./benchmarks.mjs')
+    .then((m) => m.show(slot, code, fips, exchanges[code]))
+    .catch(() => {
+      slot.textContent = 'Unable to load 2027 premiums. Close and reopen to retry.';
+    });
+};
+
 $('standardDesigns').ontoggle = () => {
   const panel = $('standardDesigns');
   const target = panel.querySelector('div');
@@ -2304,6 +2322,11 @@ async function selectCounty() {
   history.replaceState(null, '', '#' + state.value + (id ? '/' + id : '') + (archive ? '/2026' : ''));
   hide(id ? 'Loading plans…' : 'Choose a county to see its plans.');
   if (!id) return;
+  if (!archive && ['CO', 'DC', 'OR', 'CT', 'IL', 'KY', 'MA', 'ME', 'MN', 'NM', 'VA'].includes(state.value)) {
+    $('currentPremiums').hidden = false;
+    $('currentPremiums').querySelector('summary').textContent =
+      '2027 · Estimate premiums and compare quotes in ' + counties[id][0];
+  }
   $('standardDesigns').hidden = !['CT', 'MN', 'ME'].includes(state.value);
   $('standardDesigns').querySelector('summary').textContent =
     state.value === 'ME'

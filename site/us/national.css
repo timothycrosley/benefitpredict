@@ -551,3 +551,33 @@ button:hover:not(:disabled) {
 .designGrid strong {
   color: var(--brand);
 }
+
+#currentPremiums {
+  border-top: 4px solid var(--brand);
+}
+#referenceResults {
+  background: var(--tint);
+  padding: 16px;
+  margin: 16px 0;
+  border-radius: 10px;
+}
+#referenceResults .fields {
+  margin: 8px 0;
+}
+#referenceResults strong {
+  display: block;
+  font-size: 1.4rem;
+}
+#quoteRows fieldset {
+  min-width: 0;
+  margin: 16px 0;
+  border: 1px solid var(--brand);
+  border-radius: 10px;
+}
+#quoteRows .fields {
+  margin: 0 0 8px;
+}
+#quoteRows output {
+  font-weight: bold;
+  color: var(--brand);
+}
