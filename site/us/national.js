@@ -289,7 +289,9 @@ function introNote(plan) {
     return plan.primaryAllowance === 1
       ? 'The first primary care visit has a copay before the deductible.'
       : 'The first three primary care visits have a copay before the deductible.';
-  if (plan?.id?.startsWith('56184NY') && plan.freeVisits && !plan.nyStandard)
+  if (plan?.id?.startsWith('78124NY') && !plan.nyStandard && plan.beforeDeductibleVisits)
+    return 'The first three qualifying primary care and specialist visits combined have a copay before the deductible.';
+  if (/^(56184|78124)NY/.test(plan?.id) && plan.freeVisits && !plan.nyStandard)
     return 'The first three primary care visits are free.';
   if (plan?.beforeDeductibleVisits)
     return (

@@ -11,10 +11,11 @@ from zipfile import ZipFile
 from python_calamine import CalamineWorkbook
 
 if __package__:
-    from . import national_healthfirst
+    from . import national_excellus, national_healthfirst
     from .national import SITE, save
     from .national_sbc import fetch
 else:
+    import national_excellus
     import national_healthfirst
     from national import SITE, save
     from national_sbc import fetch
@@ -313,6 +314,8 @@ def build(cache):
             )
             if issuer == "Healthfirst":
                 national_healthfirst.attach(plan, leaf)
+            elif issuer == "Excellus":
+                national_excellus.attach(plan)
             if row[12].lower() == "yes":
                 plan["includes"] = ["Pediatric dental"]
             for fips in previous[pid]:

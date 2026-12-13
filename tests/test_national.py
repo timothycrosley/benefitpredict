@@ -3589,3 +3589,34 @@ def test_oscar_and_ghc_directory_changes(tmp_path, monkeypatch):
         file.write_text(json.dumps([dict(row, facility_type=[label])]))
         results = fac.extract([file], postal, catalogs, set())
         assert [site[1][0] for site in results] == ([expected] if expected else [])
+
+
+def test_excellus_2027_formulary():
+    from scripts.national_excellus import LIST
+
+    folder = SITE / "rx/2027"
+    mapping = json.loads((folder / "NY.json").read_bytes())
+    roster = {
+        p["id"]
+        for path in (SITE / "data/NY27").glob("*.json")
+        for p in json.loads(path.read_bytes())["plans"]
+        if p["links"].get("Drug list") == LIST
+    }
+    assert len(roster) == 45
+    (key,) = {mapping[pid] for pid in roster}
+    assert {pid for pid, k in mapping.items() if k == key} == roster
+    data = json.loads((folder / (key + ".json")).read_bytes())
+    assert data["year"] == 2027 and data["sources"] == [LIST]
+    assert len(data["rows"]) == 4851
+    by_name = {
+        name: (i, data["rules"][rule]) for i, (name, rule, _) in enumerate(data["rows"])
+    }
+    index, rule = by_name["pantoprazole oral tablet,delayed release (dr/ec)"]
+    assert rule == ["Tier 1", "001", "Strength unspecified · PDF page 77"]
+    assert str(index) not in data["strengths"]
+    assert by_name["OZEMPIC"][1][:2] == ["Tier 2 · Preventive list", "101"]
+    index, _ = by_name["allopurinol oral tablet 100 mg, 300 mg"]
+    assert data["strengths"][str(index)] == [
+        ["allopurinol oral tablet 100 mg", "197319"],
+        ["allopurinol oral tablet 300 mg", "197320"],
+    ]

@@ -1279,6 +1279,19 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await audit();
     await mode('results');
     await page.selectOption('#state', 'NY');
+    await page.selectOption('#county', '36055');
+    await mode('medicines');
+    await page.waitForSelector('#drug:enabled');
+    await page.fill('#drug', 'allopurinol 100mg');
+    await page
+      .locator('#drugChoices button')
+      .filter({ hasText: /allopurinol 100 MG Oral Tablet/i })
+      .first()
+      .click();
+    const excDrug = page.locator('#drugPlans article').filter({ hasText: '78124NY0880007' });
+    assert.match(await excDrug.textContent(), /Tier 1.*retail cost sharing · .10/);
+    assert.ok(await excDrug.locator('a[href*="2981_v27.pdf#page=82"]').count());
+    await mode('results');
     await page.selectOption('#county', '36061');
     await page.waitForSelector('#tier');
     assert.match(await page.textContent('#year'), /2027 marketplace/);

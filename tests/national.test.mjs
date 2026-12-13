@@ -2632,3 +2632,38 @@ test('Massachusetts individual filings keep cost sharing separate from Connector
   const missing = individual.find((p) => !p.benefits['MRI or CT scan']);
   assert.equal(designCosts(missing, [{ service: 'MRI or CT scan', amount: 200, count: 1 }]), null);
 });
+
+test('Excellus NY uses the filed drug schedule, office allowances and exceptions', () => {
+  const { plans } = JSON.parse(readFileSync(new URL('../site/us/data/NY27/36055.json', import.meta.url)));
+  const pick = (name) => plans.find((p) => p.name.startsWith('Excellus · ' + name + ' ·'));
+  const gold = pick('Gold Select'),
+    bronze = pick('Bronze Select'),
+    secure = pick('Bronze Secure Plus 3');
+  const visit = (service) => ({ service, allowed: 200 });
+  assert.equal(
+    estimateCare(gold, ['Primary care', 'Specialist', 'Primary care', 'Specialist'].map(visit)).owe,
+    290,
+  );
+  assert.equal(estimateCare(secure, Array(4).fill(visit('Primary care'))).owe, 200);
+  const fill = (p) => estimateCare(p, [{ rules: new Map([[p.id, [['Tier 2', '000']]]]), allowed: 200 }]);
+  assert.equal(fill(gold).owe, 35);
+  assert.equal(fill(bronze).owe, 200);
+  for (const t of ['Tier 0', 'Tier 1 · Check waiver', 'Tier 2 · Preventive list', 'Tier 4'])
+    assert.equal(drugService(gold, [[t, '000']]), null);
+  for (const changed of [{ links: {} }, { missingReduction: true }, { suffix: '05' }])
+    assert.equal(fill({ ...gold, ...changed }), null);
+});
+
+test('Every 2027 New York product links to an insurer pharmacy resource', () => {
+  const readNY = (path) =>
+    JSON.parse(readFileSync(new URL('../site/us/data/' + path + '.json', import.meta.url)));
+  const ids = new Set();
+  for (const county of Object.keys(readNY('NY'))) {
+    for (const plan of readNY('NY27/' + county).plans) {
+      const link = pharmacyLink({ ...plan, directoryId: plan.id + '@27' });
+      assert.ok(link?.[1]?.startsWith('https://'), plan.id);
+      ids.add(plan.id);
+    }
+  }
+  assert.equal(ids.size, 236);
+});

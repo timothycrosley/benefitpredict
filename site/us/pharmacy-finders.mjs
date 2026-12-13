@@ -51,6 +51,27 @@ add(
   'Search HealthPartners pharmacy networks',
   'https://www.healthpartners.com/insurance/members/pharmacy/pharmacy-networks/',
 );
+add(
+  '78124NY',
+  'Excellus pharmacy finder · Sign in for plan results',
+  'https://www.excellusbcbs.com/find-a-doctor/pharmacy',
+);
+add('11177NY', 'Find a MetroPlusHealth pharmacy', 'https://metroplus.org/members/pharmacy/');
+add(
+  '94788NY',
+  'CDPHP Preferred Rx Network information',
+  'https://www.cdphp.com/members/rx-corner/drug-coverage',
+);
+add(
+  '18029NY',
+  'Independent Health pharmacy search instructions',
+  'https://www.independenthealth.com/switch-my-pharmacy',
+);
+add(
+  '25303NY',
+  'Fidelis Care pharmacy resources',
+  'https://www.fideliscare.org/Member/Helpful-Tools/Member-Pharmacy',
+);
 add('91237NY', 'Find a Healthfirst pharmacy', 'https://healthfirst.org/find-a-pharmacy');
 add('88582NY', 'EmblemHealth pharmacy finder', 'https://www.emblemhealth.com/resources/pharmacy');
 add(

@@ -315,6 +315,7 @@ def publish(cache, out, *, supplement=False):
         if __package__:
             from . import (
                 national_colorado_rx,
+                national_excellus,
                 national_geisinger,
                 national_healthfirst,
                 national_jefferson_rx,
@@ -322,6 +323,7 @@ def publish(cache, out, *, supplement=False):
             )
         else:
             import national_colorado_rx
+            import national_excellus
             import national_geisinger
             import national_healthfirst
             import national_jefferson_rx
@@ -331,6 +333,7 @@ def publish(cache, out, *, supplement=False):
         files.update(national_colorado_rx.add(cache, out, US, mapping["CO"]))
         files.update(national_uhc_rx.add(cache, out, US, mapping))
         files.update(national_healthfirst.add(cache, out, US, mapping["NY"]))
+        files.update(national_excellus.add(cache, out, US, mapping["NY"]))
     for state in {pid[5:7] for pid in plans}:
         (out / (state + ".json")).write_text(
             json.dumps(mapping[state], separators=(",", ":")) + "\n"

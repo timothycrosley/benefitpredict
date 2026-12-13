@@ -551,6 +551,19 @@ function careSourceNV(plan) {
 }
 
 export function verifiedTierService(plan, tier) {
+  if (plan.id?.startsWith('78124NY')) {
+    const service = tier + ' drugs';
+    return /^Tier [1-3]$/.test(tier) &&
+      !plan.suffix &&
+      !plan.missingReduction &&
+      plan.links?.['Drug list'] ===
+        'https://fm.formularynavigator.com/FBO/251/Excellus_2027_Individual_and_Family_Qualified_Health_Plans_and_Small_Business_Health_PlansFormulary_Guide_2981_v27.pdf' &&
+      plan.links?.['Excellus plan comparison'] ===
+        'https://www.excellusbcbs.com/plans/individual/compare/offerings' &&
+      plan.benefits?.[service]
+      ? service
+      : null;
+  }
   if (plan.id?.startsWith('91237NY')) {
     const service =
       tier === 'Tier 0' ? 'Preventive drugs' : /^Tier [1-3]$/.test(tier) ? tier + ' drugs' : null;
@@ -802,7 +815,7 @@ export function drugService(plan, entries, ncTiers) {
     kaiserRegions[plan.id?.slice(0, 7)] ||
     plan.retail?.laBlue ||
     (plan.id?.startsWith('35107NV') && !!plan.benefits?.['Teladoc Health']) ||
-    /^((21032|76680|11555|97879)CO|45142NV|15983PA|19702PA|93909PA|22444PA|75729PA|11512NC|91237NY|54235NY|72375MD)/.test(
+    /^((21032|76680|11555|97879)CO|45142NV|15983PA|19702PA|93909PA|22444PA|75729PA|11512NC|91237NY|78124NY|54235NY|72375MD)/.test(
       plan.id,
     ) ||
     tier.startsWith('TIER-')
