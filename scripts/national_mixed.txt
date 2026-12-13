@@ -79,3 +79,13 @@ https://apps.quartzbenefits.com/cmsfiles/PROVIDERS6.json
 https://info.caremark.com/content/dam/enterprise/hearthaus/json/providerjson_AZ.json
 https://info.caremark.com/content/dam/enterprise/hearthaus/json/providerjson_TX.json
 https://info.caremark.com/content/dam/enterprise/hearthaus/json/providerjson_UT.json
+https://22healthplan.com/machine-readable-files/cms-data-providers.json
+https://capitalhealth.com/json/provider.json
+https://exchange.communityfirsthealthplans.com/network.json
+https://peakhealth.org/json/providers.json
+https://www.alliantplans.com/json/ProvidersTN.json
+https://providerdirectory.communityhealthchoice.org/him/providers.json
+https://s3.us-west-2.amazonaws.com/prd2-directory-generation-service-machine-readable-json/ACNEXT/providers.json
+https://www.aspirushealthplan.com/group-individual/files/json/providers-ASPIRUSSIGN-2027.json
+https://cmsdocs.bcbsm.com/json/bcbsm/BCBSM_PROVIDERS_CURRYR.json
+https://chppayment.christushealth.org/workfiles/json/HSP_PROVIDER.json

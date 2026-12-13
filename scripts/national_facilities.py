@@ -166,6 +166,7 @@ for label, names in {
         "GENERAL ACUTE CARE HOSPITAL (CHILDREN)",
         "HOSPITALS - GENERAL ACUTE CARE HOSPITAL, CRITICAL ACCESS",
         "ACUTE HOSPITAL",
+        "GENERAL HOSPITAL",
         "GENERAL HOSPITAL W MH",
         "GENERAL HOSPITAL W MH/SA",
         "HOSPITAL/ACUTE CARE",
@@ -369,6 +370,12 @@ def mappable(street):
     )
 
 
+def group_inputs(cache):
+    # Mixed files are already fetched for the clinician step.
+    for url in GROUPS:
+        yield filename(cache / ("providers" if url in URLS else "networks"), url)
+
+
 def inputs(cache):
     for url in EXTRA:
         yield filename(cache / "networks", url)
@@ -508,9 +515,7 @@ def build(cache, raw, out, workers, *, groups=False):
     with (cache / "pharmacies.csv").open() as f:
         pharmacies = {row[-1] for row in csv.reader(f)}
     local = defaultdict(dict)
-    sources = (
-        (filename(cache / "networks", u) for u in GROUPS) if groups else inputs(cache)
-    )
+    sources = group_inputs(cache) if groups else inputs(cache)
     files = [
         file if file.exists() else file.with_suffix(".json.gz") for file in sources
     ]
@@ -580,7 +585,7 @@ if __name__ == "__main__":
             list(
                 pool.map(
                     lambda u: download(args.cache / "networks", u),
-                    GROUPS if args.groups else EXTRA,
+                    [u for u in GROUPS if u not in URLS] if args.groups else EXTRA,
                 )
             )
     build(

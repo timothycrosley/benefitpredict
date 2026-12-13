@@ -40,7 +40,8 @@ def filename(cache, url):
 def download(cache, url):
     path = filename(cache, url)
     directory = (
-        url.startswith(
+        cache.name == "providers"
+        or url.startswith(
             (
                 "https://providermrf.uhc.com/",
                 "https://www22.elevancehealth.com/cms/PROVIDERS_GA_",
@@ -66,7 +67,7 @@ def download(cache, url):
         url,
     ]
     if directory:
-        # National pharmacy networks can exceed 3 GB. Both directory
+        # National provider networks can exceed 3 GB. All directory
         # readers stream gzip, so no uncompressed copy is needed.
         path = path.with_suffix(".json.gz")
         with (

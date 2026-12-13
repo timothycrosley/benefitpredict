@@ -2917,7 +2917,7 @@ def test_shared_directory_sources(monkeypatch, tmp_path):
     import national_pharmacies as ph
 
     sources = clinicians.MIXED_SOURCES
-    assert len(sources) == len(set(sources)) == 81
+    assert len(sources) == len(set(sources)) == 91
     assert set(sources) <= ph.MIXED
     assert set(sources).isdisjoint(ph.SOURCES)
     assert {ph.filename(tmp_path / "providers", url) for url in sources} <= set(
@@ -3324,12 +3324,13 @@ def test_avmed_and_prime_pharmacy_evidence(monkeypatch, tmp_path):
     monkeypatch.syspath_prepend(str(SITE.parent.parent / "scripts"))
     import national_pharmacies as ph
 
-    assert len(ph.AVMED) == 4 and ph.PRIME in ph.SOURCES
+    avmed = {u for u in ph.RETAIL_DIRECTORIES if "/esi-provider-network" in u}
+    assert len(avmed) == 4 and ph.PRIME in ph.SOURCES
     monkeypatch.setattr(ph, "US", tmp_path)
     monkeypatch.setattr(ph, "MIXED", set())
     (tmp_path / "networks").mkdir()
     for url, pid, kind, tier in [
-        (min(ph.AVMED), "19898FL0340001", "Retail Pharmacy", "PREFERRED"),
+        (min(avmed), "19898FL0340001", "Retail Pharmacy", "PREFERRED"),
         (ph.PRIME, "46944AL0370001", "FACILITY", "TIER-ONE"),
     ]:
         state = pid[5:7]
@@ -3393,3 +3394,57 @@ def test_imperial_avmed_and_prime_local_directories():
                 if plan == pid and indices and tier != "-"
             }
             assert tiers == ({"p"} if path == "12086" else set())
+
+
+def test_shared_provider_cache_for_local_groups(tmp_path, monkeypatch):
+    import gzip
+    import subprocess
+
+    monkeypatch.syspath_prepend(str(SITE.parent.parent / "scripts"))
+    import national_facilities as fac
+    import national_rx as rx
+
+    url = "https://cmsdocs.bcbsm.com/json/bcbsm/BCBSM_PROVIDERS_CURRYR.json"
+    folder = tmp_path / "providers"
+    folder.mkdir()
+    path = rx.filename(folder, url)
+    assert path in set(fac.group_inputs(tmp_path)) & set(fac.inputs(tmp_path))
+    assert rx.filename(tmp_path / "networks", url) not in set(
+        fac.group_inputs(tmp_path)
+    )
+    payload = b'[{"type":"GROUP"}]'
+    program = subprocess.Popen
+    calls = []
+
+    def local_feed(command, **kwargs):
+        calls.append(command[-1])
+        return program(["printf", "%s", payload], **kwargs)
+
+    monkeypatch.setattr(rx.subprocess, "Popen", local_feed)
+    rx.download(folder, url)
+    rx.download(folder, url)
+    assert calls == [url]
+    with gzip.open(path.with_suffix(".json.gz")) as stream:
+        assert stream.read() == payload
+
+
+def test_verified_directories_by_service():
+    for county, pid, files in [
+        ("26163", "15560MI0350001", ["", "/groups", "/index", "/facilities"]),
+        ("22071", "19636LA0220005", ["/groups", "/index"]),
+        ("54061", "30882WV0010001", ["/index", "/facilities"]),
+        ("38017", "37160ND2410002", [""]),
+        ("48201", "11718TX0140016", ["", "/index"]),
+    ]:
+        for suffix in files:
+            data = json.loads(
+                (SITE / "places" / (county + suffix + ".json")).read_bytes()
+            )
+            assert any(pid in group for group in data["matches"])
+            if not suffix:
+                assert any(
+                    row[0] == "Pharmacy"
+                    and isinstance(row[6], int)
+                    and pid in data["matches"][row[6]]
+                    for row in data["sites"]
+                )

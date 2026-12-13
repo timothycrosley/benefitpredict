@@ -22,3 +22,11 @@ https://www.bcbstx.com/aca-json/tx/medical_provider_GROUP_TX1_BAV_8.json
 https://www.bcbstx.com/aca-json/tx/medical_provider_GROUP_TX1_BAV_9.json
 https://www.bcbstx.com/aca-json/tx/medical_provider_GROUP_TX1_BFT_1.json
 https://www.bcbstx.com/aca-json/tx/medical_provider_GROUP_TX1_BFT_2.json
+https://22healthplan.com/machine-readable-files/cms-data-providers.json
+https://capitalhealth.com/json/provider.json
+https://www.alliantplans.com/json/ProvidersTN.json
+https://www.lablue.com/acadirectory/19636/groupprovidersfile.json
+https://www.lablue.com/acadirectory/97176/groupprovidersfile.json
+https://s3.us-west-2.amazonaws.com/prd2-directory-generation-service-machine-readable-json/ACNEXT/providers.json
+https://www.aspirushealthplan.com/group-individual/files/json/providers-ASPIRUSSIGN-2027.json
+https://cmsdocs.bcbsm.com/json/bcbsm/BCBSM_PROVIDERS_CURRYR.json

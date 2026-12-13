@@ -101,7 +101,8 @@ if __name__ == "__main__":
         with ThreadPoolExecutor(4) as pool:
             list(pool.map(lambda url: download(directory, url), URLS))
         for url in required:
-            if not filename(directory, url).is_file():
+            source = filename(directory, url)
+            if not source.is_file() and not source.with_suffix(".json.gz").is_file():
                 raise FileNotFoundError(f"Missing required clinician file {url}")
     plans = {}
     for path in (US / "data").glob("??/*.json"):

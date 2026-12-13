@@ -23,12 +23,16 @@ MODA = {
     "https://www.modahealth.com/cms-data/providers-OR.json",
 }
 PRIME = "https://www.bcbsal.org/cms/data/providers_prime.json"
-AVMED = {url for url in SOURCES if "/esi-provider-network" in url}
+RETAIL_DIRECTORIES = {
+    url for url in SOURCES if "/esi-provider-network" in url or "/37160-nd/" in url
+}
 GENERIC_SITES = MODA | {"https://www.bcbsks.com/qhp-data/ProvidersBCBSKS.JSON", PRIME}
 RETAIL_TYPES = {
     "PHARMACY",
     "RETAIL, INCLUDING CHAINS",
     "RETAIL PHARMACY",
+    "COMMUNITY/RETAIL PHARMACY",
+    "PHARMACY, COMMUNITY/RETAIL PHARMACY",
     "ITS PHARMACY",
 }
 MIXED = {
@@ -82,7 +86,7 @@ def build(cache):
             continue
         check_kind = (
             url in MIXED
-            or url in AVMED
+            or url in RETAIL_DIRECTORIES
             or url in {PRIME, SANFORD_PHARMACIES}
             or "/acadirectory/" in url
         )

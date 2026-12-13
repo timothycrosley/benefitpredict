@@ -14,3 +14,4 @@ https://www.bcbstx.com/aca-json/tx/medical_provider_FACILITY_TX1_BAV_2.json
 https://www.bcbstx.com/aca-json/tx/medical_provider_FACILITY_TX1_BAV_3.json
 https://www.bcbstx.com/aca-json/tx/medical_provider_FACILITY_TX1_BFT_1.json
 https://www.bluekc.com/cms-data/cms-data-providers-facility.json
+https://www.bluekc.com/cms-data/university-of-kansas-hospital.json
