@@ -127,3 +127,4 @@ https://api.centene.com/ambetter/reference/provider_facility_7_4_0_array.json
 https://api.centene.com/ambetter/reference/provider_facility_7_5_0_array.json
 https://api.centene.com/ambetter/reference/provider_facility_7_6_0_array.json
 https://api.centene.com/ambetter/reference/provider_facility_7_7_0_array.json
+https://www.caresource.com/vendor/ga/data/20261212/providers_GA_pharm.json

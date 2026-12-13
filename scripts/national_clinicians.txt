@@ -91,3 +91,8 @@ https://api.centene.com/ambetter/reference/provider_individual_7_4_0_array.json
 https://api.centene.com/ambetter/reference/provider_individual_7_5_0_array.json
 https://api.centene.com/ambetter/reference/provider_individual_7_6_0_array.json
 https://api.centene.com/ambetter/reference/provider_individual_7_7_0_array.json
+https://api.antidotehealth.ai/antidote-provider-ga-2027.json
+https://www.alliantplans.com/json/ProvidersGA.json
+https://www.caresource.com/vendor/ga/data/20261212/providers_GA_20261212.json
+https://www22.elevancehealth.com/cms/PROVIDERS_GA_45334.json
+https://www22.elevancehealth.com/cms/PROVIDERS_GA_49046.json

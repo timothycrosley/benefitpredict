@@ -230,3 +230,62 @@ def test_california_zip_prices():
         2693,
         564,
     )
+
+
+def test_georgia_2027_plans_and_network_years():
+    counties = json.loads((SITE / "data/GA.json").read_bytes())
+    assert len(counties) == 159
+    plans = {}
+    listings = partial = 0
+    schedules = {}
+    matched = [set(), set()]
+    for fips, (_, area, key) in counties.items():
+        current = json.loads((SITE / "data/GA27" / (fips + ".json")).read_bytes())
+        assert current["year"] == 2027 and current["plans"]
+        archive = json.loads((SITE / "data/GA" / (key + ".json")).read_bytes())
+        allowed = {p["id"] for p in archive["plans"]}
+        for p in current["plans"]:
+            pid = p["id"]
+            assert pid[5:7] == "GA" and p["issuer"]
+            assert pid + "@27" not in allowed
+            allowed.add(pid + "@27")
+            plans[pid] = p
+            listings += 1
+            if p["zips"]:
+                partial += 1
+                assert all(re.fullmatch("[0-9]{5}", z) for z in p["zips"])
+            prices = p["rates"][area]
+            assert schedules.setdefault((pid, area), prices) == prices
+            assert len(prices) == 51 and min(prices) > 0
+            assert 0 < p["ehb"] <= 1 and p["benefits"]["Primary care"]
+            assert {"Find providers", "Summary of benefits", "Drug list"} <= p[
+                "links"
+            ].keys()
+            if p["metal"] == "Silver":
+                assert set(p["variants"]) == {"04", "05", "06"}
+                assert all(
+                    v["benefits"] and v["summary"] for v in p["variants"].values()
+                )
+        for i, file in enumerate(
+            [SITE / "places" / (fips + ".json"), SITE / "places" / fips / "index.json"]
+        ):
+            data = json.loads(file.read_bytes())
+            for group in data["matches"]:
+                assert set(group) <= allowed
+                matched[i].update(pid for pid in group if pid.endswith("@27"))
+            if i:
+                assert all(len(place) == 4 for place in data["places"])
+    assert (len(plans), listings, partial, len(schedules) * 51) == (
+        216,
+        14738,
+        407,
+        97971,
+    )
+    assert sum(bool(p["rating"]) for p in plans.values()) == 186
+    assert all(matched)
+    rx = SITE / "rx/2027"
+    mapping = json.loads((rx / "GA.json").read_bytes())
+    assert mapping.keys() <= plans.keys() and len(mapping) >= 192
+    for key in set(mapping.values()):
+        data = json.loads((rx / (key + ".json")).read_bytes())
+        assert data["year"] == 2027 and data["rows"] and data["sources"]

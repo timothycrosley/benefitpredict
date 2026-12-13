@@ -182,6 +182,11 @@ def locations(cache, community, raw, index, postal, centers, out):
                 "plans"
             ]
         }
+    for file in (US / "data").glob("??27/*.json"):
+        if file.stem in allowed:
+            allowed[file.stem].update(
+                p["id"] + "@27" for p in json.loads(file.read_bytes())["plans"]
+            )
     with (cache / "pharmacies.csv").open() as src:
         for state, z, name, address, city, phone, npi in sorted(
             set(map(tuple, csv.reader(src)))
@@ -208,7 +213,7 @@ def locations(cache, community, raw, index, postal, centers, out):
 
 def doctors(community, postal, out, cache):
     links = {}
-    for file in sorted((cache / "providers").glob("*.csv.gz")):
+    for file in sorted((cache / "providers").glob("*.years.csv.gz")):
         with gzip.open(file, "rt") as f:
             for npi, z, street, *ids in csv.reader(f):
                 key = (npi, z, street)
@@ -220,7 +225,7 @@ def doctors(community, postal, out, cache):
         for fips, (_, _, key) in json.loads(path.read_text()).items():
             data = json.loads((US / "data" / path.stem / (key + ".json")).read_text())
             allowed[fips] = {p["id"] for p in data["plans"]}
-    for file in (US / "data/OR27").glob("*.json"):
+    for file in (US / "data").glob("??27/*.json"):
         allowed[file.stem].update(
             p["id"] + "@27" for p in json.loads(file.read_bytes())["plans"]
         )
@@ -238,13 +243,18 @@ def doctors(community, postal, out, cache):
             header[3] == "Provider Last Name"
             and header[26] == "ZIP Code"
             and header[18] == "Facility Name"
+            and header[21] == "adr_ln_1"
+            and header[27] == "Telephone Number"
         )
         for r in reader:
             z = r[26][:5]
             fips = postal.get((r[25], z))
             if not fips or not r[3]:
                 continue
-            loc = (r[18], r[24], z)
+            # A practice can have several addresses within one ZIP, each with
+            # different network matches. Show the address used in the join.
+            location = " · ".join(filter(None, (r[18], r[21])))
+            loc = (location, r[24], z, r[27])
             place = places[fips].setdefault(loc, len(places[fips]))
             spec = specialties[fips].setdefault(r[11], len(specialties[fips]))
             values = links.get((r[0], z, re.sub("[^A-Z0-9]", "", r[21].upper())))
@@ -291,12 +301,16 @@ if __name__ == "__main__":
     ap.add_argument("--out", type=Path, default=US / "places")
     ap.add_argument("--extract", action="store_true")
     ap.add_argument("--skip-doctors", action="store_true")
+    ap.add_argument("--state", help="Only rebuild places in one state")
     args = ap.parse_args()
     index = {
         f: p.stem
         for p in (US / "data").glob("??.json")
+        if not args.state or args.state == p.stem
         for f in json.loads(p.read_text())
     }
+    if not index:
+        ap.error("Unknown state")
     postal, centers = zip_info(args.cache, args.raw, index)
     if args.extract:
         pharmacies(args.raw / "nppes/nppes.zip", args.cache / "pharmacies.csv")

@@ -28,6 +28,11 @@ def build(cache):
     for path in (US / "data").glob("??/*.json"):
         data = json.loads(path.read_bytes())
         plans.update({p["id"]: data["year"] for p in data["plans"]})
+    current = {
+        p["id"]
+        for path in (US / "data").glob("??27/*.json")
+        for p in json.loads(path.read_bytes())["plans"]
+    }
     links = defaultdict(set)
     for url in SOURCES:
         path = filename(cache / "networks", url)
@@ -57,6 +62,12 @@ def build(cache):
                     continue
                 for plan in item.get("plans", []):
                     pid = plan.get("plan_id")
+                    if (
+                        pid in current
+                        and pid[5:7] == state
+                        and "2027" in map(str, plan.get("years") or [])
+                    ):
+                        links[npi].add(pid + "@27")
                     if (
                         pid in plans
                         and pid[5:7] == state

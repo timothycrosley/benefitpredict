@@ -14,7 +14,7 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 | Delaware | 2027 | 3 | 29 | 29 | 29 | 0 | 264 | 103 | 10,338 | 0 | 11 | 13 |
 | District of Columbia | 2026 | 1 | 27 | 0 | 0 | 0 | 183 | 0 | 8,776 | 0 | 10 | 75 |
 | Florida | 2027 | 67 | 373 | 324 | 307 | 63 | 6,981 | 4,006 | 213,252 | 17,699 | 222 | 739 |
-| Georgia | 2026 | 159 | 211 | 119 | 0 | 149 | 2,839 | 1,433 | 85,254 | 13,357 | 143 | 452 |
+| Georgia | 2027 | 159 | 216 | 192 | 173 | 149 | 2,839 | 1,739 | 97,980 | 34,356 | 143 | 452 |
 | Hawaii | 2027 | 5 | 16 | 16 | 16 | 0 | 266 | 0 | 10,590 | 3,967 | 23 | 122 |
 | Idaho | 2026 | 44 | 158 | 48 | 0 | 0 | 487 | 0 | 17,614 | 0 | 49 | 238 |
 | Illinois | 2026 | 102 | 285 | 28 | 0 | 25 | 2,769 | 987 | 128,312 | 8,369 | 190 | 522 |
@@ -55,16 +55,16 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 | Wisconsin | 2027 | 72 | 279 | 214 | 150 | 0 | 1,332 | 681 | 70,719 | 9,465 | 141 | 319 |
 | Wyoming | 2027 | 23 | 29 | 14 | 0 | 0 | 169 | 0 | 5,255 | 0 | 31 | 23 |
 
-The median initial compressed county plan JSON is 9.8 KiB. The largest is 54.5 KiB. This calculation uses gzip level 6 and excludes the application shell and separately loaded data.
+The median initial compressed county plan JSON is 10.0 KiB. The largest is 54.5 KiB. This calculation uses gzip level 6 and excludes the application shell and separately loaded data.
 
 ## Catalog totals
 
-Using the 2026-12-09 CMS price snapshot, 2,837 tablet and capsule products match an insurer list. Of those, 2,799 have an interpretable cost-sharing rule on at least one standard plan. The Rx estimates column counts the 2,808 plans with at least one such product. Individual restrictions, differing rules and missing local matches can still prevent a specific estimate.
+Using the 2026-12-09 CMS price snapshot, 2,837 tablet and capsule products match an insurer list. Of those, 2,799 have an interpretable cost-sharing rule on at least one standard plan. The Rx estimates column counts the 2,981 plans with at least one such product. Individual restrictions, differing rules and missing local matches can still prevent a specific estimate.
 
-5,948 plans have at least one searchable additional benefit. California and Oregon use 2027 workbooks. Their historical 2026 catalogs are excluded from the totals. New Jersey’s separate 2027 premium sheet has no plan IDs and is excluded too.
+5,953 plans have at least one searchable additional benefit. California, Georgia and Oregon use 2027 state files. Their historical 2026 catalogs are excluded from the totals. New Jersey’s separate 2027 premium sheet has no plan IDs and is excluded too.
 
-6,234 plans across 3,104 county areas. 3,462 plans have matched drug lists and 3,454 include insurer-level denial counts. 1,608 counties have rate examples.
+6,239 plans across 3,104 county areas. 3,535 plans have matched drug lists and 3,454 include insurer-level denial counts. 1,608 counties have rate examples.
 
-2,946,251 clinician listings (293,594 matched), 86,387 retail pharmacy registrations (29,536 matched), 5,154 hospitals and 17,561 health centers.
+2,958,977 clinician listings (314,593 matched), 86,387 retail pharmacy registrations (29,842 matched), 5,154 hospitals and 17,561 health centers.
 
 Markets with some coverage include 25 for prices, 41 for drug lists, 29 for pharmacy matches and 29 for clinician matches.

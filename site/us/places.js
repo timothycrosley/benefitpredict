@@ -177,8 +177,8 @@ async function update() {
         .map(([l, f, s, i, group]) => [
           doctors.specialties[s],
           f + ' ' + l,
-          ...doctors.places[i],
-          '',
+          ...doctors.places[i].slice(0, 3),
+          doctors.places[i][3] || '',
           '',
           null,
           { group },

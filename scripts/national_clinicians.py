@@ -18,12 +18,16 @@ def street(value):
     return re.sub("[^A-Z0-9]", "", value.upper())
 
 
-def extract(path, plans, override=False):
-    out = path.with_suffix(".oregon.csv.gz" if override else ".csv.gz")
+def extract(path, plans, current):
+    # Version the intermediate file so an older one-year extraction cannot be reused.
+    out = path.with_suffix(".years.csv.gz")
     if out.exists() and out.stat().st_mtime > path.stat().st_mtime:
         return
     temp = out.with_suffix(".part")
-    with path.open("rb") as src, gzip.open(temp, "wt", compresslevel=1) as dest:
+    with (
+        gzip.open(path) if path.suffix == ".gz" else path.open("rb") as src,
+        gzip.open(temp, "wt", compresslevel=1) as dest,
+    ):
         writer = csv.writer(dest)
         for row in ijson.items(src, "item"):
             if not isinstance(row, dict):
@@ -34,8 +38,11 @@ def extract(path, plans, override=False):
             matches = set()
             for p in row.get("plans") or []:
                 pid = p.get("plan_id")
-                if pid in plans and str(plans[pid]) in map(str, p.get("years") or []):
-                    matches.add(pid + "@27" if override else pid)
+                years = set(map(str, p.get("years") or []))
+                if pid in plans and str(plans[pid]) in years:
+                    matches.add(pid)
+                if pid in current and "2027" in years:
+                    matches.add(pid + "@27")
             if not matches:
                 continue
             for address in row.get("addresses") or []:
@@ -62,17 +69,17 @@ if __name__ == "__main__":
     for path in (US / "data").glob("??/*.json"):
         obj = json.loads(path.read_text())
         plans.update({p["id"]: obj["year"] for p in obj["plans"]})
-    oregon = {
+    current = {
         p["id"]: 2027
-        for path in (US / "data/OR27").glob("*.json")
+        for path in (US / "data").glob("??27/*.json")
         for p in json.loads(path.read_bytes())["plans"]
     }
     for url in URLS:
         path = filename(directory, url)
+        if not path.exists() and path.with_suffix(".json.gz").exists():
+            path = path.with_suffix(".json.gz")
         if path.exists():
             print("Checking", url, flush=True)
-            extract(path, plans)
-            if "providers-OR" in url:
-                extract(path, oregon, True)
+            extract(path, plans, current)
         else:
             print("Missing", url, flush=True)

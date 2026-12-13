@@ -16,14 +16,14 @@ for (const [state, [, year]] of Object.entries(read('data/states'))) {
     states[state] = 0;
     continue;
   }
-  const current = state === 'OR';
+  const current = ['OR', 'GA'].includes(state);
   const folder = current ? 'rx/2027/' : 'rx/';
   const mapping = read(folder + state);
   const known = new Set(),
     byList = new Map();
   let plans = 0;
   for (const [county, [, , hash]] of Object.entries(read('data/' + state))) {
-    const data = read(current ? 'data/OR27/' + county : 'data/' + state + '/' + hash);
+    const data = read(current ? 'data/' + state + '27/' + county : 'data/' + state + '/' + hash);
     for (const plan of data.plans) {
       const file = mapping[plan.id];
       if (!file || known.has(plan.id)) continue;

@@ -44,7 +44,7 @@ const exchanges = {
   VA: 'https://www.marketplace.virginia.gov/',
 };
 let archive = false;
-const hasSupplement = (code) => ['OR', 'CA'].includes(code);
+const hasSupplement = (code) => ['OR', 'CA', 'GA'].includes(code);
 const currentSupplement = () => hasSupplement(state.value) && !archive;
 const isOregon = () => state.value === 'OR' && !archive;
 function mode(id) {
@@ -785,11 +785,12 @@ async function selectCounty() {
     plans = data.plans;
     for (const plan of plans)
       if (['Bronze', 'Expanded Bronze', 'Catastrophic'].includes(plan.metal)) plan.hsa = true;
-    for (const option of $('scenario').options) if (+option.value >= 0) option.disabled = currentSupplement();
-    if (currentSupplement()) {
-      for (const plan of plans) plan.directoryId = plan.id + '@27';
-      if (+$('scenario').value >= 0) $('scenario').value = '-1';
+    for (const option of $('scenario').options) {
+      const example = +option.value;
+      if (example >= 0) option.disabled = !plans.some((plan) => plan.examples[example] != null);
     }
+    if ($('scenario').selectedOptions[0]?.disabled) $('scenario').value = '-1';
+    if (currentSupplement()) for (const plan of plans) plan.directoryId = plan.id + '@27';
     $('zipField').hidden = typeof area === 'string' && !plans.some((p) => p.zips);
     document.title = name + ', ' + state.value + ' · ' + data.year + ' plans · BenefitPredict';
     resetFilters();

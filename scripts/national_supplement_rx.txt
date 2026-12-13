@@ -1,0 +1,10 @@
+https://api.antidotehealth.ai/antidote-formulary-ga-2027.json
+https://api.centene.com/ambetter/reference/drugs-AMB-GA.json
+https://cms-machine-readable.cambiahealth.com/drugs1.json
+https://cms-machine-readable.cambiahealth.com/drugs2.json
+https://d3ul0st9g52g6o.cloudfront.net/ffm/drugs.json
+https://fm.formularynavigator.com/jsonFiles/publish/143/32/drugs.json
+https://fm.formularynavigator.com/jsonFiles/publish/62/306/drugs.json
+https://healthy.kaiserpermanente.org/content/dam/kporg/data/ga/drugs.json
+https://www.alliantplans.com/json/Formulary_GA_2027.json
+https://www.modahealth.com/cms-data/drugs-OR.json

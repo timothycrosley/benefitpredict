@@ -12,6 +12,11 @@ US = Path(__file__).resolve().parents[1] / "site/us"
 SOURCES = Path(__file__).with_name("national_formularies.txt").read_text().splitlines()
 
 
+SUPPLEMENT = (
+    Path(__file__).with_name("national_supplement_rx.txt").read_text().splitlines()
+)
+
+
 def filename(cache, url):
     return cache / (
         url.split("/")[-1]
@@ -90,17 +95,17 @@ def extract(path, plans):
     return result
 
 
-def publish(cache, out, *, oregon=False):
+def publish(cache, out, *, supplement=False):
     plans = {}
-    for path in (US / "data").glob("OR27/*.json" if oregon else "??/*.json"):
+    for path in (US / "data").glob("??27/*.json" if supplement else "??/*.json"):
+        if path.parent.name == "CA27":
+            continue
         obj = json.loads(path.read_text())
         for p in obj["plans"]:
             plans[p["id"]] = obj["year"]
     grouped = defaultdict(set)
     links = defaultdict(set)
-    for url in SOURCES:
-        if oregon and not ("cambiahealth" in url or "drugs-OR" in url):
-            continue
+    for url in SUPPLEMENT if supplement else SOURCES:
         path = filename(cache, url)
         if not path.exists():
             print("Missing", url, flush=True)
@@ -165,6 +170,11 @@ if __name__ == "__main__":
     if args.download:
         args.cache.mkdir(parents=True, exist_ok=True)
         with ThreadPoolExecutor(4) as pool:
-            list(pool.map(lambda url: download(args.cache, url), SOURCES))
+            list(
+                pool.map(
+                    lambda url: download(args.cache, url),
+                    sorted(set(SOURCES + SUPPLEMENT)),
+                )
+            )
     publish(args.cache, args.out)
-    publish(args.cache, args.out / "2027", oregon=True)
+    publish(args.cache, args.out / "2027", supplement=True)
