@@ -128,7 +128,7 @@ function editor(name, mapped, outputs) {
   const fills = create('Fills this year', 12, 365, 'rxFills');
   const info = node(
     'p',
-    'Enter the pharmacy’s full negotiated price if known. Check the amount per fill and your plan’s supply limits. The examples below start with no deductible met and assume required approvals.',
+    'Enter the pharmacy’s full negotiated price if known. Check the amount per fill and your plan’s supply limits. Totals assume one person on individual coverage, this medicine alone, the same price for every fill and any required approvals. Other care can change how soon you meet your deductible or spending limit.',
     'hint',
   );
   const status = node('p', '');
@@ -145,8 +145,8 @@ function editor(name, mapped, outputs) {
       node(
         'p',
         directories.has('RxCore')
-          ? 'Select Health groups two generic tiers together. Check your exact drug, dose and form in RxCore. Where tiers 2 and 3 cost different amounts, confirm the tier to include this prescription in annual costs.'
-          : 'Blue Cross NC lists this medicine without its tier. Check the exact dose and form in each drug list. Leave a tier blank to see possible first-fill prices. Only confirmed tiers or plans with one price across all tiers count toward annual estimates for Blue Cross NC.',
+          ? 'Select Health groups two generic tiers together. Check your exact drug, dose and form in RxCore. Where tiers 2 and 3 cost different amounts, confirm the tier to include this prescription in plan comparisons.'
+          : 'Blue Cross NC lists this medicine without its tier. Check the exact dose and form in each drug list. Leave a tier blank to see the range of possible costs. Only confirmed tiers or plans with one price across all tiers count toward Blue Cross NC plan rankings.',
         'small',
       ),
     );
@@ -185,47 +185,69 @@ function editor(name, mapped, outputs) {
   function update() {
     let count = 0;
     const valid = price.validity.valid && fills.validity.valid && (!benchmark || units.validity.valid);
+    const qty = fills.valueAsNumber;
+    let ranges = 0;
+    function range(costs) {
+      const low = Math.min(...costs);
+      const high = Math.max(...costs);
+      return format.format(low) + (low === high ? '' : ' to ' + format.format(high));
+    }
     for (const { plan, output } of outputs) {
+      output.replaceChildren();
+      if (!valid) continue;
       const key = tierDirectory(plan, mapped.get(plan.id));
-      const fill = (tiers) =>
-        estimateCare(plan, [{ rules: mapped, allowed: price.valueAsNumber, ncTiers: tiers, memberAge }]);
-      if (valid && key && !ncTiers[key]) {
-        const tiers = key === 'RxCore' ? [2, 3] : plan.retail.charges.map((_, i) => i + 1);
-        const costs = tiers.map((i) => fill({ [key]: i })?.owe);
-        const low = Math.min(...costs),
-          high = Math.max(...costs);
-        output.textContent = Number.isFinite(high)
-          ? 'Possible first fill · ' +
-            format.format(low) +
-            (low === high ? '' : ' to ' + format.format(high)) +
-            (key === 'RxCore' ? ' · Confirm your ' : ' · Confirm your Essential ') +
-            key +
-            ' tier above for yearly costs.'
-          : 'Confirm drug tier and deductible.';
+      const uncertain = key && !ncTiers[key];
+      const choices = uncertain
+        ? (key === 'RxCore' ? [2, 3] : plan.retail.charges.map((_, i) => i + 1)).map((i) => ({ [key]: i }))
+        : [ncTiers];
+      // Hold the tier fixed across fills, but let each fill change the remaining
+      // deductible and out-of-pocket balance. The cheapest tier can change over time.
+      const quotes = choices.map((tiers) => {
+        const item = { rules: mapped, allowed: price.valueAsNumber, ncTiers: tiers, memberAge };
+        return estimateCare(plan, Array(qty).fill(item));
+      });
+      if (quotes.some((q) => !q)) {
+        output.textContent = 'Price unavailable · confirm drug tier and cost sharing.';
         continue;
       }
-      const visit = valid && fill(ncTiers);
-      output.textContent = visit
-        ? 'First fill · ' +
-          format.format(visit.owe) +
-          (ageCopayWaiver(plan, mapped.get(plan.id), memberAge) ? ' · $0 copay at age ' + memberAge : '') +
-          (key ? ' · Tier ' + ncTiers[key] + ' (your selection)' : '')
-        : valid
-          ? 'Price unavailable · confirm drug tier and cost sharing.'
-          : '';
-      if (visit) count++;
+      output.append(
+        (uncertain ? 'Possible first fill · ' : 'First fill · ') + range(quotes.map((q) => q.parts[0].owe)),
+      );
+      if (!uncertain && key) output.append(' · Tier ' + ncTiers[key] + ' (your selection)');
+      if (ageCopayWaiver(plan, mapped.get(plan.id), memberAge))
+        output.append(' · $0 copay at age ' + memberAge);
+      if (qty > 1)
+        output.append(
+          document.createElement('br'),
+          node('strong', qty + ' fills total · ' + range(quotes.map((q) => q.owe))),
+        );
+      if (uncertain) {
+        ranges++;
+        output.append(
+          document.createElement('br'),
+          'Confirm your ' +
+            (key === 'RxCore' ? key : 'Essential ' + key) +
+            ' tier above to include this cost in plan comparisons.',
+        );
+      } else count++;
     }
-    status.textContent = valid
-      ? count
-        ? 'First-fill estimate available for ' +
-          count +
-          ' of ' +
-          local.length +
-          ' plans. Adding this prescription switches to your expected care.'
-        : 'No unambiguous price for these plans. You can still show coverage rules on plan cards.'
-      : benchmark && units && !units.value
-        ? 'Enter the total quantity or a pharmacy price per fill.'
-        : 'Enter a valid price and number of fills.';
+    status.textContent =
+      valid && ranges
+        ? count +
+          ' plans with a single estimate. ' +
+          ranges +
+          ' more require tier confirmation for plan comparisons.'
+        : valid
+          ? count
+            ? 'First-fill estimate available for ' +
+              count +
+              ' of ' +
+              local.length +
+              ' plans. Adding this prescription switches to your expected care.'
+            : 'No unambiguous price for these plans. You can still show coverage rules on plan cards.'
+          : benchmark && units && !units.value
+            ? 'Enter the total quantity or a pharmacy price per fill.'
+            : 'Enter a valid price and number of fills.';
     add.disabled = !count;
   }
   if (units) {
