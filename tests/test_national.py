@@ -861,3 +861,38 @@ def test_ny_2027_exchange_counties_and_tiers():
         228502,
         228502,
     ]
+
+
+def test_idaho_county_rates_and_silver_documents():
+    root = SITE / "data"
+    counties = json.loads((root / "ID.json").read_bytes())
+    assert len(counties) == 44
+    plans = {}
+    listings = 0
+    for fips, (_, area, archive) in counties.items():
+        data = json.loads((root / "ID27" / (fips + ".json")).read_bytes())
+        assert data["year"] == 2027
+        assert (
+            json.loads((root / "ID" / (archive + ".json")).read_bytes())["year"] == 2026
+        )
+        assert len({p["id"] for p in data["plans"]}) == len(data["plans"])
+        for p in data["plans"]:
+            listings += 1
+            plans[p["id"]] = p
+            assert "off exchange" not in p["name"].lower()
+            assert list(p["rates"]) == [area]
+            band = p["rates"][area]
+            assert len(band) == 51 and band == sorted(band) and band[0] > 0
+            assert (
+                f"PM.County={(int(fips[-3:]) + 1) // 2}&" in p["links"]["County rates"]
+            )
+            if p["metal"] == "Silver" and not p.get("unverifiedCSR"):
+                assert set(p["variants"]) == {"04", "05", "06"}
+                for variant in p["variants"].values():
+                    assert variant["summary"].startswith("https://")
+                    assert variant["max"][0] <= p["max"][0]
+                    assert "Primary care" in variant["benefits"]
+    assert (listings, len(plans)) == (1974, 143)
+    assert sum(bool(p["benefits"]) for p in plans.values()) == 128
+    assert sum("variants" in p for p in plans.values()) == 52
+    assert sum(not p["localId"] for p in plans.values()) == 68

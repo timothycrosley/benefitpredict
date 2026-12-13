@@ -60,7 +60,7 @@ const exchanges = {
   VA: 'https://www.marketplace.virginia.gov/',
 };
 let archive = false;
-const hasSupplement = (code) => ['OR', 'CA', 'GA', 'RI', 'NJ', 'NV', 'PA', 'VT', 'NY'].includes(code);
+const hasSupplement = (code) => ['OR', 'CA', 'GA', 'RI', 'NJ', 'NV', 'PA', 'VT', 'NY', 'ID'].includes(code);
 const currentSupplement = () => hasSupplement(state.value) && !archive;
 const isOregon = () => state.value === 'OR' && !archive;
 function mode(id, directoryPlan, fromBill = false) {
@@ -170,6 +170,12 @@ function element(tag, text, cls) {
 }
 
 function introNote(plan) {
+  if (plan?.earlyCopay)
+    return 'The first three primary and urgent care visits combined cost $30 each per person before the deductible.';
+  if (plan?.id?.startsWith('ID27-') && plan.freeVisits)
+    return plan.freeVisits['Primary care']
+      ? 'The first three primary care visits are free per person.'
+      : 'The first outpatient mental health visit is free per person.';
   if (plan?.primaryAllowance)
     return plan.primaryAllowance === 1
       ? 'The first primary care visit has a copay before the deductible.'
@@ -227,7 +233,7 @@ function premiumsOnly(p) {
   return (
     !!p &&
     !archive &&
-    ((['NJ', 'PA', 'NY'].includes(state.value) && p.ded[0] == null) ||
+    ((['NJ', 'PA', 'NY', 'ID'].includes(state.value) && p.ded[0] == null) ||
       (state.value === 'NV' && !Object.keys(p.benefits).length))
   );
 }
@@ -236,13 +242,15 @@ function estimateAction(plan, featured = false) {
   if (premiumsOnly(plan)) {
     const link = element(
       'a',
-      state.value === 'NY'
-        ? 'Check benefits at NY State of Health ↗'
-        : state.value === 'PA'
-          ? 'Check benefits at Pennie ↗'
-          : state.value === 'NV'
-            ? 'Check benefits at Nevada Health Link ↗'
-            : 'Check benefits at Get Covered New Jersey ↗',
+      state.value === 'ID'
+        ? 'Check benefits at Your Health Idaho ↗'
+        : state.value === 'NY'
+          ? 'Check benefits at NY State of Health ↗'
+          : state.value === 'PA'
+            ? 'Check benefits at Pennie ↗'
+            : state.value === 'NV'
+              ? 'Check benefits at Nevada Health Link ↗'
+              : 'Check benefits at Get Covered New Jersey ↗',
     );
     link.href = exchanges[state.value];
     link.target = '_blank';
@@ -618,6 +626,9 @@ function render() {
                       : '') +
                     ' Assumes the full premium qualifies. Check final amounts and Enhanced Silver eligibility with Vermont Health Connect. Only Silver 87 and 94 reductions are modeled.'
                   : '') +
+                (state.value === 'ID'
+                  ? ' Assumes the full premium qualifies. Confirm savings and eligibility with Your Health Idaho.'
+                  : '') +
                 (state.value === 'PA'
                   ? ' Assumes the full premium qualifies. Confirm savings and local availability with Pennie.'
                   : '') +
@@ -974,6 +985,7 @@ $('clearSelection').onclick = () => {
 };
 
 function planIdLabel(p) {
+  if (p.localId && state.value === 'ID') return 'Idaho Department of Insurance · ' + p.name;
   if (p.missingReduction && !p.localId) return 'Plan ID ' + p.id + ' · Silver version unverified';
   if (p.localId && state.value === 'VT') return 'Vermont Health Connect · ' + p.name;
   return p.localId
@@ -1510,6 +1522,10 @@ async function selectState(wanted, historical = false) {
     if (hasSupplement(code)) {
       if (code === 'CA' && !archive)
         $('year').append('2027 rates use your ZIP and county. Standard plan benefits may have exceptions.');
+      if (code === 'ID' && !archive)
+        $('year').append(
+          'Idaho publishes monthly nonsmoker premiums at age 40. Other ages use the state age curve unless carrier rates are available. Some plans serve only part of a rating area. Confirm availability and costs with Your Health Idaho. ',
+        );
       if (code === 'NY' && !archive)
         $('year').append(
           '2027 household premiums before savings. County matches use continuing plan IDs and carrier filings. Availability may have changed. Child-only plans are excluded. Confirm your plan, dependent ages and financial help with NY State of Health. ',

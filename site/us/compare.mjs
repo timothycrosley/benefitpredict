@@ -225,6 +225,7 @@ export function limitNote(info) {
 }
 
 export function hasIntroVisits(plan, service) {
+  if (plan.earlyCopay) return service === 'Primary care' || service === 'Urgent care';
   if (plan.primaryAllowance) return service === 'Primary care';
   if (plan.beforeDeductibleVisits)
     return ['Primary care', 'Outpatient mental health', 'Specialist', 'Chiropractic care'].includes(service);
@@ -293,7 +294,9 @@ export function estimateCare(plan, items, met = 0, paid = 0, members = 1, priorV
         visitsLeft--;
       }
     } else if (hasIntroVisits(plan, service)) {
-      if (plan.beforeDeductibleVisits || plan.primaryAllowance) {
+      if (plan.earlyCopay) {
+        if (person.early++ < 3) rule = '$' + plan.earlyCopay;
+      } else if (plan.beforeDeductibleVisits || plan.primaryAllowance) {
         if (person.early++ < (plan.beforeDeductibleVisits || plan.primaryAllowance)) {
           rule = rule.replace(/ after deductible$/, '');
           creditCopay = plan.creditEarlyCopays;

@@ -582,3 +582,26 @@ test('New York carrier rules stay separate from standard visit allowances', () =
       assert.ok(estimateCare(plan, [{ service, allowed: 125 }]), plan.id + ' ' + service);
   }
 });
+
+test('Idaho uses carrier rates and per-member shared visit allowances', () => {
+  const { plans } = JSON.parse(readFileSync(new URL('../site/us/data/ID27/16001.json', import.meta.url)));
+  const luke = plans.find((p) => p.id === '92170ID0170001');
+  assert.equal(price(luke, '3', [40, 15, 0], -1).premium, 39888 + 25999 + 23877);
+  const cat = plans.find((p) => p.earlyCopay);
+  const primary = { service: 'Primary care', allowed: 130 };
+  const urgent = { service: 'Urgent care', allowed: 150 };
+  assert.equal(estimateCare(cat, [primary, urgent, primary, urgent]).owe, 240);
+  assert.equal(estimateCare(cat, [primary, urgent, primary, { ...urgent, member: 1 }], 0, 0, 2).owe, 120);
+  const reduced = plans.find((p) => p.id === '92170ID0170003');
+  const row = applySavings(price(reduced, '3', 40, -1), { credit: 100, variant: '05' }, -1);
+  assert.equal(row.ded, 1000);
+  assert.equal(estimateCare(row.plan, [{ service: 'Specialist', allowed: 150 }]).owe, 30);
+  const local = plans.find((p) => p.localId);
+  assert.ok(shortlist('ID', '16001', 2027, [local.id, luke.id]));
+  assert.equal(shortlist('ID', '16001', 2026, [local.id]), null);
+  assert.equal(shortlist('PA', '42001', 2027, [local.id]), null);
+  const missing = plans.find((p) => p.unverifiedCSR);
+  const unavailable = applySavings(price(missing, '3', 40, -1), { credit: 100, variant: '05' }, -1);
+  assert.equal(unavailable.plan.missingReduction, true);
+  assert.equal(estimateCare(unavailable.plan, [primary]), null);
+});
