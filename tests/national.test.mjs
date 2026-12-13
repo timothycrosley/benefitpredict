@@ -2538,3 +2538,26 @@ test('Jefferson schedules separate medical and drug balances and preserve the se
     null,
   );
 });
+
+test('Jefferson drug pricing uses the selected Silver summary and explicit generic tiers', () => {
+  const read = (name) => JSON.parse(readFileSync(new URL('../site/us/' + name + '.json', import.meta.url)));
+  const { plans } = read('data/PA27/42101');
+  const p = plans.find((p) => p.id === '19702PA0010005');
+  const hmo = plans.find((p) => p.id === '93909PA0010004');
+  const file = read('rx/2027/' + read('rx/2027/PA')[p.id]);
+  const drugs = new Map(file.rows.map(([label, i]) => [label, file.rules[i]]));
+  const fill = (plan, name, age) =>
+    estimateCare(plan, [{ allowed: 100, memberAge: age, rules: new Map([[plan.id, [drugs.get(name)]]]) }])
+      ?.owe;
+  const generic = 'pantoprazole sodium 20 mg tab dr';
+  assert.equal(fill(p, generic), 25);
+  assert.equal(fill(hmo, generic), 25);
+  assert.equal(fill({ ...p, links: {} }, generic), undefined);
+  assert.equal(fill({ ...p, suffix: '05' }, generic), undefined);
+  const reduced = applySavings({ plan: p, premium: 50000 }, { credit: 15000, variant: '05' }, -1);
+  assert.equal(fill(reduced.plan, generic), 10);
+  assert.equal(fill(p, 'PEG-PREP', 45), 0);
+  assert.equal(fill(p, 'PEG-PREP', 76), 100);
+  for (const tier of ['Tier 0 · Preventive', 'Tier 4 · Non-preferred generic', 'Tier 1 · Preferred generic'])
+    assert.equal(drugService(hmo, [[tier, '000']]), null);
+});

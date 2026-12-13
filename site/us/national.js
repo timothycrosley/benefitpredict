@@ -851,10 +851,12 @@ function card(
         );
         for (const [i, text] of ['Preapproval required', 'Step therapy', 'Quantity limit'].entries())
           if (flags[i] === '1') line.append(element('span', text, 'flag'));
-        if (flags[0] === '?' && note?.includes('Preapproval required for new starts'))
+        if (flags[0] === '?' && note?.startsWith('Age-based preapproval · ')) {
+          line.append(element('span', 'Age-based preapproval', 'flag'));
+        } else if (flags[0] === '?' && note?.includes('Preapproval required for new starts'))
           line.append(element('span', 'Preapproval for new starts', 'flag'));
         else if (flags.includes('?')) line.append('Check restrictions');
-        if (note && !picked) line.append(' · ' + note);
+        if (note && !picked) line.append(' · ' + note.replace(/^Age-based preapproval · /, ''));
       }
     article.append(line);
   }

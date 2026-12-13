@@ -256,7 +256,9 @@ def test_pa_exchange_rate_decisions():
     rx = SITE / "rx/2027"
     mapping = json.loads((rx / "PA.json").read_bytes())
     assert set(mapping) == {
-        pid for pid in unique if pid.startswith(("15983", "98517", "22444", "75729"))
+        pid
+        for pid in unique
+        if pid.startswith(("15983", "98517", "22444", "75729", "19702", "93909"))
     }
     for key in set(mapping.values()):
         assert json.loads((rx / (key + ".json")).read_bytes())["year"] == 2027
@@ -2839,3 +2841,26 @@ def test_wellsense_directory_preserves_plan_across_services():
             and pid in data["matches"][r[6]]
             for r in data["sites"]
         )
+
+
+def test_jefferson_marketplace_drug_rules():
+    from scripts.national_jefferson_rx import FORMULARY
+
+    root = SITE / "rx/2027"
+    mapping = json.loads((root / "PA.json").read_text())
+    keys = [
+        key for pid, key in mapping.items() if pid.startswith(("19702PA", "93909PA"))
+    ]
+    assert len(keys) == 16 and len(set(keys)) == 1
+    data = json.loads((root / (keys[0] + ".json")).read_text())
+    assert data["sources"] == [FORMULARY] and len(data["rows"]) == 3693
+    drugs = {name: (data["rules"][i], code) for name, i, code in data["rows"]}
+    assert drugs["pantoprazole sodium 20 mg tab dr"] == (
+        ["Tier 2 · Generic", "001", "Limit 60 / 30 days · PDF page 91"],
+        "251872",
+    )
+    assert drugs["pantoprazole sodium 40 mg tab dr"][1] == "314200"
+    assert drugs["dexlansoprazole 30 mg cap dr"][0][1] == "011"
+    assert drugs["OZEMPIC (2 MG/DOSE)"][0][1] == "101"
+    rule, _ = drugs["TRETINOIN MICROSPHERE (0.04 % GEL, 0.1 % GEL)"]
+    assert rule[1] == "?00" and "age 35 and older" in rule[2]

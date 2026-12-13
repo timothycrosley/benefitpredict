@@ -625,6 +625,32 @@ export function verifiedTierService(plan, tier) {
     ][index];
     return service && plan.benefits[service] ? service : null;
   }
+  if (/^(19702|93909)PA/.test(plan.id)) {
+    const version = { '01': 'on-exchange', '04': '73', '05': '87', '06': '94' }[plan.suffix || '01'];
+    const url = plan.links?.['Summary of benefits'];
+    if (
+      plan.missingReduction ||
+      !version ||
+      !url?.startsWith(
+        'https://www.jeffersonhealthplans.com/content/dam/jeffersonhealthplans/documents/sbc/2027/jefferson-health-plans-',
+      ) ||
+      !url.endsWith('-' + version + '-pa.pdf')
+    )
+      return null;
+    // Some summaries omit the preferred generic price. Tier 4 includes
+    // generics that cannot use the non-preferred brand charge.
+    const service = new Map([
+      ['Tier 1 · Preferred generic', 'Tier 1 generic drugs'],
+      [
+        'Tier 2 · Generic',
+        plan.benefits?.['Tier 2 generic drugs'] ? 'Tier 2 generic drugs' : 'Generic drugs',
+      ],
+      ['Tier 3 · Preferred brand', 'Preferred brand drugs'],
+      ['Tier 4 · Non-preferred brand', 'Non-preferred brand drugs'],
+      ['Tier 5 · Specialty', 'Specialty drugs'],
+    ]).get(tier);
+    return service && plan.benefits?.[service] ? service : null;
+  }
   if (/^(22444|75729)PA/.test(plan.id)) {
     const service = tier + ' drugs';
     if (
@@ -761,7 +787,9 @@ export function drugService(plan, entries, ncTiers) {
     kaiserRegions[plan.id?.slice(0, 7)] ||
     plan.retail?.laBlue ||
     (plan.id?.startsWith('35107NV') && !!plan.benefits?.['Teladoc Health']) ||
-    /^((21032|76680|11555|97879)CO|45142NV|15983PA|22444PA|75729PA|11512NC|54235NY|72375MD)/.test(plan.id) ||
+    /^((21032|76680|11555|97879)CO|45142NV|15983PA|19702PA|93909PA|22444PA|75729PA|11512NC|54235NY|72375MD)/.test(
+      plan.id,
+    ) ||
     tier.startsWith('TIER-')
   )
     return verifiedTierService(plan, tier);
@@ -842,17 +870,19 @@ export function hasIntroVisits(plan, service) {
   );
 }
 
-// Geisinger's formulary gives explicit age windows for some preventive
+// Some Pennsylvania formularies give explicit age windows for some preventive
 // medications. Do not infer indications or other eligibility from age.
 export function ageCopayWaiver(plan, entries, age) {
   if (
-    !/^(22444|75729)PA/.test(plan.id) ||
+    !/^(22444|75729|19702|93909)PA/.test(plan.id) ||
     !Number.isInteger(age) ||
     entries?.length !== 1 ||
     !verifiedTierService(plan, entries[0][0])
   )
     return false;
-  const range = /\(\$0 copay for members age (40|45)-\s*75 years\)/i.exec(entries[0][2] || '');
+  const range = /^(19702|93909)PA/.test(plan.id)
+    ? /\$0 copay for members age (40|45) through 75 · PDF page/.exec(entries[0][2] || '')
+    : /\(\$0 copay for members age (40|45)-\s*75 years\)/i.exec(entries[0][2] || '');
   return !!range && age >= Number(range[1]) && age <= 75;
 }
 

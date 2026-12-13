@@ -860,6 +860,26 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await mode('medicines');
     await page.waitForSelector('#drug:enabled');
     assert.match(await page.textContent('#drugStatus'), /2027 drug/);
+    const jeffRx = page.locator('#drugPlans article').filter({ hasText: '19702PA0010005' });
+    await page.fill('#drug', 'pantoprazole 20mg');
+    await page
+      .locator('#drugChoices button')
+      .filter({ hasText: 'pantoprazole 20 MG Delayed Release Oral Tablet' })
+      .first()
+      .click();
+    await page.fill('#rxPrice', '73');
+    assert.match(
+      await jeffRx.textContent(),
+      /Tier 2 · Generic.*Quantity limit.*60 .*30 days.*First fill · \$0.00/s,
+    );
+    assert.match(await jeffRx.locator('a').first().getAttribute('href'), /jeffersonhealthplans.*#page=91/);
+    await page.fill('#drug', 'ozempic');
+    await page
+      .locator('#drugChoices button')
+      .filter({ hasText: /OZEMPIC .*2 MG\/3ML/i })
+      .first()
+      .click();
+    assert.match(await jeffRx.textContent(), /Preapproval required.*Quantity limit/s);
     await mode('directory');
     await page.selectOption('#kind', 'Pharmacy');
     await page.selectOption('#directoryPlan', '15983PA0010002@27');

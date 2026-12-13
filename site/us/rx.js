@@ -339,12 +339,27 @@ function show(name) {
         for (const [i, label] of ['Preapproval required', 'Step therapy', 'Quantity limit'].entries()) {
           if (flags[i] === '1') line.append(node('span', label, 'flag'));
         }
-        if (flags[0] === '?' && note?.includes('Preapproval required for new starts'))
+        if (flags[0] === '?' && note?.startsWith('Age-based preapproval · ')) {
+          line.append(node('span', 'Age-based preapproval', 'flag'));
+        } else if (flags[0] === '?' && note?.includes('Preapproval required for new starts'))
           line.append(node('span', 'Preapproval for new starts', 'flag'));
         else if (flags === '??0' || flags === '??1')
           line.append(node('span', 'Preapproval and step therapy unknown', 'flag'));
         else if (flags.includes('?')) line.append(node('span', 'Some rules unknown', 'flag'));
-        if (note) line.append(node('span', ' · ' + note, 'small'));
+        if (note) {
+          const detail = node('span', ' · ', 'small');
+          const text = note.replace(/^Age-based preapproval · /, '');
+          const page = /PDF page (\d+)$/.exec(text);
+          const sources = index.get(plan.id)?.sources;
+          if (page && sources?.length === 1 && /^https:.*[.]pdf$/i.test(sources[0])) {
+            const link = node('a', 'Drug list, page ' + page[1] + ' ↗');
+            link.href = sources[0] + '#page=' + page[1];
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            detail.append(text.slice(0, page.index), link);
+          } else detail.append(text);
+          line.append(detail);
+        }
         if (flags === '000' && !note) line.append(node('span', 'No restrictions flagged', 'applied'));
         row.append(line);
         const service =
