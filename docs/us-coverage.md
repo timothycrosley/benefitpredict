@@ -52,7 +52,7 @@ Largest county counts show matched pharmacies and clinicians. Connecticut’s hi
 | West Virginia | 55,879 | 3 | 2 | Kanawha County (49 / 914) | 0.0% | 2027 | 55 | 20 | 20 | 20 | 20 | 53 | 705 | 394 | 20,188 | 7,042 | 55 | 531 |
 | South Dakota | 50,951 | 3 | 2 | Minnehaha County (29 / 1,424) | 0.0% | 2027 | 66 | 60 | 60 | 60 | 60 | 49 | 230 | 154 | 13,890 | 5,184 | 60 | 40 |
 | Delaware | 44,663 | 3 | 2 | New Castle County (58 / 1,969) | 0.0% | 2027 | 3 | 29 | 29 | 29 | 29 | 3 | 264 | 103 | 12,569 | 3,584 | 11 | 13 |
-| Rhode Island | 43,446 | 1 | 2 | Providence County (0 / 0) | 0.0% | 2027 | 5 | 18 | 0 | 0 | 0 | 0 | 287 | 0 | 13,559 | 0 | 12 | 63 |
+| Rhode Island | 43,446 | 2 | 2 | Providence County (0 / 0) | 0.0% | 2027 | 5 | 18 | 18 | 18 | 0 | 0 | 287 | 0 | 13,559 | 0 | 12 | 63 |
 | Wyoming | 41,545 | 4 | 2 | Laramie County (12 / 589) | 100.0% | 2027 | 23 | 29 | 29 | 29 | 29 | 23 | 169 | 75 | 5,775 | 3,908 | 31 | 23 |
 | North Dakota | 41,014 | 4 | 2 | Cass County (28 / 2,777) | 97.6% | 2027 | 53 | 46 | 46 | 46 | 46 | 53 | 197 | 144 | 11,406 | 7,501 | 45 | 30 |
 | Vermont | 30,344 | 1 | 2 | Chittenden County (0 / 0) | 0.0% | 2027 | 14 | 26 | 13 | 13 | 13 | 0 | 180 | 0 | 7,706 | 0 | 17 | 94 |
@@ -100,6 +100,15 @@ Largest county counts show matched pharmacies and clinicians. Connecticut’s hi
 - Idaho · Level 1. Level 2 data unavailable. Both [Cambia files](https://cms-machine-readable.cambiahealth.com/index.json) agree across all 11 Regence plans, bringing verified coverage to 123 of 143. A further six matches are required. [Moda](https://www.modahealth.com/pdl) and [Molina](https://www.molinahealthcare.com/ifp/id/drugs) offer searches. No verified complete downloadable 2027 list was obtained for either, and [St. Luke’s](https://www.stlukeshealthplan.org/documents) alone has only five plans. Full suite passed.
 - Oregon · Level 4. All 36 counties have plan premiums and 39 of 39 plans have verified drug lists. The audit now checks the separate county subsidy calculator against its 2027 Silver benchmark. Savings remain separate from [state plan prices](https://dfr.oregon.gov/healthrates/pages/plan-comparison-tool.aspx). Full suite passed.
 - Nevada · Level 1. Level 2 data unavailable. Added 53 matches from [Anthem](https://www.anthem.com/nv/pharmacy-information/drug-list-formulary), [HPN](https://healthplanofnevada.com/member/individual-plan-pdls) and [Imperial](https://www.caremarkrxplaninfo.com/imperialhealth.html). Now at 97 of 110, two short. [Kaiser’s Nevada page](https://healthy.kaiserpermanente.org/nevada/health-wellness/drug-formulary) showed Colorado lists. The [Molina index](https://www.molinahealthcare.com/cms/json/index.json) did not yield a verifiable list for both Nevada products. Full suite passed.
+- Kentucky · Level 1 data unavailable. [Anthem’s 2027 memorandum](https://insurance.ky.gov/ppc/Ratefil/RFDocuments/2026-010892-R_3.pdf) includes pricing exhibits. [Ambetter’s memorandum](https://insurance.ky.gov/ppc/Ratefil/RFDocuments/2026-010890-R_3.pdf) redacts all appendices. Its [approval](https://insurance.ky.gov/ppc/Ratefil/pdf/2026-010890-R.pdf) gives the base change, leaving full rates unavailable in the 108 counties with both issuers. Full suite passed.
+- New Mexico · Level 1 data unavailable. [OSI’s 2027 release](https://osi.state.nm.us/wp-content/uploads/2026/09/2027-QHP-Press-Release_8.31.26_final.pdf) and [carrier rate disclosures](https://osi.state.nm.us/wp-content/uploads/2026/09/BCBSNM-Rate-Transparency-Report.pdf) report changes. [BeWell](https://bewellnm.com/media-and-downloads/plan-year-2027-policy-manual/) and CMS state exchange files did not supply all approved plan rates by county. Full suite passed.
+- Montana · Level 4. All 56 counties passed. Verified drug lists for 73 of 73 plans. Full suite passed.
+- New Hampshire · Level 3. All 10 counties passed. Verified drug lists for 28 of 28 plans. Full suite passed.
+- Maine · Level 1 data unavailable. [Bureau of Insurance filings](https://www.maine.gov/pfr/insurance/legal/upcoming-hearings/public-access-to-aca-filings), [CoverME](https://www.coverme.gov/learn/what-plans-are-available) and [county price observations](https://www.maineunitedhealth.com/2027-rates) provide carrier information and selected premiums. The observations use one ZIP per county and cannot price every plan. Full suite passed.
+- West Virginia · Level 3. All 55 counties passed. Verified drug lists for 20 of 20 plans. Full suite passed.
+- South Dakota · Level 3. All 66 counties passed. Verified drug lists for 60 of 60 plans. Full suite passed.
+- Delaware · Level 3. All 3 counties passed. Verified drug lists for 29 of 29 plans. Full suite passed.
+- Rhode Island · Level 2. Matched all 18 plans with [Blue Cross’s Direct list](https://www.bcbsri.com/individual/member/prescriptionlookup) and [Neighborhood’s 2027 individual list](https://www.nhpri.org/providers/provider-resources/pharmacy/formularies/). Verified search for all 18 in Providence County. Full suite passed.
 
 ## Coverage details
 
@@ -155,13 +164,13 @@ Another 45 Kaiser plans support a prescription estimate using a pharmacy quote f
 
 Pennsylvania includes 23 plans with only January 2027 IBX Value formulary changes. Missing drugs may still be covered.
 
-6,163 plans across 3,104 county areas. 5,361 plans have matched drug lists and 3,454 include insurer-level denial counts. 2,032 counties have rate examples.
+6,163 plans across 3,104 county areas. 5,379 plans have matched drug lists and 3,454 include insurer-level denial counts. 2,032 counties have rate examples.
 
 3,420,665 clinician listings (723,272 matched, 803,031 with Medicare telehealth evidence), 86,387 retail pharmacy registrations (36,289 matched), 5,154 hospitals and 17,561 health centers.
 
 Insurer pharmacy tiers are available for 32,128 local registrations in 1,968 county areas across 33 markets. Of those, 30,479 have at least one preferred match in the default county catalog. Confirm the exact plan and drug price before filling.
 
-Markets with some coverage include 40 for prices, 47 for drug lists, 37 for pharmacy matches and 40 for clinician matches.
+Markets with some coverage include 40 for prices, 48 for drug lists, 37 for pharmacy matches and 40 for clinician matches.
 
 Pharmacy finders and insurer resources are linked for 2,373 default plans across 50 markets. These 68 external destinations do not count as store matches.
 

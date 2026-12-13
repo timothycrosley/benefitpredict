@@ -222,9 +222,12 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     assert.match(await page.textContent('#bill'), /\$105.00/);
     await page.fill('#visits', '1');
     await mode('medicines');
-    await page.waitForFunction(() =>
-      document.querySelector('#drugStatus').textContent.includes('Rhode Island'),
-    );
+    await page.waitForSelector('#drug:enabled');
+    assert.match(await page.textContent('#drugStatus'), /18 of 18 local plans/);
+    await page.fill('#drug', 'pantoprazole 20mg');
+    await page.waitForSelector('#drugChoices button');
+    assert.match(await page.textContent('#drugChoices'), /pantoprazole sodium ec tab 20 mg/i);
+    await page.fill('#drug', '');
     await mode('results');
     await page.selectOption('#scenario', '-1');
     await page.click('#filters summary');

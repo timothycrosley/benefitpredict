@@ -104,7 +104,7 @@ def report():
         rx_folder = US / "rx"
         if current:
             rx_folder = rx_folder / "2027"
-        rx = {} if code == "RI" else read(rx_folder / (code + ".json"))
+        rx = read(rx_folder / (code + ".json"))
         for fips, (name, _, key) in counties.items():
             before = c["stores"], c["docs"]
             file = (
