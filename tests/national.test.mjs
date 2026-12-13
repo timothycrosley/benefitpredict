@@ -547,6 +547,11 @@ test('Vermont marketplace premiums, Silver assistance and individual visit allow
   assert.equal(federal2027(rows, 'VT', 1, 47881).stateCredit, 0);
   const silver = applySavings(p, aid, -1);
   assert.equal(silver.ded, 1350);
+  const rx = { rules: new Map([[silver.plan.id, [['Tier 1', '001']]]]), allowed: 80 };
+  assert.equal(estimateCare(silver.plan, [rx]).owe, 10);
+  assert.equal(drugService(silver.plan, [['Tier 2', '000']]), null);
+  assert.equal(drugService(silver.plan, [['Tier 1 · Check benefit', '000']]), null);
+  assert.equal(drugService({ ...silver.plan, missingReduction: true }, [['Tier 1', '000']]), null);
   assert.equal(silver.plan.benefits['Primary care'], '$10');
   assert.equal(applySavings(p, aid, 0).care, null);
   const primary = { service: 'Primary care', allowed: 120 };

@@ -660,7 +660,16 @@ const upmc = /^(16481|52899)PA/;
 const wellmark = /^(25896IA|50305SD)/;
 const careFirstExchange = /^(DC27-CF|(?:28137|45532|94084)MD)/;
 
+const mvpIndividual = /^(56184NY|VT27-)/;
+
 export function verifiedTierService(plan, tier) {
+  if (mvpIndividual.test(plan.id)) {
+    const service = tier + ' drugs';
+    const vt = plan.id.startsWith('VT27-');
+    if (plan.issuer !== 'MVP Health Care' || plan.missingReduction || !plan.benefits?.[service]) return null;
+    if (vt) return tier === 'Tier 1' && plan.name.startsWith('MVP VT ') ? service : null;
+    return plan.nyStandard && !plan.suffix && /^Tier [1-3]$/.test(tier) ? service : null;
+  }
   if (ibx.test(plan.id)) {
     const summary = plan.links?.['Summary of benefits'];
     if (
@@ -1106,6 +1115,7 @@ export function drugService(plan, entries, ncTiers) {
   // California publishes the numbered tiers directly in its benefit designs.
   const tier = entries[0][0];
   if (
+    mvpIndividual.test(plan.id) ||
     ibx.test(plan.id) ||
     upmc.test(plan.id) ||
     wellmark.test(plan.id) ||

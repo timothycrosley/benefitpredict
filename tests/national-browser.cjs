@@ -1479,7 +1479,24 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.click('#billHelp');
     assert.match(await page.getAttribute('#guideBenefits a[href*="Silver87"]', 'href'), /Silver87/);
     await mode('medicines');
-    await page.waitForFunction(() => document.querySelector('#drugStatus').textContent.includes('Vermont'));
+    await page.waitForSelector('#drug:enabled');
+    await page.fill('#drug', 'pantoprazole 20mg');
+    await page
+      .locator('#drugChoices button')
+      .filter({ hasText: /pantoprazole 20 MG Delayed Release/i })
+      .first()
+      .click();
+    const vtRx = page.locator('#drugPlans article').filter({ hasText: 'VT27-22' });
+    assert.match(await vtRx.textContent(), /Tier 1.*Quantity limit.*60 tabs.*[$]10/);
+    assert.equal(
+      await vtRx
+        .locator('a[href$="vermont-small-group-individual-family-plan-formulary.pdf#page=246"]')
+        .count(),
+      1,
+    );
+    await page.fill('#drug', 'ozempic');
+    await page.locator('#drugChoices button').filter({ hasText: 'OZEMPIC INJ 2MG/3ML' }).first().click();
+    assert.match(await vtRx.textContent(), /Preapproval required.*Diabetic copay/);
     await mode('results');
     await page.uncheck('#aid');
     await page.selectOption('#scenario', '0');

@@ -4050,3 +4050,33 @@ def test_highmark_network_and_derived_samples(monkeypatch):
         (f"5400{i}", {"derived": True, "related": {"99213": [95, 5]}}) for i in range(6)
     ]
     assert aggregate(records, ["54"]) == {"54": {}}
+
+
+def test_mvp_individual_market_drug_lists():
+    from scripts.national_mvp_rx import BASE, LISTS
+
+    folder = SITE / "rx/2027"
+    for state, total, page, limit in (("VT", 8215, 246, 10), ("NY", 8185, 248, 20)):
+        mapping = json.loads((folder / f"{state}.json").read_bytes())
+        ids = {
+            p["id"]
+            for f in (SITE / "data" / (state + "27")).glob("*.json")
+            for p in json.loads(f.read_bytes())["plans"]
+            if p["issuer"] == "MVP Health Care"
+        }
+        assert len(ids) == LISTS[state][-1]
+        (key,) = {mapping[pid] for pid in ids}
+        assert {pid for pid, v in mapping.items() if v == key} == ids
+        data = json.loads((folder / (key + ".json")).read_bytes())
+        assert data["year"] == 2027 and data["sources"] == [
+            BASE + LISTS[state][0] + "-small-group-individual-family-plan-formulary.pdf"
+        ]
+        assert len(data["rows"]) == total
+        items = {name: (data["rules"][i], code) for name, i, code in data["rows"]}
+        assert items["pantoprazole sodium ec tab 20 mg (base equiv)"] == (
+            ["Tier 1", "001", f"QL (60 tabs every 30 days) · PDF page {page}"],
+            "251872",
+        )
+        assert items["OZEMPIC INJ 2MG/3ML"][0][:2] == ["Tier 2 · Check benefit", "100"]
+        entry = items["fentanyl td patch 72hr 12 mcg/hr"][0]
+        assert entry[1] == "011" and f"{limit} patches every 30 days" in entry[2]
