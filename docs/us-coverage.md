@@ -17,10 +17,10 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 | Georgia | 2027 | 159 | 216 | 192 | 192 | 149 | 2,839 | 1,746 | 97,980 | 34,712 | 143 | 452 |
 | Hawaii | 2027 | 5 | 16 | 16 | 16 | 4 | 266 | 0 | 11,397 | 4,157 | 23 | 122 |
 | Idaho | 2027 | 44 | 143 | 0 | 0 | 0 | 487 | 0 | 22,918 | 0 | 49 | 238 |
-| Illinois | 2026 | 102 | 285 | 44 | 0 | 25 | 2,769 | 1,125 | 154,255 | 8,783 | 190 | 522 |
+| Illinois | 2026 | 102 | 285 | 264 | 0 | 25 | 2,769 | 1,705 | 154,263 | 45,554 | 190 | 522 |
 | Indiana | 2027 | 92 | 55 | 55 | 55 | 91 | 1,338 | 949 | 67,915 | 14,689 | 141 | 502 |
 | Iowa | 2027 | 99 | 71 | 61 | 61 | 73 | 870 | 444 | 35,692 | 5,528 | 118 | 121 |
-| Kansas | 2027 | 105 | 57 | 57 | 57 | 91 | 795 | 527 | 35,397 | 8,561 | 138 | 174 |
+| Kansas | 2027 | 105 | 57 | 57 | 57 | 91 | 795 | 529 | 35,397 | 8,561 | 138 | 174 |
 | Kentucky | 2026 | 120 | 85 | 78 | 0 | 107 | 1,509 | 855 | 49,929 | 8,063 | 101 | 640 |
 | Louisiana | 2027 | 64 | 105 | 105 | 86 | 24 | 1,680 | 847 | 40,326 | 5,251 | 160 | 554 |
 | Maine | 2026 | 16 | 69 | 27 | 0 | 0 | 441 | 0 | 19,721 | 0 | 35 | 183 |
@@ -29,13 +29,13 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 | Michigan | 2027 | 83 | 143 | 143 | 143 | 35 | 3,553 | 1,625 | 140,935 | 20,277 | 146 | 463 |
 | Minnesota | 2026 | 87 | 243 | 0 | 0 | 0 | 1,307 | 0 | 93,781 | 0 | 134 | 93 |
 | Mississippi | 2027 | 82 | 43 | 43 | 43 | 81 | 1,020 | 532 | 26,095 | 6,263 | 107 | 335 |
-| Missouri | 2027 | 115 | 98 | 82 | 82 | 109 | 1,622 | 1,041 | 65,009 | 13,179 | 116 | 481 |
+| Missouri | 2027 | 115 | 98 | 82 | 82 | 109 | 1,622 | 1,042 | 65,009 | 13,179 | 116 | 481 |
 | Montana | 2027 | 56 | 73 | 60 | 60 | 0 | 344 | 191 | 13,395 | 0 | 62 | 131 |
 | Nebraska | 2027 | 93 | 127 | 117 | 117 | 85 | 581 | 340 | 19,935 | 8,717 | 91 | 87 |
 | Nevada | 2027 | 17 | 110 | 18 | 14 | 16 | 646 | 416 | 20,690 | 3,818 | 46 | 74 |
 | New Hampshire | 2027 | 10 | 28 | 12 | 12 | 0 | 321 | 190 | 16,220 | 0 | 26 | 72 |
 | New Jersey | 2027 | 21 | 40 | 14 | 14 | 17 | 2,960 | 1,544 | 100,256 | 10,784 | 74 | 150 |
-| New Mexico | 2026 | 33 | 25 | 0 | 0 | 0 | 410 | 228 | 17,681 | 0 | 44 | 245 |
+| New Mexico | 2026 | 33 | 25 | 8 | 0 | 0 | 410 | 246 | 17,681 | 0 | 44 | 245 |
 | New York | 2027 | 62 | 236 | 0 | 0 | 0 | 7,716 | 0 | 228,292 | 0 | 190 | 861 |
 | North Carolina | 2027 | 100 | 251 | 85 | 85 | 63 | 3,266 | 1,444 | 117,841 | 14,503 | 113 | 841 |
 | North Dakota | 2027 | 53 | 46 | 30 | 30 | 0 | 197 | 0 | 11,406 | 0 | 45 | 30 |
@@ -87,8 +87,8 @@ Using the 2026-12-09 CMS price snapshot, 3,983 products match an insurer list, i
 
 5,201 plans have at least one searchable additional benefit. California, DC, Georgia, Idaho, Maryland, Nevada, New Jersey, New York, Oregon, Pennsylvania, Rhode Island and Vermont use 2027 state files. Their historical 2026 catalogs are excluded from the totals.
 
-6,167 plans across 3,104 county areas. 3,953 plans have matched drug lists and 3,454 include insurer-level denial counts. 1,693 counties have rate examples.
+6,167 plans across 3,104 county areas. 4,181 plans have matched drug lists and 3,454 include insurer-level denial counts. 1,693 counties have rate examples.
 
-3,420,632 clinician listings (369,849 matched, 803,030 with Medicare telehealth evidence), 86,387 retail pharmacy registrations (32,511 matched), 5,154 hospitals and 17,561 health centers.
+3,420,640 clinician listings (406,620 matched, 803,030 with Medicare telehealth evidence), 86,387 retail pharmacy registrations (33,112 matched), 5,154 hospitals and 17,561 health centers.
 
-Markets with some coverage include 31 for prices, 40 for drug lists, 32 for pharmacy matches and 30 for clinician matches.
+Markets with some coverage include 31 for prices, 41 for drug lists, 32 for pharmacy matches and 30 for clinician matches.

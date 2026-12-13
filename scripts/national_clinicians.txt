@@ -115,3 +115,17 @@ https://providermrf.uhc.com/api/stream/ui/ifp/providers/JSON_Providers_TNIEX.jso
 https://providermrf.uhc.com/api/stream/ui/ifp/providers/JSON_Providers_TXIEX.json
 https://providermrf.uhc.com/api/stream/ui/ifp/providers/JSON_Providers_WIIEX.json
 https://providermrf.uhc.com/api/stream/ui/ifp/providers/JSON_Providers_WYIEX.json
+https://www.bcbsil.com/aca-json/il/medical_provider_INDIVIDUAL_IL1_BAV_1.json
+https://www.bcbsil.com/aca-json/il/medical_provider_INDIVIDUAL_IL1_BAV_2.json
+https://www.bcbsil.com/aca-json/il/medical_provider_INDIVIDUAL_IL1_BCE_1.json
+https://www.bcbsil.com/aca-json/il/medical_provider_INDIVIDUAL_IL1_BCE_2.json
+https://www.bcbsil.com/aca-json/il/medical_provider_INDIVIDUAL_IL1_BCE_3.json
+https://www.bcbsil.com/aca-json/il/medical_provider_INDIVIDUAL_IL1_BCE_4.json
+https://www.bcbsil.com/aca-json/il/medical_provider_INDIVIDUAL_IL1_BCE_5.json
+https://www.bcbsil.com/aca-json/il/medical_provider_INDIVIDUAL_IL1_BCE_6.json
+https://www.bcbsil.com/aca-json/il/medical_provider_INDIVIDUAL_IL1_BCE_7.json
+https://www.bcbsil.com/aca-json/il/medical_provider_INDIVIDUAL_IL1_BCE_8.json
+https://www.bcbsil.com/aca-json/il/medical_provider_INDIVIDUAL_IL1_BCE_9.json
+https://www.bcbsil.com/aca-json/il/medical_provider_INDIVIDUAL_IL1_BCE_10.json
+https://www.bcbsil.com/aca-json/il/medical_provider_INDIVIDUAL_IL1_BHD_1.json
+https://www.bcbsil.com/aca-json/il/medical_provider_INDIVIDUAL_IL1_BLF_1.json

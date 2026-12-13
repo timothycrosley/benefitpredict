@@ -1399,3 +1399,31 @@ def test_minnesota_county_benchmarks():
     for bad in [line.replace(" 4 ", " 3 "), line + "\n" + line, ""]:
         with pytest.raises(ValueError):
             parse(bad, one)
+
+
+def test_blue_cross_pharmacy_provider_and_drug_matches():
+    for county, pid in [
+        ("17031", "36096IL0810080"),
+        ("35001", "75605NM0390072"),
+        ("20091", "94248KS0560004"),
+        ("29095", "34762MO0590004"),
+    ]:
+        data = json.loads((SITE / "places" / f"{county}.json").read_bytes())
+        assert any(
+            row[0] == "Pharmacy"
+            and isinstance(row[6], int)
+            and pid in data["matches"][row[6]]
+            for row in data["sites"]
+        )
+        if county == "17031":
+            doctors = json.loads((SITE / "places/17031/index.json").read_bytes())
+            assert any(pid in group for group in doctors["matches"])
+        state = pid[5:7]
+        if state in {"IL", "NM"}:
+            mapping = json.loads((SITE / "rx" / f"{state}.json").read_bytes())
+            data = json.loads((SITE / "rx" / (mapping[pid] + ".json")).read_bytes())
+            assert data["year"] == 2026
+            assert any(
+                code == "251872" and data["rules"][rule] == ["PREFERRED-GENERIC", "001"]
+                for _, rule, code in data["rows"]
+            )

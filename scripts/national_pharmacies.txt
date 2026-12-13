@@ -129,3 +129,11 @@ https://api.centene.com/ambetter/reference/provider_facility_7_6_0_array.json
 https://api.centene.com/ambetter/reference/provider_facility_7_7_0_array.json
 https://www.caresource.com/vendor/ga/data/20261212/providers_GA_pharm.json
 https://legacy.providerlookuponline.com/mrf/optumrx/providers/2877216/JSON_Providers_UHCEX_HIX.json
+https://www.bcbsil.com/aca-json/il/pharmacy_provider_il-HMO-1.json
+https://www.bcbsil.com/aca-json/il/pharmacy_provider_il-HMO-2.json
+https://www.bcbsil.com/aca-json/il/pharmacy_provider_il-NON-HMO-1.json
+https://www.bcbsil.com/aca-json/il/pharmacy_provider_il-NON-HMO-2.json
+https://www.bcbsil.com/aca-json/il/pharmacy_provider_il-NON-HMO-3.json
+https://www.bcbsil.com/aca-json/il/pharmacy_provider_il-NON-HMO-4.json
+https://www.bcbsnm.com/aca-json/nm/pharmacy_provider_nm-1.json
+https://legacy.providerlookuponline.com/mrf/optumrx/providers/2877216/JSON_Providers_BLUEKC_HIX.json
