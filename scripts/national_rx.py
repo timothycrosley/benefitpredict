@@ -318,6 +318,7 @@ def publish(cache, out, *, supplement=False):
                 national_fhcp,
                 national_medica,
                 national_medmutual,
+                national_nh_rx,
                 national_wellmark,
             )
         else:
@@ -325,7 +326,9 @@ def publish(cache, out, *, supplement=False):
             import national_fhcp
             import national_medica
             import national_medmutual
+            import national_nh_rx
             import national_wellmark
+        files.update(national_nh_rx.add(cache, out, US, mapping["NH"]))
         files.update(national_medmutual.add(cache, out, US, mapping["OH"]))
         files.update(national_fhcp.add(cache, out, US, mapping["FL"]))
         files.update(national_medica.add(cache, out, US, mapping))

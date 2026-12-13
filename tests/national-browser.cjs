@@ -1784,6 +1784,22 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     const ohioDrug = page.locator('#drugPlans article').filter({ hasText: '80627OH0250005' });
     assert.match(await ohioDrug.textContent(), /Tier 1B.*30-day retail prices.*First fill · .20.00/);
     assert.ok(await ohioDrug.locator('a[href$="2027Drugs#page=111"]').count());
+    await page.selectOption('#state', 'NH');
+    await page.selectOption('#county', '33001');
+    await mode('medicines');
+    await page.waitForSelector('#drug:enabled');
+    await page.fill('#drug', 'diflunisal 500mg');
+    await page
+      .locator('#drugChoices button')
+      .filter({ hasText: /500 MG Oral Tablet/i })
+      .first()
+      .click();
+    await page.fill('#rxPrice', '100');
+    const nhFive = page.locator('#drugPlans article').filter({ hasText: '59025NH0370113' });
+    const nhFour = page.locator('#drugPlans article').filter({ hasText: '59025NH0370119' });
+    assert.match(await nhFive.textContent(), /Tier 2.*Core NH 5-tier.*First fill · .45.00/);
+    assert.match(await nhFour.textContent(), /Tier 1.*Core NH 4-tier.*First fill · .15.00/);
+    assert.ok(await nhFive.locator('a[href$="HPHC-NH-5T-Comprehensive.pdf#page=4"]').count());
     await page.selectOption('#state', 'WI');
     await page.selectOption('#county', '55137');
     await mode('medicines');

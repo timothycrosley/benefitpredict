@@ -29,7 +29,7 @@ for (const [state, [, year]] of Object.entries(read('data/states'))) {
   const folder = current ? 'rx/2027/' : 'rx/';
   const mapping = read(folder + state);
   const retail =
-    ['AL', 'FL', 'LA', 'MT', 'NC', 'OH', 'OK', 'TX', 'WY'].includes(state) && year === 2027
+    ['AL', 'FL', 'LA', 'MT', 'NC', 'NH', 'OH', 'OK', 'TX', 'WY'].includes(state) && year === 2027
       ? read('rx/retail/' + state + year)
       : null;
   const historical =

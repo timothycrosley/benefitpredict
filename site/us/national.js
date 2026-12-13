@@ -2674,7 +2674,7 @@ async function selectCounty() {
               ? loadRetail()
               : null,
           )
-        : ['AL', 'LA', 'MT', 'NC', 'OK', 'TX', 'WY'].includes(market) && states[market][1] === 2027
+        : ['AL', 'LA', 'MT', 'NC', 'NH', 'OK', 'TX', 'WY'].includes(market) && states[market][1] === 2027
           ? loadRetail()
           : null,
       ['IL', 'NM', 'KY', 'MN'].includes(state.value) &&

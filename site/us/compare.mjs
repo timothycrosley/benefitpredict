@@ -319,6 +319,16 @@ const ohioTiers = [
   'Tier 1A · Standard Plus preventive generic',
 ];
 
+function coreNH(plan, record, suffix) {
+  return (
+    plan.id.startsWith('59025NH') &&
+    record?.suffix === suffix &&
+    [4, 5].includes(record.coreNH) &&
+    record.charges?.length === record.coreNH &&
+    plan.links?.['Drug list'] === 'https://www.harvardpilgrim.org/2027CoreNH' + record.coreNH + 'T'
+  );
+}
+
 export function attachRetail(plan, schedules) {
   for (const [suffix, target] of Object.entries({ '01': plan, ...plan.variants })) {
     const record = schedules?.[plan.id + '-' + suffix];
@@ -357,6 +367,12 @@ export function attachRetail(plan, schedules) {
       continue;
     }
     if (!record || record.url !== url) continue;
+    if (record.coreNH) {
+      if (!coreNH(plan, record, suffix)) continue;
+      // Filed generic prices omit the higher-cost generic tier.
+      for (const label of ['Generic', 'Preferred brand', 'Non-preferred brand', 'Specialty'])
+        delete target.benefits[label + ' drugs'];
+    }
     if (record.fhcp) {
       const list = plan.links?.['Drug list'];
       if (
@@ -917,6 +933,16 @@ export function verifiedTierService(plan, tier) {
   }
   if (plan.missingReduction) return null;
   if (plan.retail && plan.retail.url === plan.links?.['Summary of benefits']) {
+    if (plan.retail.coreNH) {
+      const n = /^Tier ([1-5])$/.exec(tier)?.[1];
+      const service = tier + ' drugs';
+      return n &&
+        coreNH(plan, plan.retail, plan.suffix || '01') &&
+        plan.retail.charges[n - 1] &&
+        plan.benefits[service] === plan.retail.charges[n - 1]
+        ? service
+        : null;
+    }
     if (plan.retail.medmutual) {
       const index = ohioTiers.indexOf(tier);
       const service = tier.split(' · ')[1] + ' drugs';
@@ -1044,6 +1070,7 @@ export function drugService(plan, entries, ncTiers) {
     careFirstExchange.test(plan.id) ||
     plan.id?.startsWith('61589ID') ||
     plan.id?.startsWith('56503FL') ||
+    plan.id?.startsWith('59025NH') ||
     plan.id?.startsWith('80627OH') ||
     plan.medica2026 ||
     medica.test(plan.id) ||

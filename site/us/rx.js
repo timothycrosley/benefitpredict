@@ -438,6 +438,12 @@ function show(name) {
             detail.append(
               'Up to 31 days per fill. Check preventive, insulin and oral cancer drug exceptions. ',
             );
+          if (plan.retail?.coreNH)
+            detail.append(
+              'Core NH ' +
+                plan.retail.coreNH +
+                '-tier prices for a 30-day retail fill. Check preventive exceptions and specialty pharmacy requirements. ',
+            );
           if (plan.retail?.medmutual)
             detail.append(
               'Uses 30-day retail prices. Check preventive eligibility and specialty pharmacy requirements. ',
