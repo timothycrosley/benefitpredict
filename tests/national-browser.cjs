@@ -950,6 +950,31 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await mode('results');
     await page.uncheck('#aid');
     await mode('estimate');
+    await mode('medicines');
+    await page.waitForSelector('#drug:enabled');
+    await page.fill('#drug', 'allopurinol 100mg');
+    await page
+      .locator('#drugChoices button')
+      .filter({ hasText: /allopurinol 100 MG Oral Tablet/i })
+      .first()
+      .click();
+    const upmc = page.locator('#drugPlans article').filter({ hasText: '16481PA0050101' });
+    await page.fill('#rxPrice', '100');
+    assert.match(await upmc.textContent(), /Preferred generic .*First fill · \$10[.]00/);
+    assert.equal(await upmc.locator('a[href$="#page=75"]').count(), 1);
+    assert.equal(await upmc.locator('a[href*="findcare.upmchealthplan.com"]').count(), 1);
+    await page.fill('#drug', 'pantoprazole 20mg');
+    await page.click('#drugChoices details summary');
+    await page
+      .getByRole('button', { name: 'pantoprazole oral tablet,delayed release (dr/ec)', exact: true })
+      .click();
+    assert.match(await upmc.textContent(), /Strength unspecified/);
+    await page.fill('#drug', 'ozempic');
+    await page.getByRole('button', { name: 'OZEMPIC SUBCUTANEOUS PEN INJECTOR', exact: true }).click();
+    assert.match(await upmc.textContent(), /Preapproval required.*Quantity limit/);
+    assert.ok(urls.every((url) => !url.toLowerCase().includes('ozempic')));
+    await audit();
+    await mode('estimate');
     await page.selectOption('#billPlan', '33709PA1630008');
     await page.selectOption('#service', 'Specialist');
     await page.fill('#allowed', '250');

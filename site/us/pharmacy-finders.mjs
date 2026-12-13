@@ -5,6 +5,11 @@ function add(ids, label, href) {
   for (const id of ids.split(' ')) lookup.set(id, [label + ' ↗', href]);
 }
 add(
+  '16481PA 52899PA',
+  'Find a pharmacy with UPMC',
+  'https://findcare.upmchealthplan.com/browse?caretype=Pharmacy',
+);
+add(
   '89364ND 31195SD',
   'Sanford pharmacy information',
   'https://www.sanfordhealthplan.com/members/pharmacy-information',

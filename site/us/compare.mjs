@@ -591,10 +591,31 @@ export function medicaList(plan) {
     return document;
 }
 
+const upmc = /^(16481|52899)PA/;
 const wellmark = /^(25896IA|50305SD)/;
 const careFirstExchange = /^(DC27-CF|(?:28137|45532|94084)MD)/;
 
 export function verifiedTierService(plan, tier) {
+  if (upmc.test(plan.id)) {
+    const guide = plan.links?.['UPMC plan guide'];
+    if (
+      guide !== 'https://flipbooks.upmc.com/2027-inf-sales-guide' ||
+      plan.links?.['Drug list'] !==
+        'https://upmc.widen.net/content/24yzvmw3xw/original/January-2027-Advantage-Choice-Formulary-Book_WEB.pdf?u=qajn9w' ||
+      plan.missingReduction ||
+      (plan.suffix && plan.variants?.[plan.suffix]?.summary !== guide) ||
+      ![
+        'Select generic (SG)',
+        'Preferred generic (PG)',
+        'Preferred brand or generic (PBG)',
+        'Nonpreferred (NP)',
+        'Specialty (SP)',
+      ].includes(tier)
+    )
+      return null;
+    const service = tier + ' drugs';
+    return plan.benefits?.[service] ? service : null;
+  }
   if (wellmark.test(plan.id)) {
     const summary = plan.links?.['Summary of benefits'];
     const prefix = 'https://public-cdn.wellmark.com/pdfs/sbc/2027/' + plan.id.slice(5, 7) + '/';
@@ -958,6 +979,7 @@ export function drugService(plan, entries, ncTiers) {
   // California publishes the numbered tiers directly in its benefit designs.
   const tier = entries[0][0];
   if (
+    upmc.test(plan.id) ||
     wellmark.test(plan.id) ||
     careFirstExchange.test(plan.id) ||
     plan.id?.startsWith('61589ID') ||

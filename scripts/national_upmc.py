@@ -5,6 +5,14 @@ from hashlib import sha256
 
 GUIDE = "https://flipbooks.upmc.com/2027-inf-sales-guide"
 DIGEST = "2acd83f09686264e80275e7f8265b514e16cae2994f53f232ce6d7ee4a5d9b61"
+CATEGORIES = (
+    "Select generic (SG)",
+    "Preferred generic (PG)",
+    "Preferred brand or generic (PBG)",
+    "Nonpreferred (NP)",
+    "Specialty (SP)",
+)
+FORMULARY = "https://upmc.widen.net/content/24yzvmw3xw/original/January-2027-Advantage-Choice-Formulary-Book_WEB.pdf?u=qajn9w"
 FREE = "No Charge"
 AFTER = " after deductible"
 GOLD = [FREE, "$10", "$50", "$100", "50% up to $500"]
@@ -87,14 +95,7 @@ def schedule(row):
         b["Primary care"] = b["Outpatient mental health"]
     # The sales guide uses categories, not sequential formulary tier numbers.
     if rx:
-        categories = (
-            "Select generic (SG)",
-            "Preferred generic (PG)",
-            "Preferred brand or generic (PBG)",
-            "Nonpreferred (NP)",
-            "Specialty (SP)",
-        )
-        for category, rule in zip(categories, rx, strict=True):
+        for category, rule in zip(CATEGORIES, rx, strict=True):
             b[category + " drugs"] = rule
     out = {
         "ded": [d],
@@ -151,6 +152,7 @@ def attach(p):
         raise ValueError(p["id"])
     p["network"] = match[1] + " Network"
     p["links"]["UPMC plan guide"] = GUIDE
+    p["links"]["Drug list"] = FORMULARY
     p["links"]["Plan policies"] = (
         "https://www.upmchealthplan.com/individuals/plans-and-services/health-insurance"
     )

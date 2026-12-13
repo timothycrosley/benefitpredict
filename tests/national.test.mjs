@@ -2930,3 +2930,50 @@ test('UPMC prices in-network care across 56 products and 36 reduced Silver sched
   assert.equal(variants, 36);
   assert.deepEqual(plans.get('16481PA0120038').ded, [12000]);
 });
+
+import { formularyRows } from '../site/us/compare.mjs';
+
+test('UPMC Advantage Choice connects generic strengths to 52 base and 36 reduced schedules', () => {
+  const read = (name) => JSON.parse(readFileSync(new URL('../site/us/' + name + '.json', import.meta.url)));
+  const mapping = read('rx/2027/PA');
+  const list = read('rx/2027/' + mapping['16481PA0050101']);
+  const drugs = new Map([...formularyRows(list)].map(([name, i, id]) => [name, [list.rules[i], id]]));
+  const [generic, code] = drugs.get('allopurinol oral tablet 100 mg');
+  assert.equal(code, '197319');
+  assert.equal(drugs.get('allopurinol oral tablet 300 mg')[1], '197320');
+  assert.equal(drugs.get('pantoprazole oral tablet,delayed release (dr/ec)')[1], '');
+  const [preventive] = drugs.get('atorvastatin oral tablet 10 mg');
+  const [cancer] = drugs.get('abiraterone oral tablet');
+  const seen = new Set();
+  let priced = 0,
+    reduced = 0;
+  for (const fips of Object.keys(read('data/PA'))) {
+    for (const p of read('data/PA27/' + fips).plans) {
+      if (!p.issuer.startsWith('UPMC') || seen.has(p.id)) continue;
+      seen.add(p.id);
+      assert.equal(mapping[p.id], mapping['16481PA0050101']);
+      assert.equal(p.links['Drug list'], list.sources[0]);
+      assert.match(pharmacyLink(p)[1], /upmchealthplan/);
+      assert.equal(drugService({ ...p, links: {} }, [generic]), null);
+      assert.equal(drugService({ ...p, missingReduction: true }, [generic]), null);
+      assert.equal(drugService(p, [preventive]), null);
+      assert.equal(drugService(p, [cancer]), null);
+      const fill = { rules: new Map([[p.id, [generic]]]), allowed: 100 };
+      if (p.metal === 'Catastrophic') {
+        assert.equal(estimateCare(p, [fill]), null);
+        continue;
+      }
+      priced++;
+      assert.ok(estimateCare(p, [fill]).owe > 0);
+      for (const variant of Object.keys(p.variants || {})) {
+        const plan = applySavings({ plan: p, premium: 30000 }, { variant, credit: 0 }, -1).plan;
+        assert.equal(
+          estimateCare(plan, [fill]).owe,
+          variant === '04' ? (plan.name.includes('VirtualCare') ? 10 : 20) : 0,
+        );
+        reduced++;
+      }
+    }
+  }
+  assert.deepEqual([seen.size, priced, reduced], [56, 52, 36]);
+});

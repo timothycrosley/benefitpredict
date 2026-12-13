@@ -374,7 +374,8 @@ function show(name) {
           link.href =
             plan.links['Member payment summary'] ||
             plan.links['Summary of benefits'] ||
-            plan.links['Geisinger plan guide'];
+            plan.links['Geisinger plan guide'] ||
+            plan.links['UPMC plan guide'];
           const detail = node(
             'p',
             service
@@ -411,6 +412,12 @@ function show(name) {
               : 'This tier combines a copay and coinsurance. Confirm the amount with the insurer. ',
             'small',
           );
+          if (plan.links?.['UPMC plan guide'])
+            detail.append(
+              'Confirm your dose and pharmacy. Choosing a brand when a generic is available may add the price difference. See guide page ' +
+                plan.guidePage +
+                '. ',
+            );
           if (plan.medica2026)
             detail.append(
               'Up to 31 days per fill. Check preventive, insulin and oral cancer drug exceptions. ',

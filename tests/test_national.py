@@ -258,7 +258,9 @@ def test_pa_exchange_rate_decisions():
     assert set(mapping) == {
         pid
         for pid in unique
-        if pid.startswith(("15983", "98517", "22444", "75729", "19702", "93909"))
+        if pid.startswith(
+            ("15983", "98517", "22444", "75729", "19702", "93909", "16481", "52899")
+        )
     }
     for key in set(mapping.values()):
         assert json.loads((rx / (key + ".json")).read_bytes())["year"] == 2027
@@ -3827,3 +3829,32 @@ def test_minnesota_historical_medica_rules():
     for pid, doc in costs.items():
         assert doc["url"] == DOCS[pid][0]
         assert len(doc["benefits"]) == 10
+
+
+def test_upmc_advantage_choice():
+    from scripts.national_upmc import FORMULARY
+    from scripts.national_upmc_rx import rule
+
+    root = SITE / "rx/2027"
+    key = json.loads((root / "PA.json").read_bytes())["16481PA0050101"]
+    data = json.loads((root / (key + ".json")).read_bytes())
+    assert data["sources"] == [FORMULARY]
+    entries = {n: data["rules"][i] for n, i, _ in data["rows"]}
+    assert len(entries) == len(data["rows"]) == 2606
+    assert entries["OZEMPIC SUBCUTANEOUS PEN INJECTOR"] == [
+        "Preferred brand or generic (PBG)",
+        "101",
+        "Strength unspecified · PDF page 66",
+    ]
+    assert entries["aripiprazole oral tablet"][1] == "?01"
+    assert "under age 12" in entries["aripiprazole oral tablet"][2]
+    assert "Limited pharmacy availability" in entries["abiraterone oral tablet"][2]
+    assert entries["itraconazole oral solution"][1] == "010"
+    assert entries["cephalexin oral capsule 750 mg"][0] == "Nonpreferred (NP)"
+    assert (
+        entries["cephalexin oral capsule 250 mg, 500 mg"][0] == "Preferred generic (PG)"
+    )
+    _, flags, note = rule(
+        35, "test", "PG", "PA < 12 years of age; ST > 12 years\nof age; QL"
+    )
+    assert flags == "??1" and "Step therapy over age 12" in note
