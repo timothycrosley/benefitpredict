@@ -210,6 +210,13 @@ def report():
             + ", ".join(f"{code} {n:,}" for code, n in sorted(missing.items()))
             + "."
         )
+    map_sizes = [
+        len(gzip.compress((US / f"prices/maps/{county}.json").read_bytes(), 6))
+        for county in ambetter | kaiser | moda
+    ]
+    print(
+        f"\nBilling group prices can be mapped in {examples['mappedPrices']:,} county areas with 2027 catalogs. In {examples['multipleZips']:,} areas the same service has prices in at least two ZIPs. This requires a matching plan or product, a listed service benefit, a related specialty and a known ZIP center. Counts exclude ZIP-specific schedules and precede household filters. The median on-demand map file is {statistics.median(map_sizes) / 1024:.1f} KiB compressed and the largest is {max(map_sizes) / 1024:.1f} KiB."
+    )
     print(
         f"\nIndividual service search can price at least one visit, test or supply on a non-catastrophic base plan in {examples['individual']:,} of {examples['current']:,} county areas with 2027 data. The median is {examples['medianServices']} services per area before household and ZIP filters. In {examples['localIndividual']:,} areas at least one service uses a county benchmark. Another {examples['historicalIndividual']:,} areas have historical comparisons using nonlocal samples only."
     )

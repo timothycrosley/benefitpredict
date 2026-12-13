@@ -1538,3 +1538,29 @@ test('Geisinger Marketplace uses all six tiers and isolates cost-sharing reducti
     }
   }
 });
+
+import { groupRows, zipPrices } from '../site/us/group-prices.mjs';
+test('Clinic map uses specialty-matched prices and keeps unmapped locations in the list', () => {
+  const records = {
+    rows: [
+      ['Clinic A', 'City', '01500', 0],
+      ['Clinic B', 'City', '01500', 1],
+      ['Clinic C', 'Town', '01501', 1],
+      ['*DO NOT USE* Clinic D', 'City', '01500', 0],
+      ['Other specialty', 'City', '01500', 0],
+    ],
+    related: { Cardiology: [0, 1, 2, 3] },
+    schedules: [{ 93000: 9000 }, { 93000: 4000 }],
+  };
+  const codes = { 93000: ['Lab tests', 'EKG', 'Cardiology'] };
+  const rows = groupRows(records, '93000', codes);
+  assert.deepEqual(
+    rows.map((r) => r.name),
+    ['Clinic B', 'Clinic C', 'Clinic A'],
+  );
+  assert.equal(groupRows(records, '93000', codes, 'town').length, 1);
+  const areas = zipPrices(rows, { '01500': [40, -73] });
+  assert.equal(areas.size, 1);
+  assert.equal(areas.get('01500').price, 4000);
+  assert.equal(areas.get('01500').count, 2);
+});

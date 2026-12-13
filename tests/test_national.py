@@ -2072,3 +2072,18 @@ def test_geisinger_marketplace_drug_rules():
         "EXAMPLE 10 MG TAB",
     ):
         assert list(products(name, ids)) == [(name, "")]
+
+
+def test_group_price_geography():
+    from scripts.national_price_maps import geography
+
+    root = SITE / "prices"
+    index = json.loads((root / "index.json").read_bytes())
+    counties = set(index["counties"]) | set(index["kaiser"]) | set(index["moda"])
+    assert {p.stem for p in (root / "maps").glob("*.json")} == counties
+    for county in counties:
+        data = json.loads((root / "maps" / f"{county}.json").read_bytes())
+        assert data == geography(SITE, county)
+        for postal, (lat, lon) in data["points"].items():
+            assert re.fullmatch(r"\d{5}", postal)
+            assert -90 <= lat <= 90 and -180 <= lon <= 180

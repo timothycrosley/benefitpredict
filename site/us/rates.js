@@ -1,3 +1,4 @@
+import { groupRows } from './group-prices.mjs';
 import { applies, benchmark, buildExamples, buildServices, sampleLabel, scopesLabel } from './examples.mjs';
 let catalog, key, cache;
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
@@ -260,7 +261,7 @@ export async function display(fips, p, service, use, quote) {
       range.className = 'hint';
       prices.append(btn, range);
     }
-    if (same) box.append(groupSearch(fips, matches, choose, quote, data));
+    if (same) box.append(groupSearch(fips, matches, use, quote, data));
     const a = node('a', data.carrier + ' rate source ↗');
     a.href = data.index || 'https://www.centene.com/price-transparency-files.html';
     a.target = '_blank';
@@ -366,7 +367,7 @@ let groupFile;
 function groupSearch(fips, matches, use, quote, data) {
   const details = document.createElement('details');
   details.id = 'groupPrices';
-  const title = node('summary', 'Compare billing group prices');
+  const title = node('summary', 'Compare billing group prices and map');
   const caution = node(
     'p',
     'Groups shown have a provider with a related specialty in the same city and ZIP. A fee schedule can include services the group does not provide. Confirm the service, office and network. Your estimated share uses the balances and visit count above.',
@@ -386,22 +387,44 @@ function groupSearch(fips, matches, use, quote, data) {
   const results = document.createElement('div');
   const more = node('button', 'Show more groups');
   more.hidden = true;
-  details.append(title, caution, serviceLabel, label, status, results, more);
+  const mapToggle = node('button', 'Show prices on map');
+  mapToggle.className = 'secondary';
+  mapToggle.id = 'showPriceMap';
+  const mapBox = node('section', '');
+  mapBox.id = 'priceGeography';
+  mapBox.hidden = true;
+  mapToggle.setAttribute('aria-controls', mapBox.id);
+  mapToggle.setAttribute('aria-expanded', 'false');
+  let draw;
+  mapToggle.onclick = async () => {
+    mapBox.hidden = !mapBox.hidden;
+    mapToggle.textContent = mapBox.hidden ? 'Show prices on map' : 'Hide map';
+    mapToggle.setAttribute('aria-expanded', String(!mapBox.hidden));
+    if (!mapBox.hidden && !draw) {
+      mapBox.textContent = 'Loading county map…';
+      try {
+        const [m, geography] = await Promise.all([import('./price-map.js'), load('maps/' + fips)]);
+        draw = m.priceMap(mapBox, geography, reset, money);
+      } catch {
+        mapBox.textContent = 'Map unavailable. Search by ZIP above or close and reopen the map to retry.';
+      }
+    }
+    reset();
+  };
+  details.append(title, caution, serviceLabel, label, mapToggle, mapBox, status, results, more);
   let records,
     limit = 10;
   function filter() {
     if (!records || !details.open) return;
     const query = input.value.toLowerCase().trim();
     const code = select.value;
-    const rows = [];
-    const [benefit, , specialty] = catalog.codes[code];
-    for (const row of records.related?.[specialty ?? benefit] || []) {
-      const [name, city, postal, idx] = records.rows[row];
-      if (query && ![name, city, postal].some((v) => v.toLowerCase().includes(query))) continue;
-      const price = records.schedules[idx][code];
-      if (price) rows.push({ price, name, city, postal });
-    }
-    rows.sort((a, b) => a.price - b.price);
+    const matches = groupRows(records, code, catalog.codes, query);
+    const estimates = new Map();
+    const share = (price) => {
+      if (!estimates.has(price)) estimates.set(price, quote(price));
+      return estimates.get(price);
+    };
+    const rows = draw && !mapBox.hidden ? draw(matches, share) : matches;
     status.textContent = rows.length
       ? 'Showing ' +
         Math.min(limit, rows.length) +
@@ -411,10 +434,8 @@ function groupSearch(fips, matches, use, quote, data) {
       : 'No match for this service. Try a different name or location.';
     results.replaceChildren();
     more.hidden = rows.length <= limit;
-    const estimates = new Map();
     for (const { price, name, city, postal } of rows.slice(0, limit)) {
-      if (!estimates.has(price)) estimates.set(price, quote(price / 100));
-      const owe = estimates.get(price);
+      const owe = share(price / 100);
       const button = node('button', name + ' · ' + city + ' ' + postal);
       button.className = 'secondary';
       button.append(
@@ -429,7 +450,7 @@ function groupSearch(fips, matches, use, quote, data) {
       );
       button.onclick = () => {
         details.open = false;
-        use(price / 100, code + ' · ' + name + ' · ' + postal, null, code);
+        use(price / 100, data.carrier + ' · ' + code + ' · ' + name + ' · ' + postal, null, code);
       };
       results.append(button);
     }
@@ -438,10 +459,11 @@ function groupSearch(fips, matches, use, quote, data) {
     limit += 15;
     filter();
   };
-  input.oninput = select.onchange = () => {
+  function reset() {
     limit = 10;
     filter();
-  };
+  }
+  input.oninput = select.onchange = reset;
   details.addEventListener('requote', filter);
   details.ontoggle = async () => {
     if (!details.open) return;
