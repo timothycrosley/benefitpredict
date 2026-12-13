@@ -187,6 +187,9 @@ export function currentPrice(name, units, pricingUnit, rxCode) {
   if (pricingUnit ? product[2] !== pricingUnit : !['tablet', 'capsule'].includes(product[2])) return null;
   return Number((units * product[1] + 10).toFixed(2));
 }
+function isPdf(url) {
+  return /[./]pdf(?:[?]|$)/i.test(url);
+}
 function show(name) {
   $('drugChoices').replaceChildren();
   $('drug').value = name;
@@ -204,13 +207,16 @@ function show(name) {
     row.append(node('strong', plan.name), node('p', plan.issuer + ' · ' + plan.id, 'small'));
     if (rules) {
       matches++;
-      for (const [tier, flags] of rules) {
+      for (const [tier, flags, note] of rules) {
         const line = node('p', tier + ' ');
         for (const [i, label] of ['Preapproval required', 'Step therapy', 'Quantity limit'].entries()) {
           if (flags[i] === '1') line.append(node('span', label, 'flag'));
         }
-        if (flags.includes('?')) line.append(node('span', 'Some rules unknown', 'flag'));
-        if (flags === '000') line.append(node('span', 'No restrictions flagged', 'applied'));
+        if (flags === '??0' || flags === '??1')
+          line.append(node('span', 'Preapproval and step therapy unknown', 'flag'));
+        else if (flags.includes('?')) line.append(node('span', 'Some rules unknown', 'flag'));
+        if (note) line.append(node('span', ' · ' + note, 'small'));
+        if (flags === '000' && !note) line.append(node('span', 'No restrictions flagged', 'applied'));
         row.append(line);
       }
       if (rules.length > 1)
@@ -253,7 +259,7 @@ function show(name) {
     const evidence = node('details', '');
     evidence.append(node('summary', 'Formulary source files'));
     for (const url of sources) {
-      const a = node('a', new URL(url).hostname + ' · large JSON file ↗');
+      const a = node('a', new URL(url).hostname + (isPdf(url) ? ' · PDF ↗' : ' · large JSON file ↗'));
       a.href = url;
       evidence.append(a);
     }
@@ -307,9 +313,9 @@ export async function start(state, county, year, rows, add) {
   const token = version;
   $('drugStatus').textContent = 'Checking drug lists for local plans…';
   const folder = hasSupplement(state) && year === 2027 ? '2027/' : '';
-  if (['CA', 'RI', 'VT'].includes(state) && year === 2027) {
+  if (['RI', 'VT'].includes(state) && year === 2027) {
     $('drugStatus').textContent =
-      { CA: 'California', RI: 'Rhode Island', VT: 'Vermont' }[state] +
+      { RI: 'Rhode Island', VT: 'Vermont' }[state] +
       ' drug lists have not been matched to 2027 plan IDs. Check the formulary with the insurer. To estimate a fill with a known tier, use Estimate care costs.';
     return;
   }

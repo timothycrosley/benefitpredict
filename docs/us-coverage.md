@@ -8,7 +8,7 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 | Alaska | 2027 | 30 | 12 | 12 | 12 | 0 | 163 | 0 | 9,406 | 4,060 | 25 | 212 |
 | Arizona | 2027 | 15 | 140 | 140 | 140 | 9 | 1,477 | 689 | 73,109 | 11,773 | 107 | 266 |
 | Arkansas | 2027 | 75 | 38 | 38 | 38 | 74 | 1,012 | 645 | 25,265 | 11,864 | 88 | 274 |
-| California | 2027 | 58 | 213 | 0 | 0 | 33 | 7,832 | 0 | 298,530 | 0 | 371 | 2,886 |
+| California | 2027 | 58 | 213 | 85 | 85 | 33 | 7,832 | 0 | 298,530 | 0 | 371 | 2,886 |
 | Colorado | 2026 | 64 | 152 | 22 | 0 | 17 | 1,104 | 0 | 61,714 | 0 | 96 | 269 |
 | Connecticut | 2026 | 8 | 22 | 0 | 0 | 0 | 948 | 0 | 43,280 | 0 | 29 | 452 |
 | Delaware | 2027 | 3 | 29 | 29 | 29 | 0 | 264 | 103 | 12,569 | 0 | 11 | 13 |
@@ -83,12 +83,12 @@ Local pricing covers 99 billing codes across the available schedules. 3,719 base
 
 Ambetter supplies billing group rates in 1,608 counties and Kaiser in 115. Both have data in 30 counties. These examples do not establish that a specific office provides a service.
 
-Using the 2026-12-09 CMS price snapshot, 3,983 products match an insurer list, including 1,146 priced per gram or milliliter. Of the matched products, 3,941 have an interpretable cost-sharing rule on at least one standard plan. The Rx estimates column counts the 3,400 plans with at least one such product. Individual restrictions, differing rules and missing local matches can still prevent a specific estimate.
+Using the 2026-12-09 CMS price snapshot, 3,983 products match an insurer list, including 1,146 priced per gram or milliliter. Of the matched products, 3,941 have an interpretable cost-sharing rule on at least one standard plan. The Rx estimates column counts the 3,485 plans with at least one such product. Individual restrictions, differing rules and missing local matches can still prevent a specific estimate.
 
 5,201 plans have at least one searchable additional benefit. California, DC, Georgia, Idaho, Maryland, Nevada, New Jersey, New York, Oregon, Pennsylvania, Rhode Island and Vermont use 2027 state files. Their historical 2026 catalogs are excluded from the totals.
 
-6,167 plans across 3,104 county areas. 3,807 plans have matched drug lists and 3,454 include insurer-level denial counts. 1,693 counties have rate examples.
+6,167 plans across 3,104 county areas. 3,892 plans have matched drug lists and 3,454 include insurer-level denial counts. 1,693 counties have rate examples.
 
 3,420,632 clinician listings (369,849 matched, 803,030 with Medicare telehealth evidence), 86,387 retail pharmacy registrations (32,511 matched), 5,154 hospitals and 17,561 health centers.
 
-Markets with some coverage include 31 for prices, 39 for drug lists, 32 for pharmacy matches and 30 for clinician matches.
+Markets with some coverage include 31 for prices, 40 for drug lists, 32 for pharmacy matches and 30 for clinician matches.

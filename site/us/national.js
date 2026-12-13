@@ -705,11 +705,12 @@ function card(
     const entries = summary.get(p.id);
     if (!entries) line.append('Coverage unverified');
     else
-      for (const [tier, flags] of entries) {
+      for (const [tier, flags, note] of entries) {
         line.append(tier + ' ');
         for (const [i, text] of ['Preapproval required', 'Step therapy', 'Quantity limit'].entries())
           if (flags[i] === '1') line.append(element('span', text, 'flag'));
         if (flags.includes('?')) line.append('Check restrictions');
+        if (note) line.append(' · ' + note);
       }
     article.append(line);
   }

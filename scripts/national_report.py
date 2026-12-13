@@ -53,7 +53,7 @@ def report():
         rx_folder = US / "rx"
         if current:
             rx_folder = rx_folder / "2027"
-        rx = {} if code in ("CA", "RI", "VT") else read(rx_folder / (code + ".json"))
+        rx = {} if code in ("RI", "VT") else read(rx_folder / (code + ".json"))
         for fips, (_, _, key) in read(US / "data" / (code + ".json")).items():
             file = (
                 supplement / (fips + ".json")

@@ -1213,3 +1213,37 @@ def test_travel_filings():
     }
     assert not access(r, "Emergency and urgent services only")
     assert not access(r, "BlueCard PPO")
+
+
+def test_california_individual_formularies():
+    from scripts.national_ca_rx import product_name
+
+    root = SITE / "rx/2027"
+    mapping = json.loads((root / "CA.json").read_bytes())
+    ids = {
+        p["id"]
+        for path in (SITE / "data/CA27").glob("*.json")
+        for p in json.loads(path.read_bytes())["plans"]
+        if p["issuer"] in {"Blue Shield PPO", "Blue Shield HMO", "Kaiser"}
+    }
+    assert ids == mapping.keys() and len(ids) == 85
+    for prefix, count, flags in [("40513", 3322, "??0"), ("70285", 3353, "001")]:
+        (key,) = {k for pid, k in mapping.items() if pid.startswith(prefix)}
+        data = json.loads((root / (key + ".json")).read_bytes())
+        assert data["year"] == 2027 and len(data["rows"]) == count
+        for name, i, code in data["rows"]:
+            tier, restrictions, note = data["rules"][i]
+            if "QLC" in note:
+                assert restrictions.endswith("1")
+            assert re.fullmatch("[01?]{3}", restrictions) and name
+            if "Medical benefit" in tier:
+                assert not code
+        assert [
+            data["rules"][i][:2] for _, i, code in data["rows"] if code == "251872"
+        ] == [["Tier 1", flags]]
+    assert product_name("ibuprofen tab 800 mg") == "ibuprofen 800 MG Oral Tablet"
+    assert product_name("ibuprofen susp 100 mg/5ml") is None
+    assert (
+        product_name("pantoprazole sodium for delayed release susp packet 40 mg")
+        is None
+    )

@@ -857,3 +857,13 @@ test('Travel rules require the selected cost-sharing variant and never infer acc
   assert.equal(travelTerms(file, { ...p, missingReduction: true }), null);
   assert.equal(travelTerms(null, p), null);
 });
+
+test('California retail tiers require a matching schedule and exclude medical and conditional preventive benefits', () => {
+  const { plans } = JSON.parse(readFileSync(new URL('../site/us/data/CA27/06107.json', import.meta.url)));
+  const p = plans.find((p) => p.id === '40513CA0380004');
+  const fill = (tier) => ({ allowed: 50, rules: new Map([[p.id, [[tier, '??0']]]]) });
+  assert.equal(estimateCare(p, [fill('Tier 1')]).owe, 20);
+  assert.equal(estimateCare({ ...p, benefits: {} }, [fill('Tier 1')]), null);
+  assert.equal(estimateCare(p, [fill('Medical benefit · Tier 2')]), null);
+  assert.equal(estimateCare(p, [fill('Check preventive benefits · Tier 1')]), null);
+});

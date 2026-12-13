@@ -197,6 +197,10 @@ export function estimateVisit(rule, allowed, remaining, room) {
 // class with a filed cost-sharing rule, and never assume that a missing drug is free.
 export function drugService(plan, entries) {
   if (!entries || entries.length !== 1) return null;
+  // California publishes the numbered tiers directly in its benefit designs.
+  const tier = entries[0][0];
+  if (/^Tier [1-4]$/.test(tier) && /^(40513|70285)CA/.test(plan.id) && plan.benefits[tier + ' drugs'])
+    return tier + ' drugs';
   const key = entries[0][0]
     .toUpperCase()
     .replace(/[^A-Z]/g, '')

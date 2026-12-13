@@ -906,6 +906,22 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.fill('#zip', '93261');
     await page.waitForSelector('#cards article');
     await mode('estimate');
+    await mode('medicines');
+    await page.waitForSelector('#drug:enabled');
+    await page.fill('#drug', 'pantoprazole 20mg');
+    await page
+      .locator('#drugChoices button')
+      .filter({ hasText: '20 MG Delayed Release Oral Tablet' })
+      .click();
+    assert.match(await page.textContent('#drugPlans'), /QLC .*4 tabs\/day/);
+    assert.match(await page.textContent('#drugPlans'), /Preapproval and step therapy unknown/);
+    assert.match(await page.textContent('#drugPlans'), /First-fill estimate available/);
+    assert.equal(await page.locator('#drugPlans details a').filter({ hasText: 'PDF' }).count(), 2);
+    await audit();
+    await page.fill('#drug', 'fentanyl 100');
+    await page.locator('#drugChoices button').filter({ hasText: 'td patch 72hr 100' }).click();
+    assert.match(await page.textContent('#drugPlans'), /Preapproval required/);
+    await mode('estimate');
     await page.selectOption('#billPlan', '40513CA0380001');
     await page.selectOption('#service', 'Primary care');
     await page.waitForSelector('#rates a[href*="KFHP-SC"]');

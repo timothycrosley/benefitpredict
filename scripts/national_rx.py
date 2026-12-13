@@ -166,11 +166,19 @@ def publish(cache, out, *, supplement=False):
         (out / (state + ".json")).write_text(
             json.dumps(mapping[state], separators=(",", ":")) + "\n"
         )
+    if supplement:
+        if __package__:
+            from . import national_ca_rx
+        else:
+            import national_ca_rx
+
+        mapping["CA"] = national_ca_rx.publish(cache, US, out)
+        files.update(mapping["CA"].values())
     for path in out.glob("????????????????.json"):
         if path.stem not in files and all(c in "0123456789abcdef" for c in path.stem):
             path.unlink()
     print(
-        len(grouped),
+        sum(map(len, mapping.values())),
         "plans in",
         sum(bool(m) for m in mapping.values()),
         "states",
