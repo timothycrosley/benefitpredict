@@ -11,9 +11,11 @@ from zipfile import ZipFile
 from python_calamine import CalamineWorkbook
 
 if __package__:
+    from . import national_healthfirst
     from .national import SITE, save
     from .national_sbc import fetch
 else:
+    import national_healthfirst
     from national import SITE, save
     from national_sbc import fetch
 
@@ -168,13 +170,6 @@ OTHER = {
         "0200005 0200008": (12, 3200, 7800, "30d", "60d", "375d"),
         "0200006 0200009": (12, 1850, 6900, "5d", "25d", "150d"),
     },
-    "Healthfirst": {
-        "0020054 0020055": (50, 3750, 10100, "35", "55d", "500d"),
-        "0020056 0020057": (49, 1175, 7800, "25", "45d", "175d"),
-        "0020058 0020059": (49, 0, 5000, "10", "35", "100"),
-        "0020078 0020079": (53, 2500, 10000, "30d", "60d", "500d"),
-        "0020081 0020082": (53, 950, 6800, "30d", "45d", "250d"),
-    },
     "MetroPlusHealth": {
         "0180001 0180002": (14, 0, 4000, "10", "20", "150"),
         "0220001 0220002": (14, 1280, 12000, "25d", "35d", "150d"),
@@ -185,9 +180,9 @@ OTHER = {
 
 def other_design(pid, issuer, links):
     code = pid[7:]
-    if pid in ("91237NY0020052", "91237NY0020053"):
-        # Filing page 52 lists $12,300, above the 2027 federal ceiling.
-        return {"ded": [None], "max": [None], "benefits": {}, "limitConflict": True}
+    if issuer == "Healthfirst":
+        # The member summaries replace the earlier application values.
+        return {"benefits": {}}
     ((page, ded, limit, pcp, spec, er),) = [
         values for codes, values in OTHER[issuer].items() if code in codes.split()
     ]
@@ -214,8 +209,6 @@ def other_design(pid, issuer, links):
         }
         if code.startswith("015"):
             result["freeVisits"] = {"Primary care": 3}
-    if issuer == "Healthfirst" and code in {"0020078", "0020079", "0020081", "0020082"}:
-        result["primaryAllowance"] = 1
     if issuer == "MetroPlusHealth" and ded:
         result["primaryAllowance"] = 3
     return result
@@ -252,6 +245,7 @@ def design(metal, standard, issuer, pid, links):
 
 
 def build(cache):
+    leaf = national_healthfirst.summaries(cache)
     counties = json.loads((SITE / "data/NY.json").read_bytes())
     output = {k: [] for k in counties}
     # Require a continuing HIOS plan in the county as well as a current rate.
@@ -317,6 +311,8 @@ def build(cache):
                 nyStandard=standard,
                 **design(metal, standard, issuer, pid, links),
             )
+            if issuer == "Healthfirst":
+                national_healthfirst.attach(plan, leaf)
             if row[12].lower() == "yes":
                 plan["includes"] = ["Pediatric dental"]
             for fips in previous[pid]:

@@ -1,0 +1,89 @@
+{
+  "bronze-leaf": {
+    "plans": [
+      "91237NY0020003",
+      "91237NY0020004"
+    ],
+    "sha256": "592f91b316c4b0b9e245e770fd8c7796a91437d517883bbb3127b7c84e5f1212",
+    "url": "https://assets.healthfirst.org/pdf_FVLF6x8sppmd/2027-bronze-leaf-plan-summary-of-benefits-english"
+  },
+  "bronze-leaf-premier": {
+    "plans": [
+      "91237NY0020052",
+      "91237NY0020053"
+    ],
+    "sha256": "1e340690dba865ee6fbdd4cf56fce9865b74772a27131cad997400c17c13fa09",
+    "url": "https://assets.healthfirst.org/pdf_pvjEXLWpOS6H/2027-bronze-leaf-premier-plan-summary-of-benefits-english"
+  },
+  "gold-leaf": {
+    "plans": [
+      "91237NY0020011",
+      "91237NY0020012"
+    ],
+    "sha256": "ad56682c4417f4b5e4023ac09262a3fae55af3ffc76faf8e2e03fee629f83e9e",
+    "url": "https://assets.healthfirst.org/pdf_tzouI0ZzFIQp/2027-gold-leaf-plan-summary-of-benefits-english"
+  },
+  "gold-leaf-premier": {
+    "plans": [
+      "91237NY0020056",
+      "91237NY0020057"
+    ],
+    "sha256": "c7082fe3c8cd888b6f87ba2441aa80de3b809b6d254fd68b33f5cc717d1701f2",
+    "url": "https://assets.healthfirst.org/pdf_n3vLbM0IO05I/2027-gold-leaf-premier-plan-summary-of-benefits-english"
+  },
+  "gold-leaf-premier-plus": {
+    "plans": [
+      "91237NY0020081",
+      "91237NY0020082"
+    ],
+    "sha256": "d5453bd2d74e1194766b863bca34444230bf2d2b48b2090040b36618f4349eb5",
+    "url": "https://assets.healthfirst.org/pdf_B9ycMTtqLVao/2027-gold-leaf-premier-plus-plan-summary-of-benefits-english"
+  },
+  "green-leaf": {
+    "plans": [
+      "91237NY0020018"
+    ],
+    "sha256": "9d5a4a1a884183103f4df7752cb030d15aa61cf2aff00b60ef974d2c22bdef01",
+    "url": "https://assets.healthfirst.org/pdf_61Q9XPshq46Z/2027-green-leaf-plan-summary-of-benefits-english"
+  },
+  "platinum-leaf": {
+    "plans": [
+      "91237NY0020015",
+      "91237NY0020016"
+    ],
+    "sha256": "a8970ff706dc3f3bfba52c5c4a67c51275cbefffc12180ff03acdf1fd3812465",
+    "url": "https://assets.healthfirst.org/pdf_9F7pgRZTXFIN/2027-platinum-leaf-plan-summary-of-benefits-english"
+  },
+  "platinum-leaf-premier": {
+    "plans": [
+      "91237NY0020058",
+      "91237NY0020059"
+    ],
+    "sha256": "6a89218137c2a5df7b91f223db94c4fa89f2a60423d48fab3b602b3cda8fe875",
+    "url": "https://assets.healthfirst.org/pdf_zt3MlfYmVGyi/2027-platinum-leaf-premier-plan-summary-of-benefits-english"
+  },
+  "silver-leaf": {
+    "plans": [
+      "91237NY0020007",
+      "91237NY0020008"
+    ],
+    "sha256": "31d62fb4bae6ec7d2524921639164b24ae670e475a18aebf11f2b18d5f4e1921",
+    "url": "https://assets.healthfirst.org/pdf_yZKJS0pr2fUe/2027-silver-leaf-plan-over-250-fpl-summary-of-benefits-english"
+  },
+  "silver-leaf-premier": {
+    "plans": [
+      "91237NY0020054",
+      "91237NY0020055"
+    ],
+    "sha256": "0ea5f13d10d130f9e8aa2e439218f09915320b0b1dfbd69b5d4f4ca004317ca1",
+    "url": "https://assets.healthfirst.org/pdf_ZRo3emIYOqe3/2027-silver-leaf-premier-plan-over-250-fpl-summary-of-benefits-english"
+  },
+  "silver-leaf-premier-plus": {
+    "plans": [
+      "91237NY0020078",
+      "91237NY0020079"
+    ],
+    "sha256": "7a81dd06b43dbe253b4de9e49117ac647a181adce9fe6b19b7eb1f8fdbdb4969",
+    "url": "https://assets.healthfirst.org/pdf_aBXvgfdr8M1B/2027-silver-leaf-premier-plus-plan-over-250-fpl-summary-of-benefits-english"
+  }
+}

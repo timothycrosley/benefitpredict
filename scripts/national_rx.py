@@ -298,18 +298,21 @@ def publish(cache, out, *, supplement=False):
             from . import (
                 national_colorado_rx,
                 national_geisinger,
+                national_healthfirst,
                 national_jefferson_rx,
                 national_uhc_rx,
             )
         else:
             import national_colorado_rx
             import national_geisinger
+            import national_healthfirst
             import national_jefferson_rx
             import national_uhc_rx
         files.update(national_geisinger.add(cache, out, US, mapping["PA"]))
         files.update(national_jefferson_rx.add(cache, out, US, mapping["PA"]))
         files.update(national_colorado_rx.add(cache, out, US, mapping["CO"]))
         files.update(national_uhc_rx.add(cache, out, US, mapping))
+        files.update(national_healthfirst.add(cache, out, US, mapping["NY"]))
     for state in {pid[5:7] for pid in plans}:
         (out / (state + ".json")).write_text(
             json.dumps(mapping[state], separators=(",", ":")) + "\n"

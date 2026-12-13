@@ -594,14 +594,12 @@ test('New York carrier rules stay separate from standard visit allowances', () =
   assert.equal(credited.parts[0].deductible, 30);
   assert.equal(credited.owe, 70);
   const plus = nyc.find((p) => p.id === '91237NY0020078');
-  assert.equal(estimateCare(plus, [specialist, primary, primary]).owe, 330);
-  assert.equal(
-    estimateCare(
-      nyc.find((p) => p.id === '91237NY0020052'),
-      [primary],
-    ),
-    null,
-  );
+  assert.equal(estimateCare(plus, [specialist, primary, primary]).owe, 210);
+  assert.equal(plus.ded[0], 2450);
+  const bronzeLeaf = nyc.find((p) => p.id === '91237NY0020052');
+  assert.equal(estimateCare(bronzeLeaf, [primary]).owe, 35);
+  assert.equal(bronzeLeaf.max[0], 12000);
+  assert.equal(estimateCare(bronzeLeaf, [{ service: 'Tier 3 drugs', allowed: 150 }], 4500, 4500).owe, 75);
   const mvp = county('36001').find((p) => p.id === '56184NY0150108');
   assert.equal(estimateCare(mvp, Array(4).fill(primary)).owe, 120);
   for (const plan of nyc) {
@@ -2574,4 +2572,21 @@ test('DakotaBlue requires both the local product and the selected tiered network
   assert.equal(applies(data, { ...trinity, network: 'Tiered Network- Altru' }), false);
   assert.equal(applies(data, { id: trinity.id }), false);
   assert.equal(applies(data, { ...trinity, id: '37160ND2410014' }), false);
+});
+
+test('Healthfirst limits retail prices to verified Leaf tiers and leaves exceptions open', () => {
+  const { plans } = JSON.parse(readFileSync(new URL('../site/us/data/NY27/36061.json', import.meta.url)));
+  const leaf = plans.filter((p) => p.issuer === 'Healthfirst');
+  assert.equal(leaf.length, 21);
+  for (const p of leaf) {
+    const service = (tier, plan = p) => drugService(plan, [[tier, '000']]);
+    assert.equal(service('Tier 0'), 'Preventive drugs');
+    assert.equal(service('Tier 1'), 'Tier 1 drugs');
+    assert.equal(service('Tier 2 · Medical benefit'), null);
+    assert.equal(service('Tier 1 · Check waiver'), null);
+    assert.equal(service('Tier 3', { ...p, links: {} }), null);
+    assert.equal(service('Tier 3', { ...p, suffix: '04' }), null);
+    assert.equal(service('Tier 3', { ...p, missingReduction: true }), null);
+    assert.equal(estimateCare(p, [{ service: 'Preventive drugs', allowed: 100 }]).owe, 0);
+  }
 });

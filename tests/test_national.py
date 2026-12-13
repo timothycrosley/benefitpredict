@@ -927,7 +927,7 @@ def test_ny_2027_exchange_counties_and_tiers():
         236,
         11,
     )
-    assert sum(bool(p["benefits"]) for p in plans.values()) == 234
+    assert sum(bool(p["benefits"]) for p in plans.values()) == 236
     assert plans["11177NY0010001"]["rates"]["4"] == [
         80176,
         160352,
@@ -3280,3 +3280,38 @@ def test_dakotablue_network_identity(tmp_path, monkeypatch):
         )
     with pytest.raises(ValueError, match="Unexpected network"):
         check_network(path, altru)
+
+
+def test_healthfirst_formulary_and_leaf_benefits():
+    from scripts.national_healthfirst import LIST, PLANS, rule
+
+    mapping = json.loads((SITE / "rx/2027/NY.json").read_bytes())
+    ids = {pid for doc in PLANS.values() for pid in doc["plans"]}
+    assert len(ids) == 21
+    assert {p for p in mapping if p.startswith("91237NY")} == ids
+    (key,) = {mapping[pid] for pid in ids}
+    data = json.loads((SITE / "rx/2027" / (key + ".json")).read_bytes())
+    assert data["year"] == 2027 and data["sources"] == [LIST]
+    assert len(data["rows"]) == 3576
+    rules = {name: (data["rules"][i], code) for name, i, code in data["rows"]}
+    assert rules["pantoprazole sodium ec tab 20 mg (base equiv)"] == (
+        ["Tier 1", "000", "PDF page 84"],
+        "251872",
+    )
+    assert rules["febuxostat tab 40 mg"][0][1] == "?10"
+    assert rules["MOUNJARO INJ 5MG/0.5"][0][:2] == ["Tier 2 · Medical benefit", "101"]
+    assert rule("1", "PA, QL; ST; PA**", 8)[1] == "111"
+    plans = {
+        p["id"]: p
+        for f in (SITE / "data/NY27").glob("*.json")
+        for p in json.loads(f.read_bytes())["plans"]
+        if p["issuer"] == "Healthfirst"
+    }
+    assert plans.keys() == ids
+    for doc in PLANS.values():
+        for pid in doc["plans"]:
+            plan = plans[pid]
+            assert plan["links"]["Summary of benefits"] == doc["url"]
+            assert plan["links"]["Drug list"] == LIST
+            assert all(plan["examples"]) and plan["referral"] == "No"
+            assert plan["family"]["max"][0][1] == 2 * plan["max"][0]

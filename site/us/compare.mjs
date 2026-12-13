@@ -551,6 +551,21 @@ function careSourceNV(plan) {
 }
 
 export function verifiedTierService(plan, tier) {
+  if (plan.id?.startsWith('91237NY')) {
+    const service =
+      tier === 'Tier 0' ? 'Preventive drugs' : /^Tier [1-3]$/.test(tier) ? tier + ' drugs' : null;
+    return service &&
+      !plan.suffix &&
+      !plan.missingReduction &&
+      plan.links?.['Drug list'] ===
+        'https://assets.healthfirst.org/pdf_n2AvlC3MqWw5/2027-leaf-leaf-premier-ep-hmo-nysoh-formulary-english' &&
+      /^https:\/\/assets\.healthfirst\.org\/pdf_\w+\/2027-.*-leaf-.*summary-of-benefits-english$/.test(
+        plan.links?.['Summary of benefits'],
+      ) &&
+      plan.benefits?.[service]
+      ? service
+      : null;
+  }
   if (careSourceNV(plan)) {
     const label = new Map([
       ['GENERIC', 'Preferred generic drugs'],
@@ -787,7 +802,7 @@ export function drugService(plan, entries, ncTiers) {
     kaiserRegions[plan.id?.slice(0, 7)] ||
     plan.retail?.laBlue ||
     (plan.id?.startsWith('35107NV') && !!plan.benefits?.['Teladoc Health']) ||
-    /^((21032|76680|11555|97879)CO|45142NV|15983PA|19702PA|93909PA|22444PA|75729PA|11512NC|54235NY|72375MD)/.test(
+    /^((21032|76680|11555|97879)CO|45142NV|15983PA|19702PA|93909PA|22444PA|75729PA|11512NC|91237NY|54235NY|72375MD)/.test(
       plan.id,
     ) ||
     tier.startsWith('TIER-')

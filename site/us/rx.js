@@ -298,7 +298,7 @@ export function currentPrice(name, units, pricingUnit, rxCode) {
   return Number(fillPrice(product, units)) || null;
 }
 function isPdf(url) {
-  return /[./]pdf(?:[?]|$)/i.test(url);
+  return /[./]pdf(?:[?]|$)/i.test(url) || url.startsWith('https://assets.healthfirst.org/pdf_');
 }
 function show(name) {
   $('drugChoices').replaceChildren();
@@ -339,7 +339,9 @@ function show(name) {
         for (const [i, label] of ['Preapproval required', 'Step therapy', 'Quantity limit'].entries()) {
           if (flags[i] === '1') line.append(node('span', label, 'flag'));
         }
-        if (flags[0] === '?' && note?.startsWith('Age-based preapproval · ')) {
+        if (flags[0] === '?' && note?.includes('Preapproval if step not met')) {
+          line.append(node('span', 'Preapproval if step not met', 'flag'));
+        } else if (flags[0] === '?' && note?.startsWith('Age-based preapproval · ')) {
           line.append(node('span', 'Age-based preapproval', 'flag'));
         } else if (flags[0] === '?' && note?.includes('Preapproval required for new starts'))
           line.append(node('span', 'Preapproval for new starts', 'flag'));
@@ -351,7 +353,7 @@ function show(name) {
           const text = note.replace(/^Age-based preapproval · /, '');
           const page = /PDF page (\d+)$/.exec(text);
           const sources = index.get(plan.id)?.sources;
-          if (page && sources?.length === 1 && /^https:.*[.]pdf$/i.test(sources[0])) {
+          if (page && sources?.length === 1 && sources[0].startsWith('https://') && isPdf(sources[0])) {
             const link = node('a', 'Drug list, page ' + page[1] + ' ↗');
             link.href = sources[0] + '#page=' + page[1];
             link.target = '_blank';
@@ -382,27 +384,29 @@ function show(name) {
                         : service.replace(' drugs', '')) + ' · '
                     : '') +
                   plan.benefits[service] +
-                  (plan.id.startsWith('35107NV')
-                    ? '. Confirm preventive eligibility and any condition-specific discounts. '
-                    : plan.blueRetail
-                      ? '. ' + pharmacyNote(plan) + ' '
-                      : plan.id.startsWith('89942GA')
-                        ? '. Kaiser retail pharmacy. Other network pharmacies may cost more and allow only one fill. Confirm your dose. '
-                        : /^(90296MD|94506DC)/.test(plan.id)
-                          ? '. Kaiser retail pharmacy. Confirm your dose and any preventive exceptions. Other pharmacies may cost more. '
-                          : plan.retail?.laBlue
-                            ? '. Check drug-specific exceptions and extra charges for brand substitutions. '
-                            : plan.level1Pharmacy
-                              ? '. Assumes an Anthem Level 1 pharmacy. Other pharmacies may charge more. Confirm the dose and any specialty pharmacy requirements. '
-                              : /^(76680|97879|11555)CO/.test(plan.id)
-                                ? '. Confirm the dose, preventive exceptions and any specialty pharmacy requirements. '
-                                : plan.id.startsWith('21032CO')
-                                  ? '. Confirm pharmacy and supply limits. Maintenance refills may require a Kaiser pharmacy. '
-                                  : plan.hcsc || plan.ambetter2026
-                                    ? '. ' + historicalNote(plan) + ' '
-                                    : plan.retail?.valueBased
-                                      ? '. Value-based drugs may have a lower copay. '
-                                      : '. Selected drugs may cost less. ')
+                  (plan.id.startsWith('91237NY')
+                    ? '. Check the plan for diabetes benefits, copay waivers and specialty pharmacy requirements. '
+                    : plan.id.startsWith('35107NV')
+                      ? '. Confirm preventive eligibility and any condition-specific discounts. '
+                      : plan.blueRetail
+                        ? '. ' + pharmacyNote(plan) + ' '
+                        : plan.id.startsWith('89942GA')
+                          ? '. Kaiser retail pharmacy. Other network pharmacies may cost more and allow only one fill. Confirm your dose. '
+                          : /^(90296MD|94506DC)/.test(plan.id)
+                            ? '. Kaiser retail pharmacy. Confirm your dose and any preventive exceptions. Other pharmacies may cost more. '
+                            : plan.retail?.laBlue
+                              ? '. Check drug-specific exceptions and extra charges for brand substitutions. '
+                              : plan.level1Pharmacy
+                                ? '. Assumes an Anthem Level 1 pharmacy. Other pharmacies may charge more. Confirm the dose and any specialty pharmacy requirements. '
+                                : /^(76680|97879|11555)CO/.test(plan.id)
+                                  ? '. Confirm the dose, preventive exceptions and any specialty pharmacy requirements. '
+                                  : plan.id.startsWith('21032CO')
+                                    ? '. Confirm pharmacy and supply limits. Maintenance refills may require a Kaiser pharmacy. '
+                                    : plan.hcsc || plan.ambetter2026
+                                      ? '. ' + historicalNote(plan) + ' '
+                                      : plan.retail?.valueBased
+                                        ? '. Value-based drugs may have a lower copay. '
+                                        : '. Selected drugs may cost less. ')
               : 'This tier combines a copay and coinsurance. Confirm the amount with the insurer. ',
             'small',
           );

@@ -793,13 +793,11 @@ function card(
     article.append(
       element(
         'p',
-        p.limitConflict
-          ? 'Premium only. The filing lists a conflicting spending limit. Confirm benefits with Healthfirst.'
-          : p.missingReduction
-            ? 'Premium only. Reduced Silver benefits need confirmation with the insurer.'
-            : state.value === 'NV'
-              ? 'Visit costs unavailable. Confirm benefits and limits with the insurer.'
-              : 'Premium only. Check the plan documents for benefits and limits.',
+        p.missingReduction
+          ? 'Premium only. Reduced Silver benefits need confirmation with the insurer.'
+          : state.value === 'NV'
+            ? 'Visit costs unavailable. Confirm benefits and limits with the insurer.'
+            : 'Premium only. Check the plan documents for benefits and limits.',
         'small',
       ),
     );
@@ -852,7 +850,9 @@ function card(
         );
         for (const [i, text] of ['Preapproval required', 'Step therapy', 'Quantity limit'].entries())
           if (flags[i] === '1') line.append(element('span', text, 'flag'));
-        if (flags[0] === '?' && note?.startsWith('Age-based preapproval · ')) {
+        if (flags[0] === '?' && note?.includes('Preapproval if step not met')) {
+          line.append(element('span', 'Preapproval if step not met', 'flag'));
+        } else if (flags[0] === '?' && note?.startsWith('Age-based preapproval · ')) {
           line.append(element('span', 'Age-based preapproval', 'flag'));
         } else if (flags[0] === '?' && note?.includes('Preapproval required for new starts'))
           line.append(element('span', 'Preapproval for new starts', 'flag'));
@@ -1777,6 +1777,8 @@ function dakotaBlue(p) {
   return p?.id.startsWith('37160ND248') && p.network?.startsWith('Tiered Network-');
 }
 function networkNote(p) {
+  if (p?.id.startsWith('91237NY') && p.links?.['Drug list'] && !p.nyStandard)
+    return 'Healthfirst Leaf Premier estimates use outpatient facility rates for tests and imaging. Office charges may differ. Check preapproval before scheduling.';
   if (dakotaBlue(p))
     return 'Estimates use DakotaBlue Tier 1 Preferred benefits. A listed price does not confirm the provider’s tier. Ask BCBSND to check the exact office and whether you need a referral for preferred benefits.';
 

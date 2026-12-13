@@ -51,6 +51,7 @@ add(
   'Search HealthPartners pharmacy networks',
   'https://www.healthpartners.com/insurance/members/pharmacy/pharmacy-networks/',
 );
+add('91237NY', 'Find a Healthfirst pharmacy', 'https://healthfirst.org/find-a-pharmacy');
 add('88582NY', 'EmblemHealth pharmacy finder', 'https://www.emblemhealth.com/resources/pharmacy');
 add(
   '56184NY',

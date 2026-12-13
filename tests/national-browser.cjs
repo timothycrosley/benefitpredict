@@ -1297,6 +1297,20 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
       await nyDrug.textContent(),
       /Tier 1.*Maximum of 3 tablets per day.*retail cost sharing · \$10/,
     );
+    const leafDrug = page.locator('#drugPlans article').filter({ hasText: '91237NY0020003' });
+    assert.match(await leafDrug.textContent(), /Tier 1.*retail cost sharing · \$10 after deductible/);
+    assert.match(
+      await leafDrug.locator('a[href*="assets.healthfirst.org"][href*="#page="]').getAttribute('href'),
+      /#page=84$/,
+    );
+    await page.fill('#drug', 'febuxostat 40 mg');
+    await page
+      .locator('#drugChoices button')
+      .filter({ hasText: /febuxostat 40 MG Oral Tablet/i })
+      .first()
+      .click();
+    assert.match(await leafDrug.textContent(), /Step therapy.*Preapproval if step not met/);
+    assert.doesNotMatch(await leafDrug.textContent(), /Preapproval required/);
     await mode('estimate');
     await page.selectOption('#billPlan', '11177NY0010001');
     await page.selectOption('#service', 'Primary care');
