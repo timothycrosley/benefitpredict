@@ -20,8 +20,10 @@ const fields = [
   'drugFilter',
   'sort',
 ];
-const validId = (id, state) =>
-  typeof id === 'string' && /^\d{5}[A-Z]{2}\d{7}$/.test(id) && id.slice(5, 7) === state;
+const validId = (id, state, year) =>
+  state === 'RI' && year === 2027
+    ? typeof id === 'string' && /^RI27-(0[1-9]|1[0-8])$/.test(id)
+    : typeof id === 'string' && /^\d{5}[A-Z]{2}\d{7}$/.test(id) && id.slice(5, 7) === state;
 const place = (state, county, year) =>
   /^[A-Z]{2}$/.test(state) && /^\d{5}$/.test(county) && [2026, 2027].includes(year);
 
@@ -32,7 +34,7 @@ export function shortlist(state, county, year, picks) {
     !place(state, county, year) ||
     !ids.length ||
     ids.length > 100 ||
-    !ids.every((id) => validId(id, state))
+    !ids.every((id) => validId(id, state, year))
   )
     return null;
   return '#' + [state, county, year, ids.join(',')].join('/');
@@ -93,7 +95,7 @@ export function decode(raw) {
     !place(s.state, s.county, s.year) ||
     !s.inputs ||
     !list(s.selected) ||
-    !s.selected.every((id) => validId(id, s.state)) ||
+    !s.selected.every((id) => validId(id, s.state, s.year)) ||
     !list(s.medicines) ||
     !s.medicines.every(label) ||
     !list(s.providers) ||

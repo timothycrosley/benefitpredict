@@ -381,3 +381,59 @@ test('California Kaiser coverage example and document switch with Silver savings
   assert.equal(row.plan.links['Standard benefits'], 'standard');
   assert.equal(row.plan.links['Summary of benefits'], 'silver87');
 });
+
+test('RI shares sick visits between primary settings and tracks behavioral care separately', () => {
+  const medical = 'Primary care at a patient-centered medical home';
+  const health = 'Outpatient mental health';
+  const p = {
+    ded: [100],
+    max: [900],
+    benefits: { 'Primary care': '$40', [medical]: '$20', [health]: '$30' },
+    freeVisits: { 'Primary care': 1, [medical]: 1, [health]: 2 },
+  };
+  const items = ['Primary care', medical, health, health, health].map((service) => ({
+    service,
+    allowed: 100,
+  }));
+  assert.deepEqual(
+    estimateCare(p, items).parts.map((v) => v.owe),
+    [0, 20, 0, 0, 30],
+  );
+  assert.equal(estimateCare(p, [items[0]], 0, 0, 1, 1).owe, 40);
+  assert.equal(shortlist('RI', '44007', 2027, ['RI27-13']), '#RI/44007/2027/RI27-13');
+  assert.equal(shortlist('RI', '44007', 2026, ['RI27-13']), null);
+  assert.equal(shortlist('CT', '09001', 2027, ['RI27-13']), null);
+});
+
+import { readFileSync } from 'node:fs';
+test('RIMAP contributions and the gap in state aid match the 2027 affordability table', () => {
+  const rows = [100000, 120000].map((premium) => ({ plan: { metal: 'Silver', ehb: 1 }, premium }));
+  const aid = (income) => federal2027(rows, 'RI', 1, income);
+  assert.equal(aid(15959), null);
+  const low = aid(23940);
+  assert.equal(low.credit + low.stateCredit, 120000);
+  const partial = aid(27930);
+  assert.equal(partial.credit + partial.stateCredit, Math.round(120000 - 27930 / 12));
+  for (const income of [31920, 63840]) assert.equal(aid(income).stateCredit, undefined);
+  assert.equal(aid(65000).credit, 0);
+  assert.equal(aid(65000).stateCredit, 22500);
+  assert.equal(aid(90000).stateCredit, 0);
+  assert.equal(aid(65000).variant, null);
+});
+test('HealthSource RI page 2 single-person examples stay within $4 of rounded monthly assistance', () => {
+  const { plans } = JSON.parse(readFileSync(new URL('../site/us/data/RI27/44007.json', import.meta.url)));
+  for (const [income, ...published] of [
+    [25000, 485, 622, 1327],
+    [30000, 453, 589, 1294],
+    [35000, 272, 408, 1113],
+    [45000, 129, 265, 970],
+    [55000, 22, 159, 864],
+    [65000, 0, 0, 357],
+  ]) {
+    for (const [i, age] of [21, 40, 60].entries()) {
+      const rows = localPlans(plans, '1', '', age, -1);
+      const aid = federal2027(rows, 'RI', 1, income);
+      assert.ok(Math.abs((aid.credit + (aid.stateCredit || 0)) / 100 - published[i]) < 4);
+    }
+  }
+});

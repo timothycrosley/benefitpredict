@@ -60,7 +60,7 @@ const exchanges = {
   VA: 'https://www.marketplace.virginia.gov/',
 };
 let archive = false;
-const hasSupplement = (code) => ['OR', 'CA', 'GA'].includes(code);
+const hasSupplement = (code) => ['OR', 'CA', 'GA', 'RI'].includes(code);
 const currentSupplement = () => hasSupplement(state.value) && !archive;
 const isOregon = () => state.value === 'OR' && !archive;
 function mode(id, directoryPlan) {
@@ -169,6 +169,21 @@ function element(tag, text, cls) {
 }
 
 function introNote(plan) {
+  if (plan?.freeVisits) {
+    const count = plan.freeVisits['Primary care'];
+    return [
+      count === 1
+        ? 'The first sick visit is free.'
+        : count === 2
+          ? 'The first two sick visits are free.'
+          : '',
+      plan.freeVisits['Outpatient mental health']
+        ? 'The first two outpatient behavioral health visits are free.'
+        : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+  }
   if (!plan?.introVisits) return '';
   return plan.introVisits.length > 1
     ? 'The first three eligible primary care and mental health visits combined cost $5 each. Other qualifying visits can also use this allowance.'
@@ -206,7 +221,7 @@ function card({ plan: p, premium, care, total, ded, max, discount, group, breakd
     metric(group ? 'Family out-of-pocket limit' : 'Out-of-pocket limit', amount(max)),
   );
   article.append(metrics);
-  if (p.introVisits) article.append(element('p', introNote(p), 'small'));
+  if (introNote(p)) article.append(element('p', introNote(p), 'small'));
   if (group) {
     const person = familyThresholds(p, 0);
     const cap = person.max.includes(null) ? null : person.max.reduce((a, b) => a + b, 0);
@@ -217,6 +232,14 @@ function card({ plan: p, premium, care, total, ded, max, discount, group, breakd
         'small',
       ),
     );
+    if (p.localId && person.ded[0] === group.ded[0] && group.ded[0] > 0)
+      article.append(
+        element(
+          'p',
+          'For services subject to the deductible, the family must meet the entire family deductible before the plan pays.',
+          'small',
+        ),
+      );
     if (breakdown) article.append(element('p', 'Estimated care · ' + breakdown, 'small'));
     if (group.ded.length === 2)
       article.append(
@@ -284,7 +307,9 @@ function card({ plan: p, premium, care, total, ded, max, discount, group, breakd
     element('p', p.network || 'Check network with insurer'),
     element(
       'p',
-      'Plan ID ' + p.id + '-' + (p.suffix || '01') + ' · Specialist referral required? ' + p.referral,
+      (p.localId ? 'HealthSource RI chart' : 'Plan ID ' + p.id + '-' + (p.suffix || '01')) +
+        ' · Specialist referral required? ' +
+        p.referral,
       'small',
     ),
   );
@@ -320,6 +345,14 @@ function card({ plan: p, premium, care, total, ded, max, discount, group, breakd
         ),
       );
   }
+  if (p.localId)
+    details.append(
+      element(
+        'p',
+        'Primary care uses the regular sick visit rate unless you select a patient-centered medical home. Confirm the network, drug tier and coverage exceptions in the chart.',
+        'hint',
+      ),
+    );
   if (p.rating)
     details.append(
       element(
@@ -488,7 +521,9 @@ function render() {
   const california = state.value === 'CA' && !archive;
   $('aidLabel').textContent = california
     ? 'Estimate federal and California savings'
-    : 'Estimate federal savings';
+    : state.value === 'RI'
+      ? 'Estimate federal and Rhode Island savings'
+      : 'Estimate federal savings';
   $('aid').closest('label').hidden = !federal;
   const useAid = federal && $('aid').checked;
   $('incomeFields').hidden = !useAid;
@@ -519,6 +554,15 @@ function render() {
               : 'Estimated federal credit up to ' +
                 monthly(help.credit) +
                 '/month.' +
+                (state.value === 'RI'
+                  ? (help.stateCredit
+                      ? ' Up to ' + monthly(help.stateCredit) + '/month in Rhode Island assistance (RIMAP).'
+                      : '') +
+                    (help.percent > 400
+                      ? ' Income must be the only reason federal credits are unavailable.'
+                      : '') +
+                    ' Assumes the full premium qualifies and no other assistance applies.'
+                  : '') +
                 (california
                   ? (help.stateCredit
                       ? ' Up to ' + monthly(help.stateCredit) + '/month in additional California assistance.'
@@ -943,6 +987,9 @@ function bill() {
         .join(' · ')
     : '';
   $('billNote').textContent =
+    (p?.localId && service.value === 'Primary care'
+      ? 'Use this for sick visits outside a patient-centered medical home. Select the medical home rate if applicable. '
+      : '') +
     serviceNote(service.value) +
     (introductory
       ? (introNote(p) ||
@@ -972,6 +1019,11 @@ function bill() {
           +$('priorVisits').value,
         )
       : null;
+  if (p?.localId && memberCount > 1 && p.family.max[0][0] == null) {
+    $('bill').textContent =
+      'The chart gives family totals only. Confirm individual limits within the family plan before estimating care.';
+    return;
+  }
   if (!valid || !$('allowed').value || !$('allowed').validity.valid) {
     $('bill').textContent = !p
       ? 'Check the household inputs.'
@@ -1003,7 +1055,7 @@ $('allowed').oninput = () => {
 };
 for (const id of ['billPlan', 'service'])
   $(id).onchange = () => {
-    if (id === 'billPlan') $('priorVisits').value = '0';
+    if (id === 'billPlan' || (state.value === 'RI' && !archive)) $('priorVisits').value = '0';
     clearQuote();
     bill();
     showRates();
@@ -1149,6 +1201,13 @@ async function selectState(wanted, historical = false) {
     if (hasSupplement(code)) {
       if (code === 'CA' && !archive)
         $('year').append('2027 rates use your ZIP and county. Standard plan benefits may have exceptions.');
+      if (code === 'RI' && !archive)
+        $('year').append(
+          element(
+            'span',
+            'Approximate premiums from HealthSource RI’s rounded examples at ages 21, 40 and 60. Estimates use the federal age curve. Confirm availability and any state assistance with HealthSource RI.',
+          ),
+        );
       if (isOregon())
         $('year').append(
           element(

@@ -25,6 +25,12 @@ const programs = {
     'Adults under 65 just above Oregon Health Plan income limits may qualify. Check eligibility, including access to other affordable insurance. Oregon’s current income chart runs through February 2027.',
     'https://www.oregon.gov/oha/HSD/OHP/Pages/Bridge.aspx',
   ],
+  RI: [
+    'Rhode Island Marketplace Affordability Program',
+    null,
+    'For 2027, RIMAP may help below 200% of the poverty level or above 400% if income alone rules out federal credits. Check other assistance for parents of children on Medicaid.',
+    'https://healthsourceri.com/stayconnected/',
+  ],
   CO: [
     'Colorado Premium Assistance',
     null,
@@ -42,7 +48,7 @@ export function showStateHelp(box, code) {
   const info = document.createElement('p');
   info.textContent =
     note +
-    (code === 'CA'
+    (['CA', 'RI'].includes(code)
       ? ' Choose the 2027 comparison and turn on household savings to include estimated assistance.'
       : ' These estimates exclude state assistance.');
   box.append(summary, info);

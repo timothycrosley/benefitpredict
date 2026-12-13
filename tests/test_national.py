@@ -530,3 +530,37 @@ def test_reviewed_benefit_documents():
             assert p["benefits"]["Diabetes education"] == (
                 "No Charge after deductible" if p["metal"] == "Bronze" else "No Charge"
             )
+
+
+def test_rhode_island_2027_chart_and_summaries():
+    root = SITE / "data"
+    indexes = json.loads((root / "RI.json").read_bytes())
+    assert len(indexes) == 5
+    files = [(root / "RI27" / f"{county}.json").read_bytes() for county in indexes]
+    assert len(set(files)) == 1
+    catalog = json.loads(files[0])
+    assert catalog["year"] == 2027
+    plans = {p["id"]: p for p in catalog["plans"]}
+    assert len(plans) == 18
+    assert len([p for p in plans.values() if p["metal"] == "Silver"]) == 6
+    assert sum(all(p["examples"]) for p in plans.values()) == 11
+    for p in plans.values():
+        assert p["localId"] and len(p["rates"]["1"]) == 51
+        assert "OE2027-IF" in p["links"]["HealthSource RI comparison"]
+        if p["metal"] == "Silver":
+            assert set(p["variants"]) == {"04", "05", "06"}
+            for v in p["variants"].values():
+                assert "OE2027-CSR" in v["summary"]
+                assert bool(v.get("sbc")) == p["name"].startswith("Neighborhood")
+        for plan in [p, *p.get("variants", {}).values()]:
+            assert plan["benefits"]["Eligible preventive care"] == "No Charge"
+            assert plan["family"]["max"][0][1] == 2 * plan["max"][0]
+    assert plans["RI27-05"]["family"]["ded"] == [[3800, 3800]]
+    assert plans["RI27-05"]["benefits"]["Specialist"] == "$40 after deductible"
+    assert plans["RI27-06"]["benefits"]["Specialist"] == "$45"
+    assert plans["RI27-13"]["examples"] == [9070, 1920, 1700]
+    assert plans["RI27-13"]["variants"]["06"]["family"]["max"] == [[2600, 5200]]
+    assert plans["RI27-14"]["variants"]["06"]["family"]["max"] == [[2500, 5000]]
+    assert [
+        round(plans["RI27-18"]["rates"]["1"][a - 14] / 100) for a in (21, 40, 60)
+    ] == [303, 388, 823]

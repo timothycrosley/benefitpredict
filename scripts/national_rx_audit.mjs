@@ -12,7 +12,7 @@ const states = {},
   priced = new Set();
 for (const [state, [, year]] of Object.entries(read('data/states'))) {
   if (state === 'WA') continue;
-  if (state === 'CA') {
+  if (state === 'CA' || state === 'RI') {
     states[state] = 0;
     continue;
   }

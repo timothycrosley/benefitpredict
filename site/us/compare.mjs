@@ -37,7 +37,7 @@ export function sortBy(key) {
 export function federal2027(rows, state, size, income) {
   const [base, extra] = state === 'AK' ? [19950, 7100] : state === 'HI' ? [18360, 6530] : [15960, 5680];
   const percent = (income * 100) / (base + (size - 1) * extra);
-  if (percent < 100 || percent > 400) return null;
+  if (percent < 100 || (percent > 400 && state !== 'RI')) return null;
   const brackets = [
     [0, 133, 2.15, 2.15],
     [133, 150, 3.23, 4.3],
@@ -46,16 +46,27 @@ export function federal2027(rows, state, size, income) {
     [250, 300, 8.66, 10.22],
     [300, 401, 10.22, 10.22],
   ];
-  const [lo, hi, start, end] = brackets.find(([, top]) => percent < top);
-  const contribution = (income * (start + ((percent - lo) / (hi - lo)) * (end - start))) / 12;
   // Use all local Silver plans before applying any display filters.
   const silver = rows
     .filter((row) => row.plan.metal === 'Silver' && row.premium != null)
     .map((row) => Math.round(row.premium * row.plan.ehb))
     .sort((a, b) => a - b);
   if (silver.length < 2) return null;
+  // HealthSource RI 2027 RIMAP parameters, page 3. Above 400% FPL,
+  // income must be the only reason federal credits are unavailable.
+  if (percent > 400) {
+    const stateCredit = Math.max(0, Math.round(silver[1] - (income * 18) / 12));
+    return { credit: 0, variant: null, percent, stateCredit };
+  }
+  const [lo, hi, start, end] = brackets.find(([, top]) => percent < top);
+  const contribution = (income * (start + ((percent - lo) / (hi - lo)) * (end - start))) / 12;
   const credit = Math.max(0, Math.round(silver[1] - contribution));
   const variant = percent <= 150 ? '06' : percent <= 200 ? '05' : percent <= 250 ? '04' : null;
+  if (state === 'RI' && percent < 200) {
+    const share = (Math.max(0, percent - 150) * 2) / 50;
+    const stateCredit = Math.max(0, Math.round(silver[1] - (income * share) / 12) - credit);
+    return { credit, variant, percent, stateCredit };
+  }
   if (state === 'CA' && percent <= 200) {
     const share = percent <= 150 ? 0 : 2.8 + ((percent - 150) * (5.28 - 2.8)) / 50;
     const stateCredit = Math.max(0, Math.round(silver[1] - (income * share) / 12) - credit);
@@ -173,6 +184,7 @@ export function limitNote(info) {
 }
 
 export function hasIntroVisits(plan, service) {
+  if (plan.freeVisits) return !!plan.freeVisits[service];
   if (plan.introVisits) return plan.introVisits.includes(service);
   const common = ['Primary care', 'Urgent care', 'Outpatient mental health'].includes(service);
   return (
@@ -219,7 +231,12 @@ export function estimateCare(plan, items, met = 0, paid = 0, members = 1, priorV
       }
     }
     let rule = plan.benefits[service];
-    if (hasIntroVisits(plan, service)) {
+    if (plan.freeVisits?.[service]) {
+      const pool = service.startsWith('Primary care') ? 'primary' : 'mental';
+      const count = person[pool] ?? priorVisits;
+      person[pool] = count + 1;
+      if (count < plan.freeVisits[service]) rule = 'No Charge';
+    } else if (hasIntroVisits(plan, service)) {
       const firstThree = person.early++ < 3;
       if (plan.introVisits && firstThree) rule = '$5';
       else if (plan.design === 'Bronze' && !firstThree) rule += ' after deductible';
