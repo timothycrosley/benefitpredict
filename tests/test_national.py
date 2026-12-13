@@ -1043,3 +1043,55 @@ def test_rate_units_and_settings(monkeypatch):
         if kaiser:
             expected.append(("99214", "11,12", ""))
         assert sorted(rows) == sorted(expected)
+
+
+def test_medical_preapproval_wording():
+    from scripts.national_approvals import note
+
+    text = "Pre-certification is not required for the first 5 visits."
+    row = {
+        "benefitname": "Nutritional Counseling",
+        "explanation": text,
+        "iscovered": "Covered",
+    }
+    assert note(row) == ["Nutrition counseling", "Nutritional Counseling", text]
+    assert note(dict(row, explanation="Check with your provider.")) is None
+    assert note(dict(row, iscovered="Not Covered")) is None
+    assert note(dict(row, benefitname="Generic Drugs")) is None
+    assert note(
+        dict(row, explanation="", exclusions="Prior authorization may be required.")
+    )[2].startswith("Exclusions")
+
+
+def test_medical_preapproval_filing_matches():
+    from scripts.national_approvals import AUTH, sources
+
+    folder = SITE / "approvals"
+    markets = json.loads(
+        (folder / "markets.mjs")
+        .read_text()
+        .removeprefix("export default ")
+        .strip()
+        .rstrip(";")
+    )
+    assert sorted(p.stem for p in folder.glob("*.json")) == markets
+    states = json.loads((SITE / "data/states.json").read_text())
+    urls = dict(sources())
+    for key in markets:
+        state, year = key[:2], int(key[2:])
+        assert states[state][1] == year
+        data = json.loads((folder / (key + ".json")).read_text())
+        assert data["source"] in urls.values()
+        valid = set()
+        for path in (SITE / "data" / state).glob("*.json"):
+            for plan in json.loads(path.read_bytes())["plans"]:
+                valid.update(
+                    plan["id"] + "-" + suffix
+                    for suffix in ["01", *plan.get("variants", {})]
+                )
+        assert data["plans"].keys() <= valid
+        for indexes in data["plans"].values():
+            assert indexes and sorted(set(indexes)) == indexes
+            for i in indexes:
+                label, name, text = data["notes"][i]
+                assert label and name and AUTH.search(text)

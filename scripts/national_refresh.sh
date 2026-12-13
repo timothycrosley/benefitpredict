@@ -18,6 +18,7 @@ uv run --frozen --with python-calamine==0.10.0 python scripts/national_idaho.py 
 uv run --frozen python scripts/national_dc.py "$cache/dc"
 uv run --frozen --with beautifulsoup4==4.15.0 python scripts/national_maryland.py "$cache/maryland"
 uv run --frozen python scripts/national_vermont.py "$cache/vermont"
+uv run --frozen python scripts/national_approvals.py "$cache"
 uv run --frozen python scripts/national_inputs.py "$cache"
 uv run --frozen python scripts/national_drug_prices.py "$cache" --download
 uv run --frozen python scripts/national_rx.py "$cache/mr" --download

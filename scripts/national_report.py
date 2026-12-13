@@ -92,6 +92,10 @@ def report():
                 )
             directory_sizes.append(size)
         c["plans"] = len(plans)
+        notes = US / "approvals" / f"{code}{year}.json"
+        if notes.exists():
+            matched = read(notes)["plans"]
+            c["approval"] = sum(pid + "-01" in matched for pid in plans)
         c["visitCaps"] = sum(
             any(
                 v.get("unit") in ("Visit(s) per Year", "Visit(s) per Benefit Period")
@@ -142,6 +146,9 @@ def report():
             ),
             "|",
         )
+    print(
+        f"\n{totals['approval']:,} base plans have at least one medical benefit note mentioning preapproval in CMS filings. Notes may describe exceptions or conditional requirements. Missing notes do not establish that approval is unnecessary."
+    )
     missing = examples["missingPremiums"]
     priced = examples["listings"] - sum(missing.values())
     print(

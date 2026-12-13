@@ -1,3 +1,4 @@
+import approvalMarkets from './approvals/markets.mjs';
 import { hsaProjection, checkLine } from './checks.mjs';
 import { storageKey, snapshot, decode, restoreFields, shortlist, parseShortlist } from './saved.mjs';
 import { showStateHelp } from './assistance.js';
@@ -71,7 +72,10 @@ function mode(id, directoryPlan, fromBill = false) {
     btn.setAttribute('aria-pressed', String(chosen));
     $(btn.dataset.mode).hidden = !chosen;
   }
-  if (id === 'estimate') showRates();
+  if (id === 'estimate') {
+    showRates();
+    billApproval();
+  }
   if (id === 'guide') showGuide(fromBill);
   if (id === 'directory')
     import('./places.js')
@@ -601,7 +605,14 @@ function card({ plan: p, premium, care, total, ded, max, discount, group, breakd
     article.append(element('p', lines.join(' · '), 'hint'));
   }
   if (scenario === -2) {
-    for (const service of new Set(basket.filter((item) => !item.rules).map((item) => item.service))) {
+    const services = new Set(basket.filter((item) => !item.rules).map((item) => item.service));
+    const scheduled = new Set([...services].filter(scheduledService));
+    if (scheduled.size) {
+      const matches = element('div');
+      article.append(matches);
+      approvalNotes(matches, p, scheduled, true);
+    }
+    for (const service of services) {
       const info = p.limits?.[service];
       if (info) article.append(element('p', service + ' · ' + limitNote(info), 'small'));
     }
@@ -647,6 +658,11 @@ function card({ plan: p, premium, care, total, ded, max, discount, group, breakd
     if (highlights.length)
       article.append(element('p', highlights.slice(0, 3).join(' · ') + ' · Check limits', 'applied'));
   }
+  const approval = element('div');
+  details.append(approval);
+  details.addEventListener('toggle', () => {
+    if (details.open) approvalNotes(approval, p);
+  });
   addServiceNotes(details, p);
   if (p.rating)
     details.append(
@@ -1579,8 +1595,86 @@ function serviceNote(service) {
 function bill() {
   quoteFor = () => null;
   const item = priceBill();
+  if (active === 'estimate') billApproval();
   reviewLine();
   return item;
+}
+const approvalFiles = new Map();
+async function approvalNotes(container, plan, services, matchesOnly = false) {
+  // Each request owns a detached slot if the user changes plans or services mid-fetch.
+  const slot = element('div');
+  container.replaceChildren(slot);
+  const key = state.value + yearNow;
+  const unknown =
+    'Preapproval rules are incomplete. Ask the insurer about the exact procedure and location before scheduled care.';
+  if (!matchesOnly) slot.append(element('p', unknown, 'small'));
+  if (!plan || plan.missingReduction || !approvalMarkets.includes(key)) return;
+  if (!approvalFiles.has(key)) {
+    approvalFiles.set(
+      key,
+      fetch('./approvals/' + key + '.json')
+        .then((response) => {
+          if (!response.ok) throw new Error(key);
+          return response.json();
+        })
+        .catch(() => {
+          approvalFiles.delete(key);
+          return null;
+        }),
+    );
+  }
+  const file = await approvalFiles.get(key);
+  const id = plan.id + '-' + (plan.suffix || '01');
+  const notes = (file?.plans[id] || [])
+    .map((i) => file.notes[i])
+    .filter(([service]) => !services || services.has(service));
+  if (!notes.length) return;
+  const group = element('details');
+  const title = services
+    ? 'Check preapproval · ' + [...new Set(notes.map((row) => row[0]))].join(', ')
+    : 'Medical preapproval notes (' + notes.length + ')';
+  const summary = element('summary');
+  summary.append(element('span', title, services ? 'flag' : ''));
+  group.append(summary);
+  group.open = !!services && !matchesOnly && notes.every((row) => row[2].length < 350);
+  group.append(element('p', 'These notes can include exceptions. ' + unknown, 'small'));
+  const grouped = new Map();
+  for (const [, name, wording] of notes) {
+    if (!grouped.has(wording)) grouped.set(wording, []);
+    grouped.get(wording).push(name);
+  }
+  for (const [wording, names] of grouped) {
+    group.append(element('strong', names.join(' · ')), element('p', wording, 'small'));
+  }
+  const source = element('a', 'CMS benefits file (ZIP) · ' + id);
+  source.href = file.source;
+  group.append(source);
+  slot.replaceChildren(group);
+}
+function scheduledService(service) {
+  return (
+    service && !service.endsWith(' drugs') && !['Emergency room', 'Emergency ambulance'].includes(service)
+  );
+}
+function billApproval() {
+  const plan = priced.find((row) => row.plan.id === $('billPlan').value)?.plan;
+  const service = $('service').value;
+  const target = $('billApproval');
+  const identity = JSON.stringify([
+    state.value,
+    yearNow,
+    plan?.id,
+    plan?.suffix,
+    plan?.missingReduction,
+    service,
+  ]);
+  if (target.dataset.identity === identity) return;
+  target.dataset.identity = identity;
+  if (!plan || !scheduledService(service)) {
+    $('billApproval').replaceChildren();
+    return;
+  }
+  approvalNotes($('billApproval'), plan, new Set([service]));
 }
 function priceBill() {
   const p = priced.find((row) => row.plan.id === $('billPlan').value)?.plan;

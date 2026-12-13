@@ -55,6 +55,8 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 | Wisconsin | 2027 | 72 | 279 | 230 | 166 | 0 | 1,332 | 687 | 81,511 | 11,183 | 141 | 319 |
 | Wyoming | 2027 | 23 | 29 | 29 | 15 | 0 | 169 | 75 | 5,775 | 886 | 31 | 23 |
 
+1,409 base plans have at least one medical benefit note mentioning preapproval in CMS filings. Notes may describe exceptions or conditional requirements. Missing notes do not establish that approval is unnecessary.
+
 121,065 of 121,076 plan listings in 2027 catalogs have a base premium at age 40 for at least one rating area in the county. This counts each plan once per county before eligibility, ZIP restrictions and savings. Manually entered quotes are excluded.
 
 Missing base premiums by market · DC 11.

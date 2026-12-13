@@ -103,6 +103,12 @@ Historical catalogs are available for CA, CO, CT, DC, GA, ID, IL, KY, MA, MD, ME
 - PAP equipment uses home-setting HCPCS prices. Only RR monthly rental prices qualify for machines and only NU purchase prices qualify for new supplies. The twelve-month rental preset is an editable example. Verify the actual term, approval rules and replacement limits. The specialty registry uses `specialties-v2.parquet` so an older cache cannot silently omit sleep, cardiac, digestive or equipment specialists.
 - Use the related-specialty median for three or more distinct billing groups. Otherwise label the broader schedule median. The bill estimator shows the allowed amount per service and estimated patient total for the selected quantity. The plan comparison uses a common fallback when no matching schedule has at least three groups. Ambetter supplies that fallback when it has all required codes, then Kaiser. Personal quotes override the bill estimate.
 
+## Medical preapproval
+
+Run `python scripts/national_approvals.py CACHE` after building the catalogs. It searches the Explanation and Exclusions fields in [CMS benefits and cost sharing files](https://www.cms.gov/marketplace/resources/data/public-use-files) for explicit authorization, certification or approval language on covered medical benefits. It preserves the matching field, including qualifiers and exceptions. The calculator matches the filing year and exact plan variant, then the benefit category. Drugs use the separate formulary pipeline. A benefit-level mention is not a decision for a specific procedure. An absent note is inconclusive.
+
+Open **Benefits and network** for the plan’s notes. Selected services surface matching language in expected care and bill estimates. Files load by state and year only when needed. State-specific replacement catalogs never inherit historical notes.
+
 ## Rebuild
 
 Run from the repository root with uv, Python 3.12+, curl, Rust, Node with Playwright and Chromium, and Poppler (pdftotext and pdftoppm). Set `CHROME_BIN` when using a system Chrome executable. Nevada’s public report uses an interactive search, so the refresh drives the visible dropdowns in headless Chromium. Use a review branch and a fresh disk directory with at least 50 GiB available. The national pipeline writes into site/us and leaves the Washington pipeline independent.
