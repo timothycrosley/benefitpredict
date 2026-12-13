@@ -1327,3 +1327,22 @@ test('Blue Cross NC lists restrictions but estimates only reviewed uniform retai
   }
   assert.equal(priced, 13);
 });
+
+test('UHC retail costs require the correct plan, variant and published tier', () => {
+  const read = (file, id) =>
+    JSON.parse(readFileSync(new URL('../site/us/data/' + file + '.json', import.meta.url))).plans.find(
+      (p) => p.id === id,
+    );
+  const ny = read('NY27/36061', '54235NY0010001');
+  const quote = (plan, tier) =>
+    estimateCare(plan, [{ rules: new Map([[plan.id, [['Tier ' + tier, '000']]]]), allowed: 100 }]);
+  assert.equal(quote(ny, 1).owe, 10);
+  assert.equal(quote(ny, 4), null);
+  assert.equal(quote({ ...ny, links: {} }, 1), null);
+  const md = read('MD27/24510', '72375MD0070032');
+  const variant = applySavings(price(md, '1', 40, -1), { variant: '05', credit: 0 }, -1).plan;
+  assert.equal(quote(variant, 2).owe, 6);
+  assert.equal(quote(variant, 3).owe, 100);
+  assert.equal(quote({ ...variant, links: md.links }, 2), null);
+  assert.equal(quote({ ...variant, missingReduction: true }, 2), null);
+});

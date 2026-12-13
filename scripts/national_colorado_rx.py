@@ -3,15 +3,17 @@
 import hashlib
 import json
 import re
-import subprocess
-from pathlib import Path
 
 import pdfplumber
 
 if __package__:
+    from .national_pdf_rules import rule
     from .national_sbc import fetch
+    from .national_uhc_rx import download, united
 else:
+    from national_pdf_rules import rule
     from national_sbc import fetch
+    from national_uhc_rx import download, united
 
 ANTHEM = "https://fm.formularynavigator.com/FBO/143/2027_Select_5_Tier_CO_IND.pdf"
 ACCESS = "https://coaccesschoice.com/__l5e/assets-v1/79e46e6a-676c-4f2f-a4c2-4f1f6cad40aa/coa-formulary-2027.pdf"
@@ -38,26 +40,6 @@ DOCUMENTS = {
         "0bad6b1da0caf429b5ec6f6d2c330dc106486f80ea7cdc286d617f952bb05a10",
         4771,
     ),
-}
-
-NOTES = {
-    "BE": "Possible benefit exclusion",
-    "DO": "Dose optimization",
-    "SP": "Specialty pharmacy",
-    "LD": "Limited distribution",
-    "$0": "Check preventive benefit",
-    "$0 ($0 copay for pre-exposure prophylaxis)": "Check preventive benefit for pre-exposure prophylaxis",
-    "INF": "Infertility",
-    "LMSP": "Lumicera specialty pharmacy required",
-    "MSP": "Specialty pharmacy required",
-    "M": "Medical benefit",
-    "OTC": "Over the counter",
-    "RDX": "Diagnosis restriction",
-    "RS": "Specialist restriction",
-    "SF": "Two 15-day fills per month for the first three months",
-    "SMKG": "Smoking cessation",
-    "VAC": "Vaccine program",
-    "¢": "RxCENTS",
 }
 
 
@@ -107,78 +89,6 @@ def access(pdf):
         page.close()
 
 
-def united(pdf):
-    # Tier shading provides the row boundaries on both halves of each page.
-    for page in pdf.pages[8:86]:
-        words = page.extract_words(x_tolerance=1.5, y_tolerance=1)
-        digits = [
-            w["text"]
-            for w in words
-            if (203 < w["x0"] < 227 or 480 < w["x0"] < 505)
-            and re.fullmatch("[1-5]", w["text"])
-            and w["top"] < 735
-        ]
-        rows = 0
-        for r in page.rects:
-            if abs(r["width"] - 27) >= 0.1:
-                continue
-            x = r["x0"]
-            line = [
-                w
-                for w in words
-                if r["top"] <= (w["top"] + w["bottom"]) / 2 < r["bottom"]
-                and x - 158 <= w["x0"] < x + 104
-            ]
-            name = " ".join(w["text"] for w in line if w["x0"] < x)
-            tier = " ".join(w["text"] for w in line if x <= w["x0"] < x + 27)
-            note = " ".join(w["text"] for w in line if x + 27 <= w["x0"])
-            if (name, tier) in {("Drug name", "Tier"), ("Antivirals", "")}:
-                continue
-            if not name or not re.fullmatch("[1-5]", tier):
-                raise ValueError((page.page_number, name, tier))
-            rows += 1
-            yield (
-                name.replace(" .", "."),
-                "Tier " + tier,
-                [v.strip() for v in note.replace(" .", ".").split(";")],
-            )
-        if rows != len(digits) or not rows:
-            raise ValueError("Check UHC tier column on page " + str(page.page_number))
-        page.close()
-
-
-def rule(name, tier, codes, united_plan=False):
-    flags = "".join("1" if c in codes else "0" for c in ("PA", "ST", "QL"))
-    notes = []
-    if not re.search(
-        r"\d+(?:\.\d+)?\s*(?:mcg|mg|gm|ml|%|units?)",
-        name.split("(QL=")[0],
-        re.IGNORECASE,
-    ):
-        notes.append("Strength unspecified")
-    if "prior authorization" in name.lower():
-        flags = "?" + flags[1:]
-        notes.append("Check preapproval conditions in this entry")
-    for c in codes:
-        if not c or c in ("PA", "ST", "QL"):
-            continue
-        if united_plan and c.startswith(
-            ("Maximum quantity", "Benefit maximum", "$0 Copay")
-        ):
-            notes.append(c)
-        elif united_plan and c in {"SP", "MME", "7D"}:
-            notes.append(
-                {
-                    "SP": "Specialty medication",
-                    "MME": "Morphine milligram equivalent limit",
-                    "7D": "7-day limit",
-                }[c]
-            )
-        else:
-            notes.append(NOTES[c])
-    return tier, flags, " · ".join(notes)
-
-
 def add(cache, out, root, mapping):
     plans = {}
     for path in (root / "data/CO27").glob("*.json"):
@@ -198,12 +108,8 @@ def add(cache, out, root, mapping):
         if len(ids) != count or mapping.keys() & set(ids):
             raise ValueError("Review Colorado plans for " + prefix)
         path = cache / "colorado" / (prefix + ".pdf")
-        if url == UHC and not path.exists():
-            path.parent.mkdir(parents=True, exist_ok=True)
-            subprocess.run(
-                ["node", Path(__file__).with_name("national_uhc_co.cjs"), url, path],
-                check=True,
-            )
+        if url == UHC:
+            download(path, url)
         else:
             fetch(path, url)
         if hashlib.sha256(path.read_bytes()).hexdigest() != digest:

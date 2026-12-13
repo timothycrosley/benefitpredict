@@ -408,6 +408,17 @@ export function verifiedTierService(plan, tier) {
       ? labels[0]
       : null;
   }
+  if (/^(54235NY|72375MD)/.test(plan.id)) {
+    const expected = 'https://www.uhc.com/ifp/sbc.' + plan.id + '-' + (plan.suffix || '01') + '.en.2027.pdf';
+    const valid = plan.id.startsWith('54235NY') ? /^Tier [1-3]$/ : /^Tier [1-5]$/;
+    const label = tier + ' drugs';
+    return !plan.missingReduction &&
+      plan.links?.['Summary of benefits'] === expected &&
+      valid.test(tier) &&
+      plan.benefits?.[label]
+      ? label
+      : null;
+  }
   const region = kaiserRegions[plan.id?.slice(0, 7)];
   if (region) {
     const file = region + '/individual-family/2027/' + plan.id + '-' + (plan.suffix || '01') + '-en-2027.pdf';
@@ -493,7 +504,7 @@ export function drugService(plan, entries) {
   if (
     kaiserRegions[plan.id?.slice(0, 7)] ||
     plan.retail?.laBlue ||
-    /^(21032CO|45142NV|15983PA|11512NC)/.test(plan.id) ||
+    /^(21032CO|45142NV|15983PA|11512NC|54235NY|72375MD)/.test(plan.id) ||
     tier.startsWith('TIER-')
   )
     return verifiedTierService(plan, tier);

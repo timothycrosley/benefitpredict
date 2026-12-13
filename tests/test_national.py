@@ -317,7 +317,11 @@ def test_nj_2027_premiums():
     assert plans["17970NJ0010003"]["variants"]["06"]["ded"] == [175]
     rx = SITE / "rx/2027"
     mapping = json.loads((rx / "NJ.json").read_bytes())
-    assert set(mapping) == {pid for pid, p in plans.items() if not p.get("localId")}
+    assert set(mapping) == {
+        pid
+        for pid, p in plans.items()
+        if not p.get("localId") or p["issuer"] == "UnitedHealthcare"
+    }
     for key in set(mapping.values()):
         assert json.loads((rx / (key + ".json")).read_bytes())["year"] == 2027
 
@@ -1018,7 +1022,50 @@ def test_maryland_2027_marketplace_rates_and_service_areas():
     assert partial == {"24009", "24017", "24021"}
     assert listings == 902 and len(ids) == 47
     assert "90296MD0610010" not in ids
-    assert sum(bool(p["benefits"]) for p in ids.values()) == 34
+    assert sum(bool(p["benefits"]) for p in ids.values()) == 40
+    assert ids["72375MD0070032"]["variants"]["05"]["ded"] == [1125, 150]
+    assert ids["72375MD0070029"]["ded"] == [0, 6000]
+
+
+def test_uhc_2027_formularies_and_summaries():
+    from scripts.national_uhc_rx import DOCUMENTS, product_name
+    from scripts.national_uhc_sbc import HASHES, fee
+
+    assert product_name("baclofen oral tablet 10 mg, 20 mg, 5 mg") is None
+    assert product_name("ACARBOSE TAB 25MG · acarbose tab 50 mg") is None
+    assert product_name("gabapentin oral capsule") is None
+    assert fee("$15 copay /visit, deductible does not apply", 1000) == "$15"
+    assert fee("0% coinsurance", 1000) == "No Charge after deductible"
+    seen = set()
+    for state, (_, _, count, url, _, expected) in DOCUMENTS.items():
+        root = SITE / "rx/2027"
+        mapping = json.loads((root / (state + ".json")).read_bytes())
+        plans = {
+            p["id"]: p
+            for f in (SITE / "data" / (state + "27")).glob("*.json")
+            for p in json.loads(f.read_bytes())["plans"]
+            if p["issuer"] == "UnitedHealthcare"
+        }
+        assert len(plans) == count
+        (key,) = {mapping[pid] for pid in plans}
+        data = json.loads((root / (key + ".json")).read_bytes())
+        assert data["sources"] == [url] and len(data["rows"]) == expected
+        if state == "NY":
+            assert any(
+                code == "251872" and data["rules"][i][:2] == ["Tier 1", "001"]
+                for _, i, code in data["rows"]
+            )
+        if state == "NJ":
+            continue
+        for pid, p in plans.items():
+            assert p["links"]["Drug list"] == url
+            for suffix, v in {"01": p, **p.get("variants", {})}.items():
+                key = pid + "-" + suffix
+                seen.add(key)
+                link = v.get("summary") or p["links"]["Summary of benefits"]
+                assert key in link and all(v["examples"])
+                assert "Tier 3 drugs" in v["benefits"]
+    assert seen == set(HASHES)
 
 
 def test_exchange_network_and_drug_years():

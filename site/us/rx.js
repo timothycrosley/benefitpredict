@@ -483,7 +483,10 @@ export async function start(state, county, year, rows, add) {
   links.append(node('summary', 'Insurer drug directories'));
   const seen = new Set();
   for (const { plan } of rows) {
-    const url = plan.links?.['Drug list'];
+    const sources = index.get(plan.id)?.sources;
+    const url =
+      plan.links?.['Drug list'] ||
+      (sources?.length === 1 && /^https:.*[.]pdf$/i.test(sources[0]) ? sources[0] : null);
     if (url && !seen.has(url)) {
       const a = node('a', plan.issuer + ' · ' + plan.name + ' ↗');
       a.href = url;

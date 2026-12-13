@@ -864,6 +864,12 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     assert.ok(urls.every((url) => !url.toLowerCase().includes('xifaxan')));
     await audit();
     await mode('estimate');
+    await page.selectOption('#billPlan', '72375MD0070029');
+    await page.selectOption('#service', 'Imaging');
+    assert.match(await page.textContent('#rule'), /\$200/);
+    assert.match(await page.textContent('#billNote'), /freestanding/);
+    await page.selectOption('#service', 'Imaging (hospital)');
+    assert.match(await page.textContent('#rule'), /\$800/);
     await page.selectOption('#billPlan', '90296MD0610018');
     await page.selectOption('#service', 'Primary care');
     await mode('results');
@@ -978,6 +984,20 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.waitForSelector('#tier');
     assert.match(await page.textContent('#year'), /2027 marketplace/);
     assert.ok(await page.isHidden('#household'));
+    await mode('estimate');
+    await mode('medicines');
+    await page.waitForSelector('#drug:enabled');
+    await page.fill('#drug', 'pantoprazole 20mg');
+    await page
+      .locator('#drugChoices button')
+      .filter({ hasText: 'pantoprazole 20 MG Delayed Release Oral Tablet' })
+      .first()
+      .click();
+    const nyDrug = page.locator('#drugPlans article').filter({ hasText: '54235NY0010001' });
+    assert.match(
+      await nyDrug.textContent(),
+      /Tier 1.*Maximum of 3 tablets per day.*retail cost sharing · \$10/,
+    );
     await mode('estimate');
     await page.selectOption('#billPlan', '11177NY0010001');
     await page.selectOption('#service', 'Primary care');

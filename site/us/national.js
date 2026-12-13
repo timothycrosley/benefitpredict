@@ -1938,7 +1938,7 @@ function showRates() {
     .catch(() => {});
 }
 function serviceNote(service) {
-  switch (service) {
+  switch (service.replace(/ \(hospital\)$/, '')) {
     case 'X-rays':
       return 'This uses the diagnostic imaging benefit. Check which benefit applies to ultrasounds, heart or sleep tests, and whether screening rules apply. ';
     case 'Lab tests':
@@ -2101,7 +2101,11 @@ function priceBill() {
     : Object.keys(p.benefits).sort();
   if (p?.hcsc || p?.ambetter2026) choices.push(customChoice);
   if (service.length !== choices.length || choices.some((k, i) => service.options[i].value !== k))
-    service.replaceChildren(...choices.map((k) => new Option(k, k)));
+    service.replaceChildren(
+      ...choices.map(
+        (k) => new Option(p?.benefits[k + ' (hospital)'] ? k + ' (freestanding or office)' : k, k),
+      ),
+    );
   if (p)
     service.value =
       p.benefits[old] || ((p.hcsc || p.ambetter2026) && old === customChoice)
@@ -2140,6 +2144,9 @@ function priceBill() {
         .join(' · ')
     : '';
   $('billNote').textContent =
+    (p?.benefits[service.value + ' (hospital)']
+      ? 'This estimate assumes a freestanding clinic or office. For hospital outpatient care, choose the hospital option. '
+      : '') +
     (p?.localId && state.value === 'RI' && service.value === 'Primary care'
       ? 'Use this for sick visits outside a patient-centered medical home. Select the medical home rate if applicable. '
       : '') +
