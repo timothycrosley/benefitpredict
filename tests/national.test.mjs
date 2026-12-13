@@ -157,3 +157,12 @@ test('California capped drug shares and combined early visits', () => {
   }));
   assert.equal(estimateCare(bronze, items).owe, 420);
 });
+
+test('Expected care uses plan-matched rates without mutating shared or quoted prices', () => {
+  const base = { ...plan, benefits: { Imaging: '20% after deductible' } };
+  const example = { service: 'Imaging', allowed: 300, localRates: new Map([['one', { amount: 200 }]]) };
+  assert.equal(estimateCare(base, [example, example]).owe, 400);
+  assert.equal(estimateCare({ ...base, id: 'two' }, [example]).owe, 300);
+  assert.equal(estimateCare(base, [example], 1200).owe, 40);
+  assert.equal(example.allowed, 300);
+});

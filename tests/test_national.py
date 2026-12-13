@@ -157,13 +157,16 @@ def test_nj_2027_premiums():
 
 
 def test_billing_schedules():
+    codes = json.loads((SITE / "prices/index.json").read_bytes())["codes"]
     groups = SITE / "prices/groups"
     assert {f.stem for f in groups.glob("*.json")} == set(
         json.loads((SITE / "prices/index.json").read_bytes())["counties"]
     )
     for path in groups.glob("*.json"):
-        prices = json.loads((SITE / "prices" / path.name).read_bytes())["prices"]
+        record = json.loads((SITE / "prices" / path.name).read_bytes())
+        prices = record["prices"]
         data = json.loads(path.read_bytes())
+        check_specialties(record, data, codes)
         for name, _, postal, index in data["rows"]:
             assert name and len(postal) == 5 and 0 <= index < len(data["schedules"])
         for schedule in data["schedules"]:
@@ -331,3 +334,81 @@ def test_national_office_map_and_plan_years():
             assert total == index["count"]
             count += total
     assert count >= 3_400_000
+
+
+def test_kaiser_county_rates_and_specialties():
+    root = SITE / "prices"
+    catalog = json.loads((root / "index.json").read_bytes())
+    current = set(catalog["kaiser"])
+    assert len(current) == 115
+    assert (
+        current
+        == {p.stem for p in (root / "kaiser").glob("*.json")}
+        == {p.stem for p in (root / "kaiser/groups").glob("*.json")}
+    )
+    assert len(current - set(catalog["counties"])) == 85
+    states = {}
+    for path in (SITE / "data").glob("??.json"):
+        for fips, (_, _, key) in json.loads(path.read_bytes()).items():
+            if fips in current:
+                states[fips] = (path.stem, key)
+    assert {s for s, k in states.values()} == {
+        "CA",
+        "CO",
+        "DC",
+        "GA",
+        "HI",
+        "MD",
+        "OR",
+        "VA",
+    }
+    for fips, (state, key) in states.items():
+        plans = {
+            p["id"]
+            for path in (
+                SITE / "data" / state / (key + ".json"),
+                SITE / "data" / (state + "27") / (fips + ".json"),
+            )
+            if path.exists()
+            for p in json.loads(path.read_bytes())["plans"]
+        }
+        records = json.loads((root / "kaiser" / (fips + ".json")).read_bytes())
+        groups = json.loads((root / "kaiser/groups" / (fips + ".json")).read_bytes())
+        assert len(records) == (2 if fips == "06107" else 1)
+        for r in records:
+            assert r["plans"] and set(r["plans"]) <= plans
+            assert r["index"].startswith(
+                "https://healthy.kaiserpermanente.org/pricing/innetwork/"
+            )
+            assert r["source"].endswith(".zip")
+            if fips == "06107":
+                assert ("93261" in r["zips"]) == (r["region"] == "SC")
+            data = groups[r["region"]]
+            assert data["rows"] and data["schedules"]
+            for name, city, z, i in data["rows"]:
+                assert name and len(z) == 5 and 0 <= i < len(data["schedules"])
+                if fips == "06107":
+                    assert z in r["zips"]
+            for schedule in data["schedules"]:
+                assert schedule and schedule.keys() <= r["prices"].keys()
+                assert all(
+                    isinstance(v, int) and 100 <= v <= 1000000
+                    for v in schedule.values()
+                )
+            check_specialties(r, data, catalog["codes"])
+
+
+def check_specialties(record, groups, codes):
+    for service, refs in groups["related"].items():
+        assert service in {entry[0] for entry in codes.values()}
+        assert refs == sorted(set(refs))
+        assert all(0 <= i < len(groups["rows"]) for i in refs)
+    for code, (median, n, q1, q3) in record["related"].items():
+        assert code in record["prices"] and n <= record["prices"][code][1]
+        locations = groups["related"][codes[code][0]]
+        names = {
+            groups["rows"][i][0]
+            for i in locations
+            if code in groups["schedules"][groups["rows"][i][3]]
+        }
+        assert len(names) == n and 0 < q1 <= q3 and 0 < median <= 10000

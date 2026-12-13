@@ -1,0 +1,140 @@
+"""Attach local provider taxonomy evidence to a group's listed rates."""
+
+import argparse
+import csv
+import io
+import json
+import re
+from collections import defaultdict
+from pathlib import Path
+from zipfile import ZipFile
+
+import duckdb
+from national_places import RAW, US, save
+from national_rates import summarize
+
+from benefitpredict.regions.wa.king.services import WHO
+
+# Share the calculator's broad specialty families. A taxonomy does not
+# establish the exact services available at a given practice.
+SERVICES = {
+    "Primary care": "primary",
+    "Specialist": "specialist",
+    "Lab tests": "lab",
+    "Imaging": "imaging",
+    "Outpatient mental health": "mental",
+}
+
+
+def registry(raw, cache):
+    tmp = cache / "specialties.csv"
+    with ZipFile(raw / "nppes/nppes.zip") as archive, tmp.open("w") as dest:
+        (key,) = [
+            k
+            for k in archive.namelist()
+            if re.fullmatch(r"npidata_pfile_\d+-\d+.csv", k)
+        ]
+        write = csv.writer(dest).writerow
+        write(["npi", "specialty"])
+        families = {name: WHO[key] for name, key in SERVICES.items()}
+        memo = {}
+        with archive.open(key) as src:
+            reader = csv.reader(io.TextIOWrapper(src, encoding="utf-8-sig"))
+            indexes = [
+                i
+                for i, v in enumerate(next(reader))
+                if v.startswith("Healthcare Provider Taxonomy Code_")
+            ]
+            assert len(indexes) == 15
+            for r in reader:
+                codes = set()
+                for i in indexes:
+                    tax = r[i]
+                    if not tax:
+                        continue
+                    if tax not in memo:
+                        memo[tax] = [
+                            name
+                            for name, prefixes in families.items()
+                            if tax.startswith(prefixes)
+                        ]
+                    codes.update(memo[tax])
+                for code in sorted(codes):
+                    write((r[0], code))
+    duckdb.sql(
+        f"copy (select * from read_csv('{tmp}',header=true,all_varchar=true)) to '{cache}/specialties.parquet' (format parquet)"
+    )
+    tmp.unlink()
+
+
+def annotate(file, groups, lookup, code_map):
+    # The lookup contains registry categories for NPIs associated with this
+    # billing name in this same city and ZIP, never just a nearby name.
+    related = defaultdict(list)
+    observations = defaultdict(list)
+    for i, (name, city, z, schedule) in enumerate(groups["rows"]):
+        specialties = lookup.get((name, city, z), ())
+        for label in sorted(specialties):
+            related[label].append(i)
+        for code, amount in groups["schedules"][schedule].items():
+            if code_map[code][0] in specialties:
+                observations[code].append([name, city, z, amount / 100])
+    groups["related"] = related
+    file["related"] = summarize(observations)
+
+
+def build(cache):
+    root = US / "prices"
+    index = json.loads((root / "index.json").read_bytes())
+    regions = defaultdict(list)
+    for county in index["kaiser"]:
+        for record in json.loads((root / "kaiser" / f"{county}.json").read_bytes()):
+            regions[record["region"]].append(county)
+    states = {
+        county: path.stem
+        for path in (US / "data").glob("??.json")
+        for county in json.loads(path.read_bytes())
+    }
+    by_state = defaultdict(list)
+    for county in index["counties"]:
+        by_state[states[county]].append(county)
+    con = duckdb.connect()
+    con.sql(f"""create temp table registry as select npi,city,postal,county,specialty
+       from '{cache}/npi.parquet' join '{cache}/specialties.parquet' using(npi)""")
+    for kaiser, regions_by_area in [(False, by_state), (True, regions)]:
+        out = root / "kaiser" if kaiser else root
+        for area, counties in sorted(regions_by_area.items()):
+            folder = cache / ("kp" if kaiser else "pricing") / area
+            lookup = defaultdict(lambda: defaultdict(set))
+            for county, name, city, z, specialty in con.sql(
+                f"""select distinct county,business_name,city,postal,specialty
+                from '{folder}/providers.parquet' join registry using(npi)
+                where county in (select unnest(?)) and length(business_name)>2""",
+                params=[counties],
+            ).fetchall():
+                lookup[county][name, city, z].add(specialty)
+            for county in counties:
+                path = out / f"{county}.json"
+                group_path = out / "groups" / path.name
+                summary = json.loads(path.read_bytes())
+                groups = json.loads(group_path.read_bytes())
+                if kaiser:
+                    (record,) = [r for r in summary if r["region"] == area]
+                    annotate(record, groups[area], lookup[county], index["codes"])
+                else:
+                    annotate(summary, groups, lookup[county], index["codes"])
+                save(path, summary)
+                save(group_path, groups)
+            print(area, len(counties), len(lookup), flush=True)
+    con.close()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("cache", type=Path)
+    parser.add_argument("--raw", type=Path, default=RAW)
+    args = parser.parse_args()
+    if not (args.cache / "specialties.parquet").exists():
+        registry(args.raw, args.cache)
+
+    build(args.cache)

@@ -10,6 +10,7 @@ const filters = { company: 'issuer', metal: 'metal', type: 'type' };
 const states = {};
 const medicines = new Map();
 let reference = null;
+let quoteFor = () => null;
 let active = 'results',
   priced = [],
   basket = [],
@@ -187,6 +188,19 @@ function card({ plan: p, premium, care, total, ded, max, discount }, scenario) {
         if (flags.includes('?')) line.append('Check restrictions');
       }
     article.append(line);
+  }
+  if (scenario === -2 && basket.some((item) => item.localRates)) {
+    const lines = basket
+      .filter((i) => i.localRates)
+      .map((i) => {
+        const match = i.localRates.get(p.id);
+        return (
+          i.service +
+          ' · ' +
+          (match ? match.carrier + ' ' + cents.format(match.amount) : cents.format(i.allowed) + ' benchmark')
+        );
+      });
+    article.append(element('p', lines.join(' · '), 'hint'));
   }
   if (scenario === -2)
     article.append(
@@ -473,10 +487,10 @@ function render() {
       item.qty +
         (item.rules ? ' fills of ' : ' × ') +
         item.service +
-        ' at ' +
+        (item.localRates ? ' · fallback ' : ' at ') +
         cents.format(item.allowed) +
         (item.benchmark ? ' (CMS estimate)' : '') +
-        (item.reference ? ' (Ambetter ' + item.reference + ')' : '') +
+        (item.reference ? ' (' + item.reference + ')' : '') +
         ' ',
       element('br'),
       minus,
@@ -659,12 +673,18 @@ function showRates() {
   $('rates').hidden = true;
   import('./rates.js')
     .then((m) =>
-      m.display(county.value, p, $('service').value, (amount, code) => {
-        reference = code;
-        $('allowed').value = amount;
-        bill();
-        $('bill').scrollIntoView({ block: 'nearest' });
-      }),
+      m.display(
+        county.value,
+        p,
+        $('service').value,
+        (amount, code) => {
+          reference = code;
+          $('allowed').value = amount;
+          bill();
+          $('bill').scrollIntoView({ block: 'nearest' });
+        },
+        (amount) => quoteFor(amount)?.owe,
+      ),
     )
     .catch(() => {});
 }
@@ -691,7 +711,7 @@ function bill() {
     service.replaceChildren(...choices.map((k) => new Option(k, k)));
   if (p) service.value = p.benefits[old] ? old : p.benefits['Primary care'] ? 'Primary care' : service.value;
   $('rateUsed').textContent = reference
-    ? 'Using an Ambetter rate example for ' + reference + '. Change the price above to use a personal quote.'
+    ? 'Using a rate example from ' + reference + '. Change the price above to use a personal quote.'
     : '';
   const percent = $('method').value === 'percent';
   $('share').max = percent ? '100' : '1000000';
@@ -711,24 +731,19 @@ function bill() {
   const allowed = Number($('allowed').value),
     met = Number($('met').value),
     paid = Number($('paid').value);
-  if (
-    !p ||
-    !rule ||
-    !$('allowed').value ||
-    ['allowed', 'met', 'paid', 'visits'].some((id) => !$(id).validity.valid)
-  ) {
+  const valid = p && rule && ['met', 'paid', 'visits'].every((id) => $(id).validity.valid);
+  const qty = +$('visits').value;
+  const plan = manual ? { ...p, benefits: { [service.value]: rule } } : p;
+  quoteFor = (price) =>
+    valid ? estimateCare(plan, Array(qty).fill({ service: service.value, allowed: price }), met, paid) : null;
+  if (!valid || !$('allowed').value || !$('allowed').validity.valid) {
     $('bill').textContent = !p
       ? 'Check the household inputs.'
       : 'Enter the negotiated price to see your estimate.';
     return;
   }
   const item = { service: service.value, allowed, qty: +$('visits').value, reference };
-  const result = estimateCare(
-    manual ? { ...p, benefits: { [service.value]: rule } } : p,
-    Array(item.qty).fill(item),
-    met,
-    paid,
-  );
+  const result = quoteFor(allowed);
   $('bill').textContent = result
     ? 'You’d owe about ' +
       cents.format(result.owe) +
@@ -739,7 +754,11 @@ function bill() {
   $('addVisit').disabled = !result;
   return item;
 }
-for (const id of ['met', 'paid', 'visits', 'method', 'share', 'after']) $(id).oninput = bill;
+for (const id of ['met', 'paid', 'visits', 'method', 'share', 'after'])
+  $(id).oninput = () => {
+    bill();
+    $('rates').querySelector('details')?.dispatchEvent(new Event('requote'));
+  };
 $('allowed').oninput = () => {
   reference = null;
   bill();
@@ -809,7 +828,7 @@ async function selectCounty() {
     $('presets').hidden = true;
     if (data.year === 2027)
       import('./rates.js')
-        .then((m) => m.presets(id))
+        .then((m) => m.presets(id, data.plans))
         .then((options) => {
           if (current !== request || !options.length) return;
           $('presets').hidden = false;
@@ -935,6 +954,7 @@ for (const id of [
   'hsa',
 ])
   $(id).oninput = () => {
+    if (id === 'zip' && reference) clearQuote();
     limit = 12;
     render();
   };

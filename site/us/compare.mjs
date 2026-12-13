@@ -159,7 +159,8 @@ export function estimateCare(plan, items, met = 0, paid = 0) {
         if (early++ >= 3) rule += ' after deductible';
       } else if (service !== 'Specialist' && early++ < 3) rule = 'No Charge';
     }
-    const visit = estimateVisit(rule, item.allowed, ded[d], limit[m]);
+    const allowed = item.localRates?.get(plan.id)?.amount ?? item.allowed;
+    const visit = estimateVisit(rule, allowed, ded[d], limit[m]);
     if (!visit) return null;
     ded[d] -= visit.deductible;
     limit[m] -= visit.owe;
