@@ -37,6 +37,22 @@ def filename(cache, url):
     )
 
 
+PRIORITY_DIRECTORY = "https://priorityhealth.stylelabs.cloud/api/public/content/priority-health-providers-"
+
+
+def copy_directory(stream, out, url):
+    # Two Priority Health files use a lone 0xb5 for the spaces in this
+    # address. Repair only that exact field. Leave other invalid bytes to
+    # fail validation instead of guessing the encoding of the entire file.
+    if url.startswith(PRIORITY_DIRECTORY):
+        bad = b'"address":"6310\xb5ROTHWAY\xb5ST"'
+        out.writelines(
+            line.replace(bad, b'"address":"6310 ROTHWAY ST"') for line in stream
+        )
+    else:
+        shutil.copyfileobj(stream, out, length=1024 * 1024)
+
+
 def download(cache, url):
     path = filename(cache, url)
     directory = (
@@ -75,7 +91,7 @@ def download(cache, url):
             subprocess.Popen(cmd, stdout=subprocess.PIPE) as proc,
             gzip.open(tmp, "wb", compresslevel=1) as out,
         ):
-            shutil.copyfileobj(proc.stdout, out, length=1024 * 1024)
+            copy_directory(proc.stdout, out, url)
         status = proc.returncode
     else:
         status = subprocess.run([*cmd, "-o", str(tmp)], check=False).returncode

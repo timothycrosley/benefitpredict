@@ -2917,7 +2917,7 @@ def test_shared_directory_sources(monkeypatch, tmp_path):
     import national_pharmacies as ph
 
     sources = clinicians.MIXED_SOURCES
-    assert len(sources) == len(set(sources)) == 91
+    assert len(sources) == len(set(sources)) == 130
     assert set(sources) <= ph.MIXED
     assert set(sources).isdisjoint(ph.SOURCES)
     assert {ph.filename(tmp_path / "providers", url) for url in sources} <= set(
@@ -3430,6 +3430,9 @@ def test_shared_provider_cache_for_local_groups(tmp_path, monkeypatch):
 
 def test_verified_directories_by_service():
     for county, pid, files in [
+        ("19041", "74980IA0070001", ["", "/index", "/facilities"]),
+        ("46083", "60536SD0060014", ["", "/index", "/facilities"]),
+        ("26077", "29698MI0540594", ["", "/index", "/facilities"]),
         ("26163", "15560MI0350001", ["", "/groups", "/index", "/facilities"]),
         ("22071", "19636LA0220005", ["/groups", "/index"]),
         ("54061", "30882WV0010001", ["/index", "/facilities"]),
@@ -3485,3 +3488,52 @@ def test_florida_medical_and_pharmacy_rosters(monkeypatch, tmp_path):
                 (SITE / "places" / ("12086" + suffix + ".json")).read_bytes()
             )
             assert any(pid in ids for ids in d["matches"])
+
+
+def test_priority_health_exact_address_repair(monkeypatch):
+    from io import BytesIO
+
+    monkeypatch.syspath_prepend(str(SITE.parent.parent / "scripts"))
+    import national_rx as rx
+
+    original = b'{"address":"6310\xb5ROTHWAY\xb5ST","other":"\xb5"}'
+    for url, expected in [
+        (
+            rx.PRIORITY_DIRECTORY + "21.json",
+            b'{"address":"6310 ROTHWAY ST","other":"\xb5"}',
+        ),
+        ("https://example.org", original),
+    ]:
+        out = BytesIO()
+        rx.copy_directory(BytesIO(original), out, url)
+        assert out.getvalue() == expected
+
+
+def test_avera_rejects_system_address_lists(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(SITE.parent.parent / "scripts"))
+    import national_facilities as fac
+
+    path = tmp_path / (next(iter(fac.AVERA_FILES)) + ".json")
+    pid = "60536SD0060014"
+    postal = {("SD", "57104"): "46099"}
+    catalogs = {"46099": (2027, {pid}, "")}
+    address = {
+        "address": "101 Main St",
+        "state": "SD",
+        "zip": "57104",
+        "city": "Sioux Falls",
+    }
+    row = {
+        "npi": "1234567890",
+        "type": "FACILITY",
+        "facility_type": ["FACILITY"],
+        "facility_name": "Example clinic",
+        "addresses": [address],
+        "plans": [{"plan_id": pid, "years": [2027]}],
+    }
+    path.write_text(json.dumps([row]))
+    assert len(fac.extract([path], postal, catalogs, set())) == 1
+    assert not fac.extract([path], postal, catalogs, {row["npi"]})
+    row["addresses"].append(dict(address, address="555 Main St"))
+    path.write_text(json.dumps([row]))
+    assert not fac.extract([path], postal, catalogs, set())

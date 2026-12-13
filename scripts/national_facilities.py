@@ -479,6 +479,11 @@ def listings(row, postal, catalogs, *, groups=False, florida=False):
         )
 
 
+AVERA_FILES = {
+    filename(Path("."), u).stem
+    for u in URLS
+    if u.startswith("https://www.ahsecure.net/CMS/")
+}
 # These codes are local to Florida Blue. Leave unclassified offices generic
 # and keep infusion listings separate from retail pharmacies.
 FLORIDA_FILES = {filename(Path("."), url).stem for url in FLORIDA_MEDICAL}
@@ -510,6 +515,7 @@ FLORIDA_TYPES = {
 def extract(files, postal, catalogs, pharmacies, groups=False):
     rows = []
     for file in files:
+        avera = file.name.split(".")[0] in AVERA_FILES
         florida = file.name.split(".")[0] in FLORIDA_FILES
         generic = any(
             filename(file.parent, u).stem == file.name.split(".")[0]
@@ -517,6 +523,13 @@ def extract(files, postal, catalogs, pharmacies, groups=False):
         )
         with gzip.open(file) if file.suffix == ".gz" else file.open("rb") as stream:
             for row in ijson.items(stream, "item"):
+                # Avera repeats a whole system's addresses under unrelated
+                # facility names. Only a single address identifies the site.
+                if avera and (
+                    len(row.get("addresses") or []) != 1
+                    or str(row.get("npi")) in pharmacies
+                ):
+                    continue
                 if (
                     generic
                     and row.get("facility_type") == ["FACILITY"]
