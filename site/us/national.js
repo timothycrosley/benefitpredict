@@ -876,6 +876,28 @@ function showRates() {
     )
     .catch(() => {});
 }
+function serviceNote(service) {
+  switch (service) {
+    case 'Outpatient facility fee':
+    case 'Outpatient surgery professional fee':
+      return 'Ask for separate facility and professional prices. Enter each fee once. If the quote bundles both, ask for a breakdown first. ';
+    case 'Eligible preventive care':
+    case 'Well-baby care':
+      return 'Confirm eligibility, screening frequency and billing codes. Follow-up tests and treatment may be billed separately. ';
+    case 'Inpatient hospital stay':
+    case 'Inpatient physician and surgery fees':
+    case 'Inpatient mental health':
+    case 'Inpatient substance use treatment':
+    case 'Delivery and inpatient maternity care':
+      return 'Check whether the charge covers the full admission or a single day. Ask which clinician fees are included. ';
+    case 'Infusion therapy':
+    case 'Chemotherapy':
+      return 'Ask whether medication, administration and facility charges are billed separately. ';
+    default:
+      return '';
+  }
+}
+
 function bill() {
   const p = priced.find((row) => row.plan.id === $('billPlan').value)?.plan;
   const service = $('service');
@@ -921,6 +943,7 @@ function bill() {
         .join(' · ')
     : '';
   $('billNote').textContent =
+    serviceNote(service.value) +
     (introductory
       ? (introNote(p) ||
           (p.design === 'Bronze'

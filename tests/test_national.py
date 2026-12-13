@@ -38,6 +38,15 @@ def test_national_catalog():
             for p in plans:
                 assert p["id"][5:7] == code
                 assert p["issuer"] and p["name"]
+                if year == 2027:
+                    assert {
+                        "Outpatient facility fee",
+                        "Outpatient surgery professional fee",
+                        "Inpatient hospital stay",
+                        "Dialysis",
+                        "Chemotherapy",
+                        "Delivery and inpatient maternity care",
+                    } <= p["benefits"].keys()
                 assert p["rating"] in (None, 1, 2, 3, 4, 5)
                 assert p["rates"] or p["id"].startswith("93689CA")
                 for prices in p["rates"].values():
@@ -514,3 +523,10 @@ def test_reviewed_benefit_documents():
             assert p["limits"]["Acupuncture"]["quantity"] == 12
             assert p["family"]["max"] == [[p["max"][0], 2 * p["max"][0]]]
             assert p["introVisits"][0] == "Primary care"
+            assert p["benefits"]["Eligible preventive care"] == "No Charge"
+            assert (
+                p["benefits"]["Outpatient facility fee"] == p["benefits"]["Lab tests"]
+            )
+            assert p["benefits"]["Diabetes education"] == (
+                "No Charge after deductible" if p["metal"] == "Bronze" else "No Charge"
+            )

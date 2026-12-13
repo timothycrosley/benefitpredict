@@ -164,6 +164,28 @@ def standard(cache, p):
     b["Lab tests"] = (
         "No Charge after deductible" if bronze else "30% Coinsurance after deductible"
     )
+    for service, row in {
+        "Outpatient facility fee": "Outpatient Facility Fee",
+        "Outpatient surgery professional fee": "Outpatient Surgery Physician/Surgical",
+        "Inpatient hospital stay": "Inpatient Hospital Services",
+        "Inpatient physician and surgery fees": "Inpatient Physician and Surgical",
+    }.items():
+        rate = "0%" if bronze else "30%"
+        assert re.search(
+            re.escape(row) + r".{0,75}? " + rate + " After Deductible", text
+        )
+        b[service] = b["Lab tests"]
+    assert "Preventive Benefits * $0 $0" in text
+    b["Eligible preventive care"] = "No Charge"
+    for service, row in [
+        ("Diabetes education", "Diabetes Education"),
+        ("Nutrition counseling", "Nutritional Counseling"),
+        ("Diabetic supplies", "Diabetic Supplies"),
+    ]:
+        assert row + (" 0% After Deductible" if bronze else " $0 $0") in text
+        b[service] = b["Lab tests"] if bronze else "No Charge"
+    assert "Cardiac Rehabilitation " + cost in text
+    b["Cardiac rehabilitation"] = cost
     b["Rehabilitative PT and OT"] = cost
     for label, cap in (("Chiropractic care", 20), ("Acupuncture", 12)):
         assert f"{cost} - limit {cap} visits per year" in text
