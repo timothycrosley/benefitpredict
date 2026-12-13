@@ -76,3 +76,6 @@ https://apps.quartzbenefits.com/cmsfiles/PROVIDERS3.json
 https://apps.quartzbenefits.com/cmsfiles/PROVIDERS4.json
 https://apps.quartzbenefits.com/cmsfiles/PROVIDERS5.json
 https://apps.quartzbenefits.com/cmsfiles/PROVIDERS6.json
+https://info.caremark.com/content/dam/enterprise/hearthaus/json/providerjson_AZ.json
+https://info.caremark.com/content/dam/enterprise/hearthaus/json/providerjson_TX.json
+https://info.caremark.com/content/dam/enterprise/hearthaus/json/providerjson_UT.json

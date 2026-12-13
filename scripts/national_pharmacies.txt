@@ -140,3 +140,8 @@ https://legacy.providerlookuponline.com/mrf/optumrx/providers/2877216/JSON_Provi
 https://tools.sanfordhealthplan.com/json/JSON_Providers_SANHP_HIX.json
 https://www.lablue.com/acadirectory/19636/facilityprovidersfile.json
 https://www.lablue.com/acadirectory/97176/facilityprovidersfile.json
+https://shc-p-001.sitecorecontenthub.cloud/api/public/content/esi-provider-network1a.json
+https://shc-p-001.sitecorecontenthub.cloud/api/public/content/esi-provider-network2.json
+https://shc-p-001.sitecorecontenthub.cloud/api/public/content/esi-provider-network3.json
+https://shc-p-001.sitecorecontenthub.cloud/api/public/content/esi-provider-network4.json
+https://www.bcbsal.org/cms/data/providers_prime.json

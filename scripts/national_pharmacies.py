@@ -22,7 +22,9 @@ MODA = {
     "https://www.modahealth.com/cms-data/providers-AK.json",
     "https://www.modahealth.com/cms-data/providers-OR.json",
 }
-GENERIC_SITES = MODA | {"https://www.bcbsks.com/qhp-data/ProvidersBCBSKS.JSON"}
+PRIME = "https://www.bcbsal.org/cms/data/providers_prime.json"
+AVMED = {url for url in SOURCES if "/esi-provider-network" in url}
+GENERIC_SITES = MODA | {"https://www.bcbsks.com/qhp-data/ProvidersBCBSKS.JSON", PRIME}
 RETAIL_TYPES = {
     "PHARMACY",
     "RETAIL, INCLUDING CHAINS",
@@ -78,11 +80,17 @@ def build(cache):
         if not path.exists():
             print("Missing", url, flush=True)
             continue
+        check_kind = (
+            url in MIXED
+            or url in AVMED
+            or url in {PRIME, SANFORD_PHARMACIES}
+            or "/acadirectory/" in url
+        )
         with gzip.open(path) if path.suffix == ".gz" else path.open("rb") as f:
             for item in ijson.items(f, "item"):
-                if url in MIXED or url == SANFORD_PHARMACIES or "/acadirectory/" in url:
+                if check_kind:
                     kinds = {s.strip().upper() for s in item.get("facility_type") or []}
-                    # Moda and Blue Cross Kansas use FACILITY for retail stores and other sites. Require a
+                    # Moda, Prime and Blue Cross Kansas use FACILITY for retail stores and other sites. Require a
                     # registered pharmacy NPI and matching street for generic records.
                     retail = kinds.intersection(RETAIL_TYPES)
                     if item.get("type") != "FACILITY" or not (

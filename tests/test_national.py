@@ -2917,7 +2917,7 @@ def test_shared_directory_sources(monkeypatch, tmp_path):
     import national_pharmacies as ph
 
     sources = clinicians.MIXED_SOURCES
-    assert len(sources) == len(set(sources)) == 78
+    assert len(sources) == len(set(sources)) == 81
     assert set(sources) <= ph.MIXED
     assert set(sources).isdisjoint(ph.SOURCES)
     assert {ph.filename(tmp_path / "providers", url) for url in sources} <= set(
@@ -2949,6 +2949,9 @@ def test_shared_directory_sources(monkeypatch, tmp_path):
 
 def test_mixed_directory_market_years():
     for fips, pid in [
+        ("04013", "85533AZ0010001"),
+        ("48201", "34826TX0010001"),
+        ("49035", "98113UT0010001"),
         ("33017", "13219NH0010001"),
         ("10005", "76168DE0690001"),
         ("15009", "60612HI0110006"),
@@ -3315,3 +3318,78 @@ def test_healthfirst_formulary_and_leaf_benefits():
             assert plan["links"]["Drug list"] == LIST
             assert all(plan["examples"]) and plan["referral"] == "No"
             assert plan["family"]["max"][0][1] == 2 * plan["max"][0]
+
+
+def test_avmed_and_prime_pharmacy_evidence(monkeypatch, tmp_path):
+    monkeypatch.syspath_prepend(str(SITE.parent.parent / "scripts"))
+    import national_pharmacies as ph
+
+    assert len(ph.AVMED) == 4 and ph.PRIME in ph.SOURCES
+    monkeypatch.setattr(ph, "US", tmp_path)
+    monkeypatch.setattr(ph, "MIXED", set())
+    (tmp_path / "networks").mkdir()
+    for url, pid, kind, tier in [
+        (min(ph.AVMED), "19898FL0340001", "Retail Pharmacy", "PREFERRED"),
+        (ph.PRIME, "46944AL0370001", "FACILITY", "TIER-ONE"),
+    ]:
+        state = pid[5:7]
+        folder = tmp_path / "data" / state
+        folder.mkdir(parents=True)
+        (folder / "plans.json").write_text(
+            json.dumps({"year": 2027, "plans": [{"id": pid}]})
+        )
+        (tmp_path / "pharmacies.csv").write_text(
+            f"{state},12345,Example,12 Main St,Example,5555555555,1234567890\n"
+        )
+        monkeypatch.setattr(ph, "SOURCES", [url])
+        for label, street, year, valid in [
+            (kind, "12 Main Street", 2027, True),
+            (kind, "12 Main Street", 2026, False),
+            ("Long-Term Care Facility", "12 Main St", 2027, False),
+            (kind, "13 Main St", 2027, url != ph.PRIME),
+        ]:
+            row = {
+                "npi": "1234567890",
+                "type": "FACILITY",
+                "facility_type": [label],
+                "addresses": [
+                    {
+                        "state": state,
+                        "address": street,
+                        "zip": "12345",
+                        "phone": "5555555555",
+                    }
+                ],
+                "plans": [{"plan_id": pid, "years": [year], "network_tier": tier}],
+            }
+            ph.filename(tmp_path / "networks", url).write_text(json.dumps([row]))
+            ph.build(tmp_path)
+            assert json.loads((tmp_path / "listed.json").read_bytes()) == (
+                {"1234567890": [pid]} if valid else {}
+            )
+            assert json.loads((tmp_path / "pharmacy-tiers.json").read_bytes()) == (
+                {"1234567890": {pid: "p"}} if valid and url != ph.PRIME else {}
+            )
+
+
+def test_imperial_avmed_and_prime_local_directories():
+    for path, pid in [
+        ("04013/facilities", "85533AZ0010001"),
+        ("12086", "19898FL0340001"),
+        ("01073", "46944AL0370001"),
+    ]:
+        data = json.loads((SITE / "places" / (path + ".json")).read_bytes())
+        assert any(
+            isinstance(row[6], int)
+            and pid in data["matches"][row[6]]
+            and ("/" in path or row[0] == "Pharmacy")
+            for row in data["sites"]
+        )
+        if "/" not in path:
+            tiers = {
+                tier
+                for group, mask, indices in data.get("pharmacyLevels", [])
+                for plan, tier in zip(data["matches"][group], mask, strict=True)
+                if plan == pid and indices and tier != "-"
+            }
+            assert tiers == ({"p"} if path == "12086" else set())
