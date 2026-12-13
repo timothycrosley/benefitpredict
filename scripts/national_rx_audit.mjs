@@ -1,7 +1,13 @@
 // Measure the overlap of same-year formularies, product prices and standard
 // benefits. Run the production cost engine so an unknown rule stays unknown.
 import { readFileSync } from 'node:fs';
-import { attachHcsc, attachRetail, estimateCare, formularyRows, hasSupplement } from '../site/us/compare.mjs';
+import {
+  attachHistorical,
+  attachRetail,
+  estimateCare,
+  formularyRows,
+  hasSupplement,
+} from '../site/us/compare.mjs';
 
 function read(file) {
   return JSON.parse(readFileSync(new URL('../site/us/' + file + '.json', import.meta.url)));
@@ -20,8 +26,10 @@ for (const [state, [, year]] of Object.entries(read('data/states'))) {
   const folder = current ? 'rx/2027/' : 'rx/';
   const mapping = read(folder + state);
   const retail = ['AL', 'WY'].includes(state) && year === 2027 ? read('rx/retail/' + state + year) : null;
-  const hcsc =
-    ['IL', 'NM'].includes(state) && !current && year === 2026 ? read('standards/' + state + year) : null;
+  const historical =
+    ['IL', 'NM', 'KY'].includes(state) && !current && year === 2026
+      ? read('standards/' + state + year)
+      : null;
   const known = new Set(),
     byList = new Map();
   let plans = 0;
@@ -32,7 +40,7 @@ for (const [state, [, year]] of Object.entries(read('data/states'))) {
       if (!file || known.has(plan.id)) continue;
       known.add(plan.id);
       if (retail) attachRetail(plan, retail);
-      if (hcsc) attachHcsc(plan, hcsc, data.year);
+      if (historical) attachHistorical(plan, historical, data.year);
       if (!byList.has(file)) {
         const list = read(folder + file);
         if (list.year !== (current ? 2027 : year)) throw Error('Wrong drug year for ' + plan.id);

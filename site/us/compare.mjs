@@ -201,7 +201,7 @@ export function estimateVisit(rule, allowed, remaining, room) {
 
 // Keep standard and reduced Silver schedules separate. A variant must
 // never inherit the standard plan’s prescription terms.
-export function attachHcsc(plan, schedules, year) {
+export function attachHistorical(plan, schedules, year) {
   if (
     year !== 2026 ||
     schedules?.year !== year ||
@@ -211,7 +211,8 @@ export function attachHcsc(plan, schedules, year) {
   )
     return;
   const key = schedules.plans[plan.id];
-  const design = schedules.designs[key];
+  const ambetter = schedules.ambetter?.[plan.id];
+  const design = ambetter || schedules.designs[key];
   if (
     !design ||
     plan.ded.length !== 1 ||
@@ -222,11 +223,17 @@ export function attachHcsc(plan, schedules, year) {
     return;
   plan.benefits = { ...design.benefits };
   plan.links = { ...plan.links, 'Summary of benefits': design.url };
+  if (ambetter) {
+    plan.ambetter2026 = true;
+    return;
+  }
   plan.hcsc = true;
   if (key === 'cpsh30bce') plan.firstPrimaryCopay = 20;
 }
 
-export function hcscNote(plan) {
+export function historicalNote(plan) {
+  if (plan.ambetter2026)
+    return 'Standard in-network retail fills. Check the drug list for exceptions, including lower costs for selected medicines. For labs, use office pricing. Hospital labs can cost more.';
   return (
     'Standard 30-day retail estimates use the non-preferred in-network pharmacy price when rates differ. Preferred pharmacies may cost less. Check insulin limits, brand substitutions and drug-specific exceptions.' +
     (plan.id.startsWith('75605NM') ? ' Some preventive and behavioral health medicines may be free.' : '')
@@ -343,6 +350,7 @@ export function drugService(plan, entries) {
     ['NONPREFERREDBRAND', 'Non-preferred brand drugs'],
     ['SPECIALTY', 'Specialty drugs'],
   ]);
+  if (plan.ambetter2026) services.set('NONPREFERREDGENERICNONPREFERREDBRAND', 'Non-preferred brand drugs');
   if (plan.hcsc) {
     services.set('PREFERREDSPECIALTY', 'Preferred specialty drugs');
     services.set('NONPREFERREDSPECIALTY', 'Non-preferred specialty drugs');

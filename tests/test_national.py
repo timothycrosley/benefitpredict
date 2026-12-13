@@ -1719,3 +1719,20 @@ def test_colorado_exact_strengths():
     assert not matched_strengths(rows, [["Brand (preferred brand)"]], products)
     duplicated = {**products, "other": products["251872"]}
     assert matched_strengths(rows, rules, duplicated)[0][0][1] == ""
+
+
+def test_ambetter_summaries():
+    from scripts.national_ambetter import SOURCES, benefits
+
+    seen = set()
+    for state in ("IL", "KY"):
+        schedules = json.loads((SITE / "standards" / f"{state}2026.json").read_bytes())
+        assert schedules["year"] == 2026
+        for pid, schedule in schedules["ambetter"].items():
+            assert pid[5:7] == state
+            assert schedule["url"] == f"https://api.centene.com/SBC/2026/{pid}-01.pdf"
+            assert schedule["benefits"] == benefits(pid)
+            assert len(schedule["benefits"]) == 21
+            seen.add(pid)
+    assert seen == SOURCES.keys()
+    assert len(seen) == 27

@@ -940,7 +940,7 @@ test('Adult income guide distinguishes limited pathways and age exceptions', () 
   assert.match(familyGuide('GA', 1, null, 0).join(' '), /95%.*extra eligibility/);
 });
 
-import { attachHcsc } from '../site/us/compare.mjs';
+import { attachHistorical } from '../site/us/compare.mjs';
 test('HCSC standard summaries attach only to the matching historical plan and thresholds', () => {
   const read = (path) => JSON.parse(readFileSync(new URL('../site/us/' + path + '.json', import.meta.url)));
   for (const state of ['IL', 'NM']) {
@@ -956,12 +956,12 @@ test('HCSC standard summaries attach only to the matching historical plan and th
           { missingReduction: true },
         ]) {
           const wrong = { ...plan, ...change };
-          attachHcsc(wrong, schedules, year);
+          attachHistorical(wrong, schedules, year);
           assert.ok(!wrong.hcsc);
         }
-        attachHcsc(plan, schedules, 2027);
+        attachHistorical(plan, schedules, 2027);
         assert.ok(!plan.hcsc);
-        attachHcsc(plan, schedules, year);
+        attachHistorical(plan, schedules, year);
         if (!plan.id.startsWith(state === 'IL' ? '36096' : '75605')) {
           assert.ok(!plan.hcsc);
           continue;
@@ -1069,4 +1069,46 @@ test('Kaiser Colorado uses only reviewed 2027 retail terms and applies the right
   assert.equal(estimateCare(plan, [fill('MSD (medical office)')]), null);
   assert.equal(estimateCare({ ...plan, links: {} }, [generic]), null);
   assert.equal(estimateCare(plan, [{ service: 'Imaging', allowed: 500 }], 6500, 6500).owe, 175);
+});
+
+test('Ambetter only applies verified historical summaries to matching standard plans', () => {
+  const read = (path) => JSON.parse(readFileSync(new URL('../site/us/' + path + '.json', import.meta.url)));
+  for (const state of ['IL', 'KY']) {
+    const schedules = read('standards/' + state + '2026');
+    const found = new Set();
+    for (const file of new Set(Object.values(read('data/' + state)).map((row) => row[2]))) {
+      const { year, plans } = read('data/' + state + '/' + file);
+      for (const plan of plans) {
+        if (!schedules.ambetter[plan.id]) continue;
+        found.add(plan.id);
+        for (const change of [{ ded: [1] }, { max: [1] }, { suffix: '04' }, { missingReduction: true }]) {
+          const wrong = { ...plan, ...change };
+          attachHistorical(wrong, schedules, year);
+          assert.ok(!wrong.ambetter2026);
+        }
+        attachHistorical(plan, schedules, 2027);
+        assert.ok(!plan.ambetter2026);
+        attachHistorical(plan, schedules, year);
+        assert.ok(plan.ambetter2026 && !plan.hcsc);
+        assert.equal(
+          plan.links['Summary of benefits'],
+          'https://api.centene.com/SBC/2026/' + plan.id + '-01.pdf',
+        );
+        for (const service of Object.keys(plan.benefits)) {
+          assert.ok(estimateCare(plan, [{ service, allowed: 200 }]), service);
+        }
+        const fill = (tier) => ({ rules: new Map([[plan.id, [[tier, '000']]]]), allowed: 100 });
+        if (plan.id === '72001KY0020003') {
+          assert.equal(estimateCare(plan, [fill('PREFERREDGENERIC')]).owe, 3);
+          assert.equal(estimateCare(plan, [fill('GENERIC')]).owe, 30);
+        }
+        if (plan.id === '27833IL0140074') {
+          const item = fill('NON-PREFERREDGENERIC-NON-PREFERREDBRAND');
+          assert.equal(estimateCare(plan, [item]).owe, 100);
+          assert.equal(estimateCare(plan, [item], 6000, 6000).owe, 80);
+        }
+      }
+    }
+    assert.equal(found.size, state === 'KY' ? 16 : 11);
+  }
 });

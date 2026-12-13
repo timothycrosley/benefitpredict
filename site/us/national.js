@@ -7,8 +7,8 @@ import { hsaProjection, checkLine } from './checks.mjs';
 import { storageKey, snapshot, decode, restoreFields, shortlist, parseShortlist } from './saved.mjs';
 import { showStateHelp } from './assistance.js';
 import {
-  attachHcsc,
-  hcscNote,
+  attachHistorical,
+  historicalNote,
   attachRetail,
   hasSupplement,
   localPlans,
@@ -1577,12 +1577,12 @@ function planIdLabel(p) {
     : 'Plan ID ' + p.id + '-' + (p.suffix || '01');
 }
 function addServiceNotes(details, p) {
-  if (p.hcsc)
+  if (p.hcsc || p.ambetter2026)
     details.append(
       element(
         'p',
         'Standard 2026 plan. Mental health rates assume office visits. Lab and imaging rates assume freestanding sites. ' +
-          hcscNote(p),
+          historicalNote(p),
         'hint',
       ),
     );
@@ -2064,12 +2064,12 @@ function priceBill() {
         'Emergency room',
       ]
     : Object.keys(p.benefits).sort();
-  if (p?.hcsc) choices.push(customChoice);
+  if (p?.hcsc || p?.ambetter2026) choices.push(customChoice);
   if (service.length !== choices.length || choices.some((k, i) => service.options[i].value !== k))
     service.replaceChildren(...choices.map((k) => new Option(k, k)));
   if (p)
     service.value =
-      p.benefits[old] || (p.hcsc && old === customChoice)
+      p.benefits[old] || ((p.hcsc || p.ambetter2026) && old === customChoice)
         ? old
         : p.benefits['Primary care']
           ? 'Primary care'
@@ -2111,9 +2111,9 @@ function priceBill() {
     (p?.rxSublimit && service.value.endsWith(' drugs')
       ? 'Enter prior drug spending only. If you also paid for medical services, your overall remaining limit may be lower. '
       : '') +
-    (p?.hcsc && !manual
+    ((p?.hcsc || p?.ambetter2026) && !manual
       ? (service.value.endsWith(' drugs')
-          ? hcscNote(p)
+          ? historicalNote(p)
           : 'Use office mental health visits and freestanding lab and imaging prices.') + ' '
       : '') +
     serviceNote(service.value) +
@@ -2251,7 +2251,7 @@ async function selectCounty() {
         : '2027 Connecticut · Compare standard care costs and county premium examples';
   const [name, region, file] = counties[id];
   try {
-    const [data, travel, video, retail, hcsc] = await Promise.all([
+    const [data, travel, video, retail, historical] = await Promise.all([
       load(currentSupplement() ? state.value + '27/' + id : state.value + '/' + file),
       travelFile(state.value, currentSupplement() ? 2027 : states[state.value][1]),
       videoFile(state.value, currentSupplement() ? 2027 : states[state.value][1]),
@@ -2260,7 +2260,7 @@ async function selectCounty() {
             .then((r) => (r.ok ? r.json() : null))
             .catch(() => null)
         : null,
-      ['IL', 'NM'].includes(state.value) && !currentSupplement() && states[state.value][1] === 2026
+      ['IL', 'NM', 'KY'].includes(state.value) && !currentSupplement() && states[state.value][1] === 2026
         ? fetch('./standards/' + state.value + '2026.json')
             .then((r) => (r.ok ? r.json() : null))
             .catch(() => null)
@@ -2296,7 +2296,7 @@ async function selectCounty() {
     }
     area = data.areas || region;
     plans = data.plans;
-    if (hcsc) for (const plan of plans) attachHcsc(plan, hcsc, data.year);
+    if (historical) for (const plan of plans) attachHistorical(plan, historical, data.year);
     if (retail) for (const plan of plans) attachRetail(plan, retail);
     for (const plan of plans)
       if (['Bronze', 'Expanded Bronze', 'Catastrophic'].includes(plan.metal)) plan.hsa = true;
@@ -2483,10 +2483,8 @@ async function selectState(wanted, historical = false) {
     }
     if (year === 2026) {
       $('year').append('These rates apply only to 2026. ');
-      if (['IL', 'NM'].includes(code))
-        $('year').append(
-          'Selected Blue Cross and Blue Shield plans include standard visit and prescription costs. ',
-        );
+      if (['IL', 'NM', 'KY'].includes(code))
+        $('year').append('Selected plans include standard visit and prescription costs. ');
     }
     const official = element('a', 'Check 2027 plans and savings in ' + name + ' ↗');
     official.href = exchanges[code] || 'https://www.healthcare.gov/see-plans/';

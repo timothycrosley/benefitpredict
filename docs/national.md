@@ -131,7 +131,9 @@ The 2027 comparison matches reviewed marketplace issuer IDs and names to public 
 
 Review program terms and issuer identifiers in `site/us/rewards.mjs` for each new year. The coverage audit counts unique plans using the same matching logic as the calculator.
 
-## Historical Illinois and New Mexico cost sharing
+## Historical Illinois, Kentucky and New Mexico cost sharing
+
+Run `python scripts/national_ambetter.py CACHE/ambetter` after the HCSC importer to complete Illinois and build Kentucky. The [Kentucky](https://www.ambetterhealth.com/en/ky/2026-brochures/) and [Illinois](https://www.ambetterhealth.com/en/il/2026-brochures/) brochure listings identify 27 marketplace plans with standard cost sharing. The importer verifies each 2026 summary against the reviewed document hash, the on-exchange ID and the individual and family thresholds. Review pages 2–5 when updating the schedules. Use the in-network office lab rate, office mental health rate and retail tiers 1a through 4. Some plans waive the deductible for preferred generics but charge other amounts for tier 1b. Check exceptions for specific medicines, especially on asthma and COPD plans. These schedules are excluded from 2027 and reduced Silver comparisons.
 
 The refresh joins [BCBS Illinois plan records](https://www.bcbsil.com/aca-json/il/plan_il-1.json) and [BCBS New Mexico plan records](https://www.bcbsnm.com/aca-json/nm/plan_nm-1.json) to 2026 plan IDs. The standard schedules in `scripts/national_hcsc.py` were transcribed from 39 summaries, including [Blue Precision Gold HMO 207](https://www.bcbsil.com/sbc/ind/sbc-ghsh30baviilp-il-2026.pdf) and [Blue Community Gold HMO 205](https://www.bcbsnm.com/sbc/ind/sbc-ghsh30cnninmp-nm-2026.pdf). Review each document before updating the digest or schedule. The build checks dates, names, individual deductibles and spending limits. Only those two historical markets load these additional files.
 

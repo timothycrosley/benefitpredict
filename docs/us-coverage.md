@@ -17,11 +17,11 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 | Georgia | 2027 | 159 | 216 | 216 | 192 | 149 | 2,839 | 1,746 | 97,980 | 34,712 | 143 | 452 |
 | Hawaii | 2027 | 5 | 16 | 16 | 16 | 4 | 266 | 0 | 11,397 | 4,157 | 23 | 122 |
 | Idaho | 2027 | 44 | 143 | 0 | 0 | 32 | 487 | 0 | 22,918 | 0 | 49 | 238 |
-| Illinois | 2026 | 102 | 285 | 264 | 220 | 25 | 2,769 | 1,705 | 154,263 | 45,554 | 190 | 522 |
+| Illinois | 2026 | 102 | 285 | 264 | 231 | 25 | 2,769 | 1,705 | 154,263 | 45,554 | 190 | 522 |
 | Indiana | 2027 | 92 | 55 | 55 | 55 | 91 | 1,338 | 949 | 67,915 | 14,689 | 141 | 502 |
 | Iowa | 2027 | 99 | 71 | 61 | 61 | 73 | 870 | 444 | 35,692 | 5,528 | 118 | 121 |
 | Kansas | 2027 | 105 | 57 | 57 | 57 | 91 | 795 | 529 | 35,397 | 8,561 | 138 | 174 |
-| Kentucky | 2026 | 120 | 85 | 78 | 0 | 107 | 1,509 | 855 | 49,929 | 8,063 | 101 | 640 |
+| Kentucky | 2026 | 120 | 85 | 78 | 16 | 107 | 1,509 | 855 | 49,929 | 8,063 | 101 | 640 |
 | Louisiana | 2027 | 64 | 105 | 105 | 86 | 24 | 1,680 | 847 | 40,326 | 5,251 | 160 | 554 |
 | Maine | 2026 | 16 | 69 | 27 | 0 | 0 | 441 | 0 | 19,721 | 0 | 35 | 183 |
 | Maryland | 2027 | 24 | 47 | 10 | 0 | 11 | 1,713 | 0 | 83,483 | 0 | 56 | 164 |
@@ -83,7 +83,7 @@ Local pricing covers 99 billing codes across the available schedules. 3,719 base
 
 Ambetter supplies billing group rates in 1,608 counties and Kaiser in 115. Both have data in 30 counties. Moda supplies billing group rates in 78 counties. Sanford adds county benchmarks in 93 counties without a direct plan match. These examples do not establish that a specific office provides a service.
 
-Using the 2026-12-09 CMS price snapshot, 3,983 products match an insurer list, including 1,146 priced per gram or milliliter. Of the matched products, 3,943 have an interpretable cost-sharing rule on at least one standard plan. The Rx estimates column counts the 3,993 plans with at least one such product. Individual restrictions, differing rules and missing local matches can still prevent a specific estimate.
+Using the 2026-12-09 CMS price snapshot, 3,983 products match an insurer list, including 1,146 priced per gram or milliliter. Of the matched products, 3,943 have an interpretable cost-sharing rule on at least one standard plan. The Rx estimates column counts the 4,020 plans with at least one such product. Individual restrictions, differing rules and missing local matches can still prevent a specific estimate.
 
 5,049 plans have at least one searchable additional benefit. California, Colorado, DC, Georgia, Idaho, Maryland, Nevada, New Jersey, New York, Oregon, Pennsylvania, Rhode Island and Vermont use 2027 state files. Their historical 2026 catalogs are excluded from the totals.
 

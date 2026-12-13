@@ -1120,6 +1120,23 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
       /DG166712159132.pdf$/,
     );
     await audit();
+    await page.selectOption('#state', 'KY');
+    await page.selectOption('#county', '21001');
+    await mode('medicines');
+    await page.waitForSelector('#drug:enabled');
+    await page.fill('#drug', 'pantoprazole 20mg');
+    await page
+      .locator('#drugChoices button')
+      .filter({ hasText: 'pantoprazole 20 MG Delayed Release Oral Tablet' })
+      .first()
+      .click();
+    await page.fill('#rxPrice', '100');
+    const kyPlan = page.locator('#drugPlans article').filter({ hasText: '72001KY0020003' });
+    assert.match(
+      await kyPlan.textContent(),
+      /GENERIC.*Quantity limit.*One-month retail cost sharing.*First fill · \$30.00/,
+    );
+    await audit();
     await page.selectOption('#state', 'NM');
     await page.selectOption('#county', '35001');
     await mode('medicines');

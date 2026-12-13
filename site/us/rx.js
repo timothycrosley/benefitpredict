@@ -1,7 +1,7 @@
 import {
   drugService,
   formularyRows,
-  hcscNote,
+  historicalNote,
   planDrugRules,
   estimateCare,
   hasSupplement,
@@ -240,7 +240,10 @@ function show(name) {
         if (note) line.append(node('span', ' · ' + note, 'small'));
         if (flags === '000' && !note) line.append(node('span', 'No restrictions flagged', 'applied'));
         row.append(line);
-        const service = plan.hcsc ? drugService(plan, [[tier, flags]]) : verifiedTierService(plan, tier);
+        const service =
+          plan.hcsc || plan.ambetter2026
+            ? drugService(plan, [[tier, flags]])
+            : verifiedTierService(plan, tier);
         if (service || (plan.retail && tier === 'TIER-FOUR')) {
           const link = node('a', 'Plan benefit summary ↗');
           link.href = plan.links['Summary of benefits'];
@@ -251,8 +254,8 @@ function show(name) {
                   plan.benefits[service] +
                   (plan.id.startsWith('21032CO')
                     ? '. Confirm pharmacy and supply limits. Maintenance refills may require a Kaiser pharmacy. '
-                    : plan.hcsc
-                      ? '. ' + hcscNote(plan) + ' '
+                    : plan.hcsc || plan.ambetter2026
+                      ? '. ' + historicalNote(plan) + ' '
                       : plan.retail?.valueBased
                         ? '. Value-based drugs may have a lower copay. '
                         : '. Selected drugs may cost less. ')
