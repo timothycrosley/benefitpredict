@@ -659,3 +659,31 @@ button:hover:not(:disabled) {
   max-width: 15rem;
   display: block;
 }
+#designCare fieldset {
+  min-width: 0;
+  margin: 14px 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+}
+#designCare legend {
+  font-weight: 700;
+}
+#designCare .fields {
+  margin: 0 0 8px;
+}
+#designCare button,
+#addDesignCare,
+#designSamples {
+  margin: 4px 8px 4px 0;
+}
+.designSummary {
+  padding: 12px;
+  background: var(--tint);
+  border-radius: 10px;
+}
+.designGrid p span {
+  display: block;
+  font-weight: 700;
+  color: var(--brand);
+}

@@ -760,7 +760,7 @@ test('Connecticut standard designs price covered services separately from histor
   assert.deepEqual(Object.keys(counties), Object.keys(ct).sort());
   assert.equal(plans.length, 8);
   for (const p of plans) {
-    assert.equal(Object.keys(p.benefits).length, 11);
+    assert.equal(Object.keys(p.benefits).length, 17);
     assert.ok(p.source.startsWith('https://agency.accesshealthct.com/'));
     for (const service of Object.keys(p.benefits)) {
       const result = estimateCare(p, [{ service, allowed: 400 }]);
@@ -1591,4 +1591,58 @@ test('Distance filters keep unknown locations only at any distance and preserve 
   assert.deepEqual(filter(5, true).rows, ['here', 'close']);
   assert.equal(filter(Infinity, true).distances.has('unknown'), false);
   assert.deepEqual(filter(Infinity, false).rows, rows);
+});
+
+import { designCosts, sampleChoices } from '../site/us/design-costs.mjs';
+test('Annual design comparison shares thresholds and allowances across ordered services', () => {
+  const load = (state) =>
+    JSON.parse(readFileSync(new URL('../site/us/standards/' + state + '2027.json', import.meta.url))).plans;
+  const [gold] = load('CT');
+  const scan = { service: 'Diagnostic X-ray', amount: 1500, count: 1 };
+  const surgery = { service: 'Ambulatory surgery center', amount: 1000, count: 1 };
+  assert.deepEqual(designCosts(gold, [scan, surgery]), { owe: 2300, breakdown: [1500, 800] });
+  assert.deepEqual(designCosts(gold, [surgery, scan]), { owe: 2040, breakdown: [1000, 1040] });
+  assert.equal(designCosts(gold, [{ ...surgery, count: 30 }, scan]).owe, 8500);
+  const pcp = { service: 'Primary care', amount: 200, count: 1 };
+  const therapy = { ...pcp, service: 'Behavioral health office visit' };
+  assert.deepEqual(designCosts(load('ME')[0], [pcp, therapy, pcp, therapy]), {
+    owe: 90,
+    breakdown: [0, 0, 45, 45],
+  });
+  assert.equal(designCosts(gold, [pcp, therapy]), null);
+  for (const count of [0, 1.5, 366, NaN]) assert.equal(designCosts(gold, [{ ...pcp, count }]), null);
+  for (const plan of [...load('CT'), ...load('ME')]) {
+    const lines = Object.keys(plan.benefits).map((service) => ({ service, count: 5, amount: 999.99 }));
+    const cost = designCosts(plan, lines);
+    assert.equal(Math.round(cost.breakdown.reduce((x, y) => x + y, 0) * 100), Math.round(cost.owe * 100));
+    assert.ok(cost.owe <= plan.max[0]);
+  }
+});
+test('Standard-design samples skip unrelated diagnostics, drugs and hospital charges', () => {
+  const { codes } = JSON.parse(readFileSync(new URL('../site/us/prices/index.json', import.meta.url)));
+  const samples = JSON.parse(readFileSync(new URL('../site/us/prices/benchmarks/09.json', import.meta.url)));
+  const xray = sampleChoices('Diagnostic X-ray', codes, samples);
+  assert.ok(xray.some((x) => x.code === '71046'));
+  assert.ok(xray.every((x) => x.label.includes('X-ray')));
+  for (const name of ['Tier 2 generic drugs', 'Outpatient hospital facility', 'Emergency room'])
+    assert.deepEqual(sampleChoices(name, codes, samples), []);
+});
+
+test('Connecticut annual costs keep retail deductibles separate where applicable and cap copays', () => {
+  const { plans } = JSON.parse(readFileSync(new URL('../site/us/standards/CT2027.json', import.meta.url)));
+  const [gold, silver, s73, s87, s94, bronze, lite, hdhp] = plans;
+  const tier = (n, amount = 5000, count = 1) => ({ service: 'Tier ' + n + ' retail drugs', amount, count });
+  const mri = { service: 'MRI or CT scan', amount: 2000, count: 8 };
+  const pet = { ...mri, service: 'PET scan' };
+  assert.deepEqual(designCosts(gold, [mri, pet, tier(4)]).breakdown, [375, 400, 150]);
+  assert.deepEqual(designCosts(silver, [tier(1), tier(2), tier(4), tier(3)]).breakdown, [10, 300, 200, 75]);
+  assert.equal(designCosts(s73, [tier(4)]).owe, 350);
+  assert.deepEqual(designCosts(s87, [tier(2), tier(3), tier(4), mri]).breakdown, [25, 90, 60, 360]);
+  assert.deepEqual(designCosts(s94, [tier(4), mri, pet]).breakdown, [60, 350, 400]);
+  assert.deepEqual(designCosts(bronze, [{ ...mri, amount: 10000 }, tier(4)]).breakdown, [8375, 500]);
+  assert.deepEqual(designCosts(lite, [tier(4, 9000), { ...mri, count: 1 }]).breakdown, [8200, 400]);
+  assert.deepEqual(
+    designCosts(hdhp, [tier(1, 6500), tier(2, 1000), tier(4), mri]).breakdown,
+    [6500, 250, 500, 1250],
+  );
 });

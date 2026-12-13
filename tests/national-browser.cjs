@@ -1517,6 +1517,18 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
       await page.locator('.designGrid > div').first().textContent(),
       /First visit free.*90.00.*3,090.00/,
     );
+    await page.click('#addDesignCare');
+    const secondService = page.locator('#designCare fieldset').nth(1);
+    await secondService.locator('select').first().selectOption('Primary care');
+    await secondService.locator('input').first().fill('125');
+    assert.match(
+      await page.locator('.designGrid > div').first().textContent(),
+      /Care for the year · .135.00.*3,135.00/,
+    );
+    await page.locator('.designGrid input').nth(1).fill('245');
+    assert.match(await page.textContent('.designSummary'), /Bronze .7,500.*3,075.00/);
+    await secondService.locator('button:text("Remove")').click();
+    assert.match(await page.textContent('.designSummary'), /3,030.00/);
     await audit();
     await page.selectOption('#state', 'CT');
     await page.selectOption('#county', '09001');
@@ -1529,6 +1541,31 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.fill('#standardDesigns .fields input[required]', '3');
     await page.locator('.designGrid input').first().fill('301.22');
     assert.match(await page.locator('.designGrid > div').first().textContent(), /3,704.64/);
+    await page.click('#addDesignCare');
+    assert.equal(await page.locator('.designGrid strong').first().textContent(), '');
+    await secondService.locator('select').first().selectOption('Lab tests');
+    await page.click('#designSamples');
+    const sampleSelect = secondService.locator('select').nth(1);
+    await sampleSelect.selectOption({ index: 1 });
+    assert.ok(Number(await secondService.locator('input').first().inputValue()) > 0);
+    await secondService.locator('input').first().fill('100');
+    assert.equal(await sampleSelect.inputValue(), '');
+    assert.match(await page.locator('.designGrid > div').first().textContent(), /115.00.*3,729.64/);
+    await secondService.locator('button:text("Move earlier")').click();
+    assert.equal(await page.locator('#designCare select').first().inputValue(), 'Lab tests');
+    await secondService.locator('select').first().selectOption('Tier 4 retail drugs');
+    await secondService.locator('input').first().fill('5000');
+    assert.match(
+      await page.locator('.designGrid > div').first().textContent(),
+      /Drug deductible .50.00.*Care for the year · .175.00/,
+    );
+    await secondService.locator('select').first().selectOption('MRI or CT scan');
+    await secondService.locator('input').first().fill('1200');
+    await secondService.locator('input').nth(1).fill('7');
+    assert.match(
+      await page.locator('.designGrid > div').first().textContent(),
+      /Annual copay cap .375.00.*Care for the year · .400.00/,
+    );
     await audit();
     await page.selectOption('#county', '09015');
     await page.waitForSelector('#standardDesigns:not([open])');

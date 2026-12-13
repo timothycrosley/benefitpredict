@@ -763,6 +763,14 @@ export function estimateCare(plan, items, met = 0, paid = 0, members = 1, priorV
       ),
     );
     if (!visit) return null;
+    // Connecticut lists separate annual copay ceilings for MRI/CT and PET.
+    // Deductible spending still counts toward the overall spending limit.
+    if (plan.annualCopayCaps?.[service] != null) {
+      person.copayRoom ??= { ...plan.annualCopayCaps };
+      const copay = Math.min(person.copayRoom[service], Math.max(0, visit.owe - visit.deductible));
+      person.copayRoom[service] -= copay;
+      visit.owe = visit.deductible + copay;
+    }
     if (creditCopay) visit.deductible = Math.min(visit.owe, ded[d], group?.ded[d] ?? Infinity);
     if (!missingDed) ded[d] -= visit.deductible;
     limit[m] -= visit.owe;
