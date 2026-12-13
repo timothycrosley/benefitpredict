@@ -536,3 +536,14 @@ button:hover:not(:disabled) {
 #hsaResult {
   font-weight: 600;
 }
+.designGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  gap: 10px;
+}
+.designGrid label {
+  margin-top: 12px;
+}
+.designGrid strong {
+  color: var(--brand);
+}

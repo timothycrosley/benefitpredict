@@ -724,3 +724,32 @@ test('Same-day scopes use one professional benefit and only pair rates from a ma
   assert.equal(mixed.localRates.size, 0);
   assert.match(mixed.reference, /45380\+43239$/);
 });
+
+test('Connecticut standard designs price covered services separately from historical plan premiums', () => {
+  const { plans, counties } = JSON.parse(
+    readFileSync(new URL('../site/us/standards/CT2027.json', import.meta.url)),
+  );
+  const ct = JSON.parse(readFileSync(new URL('../site/us/data/CT.json', import.meta.url)));
+  assert.deepEqual(Object.keys(counties), Object.keys(ct).sort());
+  assert.equal(plans.length, 8);
+  for (const p of plans) {
+    assert.equal(Object.keys(p.benefits).length, 11);
+    assert.ok(p.source.startsWith('https://agency.accesshealthct.com/'));
+    for (const service of Object.keys(p.benefits)) {
+      const result = estimateCare(p, [{ service, allowed: 400 }]);
+      assert.ok(result && result.owe >= 0 && result.owe <= 400);
+    }
+  }
+  assert.deepEqual(counties['09001'].ranges.Silver, [991, 1218]);
+  assert.equal(counties['09015'].silver21, 779.51);
+  const visits = Array.from({ length: 3 }, () => ({ service: 'Diagnostic X-ray', allowed: 1000 }));
+  assert.equal(estimateCare(plans[0], visits).owe, 2040);
+  assert.equal(estimateCare(plans[4], visits).owe, 75);
+  assert.equal(
+    estimateCare(
+      plans[7],
+      Array.from({ length: 20 }, () => visits[0]),
+    ).owe,
+    8500,
+  );
+});

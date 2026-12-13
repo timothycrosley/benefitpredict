@@ -1,0 +1,38 @@
+{
+  "report": [
+    "https://agency.accesshealthct.com/wp-content/uploads/2026/11/PY2027-AHCT-Consumer-Impact-Full-Report-2026.10.27.pdf",
+    "317a0a692102ea0923dfb54dace5164913c211ff010773851d79b65550564083"
+  ],
+  "Gold": [
+    "https://agency.accesshealthct.com/wp-content/uploads/2026/04/Standard-Gold-Plan-Design-80.pdf",
+    "e6211c316455088879a26822e3e67da702e148c4c7fdff951d8c28dc3d0d69ae"
+  ],
+  "Silver": [
+    "https://agency.accesshealthct.com/wp-content/uploads/2026/04/Standard-Silver-Plan-Design-70-rev042926.pdf",
+    "04fcc46a86653123646a82eff76a876f4620dad39461194ac242cf083610e251"
+  ],
+  "Silver 73": [
+    "https://agency.accesshealthct.com/wp-content/uploads/2026/04/Standard-Silver-Plan-Design-CSR-73.pdf",
+    "9b7a11965a8cde7f3c4b64486ff69ce7fbd3debd57220a23e53b3636db02507f"
+  ],
+  "Silver 87": [
+    "https://agency.accesshealthct.com/wp-content/uploads/2026/04/Standard-Silver-Plan-Design-CSR-87.pdf",
+    "6c61f9e768021011238b08b1eb6b01696b735c539ebdd0fcab79c8290d42bb39"
+  ],
+  "Silver 94": [
+    "https://agency.accesshealthct.com/wp-content/uploads/2026/04/Standard-Silver-Plan-Design-CSR-94.pdf",
+    "eee2c69a12d6e4f3a05da49101f599b54ca24e9302c85fd417c27f5205a68556"
+  ],
+  "Bronze": [
+    "https://agency.accesshealthct.com/wp-content/uploads/2026/04/Standard-Bronze-Plan-Design-60.pdf",
+    "a4dfc73de679312aeb209d3cc8e799ccadfca59dd5da280dc9edff4a3127154e"
+  ],
+  "Bronze Lite": [
+    "https://agency.accesshealthct.com/wp-content/uploads/2026/04/Standard-Bronze-Lite-Plan-Design-60.pdf",
+    "141edfbd09aa7bce75c175d975ab6a80137383aed12adc2e1b10e988ad31f468"
+  ],
+  "Bronze HDHP": [
+    "https://agency.accesshealthct.com/wp-content/uploads/2026/04/Standard-Bronze-HDHP-Plan-Design-60.pdf",
+    "a55c11ba9bd1a22879e2356a16c6f2d8cf52a0f1f81763bf520ed616070c06d4"
+  ]
+}

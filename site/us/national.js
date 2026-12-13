@@ -131,6 +131,9 @@ const pinMedicine = (name, summary, fill) => {
 };
 const premiumQuotes = new Map();
 function resetLocation() {
+  $('standardDesigns').open = false;
+  $('standardDesigns').hidden = true;
+  $('standardDesigns').querySelector('div').replaceChildren();
   benefitQuery.value = '';
   $('careTopics').replaceChildren();
   $('prevention').open = $('filing').open = false;
@@ -1919,6 +1922,21 @@ async function load(file) {
   return response.json();
 }
 
+$('standardDesigns').ontoggle = () => {
+  const panel = $('standardDesigns');
+  const target = panel.querySelector('div');
+  if (!panel.open || panel.hidden || target.querySelector('select')) return;
+  const fips = county.value;
+  const slot = element('div', 'Loading standard designs…');
+  target.replaceChildren(slot);
+  const name = counties[fips][0];
+  import('./standards.js')
+    .then((m) => m.show(slot, fips, name))
+    .catch(() => {
+      slot.textContent = 'Unable to load designs. Close and reopen to retry.';
+    });
+};
+
 async function selectCounty() {
   const current = ++request;
   plans = [];
@@ -1929,6 +1947,7 @@ async function selectCounty() {
   history.replaceState(null, '', '#' + state.value + (id ? '/' + id : '') + (archive ? '/2026' : ''));
   hide(id ? 'Loading plans…' : 'Choose a county to see its plans.');
   if (!id) return;
+  $('standardDesigns').hidden = state.value !== 'CT';
   const [name, region, file] = counties[id];
   try {
     const data = await load(currentSupplement() ? state.value + '27/' + id : state.value + '/' + file);

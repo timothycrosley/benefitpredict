@@ -103,6 +103,14 @@ Historical catalogs are available for CA, CO, CT, DC, GA, ID, IL, KY, MA, MD, ME
 - PAP equipment uses home-setting HCPCS prices. Only RR monthly rental prices qualify for machines and only NU purchase prices qualify for new supplies. The twelve-month rental preset is an editable example. Verify the actual term, approval rules and replacement limits. The specialty registry uses `specialties-v2.parquet` so an older cache cannot silently omit sleep, cardiac, digestive or equipment specialists.
 - Use the related-specialty median for three or more distinct billing groups. Otherwise label the broader schedule median. The bill estimator shows the allowed amount per service and estimated patient total for the selected quantity. The plan comparison uses a common fallback when no matching schedule has at least three groups. Ambetter supplies that fallback when it has all required codes, then Kaiser. Personal quotes override the bill estimate.
 
+## Connecticut standard designs
+
+The Connecticut county view includes a separate 2027 calculator using [Access Health CT standard designs](https://agency.accesshealthct.com/healthplaninformation). It compares repeated visits for one medical service and optional personal premium quotes for one person. The estimates start with an unused deductible and spending limit. They exclude drug costs, family balances, additional services and nonstandard plans. Confirm the exact design, network and Silver eligibility with Access Health CT.
+
+[Access Health CT’s rate analysis](https://agency.accesshealthct.com/wp-content/uploads/2026/11/PY2027-AHCT-Consumer-Impact-Full-Report-2026.10.27.pdf#page=38) gives rounded age-45 ranges by county on page 38 and age-21 benchmark Silver premiums on page 52. These never populate individual premiums or affect rankings. The main Connecticut catalog still covers 2026. The design comparison loads only when opened and its entries are excluded from saved comparisons and shared links.
+
+Run `python scripts/national_ct.py CACHE/ct` to reproduce the county examples and design schedules. The build checks hashes for all nine reviewed PDFs. Review the in-network member costs on both pages of each standard schedule before updating hashes.
+
 ## Preventive care and plan exceptions
 
 In **Save money**, open **Which tests, visits and vaccines can be free?** to compare screening and diagnostic examples. The estimate links to this guide for relevant services. It preserves the original quote while you check a different plan. Examples use [HealthCare.gov guidance](https://www.healthcare.gov/coverage/preventive-care-benefits/) and [federal guidance on follow-up colonoscopy](https://www.cms.gov/cciio/resources/fact-sheets-and-faqs/downloads/faqs-part-51.pdf#page=11). They never switch a diagnostic estimate to free care.
