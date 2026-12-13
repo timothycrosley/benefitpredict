@@ -1059,6 +1059,21 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
       .click();
     const nm = page.locator('#drugPlans article').filter({ hasText: '75605NM0390072' });
     assert.match(await nm.textContent(), /PREFERRED-GENERIC.*Quantity limit/);
+    await page.fill('#rxPrice', '100');
+    assert.match(await nm.textContent(), /non-preferred in-network pharmacy.*First fill · \$10.00/);
+    assert.match(
+      await nm.locator('a').filter({ hasText: 'Plan benefit summary' }).getAttribute('href'),
+      /ghsh30cnninmp-nm-2026.pdf$/,
+    );
+    await mode('estimate');
+    await page.selectOption('#billPlan', '75605NM0390072');
+    await page.selectOption('#service', 'Primary care');
+    await page.fill('#allowed', '100');
+    assert.match(await page.textContent('#bill'), /\$35.00/);
+    await page.selectOption('#service', 'Other service · enter a rate');
+    assert.ok(await page.isVisible('#manual'));
+    await page.selectOption('#service', 'Specialist');
+    assert.ok(!(await page.isVisible('#manual')));
     await audit();
     await page.selectOption('#state', 'MN');
     await page.selectOption('#county', '27053');

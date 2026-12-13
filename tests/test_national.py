@@ -1427,3 +1427,24 @@ def test_blue_cross_pharmacy_provider_and_drug_matches():
                 code == "251872" and data["rules"][rule] == ["PREFERRED-GENERIC", "001"]
                 for _, rule, code in data["rows"]
             )
+
+
+def test_hcsc_standard_summaries():
+    from scripts.national_hcsc import SCHEDULES, SOURCES, benefits
+
+    assert len(SOURCES) == len(SCHEDULES) == 39
+    seen = set()
+    for state in ("IL", "NM"):
+        data = json.loads((SITE / "standards" / f"{state}2026.json").read_bytes())
+        assert data["year"] == 2026
+        assert set(data["plans"].values()) == data["designs"].keys()
+        for key, design in data["designs"].items():
+            filename = design["url"].split("/")[-1]
+            assert filename in SOURCES and filename[4:13] == key
+            assert filename.endswith(f"-{state.lower()}-2026.pdf")
+            assert design["benefits"] == benefits(key)
+            seen.add(filename)
+    assert seen == SOURCES.keys()
+    assert benefits("bhsa82bav")["Preferred brand drugs"] == "$50 after deductible"
+    assert benefits("ghsh30cnn")["Preferred generic drugs"] == "$10"
+    assert "Emergency room" not in benefits("ghsh30cnn")

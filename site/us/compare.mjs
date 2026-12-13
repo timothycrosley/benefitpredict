@@ -201,6 +201,38 @@ export function estimateVisit(rule, allowed, remaining, room) {
 
 // Keep standard and reduced Silver schedules separate. A variant must
 // never inherit the standard plan’s prescription terms.
+export function attachHcsc(plan, schedules, year) {
+  if (
+    year !== 2026 ||
+    schedules?.year !== year ||
+    plan.suffix ||
+    plan.missingReduction ||
+    Object.keys(plan.benefits).length
+  )
+    return;
+  const key = schedules.plans[plan.id];
+  const design = schedules.designs[key];
+  if (
+    !design ||
+    plan.ded.length !== 1 ||
+    plan.max.length !== 1 ||
+    plan.ded[0] !== design.ded ||
+    plan.max[0] !== design.max
+  )
+    return;
+  plan.benefits = { ...design.benefits };
+  plan.links = { ...plan.links, 'Summary of benefits': design.url };
+  plan.hcsc = true;
+  if (key === 'cpsh30bce') plan.firstPrimaryCopay = 20;
+}
+
+export function hcscNote(plan) {
+  return (
+    'Standard 30-day retail estimates use the non-preferred in-network pharmacy price when rates differ. Preferred pharmacies may cost less. Check insulin limits, brand substitutions and drug-specific exceptions.' +
+    (plan.id.startsWith('75605NM') ? ' Some preventive and behavioral health medicines may be free.' : '')
+  );
+}
+
 export function attachRetail(plan, schedules) {
   for (const [suffix, target] of Object.entries({ '01': plan, ...plan.variants })) {
     const record = schedules?.[plan.id + '-' + suffix];
@@ -214,7 +246,25 @@ export function attachRetail(plan, schedules) {
   }
 }
 
-export function planDrugRules(plan, rules) {
+export function planDrugRules(plan, rules, productName) {
+  // Only a matched RxNorm insulin formulation. Exclude supplies and
+  // combinations with a second non-insulin active ingredient.
+  if (
+    rules &&
+    plan.hcsc &&
+    productName &&
+    /\binsulin\b/i.test(productName) &&
+    /\bUNT\/ML\b/i.test(productName) &&
+    productName.split(' / ').every((part) => /\binsulin\b/i.test(part))
+  ) {
+    const cap = plan.id.startsWith('75605NM') ? 25 : 35;
+    return rules.map(([tier, flags]) => [
+      tier,
+      flags,
+      'Covered insulin · up to $' + cap + ' for a 30-day supply at a participating pharmacy',
+      cap,
+    ]);
+  }
   if (!rules || !plan.id.startsWith('11269WY')) return rules;
   return rules.map((entry) => {
     const [tier, flags] = entry;
@@ -263,6 +313,10 @@ export function drugService(plan, entries) {
     ['NONPREFERREDBRAND', 'Non-preferred brand drugs'],
     ['SPECIALTY', 'Specialty drugs'],
   ]);
+  if (plan.hcsc) {
+    services.set('PREFERREDSPECIALTY', 'Preferred specialty drugs');
+    services.set('NONPREFERREDSPECIALTY', 'Non-preferred specialty drugs');
+  }
   const label = services.get(key);
   if (label && plan.benefits[label]) return label;
   if (key === 'PREFERREDGENERIC' && plan.benefits['Generic drugs']) return 'Generic drugs';
@@ -305,7 +359,7 @@ export function limitNote(info) {
 
 export function hasIntroVisits(plan, service) {
   if (plan.earlyCopay) return service === 'Primary care' || service === 'Urgent care';
-  if (plan.primaryAllowance) return service === 'Primary care';
+  if (plan.primaryAllowance || plan.firstPrimaryCopay) return service === 'Primary care';
   if (plan.beforeDeductibleVisits)
     return ['Primary care', 'Outpatient mental health', 'Specialist', 'Chiropractic care'].includes(service);
   if (plan.freeVisits) return !!plan.freeVisits[service];
@@ -373,7 +427,9 @@ export function estimateCare(plan, items, met = 0, paid = 0, members = 1, priorV
         visitsLeft--;
       }
     } else if (hasIntroVisits(plan, service)) {
-      if (plan.earlyCopay) {
+      if (plan.firstPrimaryCopay) {
+        if (person.early++ < 3) rule = '$' + plan.firstPrimaryCopay;
+      } else if (plan.earlyCopay) {
         if (person.early++ < 3) rule = '$' + plan.earlyCopay;
       } else if (plan.beforeDeductibleVisits || plan.primaryAllowance) {
         if (person.early++ < (plan.beforeDeductibleVisits || plan.primaryAllowance)) {
@@ -391,11 +447,17 @@ export function estimateCare(plan, items, met = 0, paid = 0, members = 1, priorV
     // Keep the missing value intact for later fills that require the deductible.
     if (missingDed && /after deductible/i.test(rule)) return null;
     const allowed = item.localRates?.get(plan.id)?.amount ?? item.allowed;
+    const cap = plan.hcsc && item.rules ? item.rules.get(plan.id)?.[0]?.[3] : null;
     const visit = estimateVisit(
       rule,
       allowed,
       missingDed ? 0 : Math.min(ded[d], group?.ded[d] ?? Infinity),
-      Math.min(limit[m], group?.max[m] ?? Infinity, rx ? Math.min(person.rxRoom, familyRx) : Infinity),
+      Math.min(
+        limit[m],
+        cap ?? Infinity,
+        group?.max[m] ?? Infinity,
+        rx ? Math.min(person.rxRoom, familyRx) : Infinity,
+      ),
     );
     if (!visit) return null;
     if (creditCopay) visit.deductible = Math.min(visit.owe, ded[d], group?.ded[d] ?? Infinity);

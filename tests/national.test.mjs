@@ -934,3 +934,77 @@ test('Adult income guide distinguishes limited pathways and age exceptions', () 
   assert.match(familyGuide('ME', 2, null, 0).join(' '), /Adults 21–64.*133%.*Ages 19–20.*300%/);
   assert.match(familyGuide('GA', 1, null, 0).join(' '), /95%.*extra eligibility/);
 });
+
+import { attachHcsc } from '../site/us/compare.mjs';
+test('HCSC standard summaries attach only to the matching historical plan and thresholds', () => {
+  const read = (path) => JSON.parse(readFileSync(new URL('../site/us/' + path + '.json', import.meta.url)));
+  for (const state of ['IL', 'NM']) {
+    const schedules = read('standards/' + state + '2026');
+    const ids = new Set();
+    for (const file of new Set(Object.values(read('data/' + state)).map((row) => row[2]))) {
+      const { year, plans } = read('data/' + state + '/' + file);
+      for (const plan of plans) {
+        for (const change of [
+          { ded: [99999] },
+          { max: [99999] },
+          { suffix: '05' },
+          { missingReduction: true },
+        ]) {
+          const wrong = { ...plan, ...change };
+          attachHcsc(wrong, schedules, year);
+          assert.ok(!wrong.hcsc);
+        }
+        attachHcsc(plan, schedules, 2027);
+        assert.ok(!plan.hcsc);
+        attachHcsc(plan, schedules, year);
+        if (!plan.id.startsWith(state === 'IL' ? '36096' : '75605')) {
+          assert.ok(!plan.hcsc);
+          continue;
+        }
+        assert.ok(plan.hcsc);
+        ids.add(plan.id);
+        for (const service of Object.keys(plan.benefits)) {
+          assert.ok(estimateCare(plan, [{ service, allowed: 200 }]), service);
+        }
+        const fill = (tier) => ({ rules: new Map([[plan.id, [[tier, '000']]]]), allowed: 100 });
+        assert.equal(estimateCare(plan, [fill('Tier unknown')]), null);
+        if (plan.id === '36096IL0810080') {
+          assert.equal(estimateCare(plan, [fill('PREFERRED-GENERIC')]).owe, 100);
+          assert.equal(estimateCare(plan, [fill('PREFERRED-GENERIC')], 750).owe, 10);
+          assert.equal(estimateCare(plan, [fill('NON-PREFERRED-SPECIALTY')], 750).owe, 50);
+        }
+        if (plan.firstPrimaryCopay) {
+          const visits = Array(4).fill({ service: 'Primary care', allowed: 100 });
+          assert.equal(estimateCare(plan, visits).owe, 160);
+          assert.equal(estimateCare(plan, [visits[0]], 0, 0, 1, 3).owe, 100);
+        }
+      }
+    }
+    assert.equal(ids.size, state === 'IL' ? 220 : 8);
+  }
+});
+
+test('Insulin caps apply to matched 30-day fills including before the deductible', () => {
+  for (const [id, cap] of [
+    ['36096IL0810080', 35],
+    ['75605NM0390072', 25],
+  ]) {
+    const plan = {
+      id,
+      hcsc: true,
+      benefits: { 'Preferred brand drugs': '30% after deductible' },
+      ded: [1000],
+      max: [4000],
+    };
+    const quote = (name, met = 0) => {
+      const rules = planDrugRules(plan, [['PREFERRED-BRAND', '001']], name);
+      return estimateCare(plan, [{ rules: new Map([[id, rules]]), allowed: 100 }], met);
+    };
+    const insulin = '3 ML insulin glargine-yfgn 100 UNT/ML Pen Injector';
+    assert.equal(quote(insulin).owe, cap);
+    assert.equal(quote(insulin).parts[0].deductible, cap);
+    assert.equal(quote(insulin, 1000).owe, Math.min(30, cap));
+    assert.equal(quote('insulin pen needle').owe, 100);
+    assert.equal(quote('3 ML insulin glargine 100 UNT/ML / lixisenatide 0.033 MG/ML').owe, 100);
+  }
+});

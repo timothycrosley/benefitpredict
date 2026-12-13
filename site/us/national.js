@@ -7,6 +7,8 @@ import { hsaProjection, checkLine } from './checks.mjs';
 import { storageKey, snapshot, decode, restoreFields, shortlist, parseShortlist } from './saved.mjs';
 import { showStateHelp } from './assistance.js';
 import {
+  attachHcsc,
+  hcscNote,
   attachRetail,
   hasSupplement,
   localPlans,
@@ -203,6 +205,8 @@ function element(tag, text, cls) {
 }
 
 function introNote(plan) {
+  if (plan?.firstPrimaryCopay)
+    return 'The first three primary care visits cost $20 each, including virtual visits. Later visits are subject to the deductible.';
   if (plan?.freeVisits && (plan.id.startsWith('DC27-') || plan.id === '28137MD0370004'))
     return 'The first three qualifying primary care visits are free per person.';
   if (plan?.freeVisits && (plan.id.startsWith('94506DC') || plan.id.startsWith('90296MD')))
@@ -1558,6 +1562,15 @@ function planIdLabel(p) {
     : 'Plan ID ' + p.id + '-' + (p.suffix || '01');
 }
 function addServiceNotes(details, p) {
+  if (p.hcsc)
+    details.append(
+      element(
+        'p',
+        'Standard 2026 plan. Mental health rates assume office visits. Lab and imaging rates assume freestanding sites. ' +
+          hcscNote(p),
+        'hint',
+      ),
+    );
   if (p.id.slice(5, 7) === 'MD' && p.name.includes('Value'))
     details.append(
       element(
@@ -2006,7 +2019,8 @@ function priceBill() {
   $('videoAlternative').hidden = true;
   $('videoAlternative').textContent = '';
   const premiumOnly = premiumsOnly(p);
-  const manual = !Object.keys(p?.benefits || {}).length;
+  const customChoice = 'Other service · enter a rate';
+  const emptyBenefits = !Object.keys(p?.benefits || {}).length;
   $('allowed').disabled = premiumOnly;
   if (premiumOnly) {
     quoteFor = () => null;
@@ -2020,9 +2034,7 @@ function priceBill() {
         : 'Only premiums are available for this plan. Choose a plan with benefit details to estimate care costs.';
     return;
   }
-  $('manual').hidden = !manual;
-  $('addVisit').hidden = manual;
-  const choices = manual
+  const choices = emptyBenefits
     ? [
         'Primary care',
         'Specialist',
@@ -2037,9 +2049,19 @@ function priceBill() {
         'Emergency room',
       ]
     : Object.keys(p.benefits).sort();
+  if (p?.hcsc) choices.push(customChoice);
   if (service.length !== choices.length || choices.some((k, i) => service.options[i].value !== k))
     service.replaceChildren(...choices.map((k) => new Option(k, k)));
-  if (p) service.value = p.benefits[old] ? old : p.benefits['Primary care'] ? 'Primary care' : service.value;
+  if (p)
+    service.value =
+      p.benefits[old] || (p.hcsc && old === customChoice)
+        ? old
+        : p.benefits['Primary care']
+          ? 'Primary care'
+          : service.value;
+  const manual = emptyBenefits || service.value === customChoice;
+  $('manual').hidden = !manual;
+  $('addVisit').hidden = manual;
   $('rateUsed').textContent = reference
     ? 'Using a rate example from ' + reference + '. Change the price above to use a personal quote.'
     : '';
@@ -2073,6 +2095,11 @@ function priceBill() {
       : '') +
     (p?.rxSublimit && service.value.endsWith(' drugs')
       ? 'Enter prior drug spending only. If you also paid for medical services, your overall remaining limit may be lower. '
+      : '') +
+    (p?.hcsc && !manual
+      ? (service.value.endsWith(' drugs')
+          ? hcscNote(p)
+          : 'Use office mental health visits and freestanding lab and imaging prices.') + ' '
       : '') +
     serviceNote(service.value) +
     (introductory
@@ -2206,12 +2233,17 @@ async function selectCounty() {
       : '2027 Connecticut · Compare standard care costs and county premium examples';
   const [name, region, file] = counties[id];
   try {
-    const [data, travel, video, retail] = await Promise.all([
+    const [data, travel, video, retail, hcsc] = await Promise.all([
       load(currentSupplement() ? state.value + '27/' + id : state.value + '/' + file),
       travelFile(state.value, currentSupplement() ? 2027 : states[state.value][1]),
       videoFile(state.value, currentSupplement() ? 2027 : states[state.value][1]),
       ['AL', 'WY'].includes(state.value) && states[state.value][1] === 2027
         ? fetch('./rx/retail/' + state.value + '2027.json')
+            .then((r) => (r.ok ? r.json() : null))
+            .catch(() => null)
+        : null,
+      ['IL', 'NM'].includes(state.value) && !currentSupplement() && states[state.value][1] === 2026
+        ? fetch('./standards/' + state.value + '2026.json')
             .then((r) => (r.ok ? r.json() : null))
             .catch(() => null)
         : null,
@@ -2224,6 +2256,7 @@ async function selectCounty() {
     $('videoMissing').hidden = !video?.unavailable;
     area = data.areas || region;
     plans = data.plans;
+    if (hcsc) for (const plan of plans) attachHcsc(plan, hcsc, data.year);
     if (retail) for (const plan of plans) attachRetail(plan, retail);
     for (const plan of plans)
       if (['Bronze', 'Expanded Bronze', 'Catastrophic'].includes(plan.metal)) plan.hsa = true;
@@ -2398,7 +2431,13 @@ async function selectState(wanted, historical = false) {
       toggle.onclick = () => selectState(county.value, !archive);
       $('year').append(toggle);
     }
-    if (year === 2026) $('year').append('These rates apply only to 2026. ');
+    if (year === 2026) {
+      $('year').append('These rates apply only to 2026. ');
+      if (['IL', 'NM'].includes(code))
+        $('year').append(
+          'Selected Blue Cross and Blue Shield plans include standard visit and prescription costs. ',
+        );
+    }
     const official = element('a', 'Check 2027 plans and savings in ' + name + ' ↗');
     official.href = exchanges[code] || 'https://www.healthcare.gov/see-plans/';
     official.target = '_blank';

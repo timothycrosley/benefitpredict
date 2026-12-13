@@ -1,4 +1,11 @@
-import { planDrugRules, estimateCare, hasSupplement, verifiedTierService } from './compare.mjs';
+import {
+  drugService,
+  hcscNote,
+  planDrugRules,
+  estimateCare,
+  hasSupplement,
+  verifiedTierService,
+} from './compare.mjs';
 // Fetch whole matched lists on demand. A query never changes the requested URLs.
 const $ = (id) => document.getElementById(id);
 let pin;
@@ -179,7 +186,11 @@ export function currentRules(name) {
   const choices = aliases.get(name);
   if (!names.has(name) && choices?.size === 1) name = [...choices][0];
   const mapped = new Map();
-  for (const { plan } of local) mapped.set(plan.id, planDrugRules(plan, index.get(plan.id)?.items.get(name)));
+  for (const { plan } of local)
+    mapped.set(
+      plan.id,
+      planDrugRules(plan, index.get(plan.id)?.items.get(name), catalog?.products[priceIds.get(name)]?.[0]),
+    );
   return mapped;
 }
 export function currentPrice(name, units, pricingUnit, rxCode) {
@@ -228,7 +239,7 @@ function show(name) {
         if (note) line.append(node('span', ' · ' + note, 'small'));
         if (flags === '000' && !note) line.append(node('span', 'No restrictions flagged', 'applied'));
         row.append(line);
-        const service = verifiedTierService(plan, tier);
+        const service = plan.hcsc ? drugService(plan, [[tier, flags]]) : verifiedTierService(plan, tier);
         if (service || (plan.retail && tier === 'TIER-FOUR')) {
           const link = node('a', 'Plan benefit summary ↗');
           link.href = plan.links['Summary of benefits'];
@@ -237,9 +248,11 @@ function show(name) {
             service
               ? 'One-month retail cost sharing · ' +
                   plan.benefits[service] +
-                  (plan.retail?.valueBased
-                    ? '. Value-based drugs may have a lower copay. '
-                    : '. Selected drugs may cost less. ')
+                  (plan.hcsc
+                    ? '. ' + hcscNote(plan) + ' '
+                    : plan.retail?.valueBased
+                      ? '. Value-based drugs may have a lower copay. '
+                      : '. Selected drugs may cost less. ')
               : 'This tier combines a copay and coinsurance. Confirm the amount with the insurer. ',
             'small',
           );

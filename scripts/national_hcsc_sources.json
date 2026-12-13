@@ -1,0 +1,119 @@
+{
+  "sbc-bhsa19cnninmp-nm-2026.pdf": {
+    "sha256": "e171094de1fcf632dfc38082751d40bb6e292e5e5209e95ca77b4eab3413d9c5"
+  },
+  "sbc-bhsa34baviilp-il-2026.pdf": {
+    "sha256": "5b0206eca45753e835777d32e38c951aa76c8c4f9635ad31fe026328783b5607"
+  },
+  "sbc-bhsa82baviilp-il-2026.pdf": {
+    "sha256": "aa9988da9867e1bd2820b495e72048c4c82cd1b6b3254109c655da05f6861446"
+  },
+  "sbc-bhsb81bhdiilp-il-2026.pdf": {
+    "sha256": "18927d8a2c120f4a9817827a9782a4c0938f756b87f1a1878532f8a77df24f97"
+  },
+  "sbc-bhsh31baviilp-il-2026.pdf": {
+    "sha256": "598d9c75ec5fc17c77bab14086481295f08f329c6023d60a26726634e45365c5"
+  },
+  "sbc-bhsh31cnninmp-nm-2026.pdf": {
+    "sha256": "50a37989e6b12b1d07456f2c457325466ffbd5ec4ecc958210ecea36b63c89a5"
+  },
+  "sbc-bosd74blfiilp-il-2026.pdf": {
+    "sha256": "138ab46bc2c9198c88ab988c0e750a3b5e2e5f01d9d69202dbcc98fcdbf74e09"
+  },
+  "sbc-bosd90blfiilp-il-2026.pdf": {
+    "sha256": "b2ebb078daf89f156a0426e0500665eaedec56ebbafcd21e37cad84f5960111e"
+  },
+  "sbc-bose17blfiilp-il-2026.pdf": {
+    "sha256": "af7c07ebc7591a3017f4d2a227725c3576cc40cfce10afb242e2ce6b252843e7"
+  },
+  "sbc-bpsa31bceiilp-il-2026.pdf": {
+    "sha256": "e1b17cf09bdf6c2194839881d920d7d81a74cbfad2436b5a5556d2e1d9b98af9"
+  },
+  "sbc-bpsa81bceiilp-il-2026.pdf": {
+    "sha256": "2c56c8476d208b5dc01fdf22e0e3ac38f69d33338b5e6c8bc452c4e6a45bb18e"
+  },
+  "sbc-bpsh31bceiilp-il-2026.pdf": {
+    "sha256": "f0500dd4c699ef4ff6ee9f8bc87200fadc8c3092ffd37204e0068308a00ce5c4"
+  },
+  "sbc-cpsh30bceiilp-il-2026.pdf": {
+    "sha256": "c4f2d56415e74d222f08cfedb588d4983ce7fd67248b96d090c093f78b66fafc"
+  },
+  "sbc-ghsa32baviilp-il-2026.pdf": {
+    "sha256": "6bc8f181872d9d8f36d976ce974ed2ca1e2f0d2dda97174540e9a03ab5839b54"
+  },
+  "sbc-ghsa43cnninmp-nm-2026.pdf": {
+    "sha256": "e2e6fc03875f6b44a15a6076a0694977fd4b58e8b5023f0fb2a25d605a55ca02"
+  },
+  "sbc-ghsa47baviilp-il-2026.pdf": {
+    "sha256": "ef289a4e8771d27e25926cb30668b1f753672fb220881641f03267a5721f8374"
+  },
+  "sbc-ghsb70bhdiilp-il-2026.pdf": {
+    "sha256": "e06c1742923b3c5f9eb24cfb6b9fbea08ed02e0efdc0c84e0ba8d4b8bc354610"
+  },
+  "sbc-ghsd01cnninmp-nm-2026.pdf": {
+    "sha256": "4dd5f4c535bed4d422f978b79d0847b30a52ee0dd220d113d15b42a80c5c68c7"
+  },
+  "sbc-ghsh30baviilp-il-2026.pdf": {
+    "sha256": "e4ff636f6ff54d36cb1826fb0591052e32ab773162146a21dfd247d7e96013d2"
+  },
+  "sbc-ghsh30cnninmp-nm-2026.pdf": {
+    "sha256": "49e55eeb3c6cfe5cf8cc9aa255fba71def8130ecb012edd9af4f8545d703a1ba"
+  },
+  "sbc-gosd86blfiilp-il-2026.pdf": {
+    "sha256": "0782f717598cfcbcb219781113778e8a6aee5aebf4dffa7787b3430430d05b73"
+  },
+  "sbc-gose02blfiilp-il-2026.pdf": {
+    "sha256": "75fe9da39c35e096bf1b68803822b23509a24b5af84a4eaebbe896343ac3cdff"
+  },
+  "sbc-gose06blfiilp-il-2026.pdf": {
+    "sha256": "8c1c4f98bf7984b1d0440e73651aec7010d34698016def80d2a49305adb58caa"
+  },
+  "sbc-gpsa44bceiilp-il-2026.pdf": {
+    "sha256": "1cb99da36bf51c7b281fc6fcc76d9a60c3cd56f8b0273ef2b589e06c60f27f2f"
+  },
+  "sbc-gpsd70bceiilp-il-2026.pdf": {
+    "sha256": "6496a9aa95ce2cb982805752bb09faa3b8e4d6c27d7877cf1fb920af4d4a8af3"
+  },
+  "sbc-gpsh30bceiilp-il-2026.pdf": {
+    "sha256": "2b2835de840eb9835193dbf3f1cc92f3389558a76a9e70c9701a12d6a0b519ff"
+  },
+  "sbc-shsa33baviilp-il-2026.pdf": {
+    "sha256": "e4b6601dd372903d21b1e86752f87ec186c8d010cc71a6811c6eb370025902a4"
+  },
+  "sbc-shsa48baviilp-il-2026.pdf": {
+    "sha256": "c9bc66decda61a51f7e03d543b9dfec854334ec7ebe4bc98ffbf2c001b632d25"
+  },
+  "sbc-shsb74bhdiilp-il-2026.pdf": {
+    "sha256": "891df3c262512569dfc86ee3ddabd26ed7d85331f2a8e6f4f1fe6a6e57b74226"
+  },
+  "sbc-shsd05cnninmp-nm-2026.pdf": {
+    "sha256": "93e932501a521452874669e48b2efafee5ef899f424ca761c7531466089f73db"
+  },
+  "sbc-shsh30baviilp-il-2026.pdf": {
+    "sha256": "6c0a58f0e1ddf8f2b98b50feaf583f88a471bd1432c05e30b8ce85343faf9521"
+  },
+  "sbc-shsh31cnninmp-nm-2026.pdf": {
+    "sha256": "145ce30888347d6ca1e3c6f618de8c26803c3be30fa731015a78d12bda1997ca"
+  },
+  "sbc-shsh43cnninmp-nm-2026.pdf": {
+    "sha256": "9deac9792347d2776470e8baea1190ab318156416426160a348946f560930153"
+  },
+  "sbc-sosd79blfiilp-il-2026.pdf": {
+    "sha256": "2b35ebabbcc560a63c9ca8cf0116f514e216f9c960fe7bcb2e0d89c5f02d131a"
+  },
+  "sbc-sosd94blfiilp-il-2026.pdf": {
+    "sha256": "2a64d33129c96959d0b09963594722dfacc895b07840c251caed7eea76624212"
+  },
+  "sbc-sose10blfiilp-il-2026.pdf": {
+    "sha256": "8ad95f74cb3c8baffc2b8b68906fb10c9327b4639ec9554ded69513675272fab"
+  },
+  "sbc-spsa45bceiilp-il-2026.pdf": {
+    "sha256": "a7d68ad3a0f50638090c2ce6ab096849ac86e85fabfb070ca356064fe6beb247"
+  },
+  "sbc-spsb44bceiilp-il-2026.pdf": {
+    "sha256": "9cffdac1a01ecf66aac6ccb7ac8344db17e10d9f0a1cdae4e9653d20e5bd7548"
+  },
+  "sbc-spsh30bceiilp-il-2026.pdf": {
+    "sha256": "1b9785dd739b5a11c51bf6b9074365b2f28a0c14940f855c63813501232c732e"
+  }
+}

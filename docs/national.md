@@ -123,6 +123,12 @@ The 2027 comparison matches reviewed marketplace issuer IDs and names to public 
 
 Review program terms and issuer identifiers in `site/us/rewards.mjs` for each new year. The coverage audit counts unique plans using the same matching logic as the calculator.
 
+## Historical Illinois and New Mexico cost sharing
+
+The refresh joins [BCBS Illinois plan records](https://www.bcbsil.com/aca-json/il/plan_il-1.json) and [BCBS New Mexico plan records](https://www.bcbsnm.com/aca-json/nm/plan_nm-1.json) to 2026 plan IDs. The standard schedules in `scripts/national_hcsc.py` were transcribed from 39 summaries, including [Blue Precision Gold HMO 207](https://www.bcbsil.com/sbc/ind/sbc-ghsh30baviilp-il-2026.pdf) and [Blue Community Gold HMO 205](https://www.bcbsnm.com/sbc/ind/sbc-ghsh30cnninmp-nm-2026.pdf). Review each document before updating the digest or schedule. The build checks dates, names, individual deductibles and spending limits. Only those two historical markets load these additional files.
+
+The estimator assumes participating providers, freestanding diagnostics, office mental health visits and 30-day retail fills. Where pharmacy prices differ it uses the non-preferred in-network price. Check preferred discounts, brand differences and free-drug exceptions with the insurer. Matched insulin products with a recognized units-per-mL strength use the 30-day in-network cap. Combination drugs containing a non-insulin ingredient and listings without a verified product name use standard tiers. Two Clear Cost plans have no formulary tier assignments. Their published tier prices are available for manual selection. Some combined facility and professional fees require a personal quote. These schedules do not apply to reduced Silver or other special versions.
+
 ## Minnesota county benchmarks
 
 The [Minnesota Department of Commerce supplemental table](https://mn.gov/commerce-stat/insurance/rates/2027/Rate%20Sheet%20Supplemental%20Table.pdf) lists individual market carriers and monthly second-lowest Silver premiums for two examples in each of 87 counties. The comparison loads this file only when the visitor expands the 2027 panel. Use [MNsure](https://www.mnsure.org/shop-compare/index.jsp) to check current plans and personal quotes. Individual plan IDs, age curves and subsidy estimates cannot be inferred from those examples. The detailed 2026 catalog stays separate.
