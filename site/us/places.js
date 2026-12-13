@@ -2,6 +2,7 @@ import { pharmacyLink } from './pharmacy-finders.mjs';
 import { distanceFilter, distanceLabel } from './distance.mjs';
 import { drawCounty } from './county-map.mjs';
 // Local-only directory. Nothing typed in the search box is sent to a provider.
+import groupCounties from './places/groups.mjs';
 import facilityCounties from './places/facilities.mjs';
 const $ = (id) => document.getElementById(id);
 let localPlans = [],
@@ -48,13 +49,19 @@ function showLevels(row, site, matching) {
     row.append(node('div', label));
   }
 }
-let pendingSites, pendingDoctors, pendingFacilities;
-function cachedFacilities() {
+let pendingSites, pendingDoctors;
+const directories = new Map();
+function cachedDirectory(name) {
   const county = id;
-  return (pendingFacilities ??= read(county + '/facilities').catch((err) => {
-    if (id === county) pendingFacilities = null;
-    throw err;
-  }));
+  if (!directories.has(name))
+    directories.set(
+      name,
+      read(county + '/' + name).catch((err) => {
+        if (id === county) directories.delete(name);
+        throw err;
+      }),
+    );
+  return directories.get(name);
 }
 function listingLabel(type, name, address, city, z, facility) {
   return [facility ? type : '', name, address, city, z].filter(Boolean).join(' · ');
@@ -106,7 +113,9 @@ export function clear() {
   distance = distances = null;
   $('kind').disabled = $('find').disabled = true;
   limit = 15;
-  pendingDoctors = pendingSites = pendingFacilities = null;
+  pendingDoctors = pendingSites = null;
+  directories.clear();
+  $('groupOption').hidden = true;
   $('facilityField').hidden = $('facilityOption').hidden = true;
   $('facilityType').replaceChildren();
   results = [];
@@ -133,6 +142,7 @@ export async function start(county, plans, choose, preset) {
       selected = null;
       update();
     });
+    $('groupOption').hidden = !groupCounties.has(county);
     $('facilityOption').hidden = !facilityCounties.has(county);
   }
   const filter = $('directoryPlan');
@@ -239,7 +249,8 @@ function list() {
       link.href = 'tel:+1' + phone.replace(/\D/g, '');
       row.append(link);
     }
-    const facility = $('kind').value === 'Facility';
+    const group = $('kind').value === 'Group';
+    const facility = group || $('kind').value === 'Facility';
     if (type === 'Pharmacy' && unverifiedPharmacies) {
       row.append(node('p', 'Unverified for this plan · call before filling'));
     } else if (type === 'Pharmacy' || provider || facility) {
@@ -259,11 +270,13 @@ function list() {
             ' listing this ' +
             (provider
               ? 'clinician'
-              : facility
-                ? 'facility'
-                : preferred
-                  ? 'pharmacy as preferred'
-                  : 'pharmacy'),
+              : group
+                ? 'practice group'
+                : facility
+                  ? 'facility'
+                  : preferred
+                    ? 'pharmacy as preferred'
+                    : 'pharmacy'),
         );
         button.className = 'secondary';
         button.onclick = () =>
@@ -273,7 +286,7 @@ function list() {
               result,
               matching.map(({ plan }) => plan),
             ),
-            facility ? 'facility' : preferred ? 'preferred' : !!provider,
+            group ? 'group' : facility ? 'facility' : preferred ? 'preferred' : !!provider,
           );
         row.append(document.createElement('br'), button);
       } else row.append(node('p', 'Plan participation unverified'));
@@ -295,6 +308,7 @@ async function update() {
   limit = 15;
   const kind = $('kind').value,
     clinician = kind === 'Clinician',
+    group = kind === 'Group',
     facility = kind === 'Facility';
   $('facilityField').hidden = !facility;
   const q = $('find').value.trim().toUpperCase();
@@ -309,11 +323,11 @@ async function update() {
     const [sites, info, facilities] = await Promise.all([
       cachedSites(),
       clinician ? cachedDoctors() : null,
-      facility ? cachedFacilities() : null,
+      group ? cachedDirectory('groups') : facility ? cachedDirectory('facilities') : null,
     ]);
     if (current !== version) return;
     data = facilities ? { ...facilities, border: sites.border } : sites;
-    if (facilities && !$('facilityType').options.length) {
+    if (facility && !$('facilityType').options.length) {
       $('facilityType').replaceChildren(
         new Option('All types', ''),
         ...[...new Set(data.sites.map((row) => row[0]))].sort().map((type) => new Option(type, type)),
@@ -326,7 +340,7 @@ async function update() {
         ...[...doctors.specialties].sort().map((s) => new Option(s, s)),
       );
     }
-    const network = clinician || facility || kind === 'Pharmacy';
+    const network = clinician || facility || group || kind === 'Pharmacy';
     $('networkField').hidden = !network;
     const filter = network ? $('directoryPlan').value : '';
     const plan = localPlans.find(({ plan }) => planKey(plan) === filter)?.plan;
@@ -386,7 +400,7 @@ async function update() {
         };
         note.append(' ', reset);
       }
-      if (facility) {
+      if (group || facility) {
         const keys = new Set(groups.flat());
         const sources = new Set(
           localPlans.filter(({ plan }) => keys.has(planKey(plan))).map(({ plan }) => plan.issuer),
@@ -395,16 +409,18 @@ async function update() {
           note.append(
             ' ' +
               data.year +
-              ' facility matches for ' +
+              (group ? ' practice group matches for ' : ' facility matches for ') +
               new Intl.ListFormat('en').format([...sources].sort()) +
               '. Confirm the exact address, service and individual clinician before booking.',
           );
         } else {
-          note.append(' This facility directory covers select ' + data.year + ' plans only.');
+          note.append(' This directory covers select ' + data.year + ' plans only.');
         }
       }
+      if (group)
+        note.append(' A group listing does not confirm that every doctor in the practice participates.');
       const [label, url] =
-        clinician || facility
+        clinician || group || facility
           ? ['Check the insurer’s directory ↗', plan?.links?.['Find providers']]
           : pharmacyLink(plan) || [];
       if (url) {
@@ -441,9 +457,10 @@ async function update() {
     } else {
       matches = data.sites.filter(
         (s) =>
-          (facility
-            ? !$('facilityType').value || s[0] === $('facilityType').value
-            : kind === 'All facilities' || s[0] === kind) &&
+          (group ||
+            (facility
+              ? !$('facilityType').value || s[0] === $('facilityType').value
+              : kind === 'All facilities' || s[0] === kind)) &&
           (!filter || unverifiedPharmacies || listed.has(s[6])) &&
           (!$('preferredOnly').checked || isPreferred(s)) &&
           s.slice(1, 5).join(' ').toUpperCase().includes(q),
@@ -508,16 +525,17 @@ $('mapArea').onchange = () => {
 export async function restoreListings(county, plans, choices) {
   const matches = new Map();
   let pharmacies;
-  for (const category of [false, 'preferred', true, 'facility']) {
-    const facility = category === 'facility';
+  for (const category of [false, 'preferred', true, 'facility', 'group']) {
+    const group = category === 'group';
+    const facility = group || category === 'facility';
     const clinician = category === true;
-    if (facility && !facilityCounties.has(county)) continue;
+    if (facility && !(group ? groupCounties : facilityCounties).has(county)) continue;
     const wanted = new Set(choices.filter(([, value]) => value === category).map(([label]) => label));
     if (!wanted.size) continue;
     const source = clinician
       ? await readDoctors(county)
       : facility
-        ? await read(county + '/facilities')
+        ? await read(county + (group ? '/groups' : '/facilities'))
         : (pharmacies ??= indexLevels(await read(county)));
     for (const row of clinician ? source.rows : source.sites) {
       const [type, name, address, city, z] = listing(row, source);

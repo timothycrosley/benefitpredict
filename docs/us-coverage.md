@@ -81,6 +81,8 @@ All three standardized patient cost examples (birth, diabetes and fracture) are 
 
 Complete family deductible and out-of-pocket thresholds are available for 5,713 of 6,163 base products. This requires both per-person and group amounts for all medical and drug balances. A missing drug threshold alone does not block a medical estimate.
 
+Practice group directories cover 70,943 locations across 1,017 products in 646 counties and 8 states. The largest compressed county file is 281.6 KiB. A group listing does not establish individual clinician participation.
+
 Separate facility directories contain 173,105 location listings for 3,034 products across 2,404 counties in 40 states. The median compressed file is 0.9 KiB. These listings may overlap the general hospital directory and do not establish individual clinician participation.
 
 The median initial compressed county plan JSON is 15.3 KiB. The largest is 90.6 KiB. This calculation uses gzip level 6 and excludes the application shell and separately loaded data.

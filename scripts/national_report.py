@@ -30,6 +30,10 @@ def report():
     facility_states = set()
     facility_sizes = []
     facility_rows = 0
+    group_plans = set()
+    group_states = set()
+    group_sizes = []
+    group_rows = 0
     audit = json.loads(
         subprocess.check_output(
             ["node", Path(__file__).with_name("national_rx_audit.mjs")]
@@ -107,6 +111,14 @@ def report():
                 ):
                     c["stores"] += 1
             folder = US / "places" / fips
+            practice_file = folder / "groups.json"
+            if practice_file.exists():
+                practice_data = read(practice_file)
+                group_rows += len(practice_data["sites"])
+                group_states.add(code)
+                group_sizes.append(len(gzip.compress(practice_file.read_bytes(), 6)))
+                for ids in practice_data["matches"]:
+                    group_plans.update(ids)
             facilities = folder / "facilities.json"
             if facilities.exists():
                 directory = read(facilities)
@@ -269,6 +281,9 @@ def report():
     )
     print(
         f"\nComplete family deductible and out-of-pocket thresholds are available for {totals['family']:,} of {totals['plans']:,} base products. This requires both per-person and group amounts for all medical and drug balances. A missing drug threshold alone does not block a medical estimate."
+    )
+    print(
+        f"\nPractice group directories cover {group_rows:,} locations across {len(group_plans):,} products in {len(group_sizes):,} counties and {len(group_states)} states. The largest compressed county file is {max(group_sizes) / 1024:.1f} KiB. A group listing does not establish individual clinician participation."
     )
     print(
         f"\nSeparate facility directories contain {facility_rows:,} location listings for {len(facility_plans):,} products across {len(facility_sizes):,} counties in {len(facility_states)} states. The median compressed file is {statistics.median(facility_sizes) / 1024:.1f} KiB. These listings may overlap the general hospital directory and do not establish individual clinician participation."

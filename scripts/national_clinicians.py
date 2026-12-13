@@ -18,23 +18,26 @@ URLS = Path(__file__).with_suffix(".txt").read_text().splitlines() + MIXED_SOURC
 OFFICE_FIRST = "https://s3.us-west-2.amazonaws.com/prd2-directory-generation-service-machine-readable-json/FCNEXT/providers.json"
 
 
-def hcsc_sources(cache):
+def hcsc_sources(cache, *, groups=None):
     """Compare the reviewed medical roster with each insurer's live index."""
     from national_sbc import fetch
 
     required = set()
-    for state in ("mt", "ok", "tx"):
+    category = "GROUP" if groups is not None else "INDIVIDUAL"
+    roster = groups if groups is not None else URLS
+    states = ("mt", "ok", "tx", "il") if groups is not None else ("mt", "ok", "tx")
+    for state in states:
         base = f"https://www.bcbs{state}.com/aca-json/{state}/"
         index = fetch(cache / f"index_{state}.json", base + f"index_{state}.json")
         published = {
             url
             for url in json.loads(index.read_bytes())["provider_urls"]
-            if "medical_provider_INDIVIDUAL" in url
+            if f"medical_provider_{category}" in url
         }
-        reviewed = {url for url in URLS if url.startswith(base)}
+        reviewed = {url for url in roster if url.startswith(base)}
         if not published or published != reviewed:
             raise ValueError(
-                f"Review {state.upper()} Blue Cross clinician file changes"
+                f"Review {state.upper()} Blue Cross {category} file changes"
             )
         required.update(reviewed)
     return required

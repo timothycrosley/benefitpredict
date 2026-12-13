@@ -547,7 +547,9 @@ def test_national_office_map_and_plan_years():
                 assert -90 <= lat <= 90 and -180 <= lon <= 180
             total = 0
             assert {
-                p.stem for p in folder.glob("*.json") if p.stem != "facilities"
+                p.stem
+                for p in folder.glob("*.json")
+                if p.stem not in {"facilities", "groups"}
             } == set(index["groups"]) | {"index"}
             for name in index["groups"]:
                 rows = json.loads((folder / (name + ".json")).read_bytes())
@@ -1897,10 +1899,18 @@ def test_louisiana_retail_schedules():
 
 
 def test_local_facility_networks():
+    check_local_networks("facilities", "37119")
+
+
+def test_local_practice_groups():
+    check_local_networks("groups", "48201")
+
+
+def check_local_networks(directory, example):
     places = SITE / "places"
-    manifest = (places / "facilities.mjs").read_text()
+    manifest = (places / f"{directory}.mjs").read_text()
     counties = json.loads(manifest.split("Set(")[1].split(")")[0])
-    assert sorted(p.parent.name for p in places.glob("*/facilities.json")) == counties
+    assert sorted(p.parent.name for p in places.glob(f"*/{directory}.json")) == counties
     covered = set()
     for state in (SITE / "data").glob("??.json"):
         current = state.parent / (state.stem + "27")
@@ -1917,7 +1927,7 @@ def test_local_facility_networks():
             ids = {
                 p["id"] + ("@27" if current.is_dir() else "") for p in plans["plans"]
             }
-            data = json.loads((places / county / "facilities.json").read_bytes())
+            data = json.loads((places / county / f"{directory}.json").read_bytes())
             assert data["year"] == plans["year"]
             assert data["sites"] and data["matches"]
             assert all(group and set(group) <= ids for group in data["matches"])
@@ -1931,9 +1941,11 @@ def test_local_facility_networks():
                 )
                 assert not phone or re.fullmatch(r"[0-9]{10}", phone)
                 assert 0 <= group < len(data["matches"])
+                if directory == "groups":
+                    assert kind == "Practice group"
                 unique.add((kind, name, street, city, z))
             assert len(unique) == len(data["sites"])
-    assert sorted(covered) == counties and "37119" in covered
+    assert sorted(covered) == counties and example in covered
 
 
 def test_mixed_facility_and_retail_files(monkeypatch, tmp_path):
@@ -1961,6 +1973,50 @@ def test_mixed_facility_and_retail_files(monkeypatch, tmp_path):
         "plans": [{"plan_id": pid, "years": [2027]}],
     }
     assert next(fac.listings(row, postal, catalogs))[3] == {pid}
+    practice = dict(
+        row,
+        type="GROUP",
+        group_name="Example practice",
+        addresses=[dict(address, address1="Ste B")],
+    )
+    (entry,) = fac.listings(practice, postal, catalogs, groups=True)
+    assert entry == (
+        county,
+        (
+            "Practice group",
+            "Example practice",
+            "101 Main St Ste B",
+            "Anchorage",
+            "99501",
+        ),
+        "9075550100",
+        {pid},
+    )
+    for change in [
+        {"type": "FACILITY"},
+        {"npi": ""},
+        {"plans": [{"plan_id": pid, "years": [2026]}]},
+        {"addresses": [dict(address, state="OR")]},
+        {"group_name": ""},
+        {
+            "addresses": [
+                dict(
+                    address, address="TELEMEDICINE PROVIDER", address1="CALL 5551234567"
+                )
+            ]
+        },
+        {"addresses": [dict(address, address="PO Box 12")]},
+        {
+            "addresses": [
+                dict(address, address="101 Main St", address1="Telehealth only")
+            ]
+        },
+        {"facility_type": ["PHARMACY"]},
+    ]:
+        assert not list(
+            fac.listings(dict(practice, **change), postal, catalogs, groups=True)
+        )
+
     for change in [
         {"type": "GROUP"},
         {"facility_type": ["HOSPITAL", "PHARMACY"]},
@@ -2718,6 +2774,18 @@ def test_hcsc_medical_roster(tmp_path, monkeypatch):
     (tmp_path / "index_tx.json").write_text(json.dumps({"provider_urls": files[:-1]}))
     with pytest.raises(ValueError, match="TX"):
         clinicians.hcsc_sources(tmp_path)
+
+    import national_facilities as fac
+
+    for state in ("il", "mt", "ok", "tx"):
+        files = [url for url in fac.GROUPS if f"www.bcbs{state}.com/" in url]
+        (tmp_path / f"index_{state}.json").write_text(
+            json.dumps({"provider_urls": files + ["medical_provider_INDIVIDUAL"]})
+        )
+    assert len(clinicians.hcsc_sources(tmp_path, groups=fac.GROUPS)) == 22
+    (tmp_path / "index_il.json").write_text(json.dumps({"provider_urls": []}))
+    with pytest.raises(ValueError, match="IL"):
+        clinicians.hcsc_sources(tmp_path, groups=fac.GROUPS)
 
 
 def test_hcsc_clinician_plans_are_local():

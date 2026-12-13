@@ -10,11 +10,12 @@ from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 
 import ijson
-from national_clinicians import URLS
+from national_clinicians import URLS, hcsc_sources
 from national_pharmacies import GENERIC_SITES, RETAIL_TYPES
 from national_places import US, save, zip_info
 from national_rx import download, filename
 
+GROUPS = Path(__file__).with_name("national_groups.txt").read_text().splitlines()
 EXTRA = Path(__file__).with_suffix(".txt").read_text().splitlines()
 
 NC = "https://assets.bcbsnc.com/assets/cms/data/providers-"
@@ -172,14 +173,17 @@ def inputs(cache):
             yield filename(cache / "providers", url)
 
 
-def listings(row, postal, catalogs):
-    if row.get("type") != "FACILITY" or not re.fullmatch(
-        r"\d{10}", str(row.get("npi"))
-    ):
+def listings(row, postal, catalogs, *, groups=False):
+    expected = "GROUP" if groups else "FACILITY"
+    if row.get("type") != expected or not re.fullmatch(r"\d{10}", str(row.get("npi"))):
         return
     kinds = {s.strip().upper() for s in row.get("facility_type") or []}
-    kind = next((label for k, label in CATEGORIES.items() if k in kinds), None)
-    name = (row.get("facility_name") or "").strip()
+    kind = (
+        "Practice group"
+        if groups
+        else next((label for k, label in CATEGORIES.items() if k in kinds), None)
+    )
+    name = (row.get("group_name" if groups else "facility_name") or "").strip()
     if not kind or not name or kinds.intersection(RETAIL_TYPES):
         return
     for address in row.get("addresses") or []:
@@ -187,9 +191,26 @@ def listings(row, postal, catalogs):
         z = str(address.get("zip"))[:5]
         county = postal.get((state, z))
         street = " ".join(
-            (address.get(k) or "").strip() for k in ("address", "address_2")
+            (address.get(k) or "").strip()
+            for k in (
+                "address",
+                "address1" if groups and address.get("address1") else "address_2",
+            )
         ).strip()
         if not county or not street:
+            continue
+        # Some group feeds put booking instructions in place of a street.
+        # A service-area ZIP alone is not evidence of a local office.
+        if groups and (
+            not re.search(
+                r"\d|^ONE\b", (address.get("address") or "").strip(), re.IGNORECASE
+            )
+            or re.search(
+                r"\b(?:TELEHEALTH|TELEMEDICINE|VIRTUAL SERVICES ONLY|MOBILE PROVIDER)\b|^P\.? ?O\.? BOX\b",
+                street,
+                re.IGNORECASE,
+            )
+        ):
             continue
         year, ids, suffix = catalogs[county]
         matches = {
@@ -212,7 +233,7 @@ def listings(row, postal, catalogs):
         )
 
 
-def extract(files, postal, catalogs, pharmacies):
+def extract(files, postal, catalogs, pharmacies, groups=False):
     rows = []
     for file in files:
         generic = any(
@@ -227,11 +248,14 @@ def extract(files, postal, catalogs, pharmacies):
                     and str(row.get("npi")) in pharmacies
                 ):
                     continue
-                rows.extend(listings(row, postal, catalogs))
+                if groups and str(row.get("npi")) in pharmacies:
+                    continue
+                rows.extend(listings(row, postal, catalogs, groups=groups))
     return rows
 
 
-def build(cache, raw, out, workers):
+def build(cache, raw, out, workers, *, groups=False):
+    name = "groups" if groups else "facilities"
     catalogs = {}
     states = {}
     for path in sorted((US / "data").glob("??.json")):
@@ -253,15 +277,19 @@ def build(cache, raw, out, workers):
     with (cache / "pharmacies.csv").open() as f:
         pharmacies = {row[-1] for row in csv.reader(f)}
     local = defaultdict(dict)
+    sources = (
+        (filename(cache / "networks", u) for u in GROUPS) if groups else inputs(cache)
+    )
     files = [
-        file if file.exists() else file.with_suffix(".json.gz")
-        for file in inputs(cache)
+        file if file.exists() else file.with_suffix(".json.gz") for file in sources
     ]
     files.sort(key=lambda f: f.stat().st_size, reverse=True)
     # Parse independent feeds in parallel, and merge in a stable order.
     with ProcessPoolExecutor(max_workers=workers) as pool:
         jobs = [
-            pool.submit(extract, files[i::workers], postal, catalogs, pharmacies)
+            pool.submit(
+                extract, files[i::workers], postal, catalogs, pharmacies, groups
+            )
             for i in range(workers)
         ]
         for job in jobs:
@@ -271,31 +299,31 @@ def build(cache, raw, out, workers):
                     phones.add(phone)
                 matched.update(plans)
     if not local:
-        raise ValueError("Empty facility directories")
+        raise ValueError(f"Empty {name} directories")
     for county, entries in sorted(local.items()):
-        groups = {}
+        match_ids = {}
         sites = []
         for site, (phones, ids) in sorted(entries.items()):
-            group = groups.setdefault(tuple(sorted(ids)), len(groups))
+            group = match_ids.setdefault(tuple(sorted(ids)), len(match_ids))
             sites.append([*site, next(iter(phones)) if len(phones) == 1 else "", group])
         save(
-            out / county / "facilities.json",
+            out / county / f"{name}.json",
             {
                 "year": catalogs[county][0],
                 "sites": sites,
-                "matches": list(groups),
+                "matches": list(match_ids),
                 "points": {z: centers[z] for z in sorted({s[4] for s in sites})},
             },
         )
-    (out / "facilities.mjs").write_text(
+    (out / f"{name}.mjs").write_text(
         "export default new Set("
         + json.dumps(sorted(local), separators=(",", ":"))
         + ");\n"
     )
-    for stale in out.glob("[0-9][0-9][0-9][0-9][0-9]/facilities.json"):
+    for stale in out.glob(f"[0-9][0-9][0-9][0-9][0-9]/{name}.json"):
         if stale.parent.name not in local:
             stale.unlink()
-    print(len(local), "counties", sum(map(len, local.values())), "facility listings")
+    print(len(local), "counties", sum(map(len, local.values())), name)
 
 
 if __name__ == "__main__":
@@ -304,9 +332,19 @@ if __name__ == "__main__":
     parser.add_argument("--raw", type=Path)
     parser.add_argument("--out", type=Path, default=US / "places")
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--groups", action="store_true")
     parser.add_argument("--download", action="store_true")
     args = parser.parse_args()
     if args.download:
+        if args.groups:
+            hcsc_sources(args.cache, groups=GROUPS)
         with ThreadPoolExecutor(4) as pool:
-            list(pool.map(lambda u: download(args.cache / "networks", u), EXTRA))
-    build(args.cache, args.raw or args.cache, args.out, args.workers)
+            list(
+                pool.map(
+                    lambda u: download(args.cache / "networks", u),
+                    GROUPS if args.groups else EXTRA,
+                )
+            )
+    build(
+        args.cache, args.raw or args.cache, args.out, args.workers, groups=args.groups
+    )

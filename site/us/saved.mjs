@@ -150,7 +150,10 @@ export function decode(raw) {
       (pair) =>
         Array.isArray(pair) &&
         label(pair[0]) &&
-        (typeof pair[1] === 'boolean' || pair[1] === 'facility' || pair[1] === 'preferred'),
+        (typeof pair[1] === 'boolean' ||
+          pair[1] === 'group' ||
+          pair[1] === 'facility' ||
+          pair[1] === 'preferred'),
     ) ||
     !list(s.basket) ||
     !s.basket.every(
