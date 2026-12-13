@@ -912,3 +912,25 @@ test('Alabama and Wyoming use separate numbered schedules for each variant', () 
   assert.equal(estimateCare(reduced, [fill(reduced, 'FOUR')]), null);
   assert.equal(estimateCare(reduced, [fill(reduced, 'TWO')]).owe, 20);
 });
+
+import { familyGuide } from '../site/us/eligibility.mjs';
+test('Family guide separates pregnancy size, local poverty levels and child age bands', () => {
+  assert.match(familyGuide('AK', 1, null, 1)[0], /2 people · about \$5,072/);
+  assert.match(familyGuide('HI', 1, null, 0)[0], /\$4,712/);
+  assert.match(familyGuide('NM', 2, 0, 0)[1], /Ages 6–18.*240%.*Within/);
+  assert.match(familyGuide('MN', 3, null, 0)[0], /under 2.*283%/);
+  assert.match(familyGuide('FL', 2, null, 0)[1], /Ages 1–18.*210%/);
+  assert.match(familyGuide('TX', 1, 2673.3, 0)[0], /Within/);
+  assert.match(familyGuide('TX', 1, 2673.31, 0)[0], /Close/);
+  assert.match(familyGuide('TX', 1, 2800, 0)[0], /Above/);
+  assert.deepEqual(familyGuide('TX', 1.5, 500, 0), []);
+  assert.deepEqual(familyGuide('TX', 2, 500, -1), []);
+});
+
+test('Adult income guide distinguishes limited pathways and age exceptions', () => {
+  const tx = familyGuide('TX', 3, null, 0).join(' ');
+  assert.match(tx, /Parents and caretaker relatives.*11%/);
+  assert.doesNotMatch(tx, /Adults 19/);
+  assert.match(familyGuide('ME', 2, null, 0).join(' '), /Adults 21–64.*133%.*Ages 19–20.*300%/);
+  assert.match(familyGuide('GA', 1, null, 0).join(' '), /95%.*extra eligibility/);
+});

@@ -48,9 +48,9 @@
         <details id="saved">
           <summary>Save or reopen a comparison</summary>
           <p class="small">
-            Save one comparison in this browser, including household details, income used for savings,
-            expected care, medicines, provider choices and selected plans. Anyone using this browser profile
-            can reopen it. Avoid shared devices.
+            Save one comparison in this browser, including household details, income and pregnancy details
+            entered in the Medicaid guide, expected care, medicines, provider choices and selected plans.
+            Anyone using this browser profile can reopen it. Avoid shared devices.
           </p>
           <p class="small">
             Save again after making changes. HSA inputs, bill details and searches stay out of the saved
@@ -535,6 +535,75 @@
                     </p>
                   </div>
                 </details>
+                <details id="publicGuide">
+                  <summary>Check Medicaid &amp; CHIP</summary>
+                  <p class="hint">
+                    Check 2026 income guidelines for adults, children and pregnancy. This won’t change your
+                    plan prices.
+                  </p>
+                  <label
+                    >Household size<input
+                      id="publicSize"
+                      type="number"
+                      min="1"
+                      max="99"
+                      inputmode="numeric"
+                      autocomplete="off"
+                  /></label>
+                  <p class="hint">
+                    Include people who already have coverage. Leave out babies you’re expecting.
+                  </p>
+                  <label
+                    >Current monthly household income ($, optional)<input
+                      id="publicIncome"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      inputmode="decimal"
+                      autocomplete="off"
+                  /></label>
+                  <p class="hint">
+                    Use modified adjusted gross income (MAGI). Household size and income can differ for each
+                    applicant.
+                  </p>
+                  <label class="check"
+                    ><input id="pregnant" type="checkbox" autocomplete="off" /> Someone is pregnant</label
+                  >
+                  <label id="babiesField" hidden
+                    >Babies expected<input
+                      id="babies"
+                      type="number"
+                      min="1"
+                      max="10"
+                      placeholder="1"
+                      inputmode="numeric"
+                      autocomplete="off"
+                  /></label>
+                  <div id="publicResult" role="status" aria-atomic="true"></div>
+                  <p class="hint">
+                    Adult guidelines cover people who aren’t pregnant and don’t have Medicare. Disability
+                    pathways have separate rules. Effective limits may be up to five percentage points higher.
+                    Rules can differ for teens 14–18 and children with other insurance. States may count
+                    expected babies differently for other family members.
+                  </p>
+                  <p class="hint">
+                    <a
+                      href="https://www.healthcare.gov/medicaid-chip/getting-medicaid-chip/"
+                      target="_blank"
+                      rel="noopener"
+                      >Apply any time or contact your state ↗</a
+                    >
+                    before changing coverage. If someone gets separate coverage, review who’s enrolling and
+                    keep your full tax household size for marketplace savings.
+                  </p>
+                  <a
+                    class="small"
+                    href="https://www.macpac.gov/wp-content/uploads/2026/12/MACSTATS_Dec2026_WEB-508.pdf#page=109"
+                    target="_blank"
+                    rel="noopener"
+                    >2026 state guidelines, Exhibits 35 and 36 ↗</a
+                  >
+                </details>
                 <div hidden id="dcProposedField">
                   <label class="check"
                     ><input type="checkbox" id="dcProposed" /> Include proposed Kaiser premiums</label
@@ -645,6 +714,19 @@
                   </select></label
                 >
                 <p id="description" class="hint"></p>
+                <div id="babyGuide" hidden>
+                  <p class="hint">
+                    Already pregnant? Medicaid or CHIP could lower your costs. If you become pregnant later,
+                    check again.
+                    <a
+                      href="https://www.healthcare.gov/what-if-im-pregnant-or-plan-to-get-pregnant/"
+                      target="_blank"
+                      rel="noopener"
+                      >Coverage can continue after birth ↗</a
+                    >.
+                  </p>
+                  <button type="button" id="checkFamily">Check pregnancy income guidelines</button>
+                </div>
                 <div id="videoOption" hidden>
                   <label class="check"
                     ><input type="checkbox" id="video" autocomplete="off" /> I’d use eligible $0 video

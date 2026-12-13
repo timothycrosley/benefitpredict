@@ -1,3 +1,4 @@
+import { familyGuide } from './eligibility.mjs';
 import { travelFile, travelTerms } from './travel.mjs';
 import { videoFile, videoVisits, videoComparison } from './video.mjs';
 import { withRewards } from './rewards.mjs';
@@ -137,6 +138,9 @@ const pinMedicine = (name, summary, fill) => {
 const premiumQuotes = new Map();
 let videoData, travelData;
 function resetLocation() {
+  resetInputs('publicGuide');
+  $('pregnant').checked = $('publicGuide').open = false;
+  $('publicResult').replaceChildren();
   videoData = travelData = null;
   $('video').checked = false;
   $('rewards').checked = false;
@@ -902,6 +906,40 @@ function hide(message) {
 
 let rareBenefits = new Set();
 let memberCount = 1;
+function updateFamilyGuide() {
+  const pregnant = $('pregnant').checked;
+  $('babiesField').hidden = !pregnant;
+  const result = $('publicResult');
+  result.replaceChildren();
+  const fields = ['publicIncome', 'publicSize', ...(pregnant ? ['babies'] : [])];
+  if (fields.some((id) => !$(id).validity.valid)) {
+    result.textContent = 'Check household size, income and the number of babies expected.';
+    return;
+  }
+  const size = Number($('publicSize').value || $('publicSize').placeholder);
+  const income = $('publicIncome').value === '' ? null : $('publicIncome').valueAsNumber;
+  const babies = pregnant ? Number($('babies').value || 1) : 0;
+  const rows = familyGuide(state.value, size, income, babies);
+  if (!rows.length) {
+    result.textContent = 'Enter a household size to see the guidelines.';
+    return;
+  }
+  const title = document.createElement('strong');
+  title.textContent = states[state.value][0] + ' · 2026 monthly guidelines';
+  result.append(title);
+  for (const row of rows) {
+    const p = document.createElement('p');
+    p.className = 'small';
+    p.textContent = row;
+    result.append(p);
+  }
+}
+$('publicGuide').oninput = updateFamilyGuide;
+$('checkFamily').onclick = () => {
+  $('publicGuide').open = true;
+  $('pregnant').focus();
+  $('publicGuide').scrollIntoView({ block: 'start' });
+};
 function render() {
   if (!plans.length) return;
   if (!age.validity.valid) return hide('Enter a whole age from 18 to 120.');
@@ -968,6 +1006,11 @@ function render() {
       size > 99 ||
       !$('income').value ||
       !$('income').validity.valid);
+  $('publicSize').placeholder = invalidAge
+    ? ''
+    : String(useAid && Number.isInteger(size) && size >= memberCount && size <= 99 ? size : memberCount);
+  $('babyGuide').hidden = scenario !== 0;
+  updateFamilyGuide();
   let local =
     invalidAge || invalidAid ? [] : localPlans(plans, area, postal, ages, scenario, +$('tier').value);
   if (dc)

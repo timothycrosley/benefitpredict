@@ -40,9 +40,13 @@ export function sortBy(key) {
     a.plan.id.localeCompare(b.plan.id);
 }
 
-export function federal2027(rows, state, size, income, ages = []) {
+export function povertyGuideline(state, size) {
   const [base, extra] = state === 'AK' ? [19950, 7100] : state === 'HI' ? [18360, 6530] : [15960, 5680];
-  const percent = (income * 100) / (base + (size - 1) * extra);
+  return base + (size - 1) * extra;
+}
+
+export function federal2027(rows, state, size, income, ages = []) {
+  const percent = (income * 100) / povertyGuideline(state, size);
   if (percent < 100 || (percent > 400 && state !== 'RI')) return null;
   const brackets = [
     [0, 133, 2.15, 2.15],

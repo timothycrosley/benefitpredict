@@ -1332,3 +1332,47 @@ def test_numbered_retail_schedules():
                         assert re.fullmatch(
                             r"(No Charge|\$\d+|\d+%)( after deductible)?", charge
                         )
+
+
+def test_family_income_levels():
+    from scripts.national_eligibility import levels
+
+    data = json.loads(
+        (SITE / "eligibility-data.mjs")
+        .read_text()
+        .split("export default ")[1]
+        .strip()
+        .rstrip(";")
+    )
+    assert data.keys() == STATES.keys()
+    assert all(
+        len(row) == 8
+        and all(100 <= n <= 400 for n in row[:5])
+        and 0 < row[5] <= 133
+        and row[6] in (0, 95, 133)
+        for row in data.values()
+    )
+    assert (
+        levels("CA", "208 208–261 142 142–261 133 108–261 –5 317 208")
+        == data["CA"][:5]
+        == [261, 261, 261, 261, 208]
+    )
+    assert (
+        levels("FL", "206 192–206 140 – 133 112–133 2106 – 191")
+        == data["FL"][:5]
+        == [206, 210, 210, 210, 191]
+    )
+    assert (
+        levels("MN", "275 275–2837 275 – 275 – – 278 278")
+        == data["MN"][:5]
+        == [283, 283, 275, 275, 278]
+    )
+    assert (
+        levels("VA", "143 – 143 – 143 109–143 200 200 143; 200")
+        == data["VA"][:5]
+        == [200] * 5
+    )
+    assert data["ME"][5:] == [100, 133, 300]
+    assert data["FL"][5:] == [22, 0, 22]
+    assert data["UT"][5:] == [33, 133, 0]
+    assert data["GA"][5:] == [25, 95, 0]
