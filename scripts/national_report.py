@@ -70,9 +70,9 @@ def report():
         "Largest county counts show matched pharmacies and clinicians. Connecticut’s historical county boundaries differ from the Census planning regions. [Washington’s separate audit](wa-coverage.md) supplies its plan counts. The detailed totals below the table exclude Washington. The Rates column includes benchmarks. Listings are counted before ZIP restrictions.\n"
     )
     print(
-        "| Market | 2026 selections | Coverage level | Target | Largest county (Rx / clinicians) | Negotiated population | Year | Counties | Plans | With drug lists | With Rx estimates | Rates | Pharmacies | With plan matches | Clinician listings | With plan matches | Hospitals | Health centers |"
+        "| Market | 2026 selections | Coverage level | Target | Largest county (Rx / clinicians) | Negotiated population | Year | Counties | Plans | With drug lists | Complete 2027 lists | With Rx estimates | Rates | Pharmacies | With plan matches | Clinician listings | With plan matches | Hospitals | Health centers |"
     )
-    print("|---" + "|---:" * 17 + "|")
+    print("|---" + "|---:" * 18 + "|")
     for rank, code in enumerate(
         sorted(selections, key=selections.get, reverse=True), 1
     ):
@@ -82,7 +82,7 @@ def report():
         if code == "WA":
             score, n, matched = washington(US.parent / "wa/data")
             print(
-                f"{prefix} {score or '—'} | {target} | King County (see WA audit) | — | 2027 | 39 | {n} | {matched} |"
+                f"{prefix} {score or '—'} | {target} | King County (see WA audit) | — | 2027 | 39 | {n} | {matched} | {matched} |"
                 + " — |" * 8
             )
             continue
@@ -251,6 +251,7 @@ def report():
             docs,
             share,
         )
+        c["completeRx"] = verified
         c["pricedRx"] = audit["states"][code]
         c["denials"] = sum("denied" in p.get("claims", {}) for p in plans.values())
         for k in ["rates", "stores", "docs", "rx", "tiered"]:
@@ -275,6 +276,7 @@ def report():
                     "counties",
                     "plans",
                     "rx",
+                    "completeRx",
                     "pricedRx",
                     "rates",
                     "Pharmacy",

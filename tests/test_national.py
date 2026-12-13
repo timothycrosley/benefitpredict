@@ -375,11 +375,20 @@ def test_nj_2027_premiums():
     assert plans["17970NJ0010003"]["variants"]["06"]["ded"] == [175]
     rx = SITE / "rx/2027"
     mapping = json.loads((rx / "NJ.json").read_bytes())
-    assert set(mapping) == {
-        pid
-        for pid, p in plans.items()
-        if not p.get("localId") or p["issuer"] == "UnitedHealthcare"
-    }
+    assert set(mapping) == plans.keys() - {"NJ27-66778"}
+    horizon = json.loads((rx / (mapping["NJ27-99024"] + ".json")).read_bytes())
+    assert len(horizon["rows"]) == 2878
+    assert sum(k == mapping["NJ27-99024"] for k in mapping.values()) == 8
+    for name, flag in (
+        ("OZEMPIC- semaglutide soln", "1?1"),
+        ("OZEMPIC- semaglutide tab", "0?1"),
+        ("pantoprazole sodium ec tab", "0?1"),
+    ):
+        (i,) = [i for n, i, _ in horizon["rows"] if n.startswith(name)]
+        assert horizon["rules"][i][1] == flag
+    changes = json.loads((rx / (mapping["NJ27-129118"] + ".json")).read_bytes())
+    assert changes["partial"] == "AmeriHealth · January 2027 changes only"
+    assert len(changes["rows"]) == 258
     for key in set(mapping.values()):
         assert json.loads((rx / (key + ".json")).read_bytes())["year"] == 2027
 
