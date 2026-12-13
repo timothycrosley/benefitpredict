@@ -582,11 +582,15 @@ function videoDetails(plan, offers, savings, used) {
   );
   const source = element(
     'a',
-    plan.virtualCare
-      ? 'Highmark Virtual Choice benefits (PDF)'
-      : 'CMS benefits file (ZIP) · ' + plan.id + '-' + (plan.suffix || '01'),
+    plan.links['Member payment summary']
+      ? 'Select Health member payment summary (PDF)'
+      : plan.virtualCare
+        ? 'Highmark Virtual Choice benefits (PDF)'
+        : 'CMS benefits file (ZIP) · ' + plan.id + '-' + (plan.suffix || '01'),
   );
-  source.href = plan.virtualCare ? plan.links['Highmark plan guide'] : videoData.source;
+  source.href = plan.virtualCare
+    ? plan.links['Member payment summary'] || plan.links['Highmark plan guide']
+    : videoData.source;
   box.append(source);
   return box;
 }
@@ -984,8 +988,14 @@ function render() {
   const family = !['NY', 'VT'].includes(state.value);
   $('tierField').hidden = family;
   const dc = state.value === 'DC' && yearNow === 2027;
-  $('dcProposedField').hidden = $('dcSilverField').hidden = !dc;
+  $('dcProposedField').hidden = !dc;
   const colorado = state.value === 'CO' && yearNow === 2027;
+  $('dcSilverField').hidden = !dc && !colorado;
+  if (dc || colorado) {
+    $('silverSource').textContent =
+      'Silver benefits confirmed by ' + (dc ? 'DC Health Link' : 'Connect for Health Colorado');
+    $('silverCarrier').textContent = dc ? 'Kaiser' : 'Select Health';
+  }
   const federal = !colorado && yearNow === 2027 && !isOregon() && state.value !== 'NY' && !dc;
   $('household').querySelector('summary').textContent = federal ? 'Household & savings' : 'Household ages';
   const vermont = state.value === 'VT' && !archive;
@@ -1054,9 +1064,9 @@ function render() {
         premium == null
           ? row
           : { ...row, premium, total: row.care == null ? null : premium * 12 + row.care * 100 };
-      return dc && $('dcSilver').value
-        ? applySavings(current, { credit: 0, variant: $('dcSilver').value }, scenario)
-        : current;
+      if (!$('dcSilver').value || row.plan.metal !== 'Silver') return current;
+      if (colorado && !row.plan.variants) current.plan = { ...row.plan, unverifiedCSR: true };
+      return applySavings(current, { credit: 0, variant: $('dcSilver').value }, scenario);
     });
   const help =
     useAid && !invalidAid && !invalidAge
@@ -1185,7 +1195,11 @@ function render() {
     local.length
   ) {
     const choices = new Set(shared.picks);
-    selected = new Set(local.filter((row) => choices.has(row.plan.id)).map((row) => row.plan.id));
+    selected = new Set(
+      local
+        .filter((row) => choices.has(row.plan.id) || choices.has(row.plan.previousId))
+        .map((row) => row.plan.id),
+    );
     onlySelected = selected.size > 0;
     limit = Math.max(12, selected.size);
     $('sharedStatus').hidden = false;
@@ -2144,6 +2158,9 @@ function priceBill() {
         .join(' · ')
     : '';
   $('billNote').textContent =
+    (p?.links?.['Member payment summary'] && service.value.endsWith(' drugs')
+      ? 'Use the tier for a covered 30-day fill. Confirm specialty rules, drug exceptions and brand substitution charges. '
+      : '') +
     (p?.benefits[service.value + ' (hospital)']
       ? 'This estimate assumes a freestanding clinic or office. For hospital outpatient care, choose the hospital option. '
       : '') +
@@ -2769,7 +2786,8 @@ async function reopen(s) {
     providers.set(label, clinician);
     networks.set(label, matches.get(label) || []);
   }
-  selected = new Set(s.selected);
+  const renamed = new Map(plans.filter((p) => p.previousId).map((p) => [p.previousId, p.id]));
+  selected = new Set(s.selected.map((id) => renamed.get(id) || id));
   onlySelected = s.onlySelected === true;
   if (onlySelected) limit = Math.max(limit, selected.size);
   readyToDisplay = true;

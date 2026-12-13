@@ -253,8 +253,8 @@ def test_nevada_2027_exchange():
         if county == "32003":
             assert len(plans) == 90
     assert (len(unique), total) == (110, 1016)
-    assert sum(bool(p["benefits"]) for p in unique.values()) == 45
-    assert sum(bool(p.get("variants")) for p in unique.values()) == 6
+    assert sum(bool(p["benefits"]) for p in unique.values()) == 55
+    assert sum(bool(p.get("variants")) for p in unique.values()) == 10
     assert unique["95865NV0030018"]["benefits"]["Primary care"] == "50% up to $25"
     assert unique["45142NV0010002"]["benefits"]["Preferred generic drugs"] == "$3"
     rx = SITE / "rx/2027"
@@ -927,7 +927,7 @@ def test_idaho_county_rates_and_silver_documents():
     assert (listings, len(plans)) == (1974, 143)
     assert sum(bool(p["benefits"]) for p in plans.values()) == 128
     assert sum("variants" in p for p in plans.values()) == 52
-    assert sum(not p["localId"] for p in plans.values()) == 68
+    assert sum(not p["localId"] for p in plans.values()) == 105
 
 
 def test_dc_2027_rate_columns_and_benefit_versions():
@@ -1741,9 +1741,11 @@ def test_colorado_marketplace_directory():
                 assert plan["links"]["Summary of benefits"].endswith(
                     plan["id"] + "-01-en-2027.pdf"
                 )
+            elif plan["id"].startswith("55584CO"):
+                assert "Tier 5 drugs" in plan["benefits"]
             else:
                 assert len(plan["benefits"]) == 5
-            assert len(plan["links"]) == 4
+            assert len(plan["links"]) == (5 if plan["id"].startswith("55584CO") else 4)
             assert all(url.startswith("https://") for url in plan["links"].values())
             assert plans.setdefault(plan["id"], plan) == plan
     assert len(plans) == 148
@@ -1961,3 +1963,41 @@ def test_colorado_2027_plan_drug_lists():
                 next(r for n, r in rows.items() if n.startswith("DEXCOM G6 SENSOR"))[1]
                 == "?11"
             )
+
+
+def test_select_health_2027_schedules():
+    from scripts.national_select import DOCUMENTS
+
+    seen = set()
+    for state, n in [("ID", 37), ("NV", 10), ("CO", 22)]:
+        plans = {
+            p["id"]: p
+            for f in (SITE / "data" / (state + "27")).glob("*.json")
+            for p in json.loads(f.read_bytes())["plans"]
+            if p["issuer"] in ("SelectHealth", "Select Health")
+        }
+        assert len(plans) == n
+        for pid, p in plans.items():
+            assert pid[5:7] == state and not p.get("localId")
+            if p["metal"] == "Silver":
+                assert set(p["variants"]) == {"04", "05", "06"}
+            for suffix, v in {"01": p, **p.get("variants", {})}.items():
+                key = pid + "-" + suffix
+                product = DOCUMENTS[key][0]
+                seen.add(key)
+                assert product in (
+                    v.get("payment") or p["links"]["Member payment summary"]
+                )
+                assert product in (
+                    v.get("summary") or p["links"]["Summary of benefits"]
+                )
+                assert all(i is not None for i in v["examples"])
+                assert len(v["ded"]) == len(v["family"]["ded"])
+                assert v["family"]["max"][0][0] == v["max"][0]
+                assert "Tier 5 drugs" in v["benefits"]
+                assert ("Tier 6 drugs" in v["benefits"]) == (
+                    "t6_" in p["links"]["Drug list"]
+                )
+                if "Primary care" in v["virtualCare"]:
+                    assert v["benefits"]["Virtual care"] == "No Charge"
+    assert seen == set(DOCUMENTS) and len(seen) == 153

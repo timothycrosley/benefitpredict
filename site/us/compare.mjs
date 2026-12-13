@@ -145,13 +145,14 @@ export function applySavings(row, aid, scenario) {
                 : base.design
                   ? 'Standard benefits'
                   : 'Summary of benefits']: change.summary,
+              ...(change.payment ? { 'Member payment summary': change.payment } : {}),
               ...(change.sbc ? { 'Summary of benefits': change.sbc } : {}),
             },
           }
         : base;
   const care = scenario === -1 ? 0 : plan.examples[scenario];
   const discount =
-    row.premium == null || plan.metal === 'Catastrophic'
+    row.premium == null || plan.metal === 'Catastrophic' || (!aid.credit && !aid.stateCredit)
       ? 0
       : Math.min(aid.credit + (aid.stateCredit || 0), Math.round(row.premium * plan.ehb));
   const premium = row.premium == null ? null : row.premium - discount;

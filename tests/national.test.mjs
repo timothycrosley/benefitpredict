@@ -1346,3 +1346,20 @@ test('UHC retail costs require the correct plan, variant and published tier', ()
   assert.equal(quote({ ...variant, links: md.links }, 2), null);
   assert.equal(quote({ ...variant, missingReduction: true }, 2), null);
 });
+
+test('Select Health replaces Idaho chart amounts and applies the matching Silver documents', () => {
+  const { plans } = JSON.parse(readFileSync(new URL('../site/us/data/ID27/16001.json', import.meta.url)));
+  const p = plans.find((p) => p.previousId === 'ID27-8ef1b8df71b0');
+  assert.equal(p.id, '26002ID0010012');
+  const reduced = applySavings(price(p, '3', 40, -1), { credit: 0, variant: '05' }, -1).plan;
+  assert.deepEqual(reduced.ded, [2500, 250]);
+  assert.deepEqual(reduced.max, [3500]);
+  assert.equal(reduced.links['Member payment summary'], p.variants['05'].payment);
+  assert.equal(reduced.links['Summary of benefits'], p.variants['05'].summary);
+  const fill = { service: 'Tier 4 drugs', allowed: 150 };
+  assert.equal(estimateCare(reduced, [fill]).owe, 150);
+  assert.equal(estimateCare(reduced, [fill], 250).owe, 30);
+  const blue = plans.find((p) => p.id.startsWith('61589') && p.ded[0] === 5500);
+  assert.equal(estimateCare(blue, [{ service: 'Preferred brand drugs', allowed: 75 }], 1100).owe, 30);
+  assert.equal(estimateCare(blue, [{ service: 'Preferred specialty drugs', allowed: 1000 }], 1100).owe, 300);
+});

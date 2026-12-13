@@ -59,7 +59,7 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 
 4,577 base plans have searchable filing explanations or exclusions. Of those, 1,417 include a note for the preventive care, screening and immunization benefit. Notes can be generic and are separate from the cost-sharing rules.
 
-1,478 base plans have a reviewed $0 virtual visit option. This includes 714 for primary care, 821 for urgent care and 112 for outpatient mental health. A plan can have several options. Provider and service restrictions apply.
+1,543 base plans have a reviewed $0 virtual visit option. This includes 771 for primary care, 884 for urgent care and 120 for outpatient mental health. A plan can have several options. Provider and service restrictions apply.
 
 1,385 base plans match a reviewed 2027 insurer rewards program (Health Perks 363, My Health Pays 538, Oscar Unlocks 484). These are program matches, not individual eligibility determinations. Rewards are excluded by default.
 
@@ -69,9 +69,9 @@ Missing base premiums by market · CO 2,617, DC 11.
 
 Additional care examples can be priced in 2,591 of 2,591 county areas with 2027 data, including 888 with no local rate file. In 1,618 areas at least one example uses only county prices. This tests a complete example for one member on at least one non-catastrophic base plan before ZIP and household filters. Nonlocal samples never count toward the Rates column.
 
-All three standardized patient cost examples (birth, diabetes and fracture) are available for 4,971 of 6,163 base products. Reduced cost-sharing variants are counted separately from their base plan in the calculator and excluded from this count.
+All three standardized patient cost examples (birth, diabetes and fracture) are available for 5,040 of 6,163 base products. Reduced cost-sharing variants are counted separately from their base plan in the calculator and excluded from this count.
 
-Complete family deductible and out-of-pocket thresholds are available for 5,624 of 6,163 base products. This requires both per-person and group amounts for all medical and drug balances. A missing drug threshold alone does not block a medical estimate.
+Complete family deductible and out-of-pocket thresholds are available for 5,641 of 6,163 base products. This requires both per-person and group amounts for all medical and drug balances. A missing drug threshold alone does not block a medical estimate.
 
 Separate facility directories contain 137,594 location listings for 2,405 products across 2,163 counties in 33 states. The median compressed file is 0.8 KiB. These listings may overlap the general hospital directory and do not establish individual clinician participation.
 
@@ -89,7 +89,7 @@ Using the 2026-12-09 CMS price snapshot, 3,983 products match an insurer list, i
 
 Another 45 Kaiser plans support a prescription estimate using a pharmacy quote for a single listed tier (DC 11, GA 24, MD 10). The check uses gabapentin. These lists omit strengths, so the Rx estimates column excludes them. Confirm the dose and formulation before relying on a quote.
 
-5,049 plans have at least one searchable additional benefit. California, Colorado, DC, Georgia, Idaho, Maryland, Nevada, New Jersey, New York, Oregon, Pennsylvania, Rhode Island and Vermont use 2027 state files. Their historical 2026 catalogs are excluded from the totals.
+5,012 plans have at least one searchable additional benefit. California, Colorado, DC, Georgia, Idaho, Maryland, Nevada, New Jersey, New York, Oregon, Pennsylvania, Rhode Island and Vermont use 2027 state files. Their historical 2026 catalogs are excluded from the totals.
 
 6,163 plans across 3,104 county areas. 4,527 plans have matched drug lists and 3,454 include insurer-level denial counts. 1,853 counties have rate examples.
 

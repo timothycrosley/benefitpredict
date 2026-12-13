@@ -14,10 +14,12 @@ if __package__:
     from .national import SITE, save
     from .national_oregon import CURVE
     from .national_sbc import examples, fetch
+    from .national_select import attach
 else:
     from national import SITE, save
     from national_oregon import CURVE
     from national_sbc import examples, fetch
+    from national_select import attach
 
 BASE = "https://apps.doi.idaho.gov/main/publicforms/RateReview?Indiv=Yes&Group=&Year=2027&PM.County={}&submit=Show"
 DOCS = json.loads(Path(__file__).with_name("national_idaho_sources.json").read_bytes())
@@ -98,19 +100,6 @@ BLUE = {
     5500: (10000, "25", "55", "50", None, "40%d", None, "15"),
     7100: (8850, "15", "50", "70", "40%d", "40%d", "40%d", "15"),
     2000: (8000, "20", "50", "35", None, "20%d", None, "0"),
-}
-SELECT = {
-    7750: (11500, 1950, "30d", "70d", "70d", "600d", "75d", "50%d"),
-    12000: (12000, None, "45", "125", "125", "0d", "75", "0d"),
-    8700: (8700, None, "0d", "0d", "0d", "0d", "0d", "0d"),
-    7500: (11000, 2500, "40", "90d", "70", "600d", "75", "50%d"),
-    6000: (12000, 2500, "50", "100", "60d", "600d", "0d", "50%d"),
-    5500: (9900, 2500, "30", "55", "55", "600d", "40", "200d"),
-    4500: (9900, 1500, "30", "75", "75", "400d", "65", "50%d"),
-    3500: (9900, 2200, "30", "70", "70", "500d", "45", "50%d"),
-    0: (9900, 3500, "35", "70", "70", "1000", "40", "500"),
-    1500: (9000, 400, "15", "40", "40", "400d", "0", "20%d"),
-    1450: (9000, 500, "20", "40", "40", "400d", "0", "20%d"),
 }
 MODA = {
     1250: (9000, "15", "30", "15%d", "15%d", "5"),
@@ -219,28 +208,6 @@ def luke_rates(cache):
 
 # In increasing order of assistance (73%, 87%, 94%). Each document
 # replaces the whole service table, including prescription rules.
-SELECT_SILVER = {
-    5500: [
-        (5000, 9000, 25, 40, "400d", 20, "200d", 2500, 5, 25),
-        (3500, 3250, 15, 35, "350d", 10, "150d", 250, 5, 10),
-        (0, 3250, 10, 20, 150, 5, 100, 0, 0, 10),
-    ],
-    4500: [
-        (3600, 8900, 15, 50, "350d", 60, "40%d", 1500, 5, 25),
-        (1500, 3400, 0, 40, "300d", 25, "30%d", 350, 5, 10),
-        (0, 3400, 0, 30, 150, 15, 0, 0, 0, 5),
-    ],
-    3500: [
-        (3000, 9000, 20, 60, "450d", 45, "40%d", 1500, 5, 25),
-        (500, 3500, 10, 30, "350d", 15, "30%d", 200, 5, 20),
-        (0, 3250, 0, 20, 150, 15, "20%", 0, 0, 10),
-    ],
-    0: [
-        (0, 9300, 35, 70, 1000, 25, 475, 3500, 5, 25),
-        (0, 3400, 15, 50, 400, 20, 275, 700, 5, 15),
-        (0, 2000, 5, 40, 150, 0, 125, 0, 0, 5),
-    ],
-}
 BLUE_SILVER = {
     3200: [
         (3200, 8400, 20, 65, 40, None, 55, 400, 20, 1200),
@@ -289,6 +256,41 @@ COOP_SILVER = {
 }
 
 
+# Blue Cross in-network prescription rows, keyed by marketing deductible
+# and variant. Order: nonpreferred generic, preferred and nonpreferred brand,
+# preferred and nonpreferred specialty. The first generic is in BLUE above.
+BLUE_RX = {
+    12000: [("0d",) * 5],
+    6250: [("10d", "30d", "50d", "30%d", "50%d")],
+    8000: [(30, "60d", "80d", "30%d", "50%d")],
+    2000: [(10, "30d", "50d", "30%d", "50%d")],
+    5500: [
+        (20, "30d", "50d", "30%d", "50%d"),
+        (20, "30d", "50d", "30%d", "50%d"),
+        (15, "30d", "50d", "30%d", "50%d"),
+        (10, "30d", "50d", "30%d", "50%d"),
+    ],
+    3200: [
+        (25, "40d", "60d", "30%d", "50%d"),
+        (25, "40d", "60d", "30%d", "50%d"),
+        (15, "30d", "50d", "30%d", "50%d"),
+        (10, "30d", "50d", "30%d", "50%d"),
+    ],
+    4000: [
+        (20, "20%d", "40%d", "30%d", "50%d"),
+        (20, "20%d", "40%d", "30%d", "50%d"),
+        (8, "20%", "40%", "30%", "50%"),
+        (8, "20%", "40%", "30%", "50%"),
+    ],
+    7100: [
+        (25, "30%d", "50%d", "40%d", "50%d"),
+        (20, "30%d", "50%d", "40%d", "50%d"),
+        (15, "30%d", "50%d", "40%d", "50%d"),
+        (10, "30%", "50%", "40%", "50%"),
+    ],
+}
+
+
 def reductions(plan, texts):
     issuer = plan["issuer"]
     base = plan["ded"][0]
@@ -297,13 +299,7 @@ def reductions(plan, texts):
         zip(("04", "05", "06"), (73, 87, 94), strict=True)
     ):
         v = {"hsa": False}
-        if issuer == "SelectHealth":
-            d, m, pc, sp, er, lab, img, rx, t2, t3 = SELECT_SILVER[base][i]
-            svc = benefits(v, d, m, pc, sp, sp, er, lab, img, rx=rx)
-            svc["Tier 2 drugs"] = rule(t2)
-            svc["Tier 3 drugs"] = rule(t3)
-            key = "select"
-        elif issuer.startswith("Blue Cross"):
+        if issuer.startswith("Blue Cross"):
             key = plan["id"] + "-" + suffix
             d, m, pc, sp, uc, er, lab, img, generic, rx = BLUE_SILVER[base][i]
             assert (
@@ -333,8 +329,8 @@ def reductions(plan, texts):
             return
         if not issuer.startswith("Blue Cross"):
             svc["Outpatient mental health"] = rule(pc)
-        v["summary"] = DOCS[key][0] + ("#page=2" if key == "select" else "")
-        v["examples"] = [None] * 3 if key == "select" else examples(texts[key])
+        v["summary"] = DOCS[key][0]
+        v["examples"] = examples(texts[key])
         variants[suffix] = v
     plan["variants"] = variants
 
@@ -404,21 +400,8 @@ def base_plan(issuer, name, metal, texts):
         if ded == 12000:
             p["earlyCopay"] = 30
     elif issuer == "SelectHealth":
-        links["Plan comparison"] = DOCS["select"][0]
         p["network"] = name.removeprefix("Select Health ").split()[0]
-        ded = 0 if "Copay" in name else int(re.search(r"\d+", name)[0])
-        limit, rx, *fees = SELECT[ded]
-        svc = benefits(p, ded, limit, *fees, rx=rx)
-        svc["Outpatient mental health"] = (
-            rule("25") if ded == 1500 else svc["Primary care"]
-        )
-        svc["Tier 2 drugs"] = rule(
-            "0d" if ded == 8700 else "15" if metal == "Bronze" else "5"
-        )
-        svc["Tier 3 drugs"] = rule(
-            "0d" if ded == 8700 else "35" if metal == "Bronze" else "25"
-        )
-        p["includes"] = ["$0 eligible virtual medical visits"]
+        return p
     elif issuer.startswith("Moda"):
         links["Plan comparison"] = DOCS["moda"][0]
         p["network"] = "Moda Select Idaho"
@@ -483,6 +466,20 @@ def base_plan(issuer, name, metal, texts):
         raise ValueError(issuer)
     if metal == "Silver":
         reductions(p, texts)
+    if issuer.startswith("Blue Cross"):
+        labels = (
+            "Non-preferred generic drugs",
+            "Preferred brand drugs",
+            "Non-preferred brand drugs",
+            "Preferred specialty drugs",
+            "Non-preferred specialty drugs",
+        )
+        for target, codes in zip(
+            [p, *p.get("variants", {}).values()], BLUE_RX[ded], strict=True
+        ):
+            target["benefits"].update(
+                {name: rule(code) for name, code in zip(labels, codes, strict=True)}
+            )
     return p
 
 
@@ -517,6 +514,7 @@ def build(cache):
     rates = luke_rates(cache)
     plans = {}
     output = {}
+    listings = {}
     for fips, (county, area, _) in json.loads(
         (SITE / "data/ID.json").read_bytes()
     ).items():
@@ -533,15 +531,22 @@ def build(cache):
             if band is None:
                 band = [(cents * k + 639) // 1278 for k in AGE]
             assert band[26] == cents and 10000 < cents < 250000
-            rows.append(
+            rows.append((p, band))
+        listings[fips] = (area, url, rows)
+    attach(cache / "selecthealth", "ID", plans.values())
+    for fips, (area, url, rows) in listings.items():
+        assert rows and len(rows) == len({p["id"] for p, _ in rows})
+        output[fips] = {
+            "year": 2027,
+            "plans": [
                 {
                     **p,
                     "rates": {area: band},
                     "links": {**p["links"], "County rates": url},
                 }
-            )
-        assert rows and len(rows) == len({p["id"] for p in rows})
-        output[fips] = {"year": 2027, "plans": rows}
+                for p, band in rows
+            ],
+        }
     assert len(output) == 44 and len(plans) == 143
     return output
 

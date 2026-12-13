@@ -71,7 +71,7 @@ export function parseShortlist(hash) {
 export function snapshot({ state, county, year, selected, onlySelected, basket, medicines, providers }, get) {
   const inputs = {};
   for (const key of fields) {
-    if (key === 'dcSilver' && (state !== 'DC' || year !== 2027)) continue;
+    if (key === 'dcSilver' && (!['DC', 'CO'].includes(state) || year !== 2027)) continue;
     if (key === 'babies' && !get('pregnant').checked) continue;
     const field = get(key);
     if (

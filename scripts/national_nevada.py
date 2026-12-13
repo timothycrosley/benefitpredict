@@ -9,8 +9,10 @@ from pathlib import Path
 
 if __package__:
     from .national_sbc import ambetter, fetch, numbers, text_pdf
+    from .national_select import attach
 else:
     from national_sbc import ambetter, fetch, numbers, text_pdf
+    from national_select import attach
 
 US = Path(__file__).resolve().parents[1] / "site/us"
 SOURCE = "https://di.nv.gov/nv/r/doi/insurance-rates/health-insurance-rates"
@@ -164,6 +166,7 @@ def catalog(cache):
         assert key[:-1] == base
         by_county[county].append((key, plan))
     assert len(products) == len({p["id"] for p, _ in products.values()}) == 110
+    attach(cache / "selecthealth", "NV", (p for p, _ in products.values()))
     return by_county
 
 

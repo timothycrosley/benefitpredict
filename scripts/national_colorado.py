@@ -10,8 +10,10 @@ from pathlib import Path
 
 if __package__:
     from .national_sbc import fetch
+    from .national_select import attach
 else:
     from national_sbc import fetch
+    from national_select import attach
 
 US = Path(__file__).resolve().parents[1] / "site/us/data"
 HOST = "https://coloradohealthinsurance.com"
@@ -158,6 +160,7 @@ def verify_kaiser(cache, plans):
 def build(cache):
     plans = directory(fetch(cache / "plans", HOST + "/plans").read_text())
     verify_kaiser(cache, plans)
+    attach(cache / "selecthealth", "CO", (p for p, _ in plans.values()))
     report = fetch(cache / "report.csv", REPORT + ".csv")
     counties = json.loads((US / "CO.json").read_text())
     result = {}
