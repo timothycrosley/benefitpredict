@@ -12,6 +12,7 @@ const fields = [
   'tier',
   'dependents',
   'scenario',
+  'rewards',
   'company',
   'metal',
   'type',

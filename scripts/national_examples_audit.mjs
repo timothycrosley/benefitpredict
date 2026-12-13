@@ -1,3 +1,4 @@
+import { program } from '../site/us/rewards.mjs';
 // Measure whether a county can price at least one full example for a standard plan.
 // This is before ZIP, household and user filters. Nonlocal prices never count as local.
 import { readFileSync, existsSync } from 'node:fs';
@@ -6,6 +7,7 @@ import { estimateCare, hasSupplement, premiumFor } from '../site/us/compare.mjs'
 const file = (name) => new URL('../site/us/' + name + '.json', import.meta.url);
 const read = (name) => JSON.parse(readFileSync(file(name)));
 const { codes, counties, kaiser } = read('prices/index');
+const rewards = new Map();
 const result = {
   missingPremiums: {},
   listings: 0,
@@ -28,6 +30,8 @@ for (const state of Object.keys(read('data/states'))) {
     const codesForCounty = typeof region === 'string' ? [region] : [...new Set(Object.values(region))];
     result.listings += plans.length;
     for (const plan of plans) {
+      const offer = program(plan, state, year);
+      if (offer) rewards.set(plan.id, offer.name);
       if (!codesForCounty.some((code) => premiumFor(plan.rates[code], [40]) != null)) {
         result.missingPremiums[state] = (result.missingPremiums[state] || 0) + 1;
       }
@@ -55,4 +59,6 @@ for (const state of Object.keys(read('data/states'))) {
     if (available.some(([, items]) => items.some((i) => i.nonlocal))) result.mixed++;
   }
 }
+result.rewards = {};
+for (const name of rewards.values()) result.rewards[name] = (result.rewards[name] ?? 0) + 1;
 console.log(JSON.stringify(result));

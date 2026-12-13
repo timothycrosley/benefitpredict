@@ -161,6 +161,12 @@ def report():
     print(
         f"\n{totals['filings']:,} base plans have searchable filing explanations or exclusions. Of those, {totals['prevention']:,} include a note for the preventive care, screening and immunization benefit. Notes can be generic and are separate from the cost-sharing rules."
     )
+    rewards = examples["rewards"]
+    print(
+        f"\n{sum(rewards.values()):,} base plans match a reviewed 2027 insurer rewards program ("
+        + ", ".join(f"{name} {count:,}" for name, count in sorted(rewards.items()))
+        + "). These are program matches, not individual eligibility determinations. Rewards are excluded by default."
+    )
     missing = examples["missingPremiums"]
     priced = examples["listings"] - sum(missing.values())
     print(

@@ -602,6 +602,27 @@
                   <button type="button" id="clearHsa" class="secondary">Clear HSA amounts</button>
                 </details>
                 <h2>Compare yearly costs</h2>
+                <div id="rewardOption" hidden>
+                  <label class="check"
+                    ><input type="checkbox" id="rewards" autocomplete="off" /> Include rewards in my yearly
+                    estimate</label
+                  >
+                  <p class="hint" id="rewardHint"></p>
+                  <details>
+                    <summary>How rewards affect the comparison</summary>
+                    <p>
+                      Assumes every enrolled adult qualifies for and completes all activities. We subtract the
+                      estimated value from annual costs, down to $0. Premiums, deductibles and care prices
+                      stay the same.
+                    </p>
+                    <p>
+                      Rewards may be restricted cards or points. Check each program’s rules, deadlines and
+                      availability before relying on it. We count only the programs listed here. Others may
+                      exist.
+                    </p>
+                    <div id="rewardSources"></div>
+                  </details>
+                </div>
                 <label
                   >Care example<select id="scenario">
                     <option value="-1">Premiums only</option>

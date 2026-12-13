@@ -765,3 +765,45 @@ test('Connecticut standard designs price covered services separately from histor
     8500,
   );
 });
+
+import { program, withRewards } from '../site/us/rewards.mjs';
+
+test('Rewards apply after care and savings without changing bills or pricing unknown plans', () => {
+  const plan = { id: '70525AR0070264', issuer: 'Ambetter from Arkansas Health & Wellness' };
+  const row = { plan, total: 150025, care: 1200.25, premium: 2500 };
+  const run = (enabled, total = row.total) =>
+    withRewards({ ...row, total }, 'AR', 2027, [17, 18, 47], enabled);
+  assert.equal(run(false).total, row.total);
+  assert.equal(run(true).reward.potential, 1000);
+  assert.equal(run(true).total, 50025);
+  assert.equal(run(true).care, row.care);
+  assert.equal(run(true).premium, row.premium);
+  assert.equal(run(true, 10000).total, 0);
+  assert.equal(run(true, 10000).reward.credit, 10000);
+  assert.equal(run(true, null).total, null);
+  assert.equal(run(true, null).reward.credit, 0);
+  const ca = program(
+    { id: '67138CA0520029', issuer: 'Health Net HMO', name: 'Bronze 60 Ambetter HMO' },
+    'CA',
+    2027,
+  );
+  assert.equal(ca.value, 100);
+  assert.equal(ca.estimated, true);
+  assert.equal(program(plan, 'AR', 2026), null);
+  assert.equal(program(plan, 'AL', 2027), null);
+  assert.equal(program({ ...plan, id: '99999AR0000001' }, 'AR', 2027), null);
+  assert.equal(program({ id: '23818NJ0010002', issuer: 'Oscar' }, 'NJ', 2027).value, 375);
+});
+
+test('Health Perks excludes unavailable activities by state and network', () => {
+  const uhc = {
+    issuer: 'UnitedHealthcare',
+    id: '40220TX0080032',
+    name: 'UHC Kelsey Seybold Bronze Copay Focus',
+  };
+  assert.equal(program(uhc, 'TX', 2027).value, 225);
+  assert.equal(program({ ...uhc, name: 'UHC Other Copay Focus' }, 'TX', 2027).value, 275);
+  assert.equal(program({ ...uhc, id: 'NJ27-60358' }, 'NJ', 2027).value, 225);
+  assert.equal(program({ ...uhc, id: '54235NY0010001' }, 'NY', 2027), null);
+  assert.equal(program({ ...uhc, issuer: 'Unrelated' }, 'TX', 2027), null);
+});

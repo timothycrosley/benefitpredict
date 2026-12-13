@@ -103,6 +103,16 @@ Historical catalogs are available for CA, CO, CT, DC, GA, ID, IL, KY, MA, MD, ME
 - PAP equipment uses home-setting HCPCS prices. Only RR monthly rental prices qualify for machines and only NU purchase prices qualify for new supplies. The twelve-month rental preset is an editable example. Verify the actual term, approval rules and replacement limits. The specialty registry uses `specialties-v2.parquet` so an older cache cannot silently omit sleep, cardiac, digestive or equipment specialists.
 - Use the related-specialty median for three or more distinct billing groups. Otherwise label the broader schedule median. The bill estimator shows the allowed amount per service and estimated patient total for the selected quantity. The plan comparison uses a common fallback when no matching schedule has at least three groups. Ambetter supplies that fallback when it has all required codes, then Kaiser. Personal quotes override the bill estimate.
 
+## Optional rewards
+
+The 2027 comparison matches reviewed marketplace issuer IDs and names to public program terms. **Include rewards in my yearly estimate** assumes every enrolled adult qualifies and completes the available activities. The calculator subtracts up to the annual estimate after savings and care. It leaves unknown estimates unavailable, never changes premiums or care prices, and applies no amounts to unmatched plans. The option defaults off and is included in an explicit local save only.
+
+- [UnitedHealthcare Health Perks](https://www.uhc.com/individuals-families/aca-marketplace) lists $275 per qualifying adult. Exclude New York and Massachusetts. Deduct the unavailable $50 activity in New Jersey and for Texas Kelsey-Seybold Copay Focus plans.
+- [Oscar Unlocks](https://www.hioscar.com/blog/unlock-your-best-health-and-some-cool-perks-with-oscar-unlocks) describes up to $375 per eligible adult. [Terms](https://www.hioscar.com/get-coverage/oscar-unlocks/oscar-unlocks-terms-and-conditions/) restrict premium redemption in New Jersey.
+- [Ambetter My Health Pays](https://www.ambetterhealth.com/en/programs-savings/my-health-pays/) describes $500 or more for qualifying members. Use $500 as an illustration per adult where the state program page lists this figure. California is listed in the national program directory but has no confirmed 2027 maximum here, so it uses a labeled $100 estimate per adult. Redemption restrictions apply, including no premium payments in Arizona or Nevada.
+
+Review program terms and issuer identifiers in `site/us/rewards.mjs` for each new year. The coverage audit counts unique plans using the same matching logic as the calculator.
+
 ## Connecticut standard designs
 
 The Connecticut county view includes a separate 2027 calculator using [Access Health CT standard designs](https://agency.accesshealthct.com/healthplaninformation). It compares repeated visits for one medical service and optional personal premium quotes for one person. The estimates start with an unused deductible and spending limit. They exclude drug costs, family balances, additional services and nonstandard plans. Confirm the exact design, network and Silver eligibility with Access Health CT.

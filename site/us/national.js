@@ -1,3 +1,4 @@
+import { withRewards } from './rewards.mjs';
 import approvalMarkets from './approvals/markets.mjs';
 import { hsaProjection, checkLine } from './checks.mjs';
 import { storageKey, snapshot, decode, restoreFields, shortlist, parseShortlist } from './saved.mjs';
@@ -131,6 +132,7 @@ const pinMedicine = (name, summary, fill) => {
 };
 const premiumQuotes = new Map();
 function resetLocation() {
+  $('rewards').checked = false;
   $('standardDesigns').open = false;
   $('standardDesigns').hidden = true;
   $('standardDesigns').querySelector('div').replaceChildren();
@@ -508,7 +510,36 @@ $('clearLine').onclick = () => {
   reviewLine();
 };
 
-function card({ plan: p, premium, care, total, ded, max, discount, group, breakdown }, scenario) {
+function rewardDetails(offer) {
+  const box = element('details');
+  const value = offer.estimated ? 'estimated ' : 'up to ';
+  box.append(
+    element(
+      'summary',
+      offer.name +
+        ' · ' +
+        value +
+        amount(offer.potential) +
+        ' for ' +
+        offer.adults +
+        (offer.adults === 1 ? ' adult' : ' adults'),
+    ),
+  );
+  box.append(element('p', offer.detail, 'small'));
+  for (const [title, url] of [
+    ['Program details', offer.source],
+    ['Terms', offer.terms],
+  ]) {
+    if (!url) continue;
+    const a = element('a', title + ' ↗');
+    a.href = url;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    box.append(a);
+  }
+  return box;
+}
+function card({ plan: p, premium, care, total, ded, max, discount, group, breakdown, reward }, scenario) {
   const article = element('article', null, 'panel');
   const meta = [
     p.issuer,
@@ -539,6 +570,20 @@ function card({ plan: p, premium, care, total, ded, max, discount, group, breakd
     metric(group ? 'Family out-of-pocket limit' : 'Out-of-pocket limit', amount(max)),
   );
   article.append(metrics);
+  if (reward) {
+    if (reward.credit)
+      article.append(
+        element(
+          'p',
+          monthly(total + reward.credit) +
+            ' before rewards − ' +
+            monthly(reward.credit) +
+            ' estimated rewards',
+          'small',
+        ),
+      );
+    article.append(rewardDetails(reward));
+  }
   const illustration = hsaNote(p, care, scenario);
   if (illustration) article.append(element('p', illustration, 'small'));
   if (premiumsOnly(p))
@@ -958,6 +1003,22 @@ function render() {
       };
     });
   }
+  local = local.map((row) => withRewards(row, state.value, yearNow, ages, $('rewards').checked));
+  const offers = new Map();
+  let eligiblePlans = 0;
+  for (const { reward } of local) {
+    if (!reward) continue;
+    eligiblePlans++;
+    offers.set(reward.detail, reward);
+  }
+  $('rewardOption').hidden = !offers.size;
+  $('rewardHint').textContent =
+    'Program estimates for ' +
+    eligiblePlans +
+    ' of ' +
+    local.length +
+    ' plans. Assumes full participation. Bills stay the same.';
+  $('rewardSources').replaceChildren(...Array.from(offers.values(), rewardDetails));
   if (
     shared &&
     shared.state === state.value &&
@@ -1152,6 +1213,8 @@ function render() {
       : scenario < 0
         ? '12 months of premiums. Care costs are excluded.'
         : '12 months of premiums plus the plan’s standardized example for one person. Your actual costs may differ.';
+  if ($('rewards').checked && offers.size)
+    $('description').textContent += ' Estimated rewards reduce the annual total where available.';
   const usesSamples =
     scenario === -2 && basket.some((i) => i.nonlocal || /^(Multi-state|In-state) sample/.test(i.reference));
   if (usesSamples) {
@@ -1263,9 +1326,11 @@ function render() {
               ' of ' +
               matches.length +
               ' plans priced'
-          : scenario === -1
-            ? 'Lowest priced annual premium'
-            : 'Lowest priced annual estimate',
+          : $('rewards').checked && matches.some((row) => row.reward?.credit)
+            ? 'Lowest annual estimate after rewards'
+            : scenario === -1
+              ? 'Lowest priced annual premium'
+              : 'Lowest priced annual estimate',
         'eyebrow',
       ),
       element('h2', best.plan.name),
@@ -1276,6 +1341,9 @@ function render() {
           monthly(best.premium) +
           ' monthly premium' +
           (scenario === -1 ? ' · Care costs excluded' : ' · ' + amount(best.care) + ' for care') +
+          (best.reward?.credit
+            ? ' · Includes ' + monthly(best.reward.credit) + ' in estimated ' + best.reward.name + ' rewards'
+            : '') +
           ' · ' +
           yearNow,
         'small',
@@ -1499,6 +1567,8 @@ function renderGuide() {
   } else {
     box.append(element('p', 'Ask the insurer for this plan’s benefit summary and coverage rules.'));
   }
+  const offer = priced.find((row) => row.plan.id === p.id)?.reward;
+  if (offer) box.append(rewardDetails(offer));
   addPlanLinks(box, p);
 }
 const benefitQuery = { value: '' };
@@ -2182,6 +2252,7 @@ for (const id of [
   'aid',
   'zip',
   'scenario',
+  'rewards',
   'sort',
   'company',
   'metal',
