@@ -20,6 +20,7 @@ const fields = [
   'hsa',
   'cat',
   'includes',
+  'travel',
   'drugFilter',
   'sort',
 ];

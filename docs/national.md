@@ -156,3 +156,9 @@ For a clinician-only refresh after the registry and plan extraction steps, set `
 The script downloads plan and geographic files, extracts pharmacies, joins issuer lists, builds county maps and clinician files, processes pricing with the Rust ingester, and regenerates the report. Reuse a directory only to resume that snapshot. Missing issuer endpoints can reduce coverage without stopping the run. Review the log and compare the report against the previous snapshot before publishing. Check source years, ratings, subsidies, and the build date in site/us/national.js. Washington’s scheduled job does not refresh the national preview.
 
 County catalogs have automated consistency checks. Individual insurer documents still need review. Remaining gaps include current state exchange adapters, plan-specific provider prices, additional formularies and networks, state assistance, travel benefits and rewards.
+
+## Care away from home
+
+Run `python scripts/national_travel.py "$cache"` after building the CMS county catalogs. The comparison loads one state and year of deduplicated [CMS plan attributes](https://www.cms.gov/marketplace/resources/data/public-use-files) with the county. It displays the issuer’s out-of-service-area description for the exact plan variant. Supplemental state catalogs do not inherit historical terms.
+
+The routine-care filter requires reviewed plan language. A national network flag, PPO label or emergency benefit alone is insufficient. Review new descriptions and issuer IDs before extending the rules in `scripts/national_travel.py`. The filter changes which plans appear. It does not estimate prices outside the selected county.

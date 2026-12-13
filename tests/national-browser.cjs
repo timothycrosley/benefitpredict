@@ -962,6 +962,18 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     assert.equal(await page.locator('.designGrid input').first().inputValue(), '');
     assert.match(await page.textContent('#standardDesigns'), /779.51/);
     assert.match(await page.textContent('#year'), /2026 historical/);
+    await page.selectOption('#state', 'ND');
+    await page.selectOption('#county', '38051');
+    await page.waitForSelector('#travel option[value="Participating BlueCard PPO providers"]', {
+      state: 'attached',
+    });
+    if (!(await page.locator('#filters').evaluate((el) => el.open))) await page.click('#filters > summary');
+    await page.selectOption('#travel', 'Participating BlueCard PPO providers');
+    assert.ok((await page.locator('article').count()) > 0);
+    for (const card of await page.locator('article').allTextContents())
+      assert.match(card, /BlueCard PPO Network/);
+    await audit();
+    assert.deepEqual(errors, []);
     await page.selectOption('#state', 'WA');
     await page.waitForURL(origin + '/wa/');
     console.log('National browser checks passed');

@@ -687,6 +687,23 @@
                   <label>Insurance company<select id="company"></select></label>
                   <label>Metal level<select id="metal"></select></label>
                   <label>Plan type<select id="type"></select></label>
+                  <div id="travelField" hidden>
+                    <label>Routine care away from home<select id="travel"></select></label>
+                    <p class="hint">
+                      Only plans with explicit travel benefits match this filter. Other plans may qualify.
+                      Confirm the provider and location before booking.
+                    </p>
+                  </div>
+                  <p id="travelMissing" class="hint" hidden>
+                    Travel terms couldn’t load. Check your plan documents.
+                  </p>
+                  <p class="hint">
+                    <a href="https://www.healthcare.gov/using-marketplace-coverage/getting-emergency-care/"
+                      >Emergency room care</a
+                    >
+                    is covered across the US at in-network cost sharing. Routine care may be limited to your
+                    plan’s service area.
+                  </p>
                   <div id="coverageFilter">
                     <label>Covered benefit<select id="includes"></select></label>
                     <p class="hint">

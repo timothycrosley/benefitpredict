@@ -1,3 +1,4 @@
+import { travelFile, travelTerms } from './travel.mjs';
 import { videoFile, videoVisits, videoComparison } from './video.mjs';
 import { withRewards } from './rewards.mjs';
 import approvalMarkets from './approvals/markets.mjs';
@@ -132,9 +133,9 @@ const pinMedicine = (name, summary, fill) => {
   $('medList').scrollIntoView({ block: 'nearest' });
 };
 const premiumQuotes = new Map();
-let videoData;
+let videoData, travelData;
 function resetLocation() {
-  videoData = null;
+  videoData = travelData = null;
   $('video').checked = false;
   $('rewards').checked = false;
   $('standardDesigns').open = false;
@@ -514,6 +515,25 @@ $('clearLine').onclick = () => {
   reviewLine();
 };
 
+function addTravel(container, plan) {
+  const terms = travelTerms(travelData, plan);
+  if (!terms) return;
+  const [text, access] = terms;
+  const box = element('details');
+  box.append(
+    element('summary', 'Care away from home' + (access ? ' · ' + access : '')),
+    element('p', text),
+    element(
+      'p',
+      'Check the exact location, provider and service with the insurer before scheduling routine care.',
+      'small',
+    ),
+  );
+  const source = element('a', 'CMS plan filing (ZIP) · ' + plan.id + '-' + (plan.suffix || '01'));
+  source.href = travelData.source;
+  box.append(source);
+  container.append(box);
+}
 function videoDetails(plan, offers, savings, used) {
   const box = element('details');
   box.append(
@@ -614,6 +634,7 @@ function card(
     metric(group ? 'Family out-of-pocket limit' : 'Out-of-pocket limit', amount(max)),
   );
   article.append(metrics);
+  addTravel(article, p);
   const offers = videoVisits(videoData, p);
   if (offers) article.append(videoDetails(p, offers, videoSavings, videoServices));
   if (reward) {
@@ -1318,6 +1339,16 @@ function render() {
   rareBenefits = new Set([...counts].filter(([, n]) => n < local.length / 2).map(([name]) => name));
   const previous = $('includes').value;
   if (!invalidAge && !invalidAid) {
+    const options = [
+      ...new Set(local.map(({ plan }) => travelTerms(travelData, plan)?.[1]).filter(Boolean)),
+    ].sort();
+    const previousTravel = $('travel').value;
+    $('travelField').hidden = !options.length;
+    $('travel').replaceChildren(
+      new Option('All plans', ''),
+      ...options.map((label) => new Option(label, label)),
+    );
+    if (options.includes(previousTravel)) $('travel').value = previousTravel;
     $('coverageFilter').hidden = !counts.size;
     $('includes').replaceChildren(
       new Option('Any benefit', ''),
@@ -1338,6 +1369,7 @@ function render() {
             return rules?.length && (drugFilter === 'listed' || rules.every(([, flags]) => flags[0] === '0'));
           })) &&
         (!$('includes').value || p.includes?.includes($('includes').value)) &&
+        (!$('travel').value || travelTerms(travelData, p)?.[1] === $('travel').value) &&
         (!$('hsa').checked || p.hsa) &&
         ($('cat').checked || p.metal !== 'Catastrophic') &&
         Object.entries(filters).every(([id, key]) => !$(id).value || $(id).value === p[key]),
@@ -1347,7 +1379,11 @@ function render() {
   $('filters').querySelector('summary').textContent =
     'Filter plans' +
     (matches.length < local.length &&
-    (drugFilter || $('includes').value || $('hsa').checked || Object.keys(filters).some((id) => $(id).value))
+    (drugFilter ||
+      $('travel').value ||
+      $('includes').value ||
+      $('hsa').checked ||
+      Object.keys(filters).some((id) => $(id).value))
       ? ' · Active'
       : '');
   $('count').textContent = matches.length + (matches.length === 1 ? ' plan' : ' plans');
@@ -1638,6 +1674,7 @@ function renderGuide() {
   if (video) box.append(videoDetails(p, video));
   const offer = priced.find((row) => row.plan.id === p.id)?.reward;
   if (offer) box.append(rewardDetails(offer));
+  addTravel(box, p);
   addPlanLinks(box, p);
 }
 const benefitQuery = { value: '' };
@@ -2070,7 +2107,7 @@ function resetFilters() {
     $(id).replaceChildren(new Option('All', ''), ...values.filter(Boolean).map((v) => new Option(v, v)));
   }
   $('drugFilter').value = '';
-  $('includes').value = '';
+  $('travel').value = $('includes').value = '';
   $('cat').checked = $('hsa').checked = false;
   limit = 12;
 }
@@ -2109,12 +2146,15 @@ async function selectCounty() {
   $('standardDesigns').hidden = state.value !== 'CT';
   const [name, region, file] = counties[id];
   try {
-    const [data, video] = await Promise.all([
+    const [data, travel, video] = await Promise.all([
       load(currentSupplement() ? state.value + '27/' + id : state.value + '/' + file),
+      travelFile(state.value, currentSupplement() ? 2027 : states[state.value][1]),
       videoFile(state.value, currentSupplement() ? 2027 : states[state.value][1]),
     ]);
     if (current !== request) return;
     if (data.year !== (currentSupplement() ? 2027 : states[state.value][1])) throw new Error('Year mismatch');
+    travelData = travel;
+    $('travelMissing').hidden = !travel?.unavailable;
     videoData = video;
     $('videoMissing').hidden = !video?.unavailable;
     area = data.areas || region;
@@ -2344,6 +2384,7 @@ for (const id of [
   'type',
   'drugFilter',
   'includes',
+  'travel',
   'cat',
   'hsa',
 ])

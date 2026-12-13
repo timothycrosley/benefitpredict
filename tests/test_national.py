@@ -1163,3 +1163,33 @@ def test_virtual_visit_evidence_and_exceptions():
         assert not offers({"notes": [changed]}, [0])
         if changed[0] == sample[0]:
             assert not offers({"notes": [sample, changed]}, [0, 1])
+
+
+def test_travel_filings():
+    from scripts.national_travel import access
+
+    root = SITE / "travel"
+    markets = json.loads(
+        (root / "markets.mjs").read_text().split("default ")[1].strip(";\n")
+    )
+    assert sorted(p.stem for p in root.glob("*.json")) == markets
+    assert len(markets) == 50
+    for key in markets:
+        data = json.loads((root / (key + ".json")).read_bytes())
+        assert data["source"].startswith(
+            ("https://download.cms.gov/", "https://www.cms.gov/")
+        )
+        for pid, index in data["plans"].items():
+            assert pid[5:7] == key[:2] and pid[-2:] in {"01", "04", "05", "06"}
+            text, label = data["terms"][index]
+            assert text
+            if "emergency only" in text.lower() or "only in emergent" in text.lower():
+                assert not label
+    r = {
+        "issuerid": "37160",
+        "plantype": "PPO",
+        "nationalnetwork": "Yes",
+        "outofserviceareacoverage": "Yes",
+    }
+    assert not access(r, "Emergency and urgent services only")
+    assert not access(r, "BlueCard PPO")

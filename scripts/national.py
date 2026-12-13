@@ -434,6 +434,17 @@ def benefit_limits(row):
     return info
 
 
+def individual_variant(r):
+    return not (
+        r["marketcoverage"] != "Individual"
+        or r["dentalonlyplan"] != "No"
+        or r["planid"][-2:] not in ("01", "04", "05", "06")
+        or r["childonlyoffering"] == "Allows Child-Only"
+        or re.search(r"child[ -]?only", r["planmarketingname"], re.IGNORECASE)
+        or r["qhpnonqhptypeid"] not in ("Both", "On the Exchange")
+    )
+
+
 def read_plans(files, companies, counties, areas, year, federal, ratings, evidence):
     service = service_areas(files("service-area", "serviceareas"), counties)
     networks = {
@@ -443,14 +454,7 @@ def read_plans(files, companies, counties, areas, year, federal, ratings, eviden
     variants = defaultdict(dict)
     locations = defaultdict(dict)
     for r in files("plan-attributes", "plans"):
-        if (
-            r["marketcoverage"] != "Individual"
-            or r["dentalonlyplan"] != "No"
-            or r["planid"][-2:] not in ("01", "04", "05", "06")
-            or r["childonlyoffering"] == "Allows Child-Only"
-            or re.search(r"child[ -]?only", r["planmarketingname"], re.IGNORECASE)
-            or r["qhpnonqhptypeid"] not in ("Both", "On the Exchange")
-        ):
+        if not individual_variant(r):
             continue
         state, issuer, pid = r["statecode"], r["issuerid"], r["standardcomponentid"]
         if federal and year == 2026 and state != "OR":

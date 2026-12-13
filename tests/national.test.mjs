@@ -840,3 +840,20 @@ test('Virtual care is matched to the exact service and Silver variant, and the y
   );
   assert.equal(videoComparison(p, [visits[1]], 1, offers).videoSavings, undefined);
 });
+
+import { travelTerms } from '../site/us/travel.mjs';
+test('Travel rules require the selected cost-sharing variant and never infer access from PPO status', () => {
+  const file = {
+    plans: { 'one-01': 0, 'one-04': 1 },
+    terms: [
+      ['Emergency only', ''],
+      ['Participating providers', 'PPO'],
+    ],
+  };
+  const p = { id: 'one', type: 'PPO' };
+  assert.deepEqual(travelTerms(file, p), file.terms[0]);
+  assert.deepEqual(travelTerms(file, { ...p, suffix: '04' }), file.terms[1]);
+  assert.equal(travelTerms(file, { ...p, suffix: '05' }), null);
+  assert.equal(travelTerms(file, { ...p, missingReduction: true }), null);
+  assert.equal(travelTerms(null, p), null);
+});
