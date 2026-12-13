@@ -32,7 +32,7 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 | Missouri | 2027 | 115 | 98 | 82 | 82 | 109 | 1,622 | 1,042 | 65,009 | 13,179 | 116 | 481 |
 | Montana | 2027 | 56 | 73 | 60 | 60 | 0 | 344 | 191 | 13,395 | 0 | 62 | 131 |
 | Nebraska | 2027 | 93 | 127 | 117 | 117 | 85 | 581 | 340 | 19,935 | 8,717 | 91 | 87 |
-| Nevada | 2027 | 17 | 110 | 18 | 14 | 16 | 646 | 416 | 20,690 | 3,818 | 46 | 74 |
+| Nevada | 2027 | 17 | 110 | 18 | 18 | 16 | 646 | 416 | 20,690 | 3,818 | 46 | 74 |
 | New Hampshire | 2027 | 10 | 28 | 12 | 12 | 0 | 321 | 190 | 16,220 | 0 | 26 | 72 |
 | New Jersey | 2027 | 21 | 40 | 14 | 14 | 17 | 2,960 | 1,544 | 100,256 | 10,784 | 74 | 150 |
 | New Mexico | 2026 | 33 | 25 | 8 | 6 | 0 | 410 | 246 | 17,681 | 0 | 44 | 245 |
@@ -83,7 +83,7 @@ Local pricing covers 99 billing codes across the available schedules. 3,839 base
 
 Ambetter supplies billing group rates in 1,608 counties and Kaiser in 115. Both have data in 30 counties. Moda supplies billing group rates in 78 counties. Sanford adds county benchmarks in 93 counties without a direct plan match. These examples do not establish that a specific office provides a service.
 
-Using the 2026-12-09 CMS price snapshot, 3,983 products match an insurer list, including 1,146 priced per gram or milliliter. Of the matched products, 3,943 have an interpretable cost-sharing rule on at least one standard plan. The Rx estimates column counts the 4,020 plans with at least one such product. Individual restrictions, differing rules and missing local matches can still prevent a specific estimate.
+Using the 2026-12-09 CMS price snapshot, 3,983 products match an insurer list, including 1,146 priced per gram or milliliter. Of the matched products, 3,943 have an interpretable cost-sharing rule on at least one standard plan. The Rx estimates column counts the 4,024 plans with at least one such product. Individual restrictions, differing rules and missing local matches can still prevent a specific estimate.
 
 5,049 plans have at least one searchable additional benefit. California, Colorado, DC, Georgia, Idaho, Maryland, Nevada, New Jersey, New York, Oregon, Pennsylvania, Rhode Island and Vermont use 2027 state files. Their historical 2026 catalogs are excluded from the totals.
 

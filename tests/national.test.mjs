@@ -1159,3 +1159,53 @@ test('Highmark regional schedules price all 120 standard and 72 reduced designs'
   assert.equal(videoComparison(virtual, items, 1, videoVisits(null, virtual)).videoSavings, 35);
   assert.equal(videoVisits(null, ne), null);
 });
+
+test('Ambetter 2027 matches five retail tiers to each NV and PA benefit summary', () => {
+  const read = (name) =>
+    JSON.parse(readFileSync(new URL('../site/us/data/' + name + '.json', import.meta.url)));
+  const plans = new Map();
+  for (const state of ['NV', 'PA']) {
+    for (const county of Object.keys(read(state))) {
+      for (const p of read(state + '27/' + county).plans) {
+        if (/^(45142NV|15983PA)/.test(p.id)) plans.set(p.id, p);
+      }
+    }
+  }
+  assert.equal(plans.size, 26);
+  let total = 0;
+  for (const base of plans.values()) {
+    const row = price(base, Object.keys(base.rates)[0], 40, -1);
+    for (const variant of [null, ...Object.keys(base.variants || {})]) {
+      const p = variant ? applySavings(row, { credit: 0, variant }, -1).plan : base;
+      total++;
+      assert.equal(Object.keys(p.benefits).length, 20);
+      for (const service of Object.keys(p.benefits)) {
+        assert.ok(estimateCare(p, [{ service, allowed: 200 }]), p.id + service);
+      }
+      const fill = (tier) => ({ rules: new Map([[p.id, [[tier, '000']]]]), allowed: 100 });
+      for (const tier of [
+        'PREFERREDGENERIC',
+        'GENERIC',
+        'PREFERREDBRAND',
+        'NON-PREFERREDGENERIC-NON-PREFERREDBRAND',
+        'SPECIALTYDRUGS',
+      ]) {
+        assert.ok(estimateCare(p, [fill(tier)]), p.id + tier);
+        assert.equal(estimateCare({ ...p, links: {} }, [fill(tier)]), null);
+      }
+      if (p.id === '45142NV0010002' && !variant) {
+        assert.equal(estimateCare(p, [fill('GENERIC')]).owe, 15);
+        assert.equal(estimateCare(p, [fill('SPECIALTYDRUGS')]).owe, 100);
+        assert.equal(estimateCare(p, [fill('SPECIALTYDRUGS')], p.ded[0], p.ded[0]).owe, 0);
+      }
+      if (p.id === '15983PA0010002') {
+        assert.equal(estimateCare(p, [fill('PREFERREDBRAND')]).owe, 30);
+        assert.equal(
+          estimateCare(p, [fill('NON-PREFERREDGENERIC-NON-PREFERREDBRAND')], p.ded[0], p.ded[0]).owe,
+          25,
+        );
+      }
+    }
+  }
+  assert.equal(total, 56);
+});

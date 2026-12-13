@@ -286,9 +286,21 @@ export function planDrugRules(plan, rules, productName) {
   });
 }
 
-// Match the current variant and summary before using the four-tier schedule.
+// Match the current variant and summary before using a published schedule.
 // The same HIOS ID can have different benefits in an older catalog.
 export function verifiedTierService(plan, tier) {
+  if (/^(45142NV|15983PA)/.test(plan.id)) {
+    const expected = 'https://api.centene.com/SBC/2027/' + plan.id + '-' + (plan.suffix || '01') + '.pdf';
+    if (plan.missingReduction || plan.links?.['Summary of benefits'] !== expected) return null;
+    const service = new Map([
+      ['PREFERREDGENERIC', 'Preferred generic drugs'],
+      ['GENERIC', 'Generic drugs'],
+      ['PREFERREDBRAND', 'Preferred brand drugs'],
+      ['NON-PREFERREDGENERIC-NON-PREFERREDBRAND', 'Non-preferred generic and brand drugs'],
+      ['SPECIALTYDRUGS', 'Specialty drugs'],
+    ]).get(tier);
+    return service && plan.benefits[service] ? service : null;
+  }
   if (
     plan.id?.startsWith('21032CO') &&
     plan.links?.['Summary of benefits']?.endsWith('/2027/' + plan.id + '-01-en-2027.pdf') &&
@@ -338,7 +350,8 @@ export function drugService(plan, entries) {
   if (!entries || entries.length !== 1) return null;
   // California publishes the numbered tiers directly in its benefit designs.
   const tier = entries[0][0];
-  if (plan.id?.startsWith('21032CO') || tier.startsWith('TIER-')) return verifiedTierService(plan, tier);
+  if (/^(21032CO|45142NV|15983PA)/.test(plan.id) || tier.startsWith('TIER-'))
+    return verifiedTierService(plan, tier);
   if (/^Tier [1-4]$/.test(tier) && /^(40513|70285|67138)CA/.test(plan.id) && plan.benefits[tier + ' drugs'])
     return tier + ' drugs';
   const key = entries[0][0]

@@ -70,6 +70,95 @@ def text_pdf(cache, url):
     return subprocess.check_output(["pdftotext", "-layout", path, "-"], text=True)
 
 
+def ambetter_benefits(path, ded):
+    # 2027 NV and PA share a landscape grid. The cost column stays in the
+    # same physical position even when a tier wraps onto the next page.
+    def extract(x, width):
+        return subprocess.check_output(
+            [
+                "pdftotext",
+                "-layout",
+                "-f",
+                "2",
+                "-l",
+                "5",
+                "-x",
+                str(x),
+                "-W",
+                str(width),
+                "-H",
+                "600",
+                path,
+                "-",
+            ],
+            text=True,
+        )
+
+    services = " ".join(extract(151, 114).split()).replace("Services You May Need ", "")
+    if (
+        "Primary care visit to treat an injury or illness Specialist visit Preventive care/screening/ "
+        "immunization Diagnostic test (x-ray, blood work) Imaging (CT/PET scans, MRIs) Generic drugs "
+        "Preferred brand drugs Non-preferred brand drugs and Non- preferred generic drugs. Specialty drugs "
+        "Facility fee (e.g., ambulatory surgery center) Physician/surgeon fees Emergency room care "
+        "Emergency medical transportation Urgent care Facility fee (e.g., hospital room) "
+        "Physician/surgeon fees Outpatient services Inpatient services"
+    ) not in services:
+        raise ValueError(f"Review Ambetter service order in {path}")
+
+    raw = extract(269, 133)
+    column = " ".join(
+        " ".join(page.split("least)")[-1] for page in raw.split("\f")).split()
+    )
+    column = column.replace("x- ray", "x-ray").split("; Other Outpatient Services:")[0]
+    values = []
+
+    def charge(match):
+        amount, waived = match.groups()
+        value = amount.split()[0] if amount != "No charge" else "No Charge"
+        values.append(value + (" after deductible" if ded and not waived else ""))
+        return "@"
+
+    layout = re.sub(
+        r"(No charge|\$\d+ Copay / (?:visit|prescription)|\d+% Coinsurance)(; deductible does not apply)?",
+        charge,
+        column,
+    )
+    if (
+        layout
+        != (
+            "@ @ @ @ for laboratory & professional services @ for x-ray & diagnostic imaging "
+            "@ for laboratory & professional services and x-ray & diagnostic imaging at other places of service "
+            "@ Tier 1a - Preferred Generic Retail: @ Tier 1b - Generic Retail: @ Tier 2 - Retail: @ "
+            "Tier 3 - Retail: @ Tier 4 - Retail: @ @ @ @ @ @ @ @ Office Visit: @"
+        )
+        or values[2] != "No Charge"
+    ):
+        raise ValueError(f"Review Ambetter in-network schedule in {path}")
+    labels = [
+        "Primary care",
+        "Specialist",
+        "Eligible preventive care",
+        "Lab tests",
+        "X-rays",
+        "Hospital outpatient diagnostics",
+        "Imaging",
+        "Preferred generic drugs",
+        "Generic drugs",
+        "Preferred brand drugs",
+        "Non-preferred generic and brand drugs",
+        "Specialty drugs",
+        "Outpatient facility fee",
+        "Outpatient surgery professional fee",
+        "Emergency room",
+        "Emergency ambulance",
+        "Urgent care",
+        "Inpatient hospital stay",
+        "Inpatient physician and surgery fees",
+        "Outpatient mental health",
+    ]
+    return dict(zip(labels, values, strict=True))
+
+
 def ambetter(cache, p):
     state = p["id"][5:7]
     assert state in ("NV", "PA")
@@ -110,49 +199,7 @@ def ambetter(cache, p):
             family={"ded": [[ded, family]], "max": [[cap, family_cap]]},
         )
         target["examples"] = examples(text)
-        page = raw.split("\f")[1]
-        left = next(
-            l.index("Specialist visit")
-            for l in page.splitlines()
-            if "Specialist visit" in l
-        )
-        col = (
-            " ".join(
-                " ".join(l[left + 25 : left + 56] for l in page.splitlines()).split()
-            )
-            .split("least)")[-1]
-            .strip()
-        )
-        benefits = {"Eligible preventive care": "No Charge"}
-        for label in ("Primary care", "Specialist"):
-            match = re.match(
-                r"(No charge|\$\d+ Copay / visit)(; deductible does not apply)? ", col
-            )
-            assert match, (code, col[:120])
-            value = match[1].split()[0] if match[1].startswith("$") else "No Charge"
-            benefits[label] = value + (
-                " after deductible" if ded and not match[2] else ""
-            )
-            col = col[match.end() :]
-        assert col.startswith("No charge")
-        # Read the retail rows only when both the tier and deductible terms are explicit.
-        rx = " ".join(
-            " ".join(l[49:79] for l in raw.split("\f")[2].splitlines()).split()
-        )
-        for tier, label in [
-            ("Tier 1a - Preferred Generic Retail", "Preferred generic drugs"),
-            ("Tier 1b - Generic Retail", "Generic drugs"),
-        ]:
-            match = re.search(
-                tier
-                + r": (No charge|\$\d+ Copay / prescription); deductible does not apply",
-                rx,
-            )
-            if match:
-                benefits[label] = (
-                    match[1].split()[0] if match[1].startswith("$") else "No Charge"
-                )
-        target["benefits"] = benefits
+        target["benefits"] = ambetter_benefits(cache / (code + ".pdf"), ded)
     p.pop("unverifiedCSR", None)
 
 
