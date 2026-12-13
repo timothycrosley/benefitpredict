@@ -2277,6 +2277,21 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
       }
       await audit();
     }
+    await page.selectOption('#state', 'WI');
+    await page.selectOption('#county', '55061');
+    await mode('medicines');
+    await page.waitForSelector('#drug:enabled');
+    await page.fill('#drug', 'clopidogrel 75mg');
+    await page
+      .locator('#drugChoices button')
+      .filter({ hasText: /clopidogrel 75 MG Oral Tablet/i })
+      .first()
+      .click();
+    await page.fill('#rxPrice', '100');
+    const primeDrug = page.locator('#drugPlans article').filter({ hasText: '38345WI0240009' });
+    assert.match(await primeDrug.textContent(), /Tier 2 · Preferred generic.*First fill/);
+    assert.ok(await primeDrug.locator('a[href$="2027-prime-4-tier-formulary.pdf#page=31"]').count());
+    await audit();
     await page.selectOption('#state', 'ND');
     assert.ok(!urls.some((url) => url.includes('/prices/sanford/')));
     await page.selectOption('#county', '38017');

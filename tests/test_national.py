@@ -3674,3 +3674,27 @@ def test_fhcp_dose_rules_and_exchange_summaries():
         tier = "Tier 2" if name == "Standard_Formulary" else "Tier 3"
         assert doses["251872"] == doses["314200"] == [tier, "000", "PDF page 81"]
         assert doses["197806"][0] == "Tier 2"
+
+
+def test_prime_network_drug_rules():
+    from scripts.national_dean import LISTS
+
+    refs = json.loads((SITE / "rx/WI.json").read_bytes())
+    for brand, (prefixes, count, url, _, totals) in LISTS.items():
+        keys = [key for pid, key in refs.items() if pid.startswith(prefixes)]
+        assert len(keys) == count and len(set(keys)) == 1
+        data = json.loads((SITE / f"rx/{keys[0]}.json").read_bytes())
+        assert data["sources"] == [url] and len(data["rows"]) == sum(totals)
+        rules = {name: data["rules"][r] for name, r, _ in data["rows"]}
+        tier, flags, note = rules["baclofen oral soln 10MG/5ML (BACLOFEN equiv)"]
+        assert tier.startswith("Tier 3" if brand == "DeanCare" else "Tier 4")
+        assert flags == "?00" and "age 9 years and older" in note
+        assert rules["pantoprazole EC tab (PROTONIX equiv)"][2].startswith(
+            "Strength unspecified"
+        )
+        assert (
+            rules["pantoprazole sodium packet (PROTONIX PAK equiv)"][0] == "Not covered"
+        )
+        assert ["clopidogrel oral tablet 75 mg", "309362"] in [
+            dose for doses in data["strengths"].values() for dose in doses
+        ]

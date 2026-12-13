@@ -2739,3 +2739,16 @@ test('FHCP uses the benefit summary for 1340 and 1211, and each variant’s pref
   assert.equal(standard.variants['06'].benefits['Tier 2 drugs'], 'No Charge');
   assert.equal(service(standard, 'Tier 6'), null);
 });
+
+test('Wisconsin Prime retail pricing checks the network within the shared issuer', () => {
+  const read = (path) =>
+    JSON.parse(readFileSync(new URL('../site/us/data/' + path + '.json', import.meta.url)));
+  const base = read('WI/' + read('WI')['55061'][2]).plans.find((p) => p.id.startsWith('38345WI024'));
+  const service = (p) => drugService(p, [['Tier 2 · Preferred generic', '000']]);
+  assert.equal(service(base), 'Generic drugs');
+  assert.equal(
+    service({ ...base, links: { ...base.links, 'Drug list': 'https://www.DeanCare.com/WIDrugList-2027' } }),
+    null,
+  );
+  assert.equal(service({ ...base, suffix: '05' }), null);
+});

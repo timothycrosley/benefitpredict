@@ -560,11 +560,21 @@ function careSourceNV(plan) {
   return plan.links?.['Summary of benefits'] === file;
 }
 
-const medica = /^(53461MO|73751ND|20305NE|57845WI)/;
+const medica = /^(53461MO|73751ND|20305NE|57845WI|38345WI(?:001|008|024))/;
 
 // CMS lists redirect URLs. Link the same state and year's reviewed document directly.
 export function medicaList(plan) {
   if (!medica.test(plan.id)) return;
+  if (plan.id.startsWith('38345WI')) {
+    const prevea = plan.id.startsWith('38345WI024');
+    const brand = prevea ? 'Prevea360' : 'DeanCare';
+    const pdf = prevea
+      ? 'https://www.prevea360.com/mediafiles/prevea360.com/formulary/2027-prime-4-tier-formulary.pdf'
+      : 'https://www.deancare.com/mediafiles/deancare.com/medialibrary/formulary/dean-2027-prime-4-tier-formulary.pdf';
+    return [pdf, 'https://www.' + brand + '.com/WIDrugList-2027'].includes(plan.links?.['Drug list'])
+      ? pdf
+      : undefined;
+  }
   const state = plan.id.slice(5, 7);
   const document =
     'https://www.medica.com/-/media/Documents/Pharmacy/Individual/2027/2027-IFB-Formulary-' + state + '.pdf';

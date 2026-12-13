@@ -637,7 +637,7 @@ export async function start(state, county, year, rows, add) {
         if (!priceIds.has(name)) priceIds.set(name, code);
         else if (priceIds.get(name) !== code) priceIds.set(name, null);
         if (!legacy) names.add(name);
-        if (data.rules[i][2]?.startsWith('Strength unspecified')) unspecified.add(name);
+        if (data.rules[i][2]?.includes('Strength unspecified')) unspecified.add(name);
         if (raw !== name) {
           if (!aliases.has(raw)) aliases.set(raw, new Set());
           aliases.get(raw).add(name);
