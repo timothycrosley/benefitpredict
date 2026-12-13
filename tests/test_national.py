@@ -896,3 +896,41 @@ def test_idaho_county_rates_and_silver_documents():
     assert sum(bool(p["benefits"]) for p in plans.values()) == 128
     assert sum("variants" in p for p in plans.values()) == 52
     assert sum(not p["localId"] for p in plans.values()) == 68
+
+
+def test_dc_2027_rate_columns_and_benefit_versions():
+    root = SITE / "data"
+    data = json.loads((root / "DC27/11001.json").read_bytes())
+    assert data["year"] == 2027
+    plans = data["plans"]
+    assert len(plans) == len({p["id"] for p in plans}) == 24
+    care = {p["name"]: p for p in plans if p.get("localId")}
+    assert len(care) == 13
+    # Carrier rate booklet pp. 18–19. Use names to catch reversed HSA pairs.
+    for title, hmo, ppo in [
+        ("HSA Bronze 6500 Virtual Connect Plus", 55464, 61311),
+        ("Essential Bronze 7500", 58311, 62486),
+        ("Essential Silver 4850", 67777, 72732),
+        ("HSA Gold 1750 Virtual Connect Plus", 75787, 83302),
+        ("Essential Gold 500", 81765, 88993),
+        ("Essential Platinum 0", 93498, 100851),
+    ]:
+        for network, cents in [("BlueChoice HMO", hmo), ("BluePreferred PPO", ppo)]:
+            band = care[network + " " + title]["rates"]["1"]
+            assert len(band) == 51 and band[26] == cents and band == sorted(band)
+            assert len(set(band[:7])) == 1
+    assert (
+        care["BlueChoice HMO Young Adult 12000 Virtual Connect Plus"]["rates"]["1"][26]
+        == 28946
+    )
+    kp = [p for p in plans if not p.get("localId")]
+    assert sum(len(p.get("variants", {})) for p in kp) == 9
+    for p in kp:
+        assert not p["rates"] and p["rateExamples"]["27"]
+        assert p["id"] + "-01" in p["links"]["Summary of benefits"]
+        assert all(v is not None for v in p["examples"])
+        if p["metal"] == "Silver":
+            assert set(p["variants"]) == {"04", "05", "06"}
+            for key, v in p["variants"].items():
+                assert p["id"] + "-" + key in v["summary"]
+                assert all(x is not None for x in v["examples"])

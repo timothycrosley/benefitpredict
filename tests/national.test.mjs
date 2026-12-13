@@ -605,3 +605,28 @@ test('Idaho uses carrier rates and per-member shared visit allowances', () => {
   assert.equal(unavailable.plan.missingReduction, true);
   assert.equal(estimateCare(unavailable.plan, [primary]), null);
 });
+
+test('DC separates rate examples from premiums, shared visits and aggregate deductibles', () => {
+  const { plans } = JSON.parse(readFileSync(new URL('../site/us/data/DC27/11001.json', import.meta.url)));
+  const find = (id) => plans.find((p) => p.id === id);
+  const virtual = find('94506DC0390016');
+  const mental = { service: 'Outpatient mental health', allowed: 180 };
+  const visit = { service: 'Primary care', allowed: 150 };
+  const base = price(virtual, '1', 40, -1);
+  assert.equal(base.premium, null);
+  assert.equal(base.total, null);
+  assert.equal(estimateCare(virtual, [visit, mental]).owe, 180);
+  const reduced = applySavings(base, { credit: 0, variant: '06' }, -1);
+  assert.equal(estimateCare(reduced.plan, [mental, visit]).owe, 15);
+  assert.equal(reduced.total, null);
+  assert.equal(estimateCare(find('94506DC0390013'), [visit], 1800, 1800, 2).owe, 150);
+  assert.equal(estimateCare(find('94506DC0390013'), [visit], 1800, 1800, 1).owe, 25);
+  const silver = find('DC27-CF05');
+  assert.equal(price(silver, '1', [40, 18, 12, 8, 4], -1).premium, 67777 + 3 * 45463);
+  assert.equal(
+    applySavings(price(silver, '1', 40, -1), { credit: 0, variant: '05' }, -1).plan.missingReduction,
+    true,
+  );
+  assert.ok(shortlist('DC', '11001', 2027, [silver.id, virtual.id]));
+  assert.equal(shortlist('DC', '11001', 2026, [silver.id]), null);
+});

@@ -1,6 +1,7 @@
 import { storageKey, snapshot, decode, restoreFields, shortlist, parseShortlist } from './saved.mjs';
 import { showStateHelp } from './assistance.js';
 import {
+  hasSupplement,
   localPlans,
   sortBy,
   applySavings,
@@ -60,7 +61,6 @@ const exchanges = {
   VA: 'https://www.marketplace.virginia.gov/',
 };
 let archive = false;
-const hasSupplement = (code) => ['OR', 'CA', 'GA', 'RI', 'NJ', 'NV', 'PA', 'VT', 'NY', 'ID'].includes(code);
 const currentSupplement = () => hasSupplement(state.value) && !archive;
 const isOregon = () => state.value === 'OR' && !archive;
 function mode(id, directoryPlan, fromBill = false) {
@@ -124,7 +124,11 @@ const pinMedicine = (name, summary, fill) => {
   render();
   $('medList').scrollIntoView({ block: 'nearest' });
 };
+const premiumQuotes = new Map();
 function resetLocation() {
+  premiumQuotes.clear();
+  $('dcSilver').value = '';
+  $('dcSilverField').hidden = true;
   $('saveLocal').disabled = true;
   $('sharedStatus').hidden = true;
   $('sharePanel').hidden = true;
@@ -170,6 +174,12 @@ function element(tag, text, cls) {
 }
 
 function introNote(plan) {
+  if (plan?.freeVisits && plan.id.startsWith('DC27-'))
+    return 'The first three qualifying primary care visits are free per person.';
+  if (plan?.freeVisits && plan.id.startsWith('94506DC'))
+    return plan.freeVisits['Primary care'] === 1
+      ? 'One free visit per member shared across primary care, mental health, substance use and children’s eye exams.'
+      : 'The first three qualifying visits per member are free across primary care, mental health and substance use. Other visits may count.';
   if (plan?.earlyCopay)
     return 'The first three primary and urgent care visits combined cost $30 each per person before the deductible.';
   if (plan?.id?.startsWith('ID27-') && plan.freeVisits)
@@ -233,7 +243,7 @@ function premiumsOnly(p) {
   return (
     !!p &&
     !archive &&
-    ((['NJ', 'PA', 'NY', 'ID'].includes(state.value) && p.ded[0] == null) ||
+    ((['NJ', 'PA', 'NY', 'ID', 'DC'].includes(state.value) && p.ded[0] == null) ||
       (state.value === 'NV' && !Object.keys(p.benefits).length))
   );
 }
@@ -242,15 +252,17 @@ function estimateAction(plan, featured = false) {
   if (premiumsOnly(plan)) {
     const link = element(
       'a',
-      state.value === 'ID'
-        ? 'Check benefits at Your Health Idaho ↗'
-        : state.value === 'NY'
-          ? 'Check benefits at NY State of Health ↗'
-          : state.value === 'PA'
-            ? 'Check benefits at Pennie ↗'
-            : state.value === 'NV'
-              ? 'Check benefits at Nevada Health Link ↗'
-              : 'Check benefits at Get Covered New Jersey ↗',
+      state.value === 'DC'
+        ? 'Check benefits at DC Health Link ↗'
+        : state.value === 'ID'
+          ? 'Check benefits at Your Health Idaho ↗'
+          : state.value === 'NY'
+            ? 'Check benefits at NY State of Health ↗'
+            : state.value === 'PA'
+              ? 'Check benefits at Pennie ↗'
+              : state.value === 'NV'
+                ? 'Check benefits at Nevada Health Link ↗'
+                : 'Check benefits at Get Covered New Jersey ↗',
     );
     link.href = exchanges[state.value];
     link.target = '_blank';
@@ -267,9 +279,73 @@ function estimateAction(plan, featured = false) {
   return btn;
 }
 
+function premiumEntry(p, premium) {
+  const form = element('form');
+  form.id = 'quote-' + p.id;
+  const example = p.rateExamples[age.valueAsNumber];
+  if (memberCount === 1 && example) {
+    const [low, high] = example;
+    form.append(
+      element(
+        'p',
+        'DC regulator’s rounded monthly example for Kaiser ' +
+          p.metal +
+          ' at age ' +
+          age.value +
+          ' · ' +
+          amount(low) +
+          (low === high ? '' : '–' + amount(high)) +
+          '. Confirm your own rate before comparing.',
+        'hint',
+      ),
+    );
+  }
+  const label = element('label', 'Monthly household premium before savings ($)');
+  const input = element('input');
+  Object.assign(input, {
+    type: 'number',
+    min: '0.01',
+    max: '99999.99',
+    step: '0.01',
+    inputMode: 'decimal',
+    required: true,
+    placeholder: 'Quote from DC Health Link',
+  });
+  if (premium != null) input.value = (premium / 100).toFixed(2);
+  label.append(input);
+  const submit = element('button', premium == null ? 'Apply quote' : 'Update quote', 'secondary');
+  submit.type = 'submit';
+  form.append(label, submit);
+  function changeQuote(value) {
+    if (value == null) premiumQuotes.delete(p.id);
+    else premiumQuotes.set(p.id, value);
+    render();
+    const next = $(form.id);
+    if (next) next.querySelector('input').focus();
+    else $('leader').scrollIntoView({ block: 'nearest' });
+  }
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    changeQuote(Math.round(input.valueAsNumber * 100));
+  };
+  if (premium != null) {
+    const clear = element('button', 'Remove quote', 'secondary');
+    clear.type = 'button';
+    clear.onclick = () => changeQuote(null);
+    form.append(clear);
+  }
+  return form;
+}
+
 function card({ plan: p, premium, care, total, ded, max, discount, group, breakdown }, scenario) {
   const article = element('article', null, 'panel');
-  const meta = [p.issuer, p.metal, p.type, p.hsa && 'HSA eligible'].filter(Boolean);
+  const meta = [
+    p.issuer,
+    p.metal,
+    p.type,
+    p.rateExamples && premium != null && 'Your premium quote',
+    p.hsa && 'HSA eligible',
+  ].filter(Boolean);
   article.append(element('p', meta.join(' · '), 'meta'), element('h3', p.name));
   if (discount || p.suffix)
     article.append(
@@ -378,7 +454,8 @@ function card({ plan: p, premium, care, total, ded, max, discount, group, breakd
         'small',
       ),
     );
-  if (premium == null)
+  if (p.rateExamples) article.append(premiumEntry(p, premium));
+  else if (premium == null)
     article.append(
       element(
         'p',
@@ -534,7 +611,9 @@ function render() {
   yearNow = currentSupplement() ? 2027 : states[state.value][1];
   const family = !['NY', 'VT'].includes(state.value);
   $('tierField').hidden = family;
-  const federal = yearNow === 2027 && !isOregon() && state.value !== 'NY';
+  const dc = state.value === 'DC' && yearNow === 2027;
+  $('dcSilverField').hidden = !dc;
+  const federal = yearNow === 2027 && !isOregon() && state.value !== 'NY' && !dc;
   $('household').querySelector('summary').textContent = federal ? 'Household & savings' : 'Household ages';
   const vermont = state.value === 'VT' && !archive;
   $('household').hidden = !family && !vermont;
@@ -585,6 +664,17 @@ function render() {
       !$('income').validity.valid);
   let local =
     invalidAge || invalidAid ? [] : localPlans(plans, area, postal, ages, scenario, +$('tier').value);
+  if (dc)
+    local = local.map((row) => {
+      const premium = premiumQuotes.get(row.plan.id);
+      const current =
+        premium == null
+          ? row
+          : { ...row, premium, total: row.care == null ? null : premium * 12 + row.care * 100 };
+      return $('dcSilver').value
+        ? applySavings(current, { credit: 0, variant: $('dcSilver').value }, scenario)
+        : current;
+    });
   const help =
     useAid && !invalidAid && !invalidAge
       ? federal2027(local, state.value, size, Number($('income').value))
@@ -947,7 +1037,8 @@ function render() {
       element('strong', amount(best.total / 100) + ' / year'),
       element(
         'p',
-        monthly(best.premium) +
+        (best.plan.rateExamples ? 'Your quote · ' : '') +
+          monthly(best.premium) +
           ' monthly premium' +
           (scenario === -1 ? ' · Care costs excluded' : ' · ' + amount(best.care) + ' for care') +
           ' · ' +
@@ -985,6 +1076,7 @@ $('clearSelection').onclick = () => {
 };
 
 function planIdLabel(p) {
+  if (p.localId && state.value === 'DC') return 'CareFirst · ' + p.name;
   if (p.localId && state.value === 'ID') return 'Idaho Department of Insurance · ' + p.name;
   if (p.missingReduction && !p.localId) return 'Plan ID ' + p.id + ' · Silver version unverified';
   if (p.localId && state.value === 'VT') return 'Vermont Health Connect · ' + p.name;
@@ -995,6 +1087,17 @@ function planIdLabel(p) {
     : 'Plan ID ' + p.id + '-' + (p.suffix || '01');
 }
 function addServiceNotes(details, p) {
+  if (p.id.startsWith('DC27-'))
+    details.append(
+      element(
+        'p',
+        'Office visit rates assume a non-hospital location. The ER rate covers the facility charge. ' +
+          (p.type === 'HMO'
+            ? 'Use Labcorp for lab work and freestanding sites for diagnostics and X-rays.'
+            : ''),
+        'hint',
+      ),
+    );
   if (p.nyStandard)
     details.append(
       element(
@@ -1522,6 +1625,10 @@ async function selectState(wanted, historical = false) {
     if (hasSupplement(code)) {
       if (code === 'CA' && !archive)
         $('year').append('2027 rates use your ZIP and county. Standard plan benefits may have exceptions.');
+      if (code === 'DC' && !archive)
+        $('year').append(
+          'Before savings. CareFirst publishes age-specific premiums. Enter a DC Health Link quote on a Kaiser plan to include it in annual rankings. Quotes clear when you change ages or location and are never saved or shared. ',
+        );
       if (code === 'ID' && !archive)
         $('year').append(
           'Idaho publishes monthly nonsmoker premiums at age 40. Other ages use the state age curve unless carrier rates are available. Some plans serve only part of a rating area. Confirm availability and costs with Your Health Idaho. ',
@@ -1603,6 +1710,7 @@ county.onchange = selectCounty;
 for (const id of [
   'age',
   'ages',
+  'dcSilver',
   'tier',
   'dependents',
   'size',
@@ -1620,6 +1728,7 @@ for (const id of [
   'hsa',
 ])
   $(id).oninput = () => {
+    if (id === 'age' || id === 'ages') premiumQuotes.clear();
     if (id === 'zip' && reference) clearQuote();
     limit = 12;
     render();

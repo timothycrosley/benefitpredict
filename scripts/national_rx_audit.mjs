@@ -1,7 +1,7 @@
 // Measure the overlap of same-year formularies, product prices and standard
 // benefits. Run the production cost engine so an unknown rule stays unknown.
 import { readFileSync } from 'node:fs';
-import { estimateCare } from '../site/us/compare.mjs';
+import { estimateCare, hasSupplement } from '../site/us/compare.mjs';
 
 function read(file) {
   return JSON.parse(readFileSync(new URL('../site/us/' + file + '.json', import.meta.url)));
@@ -16,7 +16,7 @@ for (const [state, [, year]] of Object.entries(read('data/states'))) {
     states[state] = 0;
     continue;
   }
-  const current = ['OR', 'GA', 'NJ', 'NV', 'PA', 'NY', 'ID'].includes(state);
+  const current = hasSupplement(state);
   const folder = current ? 'rx/2027/' : 'rx/';
   const mapping = read(folder + state);
   const known = new Set(),

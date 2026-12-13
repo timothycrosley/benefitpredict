@@ -1,3 +1,7 @@
+// These markets retain a separate historical catalog.
+export const hasSupplement = (code) =>
+  ['OR', 'CA', 'GA', 'RI', 'NJ', 'NV', 'PA', 'VT', 'NY', 'ID', 'DC'].includes(code);
+
 // Premium amounts are cents. Benefit amounts and care examples are dollars.
 export function premiumFor(band, ages, tier = 0) {
   if (!band) return null;

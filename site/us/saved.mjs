@@ -3,6 +3,7 @@
 export const storageKey = 'benefitpredict.us.comparison.v1';
 const fields = [
   'age',
+  'dcSilver',
   'zip',
   'ages',
   'size',
@@ -20,16 +21,21 @@ const fields = [
   'drugFilter',
   'sort',
 ];
-const validId = (id, state, year) =>
-  state === 'ID' && year === 2027 && typeof id === 'string' && /^ID27-[0-9a-f]{12}$/.test(id)
-    ? true
-    : state === 'VT' && year === 2027
-      ? typeof id === 'string' && /^VT27-(0[1-9]|1[0-9]|2[0-6])$/.test(id)
-      : state === 'NJ' && year === 2027 && typeof id === 'string' && /^NJ27-\d{5,6}$/.test(id)
-        ? true
-        : state === 'RI' && year === 2027
-          ? typeof id === 'string' && /^RI27-(0[1-9]|1[0-8])$/.test(id)
-          : typeof id === 'string' && /^\d{5}[A-Z]{2}\d{7}$/.test(id) && id.slice(5, 7) === state;
+const localIds = {
+  DC: /^DC27-CF(0[1-9]|1[0-3])$/,
+  ID: /^ID27-[0-9a-f]{12}$/,
+  VT: /^VT27-(0[1-9]|1[0-9]|2[0-6])$/,
+  NJ: /^NJ27-\d{5,6}$/,
+  RI: /^RI27-(0[1-9]|1[0-8])$/,
+};
+function validId(id, state, year) {
+  if (typeof id !== 'string') return false;
+  if (year === 2027 && Object.hasOwn(localIds, state)) {
+    if (localIds[state].test(id)) return true;
+    if (state === 'VT' || state === 'RI') return false;
+  }
+  return /^\d{5}[A-Z]{2}\d{7}$/.test(id) && id.slice(5, 7) === state;
+}
 const place = (state, county, year) =>
   /^[A-Z]{2}$/.test(state) && /^\d{5}$/.test(county) && [2026, 2027].includes(year);
 
@@ -58,6 +64,7 @@ export function parseShortlist(hash) {
 export function snapshot({ state, county, year, selected, onlySelected, basket, medicines, providers }, get) {
   const inputs = {};
   for (const key of fields) {
+    if (key === 'dcSilver' && (state !== 'DC' || year !== 2027)) continue;
     const field = get(key);
     if (
       ['income', 'size'].includes(key) &&

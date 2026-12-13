@@ -1,4 +1,4 @@
-import { estimateCare } from './compare.mjs';
+import { estimateCare, hasSupplement } from './compare.mjs';
 // Fetch whole matched lists on demand. A query never changes the requested URLs.
 const $ = (id) => document.getElementById(id);
 let pin;
@@ -264,7 +264,7 @@ export async function start(state, county, year, rows, add) {
   current = key;
   const token = version;
   $('drugStatus').textContent = 'Checking drug lists for local plans…';
-  const folder = ['OR', 'GA', 'NJ', 'NV', 'PA', 'NY', 'ID'].includes(state) && year === 2027 ? '2027/' : '';
+  const folder = hasSupplement(state) && year === 2027 ? '2027/' : '';
   if (['CA', 'RI', 'VT'].includes(state) && year === 2027) {
     $('drugStatus').textContent =
       { CA: 'California', RI: 'Rhode Island', VT: 'Vermont' }[state] +

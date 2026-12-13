@@ -2,18 +2,36 @@
 // This is before ZIP, household and user filters. Nonlocal prices never count as local.
 import { readFileSync, existsSync } from 'node:fs';
 import { buildExamples } from '../site/us/examples.mjs';
-import { estimateCare } from '../site/us/compare.mjs';
+import { estimateCare, hasSupplement, premiumFor } from '../site/us/compare.mjs';
 const file = (name) => new URL('../site/us/' + name + '.json', import.meta.url);
 const read = (name) => JSON.parse(readFileSync(file(name)));
 const { codes, counties, kaiser } = read('prices/index');
-const result = { current: 0, priced: 0, local: 0, mixed: 0, withoutLocalFiles: 0 };
+const result = {
+  missingPremiums: {},
+  listings: 0,
+  current: 0,
+  priced: 0,
+  local: 0,
+  mixed: 0,
+  withoutLocalFiles: 0,
+};
 for (const state of Object.keys(read('data/states'))) {
   if (state === 'WA') continue;
-  for (const [county, [, , hash]] of Object.entries(read('data/' + state))) {
+  for (const [county, [, area, hash]] of Object.entries(read('data/' + state))) {
     const supplement = 'data/' + state + '27/' + county;
-    const { year, plans } = read(existsSync(file(supplement)) ? supplement : 'data/' + state + '/' + hash);
+    if (hasSupplement(state) !== existsSync(file(supplement)))
+      throw Error('Unexpected supplement coverage for ' + state + ' ' + county);
+    const { year, plans, areas } = read(hasSupplement(state) ? supplement : 'data/' + state + '/' + hash);
     if (year !== 2027) continue;
     result.current++;
+    const region = areas || area;
+    const codesForCounty = typeof region === 'string' ? [region] : [...new Set(Object.values(region))];
+    result.listings += plans.length;
+    for (const plan of plans) {
+      if (!codesForCounty.some((code) => premiumFor(plan.rates[code], [40]) != null)) {
+        result.missingPremiums[state] = (result.missingPremiums[state] || 0) + 1;
+      }
+    }
     const files = [];
     if (counties.includes(county)) files.push({ ...read('prices/' + county), carrier: 'Ambetter' });
     if (kaiser.includes(county))

@@ -33,7 +33,7 @@ def report():
     )
     print("# US comparison coverage\n")
     print(
-        "Washington uses its [own calculator and audit](wa-coverage.md). All other markets are below. Each product is counted once per state using its plan identifier. Vermont, Rhode Island and some Idaho and New Jersey plans use local identifiers. A pharmacy or clinician match counts a local listing with at least one plan ID in the county catalog, before ZIP restrictions. An absent match is inconclusive. Clinic groups, individual clinicians and multiple locations can have separate listings. Rates count counties with at least one Ambetter or Kaiser billing-code benchmark.\n"
+        "Washington uses its [own calculator and audit](wa-coverage.md). All other markets are below. Each product is counted once per state using its plan identifier. Vermont, Rhode Island and some DC, Idaho and New Jersey plans use local identifiers. A pharmacy or clinician match counts a local listing with at least one plan ID in the county catalog, before ZIP restrictions. An absent match is inconclusive. Clinic groups, individual clinicians and multiple locations can have separate listings. Rates count counties with at least one Ambetter or Kaiser billing-code benchmark.\n"
     )
     print(
         "| Market | Year | Counties | Plans | With drug lists | With Rx estimates | Rates | Pharmacies | With plan matches | Clinician listings | With plan matches | Hospitals | Health centers |"
@@ -44,33 +44,26 @@ def report():
     ):
         if code == "WA":
             continue
-        if code in ("OR", "CA", "GA", "RI", "NJ", "NV", "PA", "VT", "NY", "ID"):
+        supplement = US / "data" / (code + "27")
+        current = supplement.is_dir()
+        if current:
             year = 2027
         c = Counter()
         plans = {}
-        rx = read(
-            US
-            / "rx"
-            / (
-                "2027/" + code + ".json"
-                if code in ("OR", "GA", "NJ", "NV", "PA", "NY", "ID")
-                else code + ".json"
-            )
-        )
-        if code in ("CA", "RI", "VT"):
-            rx = {}
+        rx_folder = US / "rx"
+        if current:
+            rx_folder = rx_folder / "2027"
+        rx = {} if code in ("CA", "RI", "VT") else read(rx_folder / (code + ".json"))
         for fips, (_, _, key) in read(US / "data" / (code + ".json")).items():
-            file = US / "data" / code / (key + ".json")
-            if code in ("OR", "CA", "GA", "RI", "NJ", "NV", "PA", "VT", "NY", "ID"):
-                file = US / ("data/" + code + "27") / (fips + ".json")
+            file = (
+                supplement / (fips + ".json")
+                if current
+                else US / "data" / code / (key + ".json")
+            )
             sizes.append(len(gzip.compress(file.read_bytes(), 6)))
             ids = {p["id"]: p for p in read(file)["plans"]}
             plans.update(ids)
-            eligible = (
-                {pid + "@27" for pid in ids}
-                if code in ("CA", "OR", "GA", "RI", "NJ", "NV", "PA", "VT", "NY", "ID")
-                else ids.keys()
-            )
+            eligible = {pid + "@27" for pid in ids} if current else ids.keys()
             c["counties"] += 1
             c["rates"] += fips in ambetter or fips in kaiser
             local = read(US / "places" / (fips + ".json"))
@@ -149,6 +142,17 @@ def report():
             ),
             "|",
         )
+    missing = examples["missingPremiums"]
+    priced = examples["listings"] - sum(missing.values())
+    print(
+        f"\n{priced:,} of {examples['listings']:,} plan listings in 2027 catalogs have a base premium at age 40 for at least one rating area in the county. This counts each plan once per county before eligibility, ZIP restrictions and savings. Manually entered quotes are excluded."
+    )
+    if missing:
+        print(
+            "\nMissing base premiums by market · "
+            + ", ".join(f"{code} {n:,}" for code, n in sorted(missing.items()))
+            + "."
+        )
     print(
         f"\nAdditional care examples can be priced in {examples['priced']:,} of {examples['current']:,} county areas with 2027 data, including {examples['withoutLocalFiles']:,} with no local rate file. In {examples['local']:,} areas at least one example uses only county prices. This tests a complete example for one member on at least one non-catastrophic base plan before ZIP and household filters. Nonlocal samples never count toward the Rates column."
     )
@@ -179,7 +183,7 @@ def report():
         f"Using the {audit['date']} CMS price snapshot, {audit['matched']:,} tablet and capsule products match an insurer list. Of those, {audit['priced']:,} have an interpretable cost-sharing rule on at least one standard plan. The Rx estimates column counts the {totals['pricedRx']:,} plans with at least one such product. Individual restrictions, differing rules and missing local matches can still prevent a specific estimate.\n"
     )
     print(
-        f"{totals['extras']:,} plans have at least one searchable additional benefit. California, Georgia, Idaho, Nevada, New Jersey, New York, Oregon, Pennsylvania, Rhode Island and Vermont use 2027 state files. Their historical 2026 catalogs are excluded from the totals.\n"
+        f"{totals['extras']:,} plans have at least one searchable additional benefit. California, DC, Georgia, Idaho, Nevada, New Jersey, New York, Oregon, Pennsylvania, Rhode Island and Vermont use 2027 state files. Their historical 2026 catalogs are excluded from the totals.\n"
     )
     print(
         f"{totals['plans']:,} plans across {totals['counties']:,} county areas. {totals['rx']:,} plans have matched drug lists and {totals['denials']:,} include insurer-level denial counts. {totals['rates']:,} counties have rate examples."
