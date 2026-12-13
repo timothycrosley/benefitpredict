@@ -117,7 +117,7 @@ function searchPrices(files, sample, plan, use) {
           (n < 10 ? ' · Limited data' : ''),
       );
       button.className = 'secondary';
-      button.onclick = () => use(amount, source + ' · ' + label + ' · ' + scope, service);
+      button.onclick = () => use(amount, source + ' · ' + label + ' · ' + scope, service, code);
       list.append(button);
     }
     if (!list.childElementCount)
@@ -161,7 +161,7 @@ export async function display(fips, p, service, use, quote) {
         const label = catalog.codes[code][1];
         const btn = node('button', label + ' · Use ' + money.format(row[0]));
         btn.className = 'secondary';
-        btn.onclick = () => use(row[0], sampleLabel(row) + ' · ' + label);
+        btn.onclick = () => use(row[0], sampleLabel(row) + ' · ' + label, null, code);
         const range = node('p', sampleLabel(row) + ' · ' + sampleRange(row));
         range.className = 'hint';
         box.append(btn, range);
@@ -180,7 +180,7 @@ export async function display(fips, p, service, use, quote) {
         'County medians for a single billing code. Prices can differ by clinic and year. Confirm the allowed price and network. Additional charges may apply.',
     );
     box.replaceChildren(head, note);
-    const choose = (price, code) => use(price, data.carrier + ' · ' + code);
+    const choose = (price, code) => use(price, data.carrier + ' · ' + code, null, code);
     for (const [code] of matches) {
       const chosen = benchmark(data, code);
       const [amount, n, q1, q3] = chosen;
@@ -290,7 +290,7 @@ function groupSearch(fips, matches, use, quote, region) {
       );
       button.onclick = () => {
         details.open = false;
-        use(price / 100, code + ' · ' + name + ' · ' + postal);
+        use(price / 100, code + ' · ' + name + ' · ' + postal, null, code);
       };
       results.append(button);
     }

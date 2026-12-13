@@ -4,6 +4,10 @@ Open `/us/` or link to a county such as `/us/#TX/48201`. The landing page loads 
 
 **Save money** uses the same plan benefits, limits and summary links as the estimate, including verified Silver reductions. **Question a bill or denial** opens it for the current bill plan. Browsing the guide leaves the quote untouched. The example letter stays in the browser and never requests claim details. Consumer help links use the [CMS state directory](https://www.cms.gov/cciio/resources/consumer-assistance-grants).
 
+**Estimate HSA savings** uses the number of people enrolling to select the self-only or family limit for [2026](https://www.irs.gov/publications/p969) or [2027](https://www.irs.gov/irb/2026-25_irb). Employer contributions use part of the annual limit. Only personal contributions within the remaining room count toward estimated federal income tax savings. The illustration assumes full-year eligibility without catch-up contributions. It leaves premiums, care costs and rankings unchanged.
+
+**Check a bill** compares a single processed in-network [explanation of benefits](https://www.cms.gov/initiatives/your-patient-rights/medical-bill-rights/get-help/guides-resources/read-explanation-benefits) with the provider balance after prior payments. The calculator reuses the selected plan and pre-service balances at the EOB allowed price. Differences are prompts to review billing details. Neither the HSA inputs nor EOB entries are saved or shared.
+
 Saving is optional and explicit. One local browser snapshot stores comparison inputs, care assignments, medicines, selected directory labels, filters and plan choices. Use **Open saved comparison** to reload it and **Delete saved copy** to remove it. The snapshot is accessible to anyone with access to that browser profile. Changes, searches and standalone bill fields are never automatically saved. On reopening, the app checks current plan files, prescription rules, provider matches and preset rates. Individual quotes keep the entered amounts.
 
 See the [state-by-state coverage report](us-coverage.md) for product counts, rate availability and directory matches.

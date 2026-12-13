@@ -654,3 +654,51 @@ test('Maryland limits partial counties and applies state savings and Silver bene
   assert.deepEqual(plan.max, [3300, 700]);
   assert.equal(plan.benefits['Primary care'], '$10');
 });
+
+import { checkLine, hsaProjection } from '../site/us/checks.mjs';
+
+test('HSA room counts employer funds but not balances, with year and enrollment-specific limits', () => {
+  const inputs = { deposit: 500000, employer: 100000, balance: 200000, rate: 2200 };
+  assert.deepEqual(hsaProjection(2027, 1, inputs), {
+    limit: 450000,
+    room: 350000,
+    eligible: 350000,
+    excess: 150000,
+    available: 650000,
+    savings: 77000,
+  });
+  assert.equal(hsaProjection(2026, 1, inputs).limit, 440000);
+  assert.equal(hsaProjection(2026, 2, inputs).limit, 875000);
+  assert.equal(hsaProjection(2027, 4, inputs).limit, 900000);
+  assert.equal(hsaProjection(2027, 1, { ...inputs, rate: null }).savings, null);
+  assert.equal(hsaProjection(2027, 1, { ...inputs, deposit: -1 }), null);
+  assert.equal(hsaProjection(2027, 1, { ...inputs, rate: 10001 }), null);
+  assert.equal(hsaProjection(2027, 1, { ...inputs, employer: 450000 }).savings, 0);
+  assert.equal(hsaProjection(2028, 1, inputs), null);
+});
+
+test('A single EOB line distinguishes plan pricing, billing and credits without assuming missing figures', () => {
+  const line = {
+    allowed: 10201,
+    planPaid: 8000,
+    share: 2201,
+    deductible: 1000,
+    balance: 1201,
+    paid: 1000,
+    code: '99213',
+  };
+  const ref = { estimate: 2201, quoted: 10201, expectedCode: '99213' };
+  assert.deepEqual(checkLine(line, ref), { remaining: 1201, notes: [] });
+  assert.deepEqual(checkLine({ ...line, share: null }, ref), { remaining: null, notes: [] });
+  assert.equal(checkLine({ ...line, planPaid: null, balance: null }, ref).notes.length, 0);
+  assert.equal(checkLine({ ...line, planPaid: 0 }, ref).notes.length, 1);
+  const excess = checkLine({ ...line, paid: 2301, balance: 0 }, ref);
+  assert.equal(excess.remaining, 0);
+  assert.match(excess.notes[0], /credit or refund/);
+  const bad = checkLine(
+    { ...line, code: '99214', planPaid: 7900, deductible: 2301, balance: 1202 },
+    { ...ref, quoted: 10800, estimate: 2200 },
+  );
+  assert.equal(bad.notes.length, 6);
+  assert.match(bad.notes.join(' '), /\$0.01 above the remaining share/);
+});

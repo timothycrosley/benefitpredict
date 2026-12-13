@@ -53,7 +53,8 @@
             can reopen it. Avoid shared devices.
           </p>
           <p class="small">
-            Save again after making changes. Bill estimates and searches stay out of the saved comparison.
+            Save again after making changes. HSA inputs, bill details and searches stay out of the saved
+            comparison.
           </p>
           <button id="saveLocal" disabled>Save on this device</button>
           <button id="openLocal" class="secondary" hidden>Open saved comparison</button>
@@ -168,6 +169,97 @@
               limits and additional fees can change the result. Confirm how many visits you have left and
               whether services share a limit.
             </p>
+            <details id="lineCheck">
+              <summary>Check a bill against your explanation of benefits</summary>
+              <p>
+                Use one processed, in-network service. Match the provider, date and billing code on both
+                documents. Enter balances from before this service above.
+                <a
+                  href="https://www.cms.gov/initiatives/your-patient-rights/medical-bill-rights/get-help/guides-resources/read-explanation-benefits"
+                  >How to read an EOB</a
+                >
+              </p>
+              <h3>From your insurer’s explanation of benefits (EOB)</h3>
+              <div class="fields">
+                <label
+                  >Billing code (optional)<input
+                    id="lineCode"
+                    maxlength="5"
+                    autocomplete="off"
+                    placeholder="Example 99213"
+                /></label>
+                <label
+                  >Allowed amount ($)<input
+                    id="lineAllowed"
+                    type="number"
+                    inputmode="decimal"
+                    min="0"
+                    max="100000000"
+                    step=".01"
+                    autocomplete="off"
+                /></label>
+                <label
+                  >Plan paid ($)<input
+                    id="linePlan"
+                    type="number"
+                    inputmode="decimal"
+                    min="0"
+                    max="100000000"
+                    step=".01"
+                    autocomplete="off"
+                /></label>
+                <label
+                  >Your share ($)<input
+                    id="lineShare"
+                    type="number"
+                    inputmode="decimal"
+                    min="0"
+                    max="100000000"
+                    step=".01"
+                    autocomplete="off"
+                /></label>
+                <label
+                  >Applied to deductible ($)<input
+                    id="lineDed"
+                    type="number"
+                    inputmode="decimal"
+                    min="0"
+                    max="100000000"
+                    step=".01"
+                    autocomplete="off"
+                /></label>
+              </div>
+              <h3>From the provider</h3>
+              <div class="fields">
+                <label
+                  >Already paid for this service ($)<input
+                    id="linePaid"
+                    type="number"
+                    inputmode="decimal"
+                    min="0"
+                    max="100000000"
+                    step=".01"
+                    placeholder="0"
+                    autocomplete="off"
+                /></label>
+                <label
+                  >Balance billed ($)<input
+                    id="lineBalance"
+                    type="number"
+                    inputmode="decimal"
+                    min="0"
+                    max="100000000"
+                    step=".01"
+                    autocomplete="off"
+                /></label>
+              </div>
+              <div id="lineResult" role="status"></div>
+              <p class="hint">
+                Differences are questions to investigate. These entries stay out of saved comparisons and
+                shared links.
+              </p>
+              <button id="clearLine" class="secondary">Clear bill details</button>
+            </details>
             <button id="addVisit">Add to expected care</button>
             <button id="billHelp" class="secondary">Question a bill or denial</button>
           </section>
@@ -435,6 +527,61 @@
                     >Changes care costs only. Reduced benefits are available here for Kaiser plans.</span
                   >
                 </label>
+                <details id="hsaTool">
+                  <summary>Estimate HSA savings</summary>
+                  <p id="hsaLimit" class="hint"></p>
+                  <div class="fields">
+                    <label
+                      >Your annual contribution ($)<input
+                        id="hsaDeposit"
+                        type="number"
+                        min="0"
+                        max="10000000"
+                        step=".01"
+                        inputmode="decimal"
+                        autocomplete="off"
+                    /></label>
+                    <label
+                      >Employer contribution ($)<input
+                        id="hsaEmployer"
+                        type="number"
+                        min="0"
+                        max="10000000"
+                        step=".01"
+                        inputmode="decimal"
+                        autocomplete="off"
+                    /></label>
+                    <label
+                      >Opening HSA balance ($)<input
+                        id="hsaBalance"
+                        type="number"
+                        min="0"
+                        max="10000000"
+                        step=".01"
+                        inputmode="decimal"
+                        autocomplete="off"
+                    /></label>
+                    <label
+                      >Marginal federal tax rate (%)<input
+                        id="hsaRate"
+                        type="number"
+                        min="0"
+                        max="100"
+                        step=".01"
+                        inputmode="decimal"
+                        autocomplete="off"
+                    /></label>
+                  </div>
+                  <p id="hsaResult" role="status"></p>
+                  <p class="hint">
+                    Assumes full-year eligibility. Only your contributions count toward this federal income
+                    tax estimate. Deposits stay yours. Rankings and premiums stay the same. Excludes catch-up
+                    contributions, payroll and state taxes. Check Medicare and other coverage under
+                    <a href="https://www.irs.gov/publications/p969">IRS eligibility rules</a> and see
+                    <a href="https://www.irs.gov/irb/2026-25_irb">2027 limits</a>.
+                  </p>
+                  <button type="button" id="clearHsa" class="secondary">Clear HSA amounts</button>
+                </details>
                 <h2>Compare yearly costs</h2>
                 <label
                   >Care example<select id="scenario">

@@ -1,3 +1,4 @@
+import { hsaProjection, checkLine } from './checks.mjs';
 import { storageKey, snapshot, decode, restoreFields, shortlist, parseShortlist } from './saved.mjs';
 import { showStateHelp } from './assistance.js';
 import {
@@ -127,6 +128,10 @@ const pinMedicine = (name, summary, fill) => {
 const premiumQuotes = new Map();
 function resetLocation() {
   premiumQuotes.clear();
+  resetInputs('hsaTool');
+  resetInputs('lineCheck');
+  expectedCode = null;
+  $('lineCheck').open = $('hsaTool').open = false;
   $('dcSilver').value = '';
   $('dcSilverField').hidden = true;
   $('saveLocal').disabled = true;
@@ -339,6 +344,151 @@ function premiumEntry(p, premium) {
   return form;
 }
 
+const readCents = (id) => ($(id).value === '' ? null : Math.round($(id).valueAsNumber * 100));
+function resetInputs(id) {
+  for (const field of $(id).querySelectorAll('input')) field.value = '';
+}
+let projection = null;
+function updateHsa(matches, validHousehold) {
+  projection = null;
+  const output = $('hsaResult');
+  const input = {
+    deposit: readCents('hsaDeposit') ?? 0,
+    employer: readCents('hsaEmployer') ?? 0,
+    balance: readCents('hsaBalance') ?? 0,
+    rate: readCents('hsaRate'),
+  };
+  const result = hsaProjection(yearNow, memberCount, input);
+  $('hsaLimit').textContent =
+    validHousehold && result
+      ? yearNow +
+        ' ' +
+        (memberCount === 1 ? 'self-only' : 'family') +
+        ' health savings account (HSA) limit of ' +
+        amount(result.limit / 100) +
+        ' includes employer deposits.'
+      : '';
+  if (!validHousehold) {
+    output.textContent = 'Check the household details first.';
+    return;
+  }
+  if (!result || $('hsaTool').querySelector('input:invalid')) {
+    output.textContent = 'Enter nonnegative amounts with up to two decimal places and a rate from 0 to 100%.';
+    return;
+  }
+  if (!matches.some((row) => row.plan.hsa)) {
+    output.textContent = 'No HSA-eligible plans in these results.';
+    return;
+  }
+  if (input.employer > result.limit) {
+    output.textContent =
+      'Employer contributions exceed the modeled annual limit. Check the amounts before contributing.';
+    return;
+  }
+  if (!input.deposit && !input.employer && !input.balance) {
+    output.textContent = 'Enter a contribution or opening balance to see how much care you could pay for.';
+    return;
+  }
+  projection = result;
+  output.textContent = [
+    result.excess
+      ? 'Your contribution is capped at ' +
+        cents.format(result.room / 100) +
+        ' in this estimate. Check the excess of ' +
+        cents.format(result.excess / 100) +
+        '.'
+      : '',
+    result.eligible && result.savings == null
+      ? 'Enter a tax rate to estimate federal savings.'
+      : result.eligible
+        ? cents.format(result.savings / 100) + ' estimated federal income tax savings.'
+        : '',
+    cents.format(result.available / 100) + ' available for qualifying care on HSA-eligible plans.',
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+$('hsaTool').oninput = render;
+$('clearHsa').onclick = () => {
+  resetInputs('hsaTool');
+  render();
+};
+function hsaNote(plan, care, scenario) {
+  if (!projection || !plan.hsa) return '';
+  const notes = [];
+  if (projection.savings != null && projection.eligible)
+    notes.push(cents.format(projection.savings / 100) + ' estimated federal tax savings');
+  if (scenario !== -1 && care != null)
+    notes.push(
+      cents.format(Math.max(0, Math.round(care * 100) - projection.available) / 100) +
+        ' left to pay if all care qualifies and you use available HSA funds',
+    );
+  return notes.length ? 'HSA · ' + notes.join(' · ') : '';
+}
+
+let expectedCode = null;
+function reviewLine() {
+  const output = $('lineResult');
+  output.replaceChildren();
+  if ($('lineCheck').querySelector('input:invalid')) {
+    output.textContent = 'Use amounts from $0 to $100 million with up to two decimal places.';
+    return;
+  }
+  const code = $('lineCode').value.trim();
+  if (code && !/^[a-z0-9]{5}$/i.test(code)) {
+    output.textContent = 'Use a five-character billing code without modifiers or leave it blank.';
+    return;
+  }
+  const allowed = readCents('lineAllowed');
+  const share = readCents('lineShare');
+  const cost = allowed == null || $('visits').valueAsNumber !== 1 ? null : quoteFor(allowed / 100)?.owe;
+  const { remaining, notes } = checkLine(
+    {
+      allowed,
+      share,
+      code,
+      planPaid: readCents('linePlan'),
+      deductible: readCents('lineDed'),
+      paid: readCents('linePaid') ?? 0,
+      balance: readCents('lineBalance'),
+    },
+    { estimate: cost == null ? null : Math.round(cost * 100), quoted: readCents('allowed'), expectedCode },
+  );
+  if (remaining != null)
+    output.append(
+      element(
+        'p',
+        cents.format(remaining / 100) + ' remaining from your EOB share after payments.',
+        'applied',
+      ),
+    );
+  if (cost != null)
+    output.append(element('p', 'Estimated share at the EOB allowed amount · ' + cents.format(cost)));
+  else if (allowed != null)
+    output.append(
+      element(
+        'p',
+        $('visits').valueAsNumber === 1
+          ? 'The selected benefit could not be priced. You can still check the EOB against the bill.'
+          : 'Set the number of services to one to compare the estimate.',
+      ),
+    );
+  if (share == null)
+    output.append(element('p', 'Enter your share from the EOB to check the remaining balance.'));
+  if (remaining != null && readCents('lineBalance') === remaining)
+    output.append(element('p', 'The amount billed matches the remaining share.'));
+  if (notes.length) {
+    const list = element('ul');
+    for (const note of notes) list.append(element('li', note));
+    output.append(list);
+  }
+}
+$('lineCheck').oninput = reviewLine;
+$('clearLine').onclick = () => {
+  resetInputs('lineCheck');
+  reviewLine();
+};
+
 function card({ plan: p, premium, care, total, ded, max, discount, group, breakdown }, scenario) {
   const article = element('article', null, 'panel');
   const meta = [
@@ -370,6 +520,8 @@ function card({ plan: p, premium, care, total, ded, max, discount, group, breakd
     metric(group ? 'Family out-of-pocket limit' : 'Out-of-pocket limit', amount(max)),
   );
   article.append(metrics);
+  const illustration = hsaNote(p, care, scenario);
+  if (illustration) article.append(element('p', illustration, 'small'));
   if (premiumsOnly(p))
     article.append(
       element(
@@ -1002,6 +1154,7 @@ function render() {
         ($('cat').checked || p.metal !== 'Catastrophic') &&
         Object.entries(filters).every(([id, key]) => !$(id).value || $(id).value === p[key]),
   );
+  updateHsa(matches, !invalidAge && !invalidAid);
   matches.sort(sortBy($('sort').value));
   $('filters').querySelector('summary').textContent =
     'Filter plans' +
@@ -1058,6 +1211,8 @@ function render() {
       ),
       link,
     );
+    const illustration = hsaNote(best.plan, best.care, scenario);
+    if (illustration) $('leader').append(element('p', illustration, 'small'));
     if (usesSamples)
       $('leader').append(
         element('p', 'Includes nonlocal price samples. Check your plan’s allowed amounts.', 'small'),
@@ -1309,6 +1464,8 @@ function updateBillPlans() {
   bill();
 }
 function clearQuote(keepBalances = false) {
+  resetInputs('lineCheck');
+  expectedCode = null;
   reference = null;
   $('allowed').value = $('share').value = '';
   if (!keepBalances) $('met').value = $('paid').value = '';
@@ -1323,7 +1480,7 @@ function showRates() {
         county.value,
         p,
         $('service').value,
-        (amount, code, category) => {
+        (amount, code, category, billingCode) => {
           if (category) {
             if (category !== $('service').value) {
               clearQuote(!$('service').value.endsWith(' drugs'));
@@ -1332,6 +1489,7 @@ function showRates() {
             $('findPrice').value = '';
             showRates();
           }
+          expectedCode = billingCode;
           reference = code;
           $('allowed').value = amount;
           bill();
@@ -1365,6 +1523,12 @@ function serviceNote(service) {
 }
 
 function bill() {
+  quoteFor = () => null;
+  const item = priceBill();
+  reviewLine();
+  return item;
+}
+function priceBill() {
   const p = priced.find((row) => row.plan.id === $('billPlan').value)?.plan;
   const service = $('service');
   const old = service.value;
@@ -1489,6 +1653,7 @@ for (const id of ['met', 'paid', 'visits', 'method', 'share', 'after', 'priorVis
     $('rates').querySelector('details')?.dispatchEvent(new Event('requote'));
   };
 $('allowed').oninput = () => {
+  expectedCode = null;
   reference = null;
   bill();
 };

@@ -517,3 +517,22 @@ button:hover:not(:disabled) {
 #guide {
   overflow-wrap: anywhere;
 }
+#hsaTool[open],
+#lineCheck[open] {
+  padding-bottom: 14px;
+}
+#lineCheck {
+  margin: 16px 0;
+}
+#lineResult ul {
+  background: var(--warn-tint);
+  color: var(--warn);
+  border-radius: 8px;
+  padding: 12px 14px 12px 30px;
+}
+#lineResult li + li {
+  margin-top: 8px;
+}
+#hsaResult {
+  font-weight: 600;
+}
