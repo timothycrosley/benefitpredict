@@ -475,3 +475,32 @@ test('NJ cap includes the deductible, and unverified Silver designs cannot use s
   assert.equal(shortlist('NJ', '34001', 2027, [p.id]), '#NJ/34001/2027/NJ27-50697');
   assert.equal(shortlist('NJ', '34001', 2026, [p.id]), null);
 });
+
+import { buildExamples } from '../site/us/examples.mjs';
+test('County rates win over samples, and samples never become plan matches', () => {
+  const p = { id: 'id', ded: [5000], max: [7500], benefits: { 'Primary care': '30% after deductible' } };
+  const codes = { 99213: ['Primary care', 'Established visit'] };
+  const sample = { 99213: [120, 6, 'states', 100, 130] };
+  const file = {
+    products: ['id'],
+    carrier: 'Local',
+    prices: { 99213: [80, 4] },
+    related: { 99213: [70, 3] },
+  };
+  const example = (files, samples = sample) => buildExamples([p], files, samples, codes)[0]?.[1][0];
+  const local = example([file]);
+  assert.equal(local.qty, 2);
+  assert.equal(local.nonlocal, false);
+  assert.equal(local.localRates.get('id').amount, 70);
+  const borrowed = example([]);
+  assert.equal(borrowed.nonlocal, true);
+  assert.equal(borrowed.localRates.size, 0);
+  assert.match(borrowed.reference, /Multi-state sample/);
+  assert.equal(estimateCare(p, [borrowed, borrowed]).owe, 240);
+  assert.equal(example([{ ...file, prices: { 99213: [50, 1] } }]).allowed, 120);
+  assert.equal(example([], {}), undefined);
+  assert.deepEqual(buildExamples([{ ...p, benefits: {} }], [], sample, codes), []);
+  const capped = { ...p, limits: { 'Primary care': { unit: 'Visit(s) per Year', quantity: 1 } } };
+  assert.deepEqual(buildExamples([capped], [], sample, codes), []);
+  assert.equal(buildExamples([capped], [], sample, codes, true)[0][1][0].allowed, 120);
+});

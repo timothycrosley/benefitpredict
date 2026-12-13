@@ -55,6 +55,8 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 | Wisconsin | 2027 | 72 | 279 | 214 | 150 | 0 | 1,332 | 682 | 81,511 | 9,822 | 141 | 319 |
 | Wyoming | 2027 | 23 | 29 | 14 | 0 | 0 | 169 | 0 | 5,774 | 0 | 31 | 23 |
 
+Additional care examples can be priced in 2,382 of 2,382 county areas with 2027 data, including 868 with no local rate file. In 1,473 areas at least one example uses only county prices. This tests a complete example for one member on at least one non-catastrophic base plan before ZIP and household filters. Nonlocal samples never count toward the Rates column.
+
 All three standardized patient cost examples (birth, diabetes and fracture) are available for 5,497 of 6,215 base products. Reduced cost-sharing variants are counted separately from their base plan in the calculator and excluded from this count.
 
 Complete family deductible and out-of-pocket thresholds are available for 5,635 of 6,215 base products. This requires both per-person and group amounts for all medical and drug balances. A missing drug threshold alone does not block a medical estimate.

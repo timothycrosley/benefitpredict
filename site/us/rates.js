@@ -1,3 +1,4 @@
+import { applies, benchmark, buildExamples, sampleLabel } from './examples.mjs';
 let catalog, key, cache;
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const node = (tag, text) => {
@@ -14,7 +15,7 @@ async function load(file) {
 async function sources(fips) {
   catalog ??= await load('index');
   if (cache?.id !== fips) {
-    const requests = [];
+    const requests = [load('benchmarks/' + fips.slice(0, 2)).then((sample) => [{ sample }])];
     if (catalog.counties.includes(fips))
       requests.push(load(fips).then((d) => [{ ...d, carrier: 'Ambetter' }]));
     if (catalog.kaiser?.includes(fips))
@@ -23,16 +24,19 @@ async function sources(fips) {
       );
     cache = { id: fips, request: Promise.allSettled(requests).then((r) => r.flatMap((x) => x.value || [])) };
   }
-  return cache.request;
-}
-function benchmark(data, code) {
-  const related = data.related?.[code];
-  return related?.[1] >= 3 ? related : data.prices[code];
-}
-function applies(data, p) {
-  return data.plans ? data.plans.includes(p.id) : data.products.includes(p.id.slice(0, 10));
+  const files = await cache.request;
+  return { files: files.filter((d) => d.prices), sample: files.find((d) => d.sample)?.sample || {} };
 }
 
+function sampleRange([, , , low, high]) {
+  return 'Middle half ' + money.format(low) + '–' + money.format(high);
+}
+function sampleNote() {
+  return node(
+    'p',
+    'Illustrative prices from Ambetter and Kaiser schedules across other areas. These are not local quotes or verified rates for your plan. Ask for the allowed price before booking.',
+  );
+}
 const aliases = {
   85025: 'cbc blood count',
   80053: 'cmp blood chemistry',
@@ -54,7 +58,7 @@ const aliases = {
 
 // Match only services available for this plan and ZIP. Search runs against
 // the loaded county schedules, with no request for the query or billing code.
-function searchPrices(files, plan, use) {
+function searchPrices(files, sample, plan, use) {
   const lookup = document.getElementById('priceLookup');
   const input = document.getElementById('findPrice');
   const list = document.getElementById('priceChoices');
@@ -71,11 +75,25 @@ function searchPrices(files, plan, use) {
     const available = files.filter((file) => file.prices[code]);
     const match = available.find((file) => applies(file, plan));
     const file = match || available[0];
-    if (!file) continue;
+    const terms = normalize(label + ' ' + service + ' ' + (aliases[code] || ''));
+    if (!file) {
+      const row = sample[code];
+      if (row)
+        choices.push({
+          code,
+          service,
+          label,
+          amount: row[0],
+          source: sampleLabel(row),
+          terms,
+          scope: 'Nonlocal · ' + sampleRange(row),
+          n: row[1],
+        });
+      continue;
+    }
     const chosen = benchmark(file, code);
     const [amount, n] = chosen;
     const source = match ? file.carrier : file.carrier + ' · Different product';
-    const terms = normalize(label + ' ' + service + ' ' + (aliases[code] || ''));
     const scope = chosen === file.related?.[code] ? 'Related specialties' : 'Broad fee schedules';
     choices.push({ code, service, label, amount, source, terms, scope, n });
   }
@@ -103,8 +121,7 @@ function searchPrices(files, plan, use) {
       list.append(button);
     }
     if (!list.childElementCount)
-      list.textContent =
-        'No matching local price. Choose a category below and enter a quote from your insurer.';
+      list.textContent = 'No matching price. Choose a category below and enter a quote from your insurer.';
   };
   input.oninput();
 }
@@ -116,11 +133,12 @@ export async function display(fips, p, service, use, quote) {
   box.replaceChildren();
   if (!fips || !p) return;
   try {
-    const files = await sources(fips);
+    const { files, sample } = await sources(fips);
     if (key !== token) return;
     const zip = document.getElementById('zip').value.trim();
     searchPrices(
       files.filter((d) => !d.zips || d.zips.includes(zip)),
+      sample,
       p,
       use,
     );
@@ -130,7 +148,27 @@ export async function display(fips, p, service, use, quote) {
         Object.keys(d.prices).some((code) => catalog.codes[code][0] === service),
     );
     const data = eligible.find((d) => applies(d, p)) || eligible[0];
-    if (!data) return;
+    const available = Object.entries(sample).filter(
+      ([code]) =>
+        catalog.codes[code]?.[0] === service &&
+        !eligible.some((d) => d.prices[code]) &&
+        p.benefits[service] !== 'Not covered',
+    );
+    function addSamples() {
+      if (!available.length) return;
+      box.append(node('strong', 'Nonlocal price examples'), sampleNote());
+      for (const [code, row] of available) {
+        const label = catalog.codes[code][1];
+        const btn = node('button', label + ' · Use ' + money.format(row[0]));
+        btn.className = 'secondary';
+        btn.onclick = () => use(row[0], sampleLabel(row) + ' · ' + label);
+        const range = node('p', sampleLabel(row) + ' · ' + sampleRange(row));
+        range.className = 'hint';
+        box.append(btn, range);
+      }
+      box.hidden = false;
+    }
+    if (!data) return addSamples();
     const matches = Object.entries(data.prices).filter(([code]) => catalog.codes[code][0] === service);
     const head = node('strong', 'Local price examples · ' + data.carrier + ' · ' + data.date);
     const same = applies(data, p);
@@ -171,112 +209,18 @@ export async function display(fips, p, service, use, quote) {
     a.target = '_blank';
     a.rel = 'noopener noreferrer';
     box.append(a);
+    addSamples();
     box.hidden = false;
   } catch {
     if (key === token) box.hidden = true;
   }
 }
-const examples = [
-  [
-    'Routine care',
-    [
-      ['99213', 2],
-      ['80053', 1],
-      ['80061', 1],
-    ],
-  ],
-  ['Weekly therapy', [['90834', 44]]],
-  [
-    'Chest X-ray and office visit',
-    [
-      ['99213', 1],
-      ['71046', 1],
-    ],
-  ],
-  [
-    'Foot injury and X-ray',
-    [
-      ['99213', 1],
-      ['73630', 1],
-    ],
-  ],
-  [
-    'Iron follow-up',
-    [
-      ['99213', 1],
-      ['85025', 1],
-      ['82728', 1],
-    ],
-  ],
-  [
-    'Mental health intake and follow-ups',
-    [
-      ['90792', 1],
-      ['90834', 6],
-    ],
-  ],
-  ['Physical therapy evaluation', [['97161', 1]]],
-  [
-    'Back pain with MRI',
-    [
-      ['99213', 1],
-      ['99204', 1],
-      ['72148', 1],
-      ['99214', 1],
-    ],
-  ],
-  [
-    'Diabetes follow-up',
-    [
-      ['99213', 4],
-      ['83036', 2],
-      ['80061', 1],
-    ],
-  ],
-  [
-    'Heart care follow-up',
-    [
-      ['99214', 3],
-      ['80053', 1],
-      ['80061', 1],
-    ],
-  ],
-  [
-    'Thyroid follow-up',
-    [
-      ['99213', 2],
-      ['84443', 2],
-    ],
-  ],
-];
-
-export async function presets(fips, plans) {
+export async function presets(fips, plans, restoring = false) {
   // A split-region rate requires a ZIP. It is offered in the estimator only.
-  const files = (await sources(fips)).filter((d) => !d.zips);
+  const { files: all, sample } = await sources(fips);
+  const files = all.filter((d) => !d.zips);
   if (document.getElementById('county').value !== fips) return [];
-  return examples.flatMap(([label, items]) => {
-    const base = files.find((d) => items.every(([code]) => d.prices[code]?.[1] >= 3));
-    if (!base) return [];
-    return [
-      [
-        label,
-        items.map(([code, qty]) => {
-          const localRates = new Map();
-          for (const plan of plans) {
-            const match = files.find((d) => applies(d, plan) && d.prices[code]?.[1] >= 3);
-            if (match) localRates.set(plan.id, { amount: benchmark(match, code)[0], carrier: match.carrier });
-          }
-          return {
-            reference: base.carrier + ' · ' + code,
-            qty,
-            allowed: benchmark(base, code)[0],
-            localRates,
-            service: catalog.codes[code][0],
-          };
-        }),
-      ],
-    ];
-  });
+  return buildExamples(plans, files, sample, catalog.codes, restoring);
 }
 
 // Download each available county schedule together so a plan, code or search

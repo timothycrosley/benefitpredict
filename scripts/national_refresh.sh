@@ -23,6 +23,7 @@ cargo build --release --manifest-path ingest/Cargo.toml
 uv run --frozen python scripts/national_rates.py "$cache" --raw "$cache" --download
 uv run --frozen python scripts/national_kaiser.py "$cache" --download
 uv run --frozen python scripts/national_specialties.py "$cache" --raw "$cache"
+python3 scripts/national_benchmarks.py
 python3 scripts/national_report.py > "$cache/us-coverage.md"
 uv run --with pytest python -m pytest -q tests/test_national.py
 node --test tests/national.test.mjs

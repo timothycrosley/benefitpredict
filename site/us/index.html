@@ -79,7 +79,7 @@
             <p id="billNote" class="small"></p>
             <div id="priceLookup" hidden>
               <label
-                >Find a local price by service or billing code<input
+                >Find a price by service or billing code<input
                   type="search"
                   id="findPrice"
                   placeholder="Try chest X-ray, vitamin D or 73721"
@@ -435,9 +435,10 @@
                 <details id="presets" hidden>
                   <summary>More care examples</summary>
                   <p class="hint">
-                    Use a matching Kaiser or Ambetter county median when available. Other plans use the
-                    fallback price shown below. These examples exclude medicines and other services. Check the
-                    quantities and prices below.
+                    Add visits and tests to your year, then adjust counts and prices. Examples use Kaiser or
+                    Ambetter county prices when available. A “nonlocal” example uses at least one price from
+                    other areas. Check your plan and substitute your own quotes. These examples exclude
+                    medicines, facility fees and other services.
                   </p>
                   <div id="presetsList"></div>
                 </details>
@@ -583,7 +584,10 @@
               >
               fee schedules. We use groups with a related specialty when at least three are available.
               Otherwise the benchmark includes broader fee schedules. Check the date, location and service
-              with the insurer.
+              with the insurer. Nonlocal examples use only related specialties with at least three billing
+              groups per schedule. We take the median across sampled counties in your state when at least five
+              are available. Otherwise we take the median across at least five sampled states, weighting each
+              state equally. These samples do not represent every insurer or location.
             </p>
             <p>
               The <a href="../wa/">Washington calculator</a> also includes local provider rates, pharmacy

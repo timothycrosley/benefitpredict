@@ -402,6 +402,13 @@ button:hover:not(:disabled) {
 #store button {
   margin: 4px 5px 2px 0;
 }
+#basket > div {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+#basket details {
+  border: 0;
+}
 #basket {
   line-height: 1.7;
 }

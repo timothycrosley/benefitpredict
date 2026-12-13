@@ -727,3 +727,36 @@ def test_postal_street_aliases():
     assert not matches("80 Street James Road", "80 St James Rd")
     assert not matches("1 23rd Avenue", "12 3rd Ave")
     assert not matches("", "")
+
+
+def test_nonlocal_samples():
+    from scripts.national_benchmarks import aggregate, build
+
+    def row(county, amount, n=3):
+        return county, {
+            "related": {"99213": [amount, n]},
+            "prices": {"99214": [900, 50]},
+        }
+
+    rows = [row(f"01{i:03}", n) for i, n in enumerate([20, 40, 60, 80, 100])]
+    rows += [row("01000", 40), row("01000", 50, 2)]
+    rows += [
+        row(str(state) + "001", price)
+        for state, price in zip(range(10, 14), [100, 120, 140, 160], strict=True)
+    ]
+    values = aggregate(rows, ["01", "02"])
+    assert values["01"] == {"99213": [60, 5, "counties", 40, 80]}
+    assert values["02"] == {"99213": [120, 5, "states", 100, 140]}
+    assert aggregate(rows[:-1], ["02"])["02"] == {}
+    assert aggregate([row("01001", i) for i in range(10)], ["01"])["01"] == {}
+    expected = build()
+    folder = SITE / "prices/benchmarks"
+    assert set(expected) == {path.stem for path in folder.glob("*.json")}
+    codes = json.loads((SITE / "prices/index.json").read_bytes())["codes"]
+    for state, values in expected.items():
+        assert values == json.loads((folder / (state + ".json")).read_bytes())
+        assert values.keys() == codes.keys()
+        for median, n, unit, low, high in values.values():
+            assert (
+                unit in ("counties", "states") and n >= 5 and 0 < low <= median <= high
+            )

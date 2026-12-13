@@ -26,6 +26,11 @@ def report():
             ["node", Path(__file__).with_name("national_rx_audit.mjs")]
         )
     )
+    examples = json.loads(
+        subprocess.check_output(
+            ["node", Path(__file__).with_name("national_examples_audit.mjs")]
+        )
+    )
     print("# US comparison coverage\n")
     print(
         "Washington uses its [own calculator and audit](wa-coverage.md). All other markets are below. Each product is counted once per state using its plan identifier. Rhode Island and some New Jersey plans use local identifiers. A pharmacy or clinician match counts a local listing with at least one plan ID in the county catalog, before ZIP restrictions. An absent match is inconclusive. Clinic groups, individual clinicians and multiple locations can have separate listings. Rates count counties with at least one Ambetter or Kaiser billing-code benchmark.\n"
@@ -144,6 +149,9 @@ def report():
             ),
             "|",
         )
+    print(
+        f"\nAdditional care examples can be priced in {examples['priced']:,} of {examples['current']:,} county areas with 2027 data, including {examples['withoutLocalFiles']:,} with no local rate file. In {examples['local']:,} areas at least one example uses only county prices. This tests a complete example for one member on at least one non-catastrophic base plan before ZIP and household filters. Nonlocal samples never count toward the Rates column."
+    )
     print(
         f"\nAll three standardized patient cost examples (birth, diabetes and fracture) are available for {totals['examples']:,} of {totals['plans']:,} base products. Reduced cost-sharing variants are counted separately from their base plan in the calculator and excluded from this count."
     )
