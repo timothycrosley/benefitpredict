@@ -309,6 +309,10 @@ footer {
   margin: 3px;
   padding: 4px;
 }
+.flag.excluded {
+  background: #fce3e3;
+  color: #861b2b;
+}
 #guide {
   max-width: 820px;
   margin: auto;

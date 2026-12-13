@@ -9,7 +9,7 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 | Arizona | 2027 | 15 | 140 | 140 | 140 | 9 | 1,477 | 689 | 73,109 | 11,773 | 107 | 266 |
 | Arkansas | 2027 | 75 | 38 | 38 | 38 | 74 | 1,012 | 645 | 25,265 | 11,864 | 88 | 274 |
 | California | 2027 | 58 | 213 | 146 | 146 | 33 | 7,832 | 0 | 298,530 | 0 | 371 | 2,886 |
-| Colorado | 2027 | 64 | 148 | 29 | 29 | 17 | 1,104 | 0 | 61,714 | 0 | 96 | 269 |
+| Colorado | 2027 | 64 | 148 | 118 | 29 | 17 | 1,104 | 0 | 61,714 | 0 | 96 | 269 |
 | Connecticut | 2026 | 8 | 22 | 0 | 0 | 0 | 948 | 0 | 43,280 | 0 | 29 | 452 |
 | Delaware | 2027 | 3 | 29 | 29 | 29 | 0 | 264 | 103 | 12,569 | 0 | 11 | 13 |
 | District of Columbia | 2027 | 1 | 24 | 11 | 0 | 1 | 183 | 0 | 9,452 | 0 | 10 | 75 |
@@ -91,7 +91,7 @@ Another 45 Kaiser plans support a prescription estimate using a pharmacy quote f
 
 5,049 plans have at least one searchable additional benefit. California, Colorado, DC, Georgia, Idaho, Maryland, Nevada, New Jersey, New York, Oregon, Pennsylvania, Rhode Island and Vermont use 2027 state files. Their historical 2026 catalogs are excluded from the totals.
 
-6,163 plans across 3,104 county areas. 4,412 plans have matched drug lists and 3,454 include insurer-level denial counts. 1,853 counties have rate examples.
+6,163 plans across 3,104 county areas. 4,501 plans have matched drug lists and 3,454 include insurer-level denial counts. 1,853 counties have rate examples.
 
 3,420,644 clinician listings (438,885 matched, 803,030 with Medicare telehealth evidence), 86,387 retail pharmacy registrations (34,389 matched), 5,154 hospitals and 17,561 health centers.
 

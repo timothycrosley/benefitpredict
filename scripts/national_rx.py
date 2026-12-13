@@ -33,9 +33,13 @@ def filename(cache, url):
 def download(cache, url):
     path = filename(cache, url)
     directory = (
-        url.startswith("https://providermrf.uhc.com/")
+        url.startswith(
+            (
+                "https://providermrf.uhc.com/",
+                "https://assets.bcbsnc.com/assets/cms/data/providers-",
+            )
+        )
         or "/optumrx/providers/" in url
-        or url.startswith("https://assets.bcbsnc.com/assets/cms/data/providers-")
         or url == SANFORD_PHARMACIES
     )
     if path.exists() or (directory and path.with_suffix(".json.gz").exists()):
@@ -208,6 +212,12 @@ def publish(cache, out, *, supplement=False):
     else:
         import national_kaiser_rx
     files.update(national_kaiser_rx.add(cache, out, plans, mapping, supplement))
+    if supplement:
+        if __package__:
+            from . import national_colorado_rx
+        else:
+            import national_colorado_rx
+        files.update(national_colorado_rx.add(cache, out, US, mapping["CO"]))
     for state in {pid[5:7] for pid in plans}:
         (out / (state + ".json")).write_text(
             json.dumps(mapping[state], separators=(",", ":")) + "\n"

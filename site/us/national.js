@@ -737,6 +737,11 @@ function card(
     if (!entries) line.append('Coverage unverified');
     else
       for (const [tier, flags, note] of entries) {
+        if (tier === 'Not covered') {
+          line.append(element('strong', tier, 'flag excluded'));
+          if (note) line.append(' · ' + note);
+          continue;
+        }
         line.append(displayDrugTier(tier) + ' ');
         for (const [i, text] of ['Preapproval required', 'Step therapy', 'Quantity limit'].entries())
           if (flags[i] === '1') line.append(element('span', text, 'flag'));

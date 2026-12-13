@@ -898,6 +898,23 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.waitForSelector('#rxUnits');
     assert.match(await page.textContent('#drugPlans'), /One-month retail cost sharing/);
     await audit();
+    await page.fill('#drug', 'ozempic');
+    await page.locator('#drugChoices button').filter({ hasText: 'OZEMPIC (1 MG/DOSE) SUBCUTANEOUS' }).click();
+    const anthemCO = page.locator('#drugPlans article').filter({ hasText: '76680CO' }).first();
+    assert.match(await anthemCO.textContent(), /Tier 3 .*Preapproval required.*Quantity limit/);
+    assert.ok(await page.isHidden('#rxUnits'));
+    await page.fill('#drug', 'pantoprazole 20mg');
+    await page.getByRole('button', { name: 'pantoprazole tablet 20mg', exact: true }).click();
+    assert.match(
+      await page.locator('#drugPlans article').filter({ hasText: '97879CO' }).first().textContent(),
+      /Tier 2/,
+    );
+    assert.ok(await page.isHidden('#rxUnits'));
+    await page.fill('#drug', 'Jardiance');
+    await page.getByRole('button', { name: 'JARDIANCE TAB', exact: true }).click();
+    assert.equal(await page.locator('#drugPlans .excluded').count(), 7);
+    assert.match(await page.textContent('#drugPlans'), /7 plans explicitly exclude this entry/);
+    await audit();
     await mode('results');
     await page.click('#year button');
     await page.waitForFunction(() => document.title.includes('Denver County, CO · 2026'));

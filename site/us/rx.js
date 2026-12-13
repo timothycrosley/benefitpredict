@@ -222,15 +222,24 @@ function show(name) {
         'hint',
       ),
     );
-  let matches = 0;
+  let matches = 0,
+    exclusions = 0;
   const rows = local.map(({ plan }) => {
     const data = index.get(plan.id);
     const rules = mapped.get(plan.id);
     const row = node('article', '');
     row.append(node('strong', plan.name), node('p', plan.issuer + ' · ' + plan.id, 'small'));
     if (rules) {
-      matches++;
+      if (rules.every(([tier]) => tier === 'Not covered')) exclusions++;
+      else matches++;
       for (const [tier, flags, note] of rules) {
+        if (tier === 'Not covered') {
+          const line = node('p', '');
+          line.append(node('strong', tier, 'flag excluded'));
+          if (note) line.append(node('span', note, 'small'));
+          row.append(line);
+          continue;
+        }
         const line = node('p', displayDrugTier(tier) + ' ');
         for (const [i, label] of ['Preapproval required', 'Step therapy', 'Quantity limit'].entries()) {
           if (flags[i] === '1') line.append(node('span', label, 'flag'));
@@ -316,6 +325,12 @@ function show(name) {
         ' of ' +
         rows.length +
         (unspecified.has(name) ? ' local plans list this drug name.' : ' local plans list this product.') +
+        (exclusions
+          ? ' ' +
+            exclusions +
+            (exclusions === 1 ? ' plan explicitly excludes' : ' plans explicitly exclude') +
+            ' this entry. Other forms or strengths may differ.'
+          : '') +
         ' Preapproval means the insurer must agree before coverage. Confirm with your plan.',
     ),
   );

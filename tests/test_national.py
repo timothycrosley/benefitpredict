@@ -1867,3 +1867,50 @@ def test_mixed_facility_and_retail_files(monkeypatch, tmp_path):
         ph.build(tmp_path)
         assert json.loads((tmp_path / "listed.json").read_bytes()) == expected
         assert not fac.extract([file], postal, catalogs, {"1234567890"})
+
+
+def test_colorado_2027_plan_drug_lists():
+    from scripts.national_colorado_rx import DOCUMENTS
+
+    folder = SITE / "rx/2027"
+    mapping = json.loads((folder / "CO.json").read_bytes())
+    for prefix, (count, link, url, _, size) in DOCUMENTS.items():
+        selected = {
+            p["id"]
+            for f in (SITE / "data/CO27").glob("*.json")
+            for p in json.loads(f.read_bytes())["plans"]
+            if p["links"]["Drug list"] == link
+        }
+        assert len(selected) == count
+        assert selected == {pid for pid in mapping if pid.startswith(prefix)}
+        (key,) = {mapping[pid] for pid in selected}
+        data = json.loads((folder / (key + ".json")).read_bytes())
+        assert data["year"] == 2027 and data["sources"] == [url]
+        assert len(data["rows"]) == size and all(
+            not code for _, _, code in data["rows"]
+        )
+        rows = {name: data["rules"][rule] for name, rule, _ in data["rows"]}
+        if prefix == "76680CO":
+            assert rows["OZEMPIC (1 MG/DOSE) SUBCUTANEOUS SOLUTION PEN-INJECTOR"][
+                :2
+            ] == ["Tier 3", "101"]
+            assert rows["JARDIANCE ORAL TABLET"][:2] == ["Tier 3", "011"]
+        elif prefix == "97879CO":
+            assert rows["pantoprazole tablet 20mg"] == ["Tier 2", "000", ""]
+            assert rows["OZEMPIC INJECTION 4MG/3ML"] == [
+                "Tier 3",
+                "101",
+                "Benefit maximum quantity 3 ml per 28 days.",
+            ]
+            assert "risperidone tablet 0.25 orally disintegrating tablet" in rows
+        else:
+            assert rows["JARDIANCE TAB"][0] == "Not covered"
+            assert rows["pantoprazole EC tab (PROTONIX equiv)"] == [
+                "Tier 2",
+                "000",
+                "Strength unspecified",
+            ]
+            assert (
+                next(r for n, r in rows.items() if n.startswith("DEXCOM G6 SENSOR"))[1]
+                == "?11"
+            )
