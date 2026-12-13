@@ -431,6 +431,7 @@ def publish(cache, out, *, supplement=False):
                 national_ibx_rx,
                 national_jefferson_rx,
                 national_mvp_rx,
+                national_nevada_rx,
                 national_nj_rx,
                 national_uhc_rx,
                 national_upmc_rx,
@@ -446,6 +447,7 @@ def publish(cache, out, *, supplement=False):
             import national_ibx_rx
             import national_jefferson_rx
             import national_mvp_rx
+            import national_nevada_rx
             import national_nj_rx
             import national_uhc_rx
             import national_upmc_rx
@@ -461,6 +463,7 @@ def publish(cache, out, *, supplement=False):
         files.update(national_healthfirst.add(cache, out, US, mapping["NY"]))
         files.update(national_excellus.add(cache, out, US, mapping["NY"]))
         files.update(national_mvp_rx.add(cache, out, US, mapping))
+        files.update(national_nevada_rx.add(cache, out, US, mapping["NV"]))
         files.update(national_nj_rx.add(cache, out, US, mapping["NJ"]))
         files.update(national_wellpoint_rx.add(cache, out, US, mapping["MD"]))
     for state in {pid[5:7] for pid in plans} | mapping.keys():

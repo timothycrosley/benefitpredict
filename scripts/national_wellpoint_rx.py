@@ -21,8 +21,8 @@ DIGEST = "69cf49d935468b0f5fe085cf0613df87138e339dd8549ca3f18ff420bec2851f"
 EXPECTED = {"Tier 1": 1223, "Tier 2": 559, "Tier 3": 322, "Tier 4": 228, "NF": 1}
 
 
-def read_rows(pdf):
-    for page in pdf.pages[6:78]:
+def read_rows(pdf, stop=78):
+    for page in pdf.pages[6:stop]:
         left, right = page.extract_tables()
         for table in (left, right):
             if table[0] != ["Drug Name", "Tier", "Notes"]:

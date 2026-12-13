@@ -42,8 +42,8 @@ Largest county counts show matched pharmacies and clinicians. Connecticut’s hi
 | Nebraska | 128,492 | 4 | 2 | Douglas County (95 / 3,294) | 99.3% | 2027 | 93 | 127 | 127 | 127 | 127 | 85 | 581 | 372 | 19,935 | 9,540 | 91 | 87 |
 | Iowa | 123,304 | 4 | 2 | Polk County (81 / 1,595) | 78.2% | 2027 | 99 | 71 | 71 | 71 | 71 | 73 | 870 | 558 | 35,692 | 11,590 | 118 | 121 |
 | Idaho | 120,426 | 1 | 2 | Ada County (0 / 1,370) | 57.8% | 2027 | 44 | 143 | 123 | 123 | 111 | 42 | 487 | 0 | 22,919 | 2,946 | 49 | 238 |
-| Oregon | 118,372 | — | 2 | Multnomah County (78 / 4,167) | 100.0% | 2027 | 36 | 39 | 39 | 39 | 39 | 36 | 841 | 343 | 45,676 | 16,763 | 61 | 303 |
-| Nevada | 104,286 | 1 | 2 | Clark County (313 / 2,417) | 100.0% | 2027 | 17 | 110 | 44 | 44 | 44 | 16 | 646 | 416 | 20,690 | 4,031 | 46 | 74 |
+| Oregon | 118,372 | 4 | 2 | Multnomah County (78 / 4,167) | 100.0% | 2027 | 36 | 39 | 39 | 39 | 39 | 36 | 841 | 343 | 45,676 | 16,763 | 61 | 303 |
+| Nevada | 104,286 | 1 | 2 | Clark County (313 / 2,417) | 100.0% | 2027 | 17 | 110 | 97 | 97 | 44 | 16 | 646 | 416 | 20,690 | 4,031 | 46 | 74 |
 | Kentucky | 89,028 | — | 2 | Jefferson County (132 / 2,109) | 0.0% | 2026 | 120 | 85 | 78 | 0 | 16 | 107 | 1,509 | 855 | 49,929 | 8,063 | 101 | 640 |
 | New Mexico | 83,103 | — | 2 | Bernalillo County (92 / 0) | 0.0% | 2026 | 33 | 25 | 8 | 0 | 6 | 0 | 410 | 246 | 17,681 | 0 | 44 | 245 |
 | Montana | 73,255 | 4 | 2 | Yellowstone County (24 / 1,509) | 99.2% | 2027 | 56 | 73 | 73 | 73 | 73 | 51 | 344 | 191 | 13,395 | 7,258 | 62 | 131 |
@@ -98,6 +98,8 @@ Largest county counts show matched pharmacies and clinicians. Connecticut’s hi
 - Nebraska · Level 4. All 93 counties passed. Verified drug lists for 127 of 127 plans. Full suite passed.
 - Iowa · Level 4. All 99 counties passed. Verified drug lists for 71 of 71 plans. Full suite passed.
 - Idaho · Level 1. Level 2 data unavailable. Both [Cambia files](https://cms-machine-readable.cambiahealth.com/index.json) agree across all 11 Regence plans, bringing verified coverage to 123 of 143. A further six matches are required. [Moda](https://www.modahealth.com/pdl) and [Molina](https://www.molinahealthcare.com/ifp/id/drugs) offer searches. No verified complete downloadable 2027 list was obtained for either, and [St. Luke’s](https://www.stlukeshealthplan.org/documents) alone has only five plans. Full suite passed.
+- Oregon · Level 4. All 36 counties have plan premiums and 39 of 39 plans have verified drug lists. The audit now checks the separate county subsidy calculator against its 2027 Silver benchmark. Savings remain separate from [state plan prices](https://dfr.oregon.gov/healthrates/pages/plan-comparison-tool.aspx). Full suite passed.
+- Nevada · Level 1. Level 2 data unavailable. Added 53 matches from [Anthem](https://www.anthem.com/nv/pharmacy-information/drug-list-formulary), [HPN](https://healthplanofnevada.com/member/individual-plan-pdls) and [Imperial](https://www.caremarkrxplaninfo.com/imperialhealth.html). Now at 97 of 110, two short. [Kaiser’s Nevada page](https://healthy.kaiserpermanente.org/nevada/health-wellness/drug-formulary) showed Colorado lists. The [Molina index](https://www.molinahealthcare.com/cms/json/index.json) did not yield a verifiable list for both Nevada products. Full suite passed.
 
 ## Coverage details
 
@@ -153,7 +155,7 @@ Another 45 Kaiser plans support a prescription estimate using a pharmacy quote f
 
 Pennsylvania includes 23 plans with only January 2027 IBX Value formulary changes. Missing drugs may still be covered.
 
-6,163 plans across 3,104 county areas. 5,308 plans have matched drug lists and 3,454 include insurer-level denial counts. 2,032 counties have rate examples.
+6,163 plans across 3,104 county areas. 5,361 plans have matched drug lists and 3,454 include insurer-level denial counts. 2,032 counties have rate examples.
 
 3,420,665 clinician listings (723,272 matched, 803,031 with Medicare telehealth evidence), 86,387 retail pharmacy registrations (36,289 matched), 5,154 hospitals and 17,561 health centers.
 

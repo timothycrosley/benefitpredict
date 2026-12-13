@@ -1,3 +1,4 @@
+import { householdRates } from '../site/us/benchmarks.mjs';
 import { videoVisits } from '../site/us/video.mjs';
 import { program } from '../site/us/rewards.mjs';
 // Measure whether a county can price at least one full example for a standard plan.
@@ -7,6 +8,7 @@ import { groupRows, zipPrices } from '../site/us/group-prices.mjs';
 import { applies, buildExamples, buildServices } from '../site/us/examples.mjs';
 import {
   attachHistorical,
+  benchmarkSavings2027,
   estimateCare,
   federal2027,
   hasSupplement,
@@ -76,6 +78,8 @@ function individualServices(plans, files, sample) {
 }
 for (const state of Object.keys(read('data/states'))) {
   if (state === 'WA') continue;
+  // Oregon uses a separate county calculator with a published Silver benchmark.
+  const reference = state === 'OR' ? read('premiums/OR2027') : null;
   const key = 'video/' + state + '2027';
   const terms = existsSync(file(key)) ? read(key) : null;
   for (const [county, [, area, hash]] of Object.entries(read('data/' + state))) {
@@ -102,11 +106,18 @@ for (const state of Object.keys(read('data/states'))) {
     if (typeof region === 'string') zips.add('');
     else for (const zip of Object.keys(region)) zips.add(zip.padEnd(5, '0'));
     if (
-      !['CO', 'DC', 'NY', 'OR'].includes(state) &&
+      !['CO', 'DC', 'NY'].includes(state) &&
       zips.size &&
       [...zips].every((zip) => {
         const rows = localPlans(plans, region, zip, [40], -1);
         if (!rows.length || rows.some((r) => !(r.premium > 0))) return false;
+        if (reference) {
+          const record = reference.counties[county];
+          const benchmark = record && householdRates(reference.curve, record, [40], zip)?.[1];
+          return (
+            benchmark > 0 && Number.isFinite(benchmarkSavings2027(benchmark, state, 1, 35000, [40])?.credit)
+          );
+        }
         return Number.isFinite(federal2027(rows, state, 1, 35000, [40])?.credit);
       })
     )

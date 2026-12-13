@@ -316,7 +316,9 @@ def test_nevada_2027_exchange():
     rx = SITE / "rx/2027"
     mapping = json.loads((rx / "NV.json").read_bytes())
     assert set(mapping) == {
-        pid for pid in unique if pid.startswith(("45142", "84445", "35107"))
+        pid
+        for pid in unique
+        if pid.startswith(("45142", "84445", "35107", "95865", "60156", "11765", "43314"))
     }
     for key in set(mapping.values()):
         assert json.loads((rx / (key + ".json")).read_bytes())["year"] == 2027
