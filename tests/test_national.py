@@ -164,15 +164,61 @@ def test_oregon_2027_separate_from_archive():
 
 
 def test_nj_2027_premiums():
-    data = json.loads((SITE / "data/nj-rates.json").read_bytes())
-    assert len(data["factors"]) == 47 and data["factors"][40 - 18] == 1278
-    assert len(data["plans"]) == 40 and sum(row[-1] for row in data["plans"]) == 15
-    assert all(
-        not re.search(r"off.exchange", r[2], re.IGNORECASE) for r in data["plans"]
-    )
-    assert ["Horizon", "Bronze", "OMNIA Bronze Value", 40262, False, False] in data[
-        "plans"
-    ]
+    root = SITE / "data"
+    index = json.loads((root / "NJ.json").read_bytes())
+    assert len(index) == 21
+    plans = {}
+    listings = 0
+    for county, (name, area, _) in index.items():
+        data = json.loads((root / "NJ27" / (county + ".json")).read_bytes())
+        assert data["year"] == 2027 and area == "1"
+        available = {p["id"] + "@27" for p in data["plans"] if not p.get("localId")}
+        for file in (
+            SITE / "places" / (county + ".json"),
+            SITE / "places" / county / "index.json",
+        ):
+            matches = json.loads(file.read_bytes())["matches"]
+            current = {pid for group in matches for pid in group if pid.endswith("@27")}
+            assert current <= available
+            if county == "34001":
+                assert "17970NJ0010003@27" in current
+        rows = data["plans"]
+        assert len({p["id"] for p in rows}) == len(rows)
+        listings += len(rows)
+        assert len(rows) == {
+            "Hunterdon County": 25,
+            "Atlantic County": 40,
+            "Bergen County": 37,
+            "Cape May County": 34,
+        }.get(name, len(rows))
+        for p in rows:
+            assert plans.setdefault(p["id"], p) == p
+            assert len(p["rates"]["1"]) == 51
+            assert not re.search(r"off.exchange", p["name"], re.IGNORECASE)
+            if p["issuer"] == "AmeriHealth" and name == "Hunterdon County":
+                assert p["network"] == "Regional Preferred"
+            if p.get("localId"):
+                continue
+            assert p["id"][5:7] == "NJ"
+            assert all(p["examples"]) and p["benefits"]["Primary care"]
+            if p["metal"] == "Silver":
+                assert set(p["variants"]) == {"04", "05", "06"}
+            for term in [p, *p.get("variants", {}).values()]:
+                assert term["family"]["max"] == [[term["max"][0], 2 * term["max"][0]]]
+                assert term["benefits"]["Eligible preventive care"] == "No Charge"
+    assert listings == 792 and len(plans) == 40
+    assert sum(bool(p["benefits"]) for p in plans.values()) == 25
+    assert plans["NJ27-40262"]["rates"]["1"][26] == 51455
+    assert plans["NJ27-41776"]["rates"]["1"][0] == 31959
+    assert plans["23818NJ0010008"]["benefits"]["Lab tests"] == "$75"
+    assert plans["23818NJ0010008"]["benefits"]["X-rays"] == "$75 after deductible"
+    assert plans["17970NJ0010009"]["ded"] == [0, 250]
+    assert plans["17970NJ0010003"]["variants"]["06"]["ded"] == [175]
+    rx = SITE / "rx/2027"
+    mapping = json.loads((rx / "NJ.json").read_bytes())
+    assert set(mapping) == {pid for pid, p in plans.items() if not p.get("localId")}
+    for key in set(mapping.values()):
+        assert json.loads((rx / (key + ".json")).read_bytes())["year"] == 2027
 
 
 def test_billing_schedules():

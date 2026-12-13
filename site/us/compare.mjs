@@ -78,18 +78,30 @@ export function federal2027(rows, state, size, income) {
 export function applySavings(row, aid, scenario) {
   const base = row.plan;
   const change = base.variants?.[aid.variant];
-  const plan = change
-    ? {
-        ...base,
-        ...change,
-        suffix: aid.variant,
-        links: {
-          ...base.links,
-          [base.design ? 'Standard benefits' : 'Summary of benefits']: change.summary,
-          ...(change.sbc ? { 'Summary of benefits': change.sbc } : {}),
-        },
-      }
-    : base;
+  const plan =
+    base.unverifiedCSR && aid.variant
+      ? {
+          ...base,
+          missingReduction: true,
+          hsa: false,
+          benefits: {},
+          limits: {},
+          family: null,
+          ded: [null],
+          max: [null],
+        }
+      : change
+        ? {
+            ...base,
+            ...change,
+            suffix: aid.variant,
+            links: {
+              ...base.links,
+              [base.design ? 'Standard benefits' : 'Summary of benefits']: change.summary,
+              ...(change.sbc ? { 'Summary of benefits': change.sbc } : {}),
+            },
+          }
+        : base;
   const care = scenario === -1 ? 0 : plan.examples[scenario];
   const discount =
     row.premium == null || plan.metal === 'Catastrophic'
@@ -110,6 +122,11 @@ export function applySavings(row, aid, scenario) {
 // Only model unambiguous first-tier rules. Decline combined or conditional terms.
 export function estimateVisit(rule, allowed, remaining, room) {
   if (!rule || [allowed, remaining, room].some((n) => !Number.isFinite(n) || n < 0)) return null;
+  const totalCap = /^(\d+% after deductible) with \$(\d+) total cap$/.exec(rule);
+  if (totalCap) {
+    const cap = Number(totalCap[2]);
+    return estimateVisit(totalCap[1], allowed, remaining, Math.min(cap, room));
+  }
   const capped = /^(\d+)% up to \$(\d+)( after deductible)?$/.exec(rule);
   if (capped) {
     const quote = estimateVisit(capped[1] + '%' + (capped[3] || ''), allowed, remaining, room);

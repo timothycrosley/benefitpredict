@@ -1,6 +1,6 @@
 # US comparison coverage
 
-Washington uses its [own calculator and audit](wa-coverage.md). All other markets are below. Each product is counted once per state using its plan identifier. Rhode Island uses local chart identifiers. A pharmacy or clinician match counts a local listing with at least one plan ID in the county catalog, before ZIP restrictions. An absent match is inconclusive. Clinic groups, individual clinicians and multiple locations can have separate listings. Rates count counties with at least one Ambetter or Kaiser billing-code benchmark.
+Washington uses its [own calculator and audit](wa-coverage.md). All other markets are below. Each product is counted once per state using its plan identifier. Rhode Island and some New Jersey plans use local identifiers. A pharmacy or clinician match counts a local listing with at least one plan ID in the county catalog, before ZIP restrictions. An absent match is inconclusive. Clinic groups, individual clinicians and multiple locations can have separate listings. Rates count counties with at least one Ambetter or Kaiser billing-code benchmark.
 
 | Market | Year | Counties | Plans | With drug lists | With Rx estimates | Rates | Pharmacies | With plan matches | Clinician listings | With plan matches | Hospitals | Health centers |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -34,7 +34,7 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 | Nebraska | 2027 | 93 | 127 | 102 | 102 | 85 | 581 | 337 | 19,934 | 8,345 | 91 | 87 |
 | Nevada | 2026 | 17 | 138 | 57 | 0 | 16 | 646 | 414 | 20,690 | 3,717 | 46 | 74 |
 | New Hampshire | 2027 | 10 | 28 | 12 | 0 | 0 | 321 | 190 | 16,220 | 0 | 26 | 72 |
-| New Jersey | 2026 | 21 | 39 | 14 | 0 | 17 | 2,960 | 1,531 | 100,256 | 10,612 | 74 | 150 |
+| New Jersey | 2027 | 21 | 40 | 14 | 14 | 17 | 2,960 | 1,539 | 100,256 | 10,652 | 74 | 150 |
 | New Mexico | 2026 | 33 | 25 | 0 | 0 | 0 | 410 | 0 | 17,681 | 0 | 44 | 245 |
 | New York | 2026 | 62 | 264 | 12 | 0 | 0 | 7,716 | 0 | 228,292 | 0 | 190 | 861 |
 | North Carolina | 2027 | 100 | 251 | 70 | 70 | 63 | 3,266 | 1,291 | 117,841 | 9,657 | 113 | 841 |
@@ -55,9 +55,9 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 | Wisconsin | 2027 | 72 | 279 | 214 | 150 | 0 | 1,332 | 681 | 81,511 | 9,789 | 141 | 319 |
 | Wyoming | 2027 | 23 | 29 | 14 | 0 | 0 | 169 | 0 | 5,774 | 0 | 31 | 23 |
 
-All three standardized patient cost examples (birth, diabetes and fracture) are available for 5,942 of 6,236 base products. Reduced cost-sharing variants are counted separately from their base plan in the calculator and excluded from this count.
+All three standardized patient cost examples (birth, diabetes and fracture) are available for 5,917 of 6,237 base products. Reduced cost-sharing variants are counted separately from their base plan in the calculator and excluded from this count.
 
-Complete family deductible and out-of-pocket thresholds are available for 5,990 of 6,236 base products. This requires both per-person and group amounts for all medical and drug balances. A missing drug threshold alone does not block a medical estimate.
+Complete family deductible and out-of-pocket thresholds are available for 5,977 of 6,237 base products. This requires both per-person and group amounts for all medical and drug balances. A missing drug threshold alone does not block a medical estimate.
 
 The median initial compressed county plan JSON is 14.9 KiB. The largest is 88.2 KiB. This calculation uses gzip level 6 and excludes the application shell and separately loaded data.
 
@@ -65,16 +65,16 @@ Clinician data loads on demand for one county. The median compressed directory i
 
 ## Catalog totals
 
-Local pricing covers 32 billing codes across the available schedules. 3,708 base plans have at least one annual or benefit-period visit limit in the modeled benefits. Availability varies by county and service.
+Local pricing covers 32 billing codes across the available schedules. 3,719 base plans have at least one annual or benefit-period visit limit in the modeled benefits. Availability varies by county and service.
 
 Ambetter supplies billing group rates in 1,608 counties and Kaiser in 115. Both have data in 30 counties. These examples do not establish that a specific office provides a service.
 
-Using the 2026-12-09 CMS price snapshot, 2,837 tablet and capsule products match an insurer list. Of those, 2,799 have an interpretable cost-sharing rule on at least one standard plan. The Rx estimates column counts the 2,995 plans with at least one such product. Individual restrictions, differing rules and missing local matches can still prevent a specific estimate.
+Using the 2026-12-09 CMS price snapshot, 2,837 tablet and capsule products match an insurer list. Of those, 2,799 have an interpretable cost-sharing rule on at least one standard plan. The Rx estimates column counts the 3,009 plans with at least one such product. Individual restrictions, differing rules and missing local matches can still prevent a specific estimate.
 
-5,932 plans have at least one searchable additional benefit. California, Georgia, Oregon and Rhode Island use 2027 state files. Their historical 2026 catalogs are excluded from the totals. New Jersey’s separate 2027 premium sheet has no plan IDs and is excluded too.
+5,893 plans have at least one searchable additional benefit. California, Georgia, New Jersey, Oregon and Rhode Island use 2027 state files. Their historical 2026 catalogs are excluded from the totals.
 
-6,236 plans across 3,104 county areas. 3,535 plans have matched drug lists and 3,454 include insurer-level denial counts. 1,693 counties have rate examples.
+6,237 plans across 3,104 county areas. 3,535 plans have matched drug lists and 3,454 include insurer-level denial counts. 1,693 counties have rate examples.
 
-3,420,620 clinician listings (324,766 matched), 86,387 retail pharmacy registrations (29,842 matched), 5,154 hospitals and 17,561 health centers.
+3,420,620 clinician listings (324,806 matched), 86,387 retail pharmacy registrations (29,850 matched), 5,154 hospitals and 17,561 health centers.
 
 Markets with some coverage include 31 for prices, 41 for drug lists, 29 for pharmacy matches and 29 for clinician matches.

@@ -21,9 +21,11 @@ const fields = [
   'sort',
 ];
 const validId = (id, state, year) =>
-  state === 'RI' && year === 2027
-    ? typeof id === 'string' && /^RI27-(0[1-9]|1[0-8])$/.test(id)
-    : typeof id === 'string' && /^\d{5}[A-Z]{2}\d{7}$/.test(id) && id.slice(5, 7) === state;
+  state === 'NJ' && year === 2027 && typeof id === 'string' && /^NJ27-\d{5,6}$/.test(id)
+    ? true
+    : state === 'RI' && year === 2027
+      ? typeof id === 'string' && /^RI27-(0[1-9]|1[0-8])$/.test(id)
+      : typeof id === 'string' && /^\d{5}[A-Z]{2}\d{7}$/.test(id) && id.slice(5, 7) === state;
 const place = (state, county, year) =>
   /^[A-Z]{2}$/.test(state) && /^\d{5}$/.test(county) && [2026, 2027].includes(year);
 

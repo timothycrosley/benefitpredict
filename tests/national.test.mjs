@@ -437,3 +437,27 @@ test('HealthSource RI page 2 single-person examples stay within $4 of rounded mo
     }
   }
 });
+
+test('NJ cap includes the deductible, and unverified Silver designs cannot use standard benefits', () => {
+  assert.deepEqual(estimateVisit('40% after deductible with $150 total cap', 500, 400, 500), {
+    owe: 150,
+    deductible: 150,
+  });
+  assert.deepEqual(estimateVisit('40% after deductible with $150 total cap', 500, 50, 500), {
+    owe: 150,
+    deductible: 50,
+  });
+  const p = {
+    ...plan,
+    id: 'NJ27-50697',
+    metal: 'Silver',
+    unverifiedCSR: true,
+    ehb: 1,
+    benefits: { 'Primary care': '$50' },
+  };
+  const row = applySavings({ plan: p, premium: 50000 }, { credit: 10000, variant: '06' }, -1);
+  assert.equal(row.premium, 40000);
+  assert.equal(estimateCare(row.plan, [{ service: 'Primary care', allowed: 100 }]), null);
+  assert.equal(shortlist('NJ', '34001', 2027, [p.id]), '#NJ/34001/2027/NJ27-50697');
+  assert.equal(shortlist('NJ', '34001', 2026, [p.id]), null);
+});

@@ -437,8 +437,7 @@ button:hover:not(:disabled) {
   width: fit-content;
   margin-top: 8px;
 }
-#stateHelp,
-#currentRates {
+#stateHelp {
   margin: 14px 0;
 }
 #stateHelp input {

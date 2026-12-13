@@ -60,7 +60,7 @@ const exchanges = {
   VA: 'https://www.marketplace.virginia.gov/',
 };
 let archive = false;
-const hasSupplement = (code) => ['OR', 'CA', 'GA', 'RI'].includes(code);
+const hasSupplement = (code) => ['OR', 'CA', 'GA', 'RI', 'NJ'].includes(code);
 const currentSupplement = () => hasSupplement(state.value) && !archive;
 const isOregon = () => state.value === 'OR' && !archive;
 function mode(id, directoryPlan) {
@@ -196,6 +196,23 @@ function metric(label, value) {
   return div;
 }
 
+function premiumsOnly(p) {
+  return !!p && state.value === 'NJ' && !archive && p.ded[0] == null;
+}
+
+function estimateAction(plan, featured = false) {
+  if (premiumsOnly(plan)) {
+    const link = element('a', 'Check benefits at Get Covered New Jersey ↗');
+    link.href = exchanges.NJ;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    return link;
+  }
+  const btn = element('button', featured ? 'Estimate care costs →' : 'Estimate care costs', 'secondary');
+  btn.onclick = () => openBill(plan.id);
+  return btn;
+}
+
 function card({ plan: p, premium, care, total, ded, max, discount, group, breakdown }, scenario) {
   const article = element('article', null, 'panel');
   const meta = [p.issuer, p.metal, p.type, p.hsa && 'HSA eligible'].filter(Boolean);
@@ -221,6 +238,16 @@ function card({ plan: p, premium, care, total, ded, max, discount, group, breakd
     metric(group ? 'Family out-of-pocket limit' : 'Out-of-pocket limit', amount(max)),
   );
   article.append(metrics);
+  if (state.value === 'NJ' && !archive && p.ded[0] == null)
+    article.append(
+      element(
+        'p',
+        p.missingReduction
+          ? 'Premium only. Reduced Silver benefits need confirmation with the insurer.'
+          : 'Premium only. Check the plan documents for benefits and limits.',
+        'small',
+      ),
+    );
   if (introNote(p)) article.append(element('p', introNote(p), 'small'));
   if (group) {
     const person = familyThresholds(p, 0);
@@ -307,7 +334,11 @@ function card({ plan: p, premium, care, total, ded, max, discount, group, breakd
     element('p', p.network || 'Check network with insurer'),
     element(
       'p',
-      (p.localId ? 'HealthSource RI chart' : 'Plan ID ' + p.id + '-' + (p.suffix || '01')) +
+      (p.localId
+        ? state.value === 'NJ'
+          ? 'New Jersey rate sheet'
+          : 'HealthSource RI chart'
+        : 'Plan ID ' + p.id + '-' + (p.suffix || '01')) +
         ' · Specialist referral required? ' +
         p.referral,
       'small',
@@ -345,11 +376,19 @@ function card({ plan: p, premium, care, total, ded, max, discount, group, breakd
         ),
       );
   }
-  if (p.localId)
+  if (p.localId && state.value === 'RI')
     details.append(
       element(
         'p',
         'Primary care uses the regular sick visit rate unless you select a patient-centered medical home. Confirm the network, drug tier and coverage exceptions in the chart.',
+        'hint',
+      ),
+    );
+  if (p.issuer === 'AmeriHealth' && currentSupplement())
+    details.append(
+      element(
+        'p',
+        'Uses Tier 1 where applicable. Lab estimates assume Labcorp. Check the exact site and network before care.',
         'hint',
       ),
     );
@@ -453,11 +492,7 @@ function card({ plan: p, premium, care, total, ded, max, discount, group, breakd
     else showSelections();
   };
   actions.append(label);
-  {
-    const btn = element('button', 'Estimate care costs', 'secondary');
-    btn.onclick = () => openBill(p.id);
-    actions.append(btn);
-  }
+  actions.append(estimateAction(p));
   const find = element('button', 'Find care', 'secondary');
   find.setAttribute('aria-label', 'Find care for ' + p.name);
   find.onclick = () => {
@@ -569,7 +604,12 @@ function render() {
                       : '') +
                     ' Assumes the entire premium qualifies. Confirm the final amount with Covered California.'
                   : '') +
-                (help.variant ? ' Silver plans include estimated cost-sharing reductions.' : '') +
+                (state.value === 'NJ'
+                  ? ' Assumes the full premium qualifies. New Jersey Health Plan Savings are separate and may lower your cost further.'
+                  : '') +
+                (help.variant
+                  ? ' Silver plans include estimated cost-sharing reductions where verified.'
+                  : '') +
                 (help.percent <= 138 ? ' Check Medicaid eligibility before relying on these prices.' : '');
   $('savings').hidden = !message;
   $('savings').textContent = message;
@@ -801,13 +841,14 @@ function render() {
             ? 'Some prices or examples are unavailable. Missing values are excluded from the annual estimate ranking.'
             : '';
   const ranked = matches.filter((row) => row.total != null).length;
-  const best = matches.slice().sort(sortBy('total'))[0];
-  $('custom').disabled = !best;
-  $('custom').onclick = () => openBill(best?.plan.id);
+  const sorted = matches.slice().sort(sortBy('total'));
+  const best = sorted[0];
+  const withBenefits = sorted.find((row) => !premiumsOnly(row.plan));
+  $('custom').disabled = !withBenefits;
+  $('custom').onclick = () => openBill(withBenefits?.plan.id);
   $('leader').hidden = best?.total == null || onlySelected;
   if (best?.total != null) {
-    const link = element('button', 'Estimate care costs →', 'secondary');
-    link.onclick = () => openBill(best.plan.id);
+    const link = estimateAction(best.plan, true);
     $('leader').replaceChildren(
       element(
         'div',
@@ -877,7 +918,16 @@ function updateBillPlans() {
   const options = priced
     .slice()
     .sort(sortBy('total'))
-    .map(({ plan: p }) => new Option(p.issuer + ' · ' + p.name, p.id));
+    .map(
+      ({ plan: p }) =>
+        new Option(
+          p.issuer +
+            ' · ' +
+            p.name +
+            (state.value === 'NJ' && !archive && p.ded[0] == null ? ' (premium only)' : ''),
+          p.id,
+        ),
+    );
   $('billPlan').replaceChildren(...options);
   if (prev && !options.some((o) => o.value === prev)) {
     clearQuote();
@@ -946,7 +996,19 @@ function bill() {
   const p = priced.find((row) => row.plan.id === $('billPlan').value)?.plan;
   const service = $('service');
   const old = service.value;
+  const premiumOnly = premiumsOnly(p);
   const manual = !Object.keys(p?.benefits || {}).length;
+  $('allowed').disabled = premiumOnly;
+  if (premiumOnly) {
+    quoteFor = () => null;
+    $('manual').hidden = $('priorField').hidden = $('addVisit').hidden = true;
+    service.replaceChildren();
+    $('rule').textContent = $('rateUsed').textContent = $('billNote').textContent = '';
+    $('bill').textContent = p.missingReduction
+      ? 'Reduced Silver benefits are unavailable. Check the plan documents for this version.'
+      : 'Only premiums are available for this plan. Choose a plan with benefit details to estimate care costs.';
+    return;
+  }
   $('manual').hidden = !manual;
   $('addVisit').hidden = manual;
   const choices = manual
@@ -987,7 +1049,7 @@ function bill() {
         .join(' · ')
     : '';
   $('billNote').textContent =
-    (p?.localId && service.value === 'Primary care'
+    (p?.localId && state.value === 'RI' && service.value === 'Primary care'
       ? 'Use this for sick visits outside a patient-centered medical home. Select the medical home rate if applicable. '
       : '') +
     serviceNote(service.value) +
@@ -1019,7 +1081,7 @@ function bill() {
           +$('priorVisits').value,
         )
       : null;
-  if (p?.localId && memberCount > 1 && p.family.max[0][0] == null) {
+  if (p?.localId && state.value === 'RI' && memberCount > 1 && p.family.max[0][0] == null) {
     $('bill').textContent =
       'The chart gives family totals only. Confirm individual limits within the family plan before estimating care.';
     return;
@@ -1160,22 +1222,6 @@ async function selectState(wanted, historical = false) {
   const current = ++request;
   const code = state.value;
   showStateHelp($('stateHelp'), code);
-  const box = $('currentRates');
-  box.controller?.abort();
-  box.hidden = true;
-  if (code === 'NJ') {
-    const controller = (box.controller = new AbortController());
-    Promise.all([import('./nj.js'), load('nj-rates')])
-      .then(([m, data]) => {
-        if (!controller.signal.aborted) m.priceTable(box, data, age);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) {
-          box.textContent = 'Check current rates on Get Covered New Jersey.';
-          box.hidden = false;
-        }
-      });
-  }
   if (code === 'WA') return location.assign('../wa/');
   plans = [];
   resetLocation();
@@ -1201,6 +1247,13 @@ async function selectState(wanted, historical = false) {
     if (hasSupplement(code)) {
       if (code === 'CA' && !archive)
         $('year').append('2027 rates use your ZIP and county. Standard plan benefits may have exceptions.');
+      if (code === 'NJ' && !archive)
+        $('year').append(
+          element(
+            'span',
+            '2027 premiums use state rates and insurer service areas. Horizon and UnitedHealthcare have premiums only. Verify exact plan availability with Get Covered New Jersey.',
+          ),
+        );
       if (code === 'RI' && !archive)
         $('year').append(
           element(
@@ -1293,12 +1346,7 @@ $('reset').onclick = () => {
 try {
   Object.assign(states, await load('states'));
   for (const [code, [name, year]] of Object.entries(states).sort((a, b) => a[1][0].localeCompare(b[1][0])))
-    state.add(
-      new Option(
-        name + ' · ' + (hasSupplement(code) ? 2027 : code === 'NJ' ? '2027 rates + 2026' : year),
-        code,
-      ),
-    );
+    state.add(new Option(name + ' · ' + (hasSupplement(code) ? 2027 : year), code));
   const [code, id, historyYear] = location.hash.slice(1).split('/');
   state.value = Object.hasOwn(states, code) ? code : '';
   await selectState(id, historyYear === '2026');
@@ -1461,13 +1509,7 @@ async function reopen(s) {
 $('openLocal').onclick = async () => {
   if (restoring) return;
   restoring = true;
-  const controls = [
-    document.querySelector('.intro'),
-    $('workspace'),
-    $('year'),
-    $('saved'),
-    $('currentRates'),
-  ];
+  const controls = [document.querySelector('.intro'), $('workspace'), $('year'), $('saved')];
   for (const node of controls) node.inert = true;
   reportSave('Rechecking your saved comparison…');
   try {

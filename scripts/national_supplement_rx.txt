@@ -1,5 +1,6 @@
 https://api.antidotehealth.ai/antidote-formulary-ga-2027.json
 https://api.centene.com/ambetter/reference/drugs-AMB-GA.json
+https://api.centene.com/ambetter/reference/drugs-AMB-NJ.json
 https://cms-machine-readable.cambiahealth.com/drugs1.json
 https://cms-machine-readable.cambiahealth.com/drugs2.json
 https://d3ul0st9g52g6o.cloudfront.net/ffm/drugs.json

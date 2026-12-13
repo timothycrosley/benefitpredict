@@ -16,7 +16,7 @@ for (const [state, [, year]] of Object.entries(read('data/states'))) {
     states[state] = 0;
     continue;
   }
-  const current = ['OR', 'GA'].includes(state);
+  const current = ['OR', 'GA', 'NJ'].includes(state);
   const folder = current ? 'rx/2027/' : 'rx/';
   const mapping = read(folder + state);
   const known = new Set(),

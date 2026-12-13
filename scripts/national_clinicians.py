@@ -3,6 +3,7 @@
 import argparse
 import csv
 import gzip
+import hashlib
 import json
 import re
 from concurrent.futures import ThreadPoolExecutor
@@ -18,10 +19,16 @@ def street(value):
     return re.sub("[^A-Z0-9]", "", value.upper())
 
 
-def extract(path, plans, current):
+def extract(path, plans, current, catalog):
     # Version the intermediate file so an older one-year extraction cannot be reused.
     out = path.with_suffix(".years.csv.gz")
-    if out.exists() and out.stat().st_mtime > path.stat().st_mtime:
+    stamp = out.with_suffix(".catalog")
+    if (
+        out.exists()
+        and out.stat().st_mtime > path.stat().st_mtime
+        and stamp.exists()
+        and stamp.read_text() == catalog
+    ):
         return
     temp = out.with_suffix(".part")
     with (
@@ -53,6 +60,7 @@ def extract(path, plans, current):
                 if ids and z.isdigit() and len(z) == 5 and line:
                     writer.writerow([npi, z, line, *ids])
     temp.replace(out)
+    stamp.write_text(catalog)
 
 
 if __name__ == "__main__":
@@ -74,12 +82,16 @@ if __name__ == "__main__":
         for path in (US / "data").glob("??27/*.json")
         for p in json.loads(path.read_bytes())["plans"]
     }
+    # A newly added market can match plans in an unchanged provider file.
+    catalog = hashlib.sha256(
+        json.dumps([plans, current], sort_keys=True).encode()
+    ).hexdigest()
     for url in URLS:
         path = filename(directory, url)
         if not path.exists() and path.with_suffix(".json.gz").exists():
             path = path.with_suffix(".json.gz")
         if path.exists():
             print("Checking", url, flush=True)
-            extract(path, plans, current)
+            extract(path, plans, current, catalog)
         else:
             print("Missing", url, flush=True)
