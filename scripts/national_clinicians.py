@@ -15,6 +15,28 @@ from national_rx import US, download, filename
 URLS = Path(__file__).with_suffix(".txt").read_text().splitlines()
 
 
+def hcsc_sources(cache):
+    """Compare the reviewed medical roster with each insurer's live index."""
+    from national_sbc import fetch
+
+    required = set()
+    for state in ("mt", "ok", "tx"):
+        base = f"https://www.bcbs{state}.com/aca-json/{state}/"
+        index = fetch(cache / f"index_{state}.json", base + f"index_{state}.json")
+        published = {
+            url
+            for url in json.loads(index.read_bytes())["provider_urls"]
+            if "medical_provider_INDIVIDUAL" in url
+        }
+        reviewed = {url for url in URLS if url.startswith(base)}
+        if not published or published != reviewed:
+            raise ValueError(
+                f"Review {state.upper()} Blue Cross clinician file changes"
+            )
+        required.update(reviewed)
+    return required
+
+
 def extract(path, plans, current, catalog):
     # Version the intermediate file so an older one-year extraction cannot be reused.
     out = path.with_suffix(".years.csv.gz")
@@ -68,8 +90,12 @@ if __name__ == "__main__":
     directory = args.cache / "providers"
     directory.mkdir(parents=True, exist_ok=True)
     if args.download:
+        required = hcsc_sources(args.cache)
         with ThreadPoolExecutor(4) as pool:
             list(pool.map(lambda url: download(directory, url), URLS))
+        for url in required:
+            if not filename(directory, url).is_file():
+                raise FileNotFoundError(f"Missing required clinician file {url}")
     plans = {}
     for path in (US / "data").glob("??/*.json"):
         obj = json.loads(path.read_text())

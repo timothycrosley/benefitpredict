@@ -10,6 +10,7 @@ import gzip
 import json
 import re
 from collections import defaultdict
+from functools import lru_cache
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -249,14 +250,6 @@ def locations(cache, community, raw, index, postal, centers, out):
 
 
 def doctors(community, postal, centers, out, cache):
-    links = {}
-    for file in sorted((cache / "providers").glob("*.years.csv.gz")):
-        with gzip.open(file, "rt") as f:
-            for npi, z, street, *ids in csv.reader(f):
-                key = (npi, z, street)
-                if key in links:
-                    ids = sorted(set(ids) | set(links[key]))
-                links[key] = tuple(ids)
     allowed = {}
     for path in (US / "data").glob("??.json"):
         for fips, (_, _, key) in json.loads(path.read_text()).items():
@@ -266,6 +259,32 @@ def doctors(community, postal, centers, out, cache):
         allowed[file.stem].update(
             p["id"] + "@27" for p in json.loads(file.read_bytes())["plans"]
         )
+
+    # Some Texas offices list hundreds of plans. Share the same county
+    # roster across offices instead of retaining every repeated ID string.
+    @lru_cache(maxsize=16384)
+    def local_ids(fips, ids):
+        return tuple(pid for pid in ids if pid in allowed[fips])
+
+    links = {}
+    for file in sorted((cache / "providers").glob("*.years.csv.gz")):
+        with gzip.open(file, "rt") as f:
+            for npi, z, street, *ids in csv.reader(f):
+                if not ids:
+                    continue
+                # The extractor keeps only IDs in the address state.
+                fips = postal.get((ids[0][5:7], z))
+                if not fips:
+                    continue
+                local = local_ids(fips, tuple(ids))
+                if not local:
+                    continue
+                key = (npi, z, street)
+                previous = links.get(key)
+                if previous and previous != local:
+                    local = tuple(sorted(set(previous).union(local)))
+                links[key] = local
+    local_ids.cache_clear()
     match_groups = defaultdict(dict)
     # Group locations and specialties to avoid sending the same strings repeatedly.
     places = defaultdict(dict)

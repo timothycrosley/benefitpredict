@@ -2618,3 +2618,76 @@ def test_ambetter_network_areas():
             street, _, zipcode, phone = data["sites"][site]
             assert street and re.fullmatch(r"[0-9]{5}", zipcode)
             assert not phone or re.fullmatch(r"[0-9]{10}", phone)
+
+
+def test_hcsc_medical_roster(tmp_path, monkeypatch):
+    import pytest
+
+    monkeypatch.syspath_prepend(str(SITE.parent.parent / "scripts"))
+    import national_clinicians as clinicians
+
+    for state, count in [("mt", 2), ("ok", 4), ("tx", 104)]:
+        files = [url for url in clinicians.URLS if f"www.bcbs{state}.com/" in url]
+        assert len(set(files)) == len(files) == count
+        assert all("medical_provider_INDIVIDUAL" in url for url in files)
+        (tmp_path / f"index_{state}.json").write_text(
+            json.dumps({"provider_urls": files + ["dental_provider"]})
+        )
+    assert len(clinicians.hcsc_sources(tmp_path)) == 110
+    (tmp_path / "index_tx.json").write_text(json.dumps({"provider_urls": files[:-1]}))
+    with pytest.raises(ValueError, match="TX"):
+        clinicians.hcsc_sources(tmp_path)
+
+
+def test_hcsc_clinician_plans_are_local():
+    for state, pid, fips in [
+        ("MT", "30751MT0550038", "30111"),
+        ("OK", "87571OK0350089", "40143"),
+        ("TX", "33602TX0460563", "48201"),
+    ]:
+        areas = json.loads((SITE / "data" / f"{state}.json").read_bytes())
+        for county, (_, _, catalog) in areas.items():
+            data = json.loads((SITE / "places" / county / "index.json").read_bytes())
+            listed = {key for group in data["matches"] for key in group}
+            plans = json.loads(
+                (SITE / "data" / state / f"{catalog}.json").read_bytes()
+            )["plans"]
+            assert listed <= {p["id"] for p in plans}
+            if county == fips:
+                assert pid in listed
+
+
+def test_clinician_match_requires_year_state_and_street(tmp_path, monkeypatch):
+    import csv
+    import gzip
+
+    monkeypatch.syspath_prepend(str(SITE.parent.parent / "scripts"))
+    import national_clinicians as clinicians
+
+    pid = "33602TX0460563"
+    other = "87571OK0350089"
+    path = tmp_path / "roster.json"
+    person = {
+        "npi": "1234567890",
+        "name": {"last": "Test"},
+        "addresses": [
+            {"address": "1 MAIN ST", "state": "TX", "zip": "77002-1234"},
+            {"address": "", "state": "TX", "zip": "77002"},
+        ],
+        "plans": [
+            {"plan_id": pid, "years": [2026]},
+            {"plan_id": other, "years": [2027]},
+        ],
+    }
+    path.write_text(json.dumps([person]))
+    clinicians.extract(path, {pid: 2027, other: 2027}, {}, "one")
+    out = path.with_suffix(".years.csv.gz")
+    with gzip.open(out, "rt") as f:
+        assert not list(csv.reader(f))
+    person["plans"][0]["years"].append(2027)
+    path.write_text(json.dumps([person]))
+    clinicians.extract(path, {pid: 2027, other: 2027}, {}, "two")
+    with gzip.open(out, "rt") as f:
+        assert list(csv.reader(f)) == [
+            ["1234567890", "77002", street, pid] for street in ("1MAINST", "1 MAIN ST")
+        ]

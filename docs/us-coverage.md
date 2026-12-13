@@ -30,7 +30,7 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 | Minnesota | 2026 | 87 | 243 | 0 | 0 | 0 | 1,307 | 0 | 93,781 | 0 | 134 | 93 |
 | Mississippi | 2027 | 82 | 43 | 43 | 43 | 81 | 1,020 | 532 | 26,095 | 6,263 | 107 | 335 |
 | Missouri | 2027 | 115 | 98 | 82 | 82 | 109 | 1,622 | 1,042 | 65,009 | 13,179 | 116 | 481 |
-| Montana | 2027 | 56 | 73 | 60 | 60 | 0 | 344 | 191 | 13,395 | 0 | 62 | 131 |
+| Montana | 2027 | 56 | 73 | 60 | 60 | 0 | 344 | 191 | 13,395 | 6,659 | 62 | 131 |
 | Nebraska | 2027 | 93 | 127 | 117 | 117 | 85 | 581 | 340 | 19,935 | 8,717 | 91 | 87 |
 | Nevada | 2027 | 17 | 110 | 18 | 18 | 16 | 646 | 416 | 20,690 | 3,818 | 46 | 74 |
 | New Hampshire | 2027 | 10 | 28 | 12 | 12 | 0 | 321 | 190 | 16,220 | 0 | 26 | 72 |
@@ -40,14 +40,14 @@ Washington uses its [own calculator and audit](wa-coverage.md). All other market
 | North Carolina | 2027 | 100 | 251 | 251 | 98 | 63 | 3,266 | 1,444 | 117,845 | 22,971 | 113 | 841 |
 | North Dakota | 2027 | 53 | 46 | 30 | 30 | 44 | 197 | 144 | 11,406 | 6,048 | 45 | 30 |
 | Ohio | 2027 | 88 | 149 | 139 | 139 | 72 | 2,771 | 1,814 | 116,943 | 26,064 | 188 | 652 |
-| Oklahoma | 2027 | 77 | 147 | 147 | 147 | 42 | 1,181 | 743 | 33,643 | 5,456 | 130 | 207 |
+| Oklahoma | 2027 | 77 | 147 | 147 | 147 | 42 | 1,181 | 743 | 33,644 | 12,840 | 130 | 207 |
 | Oregon | 2027 | 36 | 39 | 39 | 39 | 36 | 841 | 343 | 45,676 | 16,763 | 61 | 303 |
 | Pennsylvania | 2027 | 67 | 326 | 86 | 86 | 39 | 3,617 | 1,292 | 176,865 | 11,454 | 182 | 502 |
 | Rhode Island | 2027 | 5 | 18 | 0 | 0 | 0 | 287 | 0 | 13,559 | 0 | 12 | 63 |
 | South Carolina | 2027 | 46 | 136 | 136 | 136 | 46 | 1,346 | 885 | 50,183 | 13,562 | 64 | 302 |
 | South Dakota | 2027 | 66 | 60 | 46 | 46 | 49 | 230 | 136 | 13,890 | 4,070 | 60 | 40 |
 | Tennessee | 2027 | 95 | 176 | 176 | 176 | 95 | 1,935 | 1,186 | 74,390 | 12,056 | 118 | 249 |
-| Texas | 2027 | 254 | 907 | 895 | 895 | 145 | 7,566 | 4,573 | 242,628 | 43,694 | 467 | 790 |
+| Texas | 2027 | 254 | 907 | 895 | 895 | 145 | 7,566 | 4,573 | 242,629 | 78,600 | 467 | 790 |
 | Utah | 2027 | 29 | 49 | 37 | 37 | 0 | 681 | 345 | 23,460 | 7,534 | 48 | 60 |
 | Vermont | 2027 | 14 | 26 | 0 | 0 | 0 | 180 | 0 | 7,706 | 0 | 17 | 94 |
 | Virginia | 2026 | 133 | 83 | 18 | 0 | 18 | 1,886 | 420 | 89,935 | 0 | 96 | 227 |
@@ -85,7 +85,7 @@ Separate facility directories contain 137,594 location listings for 2,405 produc
 
 The median initial compressed county plan JSON is 15.3 KiB. The largest is 90.6 KiB. This calculation uses gzip level 6 and excludes the application shell and separately loaded data.
 
-Distance filters support 33,040 distinct starting ZIP areas across 3,104 county areas. Approximate distances are available for 3,420,644 clinician listings and 86,387 pharmacy registrations before network filters. The median on-demand ZIP file is 0.1 KiB compressed and the largest is 2.3 KiB.
+Distance filters support 33,040 distinct starting ZIP areas across 3,104 county areas. Approximate distances are available for 3,420,646 clinician listings and 86,387 pharmacy registrations before network filters. The median on-demand ZIP file is 0.1 KiB compressed and the largest is 2.3 KiB.
 
 Clinician data loads on demand for one county. The median compressed directory is 2.7 KiB and the largest is 791.4 KiB, including its index and all name groups. Search and plan filters run locally.
 
@@ -105,10 +105,10 @@ Another 45 Kaiser plans support a prescription estimate using a pharmacy quote f
 
 6,163 plans across 3,104 county areas. 4,593 plans have matched drug lists and 3,454 include insurer-level denial counts. 1,853 counties have rate examples.
 
-3,420,644 clinician listings (438,885 matched, 803,030 with Medicare telehealth evidence), 86,387 retail pharmacy registrations (34,389 matched), 5,154 hospitals and 17,561 health centers.
+3,420,646 clinician listings (487,834 matched, 803,030 with Medicare telehealth evidence), 86,387 retail pharmacy registrations (34,389 matched), 5,154 hospitals and 17,561 health centers.
 
 Insurer pharmacy tiers are available for 28,841 local registrations in 1,862 county areas across 32 markets. Of those, 27,440 have at least one preferred match in the default county catalog. Confirm the exact plan and drug price before filling.
 
-Markets with some coverage include 35 for prices, 44 for drug lists, 37 for pharmacy matches and 32 for clinician matches.
+Markets with some coverage include 35 for prices, 44 for drug lists, 37 for pharmacy matches and 33 for clinician matches.
 
 Separate 2027 Ambetter directories for Illinois and Kentucky cover 154 county areas with 61,476 listings, including 43,266 clinician and 2,320 pharmacy locations. These counts are separate from the default catalogs above.
