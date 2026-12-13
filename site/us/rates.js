@@ -59,7 +59,7 @@ function sampleRange([, , , low, high]) {
 function sampleNote() {
   return node(
     'p',
-    'Illustrative prices from Ambetter, Kaiser, Regence, BridgeSpan, Blue Cross Blue Shield of Wyoming and North Dakota, Moda and Sanford schedules across other areas. These are not local quotes or verified rates for your plan. Ask for the allowed price before booking.',
+    'Illustrative prices from Ambetter, Kaiser, Regence, BridgeSpan, Mountain Health CO-OP, Blue Cross Blue Shield of Wyoming and North Dakota, Moda and Sanford schedules across other areas. These are not local quotes or verified rates for your plan. Ask for the allowed price before booking.',
   );
 }
 const normalize = (text) =>
@@ -271,7 +271,7 @@ export async function display(fips, p, service, use, quote) {
         ? (data.plans ? 'This plan ID' : 'This product') + ' appears in the rate index. '
         : data.benchmarkOnly
           ? data.schedule
-            ? 'These Idaho prices come from an earlier plan catalog. We couldn’t match the current plan IDs. '
+            ? 'These Regence prices use an earlier Idaho catalog. Treat them as county benchmarks. '
             : 'These Sanford rates combine several networks. We couldn’t match them to a specific plan. '
           : 'Different product. Use these prices only as a rough benchmark. ') +
         'County medians for a single billing code. Prices can differ by clinic and year. Confirm the allowed price and network. Additional charges may apply.',

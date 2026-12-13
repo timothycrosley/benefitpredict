@@ -3121,18 +3121,21 @@ def test_cambia_individual_medical_networks(monkeypatch):
         list(schedules(index, prefix, month))
 
 
-def test_county_network_schedules():
+def test_county_network_schedules(monkeypatch):
+    monkeypatch.syspath_prepend(str(SITE.parent.parent / "scripts"))
+    from national_coop_rates import INDEX, PRODUCTS
+
     root = SITE / "prices/networks"
     catalog = json.loads((root.parent / "index.json").read_bytes())
     assert sorted(p.stem for p in root.glob("*.json")) == catalog["networks"]
-    states = {"16": "ID", "49": "UT", "41": "OR", "56": "WY", "38": "ND"}
+    states = {"30": "MT", "16": "ID", "49": "UT", "41": "OR", "56": "WY", "38": "ND"}
     expected = set()
     for county in catalog["networks"]:
         state = states[county[:2]]
         key = json.loads((SITE / "data" / f"{state}.json").read_bytes())[county][2]
         path = (
             SITE / "data" / state / f"{key}.json"
-            if state in {"UT", "WY", "ND"}
+            if state in {"MT", "UT", "WY", "ND"}
             else SITE / "data" / (state + "27") / f"{county}.json"
         )
         local = json.loads(path.read_bytes())["plans"]
@@ -3140,7 +3143,18 @@ def test_county_network_schedules():
         seen = set()
         for item in json.loads((root / f"{county}.json").read_bytes()):
             assert item["prices"] and item["prices"].keys() <= catalog["codes"].keys()
-            if state == "ND":
+            if item["schedule"].startswith("MH"):
+                assert item["index"].startswith(INDEX) and item["parts"] > 0
+                ids = set(item["plans"])
+                for pid in ids:
+                    code, network = PRODUCTS[pid[:10]]
+                    assert item["schedule"].startswith(code)
+                    assert pid[5:7] == state
+                    assert item["requiredNetwork"] == network
+                    assert any(
+                        p["id"] == pid and p["network"] == network for p in local
+                    )
+            elif state == "ND":
                 assert item["index"].startswith(
                     "https://mrfdata.hmhs.com/files/320/nd/inbound/local/"
                 )
@@ -3932,3 +3946,44 @@ def test_mountain_coop_local_networks_follow_county_and_year():
                 assert local <= ids
                 found.update(local)
         assert available and matched["index"] == matched["facilities"] == available
+
+
+def test_coop_shared_parts_only(monkeypatch):
+    monkeypatch.syspath_prepend(str(SITE.parent.parent / "scripts"))
+    import national_coop_rates as coop
+
+    def entry(ids, parts):
+        return {
+            "reporting_plans": [
+                {
+                    "plan_market_type": "individual",
+                    "plan_id_type": "hios",
+                    "plan_id": pid,
+                }
+                for pid in ids
+            ],
+            "in_network_files": [
+                {
+                    "location": coop.PARTS
+                    + f"2026/12/0/2026-12-01_mountain-health-co-op_{i}_in-network-rates.json.gz"
+                }
+                for i in parts
+            ],
+        }
+
+    standard = [prefix + "000101" for prefix in coop.PRODUCTS]
+    index = {
+        "reporting_entity_name": "mountain-health-co-op",
+        "reporting_structure": [
+            entry(standard + ["32225MT015000806"], [1, 2]),
+            entry(["32225MT009000104"], [2, 3]),
+        ],
+    }
+    batches = list(coop.schedules(index))
+    assert len(batches) == 4
+    for _, _, _, ids, files in batches:
+        assert len(ids) == 1
+        if ids == {"32225MT0090001"}:
+            assert len(files) == 1 and files[0].endswith("_2_in-network-rates.json.gz")
+        else:
+            assert len(files) == 2

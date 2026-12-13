@@ -9,6 +9,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import quote
 
+from national_coop_rates import PRODUCTS, coop_rates
 from national_hmhs import NETWORKS, regional_rates
 from national_moda import records
 from national_rates import CODES, US, save
@@ -144,6 +145,13 @@ def build(cache, download, site=US, month=None):
             if not count:
                 raise ValueError(f"No prices for {network.name}")
             print(network.code, count, flush=True)
+        found = set()
+        for county, summary, groups in coop_rates(cache, download, site):
+            summaries[county].append(summary)
+            found.update(pid[:10] for pid in summary["plans"])
+            save(stage / "groups" / summary["schedule"] / f"{county}.json", groups)
+        if found != PRODUCTS.keys():
+            raise ValueError(f"Missing local CO-OP rates for {PRODUCTS.keys() - found}")
         catalog_path = site / "prices/index.json"
         catalog = json.loads(catalog_path.read_bytes())
         if CODES.keys() != catalog["codes"].keys():
