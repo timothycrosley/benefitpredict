@@ -9,7 +9,7 @@
     <link rel="icon" href="../wa/king/mark.svg">
     <link rel="stylesheet" href="../home.css">
     <link rel="stylesheet" href="./sources.css">
-    <script defer src="./sources.js"></script>
+    <script defer src="./sources.js?v=2"></script>
   </head>
   <body>
     <header><div class="wrap bar">
@@ -158,6 +158,7 @@
             <p>State filters use recorded associations. Search by year when a record lists one. Shared national sources and records without a state tag can be found under All states. Plan links include the first matching project file so you can inspect the record.</p>
             <p>Publishers can move or replace files. Some links open a large download or require a browser session. For temporary links and addresses built at run time, the import code below shows how the project locates the data.</p>
           </details>
+          <button id="loadDirectory" hidden>Search all sources</button>
           <form id="filters" hidden>
             <label>Find a source<input id="query" type="search" placeholder="Insurer, document or plan ID" autocomplete="off"></label>
             <label>Topic<select id="topic"><option value="">All topics</option></select></label>

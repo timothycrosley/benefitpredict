@@ -1,20 +1,32 @@
 # BenefitPredict
 
-**Estimate marketplace and care costs across all 50 states and DC.** The [national directory](site/index.html) links to local data and the separate [Washington calculator](site/wa/index.html).
+[**Try BenefitPredict**](https://benefitpredict.org/) · [Coverage by state](docs/us-coverage.md) · [Data sources](https://benefitpredict.org/sources/)
 
-**National preview** — [Choose a state and county](site/us/index.html) to compare premiums, estimate care costs, find local care on a map and check prescriptions. Filter clinician and pharmacy listings by plan and look for clinicians with a history of telehealth visits. Compare local billing group prices and estimated out-of-pocket costs where Ambetter or Kaiser schedules are available. Compare household premiums across markets. The 2027 federal markets and Georgia include optional federal savings. California includes 2027 ZIP-specific rates and estimated state savings. Rhode Island includes estimated 2027 premiums and state savings. Maryland includes 2027 premiums in all 24 jurisdictions, state savings and some care estimates for 34 of 47 plan IDs. DC covers 24 plans with CareFirst premiums, optional proposed rates for eight Kaiser plans and manual quotes for all Kaiser plans. Idaho includes all 44 counties, with 2027 premiums for 143 plans and some care estimates for 128. New York has 2027 household premiums for 236 plans across 62 counties, with some care estimates for 234 plans. Vermont includes 26 plans across all 14 counties, with household rates, state assistance and enhanced Silver benefits for 2027. Pennsylvania has 2027 premiums in all 67 counties, with at least one service estimate for 215 of 326 plans. Nevada, Oregon and New Jersey also have county-level 2027 comparisons. Nevada includes all 17 counties, with visit estimates for 45 of 110 plans. New Jersey includes benefit details for 25 of 40 plans and household premiums for all 40. Other state exchanges may only have historical plans. See [coverage by state](docs/us-coverage.md) and [sources and rebuild instructions](docs/national.md).
+Compare marketplace plans by **estimated yearly cost**, including the care you expect. Already insured? Look up a procedure, compare local prices and estimate what you could owe after your deductible and copays.
 
-All 39 Washington counties have local estimates, network searches and maps. Local prices can be sparse. The calculator flags estimates that use another insurer or a statewide benchmark. See [coverage by county](docs/wa-coverage.md) and the [independent review](docs/wa-county-review.md) for source checks and gaps.
+BenefitPredict combines public marketplace filings, insurers’ negotiated rates, drug lists and provider directories. The calculator runs in your browser. No account or API key required.
 
-### County tools
+**Coverage** spans all 50 states and DC. States with 2027 premium and subsidy estimates plus drug lists for at least 90% of plans accounted for **76% of 2026 marketplace plan selections**. [Check the audit for gaps](docs/us-coverage.md) in clinic prices, networks and plan details.
 
-- **I have a plan (2026 or 2027):** pick a service, medicine, or piece of equipment. Get a predicted explanation of benefits and a list of the clinics that charge least on your plan.
-- **I'm choosing a plan (2027):** enter ages, income, and the care you expect. Every plan is ranked by what the whole year would cost.
-- **Find care** compares estimated costs by clinic area and maps local pharmacies, hospitals and community clinics. See the [map build and data notes](scripts/basemap.md).
+## Run locally
 
-It's a static site. Calculations run locally. The bill calculator downloads one combined clinic price file. The host can log file requests and IP addresses. Comparison links omit personal inputs by default. Review the optional fields before sharing.
+The snapshot is included. From the repository root, run this command and open [localhost:8123](http://localhost:8123/).
 
-## Where the numbers come from
+```sh
+python3 -m http.server 8123 --bind 127.0.0.1 --directory site
+```
+
+[![BenefitPredict comparing annual premiums and care costs for an example household in King County, Washington](docs/benefitpredict.png)](https://benefitpredict.org/wa/king/)
+
+## Explore the data
+
+- [National methods and rebuild instructions](docs/national.md)
+- [Washington county coverage](docs/wa-coverage.md) and [independent review](docs/wa-county-review.md)
+- [Map build and data notes](scripts/basemap.md)
+
+Prices and network matches vary by location. A published rate alone cannot confirm participation. The host can log file requests and IP addresses. Comparison links omit personal inputs by default. Review the optional fields before sharing.
+
+## Where the Washington numbers come from
 
 | What | Source |
 |---|---|
@@ -29,7 +41,7 @@ It's a static site. Calculations run locally. The bill calculator downloads one 
 | Hospital cash and exchange disclosures | [Hospital price disclosures](scripts/hospital_prices.md) |
 | Drug verification and editable visit examples | [FDA, RxNorm and AHRQ MEPS](scripts/rx_and_meps.md) |
 
-See the [public data review](scripts/data-sources.md) for the use and limits of each source. The [monthly review](.github/workflows/monthly.yml) refreshes the supporting files and tests a candidate before publication. Prescription identity checks require the full rate job with `RATE_RUNNER` configured. Without it, the workflow retains the last reviewed drug and price snapshots.
+See the [public data review](scripts/data-sources.md) for the use and limits of each source. The [manual review](.github/workflows/monthly.yml) refreshes the supporting files and tests a candidate before publication. Prescription identity checks require the full rate job with `RATE_RUNNER` configured. Without it, the workflow retains the last reviewed drug and price snapshots.
 
 ### Known limits
 
@@ -80,11 +92,9 @@ ingest/         Rust converter for multi-GB rate files
 
 Insurers publish rates for services a clinic doesn't offer, such as an MRI price for a dermatologist. `prices.py` keeps a clinic only if its registered specialties fit the service and it has a real King County presence.
 
-## Run it
+## Rebuild Washington data locally
 
 ```bash
-python3 -m http.server 8000 --directory site      # view the site
-
 cargo build --release --manifest-path ingest/Cargo.toml
 uv run benefitpredict build-site                  # refresh data (about 8 GB of downloads, cached)
 uv run benefitpredict refresh-areas --region wa/king    # check filings and medical directories
@@ -142,15 +152,15 @@ The comparison matches individual stores, independently of medical provider netw
 
 **Kaiser** facility links in `src/benefitpredict/regions/wa/king/pharmacies.py` identify locations to check. They don't count toward plan matches. Other insurers have lookup links in the guide.
 
-### Monthly refresh
+### Data refreshes (manual only)
 
 Run `uv run benefitpredict refresh-pharmacies` from the project root with Poppler's `pdftotext` available. Use `--out` for another site folder with existing plan and ZIP data. The command downloads both CHPW PDFs and the Ambetter facility files into temporary storage. It reads publication dates from the sources and replaces `site/wa/king/data/pharmacies.json` only after validation.
 
-The [monthly review](.github/workflows/monthly.yml) runs on the eighth at 14:17 UTC. It refreshes pharmacies, matches finders to the new directory, checks medical networks and enrollment areas, and imports complaint and preapproval statistics. Run it on demand from Actions or trigger individual collectors to get just their artifacts. Only the final job on main can push a data branch and open a draft pull request. Enable **Allow GitHub Actions to create and approve pull requests** in repository settings. If disabled, download `reviewed-candidate` from the run and review manually. No automatic merge occurs.
+Published data is frozen while the site is close to its hosting limit. The [Washington review](.github/workflows/monthly.yml) runs only when started manually in Actions. It uploads a `reviewed-candidate` artifact for inspection. It has no repository write permission. Keep new snapshots out of Git and Pages until a storage migration is ready. See [hosting and release checks](docs/hosting.md).
 
-For rates, doctors, registry city leads, ZIPs, drug prices and formularies, set repository variable `RATE_RUNNER` to the label of a dedicated, ephemeral Linux runner with Cargo, Poppler and ample disk for the raw files and Parquet output (allow 100 GB). The main branch job uses an empty cache for each run. With no runner configured, the workflow skips these sources and flags them in the review. The area job checks every published plan’s premiums by age, metal tier, carrier and standard status against state filings. Changes block the draft for review. Benefit rules, Kaiser facility links and insurer-specific guidance require separate manual review.
+For rates, doctors, registry city leads, ZIPs, drug prices and formularies, set repository variable `RATE_RUNNER` to the label of a dedicated, ephemeral Linux runner with Cargo, Poppler and ample disk for the raw files and Parquet output (allow 100 GB). The main branch job uses an empty cache for each run. With no runner configured, the workflow skips these sources and flags them in the review. The area job checks every published plan’s premiums by age, metal tier, carrier and standard status against state filings. Changes block the candidate for review. Benefit rules, Kaiser facility links and insurer-specific guidance require separate manual review.
 
-The job compares source dates and counts using `python3 scripts/snapshot_qa.py PREVIOUS_DATA PROPOSED_DATA`. Missing or older dates, missing inventory or counts down over 10% block a draft. Investigate the run summary and individual collector artifacts before accepting source changes. The advisory monitor in `scripts/check_sources.py` reports inaccessible member resource links and changes to the reviewed CHPW authorization PDF. Check flagged pages manually, as some sources block automated requests. Review the proposed dates and coverage by insurer, then merge the checked draft to deploy.
+The job compares source dates and counts using `python3 scripts/snapshot_qa.py PREVIOUS_DATA PROPOSED_DATA`. Missing or older dates, missing inventory or counts down over 10% block the candidate. Investigate the run summary and individual collector artifacts before accepting source changes. The advisory monitor in `scripts/check_sources.py` reports inaccessible member resource links and changes to the reviewed CHPW authorization PDF. Check flagged pages manually, as some sources block automated requests. Review the proposed dates and coverage by insurer.
 
 If CHPW listings diverge across years, split the shared lookup before importing. Investigate older dates, missing files or plans, and location count drops over 10% before updating the baseline. Review the 90-day supply legend and aliases when directory layouts change.
 
@@ -158,20 +168,20 @@ The Washington calculator shows the cost dataset build date from `meta.json`. Ca
 
 ### Supplemental pharmacy finders
 
-The monthly workflow also produces a separate `pharmacy-finders` artifact. It uses public searches in [Regence](https://www.shop.regence.com/individual/pharmacy), [BridgeSpan’s Prime locator](https://www.bridgespanhealth.com/member/members/drug-list) and [UnitedHealthcare’s Marketplace locator](https://www.uhc.com/member-resources/pharmacy-benefits/aca-marketplace-plans), plus [Wellpoint's Washington Base West directory](https://www.wellpoint.com/pharmacy/rx-networks). Review changes before updating `site/wa/king/data/pharmacy-finders.json`. The collection and matching commands are in `.github/workflows/refresh-pharmacies.yml`. Use an empty scratch directory. The collector's `--sample` option checks just Seattle for development.
+The review workflow also produces a separate `pharmacy-finders` artifact. It uses public searches in [Regence](https://www.shop.regence.com/individual/pharmacy), [BridgeSpan’s Prime locator](https://www.bridgespanhealth.com/member/members/drug-list) and [UnitedHealthcare’s Marketplace locator](https://www.uhc.com/member-resources/pharmacy-benefits/aca-marketplace-plans), plus [Wellpoint's Washington Base West directory](https://www.wellpoint.com/pharmacy/rx-networks). Review changes before updating `site/wa/king/data/pharmacy-finders.json`. The collection and matching commands are in `.github/workflows/refresh-pharmacies.yml`. Use an empty scratch directory. The collector's `--sample` option checks just Seattle for development.
 
 These searches sample nearby stores. The app matches them to existing locations by NPI, ZIP and building number or by unambiguous street address and ZIP. A change to the saved store key drops the old match. Check the finder’s selected network and year when refreshing. On December 11, 2026, the Regence shopping finder used a 2026 Oregon code even after a Seattle ZIP and 2027 quote. Regence describes results as in network. For an exact NPI, normalized street and ZIP match, we retain the finder name and public search ZIP and show the date checked. The plan booklet links describe the broader Washington network. Neither the chain name nor this finder result establishes plan-year participation, preferred pricing or 90-day eligibility. The optional comparison filter includes them separately from plan-year listings. Premera, LifeWise and Molina have lookup links only.
 
 
 ## Care locations and complaints
 
-The [monthly location workflow](.github/workflows/refresh-areas.yml) uses Poppler and downloads several GB of directory files. It matches state enrollment schedules by plan ID and year, checks same-year CMS network metadata when published and reads insurer network documents. The guide separates enrollment counties from care locations and distinguishes visiting programs, primary care, hospitals and individual facility listings. Ambetter addresses outside Washington need confirmation and stay outside the count.
+The [location workflow](.github/workflows/refresh-areas.yml) uses Poppler and downloads several GB of directory files. It matches state enrollment schedules by plan ID and year, checks same-year CMS network metadata when published and reads insurer network documents. The guide separates enrollment counties from care locations and distinguishes visiting programs, primary care, hospitals and individual facility listings. Ambetter addresses outside Washington need confirmation and stay outside the count.
 
 The optional travel filter requires documented non-emergency care in every selected destination. It uses the same plan year as the comparison. It excludes unverified leads and does not change local price estimates. A missing match can mean the source is incomplete. [Emergency care rules](https://www.healthcare.gov/using-marketplace-coverage/getting-emergency-care/) apply independently of this filter.
 
 For insurers without a verified medical directory, use `build-site --area-leads` after a rate update, or run `refresh-area-leads` with local source files. Cities with at least three primary care clinicians in both the rate files and federal provider registry are leads only. These files are too large for the monthly directory job.
 
-The [complaints workflow](.github/workflows/refresh-complaints.yml) runs monthly too. See [sources and limitations](scripts/complaints.md) for how complaints differ from preapproval decisions and claim denials. The combined workflow runs the Node and Python tests against the proposed snapshots before opening a draft.
+The [complaints workflow](.github/workflows/refresh-complaints.yml) also runs as part of a manual review. See [sources and limitations](scripts/complaints.md) for how complaints differ from preapproval decisions and claim denials. The combined workflow runs the Node and Python tests against the proposed snapshots before creating the review artifact.
 
 ## Offline care estimates
 

@@ -113,10 +113,31 @@ function start({rows, uses, plans, states, methods}) {
   });
   search();
 }
-byId('matches').textContent = 'Loading the directory…';
-fetch('./directory.json').then(response => {
-  if (!response.ok) throw Error('Directory request failed');
-  return response.json();
-}).then(start).catch(() => {
-  byId('matches').textContent = 'The directory could not load. Reload the page or use the guide and reports.';
-});
+// Reading the guide needs no plan-level link index.
+const loadButton = byId('loadDirectory');
+let requested = false;
+async function loadDirectory() {
+  if (requested) return;
+  requested = true;
+  loadButton.disabled = true;
+  byId('matches').textContent = 'Loading the directory…';
+  try {
+    const response = await fetch('./directory.json');
+    if (!response.ok) throw Error('Directory request failed');
+    const data = await response.json();
+    loadButton.hidden = true;
+    start(data);
+    if (!location.hash || location.hash === '#directory') byId('query').focus({preventScroll:true});
+  } catch {
+    requested = false;
+    loadButton.hidden = loadButton.disabled = false;
+    byId('matches').textContent = 'Could not load the directory. Try again or use the guide and reports.';
+  }
+}
+loadButton.hidden = false;
+loadButton.onclick = loadDirectory;
+function followDirectoryLink() {
+  if (location.hash === '#directory') loadDirectory();
+}
+window.addEventListener('hashchange', followDirectoryLink);
+followDirectoryLink();

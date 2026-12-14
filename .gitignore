@@ -17,3 +17,5 @@ ingest/target/
 *.db
 .DS_Store
 
+# Local design references
+/Claude outputs/

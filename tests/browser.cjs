@@ -454,8 +454,11 @@ async function exercise(browser, width, colorScheme) {
       await home.click(".brand a");
       await home.waitForURL(origin+"/");
       await home.click('.features a[href="./sources/"]');
-      await home.waitForSelector("#results article");
+      await home.waitForSelector("#loadDirectory");
+      assert.equal(await home.evaluate(() => performance.getEntriesByType('resource')
+        .some(entry => entry.name.endsWith('/sources/directory.json'))),false);
       await home.click('a[href="#directory"]');
+      await home.waitForSelector("#results article");
       await home.waitForSelector("#query:focus");
       await home.addScriptTag({path:axe});
       await home.locator("#guide summary").first().click();
