@@ -63,7 +63,7 @@ def quote_page(county=""):
   <footer class="wrap foot">Estimates only. Verify your plan, network and savings with
     <a href="https://www.wahealthplanfinder.org/">Washington Healthplanfinder</a>.
     <a href="{prefix}king/terms.html">Terms</a> · <a href="https://github.com/timothycrosley/benefitpredict">Open source</a>
-    <p class="project-credit">Made in Seattle by <a href="https://timothycrosley.com">Timothy Crosley</a>. Proceeds from games at <a href="https://pnw.kids">pnw.kids</a> help cover BenefitPredict’s domain and data processing costs. Anyone can <a href="https://github.com/timothycrosley/benefitpredict/fork">fork the project</a> and remove these references.</p>
+    <p class="project-credit">Made in Seattle by <a href="https://timothycrosley.com">Timothy Crosley</a>. <a href="https://github.com/timothycrosley/benefitpredict/fork">Fork the project</a>.</p>
   </footer>
 {module}
 </body>

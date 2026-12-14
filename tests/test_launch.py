@@ -68,20 +68,20 @@ def test_cost_estimates_avoid_promises():
         ), path
 
 
-def test_every_page_has_the_same_funding_note():
+def test_every_page_credits_the_author_without_game_promotions():
     expected = None
     for path in sorted(SITE.rglob("*.html")):
-        footer = re.search(r"<footer\b[^>]*>(.*?)</footer>", path.read_text(), re.DOTALL)
+        html = path.read_text()
+        assert "pnw.kids" not in html.lower(), path
+        assert "educational games" not in html.lower(), path
+        footer = re.search(r"<footer\b[^>]*>(.*?)</footer>", html, re.DOTALL)
         assert footer, path
         notes = re.findall(r'<p class="project-credit">(.*?)</p>', footer[1], re.DOTALL)
         assert len(notes) == 1, path
         expected = expected or notes[0]
         assert notes[0] == expected, path
     assert 'href="https://timothycrosley.com"' in expected
-    assert 'href="https://pnw.kids"' in expected
     assert 'href="https://github.com/timothycrosley/benefitpredict/fork"' in expected
-    assert "domain and data processing costs" in expected
-    assert "remove these references" in expected
 
 
 def test_source_suggestions_use_the_public_issue_form():

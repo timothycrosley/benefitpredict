@@ -172,10 +172,8 @@ async function exercise(browser, width, colorScheme) {
     assert.ok(hero.artHeight > 0 && hero.gap >= hero.artHeight, "Reserve the skyline above every mobile tab");
     assert.ok(hero.target >= 44, "Keep mobile tabs easy to tap");
   }
-  const support = page.locator('aside.support a.btn[href="https://pnw.kids"]');
-  assert.ok(await support.isVisible());
-  assert.equal((await page.locator("aside.support").boundingBox()).width, (await page.locator("#choose").boundingBox()).width);
-  assert.match(await support.innerText(), /pnw\.kids/);
+  assert.equal(await page.locator('aside.support, a[href*="pnw.kids"]').count(), 0);
+  assert.ok(await page.locator('footer a[href="https://timothycrosley.com"]').isVisible());
   await page.selectOption("#insurer","regence");
   assert.equal(await page.locator("details.plan").count(),6);
   await page.check("#hsaOnly");
