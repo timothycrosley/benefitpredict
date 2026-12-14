@@ -1068,14 +1068,15 @@ button:hover:not(:disabled):not(:where(nav button, .chip)) {
   #year > a { margin-left:0; }
   #modes {
     display:grid;
-    grid-template-columns:repeat(6,minmax(0,1fr));
+    grid-template-columns:auto auto auto;
+    align-items:stretch;
     gap:3px;
     border:0;
     background:var(--tint);
     padding:4px;
     margin:4px 0 12px;
   }
-  #modes button { grid-column:span 2; padding:5px 0; font-size:14px; }
+  #modes button { padding:5px 0; font-size:14px; white-space:nowrap; }
 
   #modes button[aria-pressed=true] { background:var(--panel); color:var(--brand); box-shadow:inset 0 3px var(--brand); }
   .modeShort { display:inline; }
@@ -1208,7 +1209,7 @@ main:has(#workspace[hidden]) #extraModes { display:none; }
   .areaActions { flex-wrap:wrap; gap:0 12px; }
   #extraModes button { gap:6px; }
   #toolBar #modes { padding:6px 0; }
-  #toolBar #modes button { min-width:0; grid-column:span 2; border-radius:10px; }
+  #toolBar #modes button { min-width:0; border-radius:10px; }
   #builtDate { font-size:11.5px; padding:3px 8px; }
   .areaHeading { gap:5px 10px; }
   #year > strong { font-size:13px; }
@@ -1222,7 +1223,8 @@ main:has(#workspace[hidden]) #extraModes { display:none; }
 }
 @media (max-width:359px) {
   .top .wrap > a { display:none; }
-  #toolBar #modes button, #compareJumps button { font-size:12px; }
+  #toolBar #modes button { font-size:12px; }
+  #compareJumps button { font-size:clamp(11px,3.4vw,12px); }
   #extraModes { gap:10px; }
   #extraModes svg { display:none; }
 }
