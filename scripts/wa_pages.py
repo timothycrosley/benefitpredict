@@ -33,10 +33,11 @@ def quote_page(county=""):
     content = '<p id="loading" role="status">Loading plan comparisons…</p>' if county else (
         '<p>Choose your home county to compare 2027 marketplace premiums and benefits. '
         'Explore local clinic prices, maps and provider directories.</p>'
-        '<nav class="directory" aria-label="Washington counties">' +
+        '<nav class="directory" data-wa-counties aria-label="Washington counties">' +
         "".join(f'<a href="./{slug(c)}/">{c} <span aria-hidden="true">→</span></a>' for c in sorted(COUNTIES)) +
         '</nav>')
-    module = '  <script type="module" src="../county.js"></script>' if county else ""
+    directory_css = '' if county else '\n  <link rel="stylesheet" href="../counties.css">'
+    module = '  <script type="module" src="../county.js"></script>' if county else '  <script type="module" src="../counties.js"></script>'
     return f'''<!doctype html>
 <html lang="en">
 <head>
@@ -46,11 +47,11 @@ def quote_page(county=""):
   <link rel="canonical" href="https://benefitpredict.org/wa/{path}">
   <link rel="icon" href="{prefix}king/mark.svg">
   <link rel="stylesheet" href="{prefix}king/styles.css">
-  <link rel="stylesheet" href="{prefix}county.css">
+  <link rel="stylesheet" href="{prefix}county.css">{directory_css}
 </head>
 <body class="state" data-county="{county}">
   <header class="top"><div class="wrap">
-    <p class="brand"><a href="{prefix}"><img src="{prefix}king/mark.svg" alt="" width="34" height="34">BenefitPredict</a></p>
+    <p class="brand"><a href="{'../../' if county else '../'}"><img src="{prefix}king/mark.svg" alt="" width="34" height="34">BenefitPredict</a></p>
     {'<a href="./">Back to calculator</a>' if county else '<a href="./king/">King County</a> <a href="../">Other states →</a>'}
   </div></header>
   <div class="banner"><div class="wrap">
@@ -62,6 +63,7 @@ def quote_page(county=""):
   <footer class="wrap foot">Estimates only. Verify your plan, network and savings with
     <a href="https://www.wahealthplanfinder.org/">Washington Healthplanfinder</a>.
     <a href="{prefix}king/terms.html">Terms</a> · <a href="https://github.com/timothycrosley/benefitpredict">Open source</a>
+    <p class="project-credit">Made in Seattle by <a href="https://timothycrosley.com">Timothy Crosley</a>. Proceeds from games at <a href="https://pnw.kids">pnw.kids</a> help cover BenefitPredict’s domain and data processing costs. Anyone can <a href="https://github.com/timothycrosley/benefitpredict/fork">fork the project</a> and remove these references.</p>
   </footer>
 {module}
 </body>

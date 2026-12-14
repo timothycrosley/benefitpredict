@@ -68,7 +68,7 @@ export function parseShortlist(hash) {
     : null;
 }
 
-export function snapshot({ state, county, year, selected, onlySelected, basket, medicines, providers }, get) {
+export function snapshot({ state, county, year, selected, onlySelected, customSize, basket, medicines, providers }, get) {
   const inputs = {};
   for (const key of fields) {
     if (key === 'dcSilver' && (!['DC', 'CO'].includes(state) || year !== 2027)) continue;
@@ -79,7 +79,9 @@ export function snapshot({ state, county, year, selected, onlySelected, basket, 
       (!get('aid').checked || get('household').hidden || get('aid').closest('label').hidden)
     )
       continue;
-    if (key === 'ages' && (get('household').hidden || state === 'VT')) continue;
+    // Leave automatic size unset so it continues to follow the ages on reopen.
+    if (key === 'size' && customSize === false) continue;
+    if (key === 'ages' && ['NY', 'VT'].includes(state)) continue;
     inputs[key] = field.type === 'checkbox' ? field.checked : field.value;
   }
   return {
@@ -98,8 +100,11 @@ export function snapshot({ state, county, year, selected, onlySelected, basket, 
         member,
         allowed,
         reference,
+        example,
         rules,
         localRates,
+        siteQuote,
+        rateCode,
         benchmark,
         units,
         pricingUnit,
@@ -111,8 +116,11 @@ export function snapshot({ state, county, year, selected, onlySelected, basket, 
         member,
         allowed,
         reference,
+        example,
         medicine: !!rules,
-        preset: !!localRates,
+        siteQuote,
+        rateCode,
+        preset: !!localRates && !siteQuote && !rateCode,
         benchmark,
         units,
         pricingUnit,
@@ -183,7 +191,13 @@ export function decode(raw) {
                   tier >= 1 &&
                   tier <= (key === 'Q' ? 5 : 4),
             ))) &&
+        (item.example === undefined || (item.preset && label(item.example))) &&
         (item.reference == null || label(item.reference)) &&
+        (item.rateCode === undefined ||
+          (label(item.rateCode) && !item.preset && !item.medicine && !item.benchmark && !item.siteQuote)) &&
+        (item.siteQuote === undefined ||
+          (!item.preset && !item.medicine && !item.benchmark && item.siteQuote &&
+            ['name', 'city', 'postal', 'code', 'schedule'].every(key => label(item.siteQuote[key])))) &&
         !(item.preset && item.medicine),
     )
   )

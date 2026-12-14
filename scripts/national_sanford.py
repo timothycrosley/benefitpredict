@@ -13,7 +13,7 @@ from statistics import median
 from zipfile import ZipFile
 
 import duckdb
-from national_rates import CODES, US, rate_filter, save, summarize
+from national_rates import CODES, US, catalog_matches, rate_filter, save, summarize
 
 from benefitpredict.warehouse import download_mrf, run_rust_ingest
 
@@ -132,7 +132,7 @@ def build(cache, download, site=US):
     prices = site / "prices"
     target = prices / "sanford"
     catalog = json.loads((prices / "index.json").read_bytes())
-    if CODES.keys() != catalog["codes"].keys():
+    if not catalog_matches(catalog["codes"]):
         raise ValueError("Rebuild the rate catalog first")
     for county, summary in local.items():
         save(

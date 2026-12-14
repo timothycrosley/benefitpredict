@@ -1,4 +1,11 @@
 import { estimateCare } from './compare.mjs';
+// Mixed files use one source type per procedure in a county.
+export function isFeeSchedule(data, code) {
+  return Boolean(data.feeSchedule || data.feeCodes?.includes(code));
+}
+export function rateSource(data, code) {
+  return data.carrier + (data.feeCodes?.includes(code) ? ' · Fee schedule' : '');
+}
 export function benchmark(data, code) {
   const related = data.related?.[code];
   return related?.[1] >= 3 ? related : data.prices[code];
@@ -7,6 +14,9 @@ export function applies(data, p) {
   if (data.benchmarkOnly) return false;
   // DakotaBlue Altru and Trinity share a HIOS product ID.
   if (data.requiredNetwork && p.network !== data.requiredNetwork) return false;
+  if (data.planNetworks && data.planNetworks[p.id] !== p.network) return false;
+  // A shared HIOS product may also appear under a different plan family.
+  if (data.requiredNamePrefix && !p.name?.startsWith(data.requiredNamePrefix)) return false;
   // Oregon reuses some Affinity IDs for Select and Pathways plans.
   if (data.network === 'Affinity' && !/\bAffinity\b/i.test(p.name)) return false;
   if (data.network === 'ModaSelect' && !/\bModa Select\b/i.test(p.name)) return false;
@@ -260,7 +270,8 @@ export function buildExamples(plans, files, sample, codes, restoring = false, on
 }
 
 export function buildServices(plans, files, sample, codes, restoring = false) {
-  const services = Object.entries(codes).map(([code, [, label]]) => [label, [[code, 1]]]);
+  // Local institutional rates apply only to the selected plan in the bill estimator.
+  const services = Object.entries(codes).filter(([code]) => !/-(ASC|HOSP)$/.test(code)).map(([code, [, label]]) => [label, [[code, 1]]]);
   return buildChoices(services, plans, files, sample, codes, restoring);
 }
 
@@ -275,10 +286,10 @@ function buildChoices(choices, plans, files, sample, codes, restoring, only) {
       const localRates = new Map();
       for (const plan of plans) {
         const match = files.find((d) => applies(d, plan) && d.prices[code]?.[1] >= 3);
-        if (match) localRates.set(plan.id, { amount: benchmark(match, code)[0], carrier: match.carrier });
+        if (match) localRates.set(plan.id, { amount: benchmark(match, code)[0], carrier: rateSource(match, code) });
       }
       entries.push({
-        reference: (local ? local.carrier : sampleLabel(sample[code])) + ' · ' + code,
+        reference: (local ? rateSource(local, code) : sampleLabel(sample[code])) + ' · ' + code,
         qty,
         allowed: local ? benchmark(local, code)[0] : sample[code][0],
         nonlocal: !local,

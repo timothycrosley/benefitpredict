@@ -312,6 +312,27 @@ def build(cache):
                 nyStandard=standard,
                 **design(metal, standard, issuer, pid, links),
             )
+            if issuer == "Fidelis Care":
+                # NYQHC 2027 rate manual, pp. 28–31 and 36–39. Both
+                # nonstandard designs use their metal's DME percentage.
+                equipment = {
+                    "Platinum": "10%",
+                    "Gold": "20% after deductible",
+                    "Silver": "30% after deductible",
+                    "Bronze": "50% after deductible",
+                    "Catastrophic": "No Charge after deductible",
+                }
+                if not standard and pid[7:] not in {
+                    "0550001",
+                    "0560001",
+                    "0610001",
+                    "0620001",
+                }:
+                    raise ValueError("Review Fidelis medical supplies for " + pid)
+                plan["benefits"]["Medical equipment"] = equipment[metal]
+                links["Equipment and medical supplies"] = app_url + (
+                    "#page=28" if standard else "#page=36"
+                )
             if issuer == "Healthfirst":
                 national_healthfirst.attach(plan, leaf)
             elif issuer == "Excellus":

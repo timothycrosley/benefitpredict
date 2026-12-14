@@ -670,7 +670,7 @@ def check_specialties(record, groups, codes):
             for i in locations
             if code in groups["schedules"][groups["rows"][i][3]]
         }
-        assert len(names) == n and 0 < q1 <= q3 and 0 < median <= 10000
+        assert len(names) == n and 0 < q1 <= q3 and 0 < median <= (250000 if record.get("inpatientVerified") and code.startswith("MS-DRG-") else 10000)
 
 
 def test_family_fields():
@@ -716,6 +716,9 @@ def test_filed_service_limits_and_price_catalog():
             (SITE / "prices/kaiser" / (county + ".json")).read_text()
         ):
             observed.update(region["prices"])
+    for county in index["networks"]:
+        for item in json.loads((SITE / "prices/networks" / (county + ".json")).read_bytes()):
+            observed.update(item["prices"])
     assert set(index["codes"]) == observed
 
 
@@ -829,7 +832,9 @@ def test_postal_street_aliases():
     assert not matches("", "")
 
 
-def test_nonlocal_samples():
+def test_nonlocal_samples(monkeypatch):
+    monkeypatch.syspath_prepend(str(SITE.parent.parent / "scripts"))
+    from national_uhc_rates import FACILITY
     from scripts.national_benchmarks import aggregate, build
 
     def row(county, amount, n=3):
@@ -845,6 +850,9 @@ def test_nonlocal_samples():
         for state, price in zip(range(10, 14), [100, 120, 140, 160], strict=True)
     ]
     values = aggregate(rows, ["01", "02"])
+    assert aggregate([(county, {**data,"feeCodes":["99213"]}) for county,data in rows],["01"]) == {"01":{}}
+    for flag in ["unspecifiedPlace", "facilityOnly", "feeSchedule", "derived"]:
+        assert aggregate([(county, {**data, flag: True}) for county, data in rows], ["01"]) == {"01": {}}
     assert values["01"] == {"99213": [60, 5, "counties", 40, 80]}
     assert values["02"] == {"99213": [120, 5, "states", 100, 140]}
     assert aggregate(rows[:-1], ["02"])["02"] == {}
@@ -855,8 +863,10 @@ def test_nonlocal_samples():
     codes = json.loads((SITE / "prices/index.json").read_bytes())["codes"]
     for state, values in expected.items():
         assert values == json.loads((folder / (state + ".json")).read_bytes())
-        # Acupuncture now meets the five-state threshold for nonlocal samples.
-        assert set(values) == set(codes)
+        # Institutional facility charges must never become nonlocal prices.
+        facility = FACILITY.keys()
+        assert facility.isdisjoint(values)
+        assert set(values) == set(codes) - facility
         for median, n, unit, low, high in values.values():
             assert (
                 unit in ("counties", "states") and n >= 5 and 0 < low <= median <= high
@@ -1091,7 +1101,7 @@ def test_maryland_2027_marketplace_rates_and_service_areas():
     assert partial == {"24009", "24017", "24021"}
     assert listings == 902 and len(ids) == 47
     assert "90296MD0610010" not in ids
-    assert sum(bool(p["benefits"]) for p in ids.values()) == 40
+    assert all(p["benefits"] for p in ids.values())
     assert ids["72375MD0070032"]["variants"]["05"]["ded"] == [1125, 150]
     assert ids["72375MD0070029"]["ded"] == [0, 6000]
 
@@ -1835,6 +1845,16 @@ def test_colorado_marketplace_directory():
                 assert plan["id"] in plan["links"]["Summary of benefits"]
             elif plan["id"].startswith("55584CO"):
                 assert "Tier 5 drugs" in plan["benefits"]
+            elif plan["id"] in {"76680CO0220030", "76680CO0220062"}:
+                code = "031Y" if plan["id"].endswith("0030") else "035B"
+                assert plan["links"]["Plan contract"] == (
+                    f"https://eoc.anthem.com/eocdps/{code}IND01012027"
+                )
+                assert len(plan["benefits"]) == 18
+                assert plan["benefits"]["Eligible preventive care"] == "No Charge"
+                assert plan["benefits"]["Medical equipment"] == "No Charge after deductible"
+                assert plan["limits"]["Rehabilitative PT and OT"]["quantity"] == 20
+                assert plan["initialCopays"] == {"Primary care": [3, 30]}
             else:
                 assert len(plan["benefits"]) == 5
             assert len(plan["links"]) == (5 if plan["id"].startswith("55584CO") else 4)
@@ -3143,15 +3163,9 @@ def test_county_network_schedules(monkeypatch):
     catalog = json.loads((root.parent / "index.json").read_bytes())
     assert sorted(p.stem for p in root.glob("*.json")) == catalog["networks"]
     states = {
-        "54": "WV",
-        "42": "PA",
-        "10": "DE",
-        "30": "MT",
-        "16": "ID",
-        "49": "UT",
-        "41": "OR",
-        "56": "WY",
-        "38": "ND",
+        county[:2]: path.stem
+        for path in (SITE / "data").glob("??.json")
+        for county in json.loads(path.read_bytes())
     }
     expected = set()
     for county in catalog["networks"]:
@@ -3159,15 +3173,312 @@ def test_county_network_schedules(monkeypatch):
         key = json.loads((SITE / "data" / f"{state}.json").read_bytes())[county][2]
         path = (
             SITE / "data" / state / f"{key}.json"
-            if state in {"WV", "DE", "MT", "UT", "WY", "ND"}
+            if not (SITE / "data" / (state + "27")).is_dir()
             else SITE / "data" / (state + "27") / f"{county}.json"
         )
         local = json.loads(path.read_bytes())["plans"]
         plans = {p["id"] for p in local}
         seen = set()
         for item in json.loads((root / f"{county}.json").read_bytes()):
+            eligible_plans=plans
             assert item["prices"] and item["prices"].keys() <= catalog["codes"].keys()
-            if state == "PA":
+            if item["schedule"].startswith("OSC"):
+                assert item["source"].startswith("https://hioscar-cms-tic-us-east-1.s3.amazonaws.com/oscar/negotiated_rates/")
+                assert item["carrier"] == "Oscar" and item["networkName"]
+                network = item.get("requiredNetwork")
+                ids = {p["id"] for p in local if p["id"][:10] in item["products"]
+                       and (not network or p.get("network") == network)}
+                assert all("oscar" in p["issuer"].lower() for p in local if p["id"] in ids)
+                if "networkDirectory" in item:
+                    number = item["schedule"][-3:]
+                    assert item["networkDirectory"] == f"https://www.hioscar.com/search/?networkId={number}&year=2027"
+                    assert item["source"].endswith(f"-{number}-in-network.json")
+                    assert network and network != item["networkName"]
+                else:
+                    assert network == (None if state in {"NJ", "PA"} else item["networkName"])
+            elif item["schedule"].startswith("BCBSNE"):
+                from national_sparq_rates import NE, NETWORKS
+                assert state=="NE" and item["feeSchedule"] and item["issuerNetwork"]
+                assert item["index"].startswith(NE) and "?" not in item["index"]
+                assert item["requiredNetwork"]==NETWORKS[item["networkName"]]
+                ids=set(item["plans"])
+                assert ids=={p["id"] for p in local if p["network"]==item["requiredNetwork"]
+                             and p["issuer"]=="Blue Cross and Blue Shield of Nebraska" and p["id"].startswith("29678NE")}
+            elif item["schedule"].startswith("BCI"):
+                from national_bci_rates import NETWORKS as ID_NETWORKS, PAGE as ID_PAGE
+                current, prior = ID_NETWORKS[item["networkName"]]
+                assert state == "ID" and item["requiredNetwork"] == current
+                assert item["index"].startswith(ID_PAGE+"tocs/")
+                assert item["source"].startswith(ID_PAGE+"mrfs/")
+                assert item["source"].endswith(f"/{item['date']}_BCI_{item['networkName']}_ffs_in-network.json.gz")
+                assert item["prices"] == item["related"]
+                ids = set(item["plans"])
+                assert ids <= {p["id"] for p in local if p["id"].startswith("61589ID236") and p["network"] == current}
+                assert not item.get("benchmarkOnly")
+            elif item["schedule"].startswith("MCLMI"):
+                from national_mclaren_rates import INDEX as MCL_INDEX, SOURCE as MCL_SOURCE
+                assert state == "MI" and item["index"] == MCL_INDEX and item["source"] == MCL_SOURCE
+                assert item["networkName"] in {"Commercial Contracted","Commercial Rewards"}
+                assert item["issuerNetwork"] and item["prices"] == item["related"]
+                ids = set(item["plans"])
+                assert ids <= {p["id"] for p in local if p["id"].startswith("74917MI002")
+                               and p["network"]=="McLaren Health Plan Community"
+                               and ("Rewards" in p["name"]) == (item["networkName"]=="Commercial Rewards")}
+            elif item["schedule"].startswith("LABLUE"):
+                from national_lablue_rates import BASE as LA_BASE, NETWORKS as LA_NETWORKS
+                tag = item["schedule"][6:]
+                product, network, reference = LA_NETWORKS[tag]
+                assert state == "LA" and item["requiredNetwork"] == network
+                assert item["networkName"] == reference and item["index"].startswith(LA_BASE+"tocs/")
+                assert item["source"].startswith(LA_BASE+"mrfs/")
+                assert item["source"].endswith(f"/{item['date']}_bcbsla_{tag}_ffs_in-network.json.gz")
+                assert item["prices"] == item["related"]
+                ids = set(item["plans"])
+                assert ids <= {p["id"] for p in local if p["id"][:10] == product and p["network"] == network}
+            elif item["schedule"].startswith("CHP"):
+                from national_christus_rates import DIRECTORY as CHP_DIRECTORY, NETWORKS as CHP_NETWORKS
+                product, network = CHP_NETWORKS[state]
+                assert item["source"] == f"{CHP_DIRECTORY}{item['date']}_chp_{state.lower()}-hix_in-network-rates.json"
+                assert item["issuerNetwork"] and item["organizationNpi"] and item["stateExchange"]
+                assert item["schedule"] == "CHP"+state and item["networkName"] == f"CHP {state} HIX"
+                assert item["requiredNetwork"] == network and item["index"] == CHP_DIRECTORY
+                ids = set(item["plans"])
+                assert ids == {p["id"] for p in local if p["issuer"] == "CHRISTUS Health Plan"
+                               and p["network"] == network and p["type"] == "HMO"
+                               and p["id"][:10] == product}
+                assert item["prices"] == item["related"]
+            elif item["schedule"].startswith("WMK"):
+                from national_wellmark_rates import NETWORKS as WM_NETWORKS, BASE as WM_BASE
+                n = WM_NETWORKS[item["schedule"]]
+                assert state == n.product[5:7]
+                assert item["issuerNetwork"] and item["networkName"] == n.header
+                assert item["requiredNetwork"] == n.catalog
+                assert item["index"].startswith(WM_BASE)
+                assert item["source"] == f"{WM_BASE}{item['date']}/inNetworkRates/{item['date']}_WMK_I_PLAN{n.archive}_Wellmark.json.gz"
+                ids = set(item["plans"])
+                assert ids == {p["id"] for p in local if p["issuer"] == n.issuer
+                               and p["network"] == n.catalog and p["type"] == n.kind
+                               and p["id"][:10] == n.product}
+                assert all(("UnityPoint" in p["name"]) == (item["schedule"]=="WMKUPH")
+                           for p in local if p["id"] in ids)
+                assert item["prices"] == item["related"]
+                assert set(item.get("feeCodes", [])) <= item["prices"].keys()
+            elif item["schedule"].startswith("EXC"):
+                from national_excellus_rates import BASE as EXC_BASE, HEADER as EXC_HEADER
+                assert state == "NY" and item["index"].startswith(EXC_BASE)
+                assert item["issuerNetwork"] and item["organizationNpi"]
+                assert item["networkName"] == EXC_HEADER
+                ids = set(item["plans"])
+                archived = json.loads((SITE / "data/NY" / f"{key}.json").read_bytes())["plans"]
+                previous = {p["id"] for p in archived if p["network"] == "Excellus BCBS EPO" and p["type"] == "EPO"}
+                assert ids <= previous and all(pid[:10] in {"78124NY088","78124NY089","78124NY090","78124NY091"} for pid in ids)
+                assert all(p["issuer"] == "Excellus" and p["type"] == "EPO" for p in local if p["id"] in ids)
+                assert set(item.get("feeCodes", [])) <= item["related"].keys()
+                assert item["related"] == item["prices"]
+            elif item["schedule"].startswith("BSCA"):
+                from national_bsca_rates import INDEX as CA_INDEX, NETWORKS as CA_NETWORKS
+                kind = item["schedule"][4:]
+                header, prior_network = CA_NETWORKS[kind]
+                assert state == "CA" and item["index"] == CA_INDEX
+                assert item["networkName"] == header and item["issuerNetwork"]
+                archived = json.loads((SITE / "data/CA" / f"{key}.json").read_bytes())["plans"]
+                names = {p["id"]: p["name"] for p in archived
+                         if p["id"].startswith("70285CA") and p["network"] == prior_network}
+                ids = set(item["plans"])
+                assert ids == {p["id"] for p in local if p["type"] == kind
+                               and p["issuer"] == "Blue Shield " + kind and names.get(p["id"]) == p["name"]}
+                assert not any(pid.startswith("70285CA775") for pid in ids)
+                assert set(item.get("feeCodes", [])) <= item["related"].keys()
+                assert item["related"] == item["prices"]
+            elif item["schedule"].startswith("MVP"):
+                from national_sparq_rates import MVP
+                assert state in {"VT","NY"} and item["index"]==MVP+"latest_metadata.json"
+                assert item["individualNpi"] and not item.get("feeSchedule")
+                assert set(item.get("feeCodes",[])) <= item["related"].keys()
+                assert item["related"] == item["prices"]
+                ids=set(item["plans"])
+                assert item["schedule"][3:] in ids
+                archived=json.loads((SITE / "data" / state / f"{key}.json").read_bytes())["plans"]
+                eligible_plans={p["id"] for p in archived if p["issuer"]=="MVP Health Plan, Inc."}
+                assert all(p["issuer"]=="MVP Health Care" for p in local if p["id"] in ids)
+                if state=="VT": assert not ids & plans
+            elif item["schedule"].startswith("BCBSMI"):
+                from national_michigan_rates import INDEX as MI_INDEX, NETWORKS
+                issuer, name, _, family, header, network = NETWORKS[item["schedule"][6:]]
+                assert state == "MI" and item["index"] == MI_INDEX
+                assert item["issuerNetwork"] and item["registryFallback"]
+                assert item["source"].endswith(family+".json.gz")
+                assert item["networkName"] == header and item["requiredNetwork"] == network
+                ids = set(item["plans"])
+                assert all(p["id"].startswith(issuer+"MI") and p["type"] == name[:3]
+                           and p["network"] == network for p in local if p["id"] in ids)
+            elif item["schedule"].startswith("BCBSTN"):
+                from national_tennessee_rates import PRODUCT, ROOT
+                letter = item["schedule"][-1]
+                assert state == "TN" and letter in "ES" and item["products"] == [PRODUCT]
+                assert item["index"].startswith(ROOT+"TCR_TOC_Output/NON-ASO/")
+                assert item["source"].startswith(ROOT+"TCR_Output_JSON/B"+letter+"01/")
+                assert item["networkName"] == "B"+letter+"01" and item["parts"] > 0
+                assert item["requiredNetwork"] == "Network "+letter
+                ids = {p["id"] for p in local if p["id"].startswith(PRODUCT)
+                       and p["network"] == item["requiredNetwork"]}
+                assert all(p["issuer"] == "BlueCross BlueShield of Tennessee" for p in local if p["id"] in ids)
+            elif item["schedule"].startswith("FLBLUE"):
+                from national_florida_rates import BASE, INDEX as FL_INDEX, NETWORKS
+                tag = item["schedule"][6:]
+                name, network = NETWORKS[tag]
+                assert state == "FL" and item["index"] == FL_INDEX
+                assert item["source"] == BASE + "inn/FloridaBlue_" + tag + "_in-network-rates.json.gz"
+                assert item["networkName"].lower() == name.lower() and item["requiredNetwork"] == network
+                ids = {p["id"] for p in local if p["id"][:10] in item["products"]}
+                assert all(p["network"] == network and p["name"].startswith(name+" ")
+                           and p["issuer"].startswith("Florida Blue") for p in local if p["id"] in ids)
+            elif item["schedule"].startswith("BCBSNC"):
+                from national_bcbsnc_rates import INDEX as NC_INDEX, NETWORKS, ROOT
+                product = "11512NC" + item["schedule"][-3:]
+                family, header, network = NETWORKS[product]
+                assert state == "NC" and item["index"].startswith(NC_INDEX)
+                assert item["source"].startswith(ROOT) and family in item["source"]
+                assert item["networkName"] == header and item["requiredNetwork"] == network
+                ids = set(item["plans"])
+                assert all(pid.startswith(product) for pid in ids)
+                assert all(p["network"] == network for p in local if p["id"] in ids)
+            elif item["schedule"].startswith("HCSC"):
+                from national_hcsc_rates import MARKETS
+                assert item["index"].startswith("https://app0004702110a5prdnc868.blob.core.windows.net/toc/")
+                assert item["requiredNetwork"] == MARKETS[state][1][item["networkName"]]
+                ids = {p["id"] for p in local if p["id"][:10] in item["products"]
+                       and p["network"] == item["requiredNetwork"]}
+                assert all(p["issuer"].lower().startswith(("blue cross", "bcbs", "bluecross"))
+                           for p in local if p["id"] in ids)
+            elif item["schedule"].startswith("AVERA"):
+                from national_avera_rates import MARKETS, PAGE
+                family = item["networkName"]
+                prefix, network = MARKETS[state, family]
+                assert item["issuerNetwork"] and item["requiredNetwork"] == network
+                assert item["source"].startswith(PAGE + "InNetwork/")
+                ids = set(item["plans"])
+                assert ids == {p["id"] for p in local if p["issuer"] == "Avera Health Plans"
+                               and p["network"] == network and p["id"].startswith(prefix)
+                               and p["name"].startswith(family + " ")}
+            elif item["schedule"] == "PREMERAAK":
+                from national_premera_rates import PREMERA_METADATA_URL, PREMERA_MRF_BASE, NETWORK as LEGACY
+                assert state == "AK" and item["source"].startswith(PREMERA_MRF_BASE) and "_valpmak-root_" in item["source"]
+                assert item["requiredNetwork"] == item["networkName"] == LEGACY
+                assert item["index"] == PREMERA_METADATA_URL
+                ids = set(item["plans"])
+                assert all(pid.startswith("38344AK") for pid in ids)
+                assert all(p["network"] == LEGACY and p["type"] == "PPO" for p in local if p["id"] in ids)
+            elif item["schedule"].startswith("UPMC"):
+                from national_upmc_rates import ROOT as PA_ROOT, NETWORKS as PA_NETWORKS
+                from national_uhc_rates import FACILITY
+                label=item["schedule"][4:].title()
+                product, prefix, header=PA_NETWORKS[label]
+                assert state=="PA" and item["index"].startswith(PA_ROOT+"table-of-contents/")
+                assert item["source"].startswith(PA_ROOT) and item["networkName"]==header
+                assert item["outpatientVerified"] and item["facilityOnly"]
+                assert item["prices"].keys() <= FACILITY.keys() and item["related"]==item["prices"]
+                ids=set(item["plans"])
+                assert all(pid.startswith(product) for pid in ids)
+                archived=json.loads((SITE / "data" / state / f"{key}.json").read_bytes())["plans"]
+                assert not ids & plans
+                eligible_plans={p["id"] for p in archived}
+                assert all(p["network"].startswith(prefix) and p["issuer"]=="UPMC Health Options, Inc." for p in archived if p["id"] in ids)
+            elif item["schedule"].startswith("UHC"):
+                from national_uhc_rates import FACILITY, INPATIENT, ROOT, provider_network
+                admission = item.get("inpatientVerified", False)
+                assert item["source"].startswith(ROOT) and item["schedule"] == "UHC" + state + ("DRG" if admission else "")
+                assert item["networkName"] == provider_network(state)
+                assert item["facilityOnly"] and admission != item.get("outpatientVerified", False)
+                assert item["prices"].keys() <= (INPATIENT.keys() if admission else FACILITY.keys() - INPATIENT.keys())
+                assert item["related"] == item["prices"]
+                archived = json.loads((SITE / "data" / state / f"{key}.json").read_bytes())["plans"]
+                ids = {p["id"] for p in archived if p["id"][:10] in item["products"]
+                       and p["network"] == item["requiredNetwork"]}
+                eligible_plans = {p["id"] for p in archived}
+                assert {pid[:10] for pid in ids} == set(item["products"])
+                assert all(p["issuer"].startswith("UnitedHealthcare") or (state == "NY" and p["issuer"] == "UHC")
+                           for p in archived if p["id"] in ids)
+                if state in {"NY","GA"}:
+                    assert not any(p["id"][:10] in item["products"] and p["network"] == item["requiredNetwork"]
+                                   for p in local)
+            elif item["schedule"].startswith("ARBLUE"):
+                from national_arkansas_rates import INDEX as AR_INDEX, PRODUCTS as AR_PRODUCTS, NETWORK as AR_PPO
+                product, = item["products"]
+                file_key, prefix, _, _, name = AR_PRODUCTS[product]
+                assert state == "AR" and item["schedule"] == "ARBLUE" + prefix
+                assert item["index"] == AR_INDEX + file_key + "_hii_arkbluecross_index"
+                assert item["feeSchedule"] and item["parts"] > 0
+                assert item["networkName"] == AR_PPO.upper() and item["requiredNetwork"] == AR_PPO
+                ids = {p["id"] for p in local if p["id"][:10] == product and p["network"] == AR_PPO}
+                assert all(p["issuer"] == name for p in local if p["id"] in ids)
+            elif item["schedule"].startswith("ALLIANT"):
+                from national_alliant_rates import BASE, NETWORKS
+                tag = item["schedule"][9:].lower()
+                network, header, products = NETWORKS[tag]
+                assert item["unspecifiedPlace"] and item["schedule"][7:9] == state and item["requiredNetwork"] == network
+                assert item["networkName"] == header and item["index"].startswith(BASE)
+                assert item["source"] == BASE + item["date"] + "_alliant-health-plans_in-network-rates-individual_" + tag + ".json"
+                ids = set(item["plans"])
+                assert all(pid[:10] in products for pid in ids)
+                assert all(p["network"] == network for p in local if p["id"] in ids)
+            elif item["schedule"].startswith("WPE"):
+                from national_wellpoint_rates import ROOT, medical_file, plan_match
+                assert item["schedule"] == "WPE" + state
+                assert item["index"] == ROOT + item["date"] + "_wellpoint_index.json.gz"
+                assert item["source"] == medical_file(state)
+                assert item["networkName"] == state + " HIX Individual Network"
+                assert item["organizationNpi"] and item["individualNpi"] and item["feeSchedule"]
+                ids = set(item["plans"])
+                assert all(plan_match(p, state) for p in local if p["id"] in ids)
+            elif item["schedule"].startswith("ANT"):
+                from national_anthem_rates import MARKETS, ROOT, links, plan_match
+                code = next(k for k in MARKETS if k.replace("_", "") == item["schedule"][3:])
+                assert state == code[:2] and item["networkName"] == MARKETS[code][-1]
+                assert item["organizationNpi"] and item["individualNpi"] and item["feeSchedule"]
+                assert item["index"].startswith(ROOT) and item["parts"] == len(links(code))
+                ids = set(item["plans"])
+                assert all(plan_match(p, code) for p in local if p["id"] in ids)
+                if code == "OH_PATHWAY":
+                    assert item["parts"] == 3 and item["networkName"] == "Pathway HMO"
+                    assert all(p["issuer"] == "Anthem Blue Cross and Blue Shield"
+                               and p["network"].startswith("Pathway X HMO") for p in local if p["id"] in ids)
+                    if item["date"] == "2026-12-01":
+                        assert "29276OH0970003" not in ids
+            elif item["schedule"].startswith("HPART"):
+                from national_partner_rates import HP, NETWORKS
+                assert item["source"].startswith(HP) and state in {"MN", "WI"}
+                ids = set(item["plans"])
+                labels = NETWORKS[item["networkName"].removeprefix("HealthPartners_")]
+                assert all(p["issuer"].startswith("HealthPartners") and p["network"] in labels
+                           for p in local if p["id"] in ids)
+            elif item["schedule"].startswith("BCBSRI"):
+                from national_partner_rates import DIRECT, RI, RI_FILES
+                header, network, families = DIRECT[item["schedule"][6:]]
+                assert state == "RI" and item["source"].startswith(RI_FILES)
+                assert item["networkName"] == header and item["issuerNetwork"]
+                assert item["requiredNetwork"] == network
+                ids = set(item["plans"])
+                assert ids == {p["id"] for p in local if p["issuer"] == RI
+                               and p["network"] == network and p["name"].startswith(families)}
+            elif item["schedule"].startswith("HPHC"):
+                from national_northeast_rates import HP_NETWORKS
+                prefix, labels = HP_NETWORKS[state]
+                assert item["requiredNetwork"] == labels[item["networkName"]]
+                assert item["issuerNetwork"] and item["feeSchedule"]
+                ids = set(item["plans"])
+                assert ids == {p["id"] for p in local if p["id"].startswith(prefix + state)
+                               and p["network"] == item["requiredNetwork"] and p["issuer"].startswith("Harvard Pilgrim")}
+            elif item["schedule"] == "FIDNY":
+                assert state == "NY" and item["carrier"] == "Fidelis Care"
+                ids = {p["id"] for p in local if p["id"][:10] in item["products"]}
+                assert all(pid.startswith("25303NY") for pid in ids)
+            elif item["schedule"].startswith("CIG"):
+                assert item["index"] == "https://www.cigna.com/static/mrf/latest.json"
+                assert item["feeSchedule"] and "Fee schedule" in item["carrier"]
+                ids = set(item["plans"])
+                assert all("cigna" in p["issuer"].lower() for p in local if p["id"] in ids)
+            elif state == "PA":
                 assert item["derived"] and item["schedule"] == "PADS"
                 assert item["carrier"] == "Highmark PA ACA Select · Derived estimate"
                 ids = {p["id"] for p in local if p["id"][:10] in item["products"]}
@@ -3230,10 +3541,23 @@ def test_county_network_schedules(monkeypatch):
                     "https://tic-mrf.regence.com/mrf/current/"
                 )
                 if state == "ID":
-                    assert item["benchmarkOnly"] and not item["plans"]
-                    continue
+                    from national_networks import IDAHO, idaho_matches
+                    header, network, kind = IDAHO[item["schedule"]]
+                    assert item["networkName"] == header
+                    archived = json.loads((SITE / "data" / state / f"{key}.json").read_bytes())["plans"]
+                    eligible_plans = {p["id"] for p in archived
+                                      if p["issuer"] == "Regence BlueShield of Idaho"
+                                      and p["network"] == network and p["type"] == kind}
+                    current = set(idaho_matches(local)) if item["schedule"] == "IDCN" else set()
+                    assert current == set(item["plans"]) & plans
+                    assert bool(current) == bool(item.get("issuerNetwork"))
+                    assert item["planNetworks"] == {
+                        pid: "ICON" if pid in current else network for pid in item["plans"]
+                    }
+                    assert set(item["plans"]) & eligible_plans
+                    eligible_plans |= current
                 ids = set(item["plans"])
-            assert ids and ids <= plans and not seen & ids
+            assert ids and ids <= eligible_plans and not seen & ids
             seen.update(ids)
             groups = root / "groups" / item["schedule"] / f"{county}.json"
             expected.add(groups)

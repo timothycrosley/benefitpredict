@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#09504c">
+<title>BenefitPredict · Offline care costs</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<style>
+* { box-sizing:border-box }
+body { overflow-wrap:anywhere; margin:0; background:#f5f8f6; color:#123332; font:16px/1.5 system-ui,sans-serif }
+main,header>div { width:min(100% - 28px,1020px); margin:auto }
+header { background:#09504c; color:white; padding:22px 0 }
+header b { font-size:1.2rem }
+h1 { font:normal clamp(1.8rem,4vw,2.5rem) Georgia,serif; margin:8px 0 }
+h2 { margin:0 0 10px; font-size:1.18rem }
+section,article { background:white; border:1px solid #d2dfdc; padding:clamp(14px,2vw,22px); border-radius:16px; margin:16px 0; min-width:0 }
+article { border-top:5px solid #007568 }
+label,summary { display:block; font-weight:650; font-size:14px; margin-top:12px }
+summary { display:list-item; cursor:pointer; color:#00675c }
+input,button,select { font:inherit; width:100%; min-height:44px; border-radius:8px; padding:8px; margin-top:5px; background:white; color:inherit; border:1px solid #94aba7 }
+button { cursor:pointer; font-weight:650; color:#00675c; background:#e0f3ef; border:none }
+a { color:#00675c }
+small,p { display:block; margin:6px 0; font-size:14px; color:#446160 }
+header p { color:#d2f3ed }
+#total { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; background:#e0f3ef; padding:12px; border-radius:10px; font-weight:700 }
+#owe { font-size:1.65rem; color:#05635b }
+[hidden] {display:none!important}
+#source,#warning:not(:empty) { background:#fff3d6; color:#784506; padding:10px; border-radius:8px }
+#lines div { display:flex; justify-content:space-between; gap:10px; border-bottom:1px solid #d2dfdc; padding:10px 0 }
+#matches { max-height:215px; overflow:auto; margin:8px 0 }
+#matches button { text-align:left; font-size:14px; font-weight:500; margin:0; border-radius:0; border-bottom:1px solid #d2dfdc; background:white }
+#matches button:is(:hover,[aria-pressed=true]) { background:#e0f3ef }
+#matches button:focus-visible { outline-offset:-3px }
+#install { margin-block:14px }
+#install button { width:auto; padding-inline:16px }
+#library { margin-bottom:0 }
+#remove { font-size:14px; width:auto }
+@media(min-width:760px){#grid { display:grid; grid-template-columns:minmax(0,42fr) minmax(0,58fr); align-items:start; gap:18px }}
+</style>
+</head>
+<body>
+<header><div><b>BenefitPredict</b> · Offline estimator<h1>What could care cost?</h1><p id="identity"></p></div></header>
+<main>
+<p id="message" role="status">Opening your saved plan…</p>
+<section id="library" hidden>
+<label for="plans">Saved plans on this device</label><select id="plans"></select>
+<details id="manage"><summary>Install, import or remove a plan</summary>
+<div id="install">
+<button id="installButton" hidden>Install app</button>
+<p>On iPhone, use Safari’s Share menu → Add to Home Screen → Open as Web App. In Chrome on Android, open the menu → Add to Home screen → Install.</p>
+<p>Open the app once while connected. If your plan isn’t listed, import your downloaded BenefitPredict HTML file here. Keep a copy in case your browser clears its storage.</p>
+<label for="importFile">Import a BenefitPredict offline file</label><input id="importFile" type="file" accept=".html,text/html">
+<button id="remove">Remove selected plan</button>
+</div></details>
+</section>
+<div id="grid" hidden>
+<section>
+<div id="spendingFields"><h2>Year-to-date spending</h2>
+<label for="paid">You’ve paid this year ($)</label><input autocomplete="off" id="paid" type="number" min="0" step=".01" inputmode="decimal" placeholder="0">
+<small id="paidNote">One person’s covered care including copays. Exclude premiums.</small>
+<details id="different"><summary>My deductible shows a different amount</summary>
+<label for="met">Deductible met ($)</label><input autocomplete="off" id="met" type="number" min="0" step=".01" inputmode="decimal">
+</details>
+<div id="extra"></div></div>
+<h2 style="margin-top:20px">Choose care</h2>
+<label for="query">Find a service or code</label><input type="search" id="query" placeholder="Try knee MRI or 73721" autocomplete="off">
+<div id="matches" aria-label="Services"></div>
+</section>
+<article tabindex="-1" id="receipt">
+<h2 id="service"></h2>
+<p id="source"></p>
+<div id="siteField" hidden><label id="groupLabel" for="groupSearch">Filter by name, city or ZIP</label>
+<input type="search" id="groupSearch" autocomplete="off">
+<label for="site" id="siteCount" aria-live="polite"></label><select id="site"></select><button id="moreSites" type="button" hidden>Show more prices</button></div>
+<label for="price">Allowed price per service ($)</label><input type="number" min="0" step=".01" inputmode="decimal" id="price" placeholder="Enter an insurer quote">
+<label for="qty">Number of services or fills</label><input id="qty" type="number" min="1" max="365" required value="1">
+<p id="warning" role="alert"></p>
+<div role="status" id="result">
+<div id="lines"></div>
+<div id="total">You could owe <span id="owe"></span></div>
+<p id="progress"></p>
+</div>
+<p id="note"></p>
+<button id="change">Change care</button>
+</article>
+</div>
+<details hidden id="hospitalPrices"></details>
+                <p>Estimates for covered in-network care. Prices and rules can change. Confirm benefits, preapproval, provider participation and additional fees with your insurer. This snapshot does not update automatically.</p>
+<p>Spending and searches stay in this session. To refresh prices or change plans, export again from <a href="https://benefitpredict.org/">BenefitPredict</a> while online.</p>
+<footer><p class="project-credit">Made in Seattle by <a href="https://timothycrosley.com">Timothy Crosley</a>. Proceeds from games at <a href="https://pnw.kids">pnw.kids</a> help cover BenefitPredict’s domain and data processing costs. Anyone can <a href="https://github.com/timothycrosley/benefitpredict/fork">fork the project</a> and remove these references.</p></footer>
+</main>
+<script type="application/json" id="snapshot"></script>
+<script type="module" src="./app.js"></script>
+</body></html>

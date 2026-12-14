@@ -12,8 +12,17 @@ from tempfile import TemporaryDirectory
 import duckdb
 import national_contacts
 from national_kaiser import prices
-from national_rates import CODES, US, billing_groups, save, summarize
-from national_specialties import annotate
+from national_rates import (
+    CODES,
+    URGENT,
+    US,
+    billing_groups,
+    catalog_matches,
+    save,
+    summarize,
+)
+from national_specialties import annotate, specialty_key
+from national_urgent import urgent_prices
 
 from benefitpredict.warehouse import download_mrf, run_rust_ingest
 
@@ -119,6 +128,74 @@ def ingest(path, folder):
         return stats
 
 
+def linked_clinicians(db, folder, cache, roster):
+    # The upstream placeholder is not a billing name. Only name individual
+    # providers when the billing identifier is their own registered NPI.
+    db.execute(
+        """COPY (
+        SELECT DISTINCT p.provider_group_id,p.npi,
+            coalesce(o.legal,c.display || ' · NPI ' || p.npi) AS business_name
+        FROM read_parquet(?) p
+        SEMI JOIN read_parquet(?) l USING(provider_group_id)
+        LEFT JOIN read_parquet(?) o USING(npi)
+        LEFT JOIN read_parquet(?) c ON c.npi=p.npi AND p.tin=p.npi
+        WHERE length(o.legal)>2 OR c.display IS NOT NULL
+    ) TO ? (FORMAT PARQUET)""",
+        [
+            str(folder / "providers.parquet"),
+            str(folder / "rate_providers.parquet"),
+            str(cache / "organizations.parquet"),
+            str(cache / roster),
+            str(folder / "names.parquet"),
+        ],
+    )
+    (folder / "names.parquet").replace(folder / "providers.parquet")
+
+
+def linked_organizations(part, cache, *, retain_groups=False):
+    # Avoid joining unreferenced national rosters to the NPI registry.
+    # Some carriers publish the billing entity name against the clinician
+    # NPIs in that practice. Preserve it only for those reviewed feeds.
+    name = "o.legal"
+    if retain_groups:
+        name = "CASE WHEN length(trim(p.business_name)) > 2 THEN p.business_name ELSE o.legal END"
+    duckdb.execute(
+        f"""COPY (SELECT DISTINCT p.* REPLACE({name} AS business_name) FROM read_parquet(?) p
+    SEMI JOIN read_parquet(?) r USING(provider_group_id)
+    LEFT JOIN read_parquet(?) o USING(npi) WHERE length({name})>2) TO ? (FORMAT PARQUET)""",
+        [
+            str(part / "providers.parquet"),
+            str(part / "rate_providers.parquet"),
+            str(cache / "organizations.parquet"),
+            str(part / "linked.parquet"),
+        ],
+    )
+    (part / "linked.parquet").replace(part / "providers.parquet")
+
+
+def resolve_billing_names(folder, cache):
+    # One NPI may represent several named sites. Use the registry organization
+    # at its registered ZIP, or a single billing name for a clinician NPI.
+    path = folder / "providers.parquet"
+    target = folder / "resolved.parquet"
+    duckdb.execute(
+        """
+        COPY (WITH named AS (
+          SELECT npi, min(trim(business_name)) AS label FROM read_parquet(?)
+          GROUP BY npi HAVING count(distinct upper(trim(business_name)))=1
+        )
+        SELECT DISTINCT p.provider_group_id,p.npi,coalesce(o.legal,b.label) AS business_name
+        FROM read_parquet(?) p LEFT JOIN read_parquet(?) o USING(npi)
+        LEFT JOIN named b USING(npi)
+        WHERE length(trim(coalesce(o.legal,b.label)))>2
+          AND regexp_matches(coalesce(o.legal,b.label),'[A-Za-z]')
+        ) TO ? (FORMAT PARQUET)
+    """,
+        [str(path), str(path), str(cache / "organizations.parquet"), str(target)],
+    )
+    target.replace(path)
+
+
 def records(
     folder,
     cache,
@@ -132,6 +209,13 @@ def records(
     required_name=None,
     specialist_af=False,
     derived=False,
+    universal=False,
+    fee_schedule=False,
+    unspecified_place=False,
+    unique_only=False,
+    unique_clinicians=False,
+    fee_fallback=False,
+    urgent=False,
 ):
     local = defaultdict(lambda: defaultdict(list))
     for county, name, city, z, code, amount in prices(
@@ -140,6 +224,11 @@ def records(
         state,
         specialist_af=specialist_af,
         derived=derived,
+        universal=universal,
+        fee_schedule=fee_schedule,
+        unspecified_place=unspecified_place,
+        unique_only=unique_only,
+        unique_clinicians=unique_clinicians,
     ):
         local[county][code].append([name, city, z, amount])
     lookup = defaultdict(lambda: defaultdict(set))
@@ -157,6 +246,52 @@ def records(
         ],
     ).fetchall():
         lookup[county][name, city, z].add(specialty)
+    fee_codes = defaultdict(set)
+    if fee_fallback:
+        # One provenance per county and code. Screen specialty matches before
+        # deciding a negotiated rate exists. Never pool both sets in a median.
+        if fee_schedule or derived or not unique_only:
+            raise ValueError("Fee fallback requires unique negotiated amounts")
+        for county, by_code in local.items():
+            for code in list(by_code):
+                label = specialty_key(CODES[code])
+                by_code[code] = [
+                    row
+                    for row in by_code[code]
+                    if label in lookup[county].get(tuple(row[:3]), ())
+                ]
+                if not by_code[code]:
+                    del by_code[code]
+        for county, name, city, z, code, amount in prices(
+            folder,
+            cache / "npi.parquet",
+            state,
+            universal=universal,
+            fee_schedule=True,
+            unique_only=True,
+        ):
+            if code in local[county] and code not in fee_codes[county]:
+                continue
+            if specialty_key(CODES[code]) in lookup[county].get((name, city, z), ()):
+                fee_codes[county].add(code)
+                local[county][code].append([name, city, z, amount])
+    display_codes = CODES
+    if urgent:
+        if derived or unspecified_place:
+            raise ValueError("Review urgent care price type")
+        display_codes = CODES | URGENT
+        # Keep fee schedules separate. Fall back only for a county and
+        # visit type with no qualifying negotiated urgent care price.
+        for use_fee in [False, True] if fee_fallback else [fee_schedule]:
+            for county, name, city, z, code, amount in urgent_prices(
+                folder, cache, state, use_fee
+            ):
+                if fee_fallback and use_fee:
+                    if code in local[county] and code not in fee_codes[county]:
+                        continue
+                    fee_codes[county].add(code)
+                local[county][code].append([name, city, z, amount])
+                lookup[county][name, city, z].add("Urgent care")
     directory = json.loads((site / "data" / f"{state}.json").read_bytes())
     offices = national_contacts.contacts(cache, folder, directory)
     for county, (_, _, key) in directory.items():
@@ -182,11 +317,15 @@ def records(
             "products" if product else "plans": matched,
             "prices": summarize(local[county]),
         }
+        if fee_codes[county]:
+            summary["feeCodes"] = sorted(fee_codes[county])
         if required_network:
             summary["requiredNetwork"] = required_network
+        if required_name:
+            summary["requiredNamePrefix"] = required_name
         groups = billing_groups(local[county])
-        annotate(summary, groups, lookup[county], CODES)
-        national_contacts.attach(groups, county, offices, CODES)
+        annotate(summary, groups, lookup[county], display_codes)
+        national_contacts.attach(groups, county, offices, display_codes)
         yield county, summary, groups
 
 
@@ -245,7 +384,7 @@ def build(cache, download, site=US):
                         raise ValueError(f"No Moda prices for {state}")
         catalog_path = site / "prices/index.json"
         catalog = json.loads(catalog_path.read_bytes())
-        if CODES.keys() != catalog["codes"].keys():
+        if not catalog_matches(catalog["codes"]):
             raise ValueError("Rebuild rate catalog first")
         for folder in [target, target / "groups"]:
             rel = folder.relative_to(target)

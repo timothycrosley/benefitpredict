@@ -5,6 +5,7 @@ import json
 import re
 import shutil
 from collections import defaultdict
+from datetime import date
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import quote
@@ -12,7 +13,7 @@ from urllib.parse import quote
 from national_coop_rates import PRODUCTS, coop_rates
 from national_hmhs import NETWORKS, regional_rates
 from national_moda import records
-from national_rates import CODES, US, save
+from national_rates import CODES, US, catalog_matches, save
 
 from benefitpredict.warehouse import download_mrf, run_rust_ingest
 
@@ -71,6 +72,61 @@ def schedules(index, prefix, month):
         yield code, found[min(ids)][1], ids
 
 
+IDAHO = {
+    "IDCN": ("Idaho Individual Connect Network", "Individual Connect", "POS"),
+    "IPPO": ("Idaho PPO Network", "Preferred", "PPO"),
+}
+
+
+def idaho_matches(plans):
+    # These three pinned benefit summaries identify Individual Connect in
+    # the policy link on page one. A local ID or ICON prefix alone is insufficient.
+    docs = json.loads(
+        Path(__file__).with_name("national_idaho_sources.json").read_bytes()
+    )
+    reviewed = {
+        "ICON Gold 1500 POS": docs["IMI30030"][0],
+        "ICON Silver 6500 POS": docs["IMI30042"][0],
+        "ICON Bronze 8500 POS": docs["reg"][0],
+    }
+    return sorted(
+        p["id"]
+        for p in plans
+        if p["issuer"] == "Regence BlueShield of Idaho"
+        and p["id"].startswith("ID27-")
+        and p["type"] == "POS"
+        and p["network"] == "ICON"
+        and p["name"] in reviewed
+        and p["links"].get("Summary of benefits") == reviewed[p["name"]]
+    )
+
+
+def idaho_network(site, county, summary, code):
+    header, network, kind = IDAHO[code]
+    directory = json.loads((site / "data/ID.json").read_bytes())
+    key = directory[county][2]
+    historical = json.loads((site / "data/ID" / f"{key}.json").read_bytes())
+    eligible = {
+        p["id"]
+        for p in historical["plans"]
+        if p["network"] == network
+        and p["type"] == kind
+        and p["issuer"] == "Regence BlueShield of Idaho"
+    }
+    if not set(summary["plans"]) <= eligible:
+        raise ValueError(f"Review Idaho {code} network for {county}")
+    summary.update(
+        networkName=header, planNetworks=dict.fromkeys(summary["plans"], network)
+    )
+    if code == "IDCN":
+        catalog = json.loads((site / "data/ID27" / f"{county}.json").read_bytes())
+        matches = idaho_matches(catalog["plans"])
+        if matches:
+            summary["plans"].extend(matches)
+            summary["planNetworks"].update(dict.fromkeys(matches, "ICON"))
+            summary["issuerNetwork"] = True
+
+
 def build(cache, download, site=US, month=None):
     root = cache / "cambia"
     root.mkdir(exist_ok=True, parents=True)
@@ -105,7 +161,22 @@ def build(cache, download, site=US, month=None):
             for code, source, ids in schedules(index, prefix, index_month):
                 with TemporaryDirectory(dir=root) as work:
                     folder = Path(work)
-                    stats = run_rust_ingest(fetch(source), folder, codes=list(CODES))
+                    stats = run_rust_ingest(
+                        fetch(source),
+                        folder,
+                        codes=list(CODES),
+                        expected_network=IDAHO[code][0] if state == "ID" else None,
+                    )
+                    if (
+                        state == "ID"
+                        and not 0
+                        <= (
+                            date.fromisoformat(index_month)
+                            - date.fromisoformat(stats["last_updated_on"])
+                        ).days
+                        <= 62
+                    ):
+                        raise ValueError("Review Idaho rate date")
                     if (
                         stats["reporting_entity_name"] != "Cambia Health Solutions"
                         or not stats["provider_rows"]
@@ -113,22 +184,24 @@ def build(cache, download, site=US, month=None):
                         raise ValueError(source)
                     count = 0
                     for county, summary, groups in records(
-                        folder, cache, state, ids, site, supplement=state == "OR"
+                        folder,
+                        cache,
+                        state,
+                        ids,
+                        site,
+                        supplement=state == "OR",
+                        urgent=state == "ID",
                     ):
                         summary.update(
                             schedule=code,
-                            carrier=labels[code]
-                            + (" county benchmark" if state == "ID" else ""),
+                            carrier=labels[code],
                             date=stats["last_updated_on"],
                             index=url,
                             source=source,
                         )
-                        # Idaho's 2027 catalog has local identifiers. Use only
-                        # counties with a confirmed historical schedule.
                         if state == "ID":
-                            summary.update(benchmarkOnly=True, plans=[])
-                        else:
-                            save(stage / "groups" / code / f"{county}.json", groups)
+                            idaho_network(site, county, summary, code)
+                        save(stage / "groups" / code / f"{county}.json", groups)
                         summaries[county].append(summary)
                         count += 1
                     print(code, count, flush=True)
@@ -154,7 +227,7 @@ def build(cache, download, site=US, month=None):
             raise ValueError(f"Missing local CO-OP rates for {PRODUCTS.keys() - found}")
         catalog_path = site / "prices/index.json"
         catalog = json.loads(catalog_path.read_bytes())
-        if CODES.keys() != catalog["codes"].keys():
+        if not catalog_matches(catalog["codes"]):
             raise ValueError("Rebuild rate catalog first")
         for county, rows in summaries.items():
             save(stage / f"{county}.json", rows)

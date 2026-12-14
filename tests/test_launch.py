@@ -4,7 +4,7 @@ import json
 import re
 from pathlib import Path
 
-from scripts.national_home import directory
+from scripts.national_home import directory, overview, tiles, version_assets
 
 SITE = Path("site")
 
@@ -16,7 +16,7 @@ def test_state_links_and_descriptions():
     for code, (name, _) in json.loads(
         (SITE / "us/data/states.json").read_text()
     ).items():
-        url = "./wa/" if code == "WA" else "./us/#" + code
+        url = f"./{code.lower()}/"
         assert f'<a href="{url}"><strong>{name}</strong><span>' in html
     assert "data unavailable" not in html.lower()
     assert "2026 plan comparison" in html
@@ -35,3 +35,112 @@ def test_public_pages_are_estimators():
     for path in ["us/index.html", "wa/king/app.js", "wa/county.js"]:
         text = (SITE / path).read_text()
         assert "ⓘ" in text and "network fit" in text and "plan quality" in text
+
+
+def test_state_map_and_totals():
+    report = Path("docs/us-coverage.md").read_text()
+    html = (SITE / "index.html").read_text()
+    assert overview(report) in html
+    assert tiles(report) in html
+    for code in json.loads((SITE / "us/data/states.json").read_text()):
+        url = f"./{code.lower()}/"
+        assert tiles(report).count(f'href="{url}"') == 1
+
+
+def test_cost_estimates_avoid_promises():
+    counties = list((SITE / "wa").glob("*/index.html"))
+    assert len(counties) == 39
+    for path in counties:
+        assert "What could care cost?" in path.read_text()
+    assert "What could a year of coverage cost?" in (SITE / "us/index.html").read_text()
+    for path in [
+        SITE / "index.html",
+        Path("scripts/preview.cjs"),
+        SITE / "wa/king/app.js",
+        *list((SITE / "us").glob("*.js")),
+        *list((SITE / "us").glob("*.mjs")),
+        *counties,
+    ]:
+        assert not re.search(
+            r"\b(what (will|would) .*?cost\?|you(['’](d|ll))? (owe|pay)\b|video saves\b)",
+            path.read_text(),
+            re.IGNORECASE,
+        ), path
+
+
+def test_every_page_has_the_same_funding_note():
+    expected = None
+    for path in sorted(SITE.rglob("*.html")):
+        footer = re.search(r"<footer\b[^>]*>(.*?)</footer>", path.read_text(), re.DOTALL)
+        assert footer, path
+        notes = re.findall(r'<p class="project-credit">(.*?)</p>', footer[1], re.DOTALL)
+        assert len(notes) == 1, path
+        expected = expected or notes[0]
+        assert notes[0] == expected, path
+    assert 'href="https://timothycrosley.com"' in expected
+    assert 'href="https://pnw.kids"' in expected
+    assert 'href="https://github.com/timothycrosley/benefitpredict/fork"' in expected
+    assert "domain and data processing costs" in expected
+    assert "remove these references" in expected
+
+
+def test_source_suggestions_use_the_public_issue_form():
+    template = Path(".github/ISSUE_TEMPLATE/data-source.yml")
+    assert template.is_file()
+    target = f"https://github.com/timothycrosley/benefitpredict/issues/new?template={template.name}"
+    for page in (SITE / "index.html", SITE / "sources/index.html"):
+        assert f'href="{target}"' in page.read_text()
+
+
+def test_national_assets_match_markup():
+    calculator = SITE / "us/index.html"
+    assert version_assets(calculator) == calculator.read_text(), (
+        "Run python3 scripts/national_home.py"
+    )
+
+
+def test_local_state_landscapes():
+    from xml.etree import ElementTree
+
+    from scripts.state_art import SCENES, landscape
+
+    states = set(json.loads((SITE / "us/data/states.json").read_bytes())) - {"WA"}
+    assert states == set(SCENES)
+    drawings = set()
+    for state in states:
+        drawing = (SITE / "us/landscapes" / f"{state}.svg").read_text()
+        assert drawing == landscape(state)
+        assert len(drawing.encode()) <= 12000
+        svg = ElementTree.fromstring(drawing)
+        ids = {node.get("id") for node in svg.iter() if node.get("id")}
+        for node in svg.iter():
+            if node.get("href"):
+                assert node.get("href") in {"#" + key for key in ids}
+        drawings.add(drawing)
+    assert len(drawings) == len(states)
+
+
+def test_national_basemap_coverage():
+    folders = SITE / "us"
+    layers = folders / "basemaps"
+    names = {p.name for p in layers.glob("?????.json")}
+    assert names == {p.name for p in (folders / "places").glob("?????.json")}
+    assert {p.name for p in (folders / "prices/maps").glob("?????.json")} <= names
+    sf = json.loads((layers / "06075.json").read_bytes())
+    assert sf["county"] and sf["highways"] and sf["roads"]
+    assert any(town[0] == "San Francisco" for town in sf["towns"])
+    assert json.loads((layers / "09001.json").read_bytes())["county"]
+
+
+def test_local_county_entry_points():
+    for state in json.loads((SITE / "us/data/states.json").read_bytes()):
+        if state == "WA":
+            continue
+        root = SITE / state.lower()
+        assert f'data-state="{state}"' in (root / "index.html").read_text()
+        areas = json.loads((SITE / f"us/data/{state}.json").read_bytes())
+        entries = [
+            re.search(r'data-county="(\d{5})"', path.read_text())[1]
+            for path in root.glob("*/index.html")
+        ]
+        assert sorted(entries) == sorted(areas)

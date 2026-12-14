@@ -5,7 +5,7 @@ import { program } from '../site/us/rewards.mjs';
 // This is before ZIP, household and user filters. Nonlocal prices never count as local.
 import { readFileSync, existsSync } from 'node:fs';
 import { groupRows, zipPrices } from '../site/us/group-prices.mjs';
-import { applies, buildExamples, buildServices } from '../site/us/examples.mjs';
+import { applies, isFeeSchedule, buildExamples, buildServices } from '../site/us/examples.mjs';
 import {
   attachHistorical,
   benchmarkSavings2027,
@@ -26,6 +26,8 @@ const result = {
   missingPremiums: {},
   ready: [],
   negotiated: [],
+  issuerRates: {},
+  groupPrices: {},
   listings: 0,
   mappedPrices: 0,
   contactCounties: 0,
@@ -42,8 +44,11 @@ const result = {
 };
 // Count only price maps backed by a matching plan and a priced specialty row.
 // As with annual examples, skip schedules requiring a particular ZIP.
-function mappedAreas(county, plans, files) {
+function mappedAreas(state, county, plans, files, year) {
   const contacts = new Set();
+  const matched = new Map();
+  const kinds = new Map();
+  const published = new Set();
   let maximum = 0;
   let geography;
   for (const d of files) {
@@ -57,14 +62,37 @@ function mappedAreas(county, plans, files) {
     geography ??= read('prices/maps/' + county);
     for (const code of Object.keys(d.prices)) {
       const service = codes[code][0];
-      if (!eligible.some((p) => p.benefits[service] && p.benefits[service] !== 'Not covered')) continue;
       const rows = groupRows(records, code, codes);
-      if (!d.derived && rows.length && !result.negotiated.includes(county)) result.negotiated.push(county);
+      if (!rows.length) continue;
+      const visible = eligible.filter(p => p.benefits[service] !== 'Not covered');
+      if (!visible.length) continue;
+      for (const p of visible) published.add(p.id);
+      const kind = d.derived ? 'derived' : isFeeSchedule(d, code) ? 'fee' : 'negotiated';
+      const tally = result.groupPrices[year] ??= {negotiated: 0, fee: 0, derived: 0};
+      tally[kind] += rows.length;
+      if (!eligible.some((p) => p.benefits[service] && p.benefits[service] !== 'Not covered')) continue;
+      if (year === 2027 && kind === 'negotiated' && !result.negotiated.includes(county)) result.negotiated.push(county);
+      for (const p of eligible) {
+        if (!p.benefits[service] || p.benefits[service] === 'Not covered') continue;
+        if (matched.has(p.id) && matched.get(p.id) !== d)
+          throw new Error('Multiple matching schedules for ' + county + ' ' + p.id);
+        matched.set(p.id, d);
+        if (!kinds.has(p.id) || kind === 'negotiated') kinds.set(p.id, kind);
+      }
       for (const { name, street, postal, phone } of rows)
         if (phone) contacts.add(JSON.stringify([name, street, postal, phone]));
       if (maximum < 2) maximum = Math.max(maximum, zipPrices(rows, geography.points).size);
     }
   }
+  for (const p of plans) {
+    const key = state + ' ' + year + ' ' + (p.issuer || p.id.slice(0, 5));
+    const counts = result.issuerRates[key] ??= {total:0, negotiated:0, fee:0, derived:0, priceOnly:0};
+    counts.total++;
+    const d = matched.get(p.id);
+    if (d) counts[kinds.get(p.id)]++;
+    else if (published.has(p.id)) counts.priceOnly++;
+  }
+  if (year !== 2027) return;
   if (contacts.size) result.contactCounties++;
   result.contacts += contacts.size;
   return maximum;
@@ -109,12 +137,29 @@ for (const state of Object.keys(read('data/states'))) {
         });
       if (referencePassed) check.passed++;
     }
+    const files = [];
+    if (counties.includes(county)) files.push({ ...read('prices/' + county), carrier: 'Ambetter' });
+    if (kaiser.includes(county))
+      files.push(
+        ...read('prices/kaiser/' + county)
+          .filter((d) => !d.zips)
+          .map((d) => ({ ...d, carrier: 'Kaiser Permanente' })),
+      );
+    if (sanford.includes(county))
+      files.push({
+        ...read('prices/sanford/' + county),
+        carrier: 'Sanford county benchmark',
+        benchmarkOnly: true,
+      });
+    if (moda.includes(county)) files.push({ ...read('prices/moda/' + county), carrier: 'Moda Health' });
+    if (networks.includes(county)) files.push(...read('prices/networks/' + county));
     if (year !== 2027) {
       const path = 'standards/' + state + year;
       if (existsSync(file(path))) {
         const schedules = read(path);
         for (const plan of plans) attachHistorical(plan, schedules, year);
       }
+      mappedAreas(state, county, plans, files, year);
       if (individualServices(plans, [], read('prices/benchmarks/' + county.slice(0, 2))).length)
         result.historicalIndividual++;
       continue;
@@ -160,23 +205,7 @@ for (const state of Object.keys(read('data/states'))) {
         result.missingPremiums[state] = (result.missingPremiums[state] || 0) + 1;
       }
     }
-    const files = [];
-    if (counties.includes(county)) files.push({ ...read('prices/' + county), carrier: 'Ambetter' });
-    if (kaiser.includes(county))
-      files.push(
-        ...read('prices/kaiser/' + county)
-          .filter((d) => !d.zips)
-          .map((d) => ({ ...d, carrier: 'Kaiser Permanente' })),
-      );
-    if (sanford.includes(county))
-      files.push({
-        ...read('prices/sanford/' + county),
-        carrier: 'Sanford county benchmark',
-        benchmarkOnly: true,
-      });
-    if (moda.includes(county)) files.push({ ...read('prices/moda/' + county), carrier: 'Moda Health' });
-    if (networks.includes(county)) files.push(...read('prices/networks/' + county));
-    const mapped = mappedAreas(county, plans, files);
+    const mapped = mappedAreas(state, county, plans, files, year);
     if (mapped) result.mappedPrices++;
     if (mapped > 1) result.multipleZips++;
     const sample = read('prices/benchmarks/' + county.slice(0, 2));

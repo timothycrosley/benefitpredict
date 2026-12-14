@@ -158,6 +158,64 @@ def verify_kaiser(cache, plans):
         raise ValueError("Missing Kaiser summaries")
 
 
+# These plans link directly to an Anthem contract with a Schedule of Benefits.
+# The separate SBC link opens a search page. Review pages 1–8 on digest change.
+ANTHEM_CATASTROPHIC = {
+    "76680CO0220030": (
+        "031Y",
+        "fa86f3cc6bd81fae94790fa200e3b2b96f7ccff355fef512b929cfeee26ecb0d",
+    ),
+    "76680CO0220062": (
+        "035B",
+        "45d842f92b88f8dde6e95ac6a54f4bf60ad6780551ee1dd93633e37f7c7900bf",
+    ),
+}
+
+
+def anthem_contracts(cache, plans):
+    for pid, (code, digest) in ANTHEM_CATASTROPHIC.items():
+        p = plans[pid][0]
+        url = f"https://eoc.anthem.com/eocdps/{code}IND01012027"
+        if (
+            p["links"].get("Plan contract") != url
+            or p["ded"] != [12000]
+            or p["max"] != [12000]
+            or p.get("initialCopays") != {"Primary care": [3, 30]}
+        ):
+            raise ValueError("Review Anthem catastrophic plan " + pid)
+        path = fetch(cache / "contracts" / (pid + ".pdf"), url)
+        if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+            raise ValueError("Review Anthem contract " + url)
+        p["benefits"]["Eligible preventive care"] = "No Charge"
+        for service in (
+            "Medical equipment",
+            "Outpatient mental health",
+            "Inpatient mental health",
+            "Inpatient hospital stay",
+            "Inpatient physician and surgery fees",
+            "Outpatient facility fee",
+            "Outpatient surgery professional fee",
+            "Imaging",
+            "X-rays",
+            "Lab tests",
+            "Rehabilitative PT and OT",
+            "Chiropractic care",
+        ):
+            p["benefits"][service] = "No Charge after deductible"
+        p["limits"] = {
+            "Rehabilitative PT and OT": {
+                "quantity": 20,
+                "unit": "Visit(s) per Year",
+                "note": "Separate physical and occupational therapy limits. The estimate counts them together. Exceptions may apply.",
+            },
+            "Chiropractic care": {
+                "quantity": 20,
+                "unit": "Visit(s) per Year",
+                "note": "Manipulation therapy only",
+            },
+        }
+
+
 def verify_retail(cache, plans):
     reviewed = json.loads(
         Path(__file__).with_name("national_colorado_retail.json").read_text()
@@ -166,7 +224,7 @@ def verify_retail(cache, plans):
         pid for pid in plans if pid.startswith(("11555CO", "76680CO", "97879CO"))
     }
     # The two remaining Anthem links lead only to a search form.
-    for pid in ("76680CO0220062", "76680CO0220030"):
+    for pid in ANTHEM_CATASTROPHIC:
         if "Find benefits summary" not in plans[pid][0]["links"]:
             raise ValueError("Check new summary for " + pid)
         expected.remove(pid)
@@ -287,6 +345,7 @@ def build(cache):
     verify_kaiser(cache, plans)
     verify_retail(cache, plans)
     verify_services(cache, plans)
+    anthem_contracts(cache, plans)
     attach(cache / "selecthealth", "CO", (p for p, _ in plans.values()))
     report = fetch(cache / "report.csv", REPORT + ".csv")
     counties = json.loads((US / "CO.json").read_text())

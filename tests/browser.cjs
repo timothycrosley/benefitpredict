@@ -89,6 +89,19 @@ async function checkCounties(browser) {
     if (name !== "King") assert.doesNotMatch(await page.innerText("body"),/King County price/);
     assert.ok(downloads.filter(path=>path.includes("/data/")).every(path=>path.startsWith(url+"data/")),url);
   }
+  for (const width of [320,360,375,390,430,620,621]) {
+    await page.setViewportSize({width,height:820});
+    const tabs = await page.locator(".modes button").evaluateAll(buttons => buttons.map(b => {
+      const box = b.getBoundingClientRect();
+      return {top:box.top, right:box.right, left:box.left, height:box.height,
+        fits:b.scrollWidth <= b.clientWidth, label:b.innerText};
+    }));
+    assert.equal(tabs.length,3);
+    assert.equal(new Set(tabs.map(t => t.top)).size,1,`Tabs split at ${width}px`);
+    assert.ok(tabs.every(t => t.height >= 44 && t.left >= 0 && t.right <= width && t.fits &&
+      !t.label.includes("\n")), JSON.stringify({width,tabs}));
+    if (width <= 620) assert.deepEqual(tabs.map(t => t.label),["Compare plans","Estimate costs","Find care"]);
+  }
   for (const width of [375,1280]) {
     await page.setViewportSize({width,height:820});
     await page.goto(origin+"/wa/clark/");
@@ -376,21 +389,94 @@ async function exercise(browser, width, colorScheme) {
       const home = await browser.newPage({viewport:{width,height:800}, colorScheme});
       home.setDefaultTimeout(6000);
       await home.goto(origin);
+      await home.waitForSelector("#search:focus");
       await home.addScriptTag({path:axe});
       assert.equal(await home.locator("#markets a").count(),51);
+      assert.equal(await home.locator(".tiles a").count(),51);
+      await home.locator(".tiles a", {hasText: /^WA$/}).focus();
+      assert.match(await home.innerText("#readout"), /Washington .*plans/);
+      assert.equal(await home.locator(".features h2").count(),4);
+      assert.match(await home.innerText(".features"), /doesn’t recommend a plan/);
+      assert.equal(await home.locator('.features a[href="./sources/"]').count(),1);
+      await home.click(".offline summary");
+      assert.match(await home.innerText(".offline"), /Use this plan offline/);
+      assert.equal(await home.locator('.offline a').getAttribute('href'), './offline/');
+      await audit(home,"Offline instructions");
+      await home.click(".offline summary");
+      await home.click(".overview summary");
+      assert.match(await home.innerText(".overview details"), /match to at least one plan/);
       await audit(home,"National directory");
       await home.fill("#search","zzzz");
       assert.match(await home.innerText("#count"), /No matching state/);
       await home.fill("#search","co");
       assert.equal(await home.locator("#markets a:visible").count(),1);
-      await home.click('[data-code="CO"] a');
-      await home.waitForSelector("#previewDenver");
+      assert.equal(await home.innerText('.tiles .found'), 'CO');
+      await home.click('.tiles .found');
+      await home.waitForSelector('a[href="/co/denver/"]');
+      await home.waitForSelector("#countySearch:focus");
       assert.equal(await home.inputValue("#state"),"CO");
+      await home.addScriptTag({path:axe});
+      assert.equal(await home.locator("#countyDirectory a").count(),64);
+      assert.equal(await home.locator("h1:visible").count(),1);
+      assert.ok(await home.isHidden("#county"));
+      assert.ok(await home.isHidden("#age"));
+      const positions = await home.locator("#countyDirectory a").evaluateAll(links =>
+        links.slice(0,2).map(link => link.getBoundingClientRect().top));
+      assert.equal(positions[0]===positions[1], width>=850, "Desktop directory uses multiple columns");
+      await audit(home,"Colorado counties");
+      await home.fill("#countySearch","Denver County");
+      assert.equal(await home.locator("#countyDirectory a:visible").count(),1);
+      await home.press("#countySearch","Enter");
+      await home.waitForSelector("#countyReference");
+      assert.equal(await home.inputValue("#county"),"08031");
+      await home.click("#browseCounties");
+      await home.fill("#countySearch","no-such-county");
+      assert.match(await home.innerText(".county-search [role=status]"),/No matches/);
+      await home.fill("#countySearch","Boulder");
+      await home.click("#countyDirectory a:visible");
+      await home.waitForURL(origin+"/co/boulder/");
+      await home.goBack();
+      await home.waitForFunction(()=>document.querySelector("#county").value==="08031");
+      await home.goBack();
+      await home.waitForSelector("#countySearch");
+      assert.equal(await home.inputValue("#county"),"");
       await home.goto(origin);
       await home.fill("#search","washington");
       await home.click('[data-code="WA"] a');
       await home.waitForSelector('a[href="./king/"]');
+      await home.waitForSelector("#countySearch:focus");
       assert.match(home.url(),/\/wa\/$/);
+      await home.addScriptTag({path:axe});
+      assert.equal(await home.locator(".directory a").count(),39);
+      await home.fill("#countySearch","Grays Harbor County");
+      assert.equal(await home.locator(".directory a:visible").count(),1);
+      await audit(home,"Washington county search");
+      await home.click(".brand a");
+      await home.waitForURL(origin+"/");
+      await home.click('.features a[href="./sources/"]');
+      await home.waitForSelector("#results article");
+      await home.click('a[href="#directory"]');
+      await home.waitForSelector("#query:focus");
+      await home.addScriptTag({path:axe});
+      await home.locator("#guide summary").first().click();
+      await audit(home,"Data transparency");
+      await home.click("#more");
+      assert.equal(await home.locator("#results article").count(),40);
+      await home.fill("#query","11819TX0030010");
+      await home.selectOption("#state","TX");
+      await home.selectOption("#topic","Plan benefits");
+      assert.match(await home.innerText("#results"), /11819TX0030010/);
+      await home.fill("#query","zz-no-such-record");
+      assert.match(await home.innerText("#matches"), /No matching/);
+      await home.click('#filters button[type="reset"]');
+      await home.waitForSelector("#results article");
+      await home.selectOption("#state","WA");
+      await home.fill("#query","CHPW");
+      await home.selectOption("#topic","Pharmacies");
+      assert.match(await home.innerText("#results"), /CHPW/);
+      await audit(home,"Source filters");
+      await home.click(".brand");
+      await home.waitForURL(origin+"/");
       await home.close();
     }
     await checkCounties(browser);

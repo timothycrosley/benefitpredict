@@ -19,10 +19,15 @@ def aggregate(records, states):
     # Count a county once even when two carriers or two regions have rates.
     counties = defaultdict(list)
     for fips, record in records:
-        if record.get("derived"):
+        if (
+            record.get("derived")
+            or record.get("feeSchedule")
+            or record.get("facilityOnly")
+            or record.get("unspecifiedPlace")
+        ):
             continue
         for code, (price, count, *_) in record.get("related", {}).items():
-            if count >= 3 and price > 0:
+            if code not in record.get("feeCodes", ()) and count >= 3 and price > 0:
                 counties[code, fips].append(price)
     by_state = defaultdict(list)
     for (code, fips), prices in counties.items():

@@ -1200,6 +1200,7 @@ export function limitNote(info) {
         ' ' +
         info.unit.replace('(s)', info.quantity === 1 ? '' : 's').toLowerCase(),
     );
+  if (info.note) notes.push(info.note);
   if (info.pool) notes.push('Shared across settings for ' + info.pool);
   if (info.unspecified) notes.push('Check quantity limits');
   if (info.excluded) notes.push('Excluded from the in-network out-of-pocket limit');

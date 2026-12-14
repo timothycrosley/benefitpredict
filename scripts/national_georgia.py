@@ -26,6 +26,19 @@ FILES = {
 }
 
 
+def apply_office_visits(plan):
+    # 2027 Anthem 05S7, page 2. Both PCP tiers use the same three-visit
+    # allowance. The combined PUF charge cannot be applied to every visit.
+    if plan["id"] != "49046GA0700001":
+        return
+    if not plan["links"]["Summary of benefits"].endswith(
+        "/05S7/English/DG166712061535.pdf"
+    ) or plan["benefits"]["Primary care"] != "$40.00 + No Charge after deductible":
+        raise ValueError("Review Anthem Georgia catastrophic office visits")
+    plan["benefits"] = {**plan["benefits"], "Primary care": "No Charge after deductible"}
+    plan["initialCopays"] = {"Primary care": [3, 40]}
+
+
 def build(cache, out):
     folder = cache / "ga"
     folder.mkdir(exist_ok=True, parents=True)
@@ -72,6 +85,7 @@ def build(cache, out):
     print(len(plans), "plans,", sum(map(len, grouped.values())), "listings")
     for fips, local in grouped.items():
         for plan in local:
+            apply_office_visits(plan)
             assert list(plan["rates"]) == [areas[fips]] and 0 < plan["ehb"] <= 1
             assert (
                 plan["benefits"] and None not in plan["max"] and None not in plan["ded"]

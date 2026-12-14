@@ -1,0 +1,25 @@
+name: Suggest a public data source
+description: Share a dataset, directory or filing that could improve BenefitPredict’s coverage.
+title: "Data source — "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This suggestion is public.** Share only public sources. Leave out personal or medical information, private links, bills and member IDs.
+  - type: input
+    id: source
+    attributes:
+      label: Public link or name of the source
+      placeholder: State insurance department’s marketplace rate filings
+    validations:
+      required: true
+  - type: input
+    id: coverage
+    attributes:
+      label: Which locations, insurers or years does it cover?
+      placeholder: All US states, or a particular state, county or plan year
+  - type: textarea
+    id: use
+    attributes:
+      label: What could this help people compare or verify?
+      placeholder: This directory lists pharmacies by plan and shows which stores have preferred pricing.

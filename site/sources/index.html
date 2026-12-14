@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Data transparency · BenefitPredict</title>
+    <meta name="description" content="Explore the public datasets, insurer documents and calculation methods behind BenefitPredict’s health insurance estimates.">
+    <link rel="canonical" href="https://benefitpredict.org/sources/">
+    <link rel="icon" href="../wa/king/mark.svg">
+    <link rel="stylesheet" href="../home.css">
+    <link rel="stylesheet" href="./sources.css">
+    <script defer src="./sources.js"></script>
+  </head>
+  <body>
+    <header><div class="wrap bar">
+      <a class="brand" href="../"><img src="../wa/king/mark.svg" width="34" height="34" alt="">BenefitPredict</a>
+      <a href="../">All states →</a>
+    </div></header>
+    <main>
+      <div class="hero"><div class="wrap">
+        <p class="kicker">Data transparency</p>
+        <h1>Where the numbers come from</h1>
+        <p>BenefitPredict combines public records with the details you enter. A plan’s premium, a clinic’s price and your share of the bill can each come from a different source.</p>
+        <nav aria-label="On this page"><a href="#directory">Search all sources ↓</a><a href="#methods">Audit the calculations ↓</a></nav>
+      </div></div>
+      <div class="wrap">
+        <section id="guide">
+          <h2>How the estimates work</h2>
+          <p>A typical yearly estimate combines 12 months of premiums after estimated savings with your estimated share of the care you entered. A missing price or network match leaves a gap. It does not mean care is free or out of network.</p>
+          <div class="guide-list">
+<!-- guide -->
+<details><summary>Plans, benefits and premiums</summary><dl>
+<dt><a href="https://www.cms.gov/marketplace/resources/data/public-use-files">CMS Marketplace public use files ↗</a></dt><dd>Plan IDs join benefits, service areas, networks and rates. County and ZIP restrictions narrow the list. Cost sharing and coverage examples feed the annual estimates.</dd>
+<dt><a href="https://www.cms.gov/marketplace/resources/data/state-based-public-use-files">CMS state exchange files ↗</a></dt><dd>State exchange records supply plan designs and historical comparisons. A prior-year plan record alone cannot establish current availability.</dd>
+<dt><a href="https://www.cms.gov/marketplace/resources/data/rate-review-data">CMS rate review files ↗</a></dt><dd>Rate review records help match issuers and products to filings. An average change cannot price a specific household.</dd>
+<dt><a href="https://www.insurance.wa.gov/insurance-resources/health-insurance/health-insurance-coverage/individual-and-family-health-plans-premiums">Washington insurance commissioner ↗</a></dt><dd>Approved filings identify Washington plans, premiums and counties. Benefits and limits come from plan documents and standard designs.</dd>
+<dt><a href="https://www.sbc.wellpoint.com/dps/">Wellpoint Maryland benefit summaries ↗</a></dt><dd>We check 2027 base plan names, cost sharing and office visit exceptions against the insurer’s summaries. Each plan links to its summary and contract.</dd>
+<dt><a href="https://georgiaaccess.gov/public-use-files/">Georgia Access ↗</a></dt><dd>Georgia’s exchange files provide plan, benefit and premium records for the state comparison.</dd>
+<dt><a href="https://hbex.coveredca.com/data-research/">Covered California ↗</a></dt><dd>Exchange tables supply California plan and regional pricing information.</dd>
+<dt><a href="https://dfr.oregon.gov/healthrates/pages/plan-comparison-tool.aspx">Oregon plan comparison tables ↗</a></dt><dd>Published rate examples anchor age-based estimates. These amounts can differ from a personal quote.</dd>
+<dt><a href="https://github.com/timothycrosley/benefitpredict/blob/main/docs/us-premium-audit.md">State filing and premium audit ↗</a></dt><dd>The audit documents state-specific sources, missing rates and cases where only a benchmark or a user-entered quote is available.</dd>
+</dl></details>
+<details><summary>Household savings and eligibility</summary><dl>
+<dt><a href="https://www.irs.gov/irb/2026-31_irb">IRS premium contribution table ↗</a></dt><dd>The estimated household contribution and local benchmark Silver premium are used to estimate federal premium tax credits.</dd>
+<dt><a href="https://aspe.hhs.gov/poverty-guidelines/">HHS poverty guidelines ↗</a></dt><dd>Convert household size and income to a percentage of the poverty guideline for assistance estimates.</dd>
+<dt><a href="https://www.macpac.gov/wp-content/uploads/2026/12/MACSTATS_Dec2026_WEB-508.pdf">MACPAC · MACStats, exhibits 35 and 36 ↗</a></dt><dd>State income thresholds inform Medicaid and CHIP screening. The screening cannot determine eligibility.</dd>
+<dt><a href="https://hbex.coveredca.com/data-research/Final-2027-California-Premium-Subsidy-Program-Design.pdf">Covered California premium subsidy design ↗</a></dt><dd>Provides California’s state premium assistance rules.</dd>
+<dt><a href="https://healthsourceri.com/wp-content/uploads/2027-RIMAP-Final-Parameters-1.pdf#page=3">HealthSource RI subsidy parameters ↗</a></dt><dd>Provides the parameters for Rhode Island’s additional premium assistance estimate.</dd>
+<dt><a href="https://www.irs.gov/irb/2026-25_irb">IRS health savings account limits ↗</a></dt><dd>Annual contribution limits constrain the optional HSA tax savings calculation.</dd>
+<dt><a href="https://www.irs.gov/publications/p969">IRS Publication 969 ↗</a></dt><dd>Explains HSA eligibility and contribution rules that can affect whether the displayed tax savings apply.</dd>
+<dt><a href="https://www.wahealthplanfinder.org/us/en/my-account/savings-options/cascade-care-savings.html">Washington Cascade Care Savings ↗</a></dt><dd>The exchange describes the state premium assistance program. The Washington calculator applies estimated savings separately to qualifying plans.</dd>
+<dt><a href="https://www.hca.wa.gov/free-or-low-cost-health-care/i-need-medical-dental-or-vision-care/individual-adults">Washington Apple Health for adults ↗</a></dt><dd>The adult coverage reference accompanies the household income screen. Other eligibility pathways may apply.</dd>
+<dt><a href="https://www.hca.wa.gov/free-or-low-cost-health-care/i-need-medical-dental-or-vision-care/children">Washington Apple Health for Kids ↗</a></dt><dd>The child coverage screen estimates which household members might have separate coverage when pricing marketplace plans.</dd>
+<dt><a href="https://www.hca.wa.gov/free-or-low-cost-health-care/i-need-medical-dental-or-vision-care/pregnant-individuals">Washington pregnancy coverage ↗</a></dt><dd>The pregnancy screen adjusts the household size used for a potential eligibility estimate.</dd>
+<dt><a href="https://www.hca.wa.gov/free-or-low-cost-health-care/i-need-medical-dental-or-vision-care/after-pregnancy-coverage">Washington after-pregnancy coverage ↗</a></dt><dd>The calculator can exclude a recently pregnant adult from estimated marketplace costs when the screening indicates possible separate coverage.</dd>
+</dl></details>
+<details><summary>Care costs and utilization</summary><dl>
+<dt><a href="https://www.centene.com/price-transparency-files.html">Centene price transparency files ↗</a></dt><dd>Published negotiated rates are matched by service code, provider and product where possible to estimate allowed prices.</dd>
+<dt><a href="https://healthy.kaiserpermanente.org/colorado/front-door/machine-readable">Kaiser machine-readable files ↗</a></dt><dd>Rate schedules contribute prices for covered services. A rate can represent a group or schedule rather than a particular appointment.</dd>
+<dt><a href="https://www.regence.com/transparency-in-coverage/">Regence price transparency ↗</a></dt><dd>The rate importer locates insurer files and extracts prices for the modeled billing codes.</dd>
+<dt><a href="https://www.bridgespanhealth.com/transparency-in-coverage/">BridgeSpan price transparency ↗</a></dt><dd>Negotiated amounts for matched billing codes inform local estimates. A price alone does not establish network participation.</dd>
+<dt><a href="https://github.com/timothycrosley/benefitpredict/blob/main/scripts/hospital_prices.md">Hospital pricing methodology ↗</a></dt><dd>Hospital files provide a separate price comparison for matching services and settings. Hospital and professional charges can be billed separately.</dd>
+<dt><a href="https://meps.ahrq.gov/data_stats/download_data_files_detail.jsp?cboPufNumber=HC-249">AHRQ MEPS · conditions ↗</a></dt><dd>Groups respondents by reported condition for national examples of care use.</dd>
+<dt><a href="https://meps.ahrq.gov/data_stats/download_data_files_detail.jsp?cboPufNumber=HC-248I">AHRQ MEPS · event links ↗</a></dt><dd>Connects survey conditions to care events for the utilization examples.</dd>
+<dt><a href="https://meps.ahrq.gov/data_stats/download_data_files_detail.jsp?cboPufNumber=HC-248G">AHRQ MEPS · office visits ↗</a></dt><dd>Provides office visit counts for survey examples. These counts cannot predict an individual’s care.</dd>
+<dt><a href="https://www.arkansasbluecross.com/policies/transparency/mrfs">Arkansas Blue Cross, Health Advantage and Octave ↗</a></dt><dd>Individual exchange products link to the True Blue PPO professional fee schedules in the local files. We exclude out-of-state network links and inpatient prices.</dd>
+<dt><a href="https://mrf.healthsparq.com/premera-egress.nophi.kyruushsq.com/prd/mrf/PREMERA_I/PREMERA/latest_metadata.json">Premera Blue Cross Alaska ↗</a></dt><dd>Match Alaska plan IDs and Legacy network references to the Alaska rate archive. The dates on the rate files can differ from the publication directory.</dd>
+<dt><a href="https://www.cdphp.com/interoperability/machine-readable-pricing-data-files">CDPHP office fee schedules ↗</a></dt><dd>Display New York office fees from the CDPHP archive as separate references. The file lacks verified plan IDs, so these amounts never affect cost estimates.</dd>
+<dt><a href="https://www.upmchealthplan.com/transparency-in-coverage/mrf/">UPMC Health Plan ↗</a></dt><dd>Exchange plan IDs and matching provider networks identify separate outpatient hospital and surgery center endoscopy facility charges.</dd>
+<dt><a href="https://alliantplans.com/machine-readable-data/">Alliant Health Plans ↗</a></dt><dd>The individual index links exchange plan IDs to named networks. We label professional amounts that lack a place of service and exclude them from nonlocal samples.</dd>
+<dt><a href="https://www.nebraskablue.com/MRFs">Blue Cross Nebraska machine-readable files ↗</a></dt><dd>The issuer&#x27;s public network indexes identify three individual networks. Their professional fee schedules supply local price examples for the matching network only.</dd>
+<dt><a href="https://mrf.healthsparq.com/bcbsne-egress.nophi.kyruushsq.com/prd/mrf/BCBSNE_I/BCBSNE/latest_metadata.json">Blue Cross Nebraska file metadata ↗</a></dt><dd>Identifies the network-specific indexes and dates, including the Nebraska portion of the national Blue network.</dd>
+<dt><a href="https://www.mvphealthcare.com/developers/machine-readable-files">MVP Health Care machine-readable files ↗</a></dt><dd>We match exact individual plan IDs and link single-provider records to the federal NPI registry. We use a labeled fee schedule only when no verified negotiated price matches the service in that county for the plan. Group-only plans, daily charges and percentages are excluded.</dd>
+<dt><a href="https://mrf.healthsparq.com/bsca-egress.nophi.kyruushsq.com/prd/mrf/BSCA_I/BSCA/latest_metadata.json">Blue Shield of California individual rates ↗</a></dt><dd>Links individual PPO and Trio HMO products to outpatient prices. We check plan IDs and names in each county, compare Silver variants, and match billing groups by network and specialty. Fee schedules appear separately when negotiated prices are missing for a service.</dd>
+<dt><a href="https://bci.sapphiremrfhub.com/">Blue Cross of Idaho local networks ↗</a></dt><dd>Matches full individual plan IDs to local network files, the prior and current network names and the provider’s network on the price. Leaves unmatched plans and unrelated networks out.</dd>
+<dt><a href="https://mrf.bcbsla.com/">Louisiana Blue network sets ↗</a></dt><dd>The HMOLA and LAHSIC indexes link individual plan IDs to separate local rate files. Each price requires the provider network in that file, a related specialty and a matching parish.</dd>
+<dt><a href="https://www.mclarenhealthplan.org/mhp/transparency-in-coverage-and-no-surprises-act">McLaren Health Plan individual networks ↗</a></dt><dd>McLaren publishes separate provider references for its commercial and Rewards networks in one individual file. The index uses an issuer identifier, so we match by issuer, plan design and network.</dd>
+<dt><a href="https://www.mclarenhealthplan.org/Uploads/Public/Documents/HealthPlan/documents/no-surprise-bill-mhp-mrf/McLarenHealthPlan_Community_Individual_in-network-rates_table_of_content.json">McLaren individual price index ↗</a></dt><dd>Identifies supported individual HMO designs and links the professional prices used in Michigan.</dd>
+<dt><a href="https://christushealthplan.org/member-resources/transparency-in-coverage">CHRISTUS exchange prices ↗</a></dt><dd>Links the Texas and Louisiana individual exchange files. Matches use the issuer and state network because the file header contains a claims payer ID.</dd>
+<dt><a href="https://chppayment.christushealth.org/documents/ATEX/">CHRISTUS file directory ↗</a></dt><dd>Use the dated TX HIX and LA HIX professional prices with the matching service setting and organization NPI. Exclude the general network file.</dd>
+<dt><a href="https://chppayment.christushealth.org/documents/2026/General/QRG/2026%20QRG%20HIX%20Texas.pdf">CHRISTUS Texas provider guide ↗</a></dt><dd>Identifies 52106 as the claims payer ID in the Texas marketplace network.</dd>
+<dt><a href="https://chppayment.christushealth.org/documents/2025/ProviderRelations/2025%20QRG%20HIX%20Louisiana.pdf">CHRISTUS Louisiana provider guide ↗</a></dt><dd>The 2025 Louisiana exchange guide documents the same claims payer ID. No prices or benefits are taken from this guide.</dd>
+<dt><a href="https://www.wellmark.com/charges-and-costs">Wellmark individual prices ↗</a></dt><dd>Iowa and South Dakota professional prices use individual product IDs, provider network labels and a matching specialty. Office fee schedules are labeled separately from negotiated prices.</dd>
+<dt><a href="https://mrf.healthsparq.com/wmrk-egress.nophi.kyruushsq.com/prd/mrf/WMRK_I/WELLMARK/latest_metadata.json">Wellmark monthly indexes ↗</a></dt><dd>Identifies the monthly index linking individual products to rate archives. The two Iowa networks share a product ID and have separate archives.</dd>
+<dt><a href="https://www.wellmark.com/shop/individual-and-family/how-to-choose-a-plan">Wellmark individual networks ↗</a></dt><dd>Confirms the distinct Iowa HMO and UnityPoint networks and the South Dakota EPO. Prices are limited to plans and provider references matching each network.</dd>
+<dt><a href="https://news.excellusbcbs.com/developer-info/transparency-coverage-mrf">Excellus individual exchange rates ↗</a></dt><dd>Links the plan index to outpatient professional prices. Only explicit Excellus Exchange Network references with matching registry organizations or individually identified clinicians and related specialties count. Bassett and Univera Local plans are excluded.</dd>
+<dt><a href="https://mrf.healthsparq.com/exc-egress.nophi.kyruushsq.com/prd/mrf/EXC_I/EXC/latest_metadata.json">Excellus published indexes ↗</a></dt><dd>Connects the individual product identifier and plan design to its rate archives. A fee schedule appears only for a service without a matching negotiated amount in the county.</dd>
+<dt><a href="https://mrf.healthsparq.com/mvp-egress.nophi.kyruushsq.com/prd/mrf/MVP_I/MVP/latest_metadata.json">MVP file metadata ↗</a></dt><dd>Lists the published price file and date for each plan. Identical schedules in a county share storage after comparison.</dd>
+<dt><a href="https://www.wellpoint.com/machine-readable-file/search/">Wellpoint individual medical networks ↗</a></dt><dd>We match individual plan IDs and state exchange provider networks in Texas, Florida and Maryland. Published outpatient fees are shown separately from negotiated amounts. A clinician name requires the same billing and individual provider number in the registry.</dd>
+<dt><a href="https://www.cms.gov/medicare/coding-billing/place-of-service-codes/code-sets">CMS place of service codes ↗</a></dt><dd>We separate urgent care visits from office visits. Prices must apply to urgent care centers or all settings and match an urgent care provider in the federal registry.</dd>
+<dt><a href="https://www.anthem.com/machine-readable-file/search/">Anthem machine-readable files ↗</a></dt><dd>Plan IDs, plan types and provider network references identify local fee schedules. NPPES supplies organization names and clinician identities. Individual prices require a matching billing identifier and a single rate. Some group prices use the median.</dd>
+<dt><a href="https://mrfproddestinationdata.blob.core.windows.net/mrf-output/HealthPartners_In-Network_MRF_Index.html">HealthPartners rate index ↗</a></dt><dd>Individual plan IDs and network names link provider prices to Minnesota and Wisconsin catalogs.</dd>
+<dt><a href="https://www.bcbsri.com/developers">Blue Cross and Blue Shield of Rhode Island ↗</a></dt><dd>Direct product families and network labels identify local negotiated rates. Shared rental networks are excluded.</dd>
+<dt><a href="https://www.cigna.com/static/mrf/latest.json">Cigna rate index ↗</a></dt><dd>Individual plans are matched to professional fee schedules for the same network.</dd>
+<dt><a href="https://transparency-in-coverage.uhc.com/">UnitedHealthcare machine-readable files ↗</a></dt><dd>We match individual exchange products to hospital admission rates by diagnosis group (MS-DRG) and check separately for outpatient endoscopy facility prices. Per-day, percentage and revenue-code-specific payments are excluded. Inpatient or unspecified settings cannot supply outpatient prices, even at an ambulatory surgery center.</dd>
+<dt><a href="https://portaldocs.avera.org/machinereadablefiles/">Avera Health Plans ↗</a></dt><dd>ConnectPlus and DirectConnect exchange entries identify the state, rating area and network. Only linked providers with published dollar amounts qualify.</dd>
+<dt><a href="https://images.pricetransparency.healthcare/gifford-medical-center/030179418_gifford-medical-center_standardcharges.csv">Gifford Medical Center (VT) ↗</a></dt><dd>Hospital commercial contract prices by code and billing class. Network and plan participation are unverified. Excluded from estimates.</dd>
+<dt><a href="https://northcountryhospital.org/wp-content/uploads/030185556_north-country-hospital-and-health-center-inc_standardcharges.csv">North Country Hospital &amp; Health Center Inc (VT) ↗</a></dt><dd>Hospital commercial contract prices by code and billing class. Network and plan participation are unverified. Excluded from estimates.</dd>
+<dt><a href="https://svmc.org/222563241_Southwestern-Vermont-Medical-Center-Inc._standardcharges.zip">Southwestern Vermont Medical Center (VT) ↗</a></dt><dd>Hospital commercial contract prices by code and billing class. Network and plan participation are unverified. Excluded from estimates.</dd>
+<dt><a href="https://secure.claraprice.net/price-transparency/5f6520a384/machine-readable/030343282_grace-cottage-hospital_standardcharges.json">Grace Cottage Hospital (VT) ↗</a></dt><dd>Hospital commercial contract prices by code and billing class. Network and plan participation are unverified. Excluded from estimates.</dd>
+<dt><a href="https://www.uvmhealth.org/sites/default/files/030219309_university-of-vermont-medical-center-inc_standardcharges.csv">University Of Vermont Medical Center Inc (VT) ↗</a></dt><dd>Hospital commercial contract prices by code and billing class. Network and plan participation are unverified. Excluded from estimates.</dd>
+<dt><a href="https://www.uvmhealth.org/sites/default/files/030181058_porter-hospital-inc_standardcharges.csv">Porter Hospital Inc (VT) ↗</a></dt><dd>Hospital commercial contract prices by code and billing class. Network and plan participation are unverified. Excluded from estimates.</dd>
+<dt><a href="https://www.uvmhealth.org/sites/default/files/222547186_central-vermont-medical-center-inc_standardcharges.csv">Central Vermont Medical Center Inc (VT) ↗</a></dt><dd>Hospital commercial contract prices by code and billing class. Network and plan participation are unverified. Excluded from estimates.</dd>
+<dt><a href="https://www.bcbsnc.com/policies-best-practices/machine-readable-files">Blue Cross NC ↗</a></dt><dd>The individual HIOS plan ID and network link professional prices to matching billing groups. The November 2026 Blue Local Atrium file was empty and Blue Care had no in-network link.</dd>
+<dt><a href="https://www.floridablue.com/members/tools-resources/transparency/machine-readable-files">Florida Blue ↗</a></dt><dd>Individual HIOS product IDs, plan names and network labels link billing groups to medical rates. Older BlueSelect IDs and out-of-area files are excluded.</dd>
+<dt><a href="https://www.bcbst.com/tcr">BlueCross BlueShield of Tennessee ↗</a></dt><dd>The shared individual exchange product uses separate local Network E and S medical rates. Provider and price identifiers are scoped to each part.</dd>
+<dt><a href="https://www.bcbsm.com/mrf/index/">Blue Cross Blue Shield of Michigan ↗</a></dt><dd>The insurer index names the individual market network. Organization NPIs identify billing groups. Published fee schedules appear separately from negotiated rates.</dd>
+</dl></details>
+<details><summary>Prescriptions</summary><dl>
+<dt><a href="https://www.medicaid.gov/medicaid/nadac">CMS National Average Drug Acquisition Cost ↗</a></dt><dd>Unit prices and fill quantities give a pharmacy cost estimate before modeled plan rules. Actual retail and insurer prices can differ.</dd>
+<dt><a href="https://www.nlm.nih.gov/research/umls/rxnorm/docs/rxnormfiles.html">National Library of Medicine · RxNorm ↗</a></dt><dd>Standardized drug concepts connect names, strengths, dosage forms and insurer drug lists.</dd>
+<dt><a href="https://open.fda.gov/apis/drug/ndc/download/">FDA National Drug Code directory ↗</a></dt><dd>Package information helps match the selected medicine to the priced product and unit.</dd>
+<dt><a href="https://lhncbc.nlm.nih.gov/RxNav/APIs/api-RxNorm.getNDCStatus.html">RxNav NDC status ↗</a></dt><dd>Checks example package identifiers against RxNorm concepts in the Washington drug catalog.</dd>
+<dt><a href="https://www.fda.gov/drugs/drug-approvals-and-databases/orange-book-data-files">FDA Orange Book ↗</a></dt><dd>Provides product and ingredient checks for drug identity. It does not establish plan coverage.</dd>
+<dt><a href="https://www.costplusdrugs.com/">Cost Plus Drugs ↗</a></dt><dd>Published cash prices provide a separate comparison for selected Washington prescriptions.</dd>
+</dl></details>
+<details><summary>Providers, pharmacies and places</summary><dl>
+<dt><a href="https://download.cms.gov/nppes/NPI_Files.html">CMS NPPES registry ↗</a></dt><dd>Provider identifiers, addresses and classifications help match clinics and pharmacies. For hospital and surgery center prices, we show contact details only when the registry records for that name, county, city and ZIP agree. Registration alone does not indicate plan participation.</dd>
+<dt><a href="https://data.cms.gov/provider-data/dataset/mj5m-pzi6">CMS Doctors and Clinicians ↗</a></dt><dd>Practice locations, specialties and Medicare records help identify clinicians and groups. Marketplace network matches require separate insurer evidence.</dd>
+<dt><a href="https://data.cms.gov/provider-data/dataset/xubh-q36u">CMS Hospital General Information ↗</a></dt><dd>Supplies hospital locations, facility identifiers and available quality ratings.</dd>
+<dt><a href="https://data.hrsa.gov/DataDownload/DD_Files/Health_Center_Service_Delivery_and_LookAlike_Sites.csv">HRSA health center sites ↗</a></dt><dd>Lists health center locations used in local searches. Service availability and fees vary by location.</dd>
+<dt><a href="https://api.centene.com/ambetter/reference/cms-data-index.json">Centene and Ambetter directories ↗</a></dt><dd>The index points to plan, provider, facility and drug files. Plan identifiers help connect individual listings to products.</dd>
+<dt><a href="https://www.uhc.com/content/dam/uhcdotcom/en/general/cms-data-index.json">UnitedHealthcare directory index ↗</a></dt><dd>Locates published insurer directories for matching plan and provider records.</dd>
+<dt><a href="https://individualandfamily.chpw.org/wp-content/uploads/cascade-select/content/member/directory/2027/CHPW_CS_RX011_Pharmacy_Directory.pdf">CHPW Cascade Select pharmacy directory ↗</a></dt><dd>Store names and addresses support Washington pharmacy matches for the listed plan year.</dd>
+<dt><a href="https://www2.census.gov/geo/tiger/GENZ2025/shp/cb_2025_us_county_500k.zip">Census county boundaries ↗</a></dt><dd>County geometry provides geographic context for local maps.</dd>
+<dt><a href="https://www2.census.gov/geo/tiger/GENZ2021/shp/cb_2021_us_county_500k.zip">Census 2021 county boundaries ↗</a></dt><dd>Connecticut maps use the eight county boundaries in the marketplace data.</dd>
+<dt><a href="https://www2.census.gov/geo/tiger/TIGER2025/PRISECROADS/">Census primary and secondary roads ↗</a></dt><dd>State road files supply simplified highways and major roads on county maps.</dd>
+<dt><a href="https://www2.census.gov/geo/tiger/GENZ2025/shp/cb_2025_us_place_500k.zip">Census places ↗</a></dt><dd>Names and representative points label cities and towns on county maps.</dd>
+<dt><a href="https://www2.census.gov/geo/docs/maps-data/data/rel2020/zcta520/tab20_zcta520_county20_natl.txt">Census ZIP and county relationships ↗</a></dt><dd>Associates ZIP approximation areas with counties. A ZIP can overlap several counties.</dd>
+<dt><a href="https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2025_Gazetteer/2025_Gaz_counties_national.zip">Census Gazetteer ↗</a></dt><dd>County codes and representative points organize local records. Distances based on geographic centers are approximate.</dd>
+</dl></details>
+<details><summary>Quality, complaints and coverage checks</summary><dl>
+<dt><a href="https://www.cms.gov/marketplace/about/health-insurance-quality-initiatives/downloads">CMS quality ratings and enrollee surveys ↗</a></dt><dd>Product ratings and reported member experiences are shown separately from estimated costs. Some plans share a rating.</dd>
+<dt><a href="https://download.cms.gov/marketplace-puf/2027/transparency-in-coverage-puf.zip">CMS claims transparency file ↗</a></dt><dd>Reported claim counts provide historical denial context. They cannot predict a decision on a specific claim.</dd>
+<dt><a href="https://data.wa.gov/Consumer-Protection/Attorney-General-Consumer-Complaints/gpri-47xz">Washington Attorney General complaints ↗</a></dt><dd>Counts distinct complaints by year and business identity. Complaint counts alone do not establish wrongdoing.</dd>
+<dt><a href="https://data.wa.gov/d/fysr-7kwx">Washington prior authorization data ↗</a></dt><dd>Request volumes weight approval shares for selected services and drugs. The public data masks carrier names.</dd>
+<dt><a href="https://data.cms.gov/provider-data/topics/hospitals">CMS hospital quality measures ↗</a></dt><dd>Individual measures provide context for hospital comparisons. Suppressed results and missing scores are left distinct from zero.</dd>
+<dt><a href="https://data.cms.gov/provider-data/dataset/dgck-syfz">CMS hospital patient survey ↗</a></dt><dd>The H_STAR_RATING measure supplies the hospital patient survey rating when reported.</dd>
+<dt><a href="https://data.cms.gov/provider-data/dataset/77hc-ibv8">CMS healthcare-associated infections ↗</a></dt><dd>The hospital comparison reads the HAI_6_SIR infection measure for facilities that report it.</dd>
+<dt><a href="https://data.cms.gov/provider-data/dataset/ynj2-r877">CMS patient safety indicators ↗</a></dt><dd>The PSI_90 composite provides a hospital safety measure where a result is available.</dd>
+<dt><a href="https://doh.wa.gov/data-and-statistical-reports/healthcare-washington/hospital-and-patient-data/hospital-financial-data/hospital-facility-fees">Washington facility fee reports ↗</a></dt><dd>Annual facility fee reports help flag hospital locations that report additional charges. A report cannot establish the fee for a specific visit.</dd>
+<dt><a href="https://doh.wa.gov/data-and-statistical-reports/healthcare-washington/hospital-and-patient-data/hospital-policies">Washington hospital policies ↗</a></dt><dd>The policy directory links Washington hospitals to financial assistance information.</dd>
+</dl></details>
+<details><summary>Geography and coverage audits</summary><dl>
+<dt><a href="https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html">Census TIGER/Line ↗</a></dt><dd>Local basemaps use public geographic features such as roads and water for context.</dd>
+<dt><a href="https://www.cms.gov/files/zip/2026-oep-state-level-public-use-file.zip">CMS open enrollment selections ↗</a></dt><dd>State enrollment counts order the market coverage audit. These figures do not affect the order of plans.</dd>
+<dt><a href="https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/counties/totals/co-est2025-alldata.csv">Census county population estimates ↗</a></dt><dd>Population weights describe how much of a state lives in counties with negotiated price data.</dd>
+</dl></details>
+<!-- /guide -->
+
+          </div>
+        </section>
+        <section id="directory">
+          <h2>Source directory</h2>
+          <p>Search individual documents, datasets and reference links. A source can serve many plans. Counts refer to distinct links, including files from different years.</p>
+          <details class="help"><summary>How to read the directory</summary>
+            <p><b>Published data</b> links appear in the files used by the calculators. <b>Import and review</b> links come from data collection or validation scripts. <b>Calculator references</b> include verification tools. <b>Documentation</b> includes background research and sources reviewed but excluded. The <b>source guide</b> summarizes key publishers.</p>
+            <p>State filters use recorded associations. Search by year when a record lists one. Shared national sources and records without a state tag can be found under All states. Plan links include the first matching project file so you can inspect the record.</p>
+            <p>Publishers can move or replace files. Some links open a large download or require a browser session. For temporary links and addresses built at run time, the import code below shows how the project locates the data.</p>
+          </details>
+          <form id="filters" hidden>
+            <label>Find a source<input id="query" type="search" placeholder="Insurer, document or plan ID" autocomplete="off"></label>
+            <label>Topic<select id="topic"><option value="">All topics</option></select></label>
+            <label>State or DC<select id="state"><option value="">All states</option></select></label>
+            <label>Reference type<select id="origin"><option value="">All types</option></select></label>
+            <button type="reset">Clear</button>
+          </form>
+          <div class="status">
+            <p role="status" id="matches"></p>
+            <a href="./directory.json" download>Download directory (JSON)</a>
+          </div>
+          <noscript>Search needs JavaScript. The guide, audit links and downloadable directory work without it.</noscript>
+          <div id="results"></div>
+          <button id="more" hidden>Show more sources</button>
+        </section>
+        <section id="methods">
+          <h2>Audit the calculations</h2>
+          <p>The reports describe coverage by state and county. The build notes show how records are combined and where estimates rely on older or incomplete data.</p>
+          <nav aria-label="Reports and methods">
+            <a href="https://github.com/timothycrosley/benefitpredict/blob/main/docs/us-coverage.md">National coverage report ↗</a>
+            <a href="https://github.com/timothycrosley/benefitpredict/blob/main/docs/national.md">National methods ↗</a>
+            <a href="https://github.com/timothycrosley/benefitpredict/blob/main/docs/wa-coverage.md">Washington county report ↗</a>
+            <a href="https://github.com/timothycrosley/benefitpredict/blob/main/docs/wa-data.md">Washington methods ↗</a>
+          </nav>
+          <nav aria-label="Calculator code">
+            <a href="https://github.com/timothycrosley/benefitpredict/blob/main/site/us/compare.mjs">National calculation code ↗</a>
+            <a href="https://github.com/timothycrosley/benefitpredict/blob/main/site/wa/king/engine.js">Washington calculation code ↗</a>
+          </nav>
+          <details class="help"><summary>Import scripts and source lists</summary>
+            <p>These project files include dynamic download rules, reviewed source lists, matching logic and validation checks.</p>
+            <div id="scripts"><a href="https://github.com/timothycrosley/benefitpredict/tree/main/scripts">Browse all scripts ↗</a></div>
+          </details>
+          <p>Know of a dataset we’re missing? <a href="https://github.com/timothycrosley/benefitpredict/issues/new?template=data-source.yml">Suggest a public data source on GitHub ↗</a></p>
+          <p>Found an outdated link? <a href="https://github.com/timothycrosley/benefitpredict/issues">Report a data issue ↗</a>. Please leave out personal health information.</p>
+        </section>
+      </div>
+    </main>
+    <footer class="wrap">
+      <a href="../">All states</a> · <a href="../terms.html">Terms and privacy</a>
+      <p class="project-credit">Made in Seattle by <a href="https://timothycrosley.com">Timothy Crosley</a>. Proceeds from games at <a href="https://pnw.kids">pnw.kids</a> help cover BenefitPredict’s domain and data processing costs. Anyone can <a href="https://github.com/timothycrosley/benefitpredict/fork">fork the project</a> and remove these references.</p>
+    </footer>
+  </body>
+</html>

@@ -37,14 +37,54 @@ SERVICES = {
 }
 
 
+def nc_clinician(row, states=("NC",)):
+    # Restrict names to active people in states with reviewed single-NPI feeds.
+    if (
+        row[1] != "1"
+        or row[31] not in states
+        or row[39]
+        or not row[5].strip()
+        or not row[6].strip()
+    ):
+        return None
+    return [
+        row[0],
+        " ".join(x.strip() for x in (row[6], row[7], row[5], row[9]) if x.strip()),
+    ]
+
+
+# NUCC general, critical access, rural and women's acute care hospitals.
+# Keep pediatric-only facilities out of adult hospital estimates.
+ACUTE_HOSPITALS = {"282N00000X", "282NC0060X", "282NR1301X", "282NW0100X"}
+
+
 def registry(raw, cache):
+    clinicians = cache / "nc-clinicians.csv"
+    mvp = cache / "mvp-clinicians.csv"
+    wellpoint = cache / "wellpoint-clinicians.csv"
+    anthem = cache / "anthem-clinicians.csv"
     tmp = cache / "specialties.csv"
     organizations = cache / "organizations.csv"
     with (
         ZipFile(raw / "nppes/nppes.zip") as archive,
         tmp.open("w") as dest,
+        clinicians.open("w") as names,
+        mvp.open("w") as northeast,
+        wellpoint.open("w") as essential,
+        anthem.open("w") as pathway,
         organizations.open("w") as offices,
+        (cache / "urgent.csv").open("w") as urgent,
+        (cache / "asc.csv").open("w") as centers,
+        (cache / "hospitals.csv").open("w") as hospitals,
     ):
+        put = csv.writer(names).writerow
+        put(["npi", "display"])
+        east = csv.writer(northeast).writerow
+        east(["npi", "display"])
+        wp = csv.writer(essential).writerow
+        wp(["npi", "display"])
+        ant = csv.writer(pathway).writerow
+        ant(["npi", "display"])
         contact_writer = csv.writer(offices).writerow
         contact_writer(["npi", "legal", "alias", "street", "phone"])
         (key,) = [
@@ -72,9 +112,23 @@ def registry(raw, cache):
             ]
             assert len(indexes) == 15
             for r in reader:
+                if person := nc_clinician(r, ("NY", "VT")):
+                    east(person)
+                if person := nc_clinician(r, ("TX", "MD", "FL")):
+                    wp(person)
+                if person := nc_clinician(r, ("OH","MO","CT","CO","GA","IN","ME","WI","NY","NH","KY")):
+                    ant(person)
+                if person := nc_clinician(r):
+                    put(person)
                 contact = national_contacts.organization(r)
                 if contact:
                     contact_writer(contact)
+                    if any(r[i] == "261QU0200X" for i in indexes):
+                        print(r[0], file=urgent)
+                    if any(r[i] == "261QA1903X" for i in indexes):
+                        print(r[0], file=centers)
+                    elif any(r[i] in ACUTE_HOSPITALS for i in indexes):
+                        print(r[0], file=hospitals)
                 codes = set()
                 for i in indexes:
                     tax = r[i]
@@ -98,6 +152,12 @@ def registry(raw, cache):
         [str(organizations), str(cache / "organizations.parquet")],
     )
     organizations.unlink()
+    for roster in (clinicians, mvp, wellpoint, anthem):
+        duckdb.execute(
+            "copy (select * from read_csv(?,header=true,all_varchar=true)) to ? (format parquet)",
+            [str(roster), str(roster.with_suffix(".parquet"))],
+        )
+        roster.unlink()
 
 
 def specialty_key(entry):
@@ -178,7 +238,17 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if not all(
         (args.cache / file).exists()
-        for file in ["specialties-v2.parquet", "organizations.parquet"]
+        for file in [
+            "specialties-v2.parquet",
+            "organizations.parquet",
+            "urgent.csv",
+            "asc.csv",
+            "hospitals.csv",
+            "nc-clinicians.parquet",
+            "mvp-clinicians.parquet",
+            "wellpoint-clinicians.parquet",
+            "anthem-clinicians.parquet",
+        ]
     ):
         registry(args.raw, args.cache)
 

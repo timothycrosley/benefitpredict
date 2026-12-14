@@ -61,14 +61,21 @@ uv run --frozen python scripts/national_specialties.py "$cache" --raw "$cache"
 uv run --frozen python scripts/national_sanford.py "$cache" --download
 uv run --frozen python scripts/national_moda.py "$cache" --download
 uv run --frozen python scripts/national_networks.py "$cache" --download
+uv run --frozen python scripts/national_rate_gaps.py "$cache" --download
+uv run --frozen python scripts/national_market_rates.py "$cache" --download
+uv run --frozen python scripts/national_urgent.py "$cache"
+uv run --frozen python scripts/national_cdphp_rates.py "$cache" --download
+uv run --frozen python scripts/national_hospital_rates.py "$cache" --download
 python3 scripts/national_benchmarks.py
 python3 scripts/national_price_maps.py
+uv run --script scripts/national_basemaps.py
 python3 scripts/national_distance.py "$cache"
 if ! node scripts/national_pharmacy_links.mjs --check; then
     echo 'Review pharmacy resource links before publishing.' >&2
 fi
 python3 scripts/national_report.py > "$cache/us-coverage.md"
-uv run --with pytest python -m pytest -q tests/test_national.py
-node --test tests/national.test.mjs
+uv run --with pytest python -m pytest -q tests/test_national.py tests/test_market_rates.py
+node --test tests/national.test.mjs tests/offline-rates.test.mjs
 cp "$cache/us-coverage.md" docs/us-coverage.md
 python3 scripts/national_home.py
+python3 scripts/source_directory.py

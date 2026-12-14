@@ -2,12 +2,14 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <base href="/us/" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Compare US marketplace plans · BenefitPredict</title>
     <link rel="icon" href="../wa/king/mark.svg" />
-    <link rel="stylesheet" href="../wa/king/styles.css" />
-    <link rel="stylesheet" href="./national.css" />
-    <script type="module" src="./national.js"></script>
+    <link rel="stylesheet" href="../wa/king/styles.css?v=da62d77b1a" />
+    <link rel="stylesheet" href="./national.css?v=71d4bd3299" />
+    <link rel="stylesheet" href="../counties.css?v=8238d5e495" />
+    <script type="module" src="./national.js?v=ec50eaaed1"></script>
   </head>
   <body>
     <header class="top">
@@ -15,44 +17,74 @@
         <p class="brand">
           <a href="../"><img src="../wa/king/mark.svg" alt="" width="34" height="34" />BenefitPredict</a>
         </p>
-        <a href="../wa/">Washington calculator →</a>
+        <button type="button" id="howLink" aria-label="How it works"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 5 2l-2 2v1m0 3v.2"/></svg><span>How it works</span></button>
+        <button type="button" id="privacyLink" aria-label="Privacy and saved details" aria-controls="saved"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="1"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg><span>Privacy</span></button>
+        <button type="button" id="resetArea" aria-label="Reset calculator" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5v6h6M4 11a8 8 0 1 1 2 7"/></svg><span>Reset</span></button>
+        <a href="../">All states →</a>
       </div>
     </header>
     <main>
       <div class="intro">
         <div class="wrap">
-          <div class="eyebrow">US marketplace · Cost estimator</div>
-          <h1>What would a year of coverage cost?</h1>
-          <p>Compare plans, estimate care costs and find local services. Start with your home county.</p>
-          <div class="fields">
+          <img id="stateArt" width="800" height="245" alt="" hidden />
+          <div class="areaHeading">
+            <div class="eyebrow" id="locationLabel">US marketplace · Cost estimator</div>
+          <div id="areaSelectors">
             <label
-              >State or district<select id="state">
+              ><span>State or district</span><select id="state">
                 <option value="">Choose a state</option>
               </select></label
             >
             <label
-              >County or equivalent<select id="county" disabled>
+              ><span>County or area</span><select id="county" disabled>
                 <option value="">Choose a county</option>
               </select></label
             >
             <label id="zipField" hidden
-              >Home ZIP code<input id="zip" inputmode="numeric" autocomplete="postal-code" maxlength="5"
-            /></label>
-            <label
-              >Your age at coverage start<input id="age" type="number" min="18" max="120" value="40" required
+              >Home ZIP<input placeholder="5 digits" id="zip" required aria-describedby="zipHelp" inputmode="numeric" autocomplete="postal-code" maxlength="5"
             /></label>
           </div>
-          <div id="countyPrompt" hidden>
-            <strong id="countyHint" role="status"></strong>
-            <button type="button" id="previewDenver" hidden>Preview Denver County plans</button>
+            <span id="builtDate" hidden></span>
+          </div>
+          <h1 id="introTitle">What could a year of coverage cost?</h1>
+          <p id="introCopy">Compare marketplace plans, estimate care costs and find local providers.</p>
+          <div id="zipPicker" hidden>
+            <button type="button" id="zipToggle" class="link" aria-controls="zipSuggestions" hidden>Browse ZIPs</button>
+            <div id="zipSuggestions" hidden>
+              <p id="zipHelp">Enter your ZIP or choose one below.</p>
+              <div id="zipStatus" role="status"></div>
+              <div id="zipList" role="group" aria-label="Suggested home ZIP codes"></div>
+              <button type="button" id="zipMore" class="link" hidden>Show more ZIPs</button>
+              <p id="zipSource"></p>
+            </div>
           </div>
         </div>
       </div>
+      <div id="toolBar">
+        <div class="wrap">
+          <nav id="modes" aria-label="Plan tools">
+            <button data-mode="results" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h7v16H3zM14 4h7v16h-7zM6 9h1m10 0h1M6 13h1m10 0h1"/></svg><span class="modeFull">Compare plans</span><span class="modeShort">Compare plans</span></button>
+            <button data-mode="estimate"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v19l-4-2-3 2-3-2-4 2zM9 8h6m-6 4h6m-6 4h3"/></svg><span class="modeFull">Estimate care costs</span><span class="modeShort">Estimate costs</span></button>
+            <button data-mode="directory"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg><span class="modeFull">Find care</span><span class="modeShort">Find care</span></button>
+          </nav>
+        </div>
+      </div>
       <div class="wrap">
+        <section id="countyPrompt" aria-label="Choose your home county or area" hidden>
+          <p id="countyNote">Choose your home county or area to explore marketplace plans, care costs and local provider data where available.</p>
+          <nav class="directory" id="countyDirectory" aria-label="Counties and equivalent areas"></nav>
+        </section>
+        <div class="areaActions">
+          <nav id="extraModes" aria-label="More plan tools">
+            <button data-mode="medicines"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12 12 4a5.66 5.66 0 0 1 8 8l-8 8a5.66 5.66 0 0 1-8-8ZM8 8l8 8"/></svg><span class="modeFull">Check prescriptions</span><span class="modeShort">Prescriptions</span></button>
+            <button data-mode="guide"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 2h9l5 5v15H5zM14 2v6h5M9 12h6m-6 5h6"/></svg><span class="modeFull">Plan documents</span><span class="modeShort">Plan documents</span></button>
+          </nav>
+          <button id="findPharmacy" class="link" hidden>Find pharmacies</button>
+          <button type="button" class="link" id="browseCounties" aria-expanded="false" aria-controls="countyPrompt" hidden>Browse counties</button>
         <details id="saved">
-          <summary>Save or reopen a comparison</summary>
+          <summary>Save or reopen</summary>
           <p class="small">
-            Save one comparison in this browser, including household details, income and pregnancy details
+            Calculations run in this browser. You can save one comparison on this device, including household details, income and pregnancy details
             entered in the Medicaid guide, expected care, medicines, provider choices and selected plans.
             Anyone using this browser profile can reopen it. Avoid shared devices.
           </p>
@@ -65,6 +97,7 @@
           <button id="eraseLocal" class="secondary" hidden>Delete saved copy</button>
           <p id="saveStatus" role="status"></p>
         </details>
+        </div>
         <p id="sharedStatus" role="status" class="info" hidden></p>
         <details id="currentPremiums" class="panel" hidden>
           <summary>2027 premium estimates</summary>
@@ -79,333 +112,455 @@
         <p id="status" role="status">Loading state directory…</p>
         <noscript>Enable JavaScript to compare plans.</noscript>
         <div id="workspace" hidden>
-          <nav id="modes" aria-label="Plan tools">
-            <button data-mode="results" aria-pressed="true">Compare plans</button>
-            <button data-mode="estimate">Estimate care costs</button>
-            <button data-mode="directory">Find care &amp; map</button>
-            <button data-mode="medicines">Check prescriptions</button>
-            <button data-mode="guide">Plan documents</button>
-          </nav>
-          <section id="estimate" class="panel" hidden>
-            <h2>Estimate an in-network bill</h2>
-            <label>Plan<select id="billPlan"></select></label>
-            <p id="billNote" class="small"></p>
-            <div id="priceLookup" hidden>
-              <label
-                >Find a price by service or billing code<input
-                  type="search"
-                  id="findPrice"
-                  placeholder="Try CPAP, endoscopy or 73721"
-                  autocomplete="off"
-              /></label>
-              <div id="priceChoices" aria-live="polite"></div>
+
+          <section id="estimate" hidden aria-label="Estimate care costs">
+            <div class="billControls">
+              <section class="panel">
+                <div class="bar"><h2>Your plan</h2><strong id="billYear"></strong></div>
+                <label>Marketplace plan<select id="billPlan"></select></label>
+                <div id="spending">
+                  <label for="paid">You've paid this year</label>
+                  <div class="money">
+                    <input id="paid" type="number" inputmode="decimal" min="0" step=".01"
+                      placeholder="0" aria-describedby="paidHint" />
+                  </div>
+                  <p class="hint" id="paidHint">For one person’s covered care, including copays. Exclude premiums.</p>
+                  <p id="spendingError" class="note" role="alert" hidden></p>
+                  <div id="beforeBalances" class="standing" aria-live="polite"></div>
+                  <details id="metField">
+                    <summary>My deductible shows a different amount</summary>
+                    <div class="met">
+                      <label for="met">Deductible met so far</label>
+                      <div class="money">
+                        <input id="met" type="number" inputmode="decimal" min="0" step=".01"
+                          aria-describedby="metHint" />
+                      </div>
+                      <p class="hint" id="metHint"></p>
+                    </div>
+                  </details>
+                </div>
+                <div id="localReferences" hidden></div>
+                <details hidden id="hospitalPrices"></details>
+                <details id="offlineTools">
+                  <summary>Use this plan offline</summary>
+                  <p class="small">Save this plan, year and area for offline use. Services without benefit details show allowed prices only. Includes matching provider prices where available, price examples and the selected benefit variant, which may reflect savings or family coverage. Excludes spending, searches, income and ages. Anyone with the file or access to this browser can see the plan and area.</p>
+                  <p class="small">Save on this device, then open the offline app to add it to your home screen. Download a file for a backup or another device. Refresh the snapshot by exporting again.</p>
+                  <button type="button" class="btn" data-offline="save">Save on this device</button>
+                  <button type="button" class="btn secondary" data-offline="download">Download HTML file</button>
+                  <p class="small" role="status" id="offlineStatus"></p>
+                  <a class="small" href="/offline/">Open offline app &amp; saved plans</a>
+                </details>
+              </section>
+              <section class="panel" id="billPicker">
+                <h2>Choose care</h2>
+                <div id="priceLookup" hidden>
+                  <label
+                    >Find a price by service or billing code<input
+                      type="search"
+                      id="findPrice"
+                      placeholder="Try CPAP, endoscopy or 73721"
+                      autocomplete="off"
+                  /></label>
+                  <div id="billCategories" class="chips"></div>
+                  <div id="priceChoices" aria-live="polite"></div>
+                </div>
+                <label>Benefit category<select id="service"></select></label>
+                <div class="fields">
+                  <label
+                    >Allowed price per service ($)<input
+                      id="allowed"
+                      inputmode="decimal"
+                      min="0"
+                      type="number"
+                      step=".01"
+                      placeholder="Insurer’s negotiated price"
+                  /></label>
+                  <label
+                    >Number of services or fills<input
+                      type="number"
+                      id="visits"
+                      min="1"
+                      max="365"
+                      value="1"
+                      required
+                  /></label>
+                </div>
+                <label id="priorField" hidden
+                  >Qualifying visits already used this year
+                  <select id="priorVisits">
+                    <option value="0">None</option>
+                    <option value="1">1 visit</option>
+                    <option value="2">2 visits</option>
+                    <option value="3">3 visits</option>
+                    <option value="4">4 visits</option>
+                    <option value="5">5 or more visits</option>
+                  </select>
+                  <span class="hint"
+                    >For this bill only. Annual comparisons start at the beginning of the year.</span
+                  >
+                </label>
+                <div id="manual" hidden>
+                  <p>
+                    Visit-level benefits are unavailable in this file. Enter the in-network rule from your benefit
+                    summary.
+                  </p>
+                  <div class="fields">
+                    <label
+                      >Cost sharing<select id="method">
+                        <option value="copay">Copay ($)</option>
+                        <option value="percent">Coinsurance (%)</option>
+                      </select></label
+                    >
+                    <label
+                      >Amount or percentage<input type="number" id="share" min="0" step="0.01" required
+                    /></label>
+                    <label class="check"><input type="checkbox" id="after" /> After deductible</label>
+                  </div>
+                </div>
+              </section>
             </div>
-            <div class="fields">
-              <label>Care or prescription<select id="service"></select></label>
-              <label
-                >Allowed price per service ($)<input
-                  id="allowed"
-                  inputmode="decimal"
-                  min="0"
-                  type="number"
-                  step=".01"
-                  placeholder="Insurer’s negotiated price"
-              /></label>
-              <label
-                >Number of services or fills<input
-                  type="number"
-                  id="visits"
-                  min="1"
-                  max="365"
-                  value="1"
-                  required
-              /></label>
-              <label
-                >Deductible met ($)<input
-                  id="met"
-                  type="number"
-                  inputmode="decimal"
-                  min="0"
-                  step=".01"
-                  placeholder="0"
-              /></label>
-              <label
-                >Paid toward limit ($)<input
-                  id="paid"
-                  type="number"
-                  inputmode="decimal"
-                  min="0"
-                  step=".01"
-                  placeholder="0"
-              /></label>
+            <div class="billResults">
+              <section class="eob" id="billReceipt" tabindex="-1">
+                <span class="billBadge">Estimate only</span>
+                <h2 id="billHeading">Estimated cost</h2>
+                <p class="small" id="billContext"></p>
+                <p id="rateUsed" class="small"></p>
+                <div id="bill" role="status"></div>
+                <p id="rule"></p>
+                <div id="afterBalances"></div>
+                <button id="changeCare" class="secondary">Change care or price</button>
+                <p id="videoAlternative" class="applied" hidden></p>
+                <div id="billApproval"></div>
+                <p id="billNote" class="small"></p>
+                <button id="billPrevention" class="secondary" hidden>View filed preventive costs</button>
+                <button id="addVisit">Add to expected care</button>
+              </section>
+              <section class="panel" id="billPrices">
+                <h2>Compare prices</h2>
+                <div id="rates" hidden></div>
+                <p class="small" id="noPrices">No matching prices here. Enter an allowed price from your insurer.</p>
+              </section>
+              <section class="panel">
+                <h2>Check a bill</h2>
+                <p class="small">
+                  Use your insurer’s estimate for one service and that person’s applicable balances. For separate
+                  drug limits, enter drug balances when estimating prescriptions. Special visit allowances, family
+                  limits and additional fees can change the result. Confirm how many visits you have left and
+                  whether services share a limit.
+                </p>
+                <details id="lineCheck">
+                  <summary>Check a bill against your explanation of benefits</summary>
+                  <p>
+                    Use one processed, in-network service. Match the provider, date and billing code on both
+                    documents. Enter balances from before this service above.
+                    <a
+                      href="https://www.cms.gov/initiatives/your-patient-rights/medical-bill-rights/get-help/guides-resources/read-explanation-benefits"
+                      >How to read an EOB</a
+                    >
+                  </p>
+                  <h3>From your insurer’s explanation of benefits (EOB)</h3>
+                  <div class="fields">
+                    <label
+                      >Billing code (optional)<input
+                        id="lineCode"
+                        maxlength="5"
+                        autocomplete="off"
+                        placeholder="Example 99213"
+                    /></label>
+                    <label
+                      >Allowed amount ($)<input
+                        id="lineAllowed"
+                        type="number"
+                        inputmode="decimal"
+                        min="0"
+                        max="100000000"
+                        step=".01"
+                        autocomplete="off"
+                    /></label>
+                    <label
+                      >Plan paid ($)<input
+                        id="linePlan"
+                        type="number"
+                        inputmode="decimal"
+                        min="0"
+                        max="100000000"
+                        step=".01"
+                        autocomplete="off"
+                    /></label>
+                    <label
+                      >Your share ($)<input
+                        id="lineShare"
+                        type="number"
+                        inputmode="decimal"
+                        min="0"
+                        max="100000000"
+                        step=".01"
+                        autocomplete="off"
+                    /></label>
+                    <label
+                      >Applied to deductible ($)<input
+                        id="lineDed"
+                        type="number"
+                        inputmode="decimal"
+                        min="0"
+                        max="100000000"
+                        step=".01"
+                        autocomplete="off"
+                    /></label>
+                  </div>
+                  <h3>From the provider</h3>
+                  <div class="fields">
+                    <label
+                      >Already paid for this service ($)<input
+                        id="linePaid"
+                        type="number"
+                        inputmode="decimal"
+                        min="0"
+                        max="100000000"
+                        step=".01"
+                        placeholder="0"
+                        autocomplete="off"
+                    /></label>
+                    <label
+                      >Balance billed ($)<input
+                        id="lineBalance"
+                        type="number"
+                        inputmode="decimal"
+                        min="0"
+                        max="100000000"
+                        step=".01"
+                        autocomplete="off"
+                    /></label>
+                  </div>
+                  <div id="lineResult" role="status"></div>
+                  <p class="hint">
+                    Differences are questions to investigate. These entries stay out of saved comparisons and
+                    shared links.
+                  </p>
+                  <button id="clearLine" class="secondary">Clear bill details</button>
+                </details>
+                <button id="billHelp" class="secondary">Question a bill or denial</button>
+              </section>
             </div>
-            <label id="priorField" hidden
-              >Qualifying visits already used this year
-              <select id="priorVisits">
-                <option value="0">None</option>
-                <option value="1">1 visit</option>
-                <option value="2">2 visits</option>
-                <option value="3">3 visits</option>
-                <option value="4">4 visits</option>
-                <option value="5">5 or more visits</option>
-              </select>
-              <span class="hint"
-                >For this bill only. Annual comparisons start at the beginning of the year.</span
-              >
-            </label>
-            <div id="manual" hidden>
+          </section>
+          <section id="directory" hidden aria-label="Find care and map">
+            <div id="placeTypes" class="chips" role="group" aria-label="Places">
+              <button class="chip" data-kind="prices">Clinic prices</button>
+              <button class="chip" data-kind="Clinician">Doctors &amp; practices</button>
+              <button class="chip" data-kind="Pharmacy">Pharmacies</button>
+              <button class="chip" data-kind="Hospital">Hospitals</button>
+              <button class="chip" data-kind="Health center">Community clinics</button>
+              <button class="chip" data-kind="All facilities">All facilities</button>
+            </div>
+            <section id="clinicBrowser" class="panel" aria-label="Compare local prices" hidden>
+              <h2>Compare local prices <span id="clinicYear"></span></h2>
+              <p id="clinicNotice" role="status"></p>
+              <div id="clinicContents" hidden>
+                <div class="clinicFields">
+                  <label>Plan<select id="clinicPlan"></select></label>
+                  <label>Find a procedure or billing code<input type="search" id="clinicQuery" placeholder="Try MRI, therapy or 99213" autocomplete="off"></label>
+                  <label>In-person care<select id="clinicCare"></select></label>
+                  <label>Search places<input type="search" id="clinicLocation" placeholder="Name, city or ZIP" autocomplete="off"></label>
+                  <div id="clinicDistance"></div>
+                </div>
+                <p class="hint" id="clinicTerms"></p>
+                <div class="clinicHeader">
+                  <strong role="status" id="clinicCount"></strong>
+                  <button class="link" id="clinicReset">Show all</button>
+                  <button class="chip" id="clinicToggle">List view</button>
+                </div>
+                <div class="clinicGrid">
+                  <div id="clinicGeography"></div>
+                  <div id="clinicList" tabindex="0" role="region" aria-label="Matching local prices"></div>
+                </div>
+                <p class="hint" id="clinicSource"></p>
+              </div>
+              <button id="clinicEstimate" class="secondary">Estimate care costs</button>
+            </section>
+            <div id="directoryBrowse" class="toolSplit">
+            <div class="panel">
+              <h2>Find local care</h2>
+              <div id="designNetwork"></div>
               <p>
-                Visit-level benefits are unavailable in this file. Enter the in-network rule from your benefit
-                summary.
+                Search for a clinician, practice, facility or pharmacy. Choose a plan to see locations listed in
+                its directory. Missing matches can mean incomplete data. Confirm the location, availability and
+                preferred tier with your insurer. A listed provider or pharmacy can have higher costs than a
+                preferred one.
               </p>
               <div class="fields">
                 <label
-                  >Cost sharing<select id="method">
-                    <option value="copay">Copay ($)</option>
-                    <option value="percent">Coinsurance (%)</option>
+                  >Show<select id="kind" disabled>
+                    <option value="All facilities">Hospitals, health centers &amp; pharmacies</option>
+                    <option value="Group" id="groupOption" hidden>Practice groups by plan</option>
+                    <option value="Facility" id="facilityOption" hidden>Facilities by plan</option>
+                    <option>Hospital</option>
+                    <option>Health center</option>
+                    <option>Pharmacy</option>
+                    <option value="Clinician">Clinicians &amp; practices</option>
                   </select></label
                 >
                 <label
-                  >Amount or percentage<input type="number" id="share" min="0" step="0.01" required
+                  ><span id="searchLabel">Name, city or ZIP</span><input id="find" type="search" disabled
                 /></label>
-                <label class="check"><input type="checkbox" id="after" /> After deductible</label>
+                <label id="facilityField" hidden>Facility type<select id="facilityType"></select></label>
+                <label id="networkField" hidden>Plan directory<select id="directoryPlan"></select></label>
+                <label id="specialtyField" hidden>Specialty<select id="specialty"></select></label>
               </div>
-            </div>
-            <div id="rates" hidden></div>
-            <p id="rateUsed" class="small"></p>
-            <p id="rule"></p>
-            <p id="videoAlternative" class="applied" hidden></p>
-            <div id="billApproval"></div>
-            <div id="bill" role="status"></div>
-            <button id="billPrevention" class="secondary" hidden>View filed preventive costs</button>
-            <p class="small">
-              Use your insurer’s estimate for one service and that person’s applicable balances. For separate
-              drug limits, enter drug balances when estimating prescriptions. Special visit allowances, family
-              limits and additional fees can change the result. Confirm how many visits you have left and
-              whether services share a limit.
-            </p>
-            <details id="lineCheck">
-              <summary>Check a bill against your explanation of benefits</summary>
-              <p>
-                Use one processed, in-network service. Match the provider, date and billing code on both
-                documents. Enter balances from before this service above.
-                <a
-                  href="https://www.cms.gov/initiatives/your-patient-rights/medical-bill-rights/get-help/guides-resources/read-explanation-benefits"
-                  >How to read an EOB</a
+              <div id="pharmacyLevelField" hidden>
+                <label class="check"
+                  ><input id="preferredOnly" type="checkbox" aria-describedby="pharmacyLevelHint" /> Only
+                  preferred pharmacies</label
                 >
-              </p>
-              <h3>From your insurer’s explanation of benefits (EOB)</h3>
-              <div class="fields">
-                <label
-                  >Billing code (optional)<input
-                    id="lineCode"
-                    maxlength="5"
-                    autocomplete="off"
-                    placeholder="Example 99213"
-                /></label>
-                <label
-                  >Allowed amount ($)<input
-                    id="lineAllowed"
-                    type="number"
-                    inputmode="decimal"
-                    min="0"
-                    max="100000000"
-                    step=".01"
-                    autocomplete="off"
-                /></label>
-                <label
-                  >Plan paid ($)<input
-                    id="linePlan"
-                    type="number"
-                    inputmode="decimal"
-                    min="0"
-                    max="100000000"
-                    step=".01"
-                    autocomplete="off"
-                /></label>
-                <label
-                  >Your share ($)<input
-                    id="lineShare"
-                    type="number"
-                    inputmode="decimal"
-                    min="0"
-                    max="100000000"
-                    step=".01"
-                    autocomplete="off"
-                /></label>
-                <label
-                  >Applied to deductible ($)<input
-                    id="lineDed"
-                    type="number"
-                    inputmode="decimal"
-                    min="0"
-                    max="100000000"
-                    step=".01"
-                    autocomplete="off"
-                /></label>
+                <p class="hint" id="pharmacyLevelHint"></p>
               </div>
-              <h3>From the provider</h3>
-              <div class="fields">
-                <label
-                  >Already paid for this service ($)<input
-                    id="linePaid"
-                    type="number"
-                    inputmode="decimal"
-                    min="0"
-                    max="100000000"
-                    step=".01"
-                    placeholder="0"
-                    autocomplete="off"
-                /></label>
-                <label
-                  >Balance billed ($)<input
-                    id="lineBalance"
-                    type="number"
-                    inputmode="decimal"
-                    min="0"
-                    max="100000000"
-                    step=".01"
-                    autocomplete="off"
-                /></label>
+              <div id="directoryDistance"></div>
+              <div id="remoteField" hidden>
+                <label class="check"
+                  ><input id="remoteOnly" type="checkbox" /> Only clinicians with a telehealth history</label
+                >
+                <p class="hint">
+                  <a
+                    href="https://data.cms.gov/provider-data/sites/default/files/data_dictionaries/physician/DOC_Data_Dictionary.pdf#page=4"
+                    >Medicare claims</a
+                  >
+                  indicate prior phone or video care. Others may offer it too. Ask the office about availability
+                  and check your plan’s network and virtual visit price.
+                </p>
               </div>
-              <div id="lineResult" role="status"></div>
-              <p class="hint">
-                Differences are questions to investigate. These entries stay out of saved comparisons and
-                shared links.
+              <p id="directoryNote" class="hint" hidden></p>
+            </div>
+            <div class="panel toolOutput">
+              <h2>Matching locations</h2>
+              <div id="geo" hidden>
+                <label id="mapAreaField">Map area<select id="mapArea"></select></label>
+                <svg
+                  id="countyMap"
+                  viewBox="0 0 640 335"
+                  role="img"
+                  aria-label="County map of matching sites"
+                ></svg>
+                <p class="hint">
+                  Choose an area or select a dot to narrow the list. Health centers use reported coordinates
+                  where available. Other markers group sites by approximate ZIP center. County assignments can
+                  be approximate near borders.
+                </p>
+                <button id="allSites" hidden>Clear map selection</button>
+              </div>
+              <p id="placesStatus" role="status"></p>
+              <div id="sites"></div>
+              <button id="moreSites" hidden>Show more locations</button>
+              <p class="small">
+                Sources include
+                <a href="https://data.cms.gov/provider-data/">CMS hospitals and Medicare clinicians</a>,
+                <a href="https://data.hrsa.gov/">HRSA health centers</a> and
+                <a href="https://download.cms.gov/nppes/NPI_Files.html">NPPES pharmacy registrations</a>. Some
+                locations may have closed. Clinicians can have multiple listings.
               </p>
-              <button id="clearLine" class="secondary">Clear bill details</button>
-            </details>
-            <button id="addVisit">Add to expected care</button>
-            <button id="billHelp" class="secondary">Question a bill or denial</button>
+            </div>
+            </div>
           </section>
-          <section id="directory" class="panel" hidden>
-            <h2>Find local care</h2>
-            <div id="designNetwork"></div>
-            <p>
-              Search for a clinician, practice, facility or pharmacy. Choose a plan to see locations listed in
-              its directory. Missing matches can mean incomplete data. Confirm the location, availability and
-              preferred tier with your insurer. A listed provider or pharmacy can have higher costs than a
-              preferred one.
-            </p>
-            <div class="fields">
+          <section id="medicines" class="toolSplit" hidden aria-label="Check prescriptions">
+            <div class="panel">
+              <h2>Find a prescription</h2>
               <label
-                >Show<select id="kind" disabled>
-                  <option value="All facilities">Hospitals, health centers &amp; pharmacies</option>
-                  <option value="Group" id="groupOption" hidden>Practice groups by plan</option>
-                  <option value="Facility" id="facilityOption" hidden>Facilities by plan</option>
-                  <option>Hospital</option>
-                  <option>Health center</option>
-                  <option>Pharmacy</option>
-                  <option value="Clinician">Clinicians &amp; practices</option>
-                </select></label
-              >
-              <label
-                ><span id="searchLabel">Name, city or ZIP</span><input id="find" type="search" disabled
+                >Drug name and strength<input
+                  type="search"
+                  id="drug"
+                  placeholder="Try pantoprazole 20 mg"
+                  disabled
               /></label>
-              <label id="facilityField" hidden>Facility type<select id="facilityType"></select></label>
-              <label id="networkField" hidden>Plan directory<select id="directoryPlan"></select></label>
-              <label id="specialtyField" hidden>Specialty<select id="specialty"></select></label>
+              <div id="drugChoices"></div>
             </div>
-            <div id="pharmacyLevelField" hidden>
-              <label class="check"
-                ><input id="preferredOnly" type="checkbox" aria-describedby="pharmacyLevelHint" /> Only
-                preferred pharmacies</label
-              >
-              <p class="hint" id="pharmacyLevelHint"></p>
-            </div>
-            <div id="directoryDistance"></div>
-            <div id="remoteField" hidden>
-              <label class="check"
-                ><input id="remoteOnly" type="checkbox" /> Only clinicians with a telehealth history</label
-              >
-              <p class="hint">
-                <a
-                  href="https://data.cms.gov/provider-data/sites/default/files/data_dictionaries/physician/DOC_Data_Dictionary.pdf#page=4"
-                  >Medicare claims</a
-                >
-                indicate prior phone or video care. Others may offer it too. Ask the office about availability
-                and check your plan’s network and virtual visit price.
-              </p>
-            </div>
-            <p id="directoryNote" class="hint" hidden></p>
-            <div id="geo" hidden>
-              <label id="mapAreaField">Map area<select id="mapArea"></select></label>
-              <svg
-                id="countyMap"
-                viewBox="0 0 640 335"
-                role="img"
-                aria-label="County map of matching sites"
-              ></svg>
-              <p class="hint">
-                Choose an area or select a dot to narrow the list. Health centers use reported coordinates
-                where available. Other markers group sites by approximate ZIP center. County assignments can
-                be approximate near borders.
-              </p>
-              <button id="allSites" hidden>Clear map selection</button>
-            </div>
-            <p id="placesStatus" role="status"></p>
-            <div id="sites"></div>
-            <button id="moreSites" hidden>Show more locations</button>
-            <p class="small">
-              Sources include
-              <a href="https://data.cms.gov/provider-data/">CMS hospitals and Medicare clinicians</a>,
-              <a href="https://data.hrsa.gov/">HRSA health centers</a> and
-              <a href="https://download.cms.gov/nppes/NPI_Files.html">NPPES pharmacy registrations</a>. Some
-              locations may have closed. Clinicians can have multiple listings.
-            </p>
-          </section>
-          <section id="medicines" class="panel" hidden>
-            <h2>Compare prescription costs and rules</h2>
-            <p>
-              Check the exact strength and form. Insurer lists can change. A missing match leaves coverage
-              unknown. You can show rules on plan cards or include priced fills in expected care. If a plan
-              reports only a generic rate, we use it for preferred generics.
-            </p>
-            <p id="drugStatus" role="status"></p>
-            <label
-              >Drug name and strength<input
-                type="search"
-                id="drug"
-                placeholder="Try pantoprazole 20 mg"
-                disabled
-            /></label>
-            <div id="drugChoices"></div>
-            <div id="drugPlans"></div>
-          </section>
-          <section id="guide" class="panel" hidden>
-            <h2>Plan benefits and documents</h2>
-            <label>Plan to check<select id="guidePlan"></select></label>
-            <div id="guideBenefits" aria-live="polite"></div>
-            <div class="guideActions">
-              <button id="guideEstimate">Estimate care costs</button>
-              <button id="guideFind" class="secondary">Find care for this plan</button>
-            </div>
-            <details id="prevention">
-              <summary>Filed preventive benefits</summary>
-              <p>These are insurer benefit terms. Eligibility depends on the service and billing code.</p>
-              <div id="preventivePlan"></div>
-            </details>
-            <details id="filing">
-              <summary>Search this plan’s benefit notes and exclusions</summary>
+            <div class="panel toolOutput">
+              <h2>Prescription costs and rules</h2>
               <p>
-                These are excerpts from the insurer’s filing. Check the current policy before relying on a
-                limit or using the wording in an appeal. Missing notes don’t establish coverage.
+                Check the exact strength and form. Insurer lists can change. A missing match leaves coverage
+                unknown. You can show rules on plan cards or include priced fills in expected care. If a plan
+                reports only a generic rate, we use it for preferred generics.
               </p>
-              <div id="planNotes"></div>
-            </details>
-            <details id="appeals">
-              <summary>Billing and appeal documents</summary>
-              <p>An explanation of benefits shows the processed claim and the insurer’s calculation of patient responsibility. Denial notices list the filing address and deadlines.</p>
-              <h3>Example wording for the selected plan</h3>
-              <blockquote id="appealExample"></blockquote>
-              <p><a href="https://www.healthcare.gov/appeal-insurance-company-decision/internal-appeals/">Internal appeals</a> ·
-                <a href="https://www.healthcare.gov/appeal-insurance-company-decision/external-review/">External review</a> ·
-                <a id="stateConsumer"></a></p>
-            </details>
+              <p id="drugStatus" role="status"></p>
+              <div id="drugPlans"></div>
+            </div>
+          </section>
+          <section id="guide" class="toolSplit" hidden aria-label="Plan documents">
+            <div class="panel">
+              <h2>Plan benefits and documents</h2>
+              <label>Plan to check<select id="guidePlan"></select></label>
+              <div class="guideActions">
+                <button id="guideEstimate">Estimate care costs</button>
+                <button id="guideFind" class="secondary">Find care for this plan</button>
+              </div>
+            </div>
+            <div class="panel toolOutput">
+              <h2>Coverage and claims</h2>
+              <div id="guideBenefits" aria-live="polite"></div>
+              <details id="prevention">
+                <summary>Filed preventive benefits</summary>
+                <p>These are insurer benefit terms. Eligibility depends on the service and billing code.</p>
+                <div id="preventivePlan"></div>
+              </details>
+              <details id="filing">
+                <summary>Search this plan’s benefit notes and exclusions</summary>
+                <p>
+                  These are excerpts from the insurer’s filing. Check the current policy before relying on a
+                  limit or using the wording in an appeal. Missing notes don’t establish coverage.
+                </p>
+                <div id="planNotes"></div>
+              </details>
+              <details id="appeals">
+                <summary>Billing and appeal documents</summary>
+                <p>An explanation of benefits shows the processed claim and the insurer’s calculation of patient responsibility. Denial notices list the filing address and deadlines.</p>
+                <h3>Example wording for the selected plan</h3>
+                <blockquote id="appealExample"></blockquote>
+                <p><a href="https://www.healthcare.gov/appeal-insurance-company-decision/internal-appeals/">Internal appeals</a> ·
+                  <a href="https://www.healthcare.gov/appeal-insurance-company-decision/external-review/">External review</a> ·
+                  <a id="stateConsumer"></a></p>
+              </details>
+            </div>
           </section>
           <div id="results">
+            <nav id="compareJumps" aria-label="Jump to comparison section">
+              <button data-jump="householdPanel">Household</button>
+              <button data-jump="expectedPanel">Care</button>
+              <button data-jump="keepPanel">Network</button>
+              <button data-jump="planResults">Plans</button>
+              <button data-jump="filters">Filters</button>
+            </nav>
             <div class="controls">
-              <section class="panel">
+              <section id="householdPanel" class="panel">
+                <h2><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a7 7 0 0 1 14 0v2M16 3a4 4 0 0 1 0 8m1 2a7 7 0 0 1 5 6v2"/></svg>Your household</h2>
+                <div class="start-here small">
+                  <span id="householdDemo">Example for one 40-year-old. </span>Enter your household and care to compare premiums plus bills.
+                  <details id="profiles">
+                    <summary>Try an example ↗</summary>
+                    <p>Opens a new tab with sample ages and care. Your entries stay here.</p>
+                    <div></div>
+                  </details>
+                </div>
+                <div class="inputs" id="householdInputs">
+                  <div class="field" id="coveredField">
+                    <label for="coveredAges">Ages to cover</label>
+                    <input id="coveredAges" value="40" placeholder="40, 38, 6" autocomplete="off" aria-describedby="agesHint householdError" />
+                    <p class="hint" id="agesHint">At coverage start, comma-separated</p>
+                    <input type="hidden" id="ages" />
+                  </div>
+                  <div class="field" id="adultField" hidden>
+                    <label for="age">Your age at start</label>
+                    <input id="age" type="number" min="18" max="120" value="40" required aria-describedby="householdError" />
+                  </div>
+                  <div class="field" id="sizeField">
+                    <label for="size">Household size</label>
+                    <input id="size" type="number" min="1" max="99" inputmode="numeric" aria-describedby="sizeHint householdError" />
+                    <p class="hint" id="sizeHint">People on your tax return</p>
+                  </div>
+                  <div class="field" id="incomeFields">
+                    <label for="income">2027 household income (MAGI)</label>
+                    <div class="money"><input id="income" type="number" min="0" step="any" inputmode="decimal" placeholder="Optional" aria-describedby="incomeHint householdError" /></div>
+                    <p class="hint" id="incomeHint">Use expected annual <a target="_blank" rel="noopener" href="https://www.healthcare.gov/income-and-household-information/how-to-report/">modified adjusted gross income</a>. Leave blank for full prices.</p>
+                  </div>
+                </div>
+                <p class="note" id="householdError" role="alert" hidden></p>
+                <p class="hint" id="tierNote" hidden>Premiums use household tiers. Changing your age alone won’t change the premium.</p>
                 <label id="tierField" hidden
                   >People on the plan<select id="tier">
                     <option value="0">One adult</option>
@@ -429,40 +584,12 @@
                 /></label>
                 <details id="household">
                   <summary>Household &amp; savings</summary>
-                  <label
-                    >Other ages to cover<input id="ages" placeholder="35, 7, 0" autocomplete="off"
-                  /></label>
-                  <p class="hint" id="agesHint">
-                    Enter ages separated by commas. Include only people enrolling on this plan. Only the three
-                    oldest dependents under 21 count toward premiums.
-                  </p>
                   <label class="check"
                     ><input type="checkbox" id="aid" /><span id="aidLabel"
                       >Estimate federal savings</span
                     ></label
                   >
-                  <div id="incomeFields" hidden>
-                    <label
-                      >Tax household size<input
-                        id="size"
-                        type="number"
-                        min="1"
-                        max="99"
-                        placeholder="Everyone covered"
-                    /></label>
-                    <label
-                      >Expected annual household income ($)<input
-                        id="income"
-                        type="number"
-                        min="0"
-                        step="1"
-                        inputmode="numeric"
-                    /></label>
-                    <p class="hint">
-                      Use only if everyone enrolling is eligible for marketplace help. Medicaid, CHIP,
-                      Medicare, employer coverage and state programs can change eligibility.
-                    </p>
-                  </div>
+                  <p class="hint">Entering income turns on the savings estimate. Use it only if everyone enrolling is eligible for marketplace help. Medicaid, CHIP, Medicare, employer coverage and state programs can change eligibility.</p>
                 </details>
                 <details id="publicGuide">
                   <summary>Check Medicaid &amp; CHIP</summary>
@@ -612,7 +739,22 @@
                   </p>
                   <button type="button" id="clearHsa" class="secondary">Clear HSA amounts</button>
                 </details>
-                <h2>Compare yearly costs</h2>
+              </section>
+              <section id="expectedPanel" class="panel">
+                <h2><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3H3v6a5 5 0 0 0 10 0V3h-3M8 14v2a6 6 0 0 0 12 0v-3"/><circle cx="20" cy="10" r="3"/></svg><span id="expectedTitle">Expected care</span><span id="itemCount" hidden></span></h2>
+                <label
+                  >Care example<select id="scenario">
+                    <option value="-1">Premiums only</option>
+                    <option value="-2" disabled>My expected care</option>
+                    <option value="0">Having a baby</option>
+                    <option value="1">Managing diabetes</option>
+                    <option value="2">A simple fracture</option>
+                  </select></label
+                >
+                <p id="description" class="hint"></p>
+                <div id="quickCare" role="group" aria-label="Add care examples" hidden></div>
+                <p id="quickStatus" role="status"></p>
+                <div id="scenarioChoices" role="group" aria-label="Browse care"><p class="small">Find visits, tests and examples to add to your year.</p></div>
                 <div id="rewardOption" hidden>
                   <label class="check"
                     ><input type="checkbox" id="rewards" autocomplete="off" /> Include rewards in my yearly
@@ -634,16 +776,6 @@
                     <div id="rewardSources"></div>
                   </details>
                 </div>
-                <label
-                  >Care example<select id="scenario">
-                    <option value="-1">Premiums only</option>
-                    <option value="-2" disabled>My expected care</option>
-                    <option value="0">Having a baby</option>
-                    <option value="1">Managing diabetes</option>
-                    <option value="2">A simple fracture</option>
-                  </select></label
-                >
-                <p id="description" class="hint"></p>
                 <div id="babyGuide" hidden>
                   <p class="hint">
                     Pregnancy can change Medicaid or CHIP eligibility during the year.
@@ -722,6 +854,25 @@
                 <p id="assignment" role="status" class="hint"></p>
                 <div id="basket"></div>
                 <button id="custom" class="secondary">Estimate a bill or enter a quote</button>
+              </section>
+              <section class="panel" id="keepPanel">
+                <h2>Keep your doctors, clinics, and pharmacies</h2>
+                <p class="small">Search local listings, then add matches to filter your plans. Some directories are incomplete.</p>
+                <form id="keepSearch">
+                  <label>Look for
+                    <select id="keepKind">
+                      <option value="Clinician">Doctors and practices</option>
+                      <option value="Pharmacy">Pharmacies</option>
+                      <option value="All facilities">Hospitals, health centers &amp; pharmacies</option>
+                    </select>
+                  </label>
+                  <label>Name, city or ZIP
+                    <input id="keepQuery" type="search" autocomplete="off" placeholder="Search your county" />
+                  </label>
+                  <button type="submit" class="secondary">Find care and see matches →</button>
+                </form>
+              </section>
+              <section class="panel">
                 <details id="filters" open>
                   <summary>Filter plans</summary>
                   <label id="drugFilterField" hidden
@@ -772,8 +923,9 @@
                   <button id="reset" type="button">Clear filters</button>
                 </details>
               </section>
+              <button id="planJump" type="button"><span></span><b>See plans ↓</b></button>
             </div>
-            <section>
+            <section id="planResults" tabindex="-1" aria-label="Plan results">
               <div id="medList" class="panel" hidden></div>
               <div id="store" class="panel" hidden></div>
               <p id="savings" hidden></p>
@@ -791,11 +943,21 @@
                 <button id="copyPicks" class="secondary">Copy link</button>
                 <span id="copyStatus" role="status"></span>
               </div>
-              <details class="ranking-info">
+              <details id="rankingInfo" class="ranking-info">
                 <summary><span aria-hidden="true">ⓘ</span> How ranking works</summary>
                 <p>The cost ranking compares priced plans using the care, prices and filters entered. It leaves out network fit, plan quality and drug coverage as ranking criteria. Selected drug costs may affect the estimate. Plans without a total cannot rank lowest.</p>
               </details>
               <div id="leader" hidden></div>
+              <div id="planTools">
+                <button id="compareThree" aria-describedby="compareBasis" hidden>Compare top 3</button>
+                <span id="compareBasis" hidden>Compare the three lowest annual estimates matching your filters.</span>
+                <button id="jumpFilters" class="link">Filter plans</button>
+              </div>
+              <details id="priorities" hidden>
+                <summary>Compare priorities</summary>
+                <p class="hint">Lowest values among plans with figures for each category. Select a category to reorder the list.</p>
+                <div></div>
+              </details>
               <div class="bar">
                 <h2 id="count" aria-live="polite"></h2>
                 <label
@@ -808,6 +970,7 @@
                 >
               </div>
               <p id="notice" class="small"></p>
+              <div id="sideBySide" role="region" aria-label="Selected plans side by side" tabindex="0" hidden></div>
               <div id="cards"></div>
               <button type="button" id="more">Show more plans</button>
             </section>
@@ -819,7 +982,7 @@
             BenefitPredict estimates costs from public data. It does not provide medical or insurance advice.
             <a href="https://www.healthcare.gov/marketplace-in-your-state/">Official marketplaces</a> determine availability and financial help.
           </p>
-          <details>
+          <details id="methodology">
             <summary>What’s included and where the data comes from</summary>
             <p>
               The estimator compares individual exchange plans using the first in-network tier. It excludes
@@ -847,7 +1010,7 @@
             </p>
             <p>
               County and ZIP determine which listings and rating areas are shown. Where required, enter a ZIP
-              in the selected county. We do not validate your address. Your age and ZIP stay in your browser.
+              in the selected county. We do not validate your address. Your age stays in your browser. A required ZIP appears after # in the address bar and may be in your browser history. The Share button leaves it out.
             </p>
             <p>
               Sources include the CMS
@@ -882,18 +1045,24 @@
               >. A missing match can mean the insurer has not published a current file.
             </p>
             <p>
-              Local price examples use
-              <a href="https://www.centene.com/price-transparency-files.html">Ambetter</a>,
-              <a href="https://healthy.kaiserpermanente.org/colorado/front-door/machine-readable"
-                >Kaiser Permanente</a
-              >,
-              <a href="https://mrfdata.hmhs.com/">Highmark and Blue Cross Blue Shield of Wyoming and North Dakota</a>,
-              <a href="https://mountainhealth.coop/providers/">Mountain Health CO-OP</a>,
-              <a href="https://www.regence.com/transparency-in-coverage/">Regence</a>,
-              <a href="https://www.bridgespanhealth.com/transparency-in-coverage/">BridgeSpan</a>,
-              <a href="https://www.modahealth.com/privacy-center/machine-readable-files">Moda Health</a> and
-              <a href="https://www.sanfordhealthplan.com/transparency-in-coverage-rule">Sanford</a>
-              fee schedules. Highmark’s Delaware, West Virginia and Pennsylvania estimates use
+              <strong>Where local prices come from</strong><br>
+              Insurers publish rates by billing code and provider. We match each price file to a plan ID,
+              product or insurer network. A listing may represent a billing group with several locations.
+              A price alone cannot confirm that a specific clinician offers the service or participates in your plan.
+              The <a href="../sources/#directory">source directory</a> lists the insurers and explains each match.
+            </p>
+            <p>
+              <strong>What the price includes</strong><br>
+              A professional price can leave out hospital and facility charges. Alliant’s professional rates
+              omit the place of service. For <a href="https://transparency-in-coverage.uhc.com/">UnitedHealthcare</a>,
+              inpatient hospital amounts cover an admission by diagnosis group. Clinicians and newborn care
+              may be billed separately. Outpatient estimates use separate prices with outpatient evidence.
+            </p>
+            <p>
+              <strong>Other price types</strong><br>
+              Some insurers publish fee schedules for specific services. These are labeled separately
+              and excluded from negotiated-rate samples.
+              Highmark’s Delaware, West Virginia and Pennsylvania estimates use
               <a href="https://www.cms.gov/CCIIO/Resources/Regulations-and-Guidance/Downloads/CMS-Transparency-in-Coverage-9915F.pdf#page=517">derived amounts</a>
               that the insurer assigns for accounting or reporting. We exclude them from nonlocal samples.
               In Pennsylvania we match
@@ -903,22 +1072,24 @@
               county benchmark only. Idaho Regence prices also serve as county benchmarks
               because we could only match historical plan IDs. DakotaBlue estimates use
               <a href="https://www.bcbsnd.com/content/dam/bcbsnd/documents/manuals/provider-manual-full.pdf#page=71">Tier 1 Preferred benefits</a>.
-              Check the provider’s tier before booking. We use groups with a related specialty when at least three are available.
+              The actual tier can vary by provider.
+            </p>
+            <p>
+              <strong>How benchmarks work</strong><br>
+              We use groups with a related specialty when at least three are available.
               Otherwise the benchmark includes broader fee schedules. Check the date, location and service
               with the insurer. Nonlocal examples use only related specialties with at least three billing
               groups per schedule. We take the median across sampled counties in your state when at least five
               are available. Otherwise we take the median across at least five sampled states, weighting each
               state equally. These samples do not represent every insurer or location.
             </p>
-            <p>
-              The <a href="../wa/">Washington calculator</a> also includes local provider rates, pharmacy
-              search and personalized household estimates.
-            </p>
           </details>
         </section>
         <footer class="small">
+          <a href="../sources/">Data sources</a> ·
           <a href="https://github.com/timothycrosley/benefitpredict">Open source on GitHub</a> ·
-          <a href="../wa/king/terms.html">Terms</a>
+          <a href="../terms.html">Terms</a>
+          <p class="project-credit">Made in Seattle by <a href="https://timothycrosley.com">Timothy Crosley</a>. Proceeds from games at <a href="https://pnw.kids">pnw.kids</a> help cover BenefitPredict’s domain and data processing costs. Anyone can <a href="https://github.com/timothycrosley/benefitpredict/fork">fork the project</a> and remove these references.</p>
         </footer>
       </div>
     </main>

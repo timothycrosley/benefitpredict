@@ -1,6 +1,6 @@
 import { pharmacyLink } from './pharmacy-finders.mjs';
 import { distanceFilter, distanceLabel } from './distance.mjs';
-import { drawCounty } from './county-map.mjs';
+import { drawCounty } from './county-map.mjs?v=3';
 // Local-only directory. Nothing typed in the search box is sent to a provider.
 import groupCounties from './places/groups.mjs';
 import facilityCounties from './places/facilities.mjs';
@@ -140,10 +140,10 @@ export function clear() {
   $('placesStatus').textContent = '';
   $('moreSites').hidden = $('geo').hidden = $('specialtyField').hidden = true;
 }
-export async function start(county, plans, choose, preset) {
+export async function start(county, plans, choose, preset, search) {
   localPlans = plans;
   pick = choose;
-  if (id !== county) {
+  if (id !== county || search) {
     clear();
     id = county;
     distance = distanceFilter($('directoryDistance'), county, 'directory', () => {
@@ -173,6 +173,11 @@ export async function start(county, plans, choose, preset) {
   if (previous && [...filter.options].some((o) => o.value === previous)) filter.value = previous;
   if (filter.value !== previous) selected = null;
   $('kind').disabled = $('find').disabled = false;
+  if (search) {
+    $('kind').value = search.kind;
+    $('find').value = search.query;
+    $('find').focus({ preventScroll: true });
+  }
   if (preset) $('kind').focus({ preventScroll: true });
   await update();
 }
@@ -216,7 +221,7 @@ function draw(sites) {
     markers.get(key).count++;
   }
   const border = data.border || [];
-  const points = [...border.flat(), ...[...markers.values()].map((m) => m.xy)];
+  const points = [...markers.values()].map((m) => m.xy);
   if (!markers.has(selected)) selected = null;
   const areas = [...markers].map(([key, m]) => new Option(m.label + ' (' + m.count + ')', key));
   areas.sort((a, b) => a.text.localeCompare(b.text));
@@ -224,12 +229,9 @@ function draw(sites) {
   $('mapArea').value = selected || '';
   $('geo').hidden = !markers.size;
   if (!markers.size) return;
-  const { shape, position } = drawCounty(svg, border, points);
+  const { shape, marker: addDot } = drawCounty(svg, border, points, id);
   for (const [key, m] of [...markers].sort((a, b) => b[1].count - a[1].count)) {
-    const [cx, cy] = position(m.xy);
-    const dot = shape('circle', {
-      cx,
-      cy,
+    const dot = addDot(m.xy, {
       r: Math.min(14, 5 + Math.sqrt(m.count)),
       class: key === selected ? 'picked' : '',
     });

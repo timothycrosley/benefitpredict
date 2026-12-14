@@ -1,17 +1,17 @@
-import { drawCounty } from './county-map.mjs';
+import { drawCounty } from './county-map.mjs?v=3';
 import { zipPrices } from './group-prices.mjs';
 
-export function priceMap(container, geography, refresh, money) {
+export function priceMap(container, geography, refresh, money, prefix = 'price', admission = false, fips) {
   const label = document.createElement('label');
-  label.textContent = 'ZIP area by lowest price per visit';
+  label.textContent = admission ? 'ZIP area by lowest price per admission' : 'ZIP area by lowest price per visit';
   const select = document.createElement('select');
-  select.id = 'priceArea';
+  select.id = prefix + 'Area';
   label.append(select);
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.id = 'priceMap';
+  svg.id = prefix + 'Map';
   svg.setAttribute('viewBox', '0 0 640 335');
   svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', 'Lowest billing group price in each ZIP area. Use the ZIP list to filter.');
+  svg.setAttribute('aria-label', 'Lowest listed price in each ZIP area. Use the ZIP list to filter.');
   const summary = document.createElement('p');
   summary.className = 'priceSummary';
   summary.setAttribute('role', 'status');
@@ -30,10 +30,7 @@ export function priceMap(container, geography, refresh, money) {
       return rows;
     }
     const border = geography.border || [];
-    const { shape, position } = drawCounty(svg, border, [
-      ...border.flat(),
-      ...Array.from(areas.values(), (a) => a.xy),
-    ]);
+    const { shape, marker: addDot } = drawCounty(svg, border, Array.from(areas.values(), (a) => a.xy), fips);
     const options = [new Option('All locations', '')];
     let unmapped = rows.length;
     const dots = [];
@@ -46,7 +43,7 @@ export function priceMap(container, geography, refresh, money) {
         zip +
         ' · ' +
         money.format(price / 100) +
-        (owe == null ? '' : ' · You’d owe ' + money.format(owe) + ' total');
+        (owe == null ? '' : ' · You could owe ' + money.format(owe) + ' total');
       options.push(new Option(text, zip));
       dots.push({ zip, xy, text, price });
     }
@@ -56,14 +53,12 @@ export function priceMap(container, geography, refresh, money) {
     const tied = dots.every((dot) => dot.price === best);
     // Draw inexpensive and selected locations last so they stay visible.
     for (const { zip, xy, text, price } of dots.reverse()) {
-      const [cx, cy] = position(xy);
       const lowest = !tied && price === best;
-      const dot = shape('circle', {
-        cx,
-        cy,
+      const dot = addDot(xy, {
         r: lowest ? 12 : 8,
         class: zip === selected ? 'picked' : lowest ? 'lowest' : '',
       });
+      if (prefix === 'clinic') dot.dataset.amount = money.format(price / 100);
       const title = shape('title', {});
       title.textContent = text;
       dot.append(title);

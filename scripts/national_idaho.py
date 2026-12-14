@@ -291,6 +291,61 @@ BLUE_RX = {
 }
 
 
+# These headings and line wraps belong to the digest-checked Idaho SBCs.
+# In the layout text, the 60% out-of-network column starts on the same line.
+BLUE_ROWS = {
+    "Outpatient mental health": "If you have mental Outpatient services",
+    "Rehabilitative PT and OT": "ReHabilitation Services",
+    "Medical equipment": "Durable Medical Equipment",
+    "Outpatient facility fee": "Facility fee (e.g., ambulatory surgery",
+    "Outpatient surgery professional fee": "Physician/surgeon fees",
+    "Inpatient hospital stay": "Facility fee (e.g., hospital room)",
+    "Inpatient physician and surgery fees": "Physician/surgeon fee",
+}
+
+
+def blue_cost(row, office=False):
+    first, sep, _ = row.partition(" 60% Coinsurance after")
+    if not sep:
+        raise ValueError("Missing Blue Cross of Idaho network column")
+    if first == "No charge after Deductible":
+        return rule("0d")
+    if m := re.fullmatch(r"(\d+%) Coinsurance after", first):
+        return rule(m[1] + "d")
+    if "does not apply" in row:
+        if m := re.fullmatch(r"(\d+%) Coinsurance, Deductible", first):
+            return rule(m[1])
+        if m := re.fullmatch(r"\$(\d+) Copay/visit, (Deductible|\d+%)", first):
+            return rule(m[1])
+        if office and first.startswith("No charge for office visit,"):
+            return rule("0")
+    raise ValueError("Review Blue Cross of Idaho cost " + first)
+
+
+def blue_services(plan, text):
+    limits = plan.setdefault("limits", {})
+    for service, label in BLUE_ROWS.items():
+        row = text.partition(label + " ")[2]
+        mental = service == "Outpatient mental health"
+        if mental:
+            row = row.partition("Inpatient services")[0]
+            note = "Office visit only. Facility and other services can cost more."
+            if "pediatric outpatient psychotherapy" in row:
+                note += " Pediatric outpatient psychotherapy may have no cost sharing."
+            limits[service] = {"note": note}
+        elif service == "Rehabilitative PT and OT":
+            row = row.partition("Habilitation Services")[0]
+            if "20 visit annual max." not in row:
+                raise ValueError("Review Blue Cross rehabilitation limits")
+            limits[service] = {"quantity": 20, "unit": "Visit(s) per Year"}
+        else:
+            row = row[:158]
+            if "Preauthorization required." not in row:
+                raise ValueError("Review Blue Cross preapproval rules")
+            limits[service] = {"note": "Preapproval required"}
+        plan["benefits"][service] = blue_cost(row, office=mental)
+
+
 def reductions(plan, texts):
     issuer = plan["issuer"]
     base = plan["ded"][0]
@@ -311,6 +366,7 @@ def reductions(plan, texts):
             if rx:
                 v["ded"].append(rx)
                 v["family"]["ded"].append([None, None])
+            blue_services(v, texts[key])
             if base == 3200:
                 svc["X-rays"] = rule([100, 50, 10][i])
             svc["Preferred generic drugs"] = rule(generic)
@@ -389,6 +445,7 @@ def base_plan(issuer, name, metal, texts):
         )
         summary(pid)
         svc = benefits(p, ded, limit, pcp, spec, urgent, er, lab, img, family=True)
+        blue_services(p, t)
         if ded in (2000, 3200, 5500):
             p["ded"].append({2000: 1000, 3200: 1200, 5500: 1100}[ded])
             p["family"]["ded"].append([None, None])

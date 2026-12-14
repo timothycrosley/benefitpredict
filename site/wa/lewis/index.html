@@ -7,14 +7,14 @@
     <title>Lewis County health plans and care costs · BenefitPredict</title>
     <meta name="description" content="Compare Lewis County marketplace plans, estimate your share of care and explore clinic prices. Free, open source and calculated in your browser." />
     <link rel="icon" href="../king/mark.svg" />
-    <link rel="stylesheet" href="../king/styles.css?v=a639ae4d76" />
+    <link rel="stylesheet" href="../king/styles.css?v=da62d77b1a" />
     <link rel="stylesheet" href="../king/family.css" />
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://benefitpredict.org/wa/lewis/">
     <meta property="og:title" content="BenefitPredict · Lewis County, WA">
     <meta property="og:description" content="Compare marketplace plans using your expected care, explore local clinic prices and check a bill.">
     <meta property="og:image" content="https://benefitpredict.org/wa/king/preview.png">
-    <meta property="og:image:alt" content="BenefitPredict. What will care cost in Lewis County, Washington?">
+    <meta property="og:image:alt" content="BenefitPredict. What could care cost in Lewis County, Washington?">
     <meta name="twitter:card" content="summary_large_image">
   </head>
   <body id="home" data-county="Lewis">
@@ -34,11 +34,11 @@
           <a id="freshness" href="#about-h" hidden>Cost data built <time id="cost-date"></time></a>
           <a id="enrollment-deadline" href="https://www.wahealthplanfinder.org/us/en/home-page.html" target="_blank" rel="noopener noreferrer" hidden></a>
         </div>
-        <h1 id="calculator-title" tabindex="-1">What will care cost?</h1>
+        <h1 id="calculator-title" tabindex="-1">What could care cost?</h1>
         <p>Compare marketplace plans, estimate care costs and find local providers.</p>
         <div class="modes" role="group" aria-label="What do you need?">
-          <button type="button" data-mode="choose"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h7v16H3zM14 4h7v16h-7zM6 9h1m10 0h1M6 13h1m10 0h1"/></svg>Compare 2027 plans</button>
-          <button type="button" data-mode="have"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v19l-4-2-3 2-3-2-4 2zM9 8h6m-6 4h6m-6 4h3"/></svg><span>Estimate care costs</span></button>
+          <button type="button" data-mode="choose"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h7v16H3zM14 4h7v16h-7zM6 9h1m10 0h1M6 13h1m10 0h1"/></svg><span>Compare <span class="wide-label">2027 </span>plans</span></button>
+          <button type="button" data-mode="have"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v19l-4-2-3 2-3-2-4 2zM9 8h6m-6 4h6m-6 4h3"/></svg><span>Estimate <span class="wide-label">care </span>costs</span></button>
           <button type="button" data-mode="find"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>Find care</button>
         </div>
       </div>
@@ -96,6 +96,15 @@
               <div class="met"><label for="met">Deductible met so far</label>
               <div class="money"><input id="met" type="number" min="0" step="any" inputmode="decimal" aria-describedby="met-hint" /></div>
               <p class="hint" id="met-hint">On some plans, flat copays count toward the yearly limit but not the deductible. If your insurer's site shows a lower deductible amount, enter it here.</p></div>
+            </details>
+            <details id="offlineTools">
+              <summary>Use this plan offline</summary>
+              <p class="small">Save this plan, year and area for offline estimates. Includes public prices and the selected benefit variant, which may reflect savings or family coverage. Excludes spending, searches, income and ages. Anyone with the file or access to this browser can see the plan and area.</p>
+              <p class="small">Save on this device, then open the offline app to add it to your home screen. Download a file for a backup or another device. Refresh the snapshot by exporting again.</p>
+              <button type="button" class="btn" data-offline="save">Save on this device</button>
+              <button type="button" class="btn secondary" data-offline="download">Download HTML file</button>
+              <p class="small" role="status" id="offlineStatus"></p>
+              <a class="small" href="/offline/">Open offline app &amp; saved plans</a>
             </details>
           </section>
           <section class="panel" aria-label="Choose care">
@@ -281,16 +290,16 @@
       <a class="btn" href="#home">Back to calculator</a>
     </main>
     <footer class="wrap foot">
-      <p>Made in Seattle by <a href="https://timothycrosley.com">Timothy Crosley</a>.</p>
       <p>Estimates run in your browser. No accounts, no tracking. <a href="https://github.com/timothycrosley/benefitpredict">Fully open source on GitHub</a></p>
       <p>Estimates only, provided as is with no warranty. Not insurance, medical, or legal advice. BenefitPredict is independent and not run by any insurer or the state.</p>
       <p><button type="button" class="link" id="feedback">Prepare feedback</button> · <a href="#contribute">Open source &amp; contributions</a></p>
       <p><span id="method-footer"><a href="#about-h">How estimates work</a> · </span><a href="./terms.html">Terms of use</a> · <a href="https://github.com/timothycrosley/benefitpredict/issues/new?template=wrong-estimate.yml">Report a wrong price or network</a></p>
+      <p class="project-credit">Made in Seattle by <a href="https://timothycrosley.com">Timothy Crosley</a>. Proceeds from games at <a href="https://pnw.kids">pnw.kids</a> help cover BenefitPredict’s domain and data processing costs. Anyone can <a href="https://github.com/timothycrosley/benefitpredict/fork">fork the project</a> and remove these references.</p>
     </footer>
     <dialog id="modal" aria-labelledby="modal-title">
       <form method="dialog"><h2 id="modal-title"></h2><button aria-label="Close">×</button></form>
       <div id="modal-content"></div>
     </dialog>
-    <script type="module" src="../king/app.js?v=8d3dc5ea69"></script>
+    <script type="module" src="../king/app.js?v=95682396da"></script>
   </body>
 </html>

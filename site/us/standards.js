@@ -242,7 +242,7 @@ function compareMassachusetts(plans) {
           : 'Enter prices and counts for each service.';
         continue;
       }
-      output.textContent = 'Care for the year · ' + money.format(costs.owe);
+      output.textContent = 'Estimated care for the year · ' + money.format(costs.owe);
       if (quote.validity.valid && quote.value !== '') {
         const total = Math.round(costs.owe * 100) + 12 * Math.round(quote.valueAsNumber * 100);
         output.textContent += ' · With premiums ' + money.format(total / 100);
@@ -258,7 +258,7 @@ function compareMassachusetts(plans) {
           : diff === 0
             ? 'The estimated annual totals are equal.'
             : (diff < 0 ? 'First' : 'Second') +
-              ' plan costs ' +
+              ' plan could cost ' +
               money.format(Math.abs(diff) / 100) +
               ' less per year for this care.';
   }
@@ -1208,7 +1208,7 @@ export async function show(box, fips, county, state, serviceArea) {
               (plan.catastrophic && plan.freeVisits[service]
                 ? 'First three primary and mental health visits combined free, then '
                 : free
-                  ? 'First visit free, then '
+                  ? 'First visit could cost $0, then '
                   : '') +
               (virtual.checked && plan.virtualConnect?.[service] ? 'Virtual Connect Plus · ' : '') +
               active.benefits[service] +
@@ -1225,7 +1225,7 @@ export async function show(box, fips, county, state, serviceArea) {
           return line;
         }),
       );
-      care.textContent = costs ? 'Care for the year · ' + money.format(costs.owe) : '';
+      care.textContent = costs ? 'Estimated care for the year · ' + money.format(costs.owe) : '';
       if (resolved.some((l) => l.info && !l.service))
         care.textContent = il
           ? 'Yearly total unavailable · confirm drug pricing'

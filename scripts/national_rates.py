@@ -147,7 +147,23 @@ CODES = {
 }
 
 
-def rate_filter(*, kaiser=False, specialist_af=False):
+# Display suffixes distinguish the same CPT code in an urgent care center
+# from an office. Never send these synthetic keys to a rate file reader.
+URGENT = {
+    code + "-UC": ("Urgent care", f"Urgent care, {visit} patient · {code}-UC")
+    for code, visit in (("99203", "new"), ("99213", "established"))
+}
+
+
+def catalog_matches(codes):
+    from national_uhc_rates import FACILITY
+
+    return (
+        CODES.keys() <= codes.keys() <= CODES.keys() | FACILITY.keys() | URGENT.keys()
+    )
+
+
+def rate_filter(*, kaiser=False, specialist_af=False, universal=False):
     # Match the exact setting and unit. Ambetter lists distinct prices by
     # location. Kaiser can include multiple settings in one schedule.
     office = "contains(places,'11')" if kaiser else "service_codes='11'"
@@ -159,14 +175,20 @@ def rate_filter(*, kaiser=False, specialist_af=False):
         if specialist_af
         else "''"
     )
+    # CMS CSTM-00 means one price covers every place of service. Some
+    # commercial schedules identify five-digit CPT as HCPCS Level I.
+    any_place = "service_codes='CSTM-00'" if universal else "false"
+    cpt = "billing_code_type='CPT'"
+    if universal:
+        cpt = f"({cpt} OR (billing_code_type='HCPCS' AND regexp_full_match(billing_code, '[0-9]{{5}}')))"
     allowed = ",".join(f"'{code}'" for code in CODES)
     return f"""
         billing_code in ({allowed}) AND (
-          (billing_code_type='CPT' AND modifiers={modifier} AND
-            CASE WHEN billing_code in ('45380','45385','43239','43235')
+          ({cpt} AND modifiers={modifier} AND
+            CASE WHEN {any_place} THEN true WHEN billing_code in ('45380','45385','43239','43235')
               THEN (contains(places,'22') OR contains(places,'24')) AND NOT contains(places,'11')
               ELSE ({office} OR ({lab} AND billing_code LIKE '8%')) END)
-          OR (billing_code_type='HCPCS' AND contains(places,'12') AND
+          OR (billing_code_type='HCPCS' AND ({any_place} OR contains(places,'12')) AND
             ((billing_code LIKE 'A%' AND modifiers='NU') OR
              (billing_code LIKE 'E%' AND modifiers='RR')))
         )

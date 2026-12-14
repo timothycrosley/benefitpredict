@@ -43,6 +43,22 @@ struct Args {
     /// Optional comma-separated billing codes to keep (omit to ingest ALL codes)
     #[arg(long)]
     codes: Option<String>,
+
+    /// Reject any provider reference outside this single named network.
+    #[arg(long)]
+    expected_network: Option<String>,
+
+    /// Retain only provider references explicitly listing the expected network.
+    #[arg(long, requires = "expected_network")]
+    filter_network: bool,
+
+    /// Require explicit outpatient eligibility for institutional price comparisons.
+    #[arg(long)]
+    outpatient_only: bool,
+
+    /// Also include unqualified inpatient MS-DRG prices, never inpatient CPT.
+    #[arg(long, requires = "outpatient_only")]
+    include_inpatient_drg: bool,
 }
 
 /// Flexible integer/string ID deserializer (handles i64, u64, f64, or numeric string).
@@ -136,6 +152,8 @@ struct ProviderGroup {
 
 #[derive(Deserialize)]
 struct ProviderReference {
+    #[serde(default)]
+    network_name: serde_json::Value,
     provider_group_id: FlexId,
     #[serde(default)]
     provider_groups: Vec<ProviderGroup>,
@@ -143,6 +161,10 @@ struct ProviderReference {
 
 #[derive(Deserialize)]
 struct NegotiatedPrice {
+    #[serde(default)]
+    setting: FlexStr,
+    #[serde(default)]
+    additional_information: serde_json::Value,
     #[serde(default, deserialize_with = "null_default")]
     negotiated_rate: f64,
     #[serde(default)]
@@ -162,12 +184,15 @@ struct NegotiatedRateBlock {
     /// TiC v1.0 files (e.g. CHPW) list providers inline instead of by reference.
     #[serde(default, deserialize_with = "null_default")]
     provider_groups: Vec<ProviderGroup>,
-    #[serde(default)]
+    // Some v1.1 feeds, including CDPHP, use the singular key for this array.
+    #[serde(default, alias = "negotiated_price")]
     negotiated_prices: Vec<NegotiatedPrice>,
 }
 
 #[derive(Deserialize)]
 struct InNetworkItem {
+    #[serde(default)]
+    negotiation_arrangement: FlexStr,
     #[serde(default)]
     billing_code: FlexStr,
     #[serde(default)]
@@ -414,6 +439,10 @@ impl RateProvidersWriter {
 }
 
 struct IngestState {
+    include_inpatient_drg: bool,
+    outpatient_only: bool,
+    filter_network: bool,
+    expected_network: Option<String>,
     prov_writer: ProviderWriter,
     rates_writer: RatesWriter,
     rp_writer: RateProvidersWriter,
@@ -440,6 +469,18 @@ impl<'de, 'a> de::DeserializeSeed<'de> for ProviderRefsSeq<'a> {
             fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> std::result::Result<(), A::Error> {
                 let mut groups = 0usize;
                 while let Some(pr) = seq.next_element::<ProviderReference>()? {
+                    if let Some(expected) = &self.0.expected_network {
+                        if self.0.filter_network {
+                            let names = pr.network_name.as_array()
+                                .ok_or_else(|| de::Error::custom("missing provider networks"))?;
+                            if !names.iter().any(|name| name.as_str() == Some(expected.as_str())) {
+                                continue;
+                            }
+                        } else if !matches!(pr.network_name.as_array().map(Vec::as_slice),
+                            Some([name]) if name.as_str() == Some(expected.as_str())) {
+                            return Err(de::Error::custom("unexpected provider network"));
+                        }
+                    }
                     groups += 1;
                     let pg_id = pr.provider_group_id.0;
                     for pg in pr.provider_groups {
@@ -498,7 +539,28 @@ impl<'de, 'a> de::DeserializeSeed<'de> for InNetworkSeq<'a> {
                         }
                     }
                     let code_type = item.billing_code_type.0;
-                    for nr in item.negotiated_rates {
+                    for mut nr in item.negotiated_rates {
+                        if self.0.outpatient_only && code_type == "MS-DRG" {
+                            if !self.0.include_inpatient_drg || item.negotiation_arrangement.0 != "ffs" {
+                                continue;
+                            }
+                            // A revenue-code restriction can mean just one component
+                            // of an admission. Reject mixed and conditional blocks.
+                            if nr.negotiated_prices.iter().any(|p| {
+                                p.setting.0 != "inpatient"
+                                    || p.negotiated_type.0 != "negotiated"
+                                    || p.billing_class.0 != "institutional"
+                                    || !p.service_code.is_empty()
+                                    || !p.billing_code_modifier.is_empty()
+                                    || !p.additional_information.as_str().is_some_and(|s| s.trim().is_empty())
+                            }) {
+                                continue;
+                            }
+                        } else if self.0.outpatient_only {
+                            nr.negotiated_prices.retain(|p| {
+                                matches!(p.setting.0.as_str(), "outpatient" | "both")
+                            });
+                        }
                         if nr.negotiated_prices.is_empty()
                             || (nr.provider_references.is_empty() && nr.provider_groups.is_empty()) {
                             continue;
@@ -529,6 +591,9 @@ impl<'de, 'a> de::DeserializeSeed<'de> for InNetworkSeq<'a> {
                                     &p.service_code.iter().map(|c| c.0.as_str()).collect::<Vec<_>>().join(","),
                                 )
                                 .map_err(de::Error::custom)?;
+                        }
+                        if self.0.expected_network.is_some() && !nr.provider_groups.is_empty() {
+                            return Err(de::Error::custom("inline group without network evidence"));
                         }
                         for pg in nr.provider_groups {
                             let (tin, bname) = match pg.tin {
@@ -626,6 +691,10 @@ fn main() -> Result<()> {
     });
 
     let mut state = IngestState {
+        outpatient_only: args.outpatient_only,
+        include_inpatient_drg: args.include_inpatient_drg,
+        expected_network: args.expected_network,
+        filter_network: args.filter_network,
         prov_writer: ProviderWriter::new(&args.out_dir.join("providers.parquet"))?,
         rates_writer: RatesWriter::new(&args.out_dir.join("rates.parquet"))?,
         rp_writer: RateProvidersWriter::new(&args.out_dir.join("rate_providers.parquet"))?,

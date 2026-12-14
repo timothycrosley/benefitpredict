@@ -52,7 +52,34 @@ def ingest(archive, folder):
         converted.unlink(missing_ok=True)
 
 
-def prices(folder, registry, state, *, specialist_af=False, derived=False):
+def prices(
+    folder,
+    registry,
+    state,
+    *,
+    specialist_af=False,
+    derived=False,
+    universal=False,
+    fee_schedule=False,
+    unspecified_place=False,
+    unique_only=False,
+    unique_clinicians=False,
+):
+    kind = "fee schedule" if fee_schedule else "derived" if derived else "negotiated"
+    predicate = rate_filter(
+        kaiser=True, specialist_af=specialist_af, universal=universal
+    )
+    unique = "HAVING count(distinct negotiated_rate)=1" if unique_only else ""
+    if unique_clinicians and not unique_only:
+        # A group can have a range of fees. An individual clinician needs a
+        # single unambiguous price for the procedure at this location.
+        unique = "HAVING NOT contains(business_name, ' · NPI ') OR count(distinct negotiated_rate)=1"
+    if unspecified_place:
+        # Reviewed Alliant professional records only. The reader has already
+        # required outpatient or both. Missing POS is never an office match.
+        predicate = """billing_code_type='CPT' AND billing_class='professional'
+            AND modifiers='' AND service_codes=''"""
+        unique = "HAVING count(distinct negotiated_rate)=1"
     # Kaiser lists multiple places of service per price. Use whole code tokens.
     return duckdb.sql(f"""
         WITH groups AS (
@@ -61,14 +88,14 @@ def prices(folder, registry, state, *, specialist_af=False, derived=False):
             WHERE state='{state}' AND length(business_name)>2
         ), rates AS (
             SELECT *,string_split(service_codes,',') places FROM '{folder}/rates.parquet'
-            WHERE negotiated_type='{"derived" if derived else "negotiated"}'
+            WHERE negotiated_type='{kind}'
             AND billing_class IN ('professional','both') AND negotiated_rate BETWEEN 1 AND 10000
         )
         SELECT county,business_name,city,postal,billing_code,round(median(negotiated_rate),2)
         FROM rates JOIN '{folder}/rate_providers.parquet' USING(rate_group_id)
         JOIN groups USING(provider_group_id)
-        WHERE {rate_filter(kaiser=True, specialist_af=specialist_af)}
-        GROUP BY ALL ORDER BY 1,5,6,2,3,4
+        WHERE {predicate}
+        GROUP BY ALL {unique} ORDER BY 1,5,6,2,3,4
     """).fetchall()
 
 

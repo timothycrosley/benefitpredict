@@ -557,9 +557,6 @@ dialog:has(.example-guide) { padding-bottom: 0; }
   .modes button { padding-inline: 5px; }
   .modes svg { display: none; }
 }
-@media (max-width: 460px) {
-  .modes button { font-size: 13px; line-height: 1.25; padding: 12px 2px; }
-}
 
 /* Comparison tools and data notes */
 .start-here { color: var(--muted); margin: 0 0 14px; }
@@ -681,10 +678,22 @@ dialog:has(.community) { width: min(94%, 640px); }
   #find { padding:14px }
   #place-types .chip { padding-inline:10px }
 }
-@media(max-width:620px) {
-  .modes { display:grid; grid-template-columns:1fr 1fr }
-  .modes button { font-size:14px; padding:10px 1px; border-radius:10px; min-height:44px }
-  .modes svg { display:none }
+@media (max-width: 620px) {
+  .modes {
+    display: grid;
+    grid-template-columns: 1.15fr 1.15fr .85fr;
+    width: 100%;
+    gap: 3px;
+  }
+  .modes button {
+    min-width: 0;
+    min-height: 46px;
+    padding: 10px 1px;
+    border-radius: 10px;
+    font-size: clamp(13px, 3.85vw, 16px);
+    line-height: 1.25;
+  }
+  .modes .wide-label { display: none; }
 }
 
 .ranking-info summary {
@@ -697,3 +706,13 @@ dialog:has(.community) { width: min(94%, 640px); }
 }
 .ranking-info p { font-size: 0.94rem; margin: 0 0 12px; }
 .best .ranking-info summary:focus-visible { outline-color: white; }
+
+.project-credit { max-width: 86ch; margin: 12px 0 0; color: var(--muted); font-size: .875rem; line-height: 1.55; }
+
+#offlineTools { margin-top: 12px; }
+#offlineTools summary { font-size: 14px; color: var(--brand); }
+#offlineTools button { display: block; width: 100%; margin: 8px 0; font-size: 14px; }
+#offlineTools button.secondary { background: var(--tint); color: var(--brand); }
+#offlineTools p { margin: 8px 0; }
+#offlineTools button:disabled { opacity: .65; cursor: wait; }
+#offlineStatus a { display: block; font-weight: 700; padding: 8px 0; }

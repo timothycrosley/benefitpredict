@@ -163,6 +163,64 @@ async function load(name) {
   return res.json();
 }
 
+// Snapshot the selected benefit variant only. Never copy the household, saved answers or bill.
+async function offlineSnapshot() {
+  const { plan, design } = myPlan();
+  const { year } = state;
+  const variant = mine().csr || "";
+  const network = net(plan);
+  const prices = await load("clinic-prices");
+  const services = [...items.values()].map(it => {
+    const listed = E.asListed(plan, E.byVideo(plan, it, false));
+    const { benefit, cash, facility, free, insulin, noChargeExam, preventive, rule, uncovered, any_generic, found } = listed;
+    const sites = [];
+    for (const row of prices[it.id] || []) {
+      const rate = rateFor(row, network);
+      if (!rate.price || rate.blueCard) continue;
+      const clinic = clinics[row[0]];
+      const fee = clinic.h ? it.hospital?.typical || 0 : 0;
+      sites.push([clinic.n + " · " + clinic.c, rate.price,
+        (rate.est ? "Estimated clinic price from other schedules." : "Published clinic price.") +
+        (fee ? " Includes a modeled hospital charge in the estimate." : ""), fee]);
+    }
+    sites.sort((a,b) => a[1] - b[1]);
+    const rates = it.price?.[network];
+    const source = it.group === "rx" ? "Estimated pharmacy price" : rates?.statewide
+      ? "Washington price estimate" : rates && rates.n < 3 ? "Limited pricing data · approximate price" : "Typical area price";
+    const note = [
+      facility && "The total includes a modeled facility charge.",
+      found?.pa && "Preapproval required. The estimate assumes approval.",
+      found?.st && "Step therapy applies.", found?.ql && "Quantity limits apply.",
+      uncovered && "Not listed as covered. Estimated full price.",
+      it.group === "rx" && !any_generic && !uncovered && found?.tier == null && "Drug coverage unverified. Confirm the tier and restrictions.",
+      found?.conditional, design.assumed?.includes(benefit) && "Estimated using a similar benefit."
+    ].filter(Boolean).join(" ");
+    return {
+      name: it.name, terms: [...(it.codes || []), care.groups[it.group], it.aliases || ""].join(" "),
+      used: { benefit, cash, facility, free, insulin, noChargeExam, preventive, rule, uncovered, any_generic },
+      price: E.priceFor(it, network), fee: facility ? care.facility[facility].typical : 0,
+      sites, source, note
+    };
+  });
+  return {
+    region: "WA-" + county, area: localLabel + ", WA", year, variant, built: meta.built, id: plan.id,
+    title: planLabel(plan) + (variant ? " · Silver " + variant : ""), design, services,
+    note: [design.stale, design.partial_csr && "Some reduced Silver amounts are approximate.",
+      plan.csr === "unknown" && "Base Silver benefits only. Reduced benefits unverified."].filter(Boolean).join(" ")
+  };
+}
+
+$('offlineTools').addEventListener('click', async event => {
+  const button = event.target.closest('button[data-offline]');
+  if (!button) return;
+  try {
+    const tools = await import('/offline/export.js');
+    await tools.runExport(button, offlineSnapshot);
+  } catch {
+    $('offlineStatus').textContent = 'Connect to the internet to prepare the offline calculator.';
+  }
+});
+
 async function clinicPrices(id) {
   priceBundle ??= load("clinic-prices").catch(err => { priceBundle = null; throw err; });
   const table = (await priceBundle)[id];
@@ -296,26 +354,26 @@ function explain(c, design, rx = false) {
   const what = ROW_NAMES[c.row];
   const ded = usd0(c.row.startsWith("rx") && design.rx_deductible ? design.rx_deductible : design.deductible);
   switch (c.why) {
-    case "uncovered": return "This isn't on your plan's drug list, so you'd pay the full price. It wouldn't count toward your deductible or out-of-pocket limit.";
+    case "uncovered": return "This drug wasn’t found on the plan’s list. The estimate assumes you could pay full price, with no credit toward your deductible or out-of-pocket limit.";
     case "visitLimit": return "This exceeds the estimated visit allowance. We use the full price outside the deductible and spending limit. Verify the actual rate and possible exceptions.";
     case "breastExam": return "This assumes a covered in-network diagnostic mammogram to evaluate an abnormal finding.";
-    case "preventive": return rx ? "Your plan covers this as preventive care, at no cost to you." : "This estimate assumes $0 for eligible in-network preventive care. If the visit turns into treating a problem, that part can be billed.";
+    case "preventive": return rx ? "This estimate assumes $0 if the plan covers this drug as preventive care." : "This estimate assumes $0 for eligible in-network preventive care. If the visit turns into treating a problem, that part can be billed.";
     case "first": {
       const offer = design.first.find((f) => f.rows.includes(c.row));
       const kinds = new Intl.ListFormat("en", { type: "disjunction" }).format(offer.rows.map((row) => ROW_NAMES[row].replace(/ visit$/, "")));
       const later = E.claim({ ...design, first: [] }, E.newYear(design, mine()), c.row, c.allowed).owe;
-      return `Your plan ${offer.copay ? `charges only ${usd0(offer.copay)} each for` : "makes"} the first ${offer.count} ${kinds} visits each year${offer.copay ? "" : " free"}, in person included. If you've already used those, you'd owe ${usd(later)} for this visit.`;
+      return `The estimate uses ${usd0(offer.copay || 0)} per visit for the first ${offer.count} ${kinds} visits each year, including in-person visits. If you've already used those, you could owe ${usd(later)} for this visit.`;
     }
-    case "insulin": return "Insulin is capped at $35 for a 30-day supply, with no deductible.";
-    case "limit": return "You've reached your out-of-pocket limit for the year, so your plan covers the rest.";
-    case "copay": if (c.row === "inpatient") return `The hospital copay is ${usd0(rule.copay)} a day. You don't need to meet the deductible first.`;
-      return c.copay === c.allowed && c.allowed && c.copay < rule.copay ? `The price is below your ${usd0(rule.copay)} copay, so you pay the price.` : `Your plan charges a flat ${what} copay. You don't need to meet the deductible first.`;
-    case "coinsurance": return `You pay ${Math.round(rule.coins * 100)}% of the price. You don't need to meet the deductible first.`;
-    case "deductible": return `You haven't met your ${ded} deductible, so you pay the full negotiated price.`;
-    case "split": return `Part of this finishes your ${ded} deductible. The rest is shared: ${describeRule({ ...rule, ded: false })}.`;
+    case "insulin": return "This estimate uses a $35 cap for a 30-day insulin supply, with no deductible.";
+    case "limit": return "Based on the spending entered, you may have reached your annual out-of-pocket limit. You could owe $0 for this covered care.";
+    case "copay": if (c.row === "inpatient") return `The hospital copay could be ${usd0(rule.copay)} a day, even before you meet the deductible.`;
+      return c.copay === c.allowed && c.allowed && c.copay < rule.copay ? `The estimated price is below your ${usd0(rule.copay)} copay, so you could pay the lower amount.` : `A flat ${what} copay could apply even before you meet the deductible.`;
+    case "coinsurance": return `You could pay ${Math.round(rule.coins * 100)}% of the price even before you meet the deductible.`;
+    case "deductible": return `If you haven’t met your ${ded} deductible, you could pay the full negotiated price.`;
+    case "split": return `Part of this cost could bring you to your ${ded} deductible. Estimated share of the rest: ${describeRule({ ...rule, ded: false })}.`;
     default: return rule.copay > c.copay && c.copay === c.allowed
-      ? `Your deductible is met. The ${what} copay is up to ${usd0(rule.copay)}, but never more than the price.`
-      : `Your deductible is met, so you pay ${"copay" in rule && rule.copay ? "a " : ""}${describeRule({ ...rule, ded: false })}.`;
+      ? `After the deductible, the estimated ${what} copay is the lower of ${usd0(rule.copay)} and the price.`
+      : `After the deductible, you could pay ${"copay" in rule && rule.copay ? "a " : ""}${describeRule({ ...rule, ded: false })}.`;
   }
 }
 
@@ -324,11 +382,11 @@ function claimTable(c, design, title, estimated = false) {
   const rule = design.rules[c.row];
   return `<table class="lines">${title ? `<caption>${esc(title)}</caption>` : ""}<tbody>
     ${row("", c.why === "uncovered" ? "Pharmacy price" : estimated ? "Estimated price" : "Negotiated price", usd(c.allowed))}
-    ${row("", "Your plan pays", c.planPays ? `−${usd(c.planPays)}` : usd(0))}
-    ${c.deductible ? row("sub", "Goes to your deductible", usd(c.deductible)) : ""}
+    ${row("", "Estimated plan share", c.planPays ? `−${usd(c.planPays)}` : usd(0))}
+    ${c.deductible ? row("sub", "Estimated deductible credit", usd(c.deductible)) : ""}
     ${c.copay ? row("sub", "Copay", usd(c.copay)) : ""}
     ${c.coinsurance ? row("sub", `Coinsurance (${Math.round(rule.coins * 100)}%)`, usd(c.coinsurance)) : ""}
-    ${title ? row("total", "You owe", usd(c.owe)) : ""}
+    ${title ? row("total", "You could owe", usd(c.owe)) : ""}
   </tbody></table>`;
 }
 
@@ -400,7 +458,7 @@ function drawStanding(design) {
   const now = E.newYear(design, mine());
   const bar = (label, value, max) => `<div><p class="small">${label}: <b>${usd0(value)}</b> of ${usd0(max)}${value >= max ? " ✓" : ""}</p><div class="meter"><i style="width:${(value / max) * 100}%"></i></div></div>`;
   $("standing").innerHTML = `${design.deductible ? bar("Deductible", now.deductible, design.deductible) : ""}${design.rx_deductible ? bar("Drug deductible", now.rxDeductible, design.rx_deductible) : ""}${bar("Out-of-pocket limit", now.oop, design.oop_max)}
-    ${now.oop >= design.oop_max ? `<p class="done">You've reached your limit. Covered in-network care is free for the rest of ${state.year}.</p>` : ""}`;
+    ${now.oop >= design.oop_max ? `<p class="done">Based on the amount entered, you may have reached your limit. You could owe $0 for covered in-network care for the rest of ${state.year}.</p>` : ""}`;
 }
 
 /** The extra a hospital's own fee would cost on this plan, from its cheaper to its pricier end. */
@@ -446,7 +504,7 @@ function drawEob(it, plan, design, chosen) {
   if (design.partial_csr) notes.push("We use the reduced Silver deductible and spending limit from CMS, with base-plan copays and coinsurance. Your share may be lower. Verify your exact variant.");
   if (design.stale) notes.push(design.stale);
   if (plan.carrier === "kaiser_nw" && design.tip && it.benefit === "surgery" && !it.facility && !atHospital) {
-    notes.push("This estimate covers the doctor’s fee only. Your plan groups outpatient surgery with a facility charge. Ask the office how it will bill this procedure.");
+    notes.push("This estimate covers the doctor’s fee only. Your plan groups outpatient surgery with a facility charge. Ask the office how it expects to bill this procedure.");
   }
   if (claims.some((c) => design.assumed?.includes(c.row))) notes.push(`This plan's benefit summary doesn't spell out its ${ROW_NAMES[it.benefit]} share, so we used the closest match. Confirm it with ${carrier(plan.carrier).name}.`);
   if (!chosen && estimate?.statewide) notes.push(`No local prices matched this service. This uses a statewide benchmark across insurers. Ask the clinic for a quote.`);
@@ -457,7 +515,7 @@ function drawEob(it, plan, design, chosen) {
     : blueCardNote(it));
   if (chosen?.est) notes.push(`This clinic appears in ${carrier(plan.carrier).name}’s rate file without a price for this service. Confirm its network status. This estimate is ${chosen.est.from === "BlueCard" ? "its BlueCard price, the best match we have" : "the middle of what other insurers pay the same clinic"}. Published prices there run from ${usd0(chosen.est.low)} to ${usd0(chosen.est.high)}, so ask before you go.`);
   const video = videoCost(it, plan, design, price, owe);
-  if (atHospital && extra?.high >= 1) notes.unshift(`This is a hospital system. At the hospital or a hospital-owned site, expect a separate facility fee: ${extra.text} more for you. Ask if a freestanding site would avoid it.`);
+  if (atHospital && extra?.high >= 1) notes.unshift(`This is a hospital system. At the hospital or a hospital-owned site, a separate facility fee could add ${extra.text} to your cost.`);
   else if (atHospital && it.benefit === "lab") notes.unshift("This is a hospital system. Hospital labs often charge several times more than Labcorp or Quest, and some plans add a facility fee.");
   else if (atHospital && ["pcp", "specialist", "mental", "pt", "allergy"].includes(it.benefit)) notes.unshift("This is a hospital system. Some hospital-owned clinics add a facility fee to a visit. Ask before you book.");
   else if (!chosen && extra?.high >= 1) notes.unshift(`Having this done at a hospital usually adds a facility fee: ${extra.text} more on your plan. This price is for a freestanding clinic.`);
@@ -477,13 +535,13 @@ function drawEob(it, plan, design, chosen) {
     ${combined ? `<div class="prevention-tip">${esc(it.note)} Separate billing for a preventive colonoscopy can change this estimate.</div>` : ""}
     ${["colonoscopy_dx","endoscopy","colonoscopy"].includes(it.id) ? '<p><button class="link" data-item="combined_scopes">Estimate a same-day diagnostic colonoscopy and upper endoscopy →</button></p>' : ""}
     ${claims.map((c, i) => claimTable(c, design, titles[i], combined || Boolean(chosen?.est || (!chosen && estimate?.est)))).join("")}
-    ${video === null ? `<p class="owe"><span>You'd owe</span><strong>${usd(owe)}</strong></p>` : `<div class="either">
-      <p class="owe"><span>You'd owe in person</span><strong>${usd(owe)}</strong></p>
-      <p class="owe video"><span>You'd owe by video</span><strong>${usd(video)}</strong></p>
+    ${video === null ? `<p class="owe"><span>You could owe</span><strong>${usd(owe)}</strong></p>` : `<div class="either">
+      <p class="owe"><span>You could owe in person</span><strong>${usd(owe)}</strong></p>
+      <p class="owe video"><span>You could owe by video</span><strong>${usd(video)}</strong></p>
     </div>
     <p>${videoTerms(plan)} Everything else on this page is for an in-person visit.</p>`}
-    ${combined ? `<p class="small" id="scope-alternative">If the facility also billed the typical upper endoscopy fee of ${usd(care.facility.endoscopy.typical)}, your estimated total would be <strong>${usd(owe + E.claim(design, {...year}, "facility", care.facility.endoscopy.typical).owe)}</strong>. Ask whether your plan discounts the second scope or charges a separate copay.</p>` : ""}
-    ${free ? `<p>${regenceVideoBenefit(plan) ? videoTerms(plan) : `${esc(carrier(plan.carrier).name)}'s own virtual care service is free on this plan.`}</p>` : [...new Set(claims.map((c) => explain(c, design, it.group === "rx")))].map((t) => `<p>${esc(t)}</p>`).join("")}
+    ${combined ? `<p class="small" id="scope-alternative">If the facility also billed the typical upper endoscopy fee of ${usd(care.facility.endoscopy.typical)}, your estimated total could be <strong>${usd(owe + E.claim(design, {...year}, "facility", care.facility.endoscopy.typical).owe)}</strong>. Ask whether your plan discounts the second scope or charges a separate copay.</p>` : ""}
+    ${free ? `<p>${regenceVideoBenefit(plan) ? videoTerms(plan) : `${esc(carrier(plan.carrier).name)} could cover this visit at $0 through its own virtual care service.`}</p>` : [...new Set(claims.map((c) => explain(c, design, it.group === "rx")))].map((t) => `<p>${esc(t)}</p>`).join("")}
     ${it.tierSet ? '<p class="note">This bill uses your tier override for this plan and year. The published drug list is shown below.</p>' : ""}
     ${it.group === "rx" && !it.any_generic ? drugStatus(it, plan, design) : ""}
     ${design.deductible ? `<p class="small muted" style="margin:14px 0 0">Deductible after this: ${usd0(used)} of ${usd0(design.deductible)}</p><div class="meter"><i style="width:${(used / design.deductible) * 100}%"></i></div>` : ""}
@@ -626,9 +684,9 @@ function drawClinics(it, plan, design, priced, failed) {
   const shown = [...matches.filter((r) => r.yours), ...matches.filter((r) => !r.yours)];
   const spread = near.length ? near.at(-1).owe - near[0].owe : 0;
   const headline = !near.length ? "No priced clinics that close. Try a wider distance."
-    : near.at(-1).owe === 0 ? "You'd owe nothing at any of these."
-    : spread < 1 ? `You'd owe about ${usd(near[0].owe)} at any of these.`
-    : `You'd owe ${usd0(near[0].owe)} to ${usd0(near.at(-1).owe)}${E.byVideo(plan, it, true).video ? " in person" : ""}, depending on where you go.`;
+    : near.at(-1).owe === 0 ? "You could owe nothing at any of these."
+    : spread < 1 ? `You could owe about ${usd(near[0].owe)} at any of these.`
+    : `You could owe ${usd0(near[0].owe)} to ${usd0(near.at(-1).owe)}${E.byVideo(plan, it, true).video ? " in person" : ""}, depending on where you go.`;
 
   const active = document.activeElement?.id;
   const caret = document.activeElement?.selectionStart;
@@ -696,7 +754,7 @@ function drugStatus(it, plan, design) {
   const full = usd(Math.min(it.price, it.cash ?? it.price));
   const line = (cls, title, text) => `<li class="${cls}"><b>${title}</b> ${text}</li>`;
   const out = [];
-  if (found.out) out.push(line("no unlisted", "Not on this plan's drug list.", `You'd pay full price, about ${full}, unless ${esc(name)} approves an exception. Your prescriber can ask for one.`));
+  if (found.out) out.push(line("no unlisted", "Not on this plan's drug list.", `You could pay full price, about ${full}, unless ${esc(name)} approves an exception. Your prescriber can ask for one.`));
   else if (found.medical) out.push(line("maybe", "Check medical benefits.", "The list points to medical coverage. The pharmacy estimate here may miss clinic charges and different cost sharing."));
   else if (found.other) out.push(line("maybe", "Listed only in other strengths or forms.", "This estimate uses the usual tier."));
   else if (found.unsure) out.push(line("maybe", "We couldn't confirm this one.", "The drug list mentions it, but not clearly. Check before you fill it. This estimate uses the usual tier."));
@@ -741,7 +799,7 @@ function drawPharmacy(it, plan, design) {
       <li><div class="clinic"><b>${listed.uncovered ? "Estimated pharmacy cost" : E.coverage(plan, it)?.pa ? "With plan approval" : listed.found?.risk ? "If covered in network" : "At an in-network pharmacy"}</b><span class="amt">${usd(baseline)}</span><small>${esc(listed.uncovered ? "not on the drug list" : describeRule(it.insulin ? { copay: E.INSULIN_CAP, ded: false } : listed.preventive ? { copay: 0, ded: false } : design.rules[listed.benefit]))}</small><small>30 days</small></div></li>
       ${it.cash ? `<li><div class="clinic"><b><a href="${esc(it.cash_url)}">Cost Plus Drugs</a>, paying cash</b><span class="amt">${usd(it.cash)}</span><small>By mail, shipping included.</small><small>30 days</small></div></li>` : ""}
     </ul>
-    <p>${saves >= 2 ? `Cost Plus is about ${usd(saves)} less for this fill.` : saves > -2 && it.cash ? "The two cost about the same." : it.cash ? `The ${listed.uncovered ? "pharmacy estimate" : "plan price"} is about ${usd(-saves)} less for this fill.` : it.any_generic ? "Pick your exact medicine to compare a cash price." : "No cash alternative on file for this one. Ask the pharmacist for a discount-card price."}</p>
+    <p>${saves >= 2 ? `Cost Plus could cost about ${usd(saves)} less for this fill.` : saves > -2 && it.cash ? "The two could cost about the same." : it.cash ? `The ${listed.uncovered ? "pharmacy estimate" : "plan price"} is about ${usd(-saves)} less for this fill.` : it.any_generic ? "Pick your exact medicine to compare a cash price." : "No cash alternative on file for this one. Ask the pharmacist for a discount-card price."}</p>
     ${it.cash ? `<p class="small muted">${cashNote}</p>` : ""}
     <p class="small"><a href="https://arrayrxcard.com/" target="_blank" rel="noreferrer">Compare ArrayRx cash prices ↗</a> ·
       <a href="https://www.hca.wa.gov/about-hca/programs-and-initiatives/prescription-drug-program/how-participate" target="_blank" rel="noreferrer">Washington discount card</a>.
@@ -1319,7 +1377,7 @@ function planRow(r) {
   return `<div class="plan-wrap">
     <input type="checkbox" data-select="${plan.id}" aria-label="Compare ${esc(planLabel(plan))}" ${selected.has(plan.id) ? "checked" : ""}>
     <details class="plan"><summary>
-      <div><b>${esc(planLabel(plan))}</b><br /><span class="small muted">${esc(tags)}${r.kept.length ? ` · ${r.kept.length - r.missing} of ${r.kept.length} provider matches · other matches unknown` : ""}${state.sort === "fit" ? ` · ${matches(r).count}/${matches(r).total} total matches` : ""}${r.help.csr && plan.csr === "unknown" ? ' <span class="tag warn">Silver savings missing</span>' : ""}${quality.borrowed.length ? ` <span class="tag warn" title="${esc(pricingNote)}">Limited pricing data</span>` : ""}${quality.risk.length ? ' <span class="tag warn">Check drug coverage</span>' : ""}${r.savings.state > 0 ? ` <span class="tag">State savings</span>` : ""}${r.help.csr && plan.csr === "standard" ? ` <span class="tag">Silver ${r.help.csr}</span>` : ""}${r.videoSaves >= 1 ? ` <span class="tag">Video saves ${usd0(r.videoSaves)}</span>` : ""}${approvals.length ? ` <span class="tag warn">Preapproval required · ${approvals.length}</span>` : ""}${unlisted(run).length ? ` <span class="tag unlisted">${unlisted(run).length === 1 ? `${esc(unlisted(run)[0].item.name.split(" ")[0])} not on list` : `${unlisted(run).length} medicines not on list`}</span>` : ""}</span>${r.stores.length ? `<span class="benefit-label${r.listedCount < r.stores.length ? " pending" : ""}">${storeSummary(r)}</span>` : ""}${r.total < r.gross.total ? `<span class="benefit-label">${esc(r.program.name)} · −${usd0(r.gross.total - r.total)} estimated</span>` : highlights.length ? `<span class="benefit-label">${esc(highlights[0].label)}</span>` : ""}</div>
+      <div><b>${esc(planLabel(plan))}</b><br /><span class="small muted">${esc(tags)}${r.kept.length ? ` · ${r.kept.length - r.missing} of ${r.kept.length} provider matches · other matches unknown` : ""}${state.sort === "fit" ? ` · ${matches(r).count}/${matches(r).total} total matches` : ""}${r.help.csr && plan.csr === "unknown" ? ' <span class="tag warn">Silver savings missing</span>' : ""}${quality.borrowed.length ? ` <span class="tag warn" title="${esc(pricingNote)}">Limited pricing data</span>` : ""}${quality.risk.length ? ' <span class="tag warn">Check drug coverage</span>' : ""}${r.savings.state > 0 ? ` <span class="tag">State savings</span>` : ""}${r.help.csr && plan.csr === "standard" ? ` <span class="tag">Silver ${r.help.csr}</span>` : ""}${r.videoSaves >= 1 ? ` <span class="tag">Video could save ${usd0(r.videoSaves)}</span>` : ""}${approvals.length ? ` <span class="tag warn">Preapproval required · ${approvals.length}</span>` : ""}${unlisted(run).length ? ` <span class="tag unlisted">${unlisted(run).length === 1 ? `${esc(unlisted(run)[0].item.name.split(" ")[0])} not on list` : `${unlisted(run).length} medicines not on list`}</span>` : ""}</span>${r.stores.length ? `<span class="benefit-label${r.listedCount < r.stores.length ? " pending" : ""}">${storeSummary(r)}</span>` : ""}${r.total < r.gross.total ? `<span class="benefit-label">${esc(r.program.name)} · −${usd0(r.gross.total - r.total)} estimated</span>` : highlights.length ? `<span class="benefit-label">${esc(highlights[0].label)}</span>` : ""}</div>
       ${fig("Premium/mo", r.monthly, "monthly")}${fig("Your care", r.care)}${fig("Best case", r.best, "best")}${fig("Expected", r.total, "total")}${fig("Worst case", r.worst, "worst")}
     </summary><div class="body">
       ${approvalNotice(plan, approvals)}
@@ -1339,7 +1397,7 @@ function planRow(r) {
         <tr><th scope="row">Full price</th><td>${usd(r.savings.full)}</td></tr>
         ${r.savings.credit ? `<tr><th scope="row">Federal tax credit</th><td>−${usd(r.savings.credit)}</td></tr>` : ""}
         ${r.savings.state ? `<tr><th scope="row">Cascade Care Savings</th><td>−${usd(r.savings.state)}</td></tr>` : ""}
-        <tr class="total"><th scope="row">You pay</th><td>${usd(r.monthly)}</td></tr></tbody></table>` : ""}
+        <tr class="total"><th scope="row">Estimated monthly premium</th><td>${usd(r.monthly)}</td></tr></tbody></table>` : ""}
       ${run.lines.length ? `<table class="lines"><caption>Care</caption><tbody>${run.lines.map((l) => `<tr><th scope="row">${esc(l.item.name)} <span class="muted">×${l.qty}</span>${l.item.video ? ` <span class="tag">Video</span>` : ""}${drugTags(l.item, l.qty)}</th><td>${usd(l.owe)}</td></tr>`).join("")}<tr class="total"><th scope="row">Your share of care</th><td>${usd(run.owe)}</td></tr></tbody></table>` : ""}
       ${r.videoSaves >= 1 ? `<p class="small">${videoTerms(plan, false)} This assumes every visit tagged Video can be done that way.</p>` : ""}
       ${run.lines.some((l) => l.item.found) ? `<p class="small">${care.lists[plan.drugs] ? `Medicines use ${listLink(plan, "this plan's drug list")}.` : "No verified drug list. We used estimated tiers. Check with your insurer."} A missing preapproval flag doesn’t confirm unrestricted coverage. Cash prices and uncovered fills don’t count toward your limits in this estimate.</p>` : ""}
@@ -1439,7 +1497,7 @@ function drawAbout() {
   <section class="panel"><h2>Prices and coverage</h2><ul>
     <li><strong>Clinic prices</strong> come from the rate files insurers must publish by federal law. We matched them to ${plural(meta.clinics, localLabel + " clinic")} and suppliers, giving ${meta.prices.toLocaleString("en-US")} prices.</li>
     <li><strong>Plans and premiums</strong> are the ${meta.plans} ${localLabel} plans and 2027 rates approved by the <a href="https://www.insurance.wa.gov/insurance-resources/health-insurance/health-insurance-coverage/individual-and-family-health-plans-premiums">state insurance commissioner</a>.</li>
-    <li><strong>Family estimates</strong> track spending per person against the household limit. Assign each service to a person or split repeat visits evenly. Visits are spaced through the period. Sequence can change what you owe.</li>
+    <li><strong>Family estimates</strong> track spending per person against the household limit. Assign each service to a person or split repeat visits evenly. Visits are spaced through the period. The order of visits can change what you could owe.</li>
     <li><strong>Close calls</strong> flag plans within $100 of the lowest estimated total. Lower and higher price scenarios use the same amount of care. These are examples, not guaranteed bounds.</li>
     <li><strong>Most matches</strong> counts each provider appearing in rate files, each verified pharmacy listing and each exact medicine with no flagged restrictions. A missing record can lower the count. Ties favor lower estimated cost.</li>
     <li><strong>Your share</strong> follows each plan's official benefit summary, including the deductible, copays, coinsurance and yearly limit.</li>
@@ -1969,6 +2027,7 @@ function privacySettings() {
     <p>Map searches and distance calculations stay in your browser. Selecting Directions opens Google Maps with the facility address.</p>
     <label class="check"><input type="checkbox" id="remember" ${remember ? "checked" : ""}> Remember my details on this device</label>
     <p class="small">This includes ages, income, pregnancy selection, selected examples, care assignments, timing, reward settings, care, providers, pharmacies, travel states, ZIP code and spending. Leave this off on shared devices. Turning it off removes previously saved details. The federal tax credit eligibility answer is never saved.</p>
+    <p class="small">Offline plans are separate. Manage them in the <a href="/offline/">offline app</a>. Delete downloaded files separately.</p>
     <button class="link" id="forget">Remove saved details</button>
     <p role="status" id="saved"></p><a href="./terms.html">Terms of use</a>`);
   $("forget").onclick = () => {
@@ -2219,8 +2278,8 @@ function wireComparison(plans) {
     const max = ["therapy","pcp","specialist"].includes(item.id) ? 52 : 12;
     const hit = crossing(plans.map(r => r.total), n => plans.map(r => alternateTotal(r,[{item,qty:n}])),max);
     $("cross-result").textContent = hit
-      ? `At ${hit.n} additional visits or fills, ${planLabel(plans[hit.other].plan)} first costs less than ${planLabel(plans[hit.winner].plan)} (${usd(hit.totals[hit.other])} vs ${usd(hit.totals[hit.winner])}). The order may change again.`
-      : `No other compared plan has a lower total with 1–${max} additional visits or fills.`;
+      ? `At ${hit.n} additional visits or fills, ${planLabel(plans[hit.other].plan)} first shows a lower estimated cost than ${planLabel(plans[hit.winner].plan)} (${usd(hit.totals[hit.other])} vs ${usd(hit.totals[hit.winner])}). The order may change again.`
+      : `No other compared plan has a lower estimated total with 1–${max} additional visits or fills.`;
   };
 }
 

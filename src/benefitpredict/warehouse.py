@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import shutil
+import ssl
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
@@ -50,6 +51,7 @@ def download_mrf(
     dest_path: Path,
     *,
     force: bool = False,
+    verify: ssl.SSLContext | None = None,
     on_progress: Callable[[int, int | None], None] | None = None,
 ) -> Path:
     """Download an MRF file once to local disk with atomic temp-file rename."""
@@ -60,7 +62,7 @@ def download_mrf(
     tmp_path = dest_path.with_suffix(dest_path.suffix + ".part")
     downloaded = 0
 
-    with httpx.Client(timeout=httpx.Timeout(60.0, read=600.0), follow_redirects=True) as client:
+    with httpx.Client(timeout=httpx.Timeout(60.0, read=600.0), follow_redirects=True, verify=verify or True) as client:
         with client.stream("GET", url) as resp:
             resp.raise_for_status()
             total_hdr = resp.headers.get("content-length")
@@ -81,6 +83,10 @@ def run_rust_ingest(
     carrier_out_dir: Path,
     *,
     codes: list[str] | None = None,
+    expected_network: str | None = None,
+    filter_network: bool = False,
+    outpatient_only: bool = False,
+    include_inpatient_drg: bool = False,
 ) -> dict:
     """Invoke the compiled Rust `benefitpredict-ingest` binary to convert a raw MRF into Parquet tables."""
     import json
@@ -94,6 +100,14 @@ def run_rust_ingest(
         "--out-dir",
         str(carrier_out_dir),
     ]
+    if outpatient_only:
+        cmd.append("--outpatient-only")
+    if include_inpatient_drg:
+        cmd.append("--include-inpatient-drg")
+    if filter_network:
+        cmd.append("--filter-network")
+    if expected_network:
+        cmd.extend(["--expected-network", expected_network])
     if codes:
         cmd.extend(["--codes", ",".join(c.upper().strip() for c in codes)])
 

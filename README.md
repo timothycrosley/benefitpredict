@@ -173,6 +173,14 @@ For insurers without a verified medical directory, use `build-site --area-leads`
 
 The [complaints workflow](.github/workflows/refresh-complaints.yml) runs monthly too. See [sources and limitations](scripts/complaints.md) for how complaints differ from preapproval decisions and claim denials. The combined workflow runs the Node and Python tests against the proposed snapshots before opening a draft.
 
+## Offline care estimates
+
+See the [national price import and refresh instructions](docs/national.md#national-billing-group-prices-and-offline-snapshots) and [coverage by issuer](docs/us-coverage.md#local-billing-group-coverage-by-issuer).
+
+Open **Estimate care costs**, choose a plan, and expand **Use this plan offline**. Saving on this device installs a service worker scoped to `/offline/` with a static shell and separate, opt-in plan snapshots in Cache Storage. HTTPS or localhost is needed. Open the saved estimator and use the browser’s Add to Home Screen option. A standalone browser app may have its own storage. The downloadable HTML file works independently in a browser that allows local JavaScript and can be imported into the app. The importer reads only the JSON payload. Only open executable HTML files from a trusted source.
+
+Exports include the area, plan, year and benefit variant. They omit ages, income, spending, search history and custom prices. Washington includes clinic rates and drug rules. National exports include searchable billing group rates for matched plans and products, service examples and allowed-price entry where benefit rules are available. Vermont hospital prices and New York CDPHP office fees appear separately as reference prices. They do not establish plan participation or a patient’s share of the bill. Directories, maps, plan comparisons and appeals remain online. Re-export after a refresh. When updating the shell or shared pricing modules, update the asset list and increment the cache version in `site/offline/sw.js`. Run the offline browser test after changing module imports.
+
 ## Comparison and release checks
 
 Run the site from the repository root with `python3 -m http.server 8123 --bind 127.0.0.1 --directory site`. In another terminal run the following checks.
@@ -185,6 +193,7 @@ npm install --prefix "$TEST_DEPS" --ignore-scripts playwright@1.56.1 axe-core@4.
 export NODE_PATH="$TEST_DEPS/node_modules"
 "$TEST_DEPS/node_modules/.bin/playwright" install chromium
 node tests/browser.cjs
+node tests/offline-browser.cjs
 ```
 
 Use Node 22. Set `CHROME_BIN` for an existing Chrome installation. The browser suite covers desktop, mobile, keyboard operation, opt-in saves, link redaction, comparison tools, bill reconciliation, request privacy, recovery from missing data and automated accessibility checks. To rebuild the social card using the original local artwork, run `node scripts/preview.cjs` with the same dependencies.
@@ -192,3 +201,10 @@ Use Node 22. Set `CHROME_BIN` for an existing Chrome installation. The browser s
 The cost calculator keeps current household subsidies fixed when testing additional care. The previous-year tool uses matched ages and months and compares full premiums unless the visitor enters their actual net payment. Its replacement suggestions respect current filters and prioritize matches, then proximity to the old deductible and limit. These are estimates. HSA illustrations use the [2027 IRS limits](https://www.irs.gov/irb/2026-25_irb) and stay separate from rankings.
 
 See the [draft community post and release checklist](docs/reddit.md).
+
+
+## Data transparency
+
+[The source directory](site/sources/index.html) includes a short guide and a searchable link index. Run `python3 scripts/source_directory.py` from the repository root with Node 22 installed after changing published data, source URLs or documentation. The national refresh and Pages deployment run this automatically. The build uses local inputs only.
+
+Edit `scripts/source_guide.txt` for the scope, topic, name, URL and use of each featured source. The index also collects the published JSON links, reviewed issuer lists, calculator references, public import addresses and documentation. Computed Washington benefit links and national pharmacy finder links use the calculator modules in `scripts/source_links.mjs`. A URL can be associated with multiple plans and states. The reference points to one example. Temporary downloads and dynamic feeds may only be traceable through the linked scripts. Inclusion does not establish that a publisher URL is still reachable.

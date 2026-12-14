@@ -664,6 +664,24 @@ test('DC separates rate examples from premiums, shared visits and aggregate dedu
 test('Maryland limits partial counties and applies state savings and Silver benefits', () => {
   const load = (fips) =>
     JSON.parse(readFileSync(new URL('../site/us/data/MD27/' + fips + '.json', import.meta.url))).plans;
+  const wellpoint = load('24003').filter(p => p.id.startsWith('72545'));
+  assert.equal(wellpoint.length, 10);
+  for (const p of wellpoint) {
+    assert.match(p.links['Summary of benefits'], /^https:\/\/sbc\.wellpoint\.com\//);
+    assert.equal(p.referral, 'No');
+    assert.ok(p.examples.every(Number.isInteger));
+  }
+  for (const [id, office, imaging] of [
+    [1,'40% after deductible','40%'],[2,'$35','40%'],[4,'No Charge after deductible','No Charge'],
+    [5,'$25','35%'],[6,'No Charge','30%'],[9,'$25','20%'],[10,'$20','40%'],
+  ]) {
+    const p = wellpoint.find(p => p.id === '72545MD001' + String(id).padStart(4,'0'));
+    assert.equal(p.benefits['Primary care'],office);
+    assert.equal(p.benefits['Outpatient mental health'],office);
+    assert.equal(p.benefits.Imaging,imaging+' after deductible');
+    if (id === 4) assert.ok(p.sharedVisits && p.freeVisits['Primary care'] === 3);
+    if (id >= 9) assert.ok(p.unverifiedCSR);
+  }
   const calvert = load('24009');
   assert.equal(localPlans(calvert, '2', '20610', 40, -1).length, 43);
   assert.equal(localPlans(calvert, '2', '21701', 40, -1).length, 33);
@@ -3212,4 +3230,71 @@ test('New York single-adult benchmarks stay separate from community-rated plan t
     }
   }
   assert.deepEqual(householdRates(undefined, counties['36005'], [40]), [71928, 105273]);
+});
+
+test('Blue Cross of Idaho office prices follow Silver variants and service limits', () => {
+  const { plans } = JSON.parse(readFileSync(new URL('../site/us/data/ID27/16001.json', import.meta.url)));
+  const p = plans.find((row) => row.id === '61589ID2360081');
+  const visit = [{ service: 'Outpatient mental health', allowed: 119.98 }];
+  assert.equal(estimateCare(p, visit).owe, 25);
+  assert.equal(estimateCare({ ...p, ...p.variants['05'] }, visit).owe, 20);
+  assert.equal(estimateCare({ ...p, ...p.variants['06'] }, visit).owe, 0);
+  assert.match(p.limits['Outpatient mental health'].note, /Office visit only/);
+  assert.match(p.limits['Medical equipment'].note, /Preapproval/);
+  const therapy = Array.from({ length: 21 }, () => ({ service: 'Rehabilitative PT and OT', allowed: 100 }));
+  assert.equal(estimateCare(p, therapy.slice(1)).owe, 2000);
+  assert.equal(estimateCare(p, therapy), null);
+});
+
+test('Fidelis medical supplies use the filing for standard and nonstandard plans', () => {
+  const { plans } = JSON.parse(readFileSync(new URL('../site/us/data/NY27/36081.json', import.meta.url)));
+  const rows = plans.filter((p) => p.issuer === 'Fidelis Care');
+  assert.equal(rows.length, 13);
+  for (const p of rows) {
+    const items = [{ service: 'Medical equipment', allowed: 100 }];
+    const cost = { Platinum: 10, Gold: 20, Silver: 30, Bronze: 50, Catastrophic: 0 }[p.metal];
+    assert.equal(estimateCare(p, items).owe, p.ded[0] ? 100 : cost);
+    assert.equal(estimateCare(p, items, p.ded[0], p.ded[0]).owe, cost);
+    assert.ok(p.links['Equipment and medical supplies'].endsWith(p.nyStandard ? '#page=28' : '#page=36'));
+  }
+});
+
+test('Colorado Anthem catastrophic office exception applies only to introductory primary care', () => {
+  for (const [county, id] of [['08031', '76680CO0220030'], ['08001', '76680CO0220062']]) {
+    const path = new URL('../site/us/data/CO27/' + county + '.json', import.meta.url);
+    const p = JSON.parse(readFileSync(path)).plans.find((row) => row.id === id);
+    const quote = (service) => estimateCare(p, [{ service, allowed: 120 }]).owe;
+    assert.equal(quote('Primary care'), 30);
+    assert.equal(quote('Medical equipment'), 120);
+    assert.equal(quote('Outpatient mental health'), 120);
+    assert.equal(quote('Eligible preventive care'), 0);
+  }
+});
+
+test('Georgia and Maryland catastrophic office visit allowances end after three visits', () => {
+  const load = (file, id) =>
+    JSON.parse(readFileSync(new URL('../site/us/data/' + file + '.json', import.meta.url))).plans.find(p => p.id === id);
+  const ga = load('GA27/13003', '49046GA0700001');
+  const md = load('MD27/24003', '72545MD0010004');
+  const office = { service: 'Primary care', allowed: 100 };
+  const mental = { service: 'Outpatient mental health', allowed: 90 };
+  assert.equal(estimateCare(ga, [office, office, office, office]).owe, 220);
+  assert.equal(estimateCare(ga, [office], 0, 0, 1, 3).owe, 100);
+  assert.equal(estimateCare(md, [office, mental, office, mental]).owe, 90);
+});
+
+test('Local comparisons retain age-rated households and example choices independently of savings', () => {
+  const save = (state, county) => snapshot(
+    {
+      state, county, year: 2027, selected: [], onlySelected: false,
+      medicines: new Map(), providers: [],
+      basket: [{ service: 'Primary care', qty: 2, allowed: 80, localRates: new Map(), example: 'Routine care' }],
+    },
+    key => ({ value: key === 'ages' ? '36, 8' : '', checked: false, hidden: key === 'household' }),
+  );
+  const restored = decode(JSON.stringify(save('CO', '08031')));
+  assert.equal(restored.inputs.ages, '36, 8');
+  assert.equal(restored.basket[0].example, 'Routine care');
+  assert.equal(save('NY', '36061').inputs.ages, undefined);
+  assert.equal(save('VT', '50007').inputs.ages, undefined);
 });

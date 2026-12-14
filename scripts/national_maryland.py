@@ -351,6 +351,94 @@ def kaiser(cache, p):
         )
 
 
+# Maryland individual on-exchange summaries, 2027 base designs, pages 1–5.
+# Require both the approved product name and the reviewed document hash.
+WELLPOINT = {
+    "72545MD0010001": "https://sbc.wellpoint.com/dpsdeeplink/deepLink/WellpointEssentialBronze6500HSA0VirtualPCPIncentives/A5RJ/English/DG166712094739.pdf",
+    "72545MD0010002": "https://sbc.wellpoint.com/dpsdeeplink/deepLink/WellpointEssentialBronze5900HSA0VirtualPCPIncentives/A5RX/English/DG166712094714.pdf",
+    "72545MD0010003": "https://sbc.wellpoint.com/dpsdeeplink/deepLink/WellpointEssentialBronzeValue11110HSA0VirtualPCPIncentives/A5R9/English/DG166712094710.pdf",
+    "72545MD0010004": "https://sbc.wellpoint.com/dpsdeeplink/deepLink/WellpointEssentialCatastrophicHSA0VirtualPCPIncentives/A5RG/English/DG166712094726.pdf",
+    "72545MD0010005": "https://sbc.wellpoint.com/dpsdeeplink/deepLink/WellpointEssentialGold15000VirtualPCPIncentives/A5SK/English/DG166712094745.pdf",
+    "72545MD0010006": "https://sbc.wellpoint.com/dpsdeeplink/deepLink/WellpointEssentialGold8000VirtualPCPIncentives/A5RU/English/DG166712094743.pdf",
+    "72545MD0010007": "https://sbc.wellpoint.com/dpsdeeplink/deepLink/WellpointEssentialGoldValue13000VirtualPCPIncentives/A5RD/English/DG166712094742.pdf",
+    "72545MD0010008": "https://sbc.wellpoint.com/dpsdeeplink/deepLink/WellpointEssentialSilverValue45000VirtualPCPIncentives/A5RM/English/DG166712094737.pdf",
+    "72545MD0010009": "https://sbc.wellpoint.com/dpsdeeplink/deepLink/WellpointEssentialSilver45000VirtualPCPIncentives/A5SG/English/DG166712094687.pdf",
+    "72545MD0010010": "https://sbc.wellpoint.com/dpsdeeplink/deepLink/WellpointEssentialSilver30000VirtualPCPIncentives/A5S3/English/DG166712094720.pdf",
+}
+# Coinsurance after deductible, primary/mental office, specialist, urgent.
+# Gold 800 contract confirms both $0 office visits waive the deductible.
+WELLPOINT_FEES = {
+    "A5RJ": ("40%d", "40%d", "40%d", "50d"),
+    "A5RX": ("40%d", 35, 100, 50),
+    "A5RG": ("0d", "0d", "0d", "0d"),
+    "A5SK": ("35%d", 25, 50, 40),
+    "A5RU": ("30%d", 0, 55, 35),
+    "A5SG": ("20%d", 25, 75, 50),
+    "A5S3": ("40%d", 20, 75, 45),
+}
+
+
+def wellpoint(cache, p):
+    url = WELLPOINT[p["id"]]
+    code = url.split("/")[-3]
+    text = " ".join(document(cache, f"sbcs/{code}.pdf", url).split())
+    contract = f"https://eoc.wellpoint.com/eocdps/{code}IND01012027"
+    for marker in (
+        f"MD/IND/{p['name']}/{code}/01-27",
+        contract,
+        "01/01/2027",
+        "12/31/2027",
+        "without a referral",
+    ):
+        if marker not in text:
+            raise ValueError(f"Review {code} for {marker}")
+    p["links"].update({"Summary of benefits": url, "Plan contract": contract})
+    p.update(referral="No", examples=examples(text))
+    if "Value" in p["name"]:
+        return  # Maryland standard design includes separate pharmacy rules.
+    for field in ("ded", "max"):
+        (amount,) = p[field]
+        if f"${amount:,}/person" not in text or f"${2 * amount:,}/family" not in text:
+            raise ValueError(f"Review {code} {field}")
+        p.setdefault("family", {})[field] = [[amount, 2 * amount]]
+    pct, primary, specialist, urgent = WELLPOINT_FEES[code]
+    p["benefits"] = {
+        k: fee(pct)
+        for k in (
+            "Emergency room",
+            "Imaging",
+            "Lab tests",
+            "X-rays",
+            "Medical equipment",
+            "Rehabilitative PT and OT",
+            "Inpatient mental health",
+            "Inpatient hospital stay",
+            "Inpatient physician and surgery fees",
+            "Outpatient facility fee",
+            "Outpatient surgery professional fee",
+        )
+    }
+    p["benefits"].update(
+        {
+            "Primary care": fee(primary),
+            "Outpatient mental health": fee(primary),
+            "Specialist": fee(specialist),
+            "Urgent care": fee(urgent),
+            "Eligible preventive care": fee(0),
+        }
+    )
+    p["limits"] = {
+        "Outpatient mental health": {
+            "note": "Office visits only. Other outpatient services have separate cost sharing."
+        }
+    }
+    if code == "A5RG":
+        p.update(
+            freeVisits={"Primary care": 3, "Outpatient mental health": 3},
+            sharedVisits=True,
+        )
+
+
 def make_plan(cache, filing, pid, name, metal, band, well):
     prefix = pid[:5]
     p = {
@@ -428,6 +516,8 @@ def make_plan(cache, filing, pid, name, metal, band, well):
                     }
                     for k in ("04", "05", "06")
                 }
+    if prefix == "72545":
+        wellpoint(cache, p)
     if metal == "Silver" and "variants" not in p:
         p["unverifiedCSR"] = True
     p["hsa"] = metal in ("Catastrophic", "Bronze") or "HSA" in p["name"]

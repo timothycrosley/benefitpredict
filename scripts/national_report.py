@@ -48,6 +48,11 @@ def report():
             ["node", Path(__file__).with_name("national_rx_audit.mjs")]
         )
     )
+    offline = json.loads(
+        subprocess.check_output(
+            ["node", Path(__file__).with_name("national_offline_audit.mjs")]
+        )
+    )
     examples = json.loads(
         subprocess.check_output(
             ["node", Path(__file__).with_name("national_examples_audit.mjs")]
@@ -361,6 +366,32 @@ def report():
             + ", ".join(f"{code} {n:,}" for code, n in sorted(missing.items()))
             + "."
         )
+    print(
+        f"\nThe offline export audit reproduced {offline['prices']:,} provider price rows across {offline['schedules']:,} schedules in {offline['countyAreas']:,} county areas outside Washington. It compares one eligible plan per county schedule to the interactive calculator, including ZIP restrictions and rows without cost sharing. The audit tries the historical catalog when a plan ID has no current match. The year identifies the plan catalog. Prices can be older. Rows can repeat between schedules. The same audit checked {offline['contactRows']:,} organization contacts across {offline['contactCounties']:,} county areas. Contacts count once per group within a schedule and can repeat across plans. Registry addresses may differ from the service location.\n"
+    )
+    print("| Catalog | Negotiated | Fee schedules | Derived |")
+    print("|---|---:|---:|---:|")
+    for year in sorted({k.split("-")[0] for k in offline["byType"]}, reverse=True):
+        counts = [
+            offline["byType"].get(year + "-" + t, 0)
+            for t in ("negotiated", "feeSchedule", "derived")
+        ]
+        print(f"| {year} | {counts[0]:,} | {counts[1]:,} | {counts[2]:,} |")
+    urgent = offline["urgent"]
+    if urgent["npis"]:
+        print(
+            f"\nUrgent care exports include {urgent['negotiated']:,} negotiated prices and "
+            f"{urgent['feeSchedule']:,} fee schedule prices for {urgent['npis']:,} distinct "
+            f"organization NPIs across {urgent['counties']:,} county areas in "
+            f"{len(urgent['states'])} markets. The audit checks for a unique positive price "
+            "per NPI, schedule, county and visit code. The same organization may appear "
+            "in multiple schedules. Visit prices exclude additional tests and procedures."
+        )
+    admissions = offline["inpatient"]
+    if admissions["prices"]:
+        print(
+            f"\nThe negotiated counts include {admissions['prices']:,} inpatient hospital prices for {admissions['codes']:,} diagnosis groups in {admissions['counties']:,} county areas across {len(admissions['states'])} states ({', '.join(admissions['states'])}). A hospital price alone does not establish a price for an office visit, a separate clinician bill or newborn care."
+        )
     map_sizes = [
         len(gzip.compress((US / f"prices/maps/{county}.json").read_bytes(), 6))
         for county in ambetter | kaiser | moda | networks
@@ -399,12 +430,51 @@ def report():
     print(
         f"\nClinician data loads on demand for one county. The median compressed directory is {statistics.median(directory_sizes) / 1024:.1f} KiB and the largest is {max(directory_sizes) / 1024:.1f} KiB, including its index and all name groups. Search and plan filters run locally."
     )
+    print("\n## Local billing group coverage by issuer\n")
+    for year, counts in sorted(examples["groupPrices"].items()):
+        print(
+            f"{year} catalogs include {counts['negotiated']:,} negotiated billing group prices, "
+            f"{counts['fee']:,} fee schedule prices and {counts['derived']:,} derived amounts.\n"
+        )
+    print(
+        "Prices count one provider listing and procedure per county schedule, including prices without a benefit rule. Anthem, Wellpoint, Blue Cross NC, Excellus and MVP listings include individually identified clinicians as well as billing groups. "
+        "A shared schedule counts once across plans. These counts exclude Washington and ZIP-specific schedules.\n"
+    )
+    print(
+        "Each listing is one base plan in one county in the displayed national catalogs. A match requires an applicable schedule, a listed benefit and at least one price for a related specialty. ZIP-restricted schedules and Washington’s separate calculator are excluded. If a plan has both a negotiated amount and a fee schedule for different covered services, count the listing once under negotiated. A match for one procedure does not establish network participation, coverage for other procedures or availability at a specific office. Price only counts listings with billing group amounts but no matching benefit rule for estimating the member share.\n"
+    )
+    totals_by_year = {}
+    for key, values in examples["issuerRates"].items():
+        year = key.split(" ", 2)[1]
+        totals_by_year.setdefault(year, Counter()).update(values)
+    for year, values in sorted(totals_by_year.items(), reverse=True):
+        missing = values["total"] - sum(
+            values[k] for k in ("negotiated", "fee", "derived", "priceOnly")
+        )
+        print(
+            f"In {year} catalogs, {values['negotiated']:,} of {values['total']:,} county-plan listings "
+            f"({values['negotiated'] / values['total']:.1%}) have a negotiated rate and a matching benefit. "
+            f"Another {values['fee']:,} have a fee schedule, {values['derived']:,} have derived amounts and {values['priceOnly']:,} have prices only. "
+            f"No local price could be linked for {missing:,} listings.\n"
+        )
+    print(
+        "| State | Year | Issuer | Listings | Negotiated | Fee schedule | Derived | Price only | Missing |"
+    )
+    print("|---|---|---|---:|---:|---:|---:|---:|---:|")
+    for key, values in sorted(examples["issuerRates"].items()):
+        state, year, issuer = key.split(" ", 2)
+        missing = values["total"] - sum(
+            values[k] for k in ("negotiated", "fee", "derived", "priceOnly")
+        )
+        print(
+            f"| {state} | {year} | {issuer} | {values['total']} | {values['negotiated']} | {values['fee']} | {values['derived']} | {values['priceOnly']} | {missing} |"
+        )
     print("\n## Catalog totals\n")
     print(
         f"Local pricing covers {len(refs['codes'])} billing codes across the available schedules. {totals['visitCaps']:,} base plans have at least one annual or benefit-period visit limit in the modeled benefits. Availability varies by county and service.\n"
     )
     print(
-        f"Ambetter supplies billing group rates in {len(ambetter):,} counties and Kaiser in {len(kaiser):,}. Both have data in {len(ambetter & kaiser):,} counties. Moda supplies billing group rates in {len(moda):,} counties. Regence, BridgeSpan, Highmark, Mountain Health CO-OP and Blue Cross Blue Shield of Wyoming and North Dakota provide prices in {len(networks):,} counties. Highmark in Delaware, Pennsylvania and West Virginia supplies derived estimates, excluded from nonlocal samples. Idaho includes CO-OP plan matches and Regence county benchmarks. Sanford adds county benchmarks in {len(sanford):,} counties without a direct plan match. These examples do not establish that a specific office provides a service.\n"
+        f"Ambetter supplies billing group rates in {len(ambetter):,} counties and Kaiser in {len(kaiser):,}. Both have data in {len(ambetter & kaiser):,} counties. Moda supplies billing group rates in {len(moda):,} counties. Blue Cross of Idaho, Louisiana Blue, McLaren, CHRISTUS, Wellmark, Excellus, Blue Shield of California, MVP Health Care, Blue Cross Nebraska, UnitedHealthcare, Premera Alaska, UPMC, Alliant, Arkansas Blue Cross, Health Advantage, Octave, Avera, Blue Cross NC, BlueCross BlueShield of Tennessee, Florida Blue, Anthem, Oscar, Cigna, HCSC, Fidelis Care, HealthPartners, Blue Cross & Blue Shield of Rhode Island, Harvard Pilgrim, Regence, BridgeSpan, Highmark, Mountain Health CO-OP and Blue Cross Blue Shield of Wyoming and North Dakota provide prices in {len(networks):,} counties. CHRISTUS prices use the issuer and state exchange network because the files list a claims payer ID in the plan ID field. UnitedHealthcare inpatient prices are hospital charges by diagnosis group and do not imply any outpatient coverage or price. UPMC outpatient endoscopy prices cover the facility charge only and require explicit setting evidence. Alliant professional prices omit the place of service and are excluded from nonlocal samples. Vermont hospital commercial prices and CDPHP office fees are shown separately and excluded from plan matches. Wellpoint, Wellmark, Blue Cross Nebraska, Anthem, the Arkansas True Blue PPO insurers, Blue Cross Blue Shield of Michigan, Cigna and Harvard Pilgrim supply fee schedules and Highmark supplies derived estimates. Both are excluded from nonlocal samples and the negotiated population metric. Idaho includes Blue Cross and CO-OP plan matches. Three reviewed 2027 Regence plans use Individual Connect network prices. Historical Regence plans require a matching plan ID and network. Sanford adds county benchmarks in {len(sanford):,} counties without a direct plan match. These examples do not establish that a specific office provides a service.\n"
     )
     print(
         f"Using the {audit['date']} CMS price snapshot, {audit['matched']:,} products match an insurer list, including {audit['measured']:,} priced per gram or milliliter. Of the matched products, {audit['priced']:,} have an interpretable cost-sharing rule on at least one standard plan. The Rx estimates column counts the {totals['pricedRx']:,} plans with at least one such product. Individual restrictions, differing rules and missing local matches can still prevent a specific estimate.\n"
