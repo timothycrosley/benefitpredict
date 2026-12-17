@@ -63,6 +63,11 @@ class Service:
     per: str = "visit"
     listed: bool = field(default=True)
     """False when a clinic price list would be misleading (virtual care, emergencies)."""
+    visit: str = ""
+    """Service id of the office visit this procedure is done during. It's billed first, at the visit's
+    copay, and the procedure on top under ``benefit``."""
+    alt: str = ""
+    """Another common setting's visit (urgent care instead of primary care, or the reverse)."""
 
 
 def _s(id: str, name: str, group: str, benefit: str, who: str, codes: str, **kw) -> Service:
@@ -170,9 +175,9 @@ SERVICES: list[Service] = [
     _s("implant", "Birth control implant insertion", "women", "preventive", "obgyn", "11981", words="nexplanon arm contraception", preventive=True),
     _s("pap", "Pap smear lab test", "women", "preventive", "lab", "88175", words="cervical cancer screening", preventive=True, per="test", pos=("81", "11")),
     # Skin & allergy
-    _s("biopsy", "Skin biopsy", "skin", "surgery", "skin", "11102", words="mole cancer dermatologist", note="The lab that reads the sample bills separately."),
-    _s("freeze", "Wart or skin spot freeze", "skin", "surgery", "skin", "17000", words="cryotherapy liquid nitrogen actinic keratosis dermatologist"),
-    _s("mole", "Mole or cyst removal", "skin", "surgery", "skin", "11402", words="excision dermatologist"),
+    _s("biopsy", "Skin biopsy", "skin", "surgery", "skin", "11102", words="mole cancer dermatologist", note="The lab that reads the sample bills separately.", visit="specialist"),
+    _s("freeze", "Wart or skin spot freeze", "skin", "surgery", "skin", "17000", words="cryotherapy liquid nitrogen actinic keratosis dermatologist", visit="specialist"),
+    _s("mole", "Mole or cyst removal", "skin", "surgery", "skin", "11402", words="excision dermatologist", visit="specialist"),
     _s("allergy_test", "Allergy skin test (40 pricks)", "skin", "allergy", "allergy", "95004*40", words="pollen dust food environmental", per="test"),
     _s("allergy_shot", "Allergy shot", "skin", "allergy", "allergy", "95115", words="immunotherapy injection"),
     # Procedures
@@ -186,9 +191,9 @@ SERVICES: list[Service] = [
        words="combined diagnostic with biopsy biopsies egd gi double bidirectional dual scopes same session together plus lower gastro gastroscopy",
        note="Assumes two diagnostic scopes with biopsies during one visit. We add both doctor rates without a discount and use one colonoscopy facility fee. Anesthesia and pathology are extra if billed separately."),
     _s("ekg", "EKG", "procedure", "xray", "cardio", "93000", words="ecg heart rhythm", per="test"),
-    _s("injection", "Cortisone injection (knee or shoulder)", "procedure", "surgery", "ortho", "20610", words="steroid joint shot"),
-    _s("stitches", "Stitches for a small cut", "procedure", "urgent", "primary", "12001", words="sutures laceration wound", pos=("20", "11")),
-    _s("earwax", "Earwax removal", "procedure", "pcp", "primary", "69210", words="ear cleaning"),
+    _s("injection", "Cortisone injection (knee or shoulder)", "procedure", "surgery", "ortho", "20610", words="steroid joint shot", visit="specialist"),
+    _s("stitches", "Stitches for a small cut", "procedure", "surgery", "primary", "12001", words="sutures laceration wound", pos=("20", "11"), visit="urgent", alt="pcp"),
+    _s("earwax", "Earwax removal", "procedure", "surgery", "primary", "69210", words="ear cleaning", visit="pcp", alt="urgent"),
     _s("sleep_home", "Home sleep study", "procedure", "xray", "sleep", "95806", words="sleep apnea test snoring", per="test"),
     _s("sleep_lab", "Overnight sleep study", "procedure", "xray", "sleep", "95810", words="sleep apnea test polysomnography", per="test"),
 ]

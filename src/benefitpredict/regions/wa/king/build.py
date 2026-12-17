@@ -189,7 +189,7 @@ def build(parquet_dir: Path, druglists: Path, nadac_csv: Path, cost_plus_json: P
             "id": s.id, "name": s.name, "group": s.group, "benefit": s.benefit, "per": s.per,
             "codes": [f"{c}×{q}" if q > 1 else c for c, q in s.codes], "price": estimates(summary),
         }
-        for attr in ("words", "note", "preventive", "facility"):
+        for attr in ("words", "note", "preventive", "facility", "visit", "alt"):
             if getattr(s, attr):
                 row[attr] = getattr(s, attr)
         # Hospitals bill their own fee on top for scans and procedures; visits with one built in are separate.

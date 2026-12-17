@@ -14,7 +14,7 @@ import { currentDoctors } from "./providers.js";
 import { rewardProgram } from "./rewards.js";
 import { privateComparison, evidence, matches, hsaEstimate, reconcile, crossing } from "./insights.js?v=3570096792";
 import { householdError, parseAges } from "./inputs.js?v=17dc044e63";
-import * as E from "./engine.js?v=40634375ea";
+import * as E from "./engine.js?v=45ae887ad6";
 
 const county = document.body.dataset.county || "King";
 const isKing = county === "King";
@@ -158,7 +158,7 @@ function item(id) {
 }
 
 async function load(name) {
-  const res = await fetch(`./data/${name}.json`, { cache: ["clinic-prices", "locations", "clinic-locations", "pharmacy-finders", "services", "rx-identity", "meta"].includes(name) ? "no-cache" : "default" });
+  const res = await fetch(`./data/${name}.json`, { cache: ["clinic-prices", "clinics", "doctors", "locations", "clinic-locations", "pharmacy-finders", "services", "rx-identity", "meta"].includes(name) ? "no-cache" : "default" });
   if (!res.ok) throw new Error(`${name}: ${res.status}`);
   return res.json();
 }
@@ -398,12 +398,15 @@ function myPlan(year = state.year) {
 }
 
 /** The claims for the chosen care at a given price, from where the person stands today. */
-function predict(it, price, plan, design, progress = mine(), hospitalPrice = 0) {
+/** `visit` is the clinic's own office-visit price, when known; `facility` overrides the typical facility fee. */
+function predict(it, price, plan, design, progress = mine(), hospitalPrice = 0, { visit = 0, facility = null } = {}) {
   const year = E.newYear(design, progress);
   const used = E.asListed(plan, E.byVideo(plan, it, false));
   const free = Boolean(used.free);
-  const claims = E.visit(design, year, used, price, it.facility ? care.facility[it.facility].typical : 0, hospitalPrice);
-  return { claims, year, free, owe: E.sum(claims, "owe") };
+  const office = used.visitRow && used.visitPrice ? visit || E.priceFor({ price: used.visitPrice }, net(plan)) : 0;
+  const fee = it.facility ? facility ?? care.facility[it.facility].typical : 0;
+  const claims = E.visit(design, year, used, price, fee, hospitalPrice, office);
+  return { claims, year, free, owe: E.sum(claims, "owe"), office };
 }
 
 let drawToken = 0;
@@ -448,9 +451,11 @@ async function drawHave() {
   const prices = (table || []).map((r) => ({ i: r[0], ...rateFor(r, net(plan)) })).filter((r) => r.price);
   const chosen = prices.find((r) => clinics[r.i].n === state.clinic && (!r.blueCard || state.blueCard));
   if (!chosen && !failed && state.clinic) { state.clinic = null; save(); }
-  drawEob(it, plan, design, chosen);
+  const visits = await visitRates(it, plan);
+  if (token !== drawToken) return;
+  drawEob(it, plan, design, chosen, visits);
   if (it.group === "rx") drawPharmacy(it, plan, design);
-  else drawClinics(it, plan, design, prices, failed);
+  else drawClinics(it, plan, design, prices, failed, visits);
 }
 
 /** Show how the one number someone typed counts toward both the deductible and the yearly limit. */
@@ -461,13 +466,83 @@ function drawStanding(design) {
     ${now.oop >= design.oop_max ? `<p class="done">Based on the amount entered, you may have reached your limit. You could owe $0 for covered in-network care for the rest of ${state.year}.</p>` : ""}`;
 }
 
-/** The extra a hospital's own fee would cost on this plan, from its cheaper to its pricier end. */
-function hospitalExtra(it, price, plan, design) {
-  if (!it.hospital) return null;
-  const clinic = predict(it, price, plan, design).owe;
-  const at = (level) => Math.max(0, predict(it, price, plan, design, mine(), it.hospital[level]).owe - clinic);
-  const [low, typical, high] = ["low", "typical", "high"].map(at);
-  return { low, typical, high, text: high - low < 5 ? `about ${usd0(typical)}` : `about ${usd0(low)} to ${usd0(high)}` };
+/** Each clinic's own office-visit price for the visit this procedure happens during: clinic index -> price. */
+async function visitRates(it, plan) {
+  const visit = it.visit && items.get(it.visit);
+  if (!visit?.clinics) return new Map();
+  try {
+    return new Map((await clinicPrices(visit.id)).map((r) => [r[0], rateFor(r, net(plan))]).filter(([, r]) => r.price && !r.blueCard).map(([i, r]) => [i, r.price]));
+  } catch { return new Map(); }
+}
+
+const SETTING = { pcp: "a primary care office", urgent: "urgent care", specialist: "a specialist's office" };
+
+/**
+ * The bills one place could send for this care. The first is the most likely; the others are the
+ * common alternatives, each with your share. Questions close the gap before you go. Only amounts
+ * we can price are listed; the rest become questions.
+ */
+function billScenarios(it, price, plan, design, { clinic = null, visit = 0 } = {}) {
+  const hospital = Boolean(clinic?.h);
+  const fee = hospital && it.hospital ? it.hospital.typical : 0;
+  const owe = (x, opts = {}) => predict(x, price, plan, design, mine(), opts.fee ?? fee, opts).owe;
+  const base = predict(it, price, plan, design, mine(), fee, { visit });
+  const list = [];
+  const ask = [];
+  const code = (it.codes || []).map((c) => c.split("×")[0]).join(", ");
+  const insurer = carrier(plan.carrier).name;
+  const inVisit = base.claims.length > 1 && it.visitRow && base.claims[0].row === it.visitRow;
+  const at = clinic ? "this clinic" : "a typical clinic";
+  if (inVisit) {
+    const visitName = ROW_NAMES[it.visitRow] || it.visitName.toLowerCase();
+    list.push({ label: `${visitName[0].toUpperCase()}${visitName.slice(1)} plus the procedure`, owe: base.owe, likely: true,
+      detail: `Most offices bill the visit and the procedure separately.${visit ? " Uses this clinic's own visit price." : ""}${fee ? " Includes the hospital's typical facility fee." : ""}` });
+    list.push({ label: "Procedure only", owe: owe({ ...it, visitRow: null }), detail: `If the office bills code ${code} and no visit${fee ? ", plus the facility fee" : ""}.` });
+    if (it.altVisit) list.push({ label: clinic ? `If the visit is billed as ${it.altVisit.row === "urgent" ? "urgent care" : "a primary care visit"}` : `At ${SETTING[it.altVisit.row] || it.altVisit.name.toLowerCase()} instead`,
+      detail: "The visit share changes with the kind of office.",
+      owe: owe({ ...it, visitRow: it.altVisit.row, visitPrice: it.altVisit.price, visitName: it.altVisit.name }) });
+    ask.push(`“I’m coming in only for this. Will you bill an office visit as well as the procedure (code ${code}), or the procedure only?”`);
+    if (it.altVisit || it.visitRow === "urgent") ask.push("“Do you bill visits as urgent care or as a primary care office visit?” The two can have different copays.");
+  } else {
+    list.push({ label: hospital && fee ? "With a hospital facility fee" : it.hospital ? "At a freestanding clinic" : "As listed", owe: base.owe, likely: true,
+      detail: hospital && fee ? "This is a hospital system, so we include its typical facility fee." : `The usual bill ${clinic ? "here" : "at a freestanding clinic"}.` });
+  }
+  if (it.hospital) {
+    if (hospital) list.push({ label: "Without a facility fee", owe: owe(it, { fee: 0, visit }), detail: "If this site bills like a freestanding clinic." });
+    else if (!clinic) {
+      // At a named clinic that isn't a hospital system, the hospital case is a question, not part of its range.
+      const [low, high] = [owe(it, { fee: it.hospital.low, visit }), owe(it, { fee: it.hospital.high, visit })];
+      list.push({ label: "At a hospital outpatient department", owe: high, low, detail: "The hospital also bills a facility fee." });
+    }
+  }
+  if (it.facility && it.facility !== "er") {
+    const f = care.facility[it.facility];
+    list.push({ label: `${f.label}: lower end`, owe: owe(it, { facility: f.low, visit }), detail: `Facility fees here run ${usd0(f.low)}–${usd0(f.high)}.` });
+    list.push({ label: `${f.label}: higher end`, owe: owe(it, { facility: f.high, visit }), detail: "Usually a hospital rather than a surgery center." });
+    ask.push("“Is this done at a surgery center or a hospital, and who else will bill me: anesthesia, pathology, the facility?”");
+  }
+  if (it.hospital || hospital) ask.push(`“Is ${clinic ? "this location" : "the place I’m booking"} part of a hospital? Will there be a separate facility fee?”`);
+  if (it.group === "imaging" || it.benefit === "xray" || it.benefit === "imaging") {
+    ask.push("“Does the radiologist who reads the scan bill separately, and are they in my network?”");
+    if (!hospital) ask.push("Your doctor’s order isn’t tied to one place. You can take it to any in-network imaging center.");
+  }
+  if (it.benefit === "lab") ask.push("“Is there a separate fee to draw blood? Is this a hospital lab?”");
+  if (it.visitRow === "pcp" || it.benefit === "pcp") ask.push(`“Is this clinic my primary care provider on file with ${insurer}?” Some plans charge more at other offices.`);
+  if (["pcp", "specialist", "mental", "urgent"].includes(it.benefit) && !inVisit) ask.push("Tests or procedures done during a visit are billed on top. Ask what’s likely for your reason for visiting.");
+  if (it.id === "biopsy") ask.push("The lab that reads the sample bills separately. Ask which lab they use and whether it’s in your network.");
+  const amounts = list.flatMap((x) => [x.owe, x.low ?? x.owe]);
+  return { likely: base.owe, low: Math.min(...amounts), high: Math.max(...amounts), list, ask, at };
+}
+
+function drawScenarios(sc) {
+  if (sc.list.length < 2 && !sc.ask.length) return "";
+  const range = sc.high - sc.low >= 1;
+  return `<section class="scenarios">
+    <h3>Most likely ${usd(sc.likely)}${range ? ` <span>· could be ${usd0(sc.low)} to ${usd0(sc.high)}</span>` : ""}</h3>
+    ${sc.list.length > 1 ? `<p class="small muted">What you’d pay at ${sc.at} depends on how the bill is coded:</p>
+    <table class="scen"><tbody>${sc.list.map((x) => `<tr class="${x.likely ? "likely" : ""}"><th scope="row">${esc(x.label)}${x.likely ? ' <span class="tag">Most likely</span>' : ""}<br /><small>${esc(x.detail)}</small></th><td>${x.low != null && Math.abs(x.low - x.owe) >= 1 ? `${usd0(x.low)}–${usd0(x.owe)}` : usd(x.owe)}</td></tr>`).join("")}</tbody></table>` : ""}
+    ${sc.ask.length ? `<h4>Ask before you go</h4><ul>${sc.ask.map((q) => `<li>${esc(q)}</li>`).join("")}</ul>` : ""}
+  </section>`;
 }
 
 function videoTerms(plan, showScope = true) {
@@ -486,15 +561,19 @@ function videoCost(it, plan, design, price, owe) {
   return cost < owe - 0.5 ? cost : null;
 }
 
-function drawEob(it, plan, design, chosen) {
+function drawEob(it, plan, design, chosen, visits = new Map()) {
   const price = chosen ? chosen.price : E.priceFor(it, net(plan));
   const atHospital = Boolean(chosen && clinics[chosen.i].h);
-  const extra = hospitalExtra(it, price, plan, design);
-  const { claims, year, free } = predict(it, price, plan, design, mine(), atHospital && it.hospital ? it.hospital.typical : 0);
+  const visit = chosen ? visits.get(chosen.i) || 0 : 0;
+  const { claims, year, free } = predict(it, price, plan, design, mine(), atHospital && it.hospital ? it.hospital.typical : 0, { visit });
+  const scenarios = it.group === "rx" || it.group === "dme" || free ? null : billScenarios(it, price, plan, design, { clinic: chosen && clinics[chosen.i], visit });
   const owe = E.sum(claims, "owe");
   const estimate = typeof it.price === "object" ? it.price[net(plan)] : null;
   const combined = it.id === "combined_scopes";
-  const titles = combined ? ["Doctor’s fees for both scopes", "One estimated facility fee"] : claims.length > 1 ? ["Doctor's bill", it.facility ? care.facility[it.facility].label : "Hospital facility fee (typical)"] : [""];
+  const inVisit = claims.length > 1 && it.visitRow && claims[0].row === it.visitRow;
+  const titles = combined ? ["Doctor’s fees for both scopes", "One estimated facility fee"]
+    : inVisit ? [it.visitName, `${it.name}, billed on top`, "Hospital facility fee (typical)"]
+    : claims.length > 1 ? ["Doctor's bill", it.facility ? care.facility[it.facility].label : "Hospital facility fee (typical)"] : [""];
   const place = chosen ? state.clinic : it.group === "rx" ? "Estimated pharmacy price" : estimate?.statewide ? "Washington estimate" : `Typical ${localLabel} price`;
   const codes = (it.codes || []).join(", ");
 
@@ -515,16 +594,9 @@ function drawEob(it, plan, design, chosen) {
     : blueCardNote(it));
   if (chosen?.est) notes.push(`This clinic appears in ${carrier(plan.carrier).name}’s rate file without a price for this service. Confirm its network status. This estimate is ${chosen.est.from === "BlueCard" ? "its BlueCard price, the best match we have" : "the middle of what other insurers pay the same clinic"}. Published prices there run from ${usd0(chosen.est.low)} to ${usd0(chosen.est.high)}, so ask before you go.`);
   const video = videoCost(it, plan, design, price, owe);
-  if (atHospital && extra?.high >= 1) notes.unshift(`This is a hospital system. At the hospital or a hospital-owned site, a separate facility fee could add ${extra.text} to your cost.`);
-  else if (atHospital && it.benefit === "lab") notes.unshift("This is a hospital system. Hospital labs often charge several times more than Labcorp or Quest, and some plans add a facility fee.");
-  else if (atHospital && ["pcp", "specialist", "mental", "pt", "allergy"].includes(it.benefit)) notes.unshift("This is a hospital system. Some hospital-owned clinics add a facility fee to a visit. Ask before you book.");
-  else if (!chosen && extra?.high >= 1) notes.unshift(`Having this done at a hospital usually adds a facility fee: ${extra.text} more on your plan. This price is for a freestanding clinic.`);
-  if (it.facility) {
-    const f = care.facility[it.facility];
-    notes.push(it.facility === "er"
-      ? `The price combines the doctor with a typical hospital fee (${usd0(f.low)}–${usd0(f.high)}). Tests and scans add more.`
-      : `The ${f.label.toLowerCase()} varies widely (${usd0(f.low)}–${usd0(f.high)}, based on ${f.n} prices). Ask about separate bills for anesthesia, ${["birth", "csection"].includes(it.facility) ? "newborn care" : "pathology"} and other services.`);
-  }
+  if (atHospital && it.benefit === "lab") notes.unshift("This is a hospital system. Hospital labs often charge several times more than Labcorp or Quest, and some plans add a facility fee.");
+  if (it.facility === "er") notes.push(`The price combines the doctor with a typical hospital fee (${usd0(care.facility.er.low)}–${usd0(care.facility.er.high)}). Tests and scans add more.`);
+  if (["birth", "csection"].includes(it.facility)) notes.push("Newborn care is billed separately.");
 
   const used = Math.min(year.deductible, design.deductible);
   $("eob").innerHTML = `<article class="eob">
@@ -540,6 +612,7 @@ function drawEob(it, plan, design, chosen) {
       <p class="owe video"><span>You could owe by video</span><strong>${usd(video)}</strong></p>
     </div>
     <p>${videoTerms(plan)} Everything else on this page is for an in-person visit.</p>`}
+    ${scenarios ? drawScenarios(scenarios) : ""}
     ${combined ? `<p class="small" id="scope-alternative">If the facility also billed the typical upper endoscopy fee of ${usd(care.facility.endoscopy.typical)}, your estimated total could be <strong>${usd(owe + E.claim(design, {...year}, "facility", care.facility.endoscopy.typical).owe)}</strong>. Ask whether your plan discounts the second scope or charges a separate copay.</p>` : ""}
     ${free ? `<p>${regenceVideoBenefit(plan) ? videoTerms(plan) : `${esc(carrier(plan.carrier).name)} could cover this visit at $0 through its own virtual care service.`}</p>` : [...new Set(claims.map((c) => explain(c, design, it.group === "rx")))].map((t) => `<p>${esc(t)}</p>`).join("")}
     ${it.tierSet ? '<p class="note">This bill uses your tier override for this plan and year. The published drug list is shown below.</p>' : ""}
@@ -648,7 +721,7 @@ function clinicFeedback(selected) {
   </div>`;
 }
 
-function drawClinics(it, plan, design, priced, failed) {
+function drawClinics(it, plan, design, priced, failed, visits = new Map()) {
   const root = $("where");
   const name = carrier(plan.carrier).name;
   const cards = priced.filter((r) => r.blueCard).length;
@@ -675,8 +748,8 @@ function drawClinics(it, plan, design, priced, failed) {
     .map((r) => ({ ...r, far: r.site?.miles ?? null }))
     .map((r) => {
       const fee = r.clinic.h && it.hospital ? it.hospital.typical : 0;
-      const owe = predict(it, r.price, plan, design, mine(), fee).owe;
-      return { ...r, owe, fee: fee ? owe - predict(it, r.price, plan, design).owe : 0 };
+      const sc = billScenarios(it, r.price, plan, design, { clinic: r.clinic, visit: visits.get(r.i) || 0 });
+      return { ...r, owe: sc.likely, low: sc.low, high: sc.high, fee: fee ? sc.likely - predict(it, r.price, plan, design, mine(), 0, { visit: visits.get(r.i) || 0 }).owe : 0 };
     })
     .sort((a, b) => a.owe - b.owe || a.price - b.price || (a.far ?? 999) - (b.far ?? 999));
   const near = rows.filter((r) => limit === Infinity || r.clinic.ships || (r.far !== null && r.far <= limit));
@@ -706,7 +779,7 @@ function drawClinics(it, plan, design, priced, failed) {
     <ul class="rows">${shown.slice(0, 12 + ui.moreClinics).map((r) => {
       const c = r.clinic;
       const place = c.ships ? "Ships to you" : [r.site?.city || c.c, r.far !== null ? `${r.far < 1 ? "under 1" : Math.round(r.far)} mi` : ""].filter(Boolean).join(" · ");
-      return `<li><button type="button" class="clinic" data-clinic="${r.i}" aria-pressed="${state.clinic === c.n}"><b>${esc(c.n)}${r.yours ? ` <span class="tag">Yours</span>` : ""}${r.blueCard ? ` <span class="tag">BlueCard</span>` : ""}${r.est ? ` <span class="tag">Estimated</span>` : ""}${plan.carrier === "kaiser" && !covers(c.in, "kaiser")?.startsWith("direct") ? ` <span class="tag">Referral</span>` : ""}${c.h ? ` <span class="tag warn">Hospital</span>` : ""}</b><span class="amt">${usd(r.owe)}</span><small>${esc(place)}</small><small>${r.fee >= 1 ? `with ~${usd0(r.fee)} hospital fee` : Math.abs(r.owe - r.price) < 0.01 ? "full price" : `price ${usd(r.price)}`}</small></button>
+      return `<li><button type="button" class="clinic" data-clinic="${r.i}" aria-pressed="${state.clinic === c.n}"><b>${esc(c.n)}${r.yours ? ` <span class="tag">Yours</span>` : ""}${r.blueCard ? ` <span class="tag">BlueCard</span>` : ""}${r.est ? ` <span class="tag">Estimated</span>` : ""}${plan.carrier === "kaiser" && !covers(c.in, "kaiser")?.startsWith("direct") ? ` <span class="tag">Referral</span>` : ""}${c.h ? ` <span class="tag warn">Hospital</span>` : ""}</b><span class="amt">${usd(r.owe)}</span><small>${esc(place)}</small><small>${r.fee >= 1 ? `with ~${usd0(r.fee)} hospital fee` : Math.abs(r.owe - r.price) < 0.01 ? "full price" : `price ${usd(r.price)}`}${r.high - r.low >= 1 ? ` · could be ${usd0(r.low)}–${usd0(r.high)}` : ""}</small></button>
         ${state.clinic === c.n ? clinicFeedback(true) : ""}
         ${clinicEvidence(community,c)}</li>`;
     }).join("")}</ul>
@@ -1570,12 +1643,13 @@ async function drawFind() {
           throw new Error("Check your spending in Estimate care costs before comparing prices.");
         }
         const table = await clinicPrices(service.id);
+        const visits = await visitRates(service, plan);
         return table.flatMap(row => {
           const clinic = clinics[row[0]];
           const rate = rateFor(row, net(plan));
           if (!rate.price || rate.blueCard || clinic.ships) return [];
           const fee = clinic.h && service.hospital ? service.hospital.typical : 0;
-          const owe = predict(service, rate.price, plan, design, mine(), fee).owe;
+          const owe = predict(service, rate.price, plan, design, mine(), fee, { visit: visits.get(row[0]) || 0 }).owe;
           return [{ clinic, owe, fee, rate, referral: covers(clinic.in, net(plan)) === "referral" }];
         });
       }
@@ -1901,6 +1975,14 @@ try {
   clinicByName = new Map(clinics.map((c, i) => [c.n, i]));
   carrierIndex = Object.fromEntries(meta.carriers.map((c, i) => [c.id, i]));
   items = new Map([...care.services, ...care.drugs].map((it) => [it.id, it]));
+  // In-office procedures are billed on top of the visit they happen during: the visit at its own copay.
+  const office = (id) => items.has(id) ? { id, row: items.get(id).benefit, price: items.get(id).price, name: items.get(id).name } : null;
+  for (const it of care.services) {
+    const at = it.visit && office(it.visit);
+    if (!at) continue;
+    Object.assign(it, { visitRow: at.row, visitPrice: at.price, visitName: at.name });
+    if (it.alt) it.altVisit = office(it.alt);
+  }
   care.identity = identity;
   installScenarios(scenarios);
   for (const it of care.drugs) {

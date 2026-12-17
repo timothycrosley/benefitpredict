@@ -710,3 +710,15 @@ dialog:has(.community) { width: min(94%, 640px); }
 #offlineTools p { margin: 8px 0; }
 #offlineTools button:disabled { opacity: .65; cursor: wait; }
 #offlineStatus a { display: block; font-weight: 700; padding: 8px 0; }
+
+.scenarios { border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; margin: 14px 0; }
+.scenarios h3 { margin: 0 0 6px; font-size: 17px; }
+.scenarios h3 span { font-weight: 400; color: var(--muted); }
+.scenarios h4 { margin: 12px 0 4px; font-size: 15px; }
+.scenarios ul { margin: 0; padding-left: 20px; font-size: 14px; }
+.scenarios li { margin: 4px 0; }
+.scen { width: 100%; border-collapse: collapse; font-size: 14px; }
+.scen th, .scen td { text-align: left; padding: 6px 4px; border-top: 1px solid var(--line); vertical-align: top; font-weight: 400; }
+.scen td { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.scen tr.likely th, .scen tr.likely td { font-weight: 600; }
+.scen small { color: var(--muted); font-weight: 400; }
