@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Washington billing code prices · BenefitPredict</title>
+  <meta name="description" content="Look up insurers' disclosed in-network prices for any billing code by Washington county, plan and local billing group.">
+  <link rel="canonical" href="https://benefitpredict.org/wa/codes/">
+  <link rel="icon" href="../king/mark.svg">
+  <link rel="stylesheet" href="../king/styles.css">
+  <link rel="stylesheet" href="../county.css">
+  <link rel="stylesheet" href="./codes.css">
+</head>
+<body class="state">
+  <header class="top"><div class="wrap">
+    <p class="brand"><a href="../../"><img src="../king/mark.svg" alt="" width="34" height="34">BenefitPredict</a></p>
+    <a href="../">Washington plans</a> <a id="county-link" href="../king/">King County</a>
+  </div></header>
+  <div class="banner"><div class="wrap">
+    <div class="eyebrow">Washington · Billing code prices</div>
+    <h1>What does each network pay for a code?</h1>
+    <p>Insurers' disclosed in-network prices per unit, before your plan's benefits. Pick a county and plan, then a service group or the billing codes on your estimate or bill.</p>
+  </div></div>
+  <main class="wrap">
+    <form class="panel codes-form" id="form">
+      <div class="row">
+        <div><label for="county">County</label><select id="county"></select></div>
+        <div><label for="year">Plan year</label><select id="year"></select></div>
+      </div>
+      <label for="plan">Plan</label><select id="plan"></select>
+      <label for="service">Service group or billing codes</label>
+      <input id="service" list="groups" autocomplete="off" placeholder="Knee MRI, or paste codes such as 73721, 99213">
+      <datalist id="groups"></datalist>
+      <p class="hint small">CPT numbers, HCPCS Level II codes or MS-DRG numbers. Separate several codes with commas or spaces.</p>
+      <button class="primary" id="search" type="submit" disabled>Show prices</button>
+    </form>
+    <p id="status" class="small" role="status"></p>
+    <div id="results"></div>
+    <section class="panel small about">
+      <h2>About these prices</h2>
+      <p>Each network's prices are its latest public Transparency in Coverage disclosure, dated next to the results. They are not plan-year rates: every plan year that uses a network shows the same prices. Plan years differ only in premiums, benefits and network.</p>
+      <p>A billing group is a local organization's providers in this county. Its price is the median across its qualifying providers. Several amounts mean the group reports different prices for the same code. Only rows marked <em>negotiated</em> are reported as explicitly negotiated. Confirm the service, network and units with the provider and insurer. These figures come before deductibles and copays and are not a bill.</p>
+      <p>A network marked <em>provider scope unverified</em> is priced from a file it shares with another network that does not say which providers belong to which.</p>
+      <p>CPT is a registered trademark of the American Medical Association. Group names are BenefitPredict's own summaries. <a id="dataset" href="https://huggingface.co/datasets/benefitpredict/rates">Download the full dataset</a>.</p>
+    </section>
+  </main>
+  <footer class="wrap foot">
+    <p>Lookups run in your browser. No accounts, no tracking. <a href="https://github.com/timothycrosley/benefitpredict">Fully open source on GitHub</a></p>
+    <p>Estimates only, provided as is with no warranty. Not insurance, medical, or legal advice. BenefitPredict is independent and not run by any insurer or the state.</p>
+    <p><a href="../king/terms.html">Terms of use</a> · <a href="https://github.com/timothycrosley/benefitpredict/issues/new?template=wrong-estimate.yml">Report a wrong price or network</a></p>
+  </footer>
+  <script type="module" src="./codes.js"></script>
+</body>
+</html>

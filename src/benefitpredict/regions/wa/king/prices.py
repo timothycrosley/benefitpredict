@@ -54,11 +54,16 @@ KNOWN_NAMES: dict[str, str] = {
     "916001327": "Public Health Seattle & King County",
     "910214500": "Optum Care Washington",
     "832675429": "Headway",
+    # Every NPPES record is the legal name; patients and insurer finders know it as ZoomCare.
+    "832849989": "ZoomCare",
 }
 
 
 def tidy_name(raw: str) -> str:
-    """'PUGET SOUND PT, P.L.L.C.' -> 'Puget Sound PT'."""
+    """'PUGET SOUND PT, P.L.L.C.' -> 'Puget Sound PT'; 'Legal LLC DBA Brand' -> 'Brand'."""
+    # First brand after "dba"; a second "dba" usually names a truncated sub-site.
+    if m := re.search(r"(?:^|[\s,-])(?:dba|d/b/a)\b[\s:.-]*(\S.+?)(?:\s+-?(?:dba|d/b/a)\b.*)?$", raw, re.I):
+        raw = m[1]
     s = re.sub(r"\(\+\d+ groups?\)", "", raw)
     s = re.sub(r"_\d{6,}.*$", "", s)
     s = re.sub(r"^\d(?=[A-Z][a-z])", "", s)
@@ -189,13 +194,15 @@ class PriceBook:
             "SELECT DISTINCT g.org, r.kind, r.org, r.dba, r.last, r.first, r.cred, r.addr, r.city, r.zip, r.phone, r.king"
             " FROM g JOIN reg r USING (npi)"
         ).fetchall():
-            c = self.clinics.setdefault(org, {"sites": Counter(), "orgs": Counter(), "people": [], "phones": {}, "national": None, "king": False})
+            c = self.clinics.setdefault(org, {"sites": Counter(), "offices": set(), "orgs": Counter(), "people": [], "phones": {}, "national": None, "king": False})
             c["king"] |= king
             if king:
                 site = (zip5, addr, city)
                 c["sites"][site] += 25 if kind == "2" else 1
-                if kind == "2" and phone:
-                    c["phones"].setdefault(site, phone)
+                if kind == "2":
+                    c["offices"].add(site)
+                    if phone:
+                        c["phones"].setdefault(site, phone)
             if kind == "2":
                 for key, (label, _) in NATIONAL.items():
                     if oname.lower().startswith(key):
@@ -203,6 +210,7 @@ class PriceBook:
                 c["orgs"][tidy_name(oname if not dba or "unavail" in dba.lower() else dba)] += 1
             else:
                 c["people"].append(f"{first.title()} {last.title()}" + (f", {cred.replace('.', '')}" if cred else ""))
+        self._add_sibling_offices()
         for org, c in self.clinics.items():
             if org in KNOWN_NAMES:
                 c["name"] = KNOWN_NAMES[org]
@@ -217,6 +225,36 @@ class PriceBook:
                 c["name"] = f"Medical group at {addr.title()}, {city.title()}"
             else:
                 c["name"] = tidy_name(sorted(c["people"])[0]) if c["people"] else "Unnamed clinic"
+
+    def _add_sibling_offices(self) -> None:
+        """Add a group's other offices that insurers' files leave out.
+
+        Insurers often contract by employer id and list a group's clinicians, but only one or two of
+        its office NPIs (ZoomCare: 2 of 29). Other local NPPES offices registered under the same legal
+        name and taxonomy as an in-network office are the same organization's locations.
+        """
+        rows = self.con.execute(
+            # County builds key groups as County|tin: an office listed in one county names the tin's offices in all.
+            """WITH tin AS (SELECT DISTINCT org, split_part(org, '|', -1) tin FROM g),
+               legal AS (SELECT DISTINCT t.tin, upper(r.org) legal, r.tax FROM g JOIN tin t USING (org) JOIN reg r USING (npi)
+                 WHERE r.kind = '2' AND length(r.org) > 3),
+               named AS (SELECT t.org, l.legal, l.tax FROM tin t JOIN legal l USING (tin))
+               SELECT DISTINCT n.org, r.npi, r.addr, r.city, r.zip, r.phone FROM named n
+               JOIN reg r ON r.kind = '2' AND r.king AND upper(r.org) = n.legal AND r.tax = n.tax
+               WHERE r.npi NOT IN (SELECT npi FROM g WHERE g.org = n.org)"""
+        ).fetchall()
+        for org, _npi, addr, city, zip5, phone in rows:
+            c = self.clinics[org]
+            if not self._local_office(org, zip5, city):
+                continue
+            site = (zip5, addr, city)
+            c["sites"][site] += 25
+            c["offices"].add(site)
+            if phone:
+                c["phones"].setdefault(site, phone)
+
+    def _local_office(self, org: str, zip5: str, city: str) -> bool:
+        return True
 
     def _drop_unlikely_networks(self) -> None:
         """Forget clinics an insurer's file mentions but its network doesn't really include."""

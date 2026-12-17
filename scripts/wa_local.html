@@ -1,0 +1,70 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Washington · BenefitPredict</title>
+<style>
+body{font:16px/1.55 system-ui;color:#153637;margin:5vh auto;padding:1rem;max-width:62rem;background:#f6f8f5}header{color:#107563;font-weight:650}h1{letter-spacing:-.04em;margin:.3em 0}label{display:block;font-size:.9rem;margin:.8rem 0}input,select,button{font:inherit;display:block;width:100%;box-sizing:border-box;padding:.65rem;background:white;color:inherit;border:1px solid #acc4bc;border-radius:.4rem}button{background:#075e53;color:white;cursor:pointer}article{padding:1rem;background:white;border-bottom:1px solid #dae2dc}b{float:right}small{display:block;color:#516864}
+</style>
+<header>BenefitPredict / Washington · <a href="sources.html">Sources</a></header>
+<h1>Compare billing group prices</h1>
+<p>Latest network disclosures · Per unit, before benefits. A group can cover several procedures. Check the exact service with your provider.</p>
+<label>County<select id="county"></select></label>
+<label>Plan year<select id="year"></select></label>
+<label>Plan<select id="plan"></select></label>
+<label>Browse by group or paste billing codes<input id="service" list="options"><datalist id="options"></datalist></label>
+<button id="search" disabled>Show local prices</button><p id="status" role="status"></p><section></section>
+<script type="module">
+const el=id=>document.getElementById(id), county=el('county'),year=el('year'),plan=el('plan'),service=el('service'),search=el('search'),out=document.querySelector('section')
+async function read(file){
+ const r=await fetch(file+'.json.gz')
+ if(!r.ok)throw Error()
+ const blob=await r.blob()
+ const first=new Uint8Array(await blob.slice(0,2).arrayBuffer())
+ return first[0]===31?new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).json():JSON.parse(await blob.text())
+}
+const index=await read('index'), names=new Map()
+for(const c of index.counties)county.add(new Option(c,c.toLowerCase().replaceAll(' ','-')))
+for(const [k,v] of Object.entries(index.groups)){
+ const label=v.name+' · '+v.codes.join(', ')
+ names.set(label,v.codes)
+ el('options').append(new Option(label,label))
+ if(label.startsWith('Knee or other'))service.value=label
+}
+let book,data,version=0
+function clear(){version++;out.replaceChildren();el('status').textContent=''}
+async function plans(){
+ clear();const v=version;search.disabled=true;plan.replaceChildren();year.replaceChildren()
+ const d=await read(county.value+'/plans')
+ if(v!==version)return
+ data=d;book=data.providers?data:data['2026']
+ const years=Object.keys(data).filter(k=>/^\d+$/.test(k)).sort().reverse()
+ for(const y of years)year.add(new Option(y,y))
+ listPlans()
+}
+function listPlans(){
+ clear();plan.replaceChildren()
+ for(const p of data[year.value].plans)plan.add(new Option(p.carrier+' · '+p.name,p.network))
+ search.disabled=false
+}
+county.value='king';county.onchange=plans;year.onchange=listPlans;plan.onchange=clear;service.oninput=()=>{if(!search.disabled)clear()}
+search.onclick=async()=>{
+ clear()
+ const v=version,n=plan.value,meta=index.networks[n]
+ const codes=names.get(service.value) || [...new Set(service.value.toUpperCase().split(/[\s,;]+/).map(c=>/^\d{3}$/.test(c)?'MS-DRG-'+c:c).filter(c=>Object.hasOwn(index.codes,c)))]
+ if(!codes.length||!meta){el('status').textContent='Choose a listed group or code and a network with data.';return}
+ const rows=[],parts=new Map()
+ for(const code of codes){
+  const group=index.groups[index.codes[code]]
+  if(!parts.has(group.part))parts.set(group.part,await read(county.value+'/'+group.part))
+  if(v!==version)return
+  const data=parts.get(group.part)
+  for(const r of (data[code]||[]).filter(r=>r[1]===n).sort((a,b)=>a[5][0]-b[5][0]))rows.push([code,group.name,...r])
+ }
+ el('status').textContent=rows.length+' results · '+n+' · '+meta.link+' · '+(meta.date||'date unknown')+' · '+meta.coverage
+ for(const [code,label,i,,kind,role,mode,prices] of rows){
+ const card=document.createElement('article'),price=document.createElement('b'),note=document.createElement('small')
+ price.textContent=prices.map(x=>'$'+(x/100).toFixed(2)).join(' / ')
+ note.textContent=[kind,role,mode,prices.at(-1)>1.3*prices[0]?'Over 30% spread':'',book.referrals[i]?.includes(n)?'Check referral':''].filter(Boolean).join(' · ')
+ const heading=document.createElement('strong');heading.textContent=code+' · '+label;card.append(price,heading,document.createElement('br'),book.providers[i].join(' · '),note);out.append(card)
+ }
+}
+await plans()
+</script></html>

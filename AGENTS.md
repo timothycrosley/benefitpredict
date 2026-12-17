@@ -1,5 +1,45 @@
 # Launch data freeze
 
-Keep the published insurance datasets and map tiles frozen until the owner lifts the freeze. Leave nationwide ingestion paused. For testing, write new data to ignored local build directories. Keep candidate snapshots out of Git and the Pages upload.
+Current product: the simple pipeline (find -> normalize -> filter -> group ->
+package), defined in [publication standard](docs/publication-standard.md) and
+`scripts/wa_simple.py`. It feeds the website and the Python library from one
+published dataset.
 
-Run `python3 scripts/check_pages.py` before publishing. See [hosting notes](docs/hosting.md) for the current limits and storage plan.
+Goal 3 research ingestion and the strict Goal 3 verifier are retired. Do not
+resume them, and ignore older Goal 3 documents unless the owner asks. Keep
+scheduled refreshes paused.
+
+Publish CPT code numbers only. Never publish AMA (CPT) or ADA (CDT) descriptor
+text. Exclude CDT codes for now.
+
+Keep the production snapshot, map tiles and Pages upload unchanged until a
+replacement has been validated and publication authorized. Write candidate
+snapshots, caches and test data only under ignored local build directories.
+Do not put large files or raw disclosures in Git. Get owner approval before
+any push, upload, deploy, material spending or external publication.
+
+## Distribution decision (2026-12-14)
+
+- Source of truth: one Parquet dataset per state on Hugging Face
+  (`benefitpredict/rates`, e.g. `WA/plans.parquet`, `WA/providers.parquet`,
+  `WA/prices.parquet`). Sort prices by code, then network, then county. Use
+  zstd and dictionary encoding. Keep providers in a separate table.
+  `benefitpredict/rates` is public and holds only released states (WA since
+  2026-12-16, built by `scripts/wa_hf.py`). Unreleased states stay in the
+  private `benefitpredict/rates-staging`. Never make a repo with unreleased
+  history public: its commit history stays downloadable.
+- Python library: `bp.download("WA")` fetches and caches those Parquet files,
+  then works offline. Queries never download silently.
+- Website: small per-code JSON files generated from the same Parquet, hosted on
+  Cloudflare R2 and fetched on demand. Do not add this data to GitHub Pages,
+  which is near its 1 GB limit.
+- Compare the Parquet size with the 60 MB compact WA build before switching.
+- Dataset card: sources (public Transparency in Coverage files, CMS PUFs),
+  snapshot date, coverage caveats, "CPT is a registered trademark of the
+  American Medical Association", and a license for BenefitPredict's own labels
+  and structure.
+- Retired Goal 3 material is archived outside the repo. Do not restore or
+  resume it unless the owner asks.
+
+Run `python3 scripts/check_pages.py` before publishing. See
+[hosting notes](docs/hosting.md).

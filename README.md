@@ -8,6 +8,8 @@ BenefitPredict combines public marketplace filings, insurers’ negotiated rates
 
 **Coverage** spans all 50 states and DC. States with 2027 premium and subsidy estimates plus drug lists for at least 90% of plans accounted for **76% of 2026 marketplace plan selections**. [Check the audit for gaps](docs/us-coverage.md) in clinic prices, networks and plan details.
 
+Use the [Python rates library](python/README.md) to query county summaries and billing group prices offline. One package covers all 50 states and D.C. Smaller state-specific builds are also available.
+
 ## Run locally
 
 The snapshot is included. From the repository root, run this command and open [localhost:8123](http://localhost:8123/).
