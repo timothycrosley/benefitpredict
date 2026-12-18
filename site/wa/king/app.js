@@ -15,7 +15,7 @@ import { rewardProgram } from "./rewards.js";
 import { privateComparison, evidence, matches, hsaEstimate, reconcile, crossing } from "./insights.js?v=3570096792";
 import { householdError, parseAges } from "./inputs.js?v=17dc044e63";
 import * as E from "./engine.js?v=45ae887ad6";
-import { appleEstimate, appleId, appleOptions, applePanel, applePlan, appleValue, appleWhere } from "./apple-plan.js?v=483a6aa4f1";
+import { appleCompareView, appleEstimate, appleId, appleOptions, applePanel, applePlan, appleValue, appleWhere, coverageGroups, formatAges, groupSwitcher } from "./apple-plan.js?v=6548c3a999";
 
 const county = document.body.dataset.county || "King";
 const isKing = county === "King";
@@ -68,7 +68,7 @@ let state = {
   family: cleanFamily(null, {}), ages: "40", income: "", size: 1, care: { ...quick["Mostly healthy"] }, keep: [], travel: [], listedOnly: false, includeFinders: false, sort: "total", metal: "", insurer: "", hsaOnly: false, level: "mid",
 };
 // Session controls. Only the pregnancy selection can be saved locally.
-const ui = { group: { have: "", choose: "" }, query: { have: "", choose: "" }, clinicQuery: "", miles: "", moreClinics: 0, morePlans: false, keepQuery: "", keepAll: true, noFederal: false, pregnant: false, pregnantAge: null, pregnancyEnded: false, apple: "" };
+const ui = { group: { have: "", choose: "" }, query: { have: "", choose: "" }, clinicQuery: "", miles: "", moreClinics: 0, morePlans: false, keepQuery: "", keepAll: true, noFederal: false, pregnant: false, pregnantAge: null, pregnancyEnded: false, apple: "", chooseGroup: "" };
 // An Apple Health choice is an eligibility answer: kept for the session, saved only with Remember my details, never in links.
 let pdl = null, pdlLoading = null;
 let books, book, destinations, care, items, clinics, clinicByName, zips, meta, carrierIndex, appleHealth;
@@ -1307,9 +1307,28 @@ function drawChoose() {
 
   // Apple Health would pay for the pregnancy, so leave that care out of everyone else's plan.
   const covered = E.financialHelp(book.plans, household());
+  const groups = coverageGroups(covered, ages);
+  if (!groups.apple.length) ui.chooseGroup = "";
+  const activeGroup = !groups.apple.length ? "market"
+    : groups.allApple ? (ui.chooseGroup === "market" ? "market" : "apple")
+    : (ui.chooseGroup === "apple" ? "apple" : "market");
   const skip = covered.pregnant && !covered.nobodyLeft ? Object.keys(state.care).filter((id) => PREGNANCY_CARE.has(id)) : [];
   renderFamily(state, ui, covered, items, skip);
   save();
+  if (activeGroup === "apple" && appleHealth) {
+    const careItems = Object.keys(state.care).map(item);
+    if (careItems.some(it => it.group === "rx") && !pdl && !pdlLoading) {
+      pdlLoading = fetch("../apple-health/data/pdl.json").then(r => r.ok ? r.json() : Promise.reject())
+        .then(d => { pdl = d; }, () => { pdl = { curated: {}, source: "", effective: "" }; })
+        .then(() => { if (state.mode === "choose") drawChoose(); });
+    }
+    ui.peek = `Apple Health · ${formatAges(groups.apple)}`;
+    drawPeek();
+    root.innerHTML = groupSwitcher(groups, "apple") + appleCompareView(appleHealth, county, {
+      groups, help: covered, careItems, pdl, pregnant: ui.pregnant, showMarketplaceLink: groups.allApple,
+    });
+    return;
+  }
   const basket = Object.entries(state.care).filter(([id]) => !skip.includes(id))
     .flatMap(([id, qty]) => distribute(item(id), qty, state.family.assigned[id], covered.ages.length));
   const options = { fees: care.facility, level: state.level, video: state.byVideo, ...familyOptions(state),
@@ -1380,7 +1399,10 @@ function drawChoose() {
     : pricesUsed.some(p => p.n < 3) ? "Some services have only one or two local rates." : "";
   ui.peek = `${planLabel(best.plan)} · ${usd0(annual)}/${best.months === 12 ? "yr" : best.months+" mo"}`;
   drawPeek();
-  root.innerHTML = `<div class="panel best">
+  const groupBar = groups.allApple
+    ? `<p class="small" style="margin:0 0 10px"><button type="button" class="link" data-choose-group="apple">← Back to Apple Health plans (${esc(formatAges(groups.apple))})</button></p>`
+    : groupSwitcher(groups, "market");
+  root.innerHTML = `${groupBar}<div class="panel best">
       <div class="overview">
         <div>
           <div class="eyebrow">${help.medicareCheck || help.medicaid || help.nobodyLeft ? "Illustrative estimate" : reason} · 2027${state.insurer || state.hsaOnly ? " · Filtered results" : ""}</div>
@@ -1960,6 +1982,27 @@ function wire() {
     if (e.target.closest("[data-clear-travel]")) return changeTravel([]);
     const removeState = e.target.closest("[data-remove-state]")?.dataset.removeState;
     if (removeState) return changeTravel(state.travel.filter(code => code !== removeState));
+    const chooseGroup = e.target.closest("[data-choose-group]")?.dataset.chooseGroup;
+    if (chooseGroup) {
+      ui.chooseGroup = chooseGroup;
+      drawChoose();
+      return;
+    }
+    const useApple = e.target.closest("[data-use-apple]")?.dataset.useApple;
+    if (useApple && applePlan(appleHealth, county, useApple)) {
+      ui.apple = useApple;
+      state.clinic = null; state.mode = "have";
+      const first = Object.keys(state.care)[0];
+      if (first) state.item = first;
+      ui.query.have = $("have-q").value = ui.clinicQuery = "";
+      ui.group.have = items.get(state.item).group;
+      ui.moreClinics = 0;
+      $("year-note").textContent = "";
+      fillInputs(); drawOptions("have"); drawMode();
+      $("plan").focus({ preventScroll: true });
+      scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
     const use = e.target.closest("[data-use]")?.dataset.use;
     if (use) {
       const { csr } = E.financialHelp(book.plans, household());

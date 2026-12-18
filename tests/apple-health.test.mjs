@@ -111,3 +111,38 @@ test("county plan picker offers Apple Health plans with costs, rewards, item gui
   assert.match(where, /don’t apply to Apple Health/);
   assert.match(where, /Molina Healthcare provider search/);
 });
+
+test("Compare plans splits households into Marketplace and Apple Health groups", async () => {
+  const { appleCompareView, coverageGroups, groupSwitcher, kidsMonthlyPremium }
+    = await import("../site/wa/king/apple-plan.js");
+
+  // Everyone eligible for Apple Health (adult <= 138% FPL)
+  const all = coverageGroups({ fpl: 100, medicaid: true, nobodyLeft: false, ages: [40] }, [40]);
+  assert.equal(all.allApple, true);
+  assert.deepEqual(all.apple, [40]);
+  assert.deepEqual(all.market, []);
+  assert.equal(groupSwitcher(all, "apple"), "");
+
+  // Mixed household: two parents on Marketplace, one child on Apple Health
+  const mixed = coverageGroups({ fpl: 225, medicaid: false, nobodyLeft: false, kids: 1, ages: [40, 38] }, [40, 38, 6]);
+  assert.equal(mixed.allApple, false);
+  assert.deepEqual(mixed.market, [40, 38]);
+  assert.deepEqual(mixed.apple, [6]);
+  const sw = groupSwitcher(mixed, "market");
+  assert.match(sw, /Marketplace[\s\S]*Ages 40, 38/);
+  assert.match(sw, /Apple Health \(Medicaid\)[\s\S]*Age 6/);
+
+  // Kids premium tiers
+  assert.equal(kidsMonthlyPremium(data, 200, 2), 0);
+  assert.equal(kidsMonthlyPremium(data, 225, 1), 20);
+  assert.equal(kidsMonthlyPremium(data, 225, 3), 40);
+  assert.equal(kidsMonthlyPremium(data, 280, 2), 60);
+
+  // Apple Health comparison view shows county plans and costs
+  const view = appleCompareView(data, "Spokane", { groups: mixed, help: { fpl: 225 }, careItems: [{ id: "mri_knee", name: "Knee MRI", group: "imaging", benefit: "imaging" }] });
+  assert.match(view, /4 Apple Health plans in Spokane County/);
+  assert.match(view, /\$240/);
+  assert.match(view, /\$20\/mo for children/);
+  assert.ok(!view.includes('data-use-apple="uhc"'));
+  assert.match(view, /data-use-apple="molina"/);
+});
