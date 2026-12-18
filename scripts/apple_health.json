@@ -383,7 +383,7 @@
       "cc": {"status": "some", "detail": "Most equipment needs PA; diabetic pump supplies can be ordered from preferred vendors with a prescription.", "source": "cc-dme"},
       "chpw": {"status": "required", "detail": "All DME over $500 allowed amount or rental over $200 a month needs PA, which includes insulin pumps.", "source": "chpw-pa-medical"},
       "molina": {"status": "required", "detail": "Durable Medical Equipment is on Molina's PA list.", "source": "molina-pa"},
-      "uhc": {"status": "not-listed", "detail": "External insulin pump (E0784) is not on UHC's WA PA code list; confirm DME thresholds with UHC.", "source": "uhc-pa"},
+      "uhc": {"status": "required", "detail": "External ambulatory insulin pump (E0784) is on UHC's DME PA list (items over $500 retail or rental).", "source": "uhc-pa"},
       "wellpoint": {"status": "required", "detail": "External ambulatory insulin pump (E0784) is on the PA code list.", "source": "wlp-pa"}
     },
     "wound-care": {
