@@ -9,8 +9,11 @@ ro = module_from_spec(spec)
 spec.loader.exec_module(ro)
 
 
+from benefitpredict.regions.wa import wa_data_root
+
+
 def sample():
-    plans = json.loads(Path("site/wa/clark/data/plans.json").read_text())["2026"]["plans"]
+    plans = json.loads((wa_data_root() / "clark/data/plans.json").read_text())["2026"]["plans"]
     index = {"reporting_structure": []}
     for network, codes in ro.NETWORKS.items():
         group = [p for p in plans if p["carrier"] == "regence_or" and network in p["name"]]

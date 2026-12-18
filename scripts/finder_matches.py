@@ -113,7 +113,9 @@ if __name__ == "__main__":
     parser.add_argument("folder", type=Path)
     parser.add_argument("--checked", required=True, type=date.fromisoformat)
     args = parser.parse_args()
-    data = Path("site/wa/king/data")
+    from benefitpredict.regions.wa import wa_data_root
+
+    data = wa_data_root() / "king/data"
     result = compile_matches(args.folder, json.loads((data / "pharmacies.json").read_text())["rows"], args.checked)
     target = data / "pharmacy-finders.json"
     if target.exists():

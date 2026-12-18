@@ -13,7 +13,9 @@ from zoneinfo import ZoneInfo
 
 import pdfplumber
 
-DATA = Path(__file__).resolve().parents[1] / "site/wa/data"
+from benefitpredict.regions.wa import wa_data_root
+
+DATA = wa_data_root() / "data"
 ROOT = "https://www.insurance.wa.gov/sites/default/files/2026-09/"
 MATRIX = ROOT + "2027-exchange-plans-by-county.pdf"
 

@@ -1,3 +1,4 @@
+import { WA_DATA, WA_DATA_URL, waDataPath, waDataUrl } from "./wa-data-root.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {readFileSync, readdirSync} from "node:fs";
@@ -41,7 +42,7 @@ test("break-even reports the first strict improvement and handles ties", () => {
 });
 
 test("the private clinic bundle covers the individual tables exactly", () => {
-  const folder = new URL("../site/wa/king/data/",import.meta.url);
+  const folder = new URL("king/data/", WA_DATA_URL);
   const load = f=>JSON.parse(readFileSync(new URL(f,folder)));
   const bundle = load("clinic-prices.json");
   const files = readdirSync(new URL("prices/",folder)).filter(f=>f.endsWith(".json"));
@@ -51,7 +52,7 @@ test("the private clinic bundle covers the individual tables exactly", () => {
 
 test("both plan years produce finite costs for every published service and medicine", async () => {
   const E = await import("../site/wa/king/engine.js");
-  const load = file => JSON.parse(readFileSync(new URL("../site/wa/king/data/"+file+".json", import.meta.url)));
+  const load = file => JSON.parse(readFileSync(new URL("king/data/" + file+".json", WA_DATA_URL)));
   const {services, drugs, facility} = load("services");
   const items = new Map([...services,...drugs].map(it => [it.id,it]));
   for (const drug of drugs) if (drug.twin) drug.twinItem = items.get(drug.twin);

@@ -20,10 +20,13 @@ import zipfile
 from pathlib import Path
 from xml.etree.ElementTree import iterparse
 
+from benefitpredict.regions.wa import wa_data_root
+
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "site" / "wa" / "apple-health" / "pdl.json"
-IDENTITY = ROOT / "site" / "wa" / "king" / "data" / "rx-identity.json"
-CURATED = ROOT / "site" / "wa" / "data" / "drugs.json"
+WA_DATA = wa_data_root(ROOT)
+OUT = WA_DATA / "apple-health" / "pdl.json"
+IDENTITY = WA_DATA / "king" / "data" / "rx-identity.json"
+CURATED = WA_DATA / "data" / "drugs.json"
 PAGE = "https://www.hca.wa.gov/billers-providers-partners/program-information-providers/apple-health-preferred-drug-list-pdl"
 NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 COLUMNS = {

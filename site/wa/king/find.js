@@ -1,4 +1,4 @@
-import { baseMap } from "./map/base.js?v=9437757652";
+import { baseMap } from "./map/base.js?v=30fa147b4e";
 
 const $ = id => document.getElementById(id);
 const mobile = matchMedia("(max-width: 760px)");

@@ -17,11 +17,12 @@ jobs:
         with:
           node-version: 22
       - run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - run: python3 scripts/wa_site_r2.py hydrate
       - run: uv run --frozen benefitpredict refresh-areas
       - run: uv run --with pytest pytest -q tests/test_areas.py
       - run: node --test tests/areas.test.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: medical-network-areas
-          path: site/wa/king/data/areas.json
+          path: build/wa-site-r2/WA/king/data/areas.json
           if-no-files-found: error

@@ -17,7 +17,9 @@ import json
 import sys
 from pathlib import Path
 
-PUB = Path("site/wa")
+from benefitpredict.regions.wa import wa_data_root
+
+PUB = wa_data_root()
 COUNTY_FILES = ("clinics", "clinic-prices", "doctors", "meta", "zips", "clinic-locations")
 KING_FILES = ("clinics", "clinic-prices", "doctors", "clinic-locations")
 SERVICE_FIELDS = ("price", "clinics", "hospital")

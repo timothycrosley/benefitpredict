@@ -11,9 +11,10 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from . import wa_data_root
 from .king import benefits
 
-DATA = Path("site/wa/data")
+DATA = wa_data_root() / "data"
 YEAR = 2027
 # 2027 on-exchange SBCs listed at https://www.lifewise.com/summary-of-benefits/
 _LIFEWISE = {

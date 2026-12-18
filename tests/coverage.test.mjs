@@ -1,3 +1,4 @@
+import { WA_DATA, WA_DATA_URL, waDataPath, waDataUrl } from "./wa-data-root.mjs";
 import { appealDocument, appealLetter, appealRoute, documentAccess } from "../site/wa/king/appeals.js";
 import { annualReward, rewardProgram } from "../site/wa/king/rewards.js";
 import { regencePage } from "../site/wa/king/regence.js";
@@ -8,7 +9,7 @@ import test from "node:test";
 import * as E from "../site/wa/king/engine.js";
 import { breastBenefit, pharmacyLeads, pharmacyRoutes, planHighlights, preventiveBenefits } from "../site/wa/king/coverage.js";
 
-const data = name => JSON.parse(readFileSync(new URL(`../site/wa/king/data/${name}.json`, import.meta.url)));
+const data = name => JSON.parse(readFileSync(new URL(`king/data/${name}.json`, WA_DATA_URL)));
 const books = data("plans");
 const directory = data("pharmacies");
 const { drugs, services } = data("services");

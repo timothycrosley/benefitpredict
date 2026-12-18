@@ -3,7 +3,9 @@ import hashlib
 import json
 from pathlib import Path
 
-DATA = Path("site/wa/data")
+from scripts.wa_site_r2 import wa_data_root
+
+DATA = wa_data_root() / "data"
 
 
 def report(data=DATA):

@@ -155,6 +155,8 @@ def refresh(path):
 
 
 if __name__ == "__main__":
+    from benefitpredict.regions.wa import wa_data_root
+
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("--out", type=Path, default=Path("site/wa/king/data/complaints.json"))
+    cli.add_argument("--out", type=Path, default=wa_data_root() / "king/data/complaints.json")
     refresh(cli.parse_args().out)

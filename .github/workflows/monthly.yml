@@ -27,6 +27,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@v5
+      - name: Hydrate current Washington R2 data
+        run: python3 scripts/wa_site_r2.py hydrate
       - name: Rebuild rates, doctors, formularies, drug prices and city leads
         run: |
           export BENEFITPREDICT_CACHE_DIR="$(mktemp -d)"
@@ -41,29 +43,29 @@ jobs:
         with:
           name: county-prices
           path: |
-            site/wa/*/data/clinic-prices.json
-            site/wa/*/data/clinics.json
-            site/wa/*/data/clinic-locations.json
-            site/wa/*/data/doctors.json
-            site/wa/*/data/meta.json
-            site/wa/*/data/services.json
-            site/wa/*/data/zips.json
+            build/wa-site-r2/WA/*/data/clinic-prices.json
+            build/wa-site-r2/WA/*/data/clinics.json
+            build/wa-site-r2/WA/*/data/clinic-locations.json
+            build/wa-site-r2/WA/*/data/doctors.json
+            build/wa-site-r2/WA/*/data/meta.json
+            build/wa-site-r2/WA/*/data/services.json
+            build/wa-site-r2/WA/*/data/zips.json
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: marketplace-prices
           path: |
-            site/wa/king/data/meta.json
-            site/wa/king/data/services.json
-            site/wa/king/data/rx-identity.json
-            site/wa/king/data/doctors.json
-            site/wa/king/data/clinics.json
-            site/wa/king/data/clinic-locations.json
-            site/wa/king/data/clinic-prices.json
-            site/wa/king/data/prices/*.json
-            site/wa/king/data/plans.json
-            site/wa/king/data/zips.json
-            site/wa/king/data/area-leads.json
+            build/wa-site-r2/WA/king/data/meta.json
+            build/wa-site-r2/WA/king/data/services.json
+            build/wa-site-r2/WA/king/data/rx-identity.json
+            build/wa-site-r2/WA/king/data/doctors.json
+            build/wa-site-r2/WA/king/data/clinics.json
+            build/wa-site-r2/WA/king/data/clinic-locations.json
+            build/wa-site-r2/WA/king/data/clinic-prices.json
+            build/wa-site-r2/WA/king/data/prices/*.json
+            build/wa-site-r2/WA/king/data/plans.json
+            build/wa-site-r2/WA/king/data/zips.json
+            build/wa-site-r2/WA/king/data/area-leads.json
           if-no-files-found: error
 
   review:
@@ -80,18 +82,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: cp -r site/wa/king/data "$RUNNER_TEMP/previous"
+      - run: python3 scripts/wa_site_r2.py hydrate
+      - run: cp -r build/wa-site-r2/WA/king/data "$RUNNER_TEMP/previous"
       - uses: actions/download-artifact@v4
         with:
           path: ${{ runner.temp }}/imports
       - name: Place each reviewed input in its own county
         run: |
           for bundle in medical-network-areas pharmacy-directory pharmacy-finders washington-complaints; do
-            cp "$RUNNER_TEMP/imports/$bundle/"*.json site/wa/king/data/
+            cp "$RUNNER_TEMP/imports/$bundle/"*.json build/wa-site-r2/WA/king/data/
           done
           if [[ '${{ needs.rates.result }}' == success ]]; then
-            cp -r "$RUNNER_TEMP/imports/marketplace-prices/." site/wa/king/data/
-            cp -r "$RUNNER_TEMP/imports/county-prices/." site/wa/
+            cp -r "$RUNNER_TEMP/imports/marketplace-prices/." build/wa-site-r2/WA/king/data/
+            cp -r "$RUNNER_TEMP/imports/county-prices/." build/wa-site-r2/WA/
           fi
       - name: Refresh plan evidence, hospitals, health centers and survey examples
         run: |
@@ -130,11 +133,13 @@ jobs:
             echo "::warning::Rates, drugs and provider data were not rebuilt. Configure RATE_RUNNER."
             echo "**Rates, drugs and provider data were not rebuilt.**" >> review.md
           fi
-          python3 scripts/snapshot_qa.py "$RUNNER_TEMP/previous" site/wa/king/data >> review.md
+          python3 scripts/snapshot_qa.py "$RUNNER_TEMP/previous" build/wa-site-r2/WA/king/data >> review.md
       - name: Monitor public member and authorization links
         run: uv run --frozen python scripts/check_sources.py >> review.md
       - if: always()
         run: cat review.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Stage candidate R2 release manifest
+        run: python3 scripts/wa_site_r2.py pack --version "wa-site-$(TZ=America/Los_Angeles date +%Y.%m.%d).1"
       - run: node --test tests/*.test.mjs
       - run: uv run --frozen --with pytest python -m pytest -q
       - uses: actions/upload-artifact@v4
@@ -143,5 +148,8 @@ jobs:
           path: |
             review.md
             docs/wa-coverage.md
-            site/wa/data/*.json
-            site/wa/*/data/**/*.json
+            site/wa/data-release.json
+            site/wa/data-base.js
+            build/wa-site-r2/WA/manifest.json
+            build/wa-site-r2/WA/data/*.json
+            build/wa-site-r2/WA/*/data/**/*.json

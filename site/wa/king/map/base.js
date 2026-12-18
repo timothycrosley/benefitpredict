@@ -1,4 +1,6 @@
-// Load the local archive once, even on static servers without HTTP range support.
+// Load the archive once, even on static servers without HTTP range support.
+import { waFetch } from "../../data-base.js?v=1e1b98af6e";
+
 function asset(path, css = false) {
   return new Promise((resolve,reject) => {
     path = new URL(path, import.meta.url).href;
@@ -32,9 +34,10 @@ const layers = [
 
 export async function baseMap(container, redraw) {
   const king = !document.body.dataset.county;
+  const slug = (document.body.dataset.county || "King").toLowerCase().replaceAll(" ", "-");
   const file = king ? "king.pmtiles" : "county.pmtiles";
   const [blob] = await Promise.all([
-    fetch("./map/" + file).then(r => { if (!r.ok) throw Error("Missing map"); return r.blob(); }),
+    waFetch(`${slug}/map/${file}`).then(r => r.blob()),
     asset("./vendor/maplibre-gl.css", true), asset("./vendor/maplibre-gl.js"), asset("./vendor/pmtiles.js")
   ]);
   const archive = new pmtiles.PMTiles(new pmtiles.FileSource(new File([blob],file)));

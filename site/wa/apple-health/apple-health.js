@@ -1,4 +1,5 @@
 // Apple Health (Medicaid) managed care comparison. Render functions are pure so tests can run them in Node.
+import { waJson } from "../data-base.js?v=1e1b98af6e";
 export const esc = value => String(value).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
@@ -181,7 +182,7 @@ export function regionNote(data, county) {
 
 if (typeof document !== "undefined") {
   const $ = id => document.getElementById(id);
-  const data = await fetch("./plans.json").then(r => r.json());
+  const data = await waJson("apple-health/plans.json");
   const counties = Object.keys(data.counties);
   const slug = c => c.toLowerCase().replaceAll(" ", "-");
   for (const c of counties) $("county").add(new Option(c + " County", c));
@@ -193,7 +194,7 @@ if (typeof document !== "undefined") {
   let pdl = null, pdlLoading = null;
   const loadPdl = () => {
     if (pdl || pdlLoading) return pdlLoading;
-    pdlLoading = fetch("./pdl.json").then(r => r.ok ? r.json() : Promise.reject())
+    pdlLoading = waJson("apple-health/pdl.json")
       .then(d => { pdl = d; renderDrugs(); }, () => { $("rx").innerHTML = `<p class="note">HCA’s drug list couldn’t load. Refresh to try again.</p>`; });
     return pdlLoading;
   };

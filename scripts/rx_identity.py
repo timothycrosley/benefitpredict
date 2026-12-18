@@ -16,10 +16,11 @@ from pathlib import Path
 import httpx
 import ijson
 
+from benefitpredict.regions.wa import wa_data_root
 from benefitpredict.regions.wa.king.medicines import MEDICINES
 from benefitpredict.warehouse import get_raw_dir
 
-DATA = Path("site/wa/king/data")
+DATA = wa_data_root() / "king/data"
 NDC = "https://download.open.fda.gov/drug/ndc/drug-ndc-0001-of-0001.json.zip"
 ORANGE = "https://www.fda.gov/media/76860/download"
 RXNAV = "https://rxnav.nlm.nih.gov/REST/ndcstatus.json"

@@ -1,9 +1,10 @@
+import { WA_DATA, WA_DATA_URL, waDataPath, waDataUrl } from "./wa-data-root.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { asListed, coverage, simulate } from "../site/wa/king/engine.js";
 
-const load = file => JSON.parse(readFileSync(new URL("../site/wa/king/data/" + file + ".json", import.meta.url)));
+const load = file => JSON.parse(readFileSync(new URL("king/data/" + file + ".json", WA_DATA_URL)));
 const { drugs, lists, listDates } = load("services");
 const plans = load("plans");
 const item = id => drugs.find(d => d.id === "rx_" + id);

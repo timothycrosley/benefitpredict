@@ -13,7 +13,9 @@ from zoneinfo import ZoneInfo
 import httpx
 import ijson
 
-DATA = Path("site/wa/king/data")
+from benefitpredict.regions.wa import wa_data_root
+
+DATA = wa_data_root() / "king/data"
 # Match one reviewed campus per file. Swedish also covers Ballard, Redmond and Mill Creek.
 SITES = {
     "swedish": ("https://www.swedish.org/cms-hpt.txt", "Swedish Medical Center - First Hill Campus",

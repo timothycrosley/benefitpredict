@@ -24,7 +24,9 @@ if __package__:
 else:
     import hospital_prices as hpt
 
-ROOT = Path(__file__).resolve().parents[1] / "site/wa"
+from benefitpredict.regions.wa import wa_data_root
+
+ROOT = wa_data_root()
 FILES = Path(__file__).with_name("wa_charge_files.csv")
 HOSTS = {
     "providence": "pricetransparency.providence.org",

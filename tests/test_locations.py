@@ -38,8 +38,11 @@ def test_points_only_from_exact_finder_matches(tmp_path):
     assert finder_matches.regence_matches(tmp_path, [weak])["Store|100 Other St|98125"] is True
 
 
+from benefitpredict.regions.wa import wa_data_root
+
+
 def test_published_points_use_directory_keys():
-    data = Path(__file__).parents[1] / "site/wa/king/data"
+    data = wa_data_root() / "king/data"
     published = json.loads((data / "locations.json").read_text())
     community = json.loads((data / "community.json").read_text())
     stores = json.loads((data / "pharmacies.json").read_text())["rows"]

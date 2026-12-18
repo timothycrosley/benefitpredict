@@ -16,11 +16,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - run: python3 scripts/wa_site_r2.py hydrate
       - run: uv run --frozen python scripts/complaints.py
       - run: uv run --with pytest python -m pytest -q tests/test_complaints.py
       - run: node --test tests/complaints.test.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: washington-complaints
-          path: site/wa/king/data/complaints.json
+          path: build/wa-site-r2/WA/king/data/complaints.json
           if-no-files-found: error

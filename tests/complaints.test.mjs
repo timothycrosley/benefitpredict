@@ -1,9 +1,10 @@
+import { WA_DATA, WA_DATA_URL, waDataPath, waDataUrl } from "./wa-data-root.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { complaintGuide, complaintSummary } from "../site/wa/king/complaints.js";
 
-const data = JSON.parse(readFileSync(new URL("../site/wa/king/data/complaints.json", import.meta.url)));
+const data = JSON.parse(readFileSync(new URL("king/data/complaints.json", WA_DATA_URL)));
 
 test("complaint history never attributes a brand count to an ambiguous insurer", () => {
   assert.match(complaintSummary(null, {carrier: "kaiser"}), /could not load/);

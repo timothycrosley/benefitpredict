@@ -1,9 +1,10 @@
+import { WA_DATA, WA_DATA_URL, waDataPath, waDataUrl } from "./wa-data-root.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { qualitySummary, qualityPanel, coverageExamples } from "../site/wa/king/marketplace.js";
 
-const load = name => JSON.parse(readFileSync(new URL(`../site/wa/king/data/${name}.json`, import.meta.url)));
+const load = name => JSON.parse(readFileSync(new URL(`king/data/${name}.json`, WA_DATA_URL)));
 const data = load("marketplace");
 const books = load("plans");
 

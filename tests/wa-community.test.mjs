@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {centerGuide, clinicEvidence, hospitalGuide} from "../site/wa/king/community.js";
 
-const root = new URL("../site/wa/", import.meta.url);
+import { WA_DATA_URL } from "./wa-data-root.mjs";
+
+const root = WA_DATA_URL;
 const json = file => JSON.parse(readFileSync(new URL(file, root)));
 const names = new Set(Object.values(json("data/zip-counties.json")));
 const slug = name => name.toLowerCase().replaceAll(" ", "-");

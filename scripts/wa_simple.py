@@ -16,7 +16,9 @@ from scripts.wa_storage import ROOT, batch
 BASE = ROOT / "staging/wa-simple"
 REG = wa.D / "registry.parquet"
 CACHE = Path.home() / ".cache/benefitpredict/parquet"
-SITE = Path("site/wa")
+from benefitpredict.regions.wa import wa_data_root
+
+SITE = wa_data_root()
 EXTRA = ["ambetter", "ambetter-select", "molina", "uhc", "chpw", "kaiser_nw"]
 # BP_WA_LATEST points at inputs from scripts/wa_latest_inputs.py: every code for
 # the catalog networks, plus LifeWise Alpine on LifeWise's shared file.

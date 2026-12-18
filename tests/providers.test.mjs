@@ -1,3 +1,4 @@
+import { WA_DATA, WA_DATA_URL, waDataPath, waDataUrl } from "./wa-data-root.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
@@ -15,7 +16,7 @@ test("current provider IDs override stale or shared network and name data", () =
 });
 
 test("all marketplace plans have separate medical authorization directions, with example codes", () => {
-  const books = JSON.parse(readFileSync(new URL("../site/wa/king/data/plans.json", import.meta.url)));
+  const books = JSON.parse(readFileSync(new URL("king/data/plans.json", WA_DATA_URL)));
   for (const [year, book] of Object.entries(books)) {
     for (const plan of book.plans) {
       const html = authorizationGuide(plan, year, { codes: ["97110×2", "97140", "<script>"] });

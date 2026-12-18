@@ -69,11 +69,22 @@ async function checkCounties(browser) {
     assert.ok((await page.textContent(".county")).includes(name+" County"),url);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth - innerWidth),0,url);
     assert.ok(!downloads.some(path=>/\.pmtiles|\/(?:doctors|practices|clinic-prices|quotes)\.json/.test(path)),url);
+    const slug = name.toLowerCase().replaceAll(" ", "-");
     const json = downloads.filter(path=>path.includes("/data/"));
-    const allowedShared = path => /\/wa\/data\/(?:off-exchange|cash-prices)\.json$/.test(new URL(path).pathname);
-    assert.ok(json.length >= 5 && json.every(path=>path.startsWith(url+"data/") || allowedShared(path)), url);
-    const bytes = json.reduce((n,path)=>n + require("node:fs").statSync(
-      require("node:path").join(__dirname, "../site", new URL(path).pathname)).size,0);
+    const waRel = path => {
+      const pn = new URL(path).pathname;
+      const m = pn.match(/^\/releases\/wa-site-[^/]+\/WA\/(.+)$/);
+      return m ? m[1] : pn.startsWith("/wa/") ? pn.slice(4) : null;
+    };
+    const allowedData = path => {
+      const rel = waRel(path);
+      return rel && (rel.startsWith(slug + "/data/") || rel === "data/off-exchange.json" || rel === "data/cash-prices.json");
+    };
+    assert.ok(json.length >= 5 && json.every(allowedData), url);
+    const fs = require("node:fs"), pathMod = require("node:path");
+    const waRoot = fs.existsSync(pathMod.join(__dirname, "../site/wa/king/data/plans.json"))
+      ? pathMod.join(__dirname, "../site/wa") : pathMod.join(__dirname, "../build/wa-site-r2/WA");
+    const bytes = json.reduce((n,p)=>n + fs.statSync(pathMod.join(waRoot, waRel(p))).size,0);
     assert.ok(bytes < 1800000, url+" loaded "+bytes+" bytes of initial JSON");
     const modules = downloads.filter(path=>path.split("?")[0].endsWith(".js")).map(path=>path.split("?")[0]);
     assert.equal(new Set(modules).size,modules.length,"Duplicate JS on "+url);
@@ -88,7 +99,7 @@ async function checkCounties(browser) {
     await page.waitForSelector("#eob header");
     assert.doesNotMatch(await page.innerText("#eob"),/undefined|NaN/);
     if (name !== "King") assert.doesNotMatch(await page.innerText("body"),/King County price/);
-    assert.ok(downloads.filter(path=>path.includes("/data/")).every(path=>path.startsWith(url+"data/") || allowedShared(path)),url);
+    assert.ok(downloads.filter(path=>path.includes("/data/")).every(allowedData),url);
   }
   for (const width of [320,360,375,390,430,620,621]) {
     await page.setViewportSize({width,height:820});
@@ -119,7 +130,7 @@ async function checkCounties(browser) {
     await page.click("[data-mode=find]");
     await page.click('[data-kind="hospitals"]');
     await page.waitForSelector("#map-pins button");
-    assert.ok(downloads.some(url=>url.endsWith("/wa/clark/map/county.pmtiles")));
+    assert.ok(downloads.some(url=>url.endsWith("/clark/map/county.pmtiles")));
     assert.ok(!downloads.some(url=>url.endsWith("/king.pmtiles")));
     await page.click("[data-mode=choose]");
     await page.click('a[href="./quotes.html"]');

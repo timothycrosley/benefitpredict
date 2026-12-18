@@ -10,13 +10,13 @@ import json
 import tempfile
 from pathlib import Path
 
-from . import state_benefits, state_filings
+from . import state_benefits, state_filings, wa_data_root
 from .king import benefits
 from .king.build import plan_rows, short_name
 from .king.druglists import list_for
 from .king.filings import marketplace_filings
 
-ROOT = Path("site/wa")
+ROOT = wa_data_root()
 HISTORICAL = Path(__file__).with_name("wa_filings_2026.json")
 CLARK = "https://beonbrand.getbynder.com/m/5f22af59915ca12c/original/Consumer-Plan-Brochure-Regence-Individual-2026-CC.pdf"
 KP = state_benefits._KP_NW.replace("2027", "2026")

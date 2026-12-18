@@ -13,10 +13,12 @@ from collections import defaultdict
 from pathlib import Path
 from urllib.request import urlopen
 
+from benefitpredict.regions.wa import wa_data_root
+
 SOURCE = "https://www2.census.gov/geo/docs/maps-data/data/rel2020/zcta520/tab20_zcta520_county20_natl.txt"
 PLACE_SOURCE = SOURCE.replace("county20", "place20")
 TIGER = "https://www2.census.gov/geo/tiger/TIGER2025"
-DATA = Path(__file__).resolve().parents[1] / "site/wa/data"
+DATA = wa_data_root() / "data"
 
 
 def crosswalk(raw):

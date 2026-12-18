@@ -31,7 +31,9 @@ import ijson
 from .king.drugs import COST_PLUS_LABOR, COST_PLUS_SHIPPING
 from .king.medicines import MEDICINES
 
-SITE_OUT = Path("site/wa/data/cash-prices.json")
+from . import wa_data_root
+
+SITE_OUT = wa_data_root() / "data/cash-prices.json"
 CACHE_DIR = Path("build/wa-cash")
 EXTRACTED_DIR = CACHE_DIR / "extracted"
 R2_OUT = CACHE_DIR / "r2/WA/cash"
@@ -325,8 +327,10 @@ def package() -> None:
     missing = [h["id"] for h in HOSPITALS if not (EXTRACTED_DIR / f"{h['id']}.json").exists()]
     if missing:
         raise RuntimeError(f"Incomplete hospital cash cache; missing {len(missing)} hospital(s): {', '.join(missing)}")
-    # Curated single-code services in site/wa/king/data/services.json
-    king_services = json.loads(Path("site/wa/king/data/services.json").read_text())["services"]
+    # Curated single-code services in site/wa/king/data/services.json (or R2 stage)
+    from scripts.wa_site_r2 import wa_data_root
+    wa_root = wa_data_root()
+    king_services = json.loads((wa_root / "king/data/services.json").read_text())["services"]
     curated_codes = {s["codes"][0] for s in king_services if len(s.get("codes", [])) == 1}
 
     by_county: dict[str, list[dict]] = defaultdict(list)
@@ -365,7 +369,7 @@ def package() -> None:
             })
 
     # Also fold existing 17 hospital-prices.json hospitals into R2 export
-    for hp_path in sorted(Path("site/wa").glob("*/data/hospital-prices.json")):
+    for hp_path in sorted(wa_root.glob("*/data/hospital-prices.json")):
         county = hp_path.parent.parent.name
         d = json.loads(hp_path.read_text())
         for hid, h in d.get("hospitals", {}).items():

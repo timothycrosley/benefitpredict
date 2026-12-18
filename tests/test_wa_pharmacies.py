@@ -60,7 +60,7 @@ def test_wa_pharmacy_bundles():
     seen = set()
     files = {}
     for county in rx.COUNTIES.keys() - {"King"}:
-        data = Path("site/wa") / rx.slug(county) / "data"
+        data = rx.WA / rx.slug(county) / "data"
         for name in ("pharmacies.json", "pharmacy-finders.json"):
             files[data / name] = json.loads((data / name).read_text())
         directory = files[data / "pharmacies.json"]

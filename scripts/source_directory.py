@@ -178,14 +178,23 @@ def published():
         "hospital-prices": "Care prices",
         "community": "Hospitals and assistance",
     }
-    for path in sorted((ROOT / "site").rglob("*.json")):
-        rel = path.relative_to(ROOT)
-        if rel.parts[1] not in ("us", "wa"):
+    if __package__:
+        from .wa_site_r2 import STAGE_DIR, wa_data_root
+    else:
+        from wa_site_r2 import STAGE_DIR, wa_data_root
+
+    wa_root = wa_data_root()
+    json_files = [(p, str(p.relative_to(ROOT)), False) for p in sorted((ROOT / "site/us").rglob("*.json"))]
+    for p in sorted(wa_root.rglob("*.json")):
+        if p.name in ("manifest.json", "data-release.json"):
             continue
+        ref = "site/wa/data-release.json" if wa_root == STAGE_DIR else str(p.relative_to(ROOT))
+        json_files.append((p, ref, True))
+    for path, ref, wa in json_files:
         raw = path.read_bytes()
         if b"https:" not in raw and b"http:" not in raw:
             continue
-        wa = rel.parts[1] == "wa"
+        rel = path.relative_to(ROOT)
         key = path.stem if wa else rel.parts[2]
         code = "WA" if wa else rel.parts[3][:2]
         if code not in STATES:
@@ -226,7 +235,7 @@ def published():
                     "tierSource": "Hospital assistance tier",
                 }.get(field, "")
             )
-            yield url, kind, code, label, plan, str(rel), year
+            yield url, kind, code, label, plan, ref, year
 
 
 def files():

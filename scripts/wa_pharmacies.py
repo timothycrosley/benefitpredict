@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
+from benefitpredict.regions.wa import wa_data_root
 from benefitpredict.regions.wa.king import chpw_pharmacies, pharmacies
 from benefitpredict.regions.wa.state_filings import COUNTIES
 
@@ -26,7 +27,7 @@ else:
     from finder_matches import compile_matches, normalize
     from wa_pages import slug
 
-WA = Path("site/wa")
+WA = wa_data_root()
 WELLPOINT = "https://file.wellpoint.com/Base_West_Pharmacy_Nationwide_West_Region.pdf"
 CENSUS = "https://geocoding.geo.census.gov/geocoder/geographies/addressbatch"
 # Washington state FIPS 53 has 39 counties numbered 001 to 077 in alphabetical order.

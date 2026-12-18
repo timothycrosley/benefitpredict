@@ -1,11 +1,12 @@
+import { WA_DATA, WA_DATA_URL, waDataPath, waDataUrl } from "./wa-data-root.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 import { designFor, financialHelp, fullPremium, getsStateAid, netPremium, priceFor, rankPlans } from "../site/wa/king/engine.js";
 import { compareCounty } from "../site/wa/compare.js";
 
-const off = JSON.parse(fs.readFileSync("site/wa/data/off-exchange.json", "utf8"));
-const king = JSON.parse(fs.readFileSync("site/wa/king/data/plans.json", "utf8"));
+const off = JSON.parse(fs.readFileSync(waDataPath("data/off-exchange.json"), "utf8"));
+const king = JSON.parse(fs.readFileSync(waDataPath("king/data/plans.json"), "utf8"));
 
 test("off-exchange.json covers all 2026 and 2027 WA off-exchange filings with valid designs", () => {
   assert.equal(off["2026"].plans.length, 37);

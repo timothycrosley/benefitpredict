@@ -87,7 +87,9 @@ if __name__ == "__main__":
         folder.mkdir(exist_ok=True, parents=True)
         extra = lifewise(folder)
         regence = clark(folder)
-    root = Path("site/wa")
+    from benefitpredict.regions.wa import wa_data_root
+
+    root = wa_data_root()
     result = catalog(json.loads((root / "data/filings.json").read_text()),
                      json.loads((root / "king/data/services.json").read_text()), extra, regence)
     (root / "data/drugs.json").write_text(json.dumps(result, ensure_ascii=False, separators=(",", ":")) + "\n")

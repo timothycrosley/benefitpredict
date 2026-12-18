@@ -1,10 +1,11 @@
+import { WA_DATA, WA_DATA_URL, waDataPath, waDataUrl } from "./wa-data-root.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import * as E from "../site/wa/king/engine.js";
 import { cleanFamily, distribute, enrollmentDate } from "../site/wa/king/family.js";
 
-const { 2026: old, 2027: book } = JSON.parse(readFileSync(new URL("../site/wa/king/data/plans.json", import.meta.url)));
+const { 2026: old, 2027: book } = JSON.parse(readFileSync(new URL("king/data/plans.json", WA_DATA_URL)));
 const plan = book.plans.find(p => p.id === "87718WA2170015");
 const { bronze, silver } = book.designs;
 const service = (benefit, price, person = 0, qty = 1) => ({ item: { benefit, price }, person, qty });

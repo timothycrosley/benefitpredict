@@ -12,9 +12,11 @@ import json
 import re
 from pathlib import Path
 
+from benefitpredict.regions.wa import wa_data_root
+
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "scripts" / "apple_health.json"
-OUT = ROOT / "site" / "wa" / "apple-health" / "plans.json"
+OUT = wa_data_root(ROOT) / "apple-health" / "plans.json"
 KINDS = {"published", "effective", "retrieved"}
 # Codes the reviewed Wellpoint cells say are, or are not, on its list. Numbers only.
 WELLPOINT_CODES = {

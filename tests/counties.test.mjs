@@ -4,7 +4,9 @@ import test from "node:test";
 import { compareCounty, insurers, services } from "../site/wa/compare.js";
 import { fullPremium } from "../site/wa/king/engine.js";
 
-const read = name => JSON.parse(readFileSync(new URL("../site/wa/data/"+name+".json", import.meta.url)));
+import { WA_DATA_URL } from "./wa-data-root.mjs";
+
+const read = name => JSON.parse(readFileSync(new URL("data/"+name+".json", WA_DATA_URL)));
 const filings = read("filings"), benefits = read("benefits"), drugs = read("drugs"), places = read("places");
 const household = {ages:[27],size:1,income:null};
 const quote = id => ({item:{id,benefit:id,price:500},qty:1});

@@ -21,7 +21,9 @@ from . import state_benefits, state_filings
 from .king import benefits
 from .king.filings import _field
 
-OUTPUT = Path("site/wa/data/off-exchange.json")
+from . import wa_data_root
+
+OUTPUT = wa_data_root() / "data/off-exchange.json"
 
 ISSUERS = {
     **state_filings.ISSUERS,

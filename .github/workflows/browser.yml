@@ -21,9 +21,11 @@ jobs:
           node-version: 22
       - run: npm install --no-save --ignore-scripts playwright@1.56.1 axe-core@4.10.3
       - run: npx playwright install --with-deps chromium
+      - name: Hydrate WA R2 data cache for local browser server
+        run: python3 scripts/wa_site_r2.py hydrate
       - name: Exercise the static site
         run: |
-          python3 -m http.server 8123 --bind 127.0.0.1 --directory site &
+          python3 scripts/wa_site_r2.py serve --port 8123 &
           server=$!
           trap 'kill "$server"' EXIT
           curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:8123/ > /dev/null

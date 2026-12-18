@@ -22,8 +22,11 @@ def test_routes_and_county_inventory_are_current():
             assert path.read_text() == page(name)
 
 
+from benefitpredict.regions.wa import wa_data_root
+
+
 def test_facilities_are_local_and_partial_lists_are_allowed():
-    listings = json.loads((ROOT / "data/places.json").read_text())["counties"]
+    listings = json.loads((wa_data_root() / "data/places.json").read_text())["counties"]
     assert set(listings) == COUNTIES.keys()
     hospitals = set()
     for rows in listings.values():

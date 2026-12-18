@@ -60,6 +60,8 @@ if __name__ == "__main__":
     parser.add_argument("--network", required=True, help="Exact submitted network name")
     parser.add_argument("--date", required=True, type=date.fromisoformat, help="Service date within the report month")
     args = parser.parse_args()
-    local = json.loads(Path("site/wa/king/data/doctors.json").read_text())
+    from benefitpredict.regions.wa import wa_data_root
+
+    local = json.loads((wa_data_root() / "king/data/doctors.json").read_text())
     with args.file.open(encoding="utf-8-sig") as source:
         print(json.dumps(audit(source, args.issuer, args.network, args.date, {r[0] for r in local["doctors"]})))

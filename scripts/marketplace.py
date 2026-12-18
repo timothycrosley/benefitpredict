@@ -18,7 +18,9 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 from pathlib import Path
 
-DATA = Path(__file__).resolve().parents[1] / "site/wa/king/data"
+from benefitpredict.regions.wa import wa_data_root
+
+DATA = wa_data_root() / "king/data"
 SNAPSHOT = DATA / "marketplace.json"
 SOURCES = {
     "qrs2026": "https://www.cms.gov/files/zip/qrs-nationwide-puf-py2026.zip",

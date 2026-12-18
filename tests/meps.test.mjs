@@ -1,3 +1,4 @@
+import { WA_DATA, WA_DATA_URL, waDataPath, waDataUrl } from "./wa-data-root.mjs";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -6,7 +7,7 @@ import { installScenarios, groups, examples, surveySamples, surveyGroup, CareExa
 test("survey scenarios use weighted counts, switch within a condition and support edits", () => {
   installScenarios(null);
   assert.ok(!groups[surveyGroup]);
-  const snapshot = JSON.parse(readFileSync(new URL("../site/wa/king/data/meps.json", import.meta.url)));
+  const snapshot = JSON.parse(readFileSync(new URL("king/data/meps.json", WA_DATA_URL)));
   installScenarios(snapshot);
   assert.ok(surveySamples.size >= 5);
   for (const [name, { n }] of surveySamples) {

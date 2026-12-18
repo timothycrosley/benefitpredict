@@ -11,7 +11,9 @@ from pathlib import Path
 
 import httpx
 
-OUT = Path("site/wa/king/data/meps.json")
+from benefitpredict.regions.wa import wa_data_root
+
+OUT = wa_data_root() / "king/data/meps.json"
 BASE = "https://meps.ahrq.gov/data_files/pufs/{0}/{0}dat.zip"
 # One type of office visit per example. General, family and internal medicine
 # approximate primary care. Specialty examples count only the named specialty.

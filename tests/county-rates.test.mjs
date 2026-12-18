@@ -7,7 +7,9 @@ import {authorizationGuide} from "../site/wa/king/authorizations.js";
 import {planHighlights,pharmacyRoutes} from "../site/wa/king/coverage.js";
 import {areaInfo} from "../site/wa/king/areas.js";
 
-const load = path => JSON.parse(readFileSync(new URL("../site/wa/" + path + ".json", import.meta.url)));
+import { WA_DATA_URL } from "./wa-data-root.mjs";
+
+const load = path => JSON.parse(readFileSync(new URL(path + ".json", WA_DATA_URL)));
 const counties = load("data/filings").counties;
 const zipCounty = load("data/zip-counties"), shared = load("data/shared-zips");
 const seen = new Set();

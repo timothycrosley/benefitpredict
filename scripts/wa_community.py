@@ -20,7 +20,9 @@ else:
     import locations
     import wa_places
 
-ROOT = Path(__file__).resolve().parents[1] / "site/wa"
+from benefitpredict.regions.wa import wa_data_root
+
+ROOT = wa_data_root()
 TIER_URL = source.DOH + "/sites/default/files/2022-10/HospitalTierListing.pdf"
 LINKS = Path(__file__).with_name("wa_hospitals.csv")
 VARIANTS = Path(__file__).with_name("wa_hospital_streets.csv")

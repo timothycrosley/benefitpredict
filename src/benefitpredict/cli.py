@@ -235,21 +235,21 @@ def list_regions() -> None:
 def refresh_area_leads(out: OutputOption = None, region: RegionOption = DEFAULT_REGION) -> None:
     """List cities to check using locally ingested medical files and NPPES."""
     target = market(region)
-    target.module("area_leads").refresh(target.output(out))
+    target.module("area_leads").refresh(target.data_output(out))
 
 
 @app.command("refresh-areas")
 def refresh_areas(out: OutputOption = None, region: RegionOption = DEFAULT_REGION) -> None:
     """Refresh plan enrollment counties and medical network locations."""
     target = market(region)
-    target.module("areas").refresh(target.output(out), console.print)
+    target.module("areas").refresh(target.data_output(out), console.print)
 
 
 @app.command("refresh-pharmacies")
 def refresh_pharmacies(out: OutputOption = None, region: RegionOption = DEFAULT_REGION) -> None:
     """Refresh pharmacy listings without rebuilding medical rates."""
     target = market(region)
-    target.module("pharmacies").refresh(target.output(out), console.print)
+    target.module("pharmacies").refresh(target.data_output(out), console.print)
 
 
 @app.command("build-site")
@@ -264,7 +264,7 @@ def build_site(
     from benefitpredict.warehouse import get_parquet_dir
 
     target = market(region)
-    out = target.output(out)
+    out = target.data_output(out)
     fetch = target.module("fetch")
     reference = fetch.fetch_reference(console.print)
     if not skip_rates:

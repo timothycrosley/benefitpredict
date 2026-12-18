@@ -1,10 +1,11 @@
+import { WA_DATA, WA_DATA_URL, waDataPath, waDataUrl } from "./wa-data-root.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { asOf, cite, contacts, extrasTable, matchServices, plansFor, priorAuthTable, regionFor, regionNote }
   from "../site/wa/apple-health/apple-health.js";
 
-const data = JSON.parse(readFileSync(new URL("../site/wa/apple-health/plans.json", import.meta.url)));
+const data = JSON.parse(readFileSync(new URL("apple-health/plans.json", WA_DATA_URL)));
 
 test("every county maps to an HCA region and its plans", () => {
   assert.equal(Object.keys(data.counties).length, 39);
@@ -70,7 +71,7 @@ test("the comparison page leads with one line per benefit and a search, details 
 test("county plan picker offers Apple Health plans with costs, rewards, item guides and drug status", async () => {
   const { appleEstimate, appleId, appleOptions, applePanel, appleValue, appleWhere, itemGuide, paService }
     = await import("../site/wa/king/apple-plan.js");
-  const pdl = JSON.parse(readFileSync(new URL("../site/wa/apple-health/pdl.json", import.meta.url)));
+  const pdl = JSON.parse(readFileSync(new URL("apple-health/pdl.json", WA_DATA_URL)));
 
   assert.equal(appleId(appleValue("molina")), "molina");
   assert.equal(appleId("87718WA2170015"), "");
@@ -166,7 +167,7 @@ test("estimated Apple Health perks differentiate plans using published amounts a
 
 test("Apple Health page searches HCA drug list and filters to medications needing prior auth", async () => {
   const { COMMON_DRUGS, drugTable, matchDrugs } = await import("../site/wa/apple-health/apple-health.js");
-  const pdl = JSON.parse(readFileSync(new URL("../site/wa/apple-health/pdl.json", import.meta.url)));
+  const pdl = JSON.parse(readFileSync(new URL("apple-health/pdl.json", WA_DATA_URL)));
 
   const empty = drugTable(pdl, "", { paOnly: false });
   assert.equal((empty.match(/data-drug=/g) || []).length, COMMON_DRUGS.length);
@@ -208,8 +209,8 @@ test("failed or unmatched Apple Health drug lookup never shows $0.00", async () 
 });
 
 test("King County ZoomCare Shoreline uses ZIP 98133 and exists in zips.json", () => {
-  const clinics = JSON.parse(readFileSync(new URL("../site/wa/king/data/clinics.json", import.meta.url)));
-  const zips = JSON.parse(readFileSync(new URL("../site/wa/king/data/zips.json", import.meta.url)));
+  const clinics = JSON.parse(readFileSync(new URL("king/data/clinics.json", WA_DATA_URL)));
+  const zips = JSON.parse(readFileSync(new URL("king/data/zips.json", WA_DATA_URL)));
   const zoom = clinics.find(c => c.n === "ZoomCare");
   assert.ok(zoom);
   assert.equal(zoom.z["98133"], "Shoreline");

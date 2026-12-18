@@ -14,7 +14,9 @@ from zipfile import ZipFile
 
 import httpx
 
-DATA = Path(__file__).resolve().parents[1] / "site/wa/king/data"
+from benefitpredict.regions.wa import wa_data_root
+
+DATA = wa_data_root() / "king/data"
 CMS = "https://data.cms.gov/provider-data/api/1/metastore/schemas/dataset/items?show-reference-ids=true"
 HRSA = "https://data.hrsa.gov/DataDownload/DD_Files/Health_Center_Service_Delivery_and_LookAlike_Sites.csv"
 DOH = "https://doh.wa.gov"

@@ -3,11 +3,12 @@ from collections import defaultdict
 import json
 from pathlib import Path
 
+from . import wa_data_root
 from .king.build import _sells_equipment, drop_outliers
 from .king.prices import CARRIERS, KNOWN_NAMES, SERVICES, SOURCES, PriceBook
 from .king.registry import build_registry
 
-WA = Path("site/wa")
+WA = wa_data_root()
 
 
 ADDITIONAL = {

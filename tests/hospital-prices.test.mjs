@@ -1,9 +1,10 @@
+import { WA_DATA, WA_DATA_URL, waDataPath, waDataUrl } from "./wa-data-root.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { hospitalPrices, networkReports } from "../site/wa/king/hospital-prices.js";
 
-const read = name => JSON.parse(readFileSync(new URL(`../site/wa/king/data/${name}.json`, import.meta.url)));
+const read = name => JSON.parse(readFileSync(new URL(`king/data/${name}.json`, WA_DATA_URL)));
 const snapshot = read("hospital-prices");
 const services = read("services").services;
 const knee = services.find(s => s.id === "mri_knee");

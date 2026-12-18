@@ -44,7 +44,9 @@ COUNTIES = (
 ROADS = {"S1100": "primary", "S1200": "secondary", "S1400": "local", "S1630": "local"}
 BOUNDS = (-122.8, 47.0, -121.0, 48.0)
 ZOOMS = range(7, 14)
-OUTPUT = Path(__file__).resolve().parents[1] / "site/wa/king/map/king.pmtiles"
+from benefitpredict.regions.wa import wa_data_root
+
+OUTPUT = wa_data_root() / "king/map/king.pmtiles"
 REGIONAL_CITIES = {
     "Auburn",
     "Bellevue",

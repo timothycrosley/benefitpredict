@@ -57,7 +57,9 @@ if __name__ == "__main__":
         folder = args.cache or Path(tmp)
         folder.mkdir(exist_ok=True, parents=True)
         data = build(folder)
-    target = Path("site/wa/data/places.json")
+    from benefitpredict.regions.wa import wa_data_root
+
+    target = wa_data_root() / "data/places.json"
     target.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n")
     print(sum(map(len, data["counties"].values())), "facilities. No records in",
           [k for k, rows in data["counties"].items() if not rows])

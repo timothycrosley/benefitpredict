@@ -3,6 +3,7 @@ import { coverage } from "./king/engine.js";
 import { enrollmentDate } from "./king/family.js";
 import { parseAges, householdError } from "./king/inputs.js";
 import { createCodeReader, guessBenefitRow, parseCodeQuery, searchIndex } from "./king/code-lookup.js?v=40bbf24d6c";
+import { waJson } from "./data-base.js?v=1e1b98af6e";
 const codeReader = createCodeReader({ local: ["localhost", "127.0.0.1"].includes(location.hostname) });
 
 const $ = id => document.getElementById(id);
@@ -263,9 +264,10 @@ function setup(filings,benefits,audit,places,catalog) {
   render();
 }
 
+const countySlug = county.toLowerCase().replaceAll(" ", "-");
 Promise.all([
-  fetch("./data/quotes.json").then(r => r.json()),
-  fetch("../data/off-exchange.json").then(r => r.ok ? r.json() : null).catch(() => null),
+  waJson(`${countySlug}/data/quotes.json`),
+  waJson("data/off-exchange.json").catch(() => null),
 ]).then(([data, off]) => {
   if (off?.[2027]) {
     const [filings, benefits] = data;

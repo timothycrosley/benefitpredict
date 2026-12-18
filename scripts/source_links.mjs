@@ -9,8 +9,9 @@ function include(url, topic, state, label, plan, file, year) {
     links.add(JSON.stringify([url, topic, state, label, plan, file, year]));
   }
 }
-for (const county of readdirSync('site/wa')) {
-  const file = 'site/wa/' + county + '/data/plans.json';
+const waRoot = existsSync('site/wa/king/data/plans.json') ? 'site/wa' : 'build/wa-site-r2/WA';
+for (const county of readdirSync(waRoot)) {
+  const file = waRoot + '/' + county + '/data/plans.json';
   if (!existsSync(file)) continue;
   for (const [y, group] of Object.entries(JSON.parse(readFileSync(file)))) {
     const year = Number(y);

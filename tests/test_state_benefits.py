@@ -3,11 +3,12 @@ from pathlib import Path
 
 import pytest
 
+from benefitpredict.regions.wa import wa_data_root
 from benefitpredict.regions.wa.state_benefits import DATA, build
 
 FILINGS = json.loads((DATA / "filings.json").read_text())
 SNAPSHOT = json.loads((DATA / "benefits.json").read_text())
-KING = json.loads(Path("site/wa/king/data/plans.json").read_text())["2027"]
+KING = json.loads((wa_data_root() / "king/data/plans.json").read_text())["2027"]
 PLANS = SNAPSHOT["plans"]
 DESIGNS = SNAPSHOT["designs"]
 

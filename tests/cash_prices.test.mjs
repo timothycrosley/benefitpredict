@@ -1,3 +1,4 @@
+import { WA_DATA, WA_DATA_URL, waDataPath, waDataUrl } from "./wa-data-root.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
@@ -26,7 +27,7 @@ const sampleExtraCash = {
 };
 
 test("cash-prices.json uses exact package pricing for Cost Plus Drugs non-pill items", () => {
-  const data = JSON.parse(fs.readFileSync("site/wa/data/cash-prices.json", "utf8"));
+  const data = JSON.parse(fs.readFileSync(waDataPath("data/cash-prices.json"), "utf8"));
   assert.equal(data.drugs.rx_tretinoin.cash, 27.07);
   assert.match(data.drugs.rx_tretinoin.url, /45g/);
   assert.equal(data.drugs.rx_estradiol_patch.cash, 39.72);
@@ -85,7 +86,7 @@ test("collectLocalCash merges duplicate hospital names without discarding higher
 });
 
 test("cash-prices.json preserves [min, max] ranges for hospitals with multiple cash prices (e.g. King 12001)", () => {
-  const data = JSON.parse(fs.readFileSync("site/wa/data/cash-prices.json", "utf8"));
+  const data = JSON.parse(fs.readFileSync(waDataPath("data/cash-prices.json"), "utf8"));
   const kingHospitals = data.hospitals.king || [];
   const allVals = kingHospitals.flatMap(h => {
     const v = h.cash?.["12001"];

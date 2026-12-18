@@ -1,9 +1,10 @@
+import { WA_DATA, WA_DATA_URL, waDataPath, waDataUrl } from "./wa-data-root.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { areaInfo, areaLeads, areaResults, matchesArea, travelDestinations, matchesTravel, travelStates } from "../site/wa/king/areas.js";
 
-const load = name => JSON.parse(readFileSync(new URL(`../site/wa/king/data/${name}.json`, import.meta.url)));
+const load = name => JSON.parse(readFileSync(new URL(`king/data/${name}.json`, WA_DATA_URL)));
 const data = load("areas"), books = load("plans");
 const info = (id, year = 2027) => areaInfo(data, books[year].plans.find(p => p.carrier === id), year);
 

@@ -17,6 +17,7 @@ import { householdError, parseAges } from "./inputs.js?v=17dc044e63";
 import * as E from "./engine.js?v=984090820d";
 import { appleCompareView, appleEstimate, appleId, appleOptions, applePanel, applePlan, appleValue, appleWhere, coverageGroups, formatAges, groupSwitcher } from "./apple-plan.js?v=d58d13b1fd";
 import { createCodeReader, guessBenefitRow, parseCodeQuery, renderCodeClinics, renderCodeEob, searchIndex } from "./code-lookup.js?v=40bbf24d6c";
+import { waJson } from "../data-base.js?v=1e1b98af6e";
 
 const county = document.body.dataset.county || "King";
 const countySlug = county.toLowerCase().replaceAll(" ", "-");
@@ -80,7 +81,7 @@ let pdl = null, pdlState = "idle";
 function loadPdl(onDone) {
   if (pdlState === "ready" || pdlState === "loading") return;
   pdlState = "loading";
-  fetch("../apple-health/pdl.json").then(r => r.ok ? r.json() : Promise.reject())
+  waJson("apple-health/pdl.json")
     .then(d => { pdl = d; pdlState = "ready"; }, () => { pdl = null; pdlState = "error"; })
     .then(onDone);
 }
@@ -191,9 +192,7 @@ function item(id) {
 }
 
 async function load(name) {
-  const res = await fetch(`./data/${name}.json`, { cache: ["clinic-prices", "clinics", "doctors", "locations", "clinic-locations", "pharmacy-finders", "services", "rx-identity", "meta"].includes(name) ? "no-cache" : "default" });
-  if (!res.ok) throw new Error(`${name}: ${res.status}`);
-  return res.json();
+  return waJson(`${countySlug}/data/${name}.json`);
 }
 
 // Snapshot the selected benefit variant only. Never copy the household, saved answers or bill.
@@ -1843,7 +1842,7 @@ async function drawFind() {
   $("map-code").value = ui.mapCode;
   save();
   try {
-    const { createFinder } = await import("./find.js?v=febd362e30");
+    const { createFinder } = await import("./find.js?v=5fc773ecf7");
     if (token !== findToken || state.mode !== "find") return;
     findView ??= createFinder({ load, esc, usd, usd0, zips, miles:E.miles, community, pharmacies, storeKey,
       storeStatus, listed, finderMatch, clinicEvidence, estimate(id, name) {
@@ -2305,9 +2304,9 @@ try {
     load("area-leads").catch(() => null),
     load("complaints").catch(() => null),
     ...["marketplace", "community", "hospital-prices", "rx-identity", "meps"].map(name => load(name).catch(() => null)),
-    fetch("../apple-health/plans.json").then(r => r.ok ? r.json() : null).catch(() => null),
-    fetch("../data/off-exchange.json").then(r => r.ok ? r.json() : null).catch(() => null),
-    fetch("../data/cash-prices.json").then(r => r.ok ? r.json() : null).catch(() => null),
+    waJson("apple-health/plans.json").catch(() => null),
+    waJson("data/off-exchange.json").catch(() => null),
+    waJson("data/cash-prices.json").catch(() => null),
   ]);
   if (cashPrices?.drugs) {
     for (const d of care.drugs || []) {

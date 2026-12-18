@@ -25,7 +25,9 @@ import shapely
 from basemap import ZOOMS, archive_map, census, features
 from pmtiles.reader import Reader
 
-ROOT = Path(__file__).resolve().parents[1] / "site/wa"
+from benefitpredict.regions.wa import wa_data_root
+
+ROOT = wa_data_root()
 MAJOR = {
     "Seattle",
     "Tacoma",

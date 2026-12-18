@@ -91,7 +91,8 @@ def main():
     year, = {Path(urlsplit(f["location"]).path).name[:4]
              for group in index["reporting_structure"] for f in group.get("in_network_files", [])
              if re.search(r"_(?:OLHP|ORCN|WRCN)_NonRLRX_in-network-rates\.json\.gz$", urlsplit(f["location"]).path)}
-    plans = json.loads(Path("site/wa/clark/data/plans.json").read_text())[year]["plans"]
+    from benefitpredict.regions.wa import wa_data_root
+    plans = json.loads((wa_data_root() / "clark/data/plans.json").read_text())[year]["plans"]
     urls = select_files(index, plans)
     root = get_parquet_dir()
     with TemporaryDirectory(dir=root) as tmp:

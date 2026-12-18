@@ -18,10 +18,11 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
+from . import wa_data_root
 from .king.filings import CARRIER_BY_ISSUER, OIC_PAGE, _field
 
 YEAR = 2027
-OUTPUT = Path("site/wa/data/filings.json")
+OUTPUT = wa_data_root() / "data/filings.json"
 ISSUERS = {**CARRIER_BY_ISSUER, "23371": "kaiser_nw", "71281": "regence_or"}
 
 # The same rating area can have several *different* sets of counties for sale.
