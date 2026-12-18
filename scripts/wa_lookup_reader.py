@@ -3,7 +3,7 @@
 from pathlib import Path
 from zipfile import ZipFile
 
-from scripts.goal3_storage import batch
+from scripts.wa_storage import batch
 from scripts.offline_wheels import wheel
 from scripts.wa_lookup import D
 

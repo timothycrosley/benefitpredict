@@ -10,11 +10,15 @@ from zipfile import ZipFile
 
 import duckdb
 
-from benefitpredict.pilot.lake import digest
+import hashlib
+
+def digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
 from benefitpredict.regions.wa.county_rates import CountyBook
 from benefitpredict.regions.wa.king import prices as web
 from benefitpredict.regions.wa.king.networks import needs_referral, out_of_network
-from scripts.goal3_storage import ROOT, batch
+from scripts.wa_storage import ROOT, batch
 
 D = ROOT / "staging/wa-lookup-2026"
 BASE = Path("build/offline")

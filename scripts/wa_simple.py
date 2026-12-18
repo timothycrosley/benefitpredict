@@ -11,7 +11,7 @@ from zipfile import ZipFile
 import duckdb
 
 from scripts import wa_lookup as wa
-from scripts.goal3_storage import ROOT, batch
+from scripts.wa_storage import ROOT, batch
 
 BASE = ROOT / "staging/wa-simple"
 REG = wa.D / "registry.parquet"

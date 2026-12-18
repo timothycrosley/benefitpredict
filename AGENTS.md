@@ -1,4 +1,4 @@
-# Launch data freeze
+# Pricing data foundation
 
 Current product: the simple pipeline (find -> normalize -> filter -> group ->
 package), defined in [publication standard](docs/publication-standard.md) and
