@@ -34,11 +34,11 @@ class Handler(SimpleHTTPRequestHandler):
 def main():
     release_dir = Path(sys.argv[1]).resolve()
     port = int(sys.argv[2]) if len(sys.argv) > 2 else 8766
-    version = re.search(r'version: "([^"]+)"', (SITE / "wa/codes/release.js").read_text()).group(1)
+    version = sys.argv[3] if len(sys.argv) > 3 else release_dir.name
     Handler.release_prefix = f"/releases/{version}/WA/"
     Handler.release_dir = release_dir
     handler = functools.partial(Handler, directory=str(SITE))
-    print(f"http://127.0.0.1:{port}/wa/codes/  ({Handler.release_prefix} -> {release_dir})", flush=True)
+    print(f"http://127.0.0.1:{port}/wa/  ({Handler.release_prefix} -> {release_dir})", flush=True)
     ThreadingHTTPServer(("127.0.0.1", port), handler).serve_forever()
 
 

@@ -57,10 +57,14 @@ class PublicationTest(unittest.TestCase):
             "providers": [["Clinic", "City"]],
             "referrals": {},
         }
-        reader.read = lambda _: {
-            k: [[0, "n", "negotiated", "role", "", [v]]]
-            for k, v in [("12345", 1200), ("12346", 3500)]
-        }
+        reader.read = lambda name: (
+            {"providers": [["Clinic", "City"]], "referrals": {}, "2027": {"plans": [{"network": "n"}]}}
+            if name.endswith("/plans")
+            else {
+                k: [[0, "n", "negotiated", "role", "", [v]]]
+                for k, v in [("12345", 1200), ("12346", 3500)]
+            }
+        )
         self.assertEqual(
             reader.resolve("12345,12345;j1234 001 D1234"),
             ["12345", "J1234", "MS-DRG-001"],
