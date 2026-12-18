@@ -1,6 +1,6 @@
 import { cleanFamily, distribute, enrollmentDate, familyNote, familyOptions, familySummary, renderFamily, renderProgress, wireFamily } from "./family.js?v=ecf9efa487";
 import { qualitySummary, qualityPanel as cmsQualityPanel, coverageExamples } from "./marketplace.js";
-import { hospitalPrices, networkReports } from "./hospital-prices.js";
+import { cashComparison, hospitalPrices, networkReports } from "./hospital-prices.js?v=008df52289";
 import { hospitalGuide, centerGuide, clinicEvidence, linkedHospital } from "./community.js?v=c8b983386b";
 import { installScenarios, surveyGroup, surveySamples, quick, groups, examples, yearLabels, searchExamples, CareExamples, restoreExamples } from "./examples.js?v=84c0b7dbc2";
 import { complaintGuide, complaintSummary } from "./complaints.js";
@@ -16,9 +16,10 @@ import { privateComparison, evidence, matches, hsaEstimate, reconcile, crossing 
 import { householdError, parseAges } from "./inputs.js?v=17dc044e63";
 import * as E from "./engine.js?v=984090820d";
 import { appleCompareView, appleEstimate, appleId, appleOptions, applePanel, applePlan, appleValue, appleWhere, coverageGroups, formatAges, groupSwitcher } from "./apple-plan.js?v=d58d13b1fd";
-import { createCodeReader, guessBenefitRow, parseCodeQuery, renderCodeClinics, renderCodeEob, searchIndex } from "./code-lookup.js?v=f1690285d8";
+import { createCodeReader, guessBenefitRow, parseCodeQuery, renderCodeClinics, renderCodeEob, searchIndex } from "./code-lookup.js?v=40bbf24d6c";
 
 const county = document.body.dataset.county || "King";
+const countySlug = county.toLowerCase().replaceAll(" ", "-");
 const isKing = county === "King";
 const localLabel = county + " County";
 const pricingNote = !isKing ? "No local rate matched this network for these services. We apply the plan’s benefits to typical rates from other local insurers, or a statewide estimate if local prices are missing." : "This insurer has prices from fewer than three local clinics for each listed service. We estimate those prices using other insurers’ rates and apply this plan’s cost-sharing rules.";
@@ -84,7 +85,7 @@ function loadPdl(onDone) {
     .then(onDone);
 }
 let books, book, destinations, care, items, clinics, clinicByName, zips, meta, carrierIndex, baseCarrierCount, appleHealth;
-let marketplace, community, hospitalRates, practices;
+let marketplace, community, hospitalRates, cashPrices, practices;
 let pharmacies, stores, finders, areas, leads, complaints;
 let doctors = null; // loaded the first time someone looks for one
 let priceBundle;
@@ -540,8 +541,11 @@ function startCodeLookup(code, pid = null) {
   drawOptions("have");
   drawHave();
   if (reuse) return;
-  codeReader.lookup(county, plan.id, state.year, code).then(
-    result => { if (token !== codeToken || !ui.codeLookup) return; ui.codeLookup.loading = false; ui.codeLookup.result = result; drawHave(); },
+  Promise.all([
+    codeReader.lookup(county, plan.id, state.year, code),
+    codeReader.lookupCash(code),
+  ]).then(
+    ([result, r2Cash]) => { if (token !== codeToken || !ui.codeLookup) return; ui.codeLookup.loading = false; ui.codeLookup.result = result; ui.codeLookup.r2Cash = r2Cash; drawHave(); },
     err => { if (token !== codeToken || !ui.codeLookup) return; ui.codeLookup.loading = false; ui.codeLookup.error = String(err); drawHave(); },
   );
 }
@@ -604,6 +608,7 @@ async function drawHave() {
     $("eob").innerHTML = renderCodeEob({
       code: ui.codeLookup.code, state: ui.codeLookup, localLabel, planName: planLabel(plan), year: state.year,
       design, progress: mine(), rowNames: ROW_NAMES, E, explain, claimTable, usd, usd0,
+      cashHtml: (owe) => cashComparison({ hospitalRates, extraCash: cashPrices, countySlug, code: ui.codeLookup.code, owe, r2Cash: ui.codeLookup.r2Cash }),
     });
     const active = document.activeElement?.id;
     const caret = document.activeElement?.selectionStart;
@@ -784,6 +789,7 @@ function drawEob(it, plan, design, chosen, visits = new Map()) {
       <p class="owe video"><span>You could owe by video</span><strong>${usd(video)}</strong></p>
     </div>
     <p>${videoTerms(plan)} Everything else on this page is for an in-person visit.</p>`}
+    ${it.group !== "rx" && it.codes?.length === 1 ? cashComparison({ hospitalRates, extraCash: cashPrices, countySlug, code: it.codes[0], owe, multiPart: claims.length > 1 || Boolean(inVisit || it.facility) }) : ""}
     ${scenarios ? drawScenarios(scenarios) : ""}
     ${combined ? `<p class="small" id="scope-alternative">If the facility also billed the typical upper endoscopy fee of ${usd(care.facility.endoscopy.typical)}, your estimated total could be <strong>${usd(owe + E.claim(design, {...year}, "facility", care.facility.endoscopy.typical).owe)}</strong>. Ask whether your plan discounts the second scope or charges a separate copay.</p>` : ""}
     ${free ? `<p>${regenceVideoBenefit(plan) ? videoTerms(plan) : `${esc(carrier(plan.carrier).name)} could cover this visit at $0 through its own virtual care service.`}</p>` : [...new Set(claims.map((c) => explain(c, design, it.group === "rx")))].map((t) => `<p>${esc(t)}</p>`).join("")}
@@ -2291,7 +2297,7 @@ function wire() {
 
 try {
   let clinicRows, identity, scenarios, offExchange;
-  [books, care, clinicRows, zips, meta, pharmacies, finders, areas, leads, complaints, marketplace, community, hospitalRates, identity, scenarios, appleHealth, offExchange] = await Promise.all([
+  [books, care, clinicRows, zips, meta, pharmacies, finders, areas, leads, complaints, marketplace, community, hospitalRates, identity, scenarios, appleHealth, offExchange, cashPrices] = await Promise.all([
     ...["plans", "services", "clinics", "zips", "meta"].map(load),
     load("pharmacies").catch(() => null),
     load("pharmacy-finders").catch(() => null),
@@ -2301,7 +2307,17 @@ try {
     ...["marketplace", "community", "hospital-prices", "rx-identity", "meps"].map(name => load(name).catch(() => null)),
     fetch("../apple-health/plans.json").then(r => r.ok ? r.json() : null).catch(() => null),
     fetch("../data/off-exchange.json").then(r => r.ok ? r.json() : null).catch(() => null),
+    fetch("../data/cash-prices.json").then(r => r.ok ? r.json() : null).catch(() => null),
   ]);
+  if (cashPrices?.drugs) {
+    for (const d of care.drugs || []) {
+      const extra = cashPrices.drugs[d.id];
+      if (extra && !d.cash) {
+        d.cash = extra.cash;
+        d.cash_url = extra.url;
+      }
+    }
+  }
 
   baseCarrierCount = meta.carriers.length;
   if (offExchange) {
@@ -2948,7 +2964,9 @@ function finderLinks(s, plan) {
 }
 
 function pharmacyRoute(id) {
-  const [url, hint, specialty] = pharmacyRoutes[id];
+  const route = pharmacyRoutes[id];
+  if (!route) return `<p>Check <a href="${esc(carrier(id).find)}" target="_blank" rel="noopener noreferrer">${esc(carrier(id).name)}’s website ↗</a> for pharmacy participation.</p>`;
+  const [url, hint, specialty] = route;
   const date = id === "wellpoint" && finders ? "Base West directory · " + formatDate(finders.wellpointPublished)
     : finders && ["regence", "bridgespan", "uhc"].includes(id) ? "Finder checked " + formatDate(finders.checked)
     : id === "kaiser" ? "Facility reference · verify plan"

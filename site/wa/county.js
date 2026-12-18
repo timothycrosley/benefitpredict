@@ -2,7 +2,7 @@ import { compareCounty, insurers, services } from "./compare.js";
 import { coverage } from "./king/engine.js";
 import { enrollmentDate } from "./king/family.js";
 import { parseAges, householdError } from "./king/inputs.js";
-import { createCodeReader, guessBenefitRow, parseCodeQuery, searchIndex } from "./king/code-lookup.js?v=f1690285d8";
+import { createCodeReader, guessBenefitRow, parseCodeQuery, searchIndex } from "./king/code-lookup.js?v=40bbf24d6c";
 const codeReader = createCodeReader({ local: ["localhost", "127.0.0.1"].includes(location.hostname) });
 
 const $ = id => document.getElementById(id);

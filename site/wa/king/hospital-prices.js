@@ -21,6 +21,65 @@ function rateTable(entry, rows) {
   </section>`;
 }
 
+export function collectLocalCash(hospitalRates, extraCash, countySlug, code, r2Cash = null) {
+  if (!code) return [];
+  const byName = new Map();
+  const add = (name, centsList, meta = {}) => {
+    const valid = (centsList || []).filter(n => typeof n === "number" && n > 0);
+    if (!valid.length) return;
+    const min = Math.min(...valid);
+    const max = Math.max(...valid);
+    const prev = byName.get(name);
+    if (!prev) {
+      byName.set(name, { name, min, max, updated: meta.updated || "", source: meta.source || "" });
+    } else {
+      prev.min = Math.min(prev.min, min);
+      prev.max = Math.max(prev.max, max);
+      if (!prev.updated && meta.updated) prev.updated = meta.updated;
+      if (!prev.source && meta.source) prev.source = meta.source;
+    }
+  };
+  for (const h of Object.values(hospitalRates?.hospitals || {})) {
+    const rows = (h.rows?.[code] || []).filter(r => r.kind === "cash");
+    const cents = rows.flatMap(r => r.cents || []);
+    add(h.hospital, cents, { updated: h.updated, source: h.index || h.source });
+  }
+  for (const h of extraCash?.hospitals?.[countySlug] || []) {
+    const val = h.cash?.[code];
+    if (val != null) add(h.name, Array.isArray(val) ? val : [val], { updated: h.updated, source: h.source });
+  }
+  for (const h of r2Cash?.counties?.[countySlug] || []) {
+    add(h.name, h.cents, { updated: "", source: "" });
+  }
+  return [...byName.values()].sort((a, b) => a.min - b.min || a.name.localeCompare(b.name));
+}
+
+export function cashComparison({ hospitalRates, extraCash, countySlug, code, owe, r2Cash = null, multiPart = false }) {
+  const entries = collectLocalCash(hospitalRates, extraCash, countySlug, code, r2Cash);
+  if (!entries.length || !Number.isFinite(owe)) return "";
+  const best = entries[0];
+  const low = best.min / 100;
+  const high = Math.max(...entries.map(e => e.max)) / 100;
+  const range = entries.length > 1 || high > low ? ` (${usd.format(low)}–${usd.format(high)} across ${entries.length} hospital${entries.length === 1 ? "" : "s"})` : "";
+  const summary = multiPart
+    ? `Published hospital facility cash starts at ${usd.format(low)} at ${esc(best.name)}${range}. That is a facility fee only — not comparable to the combined estimate above (${usd.format(owe)}), which includes separate visit or clinician charges.`
+    : owe < low - 2
+      ? `Your estimated plan share (${usd.format(owe)}) is lower than the lowest published hospital facility cash price (${usd.format(low)} at ${esc(best.name)}${range}).`
+      : `Published hospital facility cash starts at ${usd.format(low)} at ${esc(best.name)}${range}, compared with your estimated plan share of ${usd.format(owe)}. Because hospital cash excludes doctor, reading and anesthesia fees, ask for a written all-in quote before paying cash.`;
+  const rows = entries.map(e => {
+    const price = e.min === e.max ? usd.format(e.min / 100) : `${usd.format(e.min / 100)}–${usd.format(e.max / 100)}`;
+    const meta = [e.updated && `Updated ${esc(e.updated)}`, e.source && link(e.source, "Source")].filter(Boolean).join(" · ");
+    return `<tr><th scope="row">${esc(e.name)}${meta ? `<br><small class="muted">${meta}</small>` : ""}</th><td>${price}</td></tr>`;
+  }).join("");
+  return `<div class="later cash-compare">
+    <p><b>Hospital facility cash prices (code ${esc(code)}):</b> ${summary}</p>
+    <p class="small muted">Hospital cash prices are facility charges only and may exclude clinician, reading or anesthesia fees. Cash payments usually don’t count toward your deductible or out-of-pocket limit.</p>
+    <details><summary>Published local hospital cash prices (${entries.length} hospital${entries.length === 1 ? "" : "s"})</summary>
+      <table class="lines"><caption>Self-pay facility cash prices</caption><tbody>${rows}</tbody></table>
+    </details>
+  </div>`;
+}
+
 export function hospitalPrices(data, item) {
   if (!data?.hospitals || !["imaging", "lab", "procedure"].includes(item?.group) || item.codes?.length !== 1) return "";
   const code = item.codes[0];

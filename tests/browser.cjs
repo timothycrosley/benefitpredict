@@ -70,7 +70,8 @@ async function checkCounties(browser) {
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth - innerWidth),0,url);
     assert.ok(!downloads.some(path=>/\.pmtiles|\/(?:doctors|practices|clinic-prices|quotes)\.json/.test(path)),url);
     const json = downloads.filter(path=>path.includes("/data/"));
-    assert.ok(json.length >= 5 && json.every(path=>path.startsWith(url+"data/")), url);
+    const allowedShared = path => /\/wa\/data\/(?:off-exchange|cash-prices)\.json$/.test(new URL(path).pathname);
+    assert.ok(json.length >= 5 && json.every(path=>path.startsWith(url+"data/") || allowedShared(path)), url);
     const bytes = json.reduce((n,path)=>n + require("node:fs").statSync(
       require("node:path").join(__dirname, "../site", new URL(path).pathname)).size,0);
     assert.ok(bytes < 1800000, url+" loaded "+bytes+" bytes of initial JSON");
@@ -87,7 +88,7 @@ async function checkCounties(browser) {
     await page.waitForSelector("#eob header");
     assert.doesNotMatch(await page.innerText("#eob"),/undefined|NaN/);
     if (name !== "King") assert.doesNotMatch(await page.innerText("body"),/King County price/);
-    assert.ok(downloads.filter(path=>path.includes("/data/")).every(path=>path.startsWith(url+"data/")),url);
+    assert.ok(downloads.filter(path=>path.includes("/data/")).every(path=>path.startsWith(url+"data/") || allowedShared(path)),url);
   }
   for (const width of [320,360,375,390,430,620,621]) {
     await page.setViewportSize({width,height:820});
@@ -176,6 +177,8 @@ async function exercise(browser, width, colorScheme) {
   assert.equal(await page.locator('aside.support, a[href*="pnw.kids"]').count(), 0);
   assert.ok(await page.locator('footer a[href="https://timothycrosley.com"]').isVisible());
   await page.selectOption("#insurer","regence");
+  assert.equal(await page.locator("details.plan").count(),8); // 12 total, 8 shown initially
+  await page.selectOption("#market","on");
   assert.equal(await page.locator("details.plan").count(),6);
   await page.check("#hsaOnly");
   assert.equal(await page.locator("details.plan").count(),3);
@@ -359,7 +362,7 @@ async function exercise(browser, width, colorScheme) {
   await page.waitForSelector("#map-list [data-community]");
   await page.click('[data-kind="centers"]');
   await page.waitForSelector("#map-list [data-row]");
-  assert.ok(requests.filter(url=>url.startsWith("http")).every(url=>url.startsWith(origin+"/")));
+  assert.ok(requests.filter(url=>url.startsWith("http")).every(url=>url.startsWith(origin+"/") || url.startsWith("https://data.benefitpredict.org/releases/")));
   await page.click("[data-mode=have]");
   await page.fill("#have-q", "combined colonoscopy upper endoscopy");
   await page.click('#have-picker [data-item="combined_scopes"]');

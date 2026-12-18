@@ -72,6 +72,13 @@ export function searchIndex(index, query, { limit = 15, excludeCodes = new Set()
 }
 
 /** Lazily fetch and cache WA release files from R2 (with local /releases/ fallback in dev). */
+/** Map a billing code into one of 16 privacy-preserving shards (part-a .. part-p). */
+export function cashPart(code) {
+  let h = 0;
+  for (let i = 0; i < code.length; i++) h = (Math.imul(h, 31) + code.charCodeAt(i)) >>> 0;
+  return "part-" + "abcdefghijklmnop"[h % 16];
+}
+
 export function createCodeReader({ fetchImpl = fetch, local = false } = {}) {
   let indexPromise = null;
   let loadedIndex = null;
@@ -187,7 +194,18 @@ export function createCodeReader({ fetchImpl = fetch, local = false } = {}) {
     };
   }
 
-  return { loadIndex, getIndex, lookup, lookupCounty };
+  const cashParts = new Map();
+  async function lookupCash(code) {
+    const part = cashPart(code);
+    if (!cashParts.has(part)) {
+      cashParts.set(part, read(`cash/${part}`).catch(() => null));
+    }
+    const shard = await cashParts.get(part);
+    const counties = shard?.[code];
+    return counties ? { code, counties } : null;
+  }
+
+  return { loadIndex, getIndex, lookup, lookupCounty, lookupCash };
 }
 
 export const BENEFIT_CHOICES = [
@@ -195,7 +213,7 @@ export const BENEFIT_CHOICES = [
   "pt", "chiro", "acupuncture", "dme", "surgery", "facility", "inpatient",
 ];
 
-export function renderCodeEob({ code, state, localLabel, planName, year, design, progress, rowNames, E, explain, claimTable, usd, usd0 }) {
+export function renderCodeEob({ code, state, localLabel, planName, year, design, progress, rowNames, E, explain, claimTable, usd, usd0, cashHtml = null }) {
   if (state.loading) {
     return `<article class="eob"><header><div><h2>Billing code ${esc(code)}</h2><p>${esc(planName)}, ${year}</p></div><span class="stamp">Loading…</span></header><p class="small muted">Looking up published ${esc(localLabel)} prices for code ${esc(code)}…</p></article>`;
   }
@@ -227,6 +245,7 @@ export function renderCodeEob({ code, state, localLabel, planName, year, design,
     <div class="field" style="margin:10px 0"><label for="code-benefit">How your plan bills this code</label><select id="code-benefit">${options}</select></div>
     ${claimTable(claim, design, "", false)}
     <p class="owe"><span>You could owe</span><strong>${usd(claim.owe)}</strong></p>
+    ${typeof cashHtml === "function" ? cashHtml(claim.owe) : (cashHtml || "")}
     <p>${esc(explain(claim, design, false))}</p>
     ${chosen?.prices.length > 1 ? `<p class="small">This provider lists ${chosen.prices.length} negotiated rates for ${esc(code)} (${usd(chosen.minPrice)}–${usd(chosen.maxPrice)}). Estimate uses the lowest listed rate.</p>` : ""}
     ${design.deductible ? `<p class="small muted" style="margin:14px 0 0">Deductible after this: ${usd0(used)} of ${usd0(design.deductible)}</p><div class="meter"><i style="width:${(used / design.deductible) * 100}%"></i></div>` : ""}
