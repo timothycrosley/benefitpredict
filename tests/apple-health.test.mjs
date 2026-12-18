@@ -1,0 +1,113 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readFileSync } from "node:fs";
+import { asOf, cite, contacts, extrasTable, matchServices, plansFor, priorAuthTable, regionFor, regionNote }
+  from "../site/wa/apple-health/apple-health.js";
+
+const data = JSON.parse(readFileSync(new URL("../site/wa/apple-health/data/plans.json", import.meta.url)));
+
+test("every county maps to an HCA region and its plans", () => {
+  assert.equal(Object.keys(data.counties).length, 39);
+  assert.deepEqual(plansFor(data, "King").map(p => p.id), ["cc", "chpw", "molina", "uhc", "wellpoint"]);
+  for (const county of ["Spokane", "Clark", "Yakima", "Chelan"]) {
+    assert.ok(!plansFor(data, county).some(p => p.id === "uhc"), county);
+    assert.equal(plansFor(data, county).length, 4);
+  }
+  assert.equal(regionFor(data, "Kitsap").name, "Salish");
+  assert.equal(plansFor(data, "Atlantis").length, 0);
+  assert.match(regionNote(data, "Clark"), /UnitedHealthcare Community Plan is not offered/);
+});
+
+test("every extra and prior authorization entry cites a dated source", () => {
+  for (const rows of Object.values(data.extras)) for (const row of rows) {
+    assert.ok(row.sources.length);
+    for (const id of row.sources) assert.match(cite(data, [id]), /https:\/\/.+(Published|Effective|Checked) \w{3} /);
+  }
+  for (const cells of Object.values(data.priorAuth)) for (const cell of Object.values(cells)) {
+    assert.ok(data.statuses[cell.status]);
+    assert.match(cite(data, [cell.source]), /href="https:\/\//);
+  }
+  assert.equal(asOf({date: "2025-10", kind: "published"}), "Published Oct 2025");
+  assert.equal(asOf({date: "2026-11-01", kind: "effective"}), "Effective Nov 1, 2026");
+});
+
+test("tables compare only the plans offered in the county", () => {
+  const plans = plansFor(data, "Spokane");
+  const extras = extrasTable(data, plans);
+  assert.match(extras, /Costco Gold Star membership/);
+  assert.ok(!extras.includes("UnitedHealthcare"));
+  const pa = priorAuthTable(data, plans, "sleep");
+  assert.equal((pa.match(/<tr>/g) || []).length, 2);
+  assert.match(pa, /home sleep studies/);
+  assert.match(priorAuthTable(data, plans, "zzz"), /No matching service/);
+  assert.equal(matchServices(data, "").length, data.services.length);
+  assert.match(extrasTable(data, []), /Choose a county/);
+  assert.match(contacts(data, plans), /tel:18776444613/);
+});
+
+test("rendered text is escaped", () => {
+  const unsafe = structuredClone(data);
+  unsafe.extras.cc[0].name = "<script>x</script>";
+  unsafe.sources["cc-vab"].url = "javascript:alert(1)";
+  const html = extrasTable(unsafe, plansFor(unsafe, "King"));
+  assert.ok(!html.includes("<script>x"));
+  assert.ok(!html.includes("javascript:"));
+});
+
+test("the comparison page leads with one line per benefit and a search, details collapsed", async () => {
+  const { COMMON_SERVICES } = await import("../site/wa/apple-health/apple-health.js");
+  const plans = plansFor(data, "King");
+  const extras = extrasTable(data, plans);
+  assert.match(extras, /Rewards and gift cards <span class="muted small">in 5 of 5 plans<\/span>/);
+  assert.equal((extras.match(/<details class="more extra-cat">/g) || []).length, data.categories.length);
+  assert.ok(!/<details[^>]*\sopen/.test(extras));
+  const empty = priorAuthTable(data, plans, "");
+  assert.equal((empty.match(/data-service=/g) || []).length, COMMON_SERVICES.length);
+  assert.match(empty, /<details class="more"><summary>Show all 22 services<\/summary>/);
+  assert.equal((priorAuthTable(data, plans, "sleep").match(/<tr>/g) || []).length, 2);
+});
+
+test("county plan picker offers Apple Health plans with costs, rewards, item guides and drug status", async () => {
+  const { appleEstimate, appleId, appleOptions, applePanel, appleValue, appleWhere, itemGuide, paService }
+    = await import("../site/wa/king/apple-plan.js");
+  const pdl = JSON.parse(readFileSync(new URL("../site/wa/apple-health/data/pdl.json", import.meta.url)));
+
+  assert.equal(appleId(appleValue("molina")), "molina");
+  assert.equal(appleId("87718WA2170015"), "");
+
+  const kingOpts = appleOptions(data, "King");
+  assert.match(kingOpts, /Apple Health · UnitedHealthcare Community Plan/);
+  assert.ok(!appleOptions(data, "Spokane").includes("UnitedHealthcare"));
+
+  const panel = applePanel(data, "King", "chpw");
+  assert.match(panel, /No premiums, copays or deductibles/);
+  assert.match(panel, /\$200 a year/);
+  assert.match(panel, /\$150 pregnancy gift card/);
+  assert.match(panel, /provider search/);
+  assert.match(panel, /\.\.\/apple-health\/\?county=king/);
+
+  assert.equal(paService({ id: "mri_knee", group: "imaging", benefit: "imaging" }), "imaging");
+  assert.equal(paService({ id: "breast_pump", group: "dme", benefit: "preventive" }), null);
+  assert.equal(itemGuide(data, "breast_pump")?.title, "Getting a breast pump");
+  assert.equal(itemGuide(data, "cpap_machine")?.title, "Getting medical equipment");
+
+  const mri = appleEstimate(data, "King", "molina", { id: "mri_knee", name: "Knee MRI", group: "imaging", benefit: "imaging" });
+  assert.match(mri, /\$0\.00/);
+  assert.match(mri, /Needs approval/);
+
+  const pump = appleEstimate(data, "King", "chpw", { id: "breast_pump", name: "Breast pump", group: "dme", benefit: "preventive" });
+  assert.match(pump, /Getting a breast pump/);
+  assert.match(pump, /Nurturing Expressions/);
+
+  const coveredRx = appleEstimate(data, "King", "molina", { id: "rx_albuterol", name: "Albuterol", group: "rx" }, { pdl, fullPrice: 40 });
+  assert.match(coveredRx, /Covered/);
+  assert.match(coveredRx, /\$0\.00/);
+
+  const excludedRx = appleEstimate(data, "King", "molina", { id: "rx_armour", name: "Armour Thyroid", group: "rx" }, { pdl, fullPrice: 55 });
+  assert.match(excludedRx, /Not covered/);
+  assert.match(excludedRx, /\$55\.00/);
+
+  const where = appleWhere(data, "King", "molina");
+  assert.match(where, /don’t apply to Apple Health/);
+  assert.match(where, /Molina Healthcare provider search/);
+});

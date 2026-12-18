@@ -722,3 +722,23 @@ dialog:has(.community) { width: min(94%, 640px); }
 .scen td { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .scen tr.likely th, .scen tr.likely td { font-weight: 600; }
 .scen small { color: var(--muted); font-weight: 400; }
+
+/* Apple Health plan choice in Estimate care costs */
+#have.on-apple .year-row,
+#have.on-apple .inputs .field:not(.wide),
+#have.on-apple #spending-error,
+#have.on-apple #standing,
+#have.on-apple #progress-fields,
+#have.on-apple #met-field,
+#have.on-apple #offlineTools { display: none; }
+.apple-plan { margin-top: 12px; }
+.apple-plan p { margin: 6px 0; }
+.apple-plan details { margin: 8px 0; }
+.apple-plan ul { margin: 6px 0; padding-left: 18px; }
+.apple-plan li { margin: 4px 0; }
+.cite { display: inline-block; font-size: 12px; color: var(--muted); }
+.pa { display: inline-block; font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; margin-bottom: 2px; }
+.pa-required { background: var(--owe-tint); color: var(--owe); }
+.pa-some, .pa-notify { background: var(--warn-tint); color: var(--warn); }
+.pa-not-required, .pa-not-listed { background: var(--tint); color: var(--brand); }
+.pa-unknown, .pa-hca { border: 1px solid var(--field); color: var(--muted); }

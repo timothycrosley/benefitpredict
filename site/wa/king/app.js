@@ -15,6 +15,7 @@ import { rewardProgram } from "./rewards.js";
 import { privateComparison, evidence, matches, hsaEstimate, reconcile, crossing } from "./insights.js?v=3570096792";
 import { householdError, parseAges } from "./inputs.js?v=17dc044e63";
 import * as E from "./engine.js?v=45ae887ad6";
+import { appleEstimate, appleId, appleOptions, applePanel, applePlan, appleValue, appleWhere } from "./apple-plan.js?v=483a6aa4f1";
 
 const county = document.body.dataset.county || "King";
 const isKing = county === "King";
@@ -67,8 +68,10 @@ let state = {
   family: cleanFamily(null, {}), ages: "40", income: "", size: 1, care: { ...quick["Mostly healthy"] }, keep: [], travel: [], listedOnly: false, includeFinders: false, sort: "total", metal: "", insurer: "", hsaOnly: false, level: "mid",
 };
 // Session controls. Only the pregnancy selection can be saved locally.
-const ui = { group: { have: "", choose: "" }, query: { have: "", choose: "" }, clinicQuery: "", miles: "", moreClinics: 0, morePlans: false, keepQuery: "", keepAll: true, noFederal: false, pregnant: false, pregnantAge: null, pregnancyEnded: false };
-let books, book, destinations, care, items, clinics, clinicByName, zips, meta, carrierIndex;
+const ui = { group: { have: "", choose: "" }, query: { have: "", choose: "" }, clinicQuery: "", miles: "", moreClinics: 0, morePlans: false, keepQuery: "", keepAll: true, noFederal: false, pregnant: false, pregnantAge: null, pregnancyEnded: false, apple: "" };
+// An Apple Health choice is an eligibility answer: kept for the session, saved only with Remember my details, never in links.
+let pdl = null, pdlLoading = null;
+let books, book, destinations, care, items, clinics, clinicByName, zips, meta, carrierIndex, appleHealth;
 let marketplace, community, hospitalRates, practices;
 let pharmacies, stores, finders, areas, leads, complaints;
 let doctors = null; // loaded the first time someone looks for one
@@ -97,7 +100,7 @@ let remember = false;
 function storeDetails() {
   const pregnancy = ui.pregnant ? { age: pregnantAdult(), ended: ui.pregnancyEnded } : undefined;
   const grouping = careExamples.snapshot();
-  localStorage.setItem(STORE, JSON.stringify({ ...state, remember: true, pregnancy, grouping }));
+  localStorage.setItem(STORE, JSON.stringify({ ...state, remember: true, pregnancy, grouping, apple: ui.apple || undefined }));
 }
 
 function save() {
@@ -316,7 +319,7 @@ function drawOptions(where) {
   const found = query || group ? search(query, group) : [];
   const feedback = root.querySelector(".search-feedback");
   feedback.hidden = !query;
-  const plan = where === "have" ? myPlan().plan : null;
+  const plan = where === "have" && !ui.apple ? myPlan().plan : null;
   const matches = found.filter(it => it.on);
   root.querySelector("[data-drug-rules]").dataset.drugRules = matches.length === 1 ? matches[0].id : "";
   const restriction = it => {
@@ -411,8 +414,27 @@ function predict(it, price, plan, design, progress = mine(), hospitalPrice = 0, 
 
 let drawToken = 0;
 
+/** Estimate care costs for someone who chose an Apple Health plan: no commercial prices or cost sharing apply. */
+function drawAppleHave(token) {
+  const it = item(state.item);
+  $("my-benefits").innerHTML = applePanel(appleHealth, county, ui.apple);
+  ui.benefitKey = "apple:" + ui.apple;
+  if (ui.pickerPlan !== null) { ui.pickerPlan = null; drawOptions("have"); }
+  save();
+  if (it.group === "rx" && !pdl && !pdlLoading) {
+    pdlLoading = fetch("../apple-health/data/pdl.json").then(r => r.ok ? r.json() : Promise.reject()).then(d => { pdl = d; }, () => { pdl = { curated: {}, source: "", effective: "" }; })
+      .then(() => { if (ui.apple && state.mode === "have") drawHave(); });
+  }
+  if (token !== drawToken) return;
+  const fullPrice = it.group === "rx" && Number.isFinite(it.price) ? Math.min(it.price, it.cash ?? it.price) : null;
+  $("eob").innerHTML = appleEstimate(appleHealth, county, ui.apple, it, { pdl, fullPrice });
+  $("where").innerHTML = appleWhere(appleHealth, county, ui.apple);
+}
+
 async function drawHave() {
   const token = ++drawToken;
+  $("have").classList.toggle("on-apple", Boolean(ui.apple));
+  if (ui.apple) return drawAppleHave(token);
   const { plan, design } = myPlan();
   const it = item(state.item);
   const key = state.year + ":" + plan.id + ":" + mine().csr;
@@ -1194,8 +1216,17 @@ function helpLine(help, skip = []) {
     : "free coverage for the pregnancy and 12 months after, whatever their immigration status, with no work rules. Applications are accepted year-round.";
   const pregnant = help.pregnant ? `<p class="note"><b>${who} likely qualifies for ${link}:</b> ${covers} ${!help.nobodyLeft ? `These prices leave them out${skip.length ? ", along with the pregnancy care in your list" : ""}.` : "The prices below are without financial help."}</p>`
     : ui.pregnant && pregnantAdult() !== null ? `<p class="small">This income exceeds the screening threshold for ${link} (the limit is 215% of the poverty level${ended ? "" : ", counting the baby"}).</p>` : "";
-  if (help.nobodyLeft) return pregnant + kids;
-  return pregnant + kids + adultHelp(help);
+  const plans = help.kids || help.pregnant || help.medicaid ? appleHealthPlans() : "";
+  if (help.nobodyLeft) return pregnant + kids + plans;
+  return pregnant + kids + adultHelp(help) + plans;
+}
+
+/** For people who may qualify: the county's Apple Health plans and a link to compare them. */
+function appleHealthPlans() {
+  const region = appleHealth?.regions.find(r => r.id === appleHealth.counties[county]);
+  if (!region) return "";
+  const names = appleHealth.plans.filter(p => region.plans.includes(p.id)).map(p => esc(p.name));
+  return `<p class="small">Apple Health plans in ${localLabel}: ${names.join(", ")}. Already have one? Choose it under Your plan in Estimate care costs. <a href="../apple-health/?county=${county.toLowerCase().replaceAll(" ", "-")}">Compare their extra benefits and prior authorization rules →</a></p>`;
 }
 
 function appliedSavings({ savings, plan, help }) {
@@ -1615,6 +1646,7 @@ async function drawFind() {
     .find(s => s.clinics && s.price[net(plan)].n) || services[0];
   $("map-year").value = state.year;
   $("map-plan").innerHTML = $("plan").innerHTML;
+  $("map-plan").querySelector("[data-apple]")?.remove(); // the map compares commercial prices only
   $("map-plan").value = plan.id;
   $("map-zip").value = state.zip;
   $("map-care").innerHTML = services.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join("");
@@ -1625,6 +1657,8 @@ async function drawFind() {
     if (token !== findToken || state.mode !== "find") return;
     findView ??= createFinder({ load, esc, usd, usd0, zips, miles:E.miles, community, pharmacies, storeKey,
       storeStatus, listed, finderMatch, clinicEvidence, estimate(id, name) {
+        ui.apple = "";
+        $("plan").value = myPlan().plan.id;
         state.item = id;
         state.clinic = name;
         state.mode = "have";
@@ -1675,7 +1709,8 @@ function fillInputs() {
   const { plans } = books[state.year];
   for (const b of document.querySelectorAll("#year [data-year]")) b.setAttribute("aria-pressed", String(Number(b.dataset.year) === state.year));
   $("plan").innerHTML = meta.carriers.filter((c) => plans.some((p) => p.carrier === c.id)).map((c) => `<optgroup label="${esc(c.full)}">${plans.filter((p) => p.carrier === c.id).sort((a, b) => a.name.localeCompare(b.name)).map((p) => `<option value="${p.id}">${esc(c.name)} ${esc(p.name)}</option>`).join("")}</optgroup>`).join("");
-  $("plan").value = now.plan;
+  $("plan").insertAdjacentHTML("beforeend", appleOptions(appleHealth, county));
+  $("plan").value = ui.apple ? appleValue(ui.apple) : now.plan;
   $("csr").value = now.csr;
   $("paid").value = now.paid || "";
   $("met").value = now.met ?? "";
@@ -1734,6 +1769,7 @@ function wire() {
     if (mode) { state.mode = mode; drawMode(); }
   });
   function changePlan(id) {
+    ui.apple = "";
     $("plan").value = id;
     setMine({ plan:id, firstVisits:[], visits:{}, rxDeductible:0 });
     $("year-note").textContent = "";
@@ -1742,7 +1778,12 @@ function wire() {
       $("csr").value = "";
     }
   }
-  $("plan").addEventListener("change", e => { changePlan(e.target.value); drawHave(); });
+  $("plan").addEventListener("change", e => {
+    ui.apple = appleId(e.target.value);
+    if (!ui.apple) changePlan(e.target.value);
+    else $("year-note").textContent = "";
+    drawHave();
+  });
   $("csr").addEventListener("change", (e) => { setMine({ csr: e.target.value, rxDeductible: 0, firstVisits: [] }); drawHave(); });
   const dollars = (e) => Math.max(0, Number(e.target.value) || 0);
   $("paid").addEventListener("input", (e) => { setMine({ paid: dollars(e) }); drawHave(); });
@@ -1927,6 +1968,7 @@ function wire() {
       if (mine().plan !== use || String(mine().csr) !== savings) {
         setMine({ plan: use, firstVisits: [], visits: {}, rxDeductible: 0, csr: savings, paid: 0, met: null });
       }
+      ui.apple = "";
       state.clinic = null; state.mode = "have";
       const first = Object.keys(state.care)[0];
       if (first) state.item = first;
@@ -1957,7 +1999,7 @@ function wire() {
 
 try {
   let clinicRows, identity, scenarios;
-  [books, care, clinicRows, zips, meta, pharmacies, finders, areas, leads, complaints, marketplace, community, hospitalRates, identity, scenarios] = await Promise.all([
+  [books, care, clinicRows, zips, meta, pharmacies, finders, areas, leads, complaints, marketplace, community, hospitalRates, identity, scenarios, appleHealth] = await Promise.all([
     ...["plans", "services", "clinics", "zips", "meta"].map(load),
     load("pharmacies").catch(() => null),
     load("pharmacy-finders").catch(() => null),
@@ -1965,6 +2007,7 @@ try {
     load("area-leads").catch(() => null),
     load("complaints").catch(() => null),
     ...["marketplace", "community", "hospital-prices", "rx-identity", "meps"].map(name => load(name).catch(() => null)),
+    fetch("../apple-health/data/plans.json").then(r => r.ok ? r.json() : null).catch(() => null),
   ]);
 
   for (const s of pharmacies?.rows || []) s.finders = finders?.matches[storeKey(s)];
@@ -2009,6 +2052,7 @@ try {
     $("eligibility").open = true;
   }
   if (raw?.keepAll === false) ui.keepAll = false;
+  if (remember && typeof raw?.apple === "string" && applePlan(appleHealth, county, raw.apple)) ui.apple = raw.apple;
   ui.group.have = items.get(state.item).group;
   $("status").hidden = true;
   fillInputs(); drawPicker("have"); drawPicker("choose"); drawAbout(); wire(); drawMode();

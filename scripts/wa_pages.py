@@ -17,6 +17,7 @@ def page(county=""):
     html = html.replace("King County", county + " County").replace('/wa/king/"', f'/wa/{slug(county)}/"')
     html = html.replace('<body id="home">', f'<body id="home" data-county="{county}">')
     html = html.replace('placeholder="98101"', 'placeholder="ZIP code"')
+    html = html.replace('../codes/?county=king"', f'../codes/?county={slug(county)}"')
     html = html.replace("BenefitPredict: estimate your medical bill before you get care", f"{county} County health plans and care costs · BenefitPredict")
     for asset in ("mark.svg", "styles.css", "family.css", "app.js"):
         html = html.replace(f'"./{asset}', f'"../king/{asset}')
@@ -32,10 +33,12 @@ def quote_page(county=""):
         title = f"Compare quotes in {label}"
     content = '<p id="loading" role="status">Loading plan comparisons…</p>' if county else (
         '<p>Choose your home county to compare 2027 marketplace premiums and benefits. '
-        'Explore local clinic prices, maps and provider directories.</p>'
+        'Explore local clinic prices, maps and provider directories, or '
+        '<a href="./codes/">look up any billing code\'s prices</a>.</p>'
         '<nav class="directory" data-wa-counties aria-label="Washington counties">' +
         "".join(f'<a href="./{slug(c)}/">{c} <span aria-hidden="true">→</span></a>' for c in sorted(COUNTIES)) +
-        '</nav>')
+        '</nav><p>On Apple Health (Medicaid)? <a href="./apple-health/">Compare Apple Health plans’ extra benefits '
+        'and prior authorization rules →</a></p>')
     directory_css = '' if county else '\n  <link rel="stylesheet" href="../counties.css">'
     module = '  <script type="module" src="../county.js"></script>' if county else '  <script type="module" src="../counties.js"></script>'
     return f'''<!doctype html>
