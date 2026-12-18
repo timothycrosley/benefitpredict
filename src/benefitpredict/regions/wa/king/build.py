@@ -153,6 +153,28 @@ def clinic_locations(clinics: list[dict], zips: dict) -> dict:
     return points
 
 
+def _hospital_file_fee(path: Path, codes: list[tuple[str, int]]) -> dict[str, float] | None:
+    if len(codes) != 1 or not path.exists():
+        return None
+    code = codes[0][0]
+    hp = json.loads(path.read_text(encoding="utf-8"))
+    vals = []
+    for hname, h in hp.get("hospitals", {}).items():
+        seen = set()
+        for r in h.get("rows", {}).get(code, []):
+            if r.get("kind") == "rate" and r.get("setting") == "outpatient":
+                for c in r.get("cents", []):
+                    key = (hname, r.get("label", ""), c)
+                    if key not in seen:
+                        seen.add(key)
+                        vals.append(c / 100)
+    if len(vals) < 3:
+        return None
+    vals.sort()
+    mid = vals[len(vals) // 2] if len(vals) % 2 else (vals[len(vals) // 2 - 1] + vals[len(vals) // 2]) / 2
+    return {"low": float(round(vals[0])), "typical": float(round(mid)), "high": float(round(vals[-1]))}
+
+
 def build(parquet_dir: Path, druglists: Path, nadac_csv: Path, cost_plus_json: Path, zcta_txt: Path, site: Path) -> dict:
     out = site / "data"
     (out / "prices").mkdir(parents=True, exist_ok=True)
@@ -193,8 +215,10 @@ def build(parquet_dir: Path, druglists: Path, nadac_csv: Path, cost_plus_json: P
             if getattr(s, attr):
                 row[attr] = getattr(s, attr)
         # Hospitals bill their own fee on top for scans and procedures; visits with one built in are separate.
-        if s.benefit in ("xray", "imaging", "surgery") and not s.facility and (fee := book.hospital_price(s)):
-            row["hospital"] = fee
+        if s.benefit in ("xray", "imaging", "surgery") and not s.facility:
+            fee = book.hospital_price(s) or _hospital_file_fee(out / "hospital-prices.json", s.codes)
+            if fee:
+                row["hospital"] = fee
         if s.listed:
             row["clinics"] = len(merged)
             table = []

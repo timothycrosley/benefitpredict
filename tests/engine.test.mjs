@@ -411,3 +411,17 @@ test("the yearly simulation charges the visit for in-office procedures", () => {
   const withVisit = E.simulate(plan, complete, [{ item: earwax, qty: 1 }]).owe;
   assert.ok(withVisit > alone, `${withVisit} > ${alone}`);
 });
+
+test("earwax removal and stitches include modeled hospital outpatient facility fees", () => {
+  const earwax = item("earwax");
+  const stitches = item("stitches");
+  assert.ok(earwax.hospital?.typical >= 100, "earwax hospital fee");
+  assert.ok(stitches.hospital?.typical >= 350, "stitches hospital fee");
+
+  const design = book26.designs.complete;
+  const year = E.newYear(design, { paid: design.deductible, met: design.deductible });
+  const claims = E.visit(design, year, { ...earwax, visitRow: "pcp" }, 87.88, 0, earwax.hospital.typical, 150);
+  // $15 PCP copay + $75 surgery copay + $140 facility fee (below $350 facility copay)
+  assert.equal(claims.length, 3);
+  assert.equal(E.sum(claims, "owe"), 15 + 75 + earwax.hospital.typical);
+});
