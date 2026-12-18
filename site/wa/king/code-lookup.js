@@ -47,9 +47,34 @@ async function decodeGzipJson(res) {
     : JSON.parse(await blob.text());
 }
 
+/** Search the loaded R2 index by billing code or BenefitPredict's safe generic group name. */
+export function searchIndex(index, query, { limit = 15, excludeCodes = new Set() } = {}) {
+  const raw = String(query || "").trim();
+  if (!index || raw.length < 2) return [];
+  const codeQuery = parseCodeQuery(raw);
+  const words = raw.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  if (!words.length && !codeQuery) return [];
+  const exact = [], prefix = [], textMatches = [];
+  for (const [code, groupKey] of Object.entries(index.codes || {})) {
+    if (excludeCodes.has(code)) continue;
+    const name = index.groups?.[groupKey]?.name || "";
+    const lowerCode = code.toLowerCase();
+    const lowerName = name.toLowerCase();
+    if (codeQuery && code === codeQuery) {
+      exact.push({ code, name, groupKey });
+    } else if (words.length === 1 && lowerCode.startsWith(words[0])) {
+      prefix.push({ code, name, groupKey });
+    } else if (words.every(w => lowerName.includes(w) || lowerCode.includes(w))) {
+      textMatches.push({ code, name, groupKey });
+    }
+  }
+  return [...exact, ...prefix, ...textMatches].slice(0, limit);
+}
+
 /** Lazily fetch and cache WA release files from R2 (with local /releases/ fallback in dev). */
 export function createCodeReader({ fetchImpl = fetch, local = false } = {}) {
   let indexPromise = null;
+  let loadedIndex = null;
   const countyPlans = new Map();
   const parts = new Map();
 
@@ -68,10 +93,16 @@ export function createCodeReader({ fetchImpl = fetch, local = false } = {}) {
     throw lastErr;
   }
 
+  function loadIndex() {
+    indexPromise ??= read("index").then(idx => { loadedIndex = idx; return idx; }, err => { indexPromise = null; throw err; });
+    return indexPromise;
+  }
+
+  function getIndex() { return loadedIndex; }
+
   async function lookup(county, planId, year, code) {
     const slug = county.toLowerCase().replaceAll(" ", "-");
-    indexPromise ??= read("index").catch(err => { indexPromise = null; throw err; });
-    const index = await indexPromise;
+    const index = await loadIndex();
     const groupKey = index.codes?.[code];
     if (!groupKey) return { code, found: false, reason: "unknown-code" };
     const group = index.groups[groupKey];
@@ -117,8 +148,7 @@ export function createCodeReader({ fetchImpl = fetch, local = false } = {}) {
 
   async function lookupCounty(county, code) {
     const slug = county.toLowerCase().replaceAll(" ", "-");
-    indexPromise ??= read("index").catch(err => { indexPromise = null; throw err; });
-    const index = await indexPromise;
+    const index = await loadIndex();
     const groupKey = index.codes?.[code];
     if (!groupKey) return { code, found: false, reason: "unknown-code" };
     const group = index.groups[groupKey];
@@ -127,15 +157,37 @@ export function createCodeReader({ fetchImpl = fetch, local = false } = {}) {
       parts.set(partKey, read(partKey).catch(err => { parts.delete(partKey); throw err; }));
     }
     const part = await parts.get(partKey);
-    const prices = (part[code] || []).map(r => r[5][0] / 100).sort((a, b) => a - b);
+    const rows = part[code] || [];
+    const prices = rows.map(r => r[5][0] / 100).sort((a, b) => a - b);
     if (!prices.length) return { code, group: group.name, found: false, reason: "no-prices" };
+    if (!countyPlans.has(slug)) {
+      countyPlans.set(slug, read(`${slug}/plans`).catch(err => { countyPlans.delete(slug); throw err; }));
+    }
+    const book = await countyPlans.get(slug).catch(() => null);
+    // Build per-network price summaries (mid/low/high/n) so Compare plans can price each insurer accurately.
+    const byNet = new Map();
+    for (const r of rows) {
+      const p = r[5][0] / 100;
+      if (!byNet.has(r[1])) byNet.set(r[1], []);
+      byNet.get(r[1]).push(p);
+    }
+    const networks = {};
+    for (const [net, vals] of byNet) {
+      vals.sort((a, b) => a - b);
+      networks[net] = { mid: vals[Math.floor(vals.length / 2)], low: vals[0], high: vals.at(-1), n: vals.length };
+    }
+    const planNetworks = {};
+    for (const yr of Object.keys(book || {}).filter(k => /^\d{4}$/.test(k))) {
+      for (const p of book[yr].plans || []) if (p.network) planNetworks[p.id] = p.network;
+    }
     return {
       code, group: group.name, found: true, count: prices.length,
       typical: prices[Math.floor(prices.length / 2)], low: prices[0], high: prices.at(-1),
+      networks, planNetworks,
     };
   }
 
-  return { lookup, lookupCounty };
+  return { loadIndex, getIndex, lookup, lookupCounty };
 }
 
 export const BENEFIT_CHOICES = [

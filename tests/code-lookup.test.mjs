@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { gzipSync } from "node:zlib";
-import { createCodeReader, guessBenefitRow, parseCodeQuery, renderCodeClinics, renderCodeEob } from "../site/wa/king/code-lookup.js";
+import { createCodeReader, guessBenefitRow, parseCodeQuery, renderCodeClinics, renderCodeEob, searchIndex } from "../site/wa/king/code-lookup.js";
 import * as E from "../site/wa/king/engine.js";
 
 test("parseCodeQuery recognizes CPT, HCPCS and MS-DRG codes and excludes CDT", () => {
@@ -98,4 +98,19 @@ test("createCodeReader decodes gzipped R2 files and looks up plan and county pri
   assert.match(list, /Bellevue Care/);
   assert.match(list, /Seattle Clinic/);
   assert.match(list, /30%\+ spread/);
+});
+
+test("searchIndex matches by billing code and by safe generic description", () => {
+  const index = {
+    codes: { "99214": "g1", "22612": "g2", "70551": "g3" },
+    groups: {
+      g1: { name: "Extended return office visit", codes: ["99214"], part: "p1" },
+      g2: { name: "Spine care · A", codes: ["22612"], part: "p2" },
+      g3: { name: "Head and neck imaging · A", codes: ["70551"], part: "p3" },
+    },
+  };
+  assert.equal(searchIndex(index, "99214")[0].code, "99214");
+  assert.equal(searchIndex(index, "spine care")[0].code, "22612");
+  assert.equal(searchIndex(index, "extended return")[0].name, "Extended return office visit");
+  assert.equal(searchIndex(index, "spine", { excludeCodes: new Set(["22612"]) }).length, 0);
 });

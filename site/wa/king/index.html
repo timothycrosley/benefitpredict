@@ -240,7 +240,7 @@
           <label>Plan year<select id="map-year"><option>2026</option><option>2027</option></select></label>
           <label>Plan<select id="map-plan"></select></label>
           <label>In-person care<select id="map-care"></select></label>
-          <label>Or billing code<input type="search" id="map-code" placeholder="e.g. 99214" autocomplete="off"></label>
+          <label>Or any code / procedure<input type="search" id="map-code" list="map-code-list" placeholder="e.g. 99214, spine care" autocomplete="off"><datalist id="map-code-list"></datalist></label>
           <label>Search places<input type="search" id="map-query" placeholder="Name, city or ZIP"></label>
           <label>Your ZIP<input id="map-zip" maxlength="5" inputmode="numeric" placeholder="98101"></label>
           <label>Distance<select id="map-radius"><option value="">Any</option><option value="5">5 miles</option><option value="10">10 miles</option><option value="25">25 miles</option></select></label>
@@ -294,6 +294,6 @@
       <form method="dialog"><h2 id="modal-title"></h2><button aria-label="Close">×</button></form>
       <div id="modal-content"></div>
     </dialog>
-    <script type="module" src="./app.js?v=fec0ee6360"></script>
+    <script type="module" src="./app.js?v=c0d1561529"></script>
   </body>
 </html>

@@ -2,7 +2,7 @@ import { compareCounty, insurers, services } from "./compare.js";
 import { coverage } from "./king/engine.js";
 import { enrollmentDate } from "./king/family.js";
 import { parseAges, householdError } from "./king/inputs.js";
-import { createCodeReader, guessBenefitRow, parseCodeQuery } from "./king/code-lookup.js?v=74630fca90";
+import { createCodeReader, guessBenefitRow, parseCodeQuery, searchIndex } from "./king/code-lookup.js?v=f1690285d8";
 const codeReader = createCodeReader({ local: ["localhost", "127.0.0.1"].includes(location.hostname) });
 
 const $ = id => document.getElementById(id);
@@ -141,7 +141,7 @@ function setup(filings,benefits,audit,places,catalog) {
           <div id="quotes"></div>
           <button id="add-quote" class="chip">+ Add a service</button>
           <div class="pair" style="margin-top:10px">
-            <label>Or add by billing code<input id="quote-code" type="search" placeholder="e.g. 99214" autocomplete="off"></label>
+            <label>Or add by code or procedure<input id="quote-code" type="search" list="quote-code-list" placeholder="e.g. 99214, spine care" autocomplete="off"><datalist id="quote-code-list"></datalist></label>
             <button id="lookup-code" type="button" class="chip" style="align-self:end">Look up price</button>
           </div>
           <p id="quote-code-status" class="hint" role="status"></p>
@@ -215,8 +215,19 @@ function setup(filings,benefits,audit,places,catalog) {
     render();
   }
   $("add-quote").onclick = () => addQuoteRow();
+  const fillQuoteCodes = val => {
+    const dl = $("quote-code-list");
+    if (!dl) return;
+    dl.innerHTML = searchIndex(codeReader.getIndex(), val, { limit: 15 }).map(m => `<option value="${esc(m.code)} · ${esc(m.name)}"></option>`).join("");
+  };
+  $("quote-code").oninput = e => {
+    const val = e.target.value.trim();
+    if (val.length < 2) return;
+    if (!codeReader.getIndex()) codeReader.loadIndex().then(() => fillQuoteCodes($("quote-code").value.trim())).catch(() => {});
+    else fillQuoteCodes(val);
+  };
   $("lookup-code").onclick = async () => {
-    const code = parseCodeQuery($("quote-code").value);
+    const code = parseCodeQuery($("quote-code").value.split("·")[0]);
     if (!code) { $("quote-code-status").textContent = "Enter a 5-character CPT/HCPCS code (like 99214) or 3-digit MS-DRG."; return; }
     $("quote-code-status").textContent = `Looking up ${code} in ${county} County…`;
     try {
