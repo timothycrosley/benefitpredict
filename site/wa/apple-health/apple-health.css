@@ -32,9 +32,15 @@ details.more[open] > summary { margin-bottom: 8px; }
 .picks { display: flex; flex-wrap: wrap; gap: 6px; }
 .about-comparison { border-top: 0; }
 .about-comparison > summary h2 { display: inline; }
-.rx-controls { display: grid; gap: 8px; margin-bottom: 10px; }
-.rx-controls label:first-child { display: block; font-weight: 600; }
-.rx-controls input[type="search"] { margin-top: 4px; }
-.rx-table { min-width: 520px; table-layout: auto; }
+.rx-controls { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; align-items: end; margin-bottom: 10px; }
+.rx-controls label { display: block; font-weight: 600; }
+.rx-controls input[type="search"], .rx-controls select { margin-top: 4px; }
+@media (max-width: 640px) { .rx-controls { grid-template-columns: 1fr; } }
+.rx-table { min-width: 560px; table-layout: auto; }
 .rx-table tbody th { width: auto; font-weight: 600; }
 .drug-class, .drug-note { display: block; font-size: 12px; }
+.plan-pills { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-top: 6px; font-size: 12px; }
+.plan-pill b { font-weight: 600; }
+.plan-rules { margin-top: 6px; font-size: 13px; }
+.plan-rules > summary { cursor: pointer; color: var(--brand); font-weight: 600; }
+.plan-rule-list { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }

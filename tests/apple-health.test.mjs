@@ -63,7 +63,7 @@ test("the comparison page leads with one line per benefit and a search, details 
   assert.ok(!/<details[^>]*\sopen/.test(extras));
   const empty = priorAuthTable(data, plans, "");
   assert.equal((empty.match(/data-service=/g) || []).length, COMMON_SERVICES.length);
-  assert.match(empty, /<details class="more"><summary>Show all 22 services<\/summary>/);
+  assert.match(empty, /<details class="more"><summary>Show all 27 services<\/summary>/);
   assert.equal((priorAuthTable(data, plans, "sleep").match(/<tr>/g) || []).length, 2);
 });
 
@@ -182,4 +182,15 @@ test("Apple Health page searches HCA drug list and filters to medications needin
 
   const none = drugTable(pdl, "zzznomatch", { paOnly: true });
   assert.match(none, /No matching medication/);
+
+  // Plan decides rows show plan-by-plan rules for the selected county
+  const abraxane = drugTable(pdl, "Abraxane", { data, plans: plansFor(data, "King") });
+  assert.match(abraxane, /Plan decides/);
+  assert.match(abraxane, /Compare 5 plans’ rules/);
+  assert.match(abraxane, /J9000-J9999/);
+  assert.match(abraxane, /J9264/);
+
+  const spokanePump = drugTable(pdl, "Insulin Pump", { filter: "d", data, plans: plansFor(data, "Spokane") });
+  assert.match(spokanePump, /Compare 4 plans’ rules/);
+  assert.ok(!spokanePump.includes("UnitedHealthcare"));
 });

@@ -196,7 +196,12 @@
     {"id": "aba", "name": "ABA therapy for autism"},
     {"id": "out-of-network", "name": "Care from out-of-network providers"},
     {"id": "dental", "name": "Dental care"},
-    {"id": "rides", "name": "Rides to appointments"}
+    {"id": "rides", "name": "Rides to appointments"},
+    {"id": "med-drugs", "name": "Provider-administered & specialty drugs (medical benefit)"},
+    {"id": "chemo", "name": "Injectable chemotherapy & oncology drugs"},
+    {"id": "enteral", "name": "Enteral nutrition, feeding pumps & medical formula"},
+    {"id": "insulin-pump", "name": "Insulin pumps & administration supplies"},
+    {"id": "wound-care", "name": "Wound care dressings & wound vacs"}
   ],
   "priorAuth": {
     "office": {
@@ -352,6 +357,41 @@
       "molina": {"status": "hca", "detail": "Transportation is carved out and managed by HCA.", "source": "molina-pa"},
       "uhc": {"status": "hca", "detail": "HCA's regional transportation brokers arrange nonemergency rides.", "source": "hca-nemt"},
       "wellpoint": {"status": "hca", "detail": "HCA's regional transportation brokers arrange nonemergency rides.", "source": "hca-nemt"}
+    },
+    "med-drugs": {
+      "cc": {"status": "some", "detail": "High-cost and non-contracted medical-benefit drugs need PA; some non-contracted drugs are covered through HCA fee-for-service.", "source": "cc-pa-provider"},
+      "chpw": {"status": "some", "detail": "Unlisted or unspecified drug codes and select medical-benefit infusions need PA; check specific J-codes in CHPW's provider portal.", "source": "chpw-pa-medical"},
+      "molina": {"status": "required", "detail": "Healthcare Administered Drugs are on Molina's PA list.", "source": "molina-pa"},
+      "uhc": {"status": "some", "detail": "Lists 169 J and Q codes on its PA list, including specialty injectables, IVIG, viscosupplements and cancer drugs.", "source": "uhc-pa"},
+      "wellpoint": {"status": "some", "detail": "Lists 330 J and Q drug codes on its PA code list (for example J2350 and J9312); some codes such as J1745 are not on the list.", "source": "wlp-pa"}
+    },
+    "chemo": {
+      "cc": {"status": "some", "detail": "High-cost and non-contracted oncology drugs need PA.", "source": "cc-pa-member"},
+      "chpw": {"status": "some", "detail": "Oncology services and radiation therapy are on CHPW's PA list; verify specific drug J-codes with CHPW.", "source": "chpw-pa-medical"},
+      "molina": {"status": "required", "detail": "Healthcare Administered Drugs need PA; adult (21 and older) oncology authorizations are managed by Evolent.", "source": "molina-pa"},
+      "uhc": {"status": "required", "detail": "Outpatient injectable chemotherapy (J9000-J9999, Q-codes and miscellaneous codes) and cancer supportive drugs need PA for a cancer diagnosis.", "source": "uhc-pa"},
+      "wellpoint": {"status": "some", "detail": "Specific chemotherapy J-codes such as J9264, J9271, J9299 and J9312 are on the PA code list.", "source": "wlp-pa"}
+    },
+    "enteral": {
+      "cc": {"status": "some", "detail": "Covered under DME and home health rules; most equipment needs PA.", "source": "cc-pa-member"},
+      "chpw": {"status": "required", "detail": "PA required for enteral nutrition (age 21 and older) and enteral pumps.", "source": "chpw-pa-medical"},
+      "molina": {"status": "required", "detail": "Covered under Durable Medical Equipment and home infusion PA.", "source": "molina-pa"},
+      "uhc": {"status": "required", "detail": "PA required for in-home enteral nutritional therapy and pumps (B4034-B4161, B9002, B9998).", "source": "uhc-pa"},
+      "wellpoint": {"status": "some", "detail": "Enteral formula codes such as B4150 and parenteral pumps (B9006) are on the PA list; supply kits (B4034) and B9002 are not on the list.", "source": "wlp-pa"}
+    },
+    "insulin-pump": {
+      "cc": {"status": "some", "detail": "Most equipment needs PA; diabetic pump supplies can be ordered from preferred vendors with a prescription.", "source": "cc-dme"},
+      "chpw": {"status": "required", "detail": "All DME over $500 allowed amount or rental over $200 a month needs PA, which includes insulin pumps.", "source": "chpw-pa-medical"},
+      "molina": {"status": "required", "detail": "Durable Medical Equipment is on Molina's PA list.", "source": "molina-pa"},
+      "uhc": {"status": "not-listed", "detail": "External insulin pump (E0784) is not on UHC's WA PA code list; confirm DME thresholds with UHC.", "source": "uhc-pa"},
+      "wellpoint": {"status": "required", "detail": "External ambulatory insulin pump (E0784) is on the PA code list.", "source": "wlp-pa"}
+    },
+    "wound-care": {
+      "cc": {"status": "some", "detail": "Wound vacs and most equipment need PA; routine wound supplies can be ordered from preferred vendors with a prescription.", "source": "cc-dme"},
+      "chpw": {"status": "some", "detail": "Wound vacs and skin substitutes need PA; routine dressings under $500 are not listed.", "source": "chpw-pa-medical"},
+      "molina": {"status": "required", "detail": "Hyperbaric/wound therapy and Durable Medical Equipment are on Molina's PA list.", "source": "molina-pa"},
+      "uhc": {"status": "some", "detail": "Wound vac (E2402) needs PA; routine dressings are not on the PA list.", "source": "uhc-pa"},
+      "wellpoint": {"status": "some", "detail": "Negative pressure wound therapy pump (E2402) and electrical stimulation wound therapy (G0282) are on the PA list; routine dressings are not listed.", "source": "wlp-pa"}
     }
   },
   "costs": {

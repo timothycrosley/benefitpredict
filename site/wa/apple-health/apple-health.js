@@ -47,17 +47,28 @@ export function extrasTable(data, plans) {
 
 /** Services most people look up first, offered as one-tap picks before a search. */
 export const COMMON_SERVICES = ["imaging", "therapy", "dme", "sleep", "counseling", "out-of-network"];
-export const COMMON_DRUGS = ["Ozempic", "Adderall", "Vyvanse", "Dupixent", "Dexcom", "Albuterol"];
+export const COMMON_DRUGS = ["Ozempic", "Adderall", "Vyvanse", "Dupixent", "Abraxane", "Insulin Pump", "Dexcom", "Albuterol"];
 
 const DRUG_BADGE = { c: "not-required", p: "required", n: "required", v: "some", d: "unknown" };
 
-export function matchDrugs(pdl, query, { paOnly = false, limit = 50 } = {}) {
+export function planDecidesCategory(drugClass) {
+  const c = String(drugClass || "").toLowerCase();
+  if (c.includes("oncology")) return "chemo";
+  if (c.includes("insulin pump")) return "insulin-pump";
+  if (c.includes("wound")) return "wound-care";
+  if (c.includes("infant foods") || c.includes("enteral") || c.includes("nutrients") || c.includes("dietary")) return "enteral";
+  if (c.includes("breast pump")) return "breast_pump";
+  return "med-drugs";
+}
+
+export function matchDrugs(pdl, query, { filter = "", paOnly = false, limit = 50 } = {}) {
+  const statusFilter = filter || (paOnly ? "p" : "");
   const words = String(query ?? "").toLowerCase().split(/\s+/).filter(Boolean);
-  if (!words.length && !paOnly) return { total: 0, rows: [] };
+  if (!words.length && !statusFilter) return { total: 0, rows: [] };
   const exact = [], prefix = [], other = [];
   const q = words.join(" ");
   for (const row of pdl.items) {
-    if (paOnly && row[3] !== "p") continue;
+    if (statusFilter && row[3] !== statusFilter) continue;
     const name = row[0].toLowerCase();
     const generic = (pdl.generics[row[1]] || "").toLowerCase();
     const cls = (pdl.classes[row[2]] || "").toLowerCase();
@@ -70,34 +81,59 @@ export function matchDrugs(pdl, query, { paOnly = false, limit = 50 } = {}) {
   return { total: all.length, rows: all.slice(0, limit) };
 }
 
-export function drugTable(pdl, query = "", { paOnly = false } = {}) {
-  if (!String(query).trim() && !paOnly) {
-    return `<p class="small">Search above, pick a common medication, or check the box to browse medications needing prior authorization:</p>
+function planRulesCell(data, plans, drugClass) {
+  if (!data || !plans?.length) return "";
+  const cat = planDecidesCategory(drugClass);
+  if (cat === "breast_pump" && data.itemHelp?.breast_pump) {
+    const bp = data.itemHelp.breast_pump;
+    const list = plans.map(p => bp.plans[p.id] ? `<li><strong>${esc(p.name)}:</strong> ${esc(bp.plans[p.id].detail)} ${cite(data, bp.plans[p.id].sources)}</li>` : "").join("");
+    return `<details class="plan-rules"><summary>Compare ${plans.length} plans (manual/electric: no PA)</summary>
+      <p class="small">${esc(bp.all.detail)} ${cite(data, bp.all.sources)}</p><ul class="plan-rule-list">${list}</ul></details>`;
+  }
+  const rules = data.priorAuth?.[cat];
+  if (!rules) return "";
+  const pills = plans.map(p => {
+    const cell = rules[p.id];
+    return cell ? `<span class="plan-pill"><b>${esc(p.name.split(" ")[0])}</b> <span class="pa pa-${esc(cell.status)}">${esc(data.statuses[cell.status])}</span></span>` : "";
+  }).join(" ");
+  const list = plans.map(p => {
+    const cell = rules[p.id];
+    return cell ? `<li><strong>${esc(p.name)}:</strong> <span class="pa pa-${esc(cell.status)}">${esc(data.statuses[cell.status])}</span> ${esc(cell.detail)} ${cite(data, [cell.source])}</li>` : "";
+  }).join("");
+  return `<div class="plan-pills">${pills}</div><details class="plan-rules"><summary>Compare ${plans.length} plans’ rules</summary><ul class="plan-rule-list">${list}</ul></details>`;
+}
+
+export function drugTable(pdl, query = "", { filter = "", paOnly = false, data = null, plans = [] } = {}) {
+  const statusFilter = filter || (paOnly ? "p" : "");
+  if (!String(query).trim() && !statusFilter) {
+    return `<p class="small">Search above, pick a common medication, or filter by status to browse drugs that need prior authorization or vary by plan:</p>
       <p class="picks">${COMMON_DRUGS.map(d => `<button type="button" class="chip" data-drug="${esc(d)}">${esc(d)}</button>`).join(" ")}</p>`;
   }
   if (!pdl) return `<p class="small muted">Loading HCA’s drug list…</p>`;
-  const { total, rows } = matchDrugs(pdl, query, { paOnly });
+  const { total, rows } = matchDrugs(pdl, query, { filter: statusFilter });
   const source = pdl.source && /^https:\/\//.test(pdl.source)
     ? `<a class="cite" href="${esc(pdl.source)}" target="_blank" rel="noreferrer">HCA Preferred Drug List · ${esc(pdl.effective)}</a>`
     : "";
   if (!total) {
-    return `<p class="note">No matching medication${paOnly ? " needing prior authorization" : ""}. Try the generic name or uncheck the filter.</p>${source}`;
+    return `<p class="note">No matching medication${statusFilter === "p" ? " needing prior authorization" : statusFilter === "d" ? " in Plan decides" : ""}. Try the generic name or clear the status filter.</p>${source}`;
   }
   const body = rows.map(([name, gi, ci, status, flags = "", reason = ""]) => {
     const notes = [];
     if (reason) notes.push(reason);
     if (flags.includes("m")) notes.push("medical benefit");
     if (flags.includes("x")) notes.push("not on preferred list; plan may add rules");
+    const cls = pdl.classes[ci] || "";
+    const byPlan = status === "d" ? planRulesCell(data, plans, cls) : "";
     return `<tr>
       <th scope="row">${esc(name)}</th>
-      <td>${esc(pdl.generics[gi] || "")}<small class="muted drug-class">${esc(pdl.classes[ci] || "")}</small></td>
-      <td><span class="pa pa-${DRUG_BADGE[status] || "unknown"}">${esc(pdl.statuses[status] || status)}</span>${notes.length ? `<small class="muted drug-note">${esc(notes.join(" · "))}</small>` : ""}</td>
+      <td>${esc(pdl.generics[gi] || "")}<small class="muted drug-class">${esc(cls)}</small></td>
+      <td><span class="pa pa-${DRUG_BADGE[status] || "unknown"}">${esc(pdl.statuses[status] || status)}</span>${notes.length ? `<small class="muted drug-note">${esc(notes.join(" · "))}</small>` : ""}${byPlan}</td>
     </tr>`;
   }).join("");
   const shown = total > rows.length ? `Showing first ${rows.length} of ${total.toLocaleString("en-US")} matches.` : `${total.toLocaleString("en-US")} match${total === 1 ? "" : "es"}.`;
   return `<p class="small muted">${shown} ${source}</p>
     <div class="scroll" tabindex="0" role="region" aria-label="Apple Health medication prior authorization"><table class="ah-table rx-table">
-      <thead><tr><th scope="col">Medication</th><th scope="col">Generic &amp; class</th><th scope="col">Status (all Apple Health plans)</th></tr></thead>
+      <thead><tr><th scope="col">Medication</th><th scope="col">Generic &amp; class</th><th scope="col">Status &amp; plan rules</th></tr></thead>
       <tbody>${body}</tbody>
     </table></div>`;
 }
@@ -154,6 +190,19 @@ if (typeof document !== "undefined") {
   $("county").value = counties.find(c => slug(c) === wanted) ?? "King";
   $("reviewed").textContent = asOf({date: data.reviewed, kind: "retrieved"}).replace("Checked", "Sources checked");
 
+  let pdl = null, pdlLoading = null;
+  const loadPdl = () => {
+    if (pdl || pdlLoading) return pdlLoading;
+    pdlLoading = fetch("./data/pdl.json").then(r => r.ok ? r.json() : Promise.reject())
+      .then(d => { pdl = d; renderDrugs(); }, () => { $("rx").innerHTML = `<p class="note">HCA’s drug list couldn’t load. Refresh to try again.</p>`; });
+    return pdlLoading;
+  };
+  const renderDrugs = () => {
+    const query = $("drug").value;
+    const filter = $("rx-filter").value;
+    if ((query.trim() || filter) && !pdl) loadPdl();
+    $("rx").innerHTML = drugTable(pdl, query, { filter, data, plans: plansFor(data, $("county").value) });
+  };
   const render = () => {
     const county = $("county").value;
     const plans = plansFor(data, county);
@@ -161,6 +210,7 @@ if (typeof document !== "undefined") {
     $("contacts").innerHTML = contacts(data, plans);
     $("extras").innerHTML = extrasTable(data, plans);
     $("pa").innerHTML = priorAuthTable(data, plans, $("service").value);
+    renderDrugs();
     const url = new URL(location.href);
     url.searchParams.set("county", slug(county));
     history.replaceState(null, "", url);
@@ -176,21 +226,8 @@ if (typeof document !== "undefined") {
     $("pa").innerHTML = priorAuthTable(data, plansFor(data, $("county").value), $("service").value);
     $("service").focus();
   });
-  let pdl = null, pdlLoading = null;
-  const loadPdl = () => {
-    if (pdl || pdlLoading) return pdlLoading;
-    pdlLoading = fetch("./data/pdl.json").then(r => r.ok ? r.json() : Promise.reject())
-      .then(d => { pdl = d; renderDrugs(); }, () => { $("rx").innerHTML = `<p class="note">HCA’s drug list couldn’t load. Refresh to try again.</p>`; });
-    return pdlLoading;
-  };
-  const renderDrugs = () => {
-    const query = $("drug").value;
-    const paOnly = $("pa-only").checked;
-    if ((query.trim() || paOnly) && !pdl) loadPdl();
-    $("rx").innerHTML = drugTable(pdl, query, { paOnly });
-  };
   $("drug").addEventListener("input", renderDrugs);
-  $("pa-only").addEventListener("change", renderDrugs);
+  $("rx-filter").addEventListener("change", renderDrugs);
   $("rx").addEventListener("click", (e) => {
     const pick = e.target.closest("[data-drug]");
     if (!pick) return;
@@ -199,5 +236,4 @@ if (typeof document !== "undefined") {
     $("drug").focus();
   });
   render();
-  renderDrugs();
 }

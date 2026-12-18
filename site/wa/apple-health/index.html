@@ -9,7 +9,7 @@
   <link rel="icon" href="../king/mark.svg">
   <link rel="stylesheet" href="../king/styles.css">
   <link rel="stylesheet" href="../county.css">
-  <link rel="stylesheet" href="./apple-health.css?v=6cb00b4990">
+  <link rel="stylesheet" href="./apple-health.css?v=84c099c1b9">
 </head>
 <body class="state">
   <header class="top"><div class="wrap">
@@ -68,13 +68,20 @@
 
     <section class="panel" aria-labelledby="rx-h">
       <h2 id="rx-h">Does a medication need prior authorization?</h2>
-      <p class="small">All Apple Health plans use Washington HCA’s single Preferred Drug List, so prior authorization rules are the same across plans.</p>
+      <p class="small">Pharmacy-benefit drugs on Washington HCA’s Preferred Drug List have the same rule across all Apple Health plans. Medical-benefit drugs and supplies marked <b>Plan decides</b> vary by plan — open any of those rows to compare your county’s plans.</p>
       <div class="rx-controls">
         <div>
           <label for="drug">Find a medication, generic or drug class</label>
-          <input id="drug" type="search" autocomplete="off" placeholder="Ozempic, Adderall, Vyvanse, ADHD, diabetes…">
+          <input id="drug" type="search" autocomplete="off" placeholder="Ozempic, Adderall, Abraxane, insulin pump, wound…">
         </div>
-        <label class="check"><input id="pa-only" type="checkbox"> Only show medications that need prior authorization</label>
+        <div>
+          <label for="rx-filter">Filter by status</label>
+          <select id="rx-filter">
+            <option value="">All statuses</option>
+            <option value="p">Prior authorization (all plans)</option>
+            <option value="d">Plan decides — varies by plan</option>
+          </select>
+        </div>
       </div>
       <div id="rx"></div>
       <details class="more"><summary>About the Apple Health drug list</summary>
@@ -96,6 +103,6 @@
     <p>Information only, provided as is with no warranty. Not insurance, medical, or legal advice. BenefitPredict is independent and not run by any plan or the state.</p>
     <p><a href="../king/terms.html">Terms of use</a> · <a href="https://www.hca.wa.gov/free-or-low-cost-health-care/i-need-medical-dental-or-vision-care/apple-health-managed-care">HCA Apple Health managed care</a></p>
   </footer>
-  <script type="module" src="./apple-health.js?v=3a4525da3d"></script>
+  <script type="module" src="./apple-health.js?v=cfd01ac9cc"></script>
 </body>
 </html>
