@@ -655,6 +655,7 @@ function drawEob(it, plan, design, chosen, visits = new Map()) {
   if (chosen?.est) notes.push(`This clinic appears in ${carrier(plan.carrier).name}’s rate file without a price for this service. Confirm its network status. This estimate is ${chosen.est.from === "BlueCard" ? "its BlueCard price, the best match we have" : "the middle of what other insurers pay the same clinic"}. Published prices there run from ${usd0(chosen.est.low)} to ${usd0(chosen.est.high)}, so ask before you go.`);
   const video = videoCost(it, plan, design, price, owe);
   if (atHospital && it.benefit === "lab") notes.unshift("This is a hospital system. Hospital labs often charge several times more than Labcorp or Quest, and some plans add a facility fee.");
+  if (atHospital && ["surgery", "xray", "imaging"].includes(it.benefit) && !it.hospital && !it.facility) notes.unshift("This is a hospital system. Hospital outpatient departments often add a separate facility fee not included in this estimate. Ask before you go.");
   if (it.facility === "er") notes.push(`The price combines the doctor with a typical hospital fee (${usd0(care.facility.er.low)}–${usd0(care.facility.er.high)}). Tests and scans add more.`);
   if (["birth", "csection"].includes(it.facility)) notes.push("Newborn care is billed separately.");
 
