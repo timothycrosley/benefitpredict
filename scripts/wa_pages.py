@@ -17,7 +17,6 @@ def page(county=""):
     html = html.replace("King County", county + " County").replace('/wa/king/"', f'/wa/{slug(county)}/"')
     html = html.replace('<body id="home">', f'<body id="home" data-county="{county}">')
     html = html.replace('placeholder="98101"', 'placeholder="ZIP code"')
-    html = html.replace('../codes/?county=king"', f'../codes/?county={slug(county)}"')
     html = html.replace("BenefitPredict: estimate your medical bill before you get care", f"{county} County health plans and care costs · BenefitPredict")
     for asset in ("mark.svg", "styles.css", "family.css", "app.js"):
         html = html.replace(f'"./{asset}', f'"../king/{asset}')
