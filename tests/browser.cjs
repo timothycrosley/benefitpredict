@@ -104,6 +104,7 @@ async function checkCounties(browser) {
   }
   for (const width of [375,1280]) {
     await page.setViewportSize({width,height:820});
+    await page.evaluate(() => localStorage.clear());
     await page.goto(origin+"/wa/clark/");
     await page.waitForSelector(".best h2");
     await page.addScriptTag({path:axe});
