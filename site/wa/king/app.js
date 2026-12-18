@@ -394,7 +394,7 @@ function drawOptions(where) {
   const canCode = !(where === "have" && ui.apple);
   if (canCode && query.length >= 2) {
     const exactCode = parseCodeQuery(query);
-    const r2Matches = searchIndex(codeReader.getIndex(), query, { limit: 12, excludeCodes: exactCode ? new Set() : curatedCodes });
+    const r2Matches = searchIndex(codeReader.getIndex(), query, { limit: 12, excludeCodes: curatedCodes });
     if (r2Matches.length) {
       if (!found.length) list.innerHTML = "";
       list.insertAdjacentHTML("beforeend", r2Matches.map(m => {
@@ -403,7 +403,7 @@ function drawOptions(where) {
         const mark = where === "choose" ? `<span class="mark">${state.care[cid] ? `✓ ${state.care[cid]}` : "+ Add"}</span>` : "";
         return `<li><button type="button" data-r2-code="${esc(m.code)}" aria-pressed="${pressed}"><span>${esc(m.name)} <small class="muted">${esc(m.code)}</small></span>${mark}</button></li>`;
       }).join(""));
-    } else if (exactCode) {
+    } else if (exactCode && !curatedCodes.has(exactCode)) {
       if (!found.length) list.innerHTML = "";
       const mark = where === "choose" ? `<span class="mark">+ Add</span>` : "";
       list.insertAdjacentHTML("beforeend", `<li><button type="button" data-r2-code="${esc(exactCode)}" aria-pressed="${ui.codeLookup?.code === exactCode}"><span>Look up billing code <b>${esc(exactCode)}</b> in ${esc(localLabel)} →</span>${mark}</button></li>`);
@@ -2065,6 +2065,7 @@ function wire() {
   $("map-code").oninput = e => {
     ui.mapCode = e.target.value;
     const val = ui.mapCode.trim();
+    if (!val) ui.codeLookup = null;
     if (val.length >= 2) {
       if (!codeReader.getIndex()) codeReader.loadIndex().then(() => fillMapCodeList($("map-code").value.trim())).catch(() => {});
       else fillMapCodeList(val);
