@@ -16,6 +16,7 @@ import { privateComparison, evidence, matches, hsaEstimate, reconcile, crossing 
 import { householdError, parseAges } from "./inputs.js?v=17dc044e63";
 import * as E from "./engine.js?v=45ae887ad6";
 import { appleCompareView, appleEstimate, appleId, appleOptions, applePanel, applePlan, appleValue, appleWhere, coverageGroups, formatAges, groupSwitcher } from "./apple-plan.js?v=d58d13b1fd";
+import { createCodeReader, guessBenefitRow, parseCodeQuery, renderCodeClinics, renderCodeEob, searchIndex } from "./code-lookup.js?v=f1690285d8";
 
 const county = document.body.dataset.county || "King";
 const isKing = county === "King";
@@ -69,7 +70,10 @@ let state = {
   family: cleanFamily(null, {}), ages: "40", income: "", size: 1, care: { ...quick["Mostly healthy"] }, keep: [], travel: [], listedOnly: false, includeFinders: false, sort: "total", metal: "", insurer: "", hsaOnly: false, level: "mid",
 };
 // Session controls. Only the pregnancy selection can be saved locally.
-const ui = { group: { have: "", choose: "" }, query: { have: "", choose: "" }, clinicQuery: "", miles: "", moreClinics: 0, morePlans: false, keepQuery: "", keepAll: true, noFederal: false, pregnant: false, pregnantAge: null, pregnancyEnded: false, apple: "", chooseGroup: "" };
+const ui = { group: { have: "", choose: "" }, query: { have: "", choose: "" }, clinicQuery: "", miles: "", moreClinics: 0, morePlans: false, keepQuery: "", keepAll: true, noFederal: false, pregnant: false, pregnantAge: null, pregnancyEnded: false, apple: "", chooseGroup: "", codeLookup: null, mapCode: "" };
+const codeReader = createCodeReader({ local: ["localhost", "127.0.0.1"].includes(location.hostname) });
+let curatedCodes = new Set();
+const parseMapCode = text => parseCodeQuery(String(text || "").split("·")[0]);
 // An Apple Health choice is an eligibility answer: kept for the session, saved only with Remember my details, never in links.
 let pdl = null, pdlState = "idle";
 function loadPdl(onDone) {
@@ -276,7 +280,7 @@ function drawPicker(where) {
   const root = $(`${where}-picker`);
   root.innerHTML = `
     <label for="${where}-q">${where === "have" ? "What care do you need?" : "Add care, medicine, or equipment"}</label>
-    <input id="${where}-q" type="search" autocomplete="off" placeholder="Try knee MRI, therapy, CPAP, or Ozempic" />
+    <input id="${where}-q" type="search" autocomplete="off" placeholder="Try knee MRI, spine care, CPAP, Ozempic, or code 99214" />
     <div class="chips" role="group" aria-label="Type of care">
       ${Object.entries(care.groups).map(([id, name]) => `<button type="button" class="chip" data-group="${id}" aria-pressed="false">${esc(name)}</button>`).join("")}
     </div>
@@ -289,6 +293,9 @@ function drawPicker(where) {
   const input = root.querySelector("input");
   function updateSearch() {
     ui.query[where] = input.value;
+    if (input.value.trim().length >= 2 && !codeReader.getIndex() && !(where === "have" && ui.apple)) {
+      codeReader.loadIndex().then(() => { if (ui.query[where].trim().length >= 2) drawOptions(where); }).catch(() => {});
+    }
     drawOptions(where);
     root.querySelector(".options").scrollTop = 0;
   }
@@ -305,9 +312,20 @@ function drawPicker(where) {
       ui.query[where] = $(`${where}-q`).value = "";
       drawOptions(where);
     }
+    const r2Code = e.target.closest("[data-r2-code]")?.dataset.r2Code;
+    if (r2Code) {
+      if (where === "have") {
+        startCodeLookup(r2Code);
+        if (matchMedia("(max-width: 900px)").matches) $("eob").scrollIntoView({ behavior: "smooth" });
+      } else {
+        addCodeToExpectedCare(r2Code, root);
+      }
+      return;
+    }
     const id = e.target.closest("[data-item]")?.dataset.item;
     if (!id) return;
     if (where === "have") {
+      ui.codeLookup = null;
       state.item = id; state.clinic = null; ui.clinicQuery = ""; ui.moreClinics = 0;
       drawOptions(where); drawHave();
       if (matchMedia("(max-width: 900px)").matches) $("eob").scrollIntoView({ behavior: "smooth" });
@@ -372,6 +390,24 @@ function drawOptions(where) {
   if (/vaccin|immuni[sz]|flu shot|travel shot|shingles shot|tetanus shot/i.test(query)) {
     if (!found.length) list.innerHTML = "";
     list.insertAdjacentHTML("afterbegin", '<li><button type="button" class="link" data-guide="highlights" data-topic="vaccin">View published vaccine benefits →</button></li>');
+  }
+  const canCode = !(where === "have" && ui.apple);
+  if (canCode && query.length >= 2) {
+    const exactCode = parseCodeQuery(query);
+    const r2Matches = searchIndex(codeReader.getIndex(), query, { limit: 12, excludeCodes: curatedCodes });
+    if (r2Matches.length) {
+      if (!found.length) list.innerHTML = "";
+      list.insertAdjacentHTML("beforeend", r2Matches.map(m => {
+        const cid = "code:" + m.code;
+        const pressed = where === "have" ? ui.codeLookup?.code === m.code : Boolean(state.care[cid]);
+        const mark = where === "choose" ? `<span class="mark">${state.care[cid] ? `✓ ${state.care[cid]}` : "+ Add"}</span>` : "";
+        return `<li><button type="button" data-r2-code="${esc(m.code)}" aria-pressed="${pressed}"><span>${esc(m.name)} <small class="muted">${esc(m.code)}</small></span>${mark}</button></li>`;
+      }).join(""));
+    } else if (exactCode && !curatedCodes.has(exactCode)) {
+      if (!found.length) list.innerHTML = "";
+      const mark = where === "choose" ? `<span class="mark">+ Add</span>` : "";
+      list.insertAdjacentHTML("beforeend", `<li><button type="button" data-r2-code="${esc(exactCode)}" aria-pressed="${ui.codeLookup?.code === exactCode}"><span>Look up billing code <b>${esc(exactCode)}</b> in ${esc(localLabel)} →</span>${mark}</button></li>`);
+    }
   }
   const count = list.querySelectorAll("button").length;
   feedback.querySelector("[role=status]").textContent = query ? plural(count, "result") : "";
@@ -453,6 +489,62 @@ function predict(it, price, plan, design, progress = mine(), hospitalPrice = 0, 
 
 let drawToken = 0;
 
+async function addCodeToExpectedCare(code, root) {
+  const id = "code:" + code;
+  if (items.has(id)) {
+    state.care[id] = Math.min(365, (state.care[id] || 0) + 1);
+    careExamples.edit(id, state.care[id]);
+    drawOptions("choose"); drawChoose(); flash([id]);
+    root?.querySelector(`[data-r2-code="${code}"]`)?.focus();
+    return;
+  }
+  const btn = root?.querySelector(`[data-r2-code="${code}"] .mark`);
+  if (btn) btn.textContent = "…";
+  try {
+    const res = await codeReader.lookupCounty(county, code);
+    if (!res.found) {
+      if (btn) btn.textContent = "No local rates";
+      return;
+    }
+    const price = {};
+    const fallback = { mid: res.typical, low: res.low, high: res.high, n: res.count, est: true };
+    for (const p of book.plans) {
+      const k = net(p);
+      if (k in price) continue;
+      const r2Net = res.planNetworks[p.id];
+      price[k] = (r2Net && res.networks[r2Net]) || fallback;
+    }
+    items.set(id, {
+      id, name: `${res.group} (${code})`, group: "procedure", benefit: guessBenefitRow(code),
+      per: "visit", codes: [code], price,
+    });
+    state.care[id] = 1;
+    careExamples.edit(id, 1);
+    drawOptions("choose"); drawChoose(); flash([id]);
+    root?.querySelector(`[data-r2-code="${code}"]`)?.focus();
+  } catch {
+    if (btn) btn.textContent = "Unavailable";
+  }
+}
+
+let codeToken = 0;
+function startCodeLookup(code, pid = null) {
+  const token = ++codeToken;
+  const { plan } = myPlan();
+  const key = `${county}:${plan.id}:${state.year}:${code}`;
+  const reuse = ui.codeLookup?.key === key && ui.codeLookup.result;
+  ui.codeLookup = reuse
+    ? { ...ui.codeLookup, pid, loading: false, error: "" }
+    : { code, key, benefitRow: guessBenefitRow(code), pid, query: "", more: 0, loading: true, result: null, error: "" };
+  drawOptions("have");
+  drawHave();
+  if (reuse) return;
+  codeReader.lookup(county, plan.id, state.year, code).then(
+    result => { if (token !== codeToken || !ui.codeLookup) return; ui.codeLookup.loading = false; ui.codeLookup.result = result; drawHave(); },
+    err => { if (token !== codeToken || !ui.codeLookup) return; ui.codeLookup.loading = false; ui.codeLookup.error = String(err); drawHave(); },
+  );
+}
+
 /** Estimate care costs for someone who chose an Apple Health plan: no commercial prices or cost sharing apply. */
 function drawAppleHave(token) {
   const it = item(state.item);
@@ -501,6 +593,23 @@ async function drawHave() {
   }
   save();
   drawStanding(design);
+
+  if (ui.codeLookup) {
+    const wantKey = `${county}:${plan.id}:${state.year}:${ui.codeLookup.code}`;
+    if (ui.codeLookup.key !== wantKey && !ui.codeLookup.loading) {
+      startCodeLookup(ui.codeLookup.code, null);
+      return;
+    }
+    $("eob").innerHTML = renderCodeEob({
+      code: ui.codeLookup.code, state: ui.codeLookup, localLabel, planName: planLabel(plan), year: state.year,
+      design, progress: mine(), rowNames: ROW_NAMES, E, explain, claimTable, usd, usd0,
+    });
+    const active = document.activeElement?.id;
+    const caret = document.activeElement?.selectionStart;
+    $("where").innerHTML = renderCodeClinics({ code: ui.codeLookup.code, state: ui.codeLookup, localLabel, usd });
+    if (active === "code-clinic-q") { $("code-clinic-q").focus(); $("code-clinic-q").setSelectionRange(caret, caret); }
+    return;
+  }
 
   let table = null;
   let failed = false;
@@ -1710,14 +1819,26 @@ async function drawFind() {
   $("map-zip").value = state.zip;
   $("map-care").innerHTML = services.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join("");
   $("map-care").value = service.id;
+  $("map-code").value = ui.mapCode;
   save();
   try {
-    const { createFinder } = await import("./find.js?v=9794b91316");
+    const { createFinder } = await import("./find.js?v=febd362e30");
     if (token !== findToken || state.mode !== "find") return;
     findView ??= createFinder({ load, esc, usd, usd0, zips, miles:E.miles, community, pharmacies, storeKey,
       storeStatus, listed, finderMatch, clinicEvidence, estimate(id, name) {
         ui.apple = "";
         $("plan").value = myPlan().plan.id;
+        const mapCode = parseMapCode(ui.mapCode);
+        if (mapCode) {
+          state.mode = "have";
+          drawMode();
+          startCodeLookup(mapCode, null);
+          $("eob").tabIndex = -1;
+          $("eob").focus();
+          $("eob").scrollIntoView({block:"start"});
+          return;
+        }
+        ui.codeLookup = null;
         state.item = id;
         state.clinic = name;
         state.mode = "have";
@@ -1728,12 +1849,31 @@ async function drawFind() {
         $("eob").scrollIntoView({block:"start"});
       } });
     const year = state.year;
-    findView({ plan, year, service, current, openClinics:ui.openClinics, directory:carrier(plan.carrier).find, yearNote:$("year-note").textContent,
+    const mapCode = parseMapCode(ui.mapCode) || ui.codeLookup?.code || "";
+    if (mapCode && !ui.mapCode) $("map-code").value = ui.mapCode = mapCode;
+    const activeService = mapCode ? { id: mapCode, name: `Billing code ${mapCode}`, clinics: true } : service;
+    const cityZip = new Map();
+    for (const c of clinics) for (const [z, city] of Object.entries(c.z || {})) if (city && !cityZip.has(city.toLowerCase()) && zips[z]) cityZip.set(city.toLowerCase(), z);
+    const fallbackZip = Object.keys(zips)[0] || "";
+    findView({ plan, year, service: activeService, current: mapCode ? activeService : current, openClinics:ui.openClinics, directory:carrier(plan.carrier).find, yearNote:$("year-note").textContent,
       async prices() {
         const {paid, met} = mine();
         if (met > paid || !$("paid").validity.valid || !$("met").validity.valid ||
             renderProgress(design, mine(), service, ROW_NAMES, year + ":" + plan.id + ":" + mine().csr)) {
           throw new Error("Check your spending in Estimate care costs before comparing prices.");
+        }
+        if (mapCode) {
+          const res = await codeReader.lookup(county, plan.id, year, mapCode);
+          if (!res.found) return [];
+          const rowKey = design.rules[guessBenefitRow(mapCode)] ? guessBenefitRow(mapCode) : "specialist";
+          return res.rows.map(row => {
+            const known = clinicByName.has(row.name) ? clinics[clinicByName.get(row.name)] : null;
+            const city = row.city || "";
+            const z = known?.z && Object.keys(known.z).length ? known.z : { [cityZip.get(city.toLowerCase()) || fallbackZip]: city || county };
+            const clinic = known ? { ...known, z } : { n: row.name, c: city, z, p: "", h: false };
+            const owe = E.claim(design, E.newYear(design, mine()), rowKey, row.minPrice).owe;
+            return { clinic, owe, fee: 0, rate: { price: row.minPrice }, referral: row.referral };
+          });
         }
         const table = await clinicPrices(service.id);
         const visits = await visitRates(service, plan);
@@ -1748,7 +1888,8 @@ async function drawFind() {
       }
     });
     ui.openClinics = false;
-  } catch {
+  } catch (err) {
+    console.error("Find care error:", err);
     $("map-count").textContent = "Find care couldn’t load. Refresh to try again.";
   }
 }
@@ -1786,6 +1927,36 @@ function wire() {
   wireFamily(() => state, ui, drawChoose, mine, setMine, drawHave);
   configureOptions();
   $("quality-year").onchange = qualityTable;
+  $("eob").addEventListener("change", e => {
+    if (e.target.id === "code-benefit" && ui.codeLookup) {
+      ui.codeLookup.benefitRow = e.target.value;
+      drawHave();
+    }
+  });
+  $("eob").addEventListener("click", e => {
+    const retryCode = e.target.closest("[data-r2-code]")?.dataset.r2Code;
+    if (retryCode) { ui.codeLookup = null; startCodeLookup(retryCode); }
+  });
+  $("where").addEventListener("input", e => {
+    if (e.target.id === "code-clinic-q" && ui.codeLookup) {
+      ui.codeLookup.query = e.target.value;
+      ui.codeLookup.more = 0;
+      drawHave();
+    }
+  });
+  $("where").addEventListener("click", e => {
+    const pid = e.target.closest("[data-code-pid]")?.dataset.codePid;
+    if (pid != null && ui.codeLookup) {
+      const n = Number(pid);
+      ui.codeLookup.pid = ui.codeLookup.pid === n ? null : n;
+      drawHave();
+      return;
+    }
+    if (e.target.closest("[data-code-more]") && ui.codeLookup) {
+      ui.codeLookup.more += 25;
+      drawHave();
+    }
+  });
   $("eob").addEventListener("submit", checkBill);
   $("eob").addEventListener("reset", e => { e.target.querySelector("[role=status]").textContent = ""; });
   $("guides").hidden = false;
@@ -1878,10 +2049,29 @@ function wire() {
     drawFind();
   };
   $("map-care").onchange = e => {
+    ui.mapCode = "";
+    $("map-code").value = "";
     state.item = e.target.value;
     state.clinic = null;
     resetCareSearch();
     drawFind();
+  };
+  function fillMapCodeList(val) {
+    const dl = $("map-code-list");
+    if (!dl) return;
+    const matches = searchIndex(codeReader.getIndex(), val, { limit: 15 });
+    dl.innerHTML = matches.map(m => `<option value="${esc(m.code)} · ${esc(m.name)}"></option>`).join("");
+  }
+  $("map-code").oninput = e => {
+    ui.mapCode = e.target.value;
+    const val = ui.mapCode.trim();
+    if (!val) ui.codeLookup = null;
+    if (val.length >= 2) {
+      if (!codeReader.getIndex()) codeReader.loadIndex().then(() => fillMapCodeList($("map-code").value.trim())).catch(() => {});
+      else fillMapCodeList(val);
+    }
+    const code = parseMapCode(ui.mapCode);
+    if (code || !val) drawFind();
   };
   $("map-zip").oninput = e => {
     state.zip = $("zip").value = e.target.value.trim();
@@ -2104,6 +2294,7 @@ try {
   clinicByName = new Map(clinics.map((c, i) => [c.n, i]));
   carrierIndex = Object.fromEntries(meta.carriers.map((c, i) => [c.id, i]));
   items = new Map([...care.services, ...care.drugs].map((it) => [it.id, it]));
+  curatedCodes = new Set(care.services.filter(s => s.codes?.length === 1).map(s => s.codes[0]));
   // In-office procedures are billed on top of the visit they happen during: the visit at its own copay.
   const office = (id) => items.has(id) ? { id, row: items.get(id).benefit, price: items.get(id).price, name: items.get(id).name } : null;
   for (const it of care.services) {

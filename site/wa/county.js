@@ -2,6 +2,8 @@ import { compareCounty, insurers, services } from "./compare.js";
 import { coverage } from "./king/engine.js";
 import { enrollmentDate } from "./king/family.js";
 import { parseAges, householdError } from "./king/inputs.js";
+import { createCodeReader, guessBenefitRow, parseCodeQuery, searchIndex } from "./king/code-lookup.js?v=f1690285d8";
+const codeReader = createCodeReader({ local: ["localhost", "127.0.0.1"].includes(location.hostname) });
 
 const $ = id => document.getElementById(id);
 const county = document.body.dataset.county;
@@ -138,6 +140,11 @@ function setup(filings,benefits,audit,places,catalog) {
           <p class="small">Enter an in-network price before insurance pays. Use freestanding prices for labs and scans. We use the same price across plans to compare benefits. Local negotiated prices vary.</p>
           <div id="quotes"></div>
           <button id="add-quote" class="chip">+ Add a service</button>
+          <div class="pair" style="margin-top:10px">
+            <label>Or add by code or procedure<input id="quote-code" type="search" list="quote-code-list" placeholder="e.g. 99214, spine care" autocomplete="off"><datalist id="quote-code-list"></datalist></label>
+            <button id="lookup-code" type="button" class="chip" style="align-self:end">Look up price</button>
+          </div>
+          <p id="quote-code-status" class="hint" role="status"></p>
           <p class="hint">Estimates assign all care to one member. Include a separate facility fee if applicable.</p>
         </section>
         ${catalog ? `<section class="panel"><h2>Drug coverage</h2>
@@ -194,20 +201,49 @@ function setup(filings,benefits,audit,places,catalog) {
     const drug = catalog?.drugs.find(d=>d.id===$("medicine").value);
     $("matches").innerHTML = filtered.map(row=>card(row,catalog,drug)).join("") || "No plans match. Try clearing the filters.";
   }
-  $("add-quote").onclick = () => {
+  function addQuoteRow(serviceId = "", price = "") {
     $("quotes").insertAdjacentHTML("beforeend",`<div class="quote">
       <label>Service<select>${Object.entries(services).map(([id,label])=>option(id,label)).join("")}</select></label>
       <div class="pair"><label>Price each ($)<input required type="number" class="price" min="0" max="10000000" step=".01"></label>
       <label>Times a year<input class="times" required type="number" min="1" max="365" value="1"></label></div>
       <button class="link">Remove</button></div>`);
     const row = $("quotes").lastElementChild;
+    if (serviceId && serviceId in services) row.querySelector("select").value = serviceId;
+    if (price !== "") row.querySelector(".price").value = String(price);
     row.querySelector("button").onclick=()=>{row.remove();render();$("add-quote").focus();};
     row.querySelector("select").focus();
     render();
+  }
+  $("add-quote").onclick = () => addQuoteRow();
+  const fillQuoteCodes = val => {
+    const dl = $("quote-code-list");
+    if (!dl) return;
+    dl.innerHTML = searchIndex(codeReader.getIndex(), val, { limit: 15 }).map(m => `<option value="${esc(m.code)} · ${esc(m.name)}"></option>`).join("");
+  };
+  $("quote-code").oninput = e => {
+    const val = e.target.value.trim();
+    if (val.length < 2) return;
+    if (!codeReader.getIndex()) codeReader.loadIndex().then(() => fillQuoteCodes($("quote-code").value.trim())).catch(() => {});
+    else fillQuoteCodes(val);
+  };
+  $("lookup-code").onclick = async () => {
+    const code = parseCodeQuery($("quote-code").value.split("·")[0]);
+    if (!code) { $("quote-code-status").textContent = "Enter a 5-character CPT/HCPCS code (like 99214) or 3-digit MS-DRG."; return; }
+    $("quote-code-status").textContent = `Looking up ${code} in ${county} County…`;
+    try {
+      const res = await codeReader.lookupCounty(county, code);
+      if (!res.found) { $("quote-code-status").textContent = `No published ${county} County rates matched ${code}.`; return; }
+      const row = guessBenefitRow(code);
+      addQuoteRow(row in services ? row : "specialist", res.typical.toFixed(2));
+      $("quote-code").value = "";
+      $("quote-code-status").textContent = `Added ${code} (${res.group}) at typical local price ${money(res.typical)} (${res.count} local rates, ${money(res.low)}–${money(res.high)}).`;
+    } catch {
+      $("quote-code-status").textContent = `Couldn’t load prices for ${code}. Check your connection and try again.`;
+    }
   };
   $("clear").onclick = ()=>{ $("level").value=$("carrier").value=""; $("hsa").checked=false; render(); };
   $("market").oninput = e => {
-    if (e.target.id==="facility") return;
+    if (e.target.id==="facility" || e.target.id==="quote-code") return;
     if (e.target.id==="ages") $("size").value=Math.max(Number($("size").value),parseAges(e.target.value).length);
     if (e.target.id!=="county") render();
   };
