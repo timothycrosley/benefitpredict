@@ -1,9 +1,9 @@
 import {canBuy, financialHelp, netPremium, fullPremium, designFor, simulate} from "./king/engine.js";
 
 export const insurers = {
-  ambetter:"Ambetter", bridgespan:"BridgeSpan", chpw:"Community Health Plan of Washington",
+  ambetter:"Ambetter", asuris:"Asuris Northwest Health", bridgespan:"BridgeSpan", chpw:"Community Health Plan of Washington",
   kaiser:"Kaiser Permanente Washington", kaiser_nw:"Kaiser Permanente Northwest",
-  lifewise:"LifeWise", molina:"Molina", premera:"Premera", regence:"Regence BlueShield",
+  lifewise:"LifeWise", molina:"Molina", premera:"Premera", providence:"Providence Health Plan", regence:"Regence BlueShield",
   regence_or:"Regence BlueCross BlueShield of Oregon", uhc:"UnitedHealthcare", wellpoint:"Wellpoint"
 };
 
@@ -25,14 +25,14 @@ export function compareCounty(filings, benefits, county, household, basket = [])
   for (const plan of market) {
     if (!canBuy(plan, help.ages)) continue;
     const info = benefits.plans[plan.id] || {};
-    const state_aid = plan.standard && ["Silver","Gold"].includes(plan.metal) && plan.carrier !== "wellpoint";
+    const state_aid = !plan.offExchange && plan.standard && ["Silver","Gold"].includes(plan.metal) && plan.carrier !== "wellpoint";
     const full = fullPremium(plan, help.ages);
     const monthly = netPremium({...plan,state_aid}, help.ages, help);
-    const silver = plan.metal === "Silver" && help.csr;
+    const silver = !plan.offExchange && plan.metal === "Silver" && help.csr;
     const design = info.design && (!silver || ["standard","limits"].includes(info.csr))
       ? designFor(info, benefits.designs, silver) : null;
     // Kaiser NW Gold 0 includes the surgeon in the facility charge.
-    const needsFacility = plan.id==="23371WA1760003" && missingFacility;
+    const needsFacility = ["23371WA1760003","23371WA1770003"].includes(plan.id) && missingFacility;
     const run = !needsFacility && design && basket.length && basket.every(({item})=>design.rules[item.benefit])
       ? simulate(plan,design,basket,{ages:help.ages}) : null;
     const total = basket.length && !run ? null : Math.round((monthly * 12 + (run?.owe ?? 0)) * 100) / 100;

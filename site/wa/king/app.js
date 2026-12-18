@@ -14,7 +14,7 @@ import { currentDoctors } from "./providers.js";
 import { rewardProgram } from "./rewards.js";
 import { privateComparison, evidence, matches, hsaEstimate, reconcile, crossing } from "./insights.js?v=3570096792";
 import { householdError, parseAges } from "./inputs.js?v=17dc044e63";
-import * as E from "./engine.js?v=45ae887ad6";
+import * as E from "./engine.js?v=984090820d";
 import { appleCompareView, appleEstimate, appleId, appleOptions, applePanel, applePlan, appleValue, appleWhere, coverageGroups, formatAges, groupSwitcher } from "./apple-plan.js?v=d58d13b1fd";
 import { createCodeReader, guessBenefitRow, parseCodeQuery, renderCodeClinics, renderCodeEob, searchIndex } from "./code-lookup.js?v=f1690285d8";
 
@@ -67,7 +67,7 @@ let comparison;
 let state = {
   customRewards: false, caps: {}, swap: false, denied: false,
   byVideo: true, rewards: false, blueCard: false,  mode: enrolling() ? "choose" : "have", year: new Date().getFullYear() < 2027 ? 2026 : 2027, mine: {}, zip: "", item: "mri_knee", clinic: null, tier: {},
-  family: cleanFamily(null, {}), ages: "40", income: "", size: 1, care: { ...quick["Mostly healthy"] }, keep: [], travel: [], listedOnly: false, includeFinders: false, sort: "total", metal: "", insurer: "", hsaOnly: false, level: "mid",
+  family: cleanFamily(null, {}), ages: "40", income: "", size: 1, care: { ...quick["Mostly healthy"] }, keep: [], travel: [], listedOnly: false, includeFinders: false, sort: "total", metal: "", market: "", insurer: "", hsaOnly: false, level: "mid",
 };
 // Session controls. Only the pregnancy selection can be saved locally.
 const ui = { group: { have: "", choose: "" }, query: { have: "", choose: "" }, clinicQuery: "", miles: "", moreClinics: 0, morePlans: false, keepQuery: "", keepAll: true, noFederal: false, pregnant: false, pregnantAge: null, pregnancyEnded: false, apple: "", chooseGroup: "", codeLookup: null, mapCode: "" };
@@ -83,7 +83,7 @@ function loadPdl(onDone) {
     .then(d => { pdl = d; pdlState = "ready"; }, () => { pdl = null; pdlState = "error"; })
     .then(onDone);
 }
-let books, book, destinations, care, items, clinics, clinicByName, zips, meta, carrierIndex, appleHealth;
+let books, book, destinations, care, items, clinics, clinicByName, zips, meta, carrierIndex, baseCarrierCount, appleHealth;
 let marketplace, community, hospitalRates, practices;
 let pharmacies, stores, finders, areas, leads, complaints;
 let doctors = null; // loaded the first time someone looks for one
@@ -165,6 +165,7 @@ function restore(raw, localSave = false) {
   next.blueCard = next.blueCard === true;
   if (!["total", "best", "worst", "monthly", "fit"].includes(next.sort)) next.sort = "total";
   if (!["Bronze", "Silver", "Gold", "Catastrophic"].includes(next.metal)) next.metal = "";
+  if (!["", "on", "off"].includes(next.market)) next.market = "";
   if (!book.plans.some(p => p.carrier === next.insurer)) next.insurer = "";
   if (!Number.isFinite(Number(next.income))) next.income = "";
   next.size = Math.min(12, Math.max(1, Number(next.size) || 1));
@@ -757,6 +758,7 @@ function drawEob(it, plan, design, chosen, visits = new Map()) {
   if (claims.some((c) => design.assumed?.includes(c.row))) notes.push(`This plan's benefit summary doesn't spell out its ${ROW_NAMES[it.benefit]} share, so we used the closest match. Confirm it with ${carrier(plan.carrier).name}.`);
   if (!chosen && estimate?.statewide) notes.push(`No local prices matched this service. This uses a statewide benchmark across insurers. Ask the clinic for a quote.`);
   else if (!chosen && estimate && !estimate.est && estimate.n < 3) notes.push(`Only ${plural(estimate.n,"local rate")} available. Confirm your price before booking.`);
+  else if (!chosen && !estimate && it.group !== "rx") notes.push(`We don’t have local negotiated clinic rates on file for ${carrier(plan.carrier).name} yet. This price uses typical local rates from other insurers.`);
   else if (!chosen && estimate?.est) notes.push(`We found too few local rates for ${carrier(plan.carrier).name}. This price uses other insurers’ local rates.`);
   if (chosen?.blueCard) notes.push(covers(clinics[chosen.i].in, plan.carrier) === "direct"
     ? "This group is in Regence's network, but Regence has only a BlueCard price for this care. Ask for the price, and whether the person you'd see is in Individual Connect."
@@ -852,10 +854,15 @@ const SAME_FILE = { "ambetter-select": "ambetter", bridgespan: "regence" };
  * Mental health can run high, but those groups have a Regence price of their own, so they may not be comparable.
  */
 function rateFor(row, network) {
-  const at = (id) => row[carrierIndex[id] + 1];
+  const idx = carrierIndex[network];
+  if (idx == null || idx >= baseCarrierCount) return { price: 0 };
+  const at = (id) => {
+    const i = carrierIndex[id];
+    return i == null || i >= baseCarrierCount ? 0 : row[i + 1];
+  };
   if (at(network)) return { price: at(network) };
   const card = row.at(-1);
-  if (clinics[row[0]].u & (1 << carrierIndex[network])) {
+  if (clinics[row[0]].u & (1 << idx)) {
     const others = meta.carriers.filter((c) => !(SAME_FILE[c.id] && at(SAME_FILE[c.id]))).map((c) => at(c.id)).filter(Boolean).sort((a, b) => a - b);
     const regence = network === "regence" || network === "bridgespan";
     const range = [...others, ...(regence && card ? [card] : [])];
@@ -869,9 +876,11 @@ function rateFor(row, network) {
 
 /** "direct", "referral", "bluecard", or null: how an insurer covers a clinic or doctor. `bits` has one bit per insurer. */
 function covers(bits, carrierId) {
-  if (bits & (1 << carrierIndex[carrierId])) return "direct";
-  if (carrierId === "kaiser" && bits & (1 << (meta.carriers.length + 1))) return "referral";
-  return carrierId === "regence" && bits & (1 << meta.carriers.length) ? "bluecard" : null;
+  const idx = carrierIndex[carrierId];
+  if (idx == null || idx >= baseCarrierCount) return null;
+  if (bits & (1 << idx)) return "direct";
+  if (carrierId === "kaiser" && bits & (1 << (baseCarrierCount + 1))) return "referral";
+  return carrierId === "regence" && bits & (1 << baseCarrierCount) ? "bluecard" : null;
 }
 
 /** The clinic site closest to the person: { miles, city }. */
@@ -1378,6 +1387,7 @@ function appleHealthPlans() {
 }
 
 function appliedSavings({ savings, plan, help }) {
+  if (plan.offExchange) return `<div>Off-exchange plan · no federal tax credit or Cascade Care Savings.</div>`;
   const reductions = [];
   if (savings.credit > 0) reductions.push(`${usd0(savings.credit)} federal tax credit`);
   if (savings.state > 0) reductions.push(`${Number.isInteger(savings.state) ? usd0(savings.state) : usd(savings.state)} in Cascade Care Savings`);
@@ -1486,6 +1496,7 @@ function drawChoose() {
     .sort((a,b) => a.name.localeCompare(b.name));
   const inLevel = all
     .filter(r => !state.insurer || r.plan.carrier === state.insurer)
+    .filter(r => !state.market || (state.market === "off" ? r.plan.offExchange : !r.plan.offExchange))
     .filter(r => !state.hsaOnly || r.plan.hsa)
     .filter(r => matchesTravel(areas, r.plan, 2027, state.travel))
     .filter((r) => !state.metal || r.plan.metal === state.metal)
@@ -1522,10 +1533,13 @@ function drawChoose() {
           ${insurers.map(c => `<option value="${esc(c.id)}" ${state.insurer === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}
         </select>
       </label>
+      <label>Market
+        <select id="market">${[["", "Marketplace & off-exchange"], ["on", "Marketplace only"], ["off", "Off-exchange only"]].map(([v, t]) => `<option value="${v}" ${state.market === v ? "selected" : ""}>${t}</option>`).join("")}</select>
+      </label>
       <label class="check"><input id="hsaOnly" type="checkbox" ${state.hsaOnly ? "checked" : ""}> HSA-eligible plans only</label>
     </div>
     ${travelFilter()}`;
-  if (!rows.length) { drawPeek(); root.innerHTML = `${head}<div class="panel"><h2>No plans match</h2><p>${state.insurer || state.hsaOnly ? "Try another insurer, level or HSA setting." : state.travel.length ? "We couldn’t verify routine care in every selected state with these filters. Other plans may offer care there. Remove a state or check the insurer’s directory." : state.listedOnly ? "Network data not available for this state across all selected pharmacies and filters. Turn off the pharmacy filter to include unverified plans." : "Change the level to see more plans."}</p>${state.insurer || state.hsaOnly ? '<button class="link" type="button" id="clear-company-hsa">Clear insurer and HSA filters</button>' : ""}</div>`; return; }
+  if (!rows.length) { drawPeek(); root.innerHTML = `${head}<div class="panel"><h2>No plans match</h2><p>${state.insurer || state.hsaOnly || state.market ? "Try another insurer, market, level or HSA setting." : state.travel.length ? "We couldn’t verify routine care in every selected state with these filters. Other plans may offer care there. Remove a state or check the insurer’s directory." : state.listedOnly ? "Network data not available for this state across all selected pharmacies and filters. Turn off the pharmacy filter to include unverified plans." : "Change the level to see more plans."}</p>${state.insurer || state.hsaOnly || state.market ? '<button class="link" type="button" id="clear-company-hsa">Clear insurer, market and HSA filters</button>' : ""}</div>`; return; }
 
   const best = rows[0];
   const eligible = rows.find(r => r.plan.hsa);
@@ -1551,7 +1565,7 @@ function drawChoose() {
   root.innerHTML = `${groupBar}<div class="panel best">
       <div class="overview">
         <div>
-          <div class="eyebrow">${help.medicareCheck || help.medicaid || help.nobodyLeft ? "Illustrative estimate" : reason} · 2027${state.insurer || state.hsaOnly ? " · Filtered results" : ""}</div>
+          <div class="eyebrow">${help.medicareCheck || help.medicaid || help.nobodyLeft ? "Illustrative estimate" : reason} · 2027${state.insurer || state.hsaOnly || state.market ? " · Filtered results" : ""}</div>
           <details class="ranking-info"><summary><span aria-hidden="true">ⓘ</span> How ranking works</summary>
             <p>The selected sort and filters determine the order. Cost ranking leaves out network fit, plan quality and whether your drugs are covered. Estimates use available drug prices and benefit rules. “Most matches” counts recorded matches separately.</p>
           </details>
@@ -1593,7 +1607,7 @@ function drawChoose() {
     ${shown.map(planRow).join("")}
     ${rows.length > shown.length ? `<button type="button" class="link" data-all>Show all ${plural(rows.length, "plan")}</button>` : ""}
     <p class="small muted">Best case prices your care at the lowest-priced clinics. Worst case adds the modeled household limit and estimated uncovered costs to premiums. Additional noncovered or out-of-network bills can exceed it.</p>
-    ${help.medicareCheck || help.medicaid || help.nobodyLeft ? "" : `<div class="panel" style="margin-top:16px"><p>Ready to enroll? Final prices and sign-up are on <a href="https://www.wahealthplanfinder.org">Washington Healthplanfinder</a>.</p></div>`}`;
+    ${help.medicareCheck || help.medicaid || help.nobodyLeft ? "" : `<div class="panel" style="margin-top:16px"><p>Ready to enroll? Marketplace plans sign up on <a href="https://www.wahealthplanfinder.org">Washington Healthplanfinder</a>; off-exchange plans enroll directly with the insurer.</p></div>`}`;
   updateSelection();
 }
 
@@ -1649,9 +1663,10 @@ function planRow(r) {
   return `<div class="plan-wrap">
     <input type="checkbox" data-select="${plan.id}" aria-label="Compare ${esc(planLabel(plan))}" ${selected.has(plan.id) ? "checked" : ""}>
     <details class="plan"><summary>
-      <div><b>${esc(planLabel(plan))}</b><br /><span class="small muted">${esc(tags)}${r.kept.length ? ` · ${r.kept.length - r.missing} of ${r.kept.length} provider matches · other matches unknown` : ""}${state.sort === "fit" ? ` · ${matches(r).count}/${matches(r).total} total matches` : ""}${r.help.csr && plan.csr === "unknown" ? ' <span class="tag warn">Silver savings missing</span>' : ""}${quality.borrowed.length ? ` <span class="tag warn" title="${esc(pricingNote)}">Limited pricing data</span>` : ""}${quality.risk.length ? ' <span class="tag warn">Check drug coverage</span>' : ""}${r.savings.state > 0 ? ` <span class="tag">State savings</span>` : ""}${r.help.csr && plan.csr === "standard" ? ` <span class="tag">Silver ${r.help.csr}</span>` : ""}${r.videoSaves >= 1 ? ` <span class="tag">Video could save ${usd0(r.videoSaves)}</span>` : ""}${approvals.length ? ` <span class="tag warn">Preapproval required · ${approvals.length}</span>` : ""}${unlisted(run).length ? ` <span class="tag unlisted">${unlisted(run).length === 1 ? `${esc(unlisted(run)[0].item.name.split(" ")[0])} not on list` : `${unlisted(run).length} medicines not on list`}</span>` : ""}</span>${r.stores.length ? `<span class="benefit-label${r.listedCount < r.stores.length ? " pending" : ""}">${storeSummary(r)}</span>` : ""}${r.total < r.gross.total ? `<span class="benefit-label">${esc(r.program.name)} · −${usd0(r.gross.total - r.total)} estimated</span>` : highlights.length ? `<span class="benefit-label">${esc(highlights[0].label)}</span>` : ""}</div>
+      <div><b>${esc(planLabel(plan))}</b><br /><span class="small muted">${esc(tags)}${plan.offExchange ? ' <span class="tag">Off-exchange</span>' : ""}${r.kept.length ? ` · ${r.kept.length - r.missing} of ${r.kept.length} provider matches · other matches unknown` : ""}${state.sort === "fit" ? ` · ${matches(r).count}/${matches(r).total} total matches` : ""}${r.help.csr && plan.csr === "unknown" ? ' <span class="tag warn">Silver savings missing</span>' : ""}${quality.borrowed.length ? ` <span class="tag warn" title="${esc(pricingNote)}">Limited pricing data</span>` : ""}${quality.risk.length ? ' <span class="tag warn">Check drug coverage</span>' : ""}${r.savings.state > 0 ? ` <span class="tag">State savings</span>` : ""}${r.help.csr && plan.csr === "standard" ? ` <span class="tag">Silver ${r.help.csr}</span>` : ""}${r.videoSaves >= 1 ? ` <span class="tag">Video could save ${usd0(r.videoSaves)}</span>` : ""}${approvals.length ? ` <span class="tag warn">Preapproval required · ${approvals.length}</span>` : ""}${unlisted(run).length ? ` <span class="tag unlisted">${unlisted(run).length === 1 ? `${esc(unlisted(run)[0].item.name.split(" ")[0])} not on list` : `${unlisted(run).length} medicines not on list`}</span>` : ""}</span>${r.stores.length ? `<span class="benefit-label${r.listedCount < r.stores.length ? " pending" : ""}">${storeSummary(r)}</span>` : ""}${r.total < r.gross.total ? `<span class="benefit-label">${esc(r.program.name)} · −${usd0(r.gross.total - r.total)} estimated</span>` : highlights.length ? `<span class="benefit-label">${esc(highlights[0].label)}</span>` : ""}</div>
       ${fig("Premium/mo", r.monthly, "monthly")}${fig("Your care", r.care)}${fig("Best case", r.best, "best")}${fig("Expected", r.total, "total")}${fig("Worst case", r.worst, "worst")}
     </summary><div class="body">
+      ${plan.offExchange ? `<p class="small">Off-exchange individual plan sold directly by ${esc(carrier(plan.carrier).name)}. Federal tax credits, Silver cost-sharing reductions, and Cascade Care Savings don’t apply.</p>` : ""}
       ${approvalNotice(plan, approvals)}
       ${caution(r)}${familySummary(r)}
       ${cmsQualityPanel(marketplace,plan,2027)}
@@ -1811,7 +1826,7 @@ async function drawFind() {
   const current = items.get(state.item);
   const services = care.services.filter(s => s.clinics).sort((a,b) => a.name.localeCompare(b.name));
   const service = current.clinics ? current : [items.get("mri_knee"), items.get("pcp"), ...services]
-    .find(s => s.clinics && s.price[net(plan)].n) || services[0];
+    .find(s => s.clinics && s.price[net(plan)]?.n) || services[0];
   $("map-year").value = state.year;
   $("map-plan").innerHTML = $("plan").innerHTML;
   $("map-plan").querySelector("[data-apple]")?.remove(); // the map compares commercial prices only
@@ -1908,7 +1923,7 @@ function fillInputs() {
   const now = mine();
   const { plans } = books[state.year];
   for (const b of document.querySelectorAll("#year [data-year]")) b.setAttribute("aria-pressed", String(Number(b.dataset.year) === state.year));
-  $("plan").innerHTML = meta.carriers.filter((c) => plans.some((p) => p.carrier === c.id)).map((c) => `<optgroup label="${esc(c.full)}">${plans.filter((p) => p.carrier === c.id).sort((a, b) => a.name.localeCompare(b.name)).map((p) => `<option value="${p.id}">${esc(c.name)} ${esc(p.name)}</option>`).join("")}</optgroup>`).join("");
+  $("plan").innerHTML = meta.carriers.filter((c) => plans.some((p) => p.carrier === c.id)).map((c) => `<optgroup label="${esc(c.full)}">${plans.filter((p) => p.carrier === c.id).sort((a, b) => a.name.localeCompare(b.name)).map((p) => `<option value="${p.id}">${esc(c.name)} ${esc(p.name)}${p.offExchange ? " (Off-exchange)" : ""}</option>`).join("")}</optgroup>`).join("");
   $("plan").insertAdjacentHTML("beforeend", appleOptions(appleHealth, county));
   $("plan").value = ui.apple ? appleValue(ui.apple) : now.plan;
   $("csr").value = now.csr;
@@ -2197,7 +2212,7 @@ function wire() {
       if (e.target.checked) selected.add(id); else selected.delete(id);
       updateSelection();
     }
-    if (["sort", "metal", "level", "insurer", "hsaOnly"].includes(e.target.id)) {
+    if (["sort", "metal", "market", "level", "insurer", "hsaOnly"].includes(e.target.id)) {
       const { id } = e.target;
       state[id] = id === "hsaOnly" ? e.target.checked : e.target.value;
       drawChoose();
@@ -2207,6 +2222,7 @@ function wire() {
   $("plans").addEventListener("click", async (e) => {
     if (e.target.id === "clear-company-hsa") {
       state.insurer = "";
+      state.market = "";
       state.hsaOnly = false;
       drawChoose();
       $("insurer").focus();
@@ -2274,8 +2290,8 @@ function wire() {
 }
 
 try {
-  let clinicRows, identity, scenarios;
-  [books, care, clinicRows, zips, meta, pharmacies, finders, areas, leads, complaints, marketplace, community, hospitalRates, identity, scenarios, appleHealth] = await Promise.all([
+  let clinicRows, identity, scenarios, offExchange;
+  [books, care, clinicRows, zips, meta, pharmacies, finders, areas, leads, complaints, marketplace, community, hospitalRates, identity, scenarios, appleHealth, offExchange] = await Promise.all([
     ...["plans", "services", "clinics", "zips", "meta"].map(load),
     load("pharmacies").catch(() => null),
     load("pharmacy-finders").catch(() => null),
@@ -2284,7 +2300,36 @@ try {
     load("complaints").catch(() => null),
     ...["marketplace", "community", "hospital-prices", "rx-identity", "meps"].map(name => load(name).catch(() => null)),
     fetch("../apple-health/plans.json").then(r => r.ok ? r.json() : null).catch(() => null),
+    fetch("../data/off-exchange.json").then(r => r.ok ? r.json() : null).catch(() => null),
   ]);
+
+  baseCarrierCount = meta.carriers.length;
+  if (offExchange) {
+    const addedCarriers = new Set();
+    for (const y of [2026, 2027]) {
+      const src = offExchange[y];
+      const target = books[y];
+      if (!src || !target) continue;
+      const seen = new Set(target.plans.map(p => p.id));
+      for (const rawPlan of src.plans || []) {
+        if (seen.has(rawPlan.id)) continue;
+        const area = Object.values(rawPlan.areas || {}).find(a => a.counties.includes(county));
+        if (!area) continue;
+        const { areas: _areas, ...rest } = rawPlan;
+        target.plans.push({ ...rest, premiums: area.premiums });
+        if (src.designs?.[rest.design] && !target.designs[rest.design]) {
+          target.designs[rest.design] = src.designs[rest.design];
+        }
+        addedCarriers.add(rest.carrier);
+      }
+    }
+    const haveCarrier = new Set(meta.carriers.map(c => c.id));
+    for (const id of addedCarriers) {
+      if (!haveCarrier.has(id) && offExchange.carriers?.[id]) {
+        meta.carriers.push({ id, ...offExchange.carriers[id] });
+      }
+    }
+  }
 
   for (const s of pharmacies?.rows || []) s.finders = finders?.matches[storeKey(s)];
   stores = new Map((pharmacies?.rows || []).map(s => [storeKey(s), s]));

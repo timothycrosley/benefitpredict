@@ -151,7 +151,10 @@ export const sum = (claims, key) => cents(claims.reduce((total, c) => total + c[
 
 /** Price for an item under an insurer. `level` is "low", "mid" or "high". */
 export function priceFor(item, carrier, level = "mid") {
-  return typeof item.price === "number" ? item.price : item.price[carrier][level];
+  if (typeof item.price === "number") return item.price;
+  if (item.price[carrier]) return item.price[carrier][level];
+  const vals = Object.values(item.price).map((p) => p?.[level]).filter((v) => typeof v === "number").sort((a, b) => a - b);
+  return vals.length ? vals[Math.floor(vals.length / 2)] : 0;
 }
 
 /**
@@ -343,7 +346,7 @@ export function financialHelp(plans, { ages: everyone, income, size, noFederal =
   if (fpl <= 138) return { ...none, fpl, medicaid: true };
   const share = expectedShare(fpl);
   if (share === null) return { ...none, fpl };
-  const silver = plans.filter((p) => p.metal === "Silver").map((p) => fullPremium(p, ages)).sort((a, b) => a - b);
+  const silver = plans.filter((p) => p.metal === "Silver" && !p.offExchange).map((p) => fullPremium(p, ages)).sort((a, b) => a - b);
   const benchmark = silver[Math.min(1, silver.length - 1)];
   const credit = cents(Math.max(0, benchmark - (income * share) / 12));
   return {
@@ -360,17 +363,18 @@ export function financialHelp(plans, { ages: everyone, income, size, noFederal =
  * Final 2027 Cascade Care Savings policy, section 4: Cascade Silver and Gold for everyone who qualifies,
  * plus Cascade Bronze for people who can't get federal credits.
  */
-export const getsStateAid = (plan, help) => Boolean(plan.state_aid || (help.noFederal && plan.standard && plan.metal === "Bronze"));
+export const getsStateAid = (plan, help) => !plan.offExchange && Boolean(plan.state_aid || (help.noFederal && plan.standard && plan.metal === "Bronze"));
 
 export function netPremium(plan, ages, help) {
   const full = fullPremium(plan, ages);
-  if (plan.metal === "Catastrophic") return full;
+  if (plan.metal === "Catastrophic" || plan.offExchange) return full;
   const afterCredit = Math.max(0, full - help.credit);
   return cents(getsStateAid(plan, help) ? Math.max(0, afterCredit - help.stateAid) : afterCredit);
 }
 
 /** The plan's cost sharing once income-based Silver savings are applied. */
 export function designFor(plan, designs, csr) {
+  if (plan.offExchange) return designs[plan.design];
   if (csr && plan.csr === "limits") return designs[`${plan.design}-${csr}`] || designs[plan.design];
   return designs[csr && plan.csr === "standard" ? `silver${csr}` : plan.design];
 }
@@ -396,7 +400,7 @@ export function rankPlans({ plans, designs }, care, household, options = {}) {
       // Best case: the same care, all at clinics priced near the bottom of the insurer's range.
       const thrifty = simulate(plan, design, care, { ...options, level: "low" }).owe;
       const full = fullPremium(plan, ages);
-      const credit = plan.metal === "Catastrophic" ? 0 : cents(Math.min(full, help.credit));
+      const credit = (plan.metal === "Catastrophic" || plan.offExchange) ? 0 : cents(Math.min(full, help.credit));
       const savings = { full, credit, state: cents(full - credit - monthly) };
       const videoSaves = run.lines.some((l) => l.item.video) ? cents(simulate(plan, design, care, { ...options, video: false }).owe - run.owe) : 0;
       const program = rewardProgram(plan, Number(plan.drugs?.split("@")[1]));

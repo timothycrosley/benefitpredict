@@ -61,7 +61,7 @@ function drugNote(catalog,drug,plan) {
 function card(row,catalog,drug) {
   const {plan,design,info,full,monthly,total,run,silver,stateSavings} = row;
   const savings = full-monthly;
-  const label = [plan.metal,info.hsa && "HSA eligible",stateSavings && "State savings",silver && (design ? "Silver "+silver : "Verify Silver savings")].filter(Boolean);
+  const label = [plan.metal,plan.offExchange && "Off-exchange",info.hsa && "HSA eligible",stateSavings && "State savings",silver && (design ? "Silver "+silver : "Verify Silver savings")].filter(Boolean);
   return `<details class="county-plan">
     <summary><span class="name"><span class="muted">${esc(insurers[plan.carrier])} · ${label.join(" · ")}</span>
       <strong>${esc(plan.name)}</strong></span>
@@ -70,7 +70,7 @@ function card(row,catalog,drug) {
       <span>${$("quotes").children.length ? "Year with care" : "Yearly premium"}<b>${money(total)}</b></span>
       ${drugNote(catalog,drug,plan)}</summary>
     <div class="plan-body">
-      <p>Monthly premium ${money(full)}${savings>0 ? ` less ${money(savings)} in estimated savings` : ""}.</p>
+      <p>Monthly premium ${money(full)}${plan.offExchange ? " (off-exchange plan · no federal tax credit or state savings)" : savings>0 ? ` less ${money(savings)} in estimated savings` : ""}.</p>
       ${run ? `<p><strong>Estimated care · ${money(run.owe)}</strong><br>${run.lines.map(l=>esc(services[l.item.id])+" × "+l.qty+" · "+money(l.owe)).join("<br>")}</p>` :
         row.needsFacility ? "<p class='note'>Add a facility price for each surgery to estimate this plan.</p>" :
         $("quotes").children.length ? "<p>Missing benefits for this scenario. Annual total unavailable.</p>" : ""}
@@ -263,8 +263,28 @@ function setup(filings,benefits,audit,places,catalog) {
   render();
 }
 
-fetch("./data/quotes.json").then(response => response.json())
-  .then(data=>setup(...data)).catch(error=>{
-    console.error(error);
-    $("market").innerHTML='<p role="alert">Couldn’t load this county. Reload the page or check <a href="https://www.wahealthplanfinder.org/">Washington Healthplanfinder</a>.</p>';
-  });
+Promise.all([
+  fetch("./data/quotes.json").then(r => r.json()),
+  fetch("../data/off-exchange.json").then(r => r.ok ? r.json() : null).catch(() => null),
+]).then(([data, off]) => {
+  if (off?.[2027]) {
+    const [filings, benefits] = data;
+    const market = filings.counties[county] || [];
+    const seen = new Set(market.map(p => p.id));
+    for (const rawPlan of off[2027].plans || []) {
+      if (seen.has(rawPlan.id)) continue;
+      const area = Object.values(rawPlan.areas || {}).find(a => a.counties.includes(county));
+      if (!area) continue;
+      const { areas: _areas, ...rest } = rawPlan;
+      market.push({ ...rest, premiums: area.premiums });
+      benefits.plans[rest.id] = { design: rest.design, hsa: Boolean(rest.hsa), status: "nonstandard", source: rest.source };
+      if (off[2027].designs?.[rest.design] && !benefits.designs[rest.design]) {
+        benefits.designs[rest.design] = off[2027].designs[rest.design];
+      }
+    }
+  }
+  setup(...data);
+}).catch(error=>{
+  console.error(error);
+  $("market").innerHTML='<p role="alert">Couldn’t load this county. Reload the page or check <a href="https://www.wahealthplanfinder.org/">Washington Healthplanfinder</a>.</p>';
+});
