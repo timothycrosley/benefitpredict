@@ -1822,7 +1822,7 @@ async function drawFind() {
   $("map-code").value = ui.mapCode;
   save();
   try {
-    const { createFinder } = await import("./find.js?v=9794b91316");
+    const { createFinder } = await import("./find.js?v=febd362e30");
     if (token !== findToken || state.mode !== "find") return;
     findView ??= createFinder({ load, esc, usd, usd0, zips, miles:E.miles, community, pharmacies, storeKey,
       storeStatus, listed, finderMatch, clinicEvidence, estimate(id, name) {
@@ -1849,10 +1849,11 @@ async function drawFind() {
         $("eob").scrollIntoView({block:"start"});
       } });
     const year = state.year;
-    const mapCode = parseMapCode(ui.mapCode);
+    const mapCode = parseMapCode(ui.mapCode) || ui.codeLookup?.code || "";
+    if (mapCode && !ui.mapCode) $("map-code").value = ui.mapCode = mapCode;
     const activeService = mapCode ? { id: mapCode, name: `Billing code ${mapCode}`, clinics: true } : service;
     const cityZip = new Map();
-    for (const c of clinics) for (const [z, city] of Object.entries(c.z || {})) if (!cityZip.has(city.toLowerCase()) && zips[z]) cityZip.set(city.toLowerCase(), z);
+    for (const c of clinics) for (const [z, city] of Object.entries(c.z || {})) if (city && !cityZip.has(city.toLowerCase()) && zips[z]) cityZip.set(city.toLowerCase(), z);
     const fallbackZip = Object.keys(zips)[0] || "";
     findView({ plan, year, service: activeService, current: mapCode ? activeService : current, openClinics:ui.openClinics, directory:carrier(plan.carrier).find, yearNote:$("year-note").textContent,
       async prices() {
@@ -1867,8 +1868,9 @@ async function drawFind() {
           const rowKey = design.rules[guessBenefitRow(mapCode)] ? guessBenefitRow(mapCode) : "specialist";
           return res.rows.map(row => {
             const known = clinicByName.has(row.name) ? clinics[clinicByName.get(row.name)] : null;
-            const z = known?.z && Object.keys(known.z).length ? known.z : { [cityZip.get(row.city.toLowerCase()) || fallbackZip]: row.city || county };
-            const clinic = known ? { ...known, z } : { n: row.name, c: row.city, z, p: "", h: false };
+            const city = row.city || "";
+            const z = known?.z && Object.keys(known.z).length ? known.z : { [cityZip.get(city.toLowerCase()) || fallbackZip]: city || county };
+            const clinic = known ? { ...known, z } : { n: row.name, c: city, z, p: "", h: false };
             const owe = E.claim(design, E.newYear(design, mine()), rowKey, row.minPrice).owe;
             return { clinic, owe, fee: 0, rate: { price: row.minPrice }, referral: row.referral };
           });
@@ -1886,7 +1888,8 @@ async function drawFind() {
       }
     });
     ui.openClinics = false;
-  } catch {
+  } catch (err) {
+    console.error("Find care error:", err);
     $("map-count").textContent = "Find care couldn’t load. Refresh to try again.";
   }
 }

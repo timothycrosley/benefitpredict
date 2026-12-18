@@ -147,6 +147,7 @@ export function createFinder({load,esc,usd,usd0,zips,miles,community,pharmacies,
     for (const id of ["map-year","map-plan"]) $(id).parentElement.hidden = !usesPlan;
     network.parentElement.hidden = kind!=="pharmacies";
     $("map-care").parentElement.hidden = !clinics;
+    if ($("map-code")) $("map-code").parentElement.hidden = !clinics;
     const notes = {
       clinics:"Estimates use your spending from Estimate care costs. Pins show billing groups by area. Confirm the office, service and network before booking.",
       pharmacies:"Listed means a plan directory match. Confirm other stores with the insurer. Drug estimates don’t vary by store.",
