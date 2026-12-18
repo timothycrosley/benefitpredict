@@ -22,7 +22,9 @@ EXTRA = ["ambetter", "ambetter-select", "molina", "uhc", "chpw", "kaiser_nw"]
 # the catalog networks, plus LifeWise Alpine on LifeWise's shared file.
 LATEST = os.environ.get("BP_WA_LATEST")
 if LATEST:
-    BASE = Path(LATEST)
+    BASE = Path(LATEST).resolve()
+    if ROOT.resolve() not in BASE.parents:
+        raise ValueError(f"BP_WA_LATEST must live under {ROOT}: {BASE}")
     CACHE = BASE / "cache"
     EXTRA = [*EXTRA, "lifewise-alpine"]
 
