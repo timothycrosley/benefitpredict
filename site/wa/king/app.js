@@ -15,7 +15,7 @@ import { rewardProgram } from "./rewards.js";
 import { privateComparison, evidence, matches, hsaEstimate, reconcile, crossing } from "./insights.js?v=3570096792";
 import { householdError, parseAges } from "./inputs.js?v=17dc044e63";
 import * as E from "./engine.js?v=45ae887ad6";
-import { appleCompareView, appleEstimate, appleId, appleOptions, applePanel, applePlan, appleValue, appleWhere, coverageGroups, formatAges, groupSwitcher } from "./apple-plan.js?v=6548c3a999";
+import { appleCompareView, appleEstimate, appleId, appleOptions, applePanel, applePlan, appleValue, appleWhere, coverageGroups, formatAges, groupSwitcher } from "./apple-plan.js?v=887a7362ac";
 
 const county = document.body.dataset.county || "King";
 const isKing = county === "King";
@@ -1326,7 +1326,7 @@ function drawChoose() {
     ui.peek = `Apple Health · ${formatAges(groups.apple)}`;
     drawPeek();
     root.innerHTML = groupSwitcher(groups, "apple") + appleCompareView(appleHealth, county, {
-      groups, help: covered, careItems, pdl, pregnant: ui.pregnant, showMarketplaceLink: groups.allApple,
+      groups, help: covered, careItems, careCounts: state.care, pdl, pregnant: ui.pregnant, showMarketplaceLink: groups.allApple,
     });
     return;
   }

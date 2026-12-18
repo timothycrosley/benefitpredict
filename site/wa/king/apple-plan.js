@@ -46,11 +46,11 @@ const compareLink = (county) => `<a href="../apple-health/?county=${esc(county.t
 export function applePanel(data, county, id) {
   const plan = applePlan(data, county, id);
   if (!plan) return "";
-  const reward = data.rewards[plan.id];
+  const value = estimatePerks(plan.id, { ages: [30], pregnant: false });
   const extras = (data.extras[plan.id] || []).filter(e => e.cat !== "rewards");
   return `<div class="apple-plan small">
     <p><b>No premiums, copays or deductibles</b> for covered services. ${cite(data, data.costs.sources)}</p>
-    ${reward ? `<p>Rewards: up to ${reward.yearly.toLocaleString("en-US", {style:"currency", currency:"USD", maximumFractionDigits:0})} a year for activities such as screenings${reward.pregnancy ? `, plus a $${reward.pregnancy} pregnancy gift card` : ""}. Paid as gift cards or store credit, not cash off a bill. ${cite(data, reward.sources)}</p>` : ""}
+    <p>Est. perks &amp; rewards: <b>up to ~${value.total.toLocaleString("en-US", {style:"currency", currency:"USD", maximumFractionDigits:0})}/yr</b> (1 adult; includes activities and plan extras such as ${esc(value.lines.slice(1, 3).map(l => l.label).join(", ") || "healthy rewards")}).</p>
     <p>${phone(plan)} · ${directory(plan)}</p>
     ${extras.length ? `<details><summary>Extra benefits (${extras.length})</summary><ul>${extras.map(e => `<li><b>${esc(e.name)}</b> ${esc(e.detail)} ${cite(data, e.sources)}</li>`).join("")}</ul></details>` : ""}
     <details><summary>Children's premiums</summary><p>${esc(data.costs.kids.detail)} ${cite(data, data.costs.kids.sources)}</p></details>
@@ -178,8 +178,89 @@ export function groupSwitcher(groups, active) {
   </div>`;
 }
 
+// Estimated annual dollar value of published rewards and plan-specific extras.
+// Published dollar amounts use the plan/HCA figure; non-dollar perks (such as Costco Gold Star membership
+// or free eyeglasses) use conservative retail estimates, labeled "(est.)" in the itemized breakdown.
+const PERK_VALUES = {
+  cc: [
+    { label: "Healthy activity rewards", amount: 200, per: "member" },
+    { label: "Harvest Bucks (fruits & vegetables)", amount: 100, per: "family" },
+    { label: "Eyeglasses or contacts (age 21+)", amount: 100, per: "adult21" },
+    { label: "Boys & Girls Club membership (ages 6–18)", amount: 50, per: "kid6_18", est: true },
+    { label: "Annual sports physical (ages 6–18)", amount: 40, per: "kid6_18", est: true },
+    { label: "Car seat, stroller, or pack 'n play", amount: 120, per: "pregnant", est: true },
+  ],
+  chpw: [
+    { label: "Healthy activity gift cards", amount: 200, per: "member" },
+    { label: "Free eyeglasses (age 21+)", amount: 75, per: "adult21", est: true },
+    { label: "Boys & Girls Club membership (ages 6–18)", amount: 50, per: "kid6_18", est: true },
+    { label: "Annual sports physical (ages 6–18)", amount: 40, per: "kid6_18", est: true },
+    { label: "Baby item gift cards", amount: 150, per: "pregnant" },
+  ],
+  molina: [
+    { label: "Molina healthy rewards", amount: 200, per: "member" },
+    { label: "Free Zenni eyeglasses (age 21+)", amount: 50, per: "adult21", est: true },
+    { label: "Boys & Girls Club membership (ages 6–18)", amount: 50, per: "kid6_18", est: true },
+    { label: "Annual sports physical (ages 6–18)", amount: 40, per: "kid6_18", est: true },
+  ],
+  uhc: [
+    { label: "UCard healthy activity rewards", amount: 200, per: "member" },
+    { label: "Eyeglasses ($100 every 2 years, age 21+)", amount: 50, per: "adult21" },
+    { label: "Boys & Girls Club membership (ages 6–18)", amount: 50, per: "kid6_18", est: true },
+    { label: "Baby items UCard reward", amount: 100, per: "pregnant" },
+  ],
+  wellpoint: [
+    { label: "Healthy activity rewards", amount: 200, per: "member" },
+    { label: "Costco Gold Star membership", amount: 65, per: "family", est: true },
+    { label: "ORCA LIFT, gas, or ferry card", amount: 50, per: "family" },
+    { label: "Eyeglasses (ages 21–64)", amount: 100, per: "adult21_64" },
+    { label: "Licensed childcare gift card (ages 5–10)", amount: 200, per: "kid5_10" },
+    { label: "Swim lessons (ages 18 & under)", amount: 120, per: "kid0_18" },
+    { label: "Boys & Girls Club, 4-H, or YMCA (ages 5–17)", amount: 50, per: "kid5_17", est: true },
+    { label: "Annual sports physical (ages 7–18)", amount: 40, per: "kid7_18", est: true },
+    { label: "Baby item gift card", amount: 100, per: "pregnant" },
+    { label: "Free diapers (3, 6, 9 & 12 mo visits)", amount: 160, per: "pregnant", est: true },
+    { label: "2 items from Baby on the Way catalog", amount: 80, per: "pregnant", est: true },
+  ],
+};
+
+function perkCount(per, ages, pregnant) {
+  switch (per) {
+    case "family": return ages.length ? 1 : 0;
+    case "member": return ages.length;
+    case "adult21": return ages.filter(a => a >= 21).length;
+    case "adult21_64": return ages.filter(a => a >= 21 && a <= 64).length;
+    case "kid0_18": return ages.filter(a => a <= 18).length;
+    case "kid5_10": return ages.filter(a => a >= 5 && a <= 10).length;
+    case "kid5_17": return ages.filter(a => a >= 5 && a <= 17).length;
+    case "kid6_18": return ages.filter(a => a >= 6 && a <= 18).length;
+    case "kid7_18": return ages.filter(a => a >= 7 && a <= 18).length;
+    case "pregnant": return pregnant ? 1 : 0;
+    default: return 0;
+  }
+}
+
+export function estimatePerks(planId, { ages = [], pregnant = false, careCounts = {} } = {}) {
+  const lines = [];
+  for (const perk of PERK_VALUES[planId] || []) {
+    const count = perkCount(perk.per, ages, pregnant);
+    if (!count) continue;
+    lines.push({ label: perk.label, total: perk.amount * count, count, est: Boolean(perk.est) });
+  }
+  const acu = Number(careCounts.acupuncture) || 0;
+  const chiro = Number(careCounts.chiro) || 0;
+  if (planId === "chpw" && acu + chiro > 0) {
+    const visits = Math.min(20, acu + chiro);
+    lines.push({ label: `Acupuncture / chiropractic (${visits} of 20 covered visits)`, total: visits * 75, count: visits, est: true });
+  } else if (planId === "wellpoint" && acu > 0) {
+    const visits = Math.min(7, acu);
+    lines.push({ label: `Acupuncture (${visits} of 7 covered visits)`, total: visits * 75, count: visits, est: true });
+  }
+  return { total: lines.reduce((sum, l) => sum + l.total, 0), lines };
+}
+
 /** Apple Health plan list shown in Compare plans when everyone qualifies or the Apple Health group is selected. */
-export function appleCompareView(data, county, { groups, help, careItems = [], pdl = null, pregnant = false, showMarketplaceLink = false }) {
+export function appleCompareView(data, county, { groups, help, careItems = [], careCounts = {}, pdl = null, pregnant = false, showMarketplaceLink = false }) {
   const plans = applePlans(data, county);
   if (!plans.length) return "";
   const usd0 = (n) => n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
@@ -190,10 +271,14 @@ export function appleCompareView(data, county, { groups, help, careItems = [], p
   const guides = [...new Map(careItems.map(it => [it.id, itemGuide(data, it.id)]).filter(([, g]) => g).map(([, g]) => [g.title, g])).values()];
   const rxItems = careItems.filter(it => it.group === "rx");
 
-  const cards = plans.map(plan => {
-    const reward = data.rewards[plan.id];
-    const extraReward = pregnant && reward?.pregnancy ? ` + $${reward.pregnancy} pregnancy gift card` : "";
-    const extras = (data.extras[plan.id] || []).filter(e => e.cat !== "rewards");
+  const ranked = plans.map(plan => ({
+    plan,
+    perks: estimatePerks(plan.id, { ages: groups.apple, pregnant, careCounts }),
+    extras: (data.extras[plan.id] || []).filter(e => e.cat !== "rewards"),
+  })).sort((a, b) => b.perks.total - a.perks.total || b.extras.length - a.extras.length || a.plan.name.localeCompare(b.plan.name));
+
+  const topPerks = ranked[0]?.perks.total || 0;
+  const cards = ranked.map(({ plan, perks, extras }) => {
     const paLines = paServices.map(sid => {
       const cell = data.priorAuth[sid]?.[plan.id];
       const name = data.services.find(s => s.id === sid)?.name;
@@ -209,20 +294,25 @@ export function appleCompareView(data, county, { groups, help, careItems = [], p
       const [cls, label] = DRUG[hit[0]] || DRUG.d;
       return `<li><span class="pa ${cls}">${esc(label)}</span> <b>${esc(it.name)}</b> (${esc(hit[1])})</li>`;
     }).filter(Boolean);
+    const perkLines = perks.lines.map(l =>
+      `<li><b>${l.est ? "~" : ""}${usd0(l.total)}</b> — ${esc(l.label)}${l.count > 1 ? ` (×${l.count})` : ""}${l.est ? ' <span class="muted">(est. retail value)</span>' : ""}</li>`);
 
     return `<details class="plan apple-row">
       <summary>
         <div><b>${esc(plan.name)}</b><small>${esc(plan.legal)}</small></div>
         <div class="num"><b>${usd0(yearly)}</b><small>${monthly ? `${usd0(monthly)}/mo kids premium` : "$0/mo · no copays"}</small></div>
-        <div class="num"><b>${reward ? `Up to ${usd0(reward.yearly)}` : "—"}</b><small>rewards/yr${esc(extraReward)}</small></div>
+        <div class="num"><b>~${usd0(perks.total)}</b><small>est. perks &amp; rewards/yr</small></div>
         <div class="num"><b>${extras.length}</b><small>extra benefits</small></div>
       </summary>
       <div class="plan-body">
         <p class="small">${phone(plan)} · ${directory(plan)} · <button type="button" class="link" data-use-apple="${esc(plan.id)}">Estimate care costs with this plan →</button></p>
+        <h4>Estimated perks &amp; rewards for this group (up to ~${usd0(perks.total)}/yr)</h4>
+        <ul class="apple-list">${perkLines.join("")}</ul>
+        <p class="small muted">Includes published reward caps plus estimated retail values for plan-specific extras (such as Costco membership or eyeglasses). Requires completing eligible activities or using the benefit.</p>
         ${paLines.length ? `<h4>Prior authorization for your care</h4><ul class="apple-list">${paLines.join("")}</ul>` : ""}
         ${rxLines.length ? `<h4>Your prescriptions (HCA drug list)</h4><ul class="apple-list">${rxLines.join("")}</ul>` : ""}
         ${guideLines.length ? `<h4>Equipment &amp; program guides</h4><ul class="apple-list">${guideLines.join("")}</ul>` : ""}
-        <h4>Extra benefits</h4>
+        <h4>All extra benefits</h4>
         <ul class="apple-list">${extras.map(e => `<li><b>${esc(e.name)}</b> ${esc(e.detail)} ${cite(data, e.sources)}</li>`).join("")}</ul>
       </div>
     </details>`;
@@ -239,7 +329,7 @@ export function appleCompareView(data, county, { groups, help, careItems = [], p
       <div class="overview-foot">
         <div>${esc(data.costs.detail)} ${cite(data, data.costs.sources)}</div>
         ${monthly ? `<div>${esc(data.costs.kids.detail)} ${cite(data, data.costs.kids.sources)}</div>` : ""}
-        <div>${esc(data.rewardNote)}</div>
+        <div>Sorted by estimated perks &amp; rewards for this group (up to ~${usd0(topPerks)}/yr, including published rewards and estimated values for extras like Costco membership, produce vouchers and eyeglasses).</div>
       </div>
       <p style="margin:12px 0 0"><a class="btn estimate-plan" href="../apple-health/?county=${esc(county.toLowerCase().replaceAll(" ", "-"))}">Compare benefits &amp; prior authorization side by side →</a></p>
     </div>

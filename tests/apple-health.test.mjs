@@ -81,8 +81,7 @@ test("county plan picker offers Apple Health plans with costs, rewards, item gui
 
   const panel = applePanel(data, "King", "chpw");
   assert.match(panel, /No premiums, copays or deductibles/);
-  assert.match(panel, /\$200 a year/);
-  assert.match(panel, /\$150 pregnancy gift card/);
+  assert.match(panel, /~\$275\/yr/);
   assert.match(panel, /provider search/);
   assert.match(panel, /\.\.\/apple-health\/\?county=king/);
 
@@ -145,4 +144,22 @@ test("Compare plans splits households into Marketplace and Apple Health groups",
   assert.match(view, /\$20\/mo for children/);
   assert.ok(!view.includes('data-use-apple="uhc"'));
   assert.match(view, /data-use-apple="molina"/);
+  assert.match(view, /Costco Gold Star membership/);
+});
+
+test("estimated Apple Health perks differentiate plans using published amounts and retail estimates", async () => {
+  const { estimatePerks } = await import("../site/wa/king/apple-plan.js");
+  const adult = id => estimatePerks(id, { ages: [40] }).total;
+  assert.equal(adult("wellpoint"), 415); // $200 + $65 Costco + $50 transit + $100 glasses
+  assert.equal(adult("cc"), 400);        // $200 + $100 Harvest Bucks + $100 glasses
+  assert.equal(adult("chpw"), 275);      // $200 + ~$75 glasses
+  assert.equal(adult("molina"), 250);    // $200 + ~$50 Zenni glasses
+  assert.equal(adult("uhc"), 250);       // $200 + $50/yr ($100/2yr) glasses
+
+  // Child age 8 gets Wellpoint childcare ($200) and swim ($120) plus Costco ($65) & transit ($50)
+  assert.ok(estimatePerks("wellpoint", { ages: [8] }).total > estimatePerks("cc", { ages: [8] }).total);
+  // Pregnancy differentiates plans
+  assert.ok(estimatePerks("wellpoint", { ages: [30], pregnant: true }).total > estimatePerks("molina", { ages: [30], pregnant: true }).total);
+  // Acupuncture/chiro care items credit CHPW's 20 covered visits
+  assert.ok(estimatePerks("chpw", { ages: [40], careCounts: { chiro: 4 } }).total === 275 + 300);
 });
