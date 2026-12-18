@@ -1,0 +1,46 @@
+.ah-form .row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 14px; align-items: end; }
+.ah-form label { display: block; font-weight: 600; }
+.ah-form select, .ah-form input { margin-top: 4px; }
+#region { margin: 12px 0 0; font-size: 15px; }
+.ah-plans { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 12px; }
+.ah-plans li { border-top: 1px solid var(--line); padding-top: 8px; font-size: 14px; display: flex; flex-direction: column; gap: 2px; }
+.ah-plans strong { font-size: 16px; }
+.scroll { overflow-x: auto; margin: 0 -4px; }
+.ah-table { width: 100%; min-width: calc(150px + var(--plans, 5) * 190px); border-collapse: collapse; font-size: 14px; table-layout: fixed; }
+.ah-table th, .ah-table td { text-align: left; vertical-align: top; padding: 10px 8px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.ah-table thead th { position: sticky; top: 0; background: var(--panel); font-size: 14px; border-top: 0; }
+.ah-table tbody th { width: 150px; font-size: 14px; }
+.ah-table ul { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.ah-table li strong { display: block; }
+.ah-table td.none { color: var(--muted); }
+.cite { display: inline-block; font-size: 12px; color: var(--muted); }
+.pa { display: inline-block; font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; margin-bottom: 2px; }
+.pa-required { background: var(--owe-tint); color: var(--owe); }
+.pa-some, .pa-notify { background: var(--warn-tint); color: var(--warn); }
+.pa-not-required, .pa-not-listed { background: var(--tint); color: var(--brand); }
+.pa-unknown, .pa-hca { border: 1px solid var(--field); color: var(--muted); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; margin: 0 0 10px; padding: 0; list-style: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+@media (max-width: 640px) { .ah-form .row { grid-template-columns: 1fr; } }
+
+/* Collapsed sections: the essentials first, details one tap away */
+details.more { border-top: 1px solid var(--line); padding: 8px 0; }
+details.more > summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+details.more > summary .small { font-weight: 400; margin-left: 4px; }
+details.more[open] > summary { margin-bottom: 8px; }
+.extra-cat:first-child { border-top: 0; }
+.picks { display: flex; flex-wrap: wrap; gap: 6px; }
+.about-comparison { border-top: 0; }
+.about-comparison > summary h2 { display: inline; }
+.rx-controls { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; align-items: end; margin-bottom: 10px; }
+.rx-controls label { display: block; font-weight: 600; }
+.rx-controls input[type="search"], .rx-controls select { margin-top: 4px; }
+@media (max-width: 640px) { .rx-controls { grid-template-columns: 1fr; } }
+.rx-table { min-width: 560px; table-layout: auto; }
+.rx-table tbody th { width: auto; font-weight: 600; }
+.drug-class, .drug-note { display: block; font-size: 12px; }
+.plan-pills { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-top: 6px; font-size: 12px; }
+.plan-pill b { font-weight: 600; }
+.plan-rules { margin-top: 6px; font-size: 13px; }
+.plan-rules > summary { cursor: pointer; color: var(--brand); font-weight: 600; }
+.plan-rule-list { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }

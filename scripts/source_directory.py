@@ -431,6 +431,10 @@ def build():
         ) and not rel.startswith("site/"):
             methods.append(rel)
         for url, title, line in code_links(path):
+            try:
+                url_path = urlsplit(url).path
+            except ValueError:
+                continue
             if kind == "Methods and checks" or path.stem in (
                 "national_progress",
                 "national",
@@ -440,7 +444,7 @@ def build():
                 "us-premium-audit",
                 "data-sources",
             ):
-                category = topic(title + " " + urlsplit(url).path)
+                category = topic(title + " " + url_path)
             else:
                 category = kind
             add(

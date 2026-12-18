@@ -35,7 +35,8 @@ def quote_page(county=""):
         'Explore local clinic prices, maps and provider directories.</p>'
         '<nav class="directory" data-wa-counties aria-label="Washington counties">' +
         "".join(f'<a href="./{slug(c)}/">{c} <span aria-hidden="true">→</span></a>' for c in sorted(COUNTIES)) +
-        '</nav>')
+        '</nav><p>On Apple Health (Medicaid)? <a href="./apple-health/">Compare Apple Health plans’ extra benefits '
+        'and prior authorization rules →</a></p>')
     directory_css = '' if county else '\n  <link rel="stylesheet" href="../counties.css">'
     module = '  <script type="module" src="../county.js"></script>' if county else '  <script type="module" src="../counties.js"></script>'
     return f'''<!doctype html>

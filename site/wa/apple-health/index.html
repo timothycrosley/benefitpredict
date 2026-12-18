@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Compare Apple Health (Medicaid) plans in Washington · BenefitPredict</title>
+  <meta name="description" content="Compare the extra benefits and prior authorization rules of Washington Apple Health managed care plans in your county, with a source and date for every entry.">
+  <link rel="canonical" href="https://benefitpredict.org/wa/apple-health/">
+  <link rel="icon" href="../king/mark.svg">
+  <link rel="stylesheet" href="../king/styles.css">
+  <link rel="stylesheet" href="../county.css">
+  <link rel="stylesheet" href="./apple-health.css?v=84c099c1b9">
+</head>
+<body class="state">
+  <header class="top"><div class="wrap">
+    <p class="brand"><a href="../../"><img src="../king/mark.svg" alt="" width="34" height="34">BenefitPredict</a></p>
+    <a href="../">Washington marketplace plans</a>
+  </div></header>
+  <div class="banner"><div class="wrap">
+    <div class="eyebrow">Washington · Apple Health (Medicaid)</div>
+    <h1>Compare Apple Health plans</h1>
+    <p>Apple Health managed care plans cover the same basic services. They differ in their provider networks, the extra benefits they offer and which services need prior approval. Pick your county to compare the plans offered there.</p>
+    <div id="dates"><span id="reviewed"></span></div>
+  </div></div>
+  <main class="wrap">
+    <form class="panel ah-form" id="form" onsubmit="return false">
+      <div class="row">
+        <div><label for="county">Your county</label><select id="county"></select></div>
+        <p id="region" role="status"></p>
+      </div>
+    </form>
+
+    <section class="panel">
+      <h2>Plans in your area</h2>
+      <div id="contacts"></div>
+      <p class="hint">You can change plans at any time, usually from the next month. Check that your doctors are in the plan’s network before you switch. <a href="https://www.wahealthplanfinder.org/" target="_blank" rel="noreferrer">Washington Healthplanfinder ↗</a></p>
+    </section>
+
+    <section class="panel" aria-labelledby="extras-h">
+      <h2 id="extras-h">Extra benefits</h2>
+      <p class="small">Open a kind of benefit to compare plans side by side.</p>
+      <div id="extras"></div>
+      <details class="more"><summary>About extra benefits</summary>
+        <p class="small">Plans call these value-added benefits. They are not part of Apple Health coverage, and the plan can change them. Most have age, visit or other conditions. Ask the plan to confirm before you count on one. Some items, such as phone service or Amazon Prime discounts, come from federal or company programs that many Medicaid enrollees can use whatever their plan.</p>
+      </details>
+    </section>
+
+    <section class="panel" aria-labelledby="pa-h">
+      <h2 id="pa-h">Does a service need prior authorization?</h2>
+      <label for="service">Find a service</label>
+      <input id="service" type="search" list="services" autocomplete="off" placeholder="MRI, therapy, sleep study…">
+      <datalist id="services"></datalist>
+      <div id="pa"></div>
+      <details class="more"><summary>What prior authorization and these labels mean</summary>
+      <p class="small">Prior authorization (PA) means your provider asks the plan to approve a service before you get it. Your provider usually makes the request. Plans publish their PA lists for providers, often code by code, and change them several times a year.</p>
+      <ul class="legend">
+        <li><span class="pa pa-required">Needs approval</span> on the plan’s PA list</li>
+        <li><span class="pa pa-some">Sometimes</span> some codes, settings, ages or visit counts</li>
+        <li><span class="pa pa-notify">Notify plan</span> the facility tells the plan after admission</li>
+        <li><span class="pa pa-not-required">No approval</span> plan says none is needed</li>
+        <li><span class="pa pa-not-listed">Not on list</span> missing from the plan’s list</li>
+        <li><span class="pa pa-unknown">Not stated</span> the documents don’t say</li>
+        <li><span class="pa pa-hca">Through HCA</span> handled by the state, not the plan</li>
+      </ul>
+      </details>
+
+    </section>
+
+    <section class="panel" aria-labelledby="rx-h">
+      <h2 id="rx-h">Does a medication need prior authorization?</h2>
+      <p class="small">Pharmacy-benefit drugs on Washington HCA’s Preferred Drug List have the same rule across all Apple Health plans. Medical-benefit drugs and supplies marked <b>Plan decides</b> vary by plan — open any of those rows to compare your county’s plans.</p>
+      <div class="rx-controls">
+        <div>
+          <label for="drug">Find a medication, generic or drug class</label>
+          <input id="drug" type="search" autocomplete="off" placeholder="Ozempic, Adderall, Abraxane, insulin pump, wound…">
+        </div>
+        <div>
+          <label for="rx-filter">Filter by status</label>
+          <select id="rx-filter">
+            <option value="">All statuses</option>
+            <option value="p">Prior authorization (all plans)</option>
+            <option value="d">Plan decides — varies by plan</option>
+          </select>
+        </div>
+      </div>
+      <div id="rx"></div>
+      <details class="more"><summary>About the Apple Health drug list</summary>
+        <p class="small">Results come from HCA’s weekly Apple Health Preferred Drug List. “Prior authorization” means your prescriber must request approval from your plan before the pharmacy can fill it. Supplies and medical-benefit items outside the preferred list may have extra plan rules. Always confirm the exact strength and form with your pharmacy or plan.</p>
+      </details>
+    </section>
+
+    <section class="panel small about">
+      <details class="more about-comparison"><summary><h2>About this comparison</h2></summary>
+      <p>Plans offered by county come from the Health Care Authority’s (HCA) January 2026 service area map and matrix. Extra benefits come from each plan’s own value-added benefits page, checked on the date shown, and from HCA’s 2026 comparison chart. Prior authorization entries come from each plan’s published lists, guides and provider manuals. Each entry links its source and date.</p>
+      <p>“Not on list” is not a guarantee. Plans’ lists say they are not all-inclusive, and coverage still has to be medically necessary. Emergency care never needs prior approval. Ask the plan or your provider about a specific service.</p>
+      <p>This page covers integrated managed care. Apple Health Foster Care is provided statewide by Coordinated Care (Apple Health Core Connections). Apple Health Expansion, Medicare Connect and behavioral-health-only plans can differ. Dental care and rides to appointments go through HCA, not the plans.</p>
+      <p>CPT is a registered trademark of the American Medical Association. This page shows code numbers only.</p>
+      </details>
+    </section>
+  </main>
+  <footer class="wrap foot">
+    <p>Lookups run in your browser. No accounts, no tracking. <a href="https://github.com/timothycrosley/benefitpredict">Fully open source on GitHub</a></p>
+    <p>Information only, provided as is with no warranty. Not insurance, medical, or legal advice. BenefitPredict is independent and not run by any plan or the state.</p>
+    <p><a href="../king/terms.html">Terms of use</a> · <a href="https://www.hca.wa.gov/free-or-low-cost-health-care/i-need-medical-dental-or-vision-care/apple-health-managed-care">HCA Apple Health managed care</a></p>
+    <p class="project-credit">Made in Seattle by <a href="https://timothycrosley.com">Timothy Crosley</a>. <a href="https://github.com/timothycrosley/benefitpredict/fork">Fork the project</a>.</p>
+  </footer>
+  <script type="module" src="./apple-health.js?v=983c8e2fff"></script>
+</body>
+</html>

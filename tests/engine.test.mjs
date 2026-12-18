@@ -377,3 +377,37 @@ test("same-day diagnostic scopes charge one facility proxy and respect spending 
     }
   }
 });
+
+test("an in-office procedure is billed on top of the visit it happens during", () => {
+  const earwax = { ...item("earwax"), visitRow: "pcp" };
+  const assert2 = (claims, rows) => assert.deepEqual(claims.map((c) => c.row), rows);
+  const year = E.newYear(complete, { paid: 0, firstVisits: [9, 9] });
+  const claims = E.visit(complete, year, earwax, 70, 0, 0, 110);
+  assert2(claims, ["pcp", "surgery"]);
+  // The visit gets the primary care copay; the procedure gets the plan's outpatient procedure share.
+  assert.equal(claims[0].owe, E.claim(complete, E.newYear(complete, { firstVisits: [9, 9] }), "pcp", 110).owe);
+  assert.equal(claims[1].row, earwax.benefit);
+  // Without a visit price the procedure is priced alone, as before.
+  assert2(E.visit(complete, E.newYear(complete), earwax, 70), ["surgery"]);
+  // Free or preventive care never adds a visit.
+  assert2(E.visit(complete, E.newYear(complete), { ...earwax, preventive: true }, 70, 0, 0, 110), ["preventive"]);
+});
+
+test("in-office procedures name the visit they ride on", () => {
+  for (const id of ["earwax", "stitches", "biopsy", "freeze", "mole", "injection"]) {
+    const it = item(id);
+    assert.equal(it.benefit, "surgery", id);
+    assert.ok(["pcp", "urgent", "specialist"].includes(it.visit), id);
+    assert.ok(item(it.visit), `${id} visit ${it.visit}`);
+  }
+  assert.equal(item("earwax").alt, "urgent");
+  assert.equal(item("stitches").alt, "pcp");
+});
+
+test("the yearly simulation charges the visit for in-office procedures", () => {
+  const plan = book.plans.find((p) => p.design === "complete");
+  const earwax = { ...item("earwax"), visitRow: "pcp", visitPrice: item("pcp").price };
+  const alone = E.simulate(plan, complete, [{ item: { ...earwax, visitRow: null }, qty: 1 }]).owe;
+  const withVisit = E.simulate(plan, complete, [{ item: earwax, qty: 1 }]).owe;
+  assert.ok(withVisit > alone, `${withVisit} > ${alone}`);
+});

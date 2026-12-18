@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Washington procedure lookup · BenefitPredict</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f8f8;color:#142f39;font:15px/1.45 system-ui,sans-serif}
+header{background:#103540;color:white}nav,main{width:min(1090px,92%);margin:auto}nav,.line,.brand,.tools{display:flex;align-items:center;justify-content:space-between;gap:12px}nav{height:70px}.brand{font-weight:680;letter-spacing:-.6px;font-size:21px;gap:9px}
+nav small{font-size:13px;color:#dcf3ee;letter-spacing:.15px}main{padding:35px 0 42px}
+h1,h2,p{margin:0}h1{font-size:clamp(28px,4vw,37px);letter-spacing:-1.3px;line-height:1.2;margin-bottom:8px}
+p,.sub{color:#506771}.eyebrow{font-size:12px;font-weight:720;color:#00776e;letter-spacing:1.2px;margin-bottom:9px}
+form{margin:25px 0 17px;display:grid;grid-template-columns:1fr 2.8fr 1.2fr 128px;gap:16px;align-items:end}
+label{display:grid;min-width:0;gap:6px;font-size:13px;font-weight:620}
+input,select,button{font:inherit;font-size:15px;font-weight:450;height:45px;border:1px solid #b9cacf;border-radius:7px;padding:0 12px;background:white;color:inherit;min-width:0;width:100%}
+button{cursor:pointer;color:white;background:#007368;border:0;font-weight:650}button:hover{background:#005f55}button:disabled{opacity:.65}
+input:focus,select:focus,button:focus-visible{outline:3px solid #a1dcd3;outline-offset:1px}
+#meta{font-size:13px;justify-content:flex-start;gap:10px;flex-wrap:wrap;color:#405d67}
+#verified{color:#036759;background:#def1ea;border-radius:5px;padding:4px 9px;font-weight:650}
+#date{border-left:1px solid #b8cbcf;padding-left:12px}
+section{margin-top:25px;background:white;border:1px solid #d9e3e6;border-radius:12px;overflow:hidden;box-shadow:0 2px 4px #11354006}
+.tools{padding:19px 23px}h2{font-size:20px;letter-spacing:-.5px}#sum{font-size:13px;margin-top:2px}#filter{max-width:240px;height:37px;font-size:14px}
+.scroll{overflow:auto}
+table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap;font-size:14px}th,td{padding:14px 23px;border-top:1px solid #e3ebed}th{font-size:12px;color:#4c6570;background:#f2f6f7;padding-block:10px;font-weight:640}
+td:first-child{font-weight:620;white-space:normal;min-width:200px}td:last-child,th:last-child{text-align:right}td:last-child{font-variant-numeric:tabular-nums;font-size:16px;font-weight:690;color:#075c55}td small{display:block;color:#536d78;font-weight:400}
+#more{margin:8px 22px 14px;width:auto;background:#e6f3ef;color:#075c55}footer{padding:14px 22px;background:#fbfcfc;border-top:1px solid #e3ebed;color:#506771;font-size:13px}
+.note{margin:16px 2px;color:#506771;font-size:13px;max-width:930px}#empty{padding:20px 22px}
+[hidden]{display:none!important}@media(max-width:820px){form{grid-template-columns:1fr 1fr}form label:nth-child(2){grid-area:1/1/2/3}.tools{flex-wrap:wrap}#date{border:0;padding:0}nav small{font-size:12px}form button{grid-column:span 2}main{padding-top:24px}td,th{padding:12px}.brand{font-size:17px}#filter{max-width:100%}}
+</style></head>
+<body>
+<header><nav><div class="brand"><svg viewBox="0 0 36 36" width="32" height="32" aria-hidden="true"><rect width="36" height="36" fill="#80dfc6" rx="10"/><path d="M8 19h6l3-9 4 16 3-7h4" stroke="#103540" stroke-linecap="round" stroke-linejoin="round" stroke-width="3" fill="none"/></svg>BenefitPredict</div><small>Washington &nbsp; / &nbsp; Local pilot</small></nav></header>
+<main>
+<div class="eyebrow">2026 INDIVIDUAL PLANS</div>
+<h1>Procedure price lookup</h1>
+<p>Compare billing groups by code within a Washington plan network.</p>
+<form id="lookup">
+<label>Billing code<input id="code" maxlength="16" placeholder="e.g. 73722" value="73722" required autocapitalize="characters" autocomplete="off"></label>
+<label>Plan<select id="plan" required></select></label>
+<label>Provider county<select id="county"></select></label>
+<button id="submit" disabled>Look up</button>
+</form>
+<div class="line" id="meta" hidden><span id="verified">✓ Verified plan link</span><span id="network"></span><span id="date"></span></div>
+<section>
+<div class="tools"><div><h2 id="heading">Billing groups</h2><p id="sum" aria-live="polite">Loading plan list…</p></div><input id="filter" type="search" placeholder="Filter by group or city" aria-label="Filter by group or city" hidden></div>
+<div class="scroll"><table id="table" hidden><thead><tr><th>Provider or billing group</th><th>City</th><th>County</th><th>System</th><th>Rate type</th><th>Amount ↑</th></tr></thead><tbody id="body"></tbody></table></div>
+<p id="empty" hidden></p><button id="more" hidden>Show more</button>
+<footer>Amounts are per billing unit, displayed in dollars using the website’s convention. Currency has not been independently verified. Your share depends on your benefits.</footer>
+</section>
+<p class="note">The verified link connects the plan to the disclosed network. A group address does not confirm service availability or participation at a specific site. Check with the provider and insurer before care.</p>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+let catalog, file, all=[], matches=[], shown=0, token=0;
+const usd=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
+function changePlan(){
+ const p=catalog.plans[el('plan').value], old=el('county').value || 'Pierce';
+ el('county').replaceChildren(new Option('All counties','*'),...p.counties.slice().sort().map(c=>new Option(c,c)));
+ if(p.counties.includes(old)||old==='*')el('county').value=old;
+ const net=catalog.networks[p.network];
+ el('network').textContent=net.label+'  ·  '+el('plan').value;
+ el('date').textContent='Source snapshot  '+new Date(net.date+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
+ el('meta').hidden=false;
+}
+function clear(message){
+ el('body').replaceChildren();all=[];matches=[];shown=0;
+ for(const k of ['more','table','filter','empty'])el(k).hidden=true;
+ el('filter').value='';el('heading').textContent='Billing groups';el('sum').textContent=message;
+}
+function append(){
+ for(const [county,[name,city,system,kind,who,mod,cents,referral]] of matches.slice(shown,shown+50)){
+  const tr=el('body').insertRow();
+  for(const v of [name,city,county,system,kind==='negotiated'?'Negotiated':'Fee schedule',usd.format(cents/100)])tr.insertCell().textContent=v;
+  const extra=[mod,referral?'Check referral':'',who==='psychiatry'||who==='specialist'?who:''].filter(Boolean);
+  if(extra.length){const sub=document.createElement('small');sub.textContent=extra.join(' · ');tr.cells[0].append(sub)}
+ }
+ shown=el('body').rows.length;el('more').hidden=shown>=matches.length
+}
+function filter(){
+ const q=el('filter').value.trim().toLowerCase();
+ matches=all.filter(([c,r])=>(r[0]+' '+r[1]).toLowerCase().includes(q));shown=0;
+ el('body').replaceChildren();el('table').hidden=!matches.length;
+ el('empty').hidden=!!matches.length;el('empty').textContent=q?'No matching group or city.':'No qualifying price for this selection. Coverage is partial.';
+ el('sum').textContent=matches.length.toLocaleString()+' price rows · '+(el('county').value==='*'?'All plan counties':el('county').value+' County')+' · '+(catalog.catalog_codes.includes(file.code)?'Website service rules':'Pilot specialty screen');
+ append()
+}
+function render(){
+ clear('Enter a code and select Look up.');
+ if(!file||file.code!==el('code').value.trim().toUpperCase())return;
+ const p=catalog.plans[el('plan').value],county=el('county').value;
+ for(const [area,rows] of Object.entries(file.networks[p.network]||{})){
+  if(p.counties.includes(area)&&(county==='*'||county===area)) for(const row of rows)all.push([area,row]);
+ }
+ all.sort((a,b)=>a[1][6]-b[1][6]||a[1][0].localeCompare(b[1][0]));
+ el('heading').textContent='Billing groups for '+file.code;el('filter').hidden=!all.length;filter();
+}
+async function lookup(event){
+ event?.preventDefault();const ticket=++token,code=el('code').value.trim().toUpperCase();
+ clear('Looking up prices…');
+ if(!/^[A-Z0-9_]{1,16}$/.test(code)){clear('Enter a valid billing code.');return}
+ try{
+  if(file?.code!==code){
+   const response=await fetch('/codes/'+code+'.json.gz');
+   if(ticket!==token)return;
+   if(response.status===404){clear('No indexed prices for this code. Check the code or try another.');return}
+   if(!response.ok)throw Error();
+   const next=await response.json();if(ticket!==token)return;
+   if(next.code!==code)throw Error();file=next
+  }
+  render()
+ }catch{if(ticket===token)clear('Unable to read the local code file.')}
+}
+el('lookup').onsubmit=lookup;el('code').oninput=()=>{token++;clear('Select Look up to load this code.')};
+el('plan').onchange=()=>{changePlan();render()};el('county').onchange=render;
+el('filter').oninput=filter;el('more').onclick=append;
+(async()=>{
+ try{
+  catalog=await (await fetch('/plans.json')).json();
+  for(const [id,p] of Object.entries(catalog.plans).sort((a,b)=>a[1].name.localeCompare(b[1].name)))el('plan').add(new Option(p.name+' · '+id,id));
+  el('plan').value='53732WA0790024';changePlan();el('submit').disabled=false;
+  clear('Enter a code and select Look up.');
+  if(location.search==='?example')await lookup();
+ }catch{clear('The private plan list is unavailable.')}
+})();
+</script></body></html>

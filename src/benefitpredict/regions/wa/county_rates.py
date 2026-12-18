@@ -43,6 +43,14 @@ class CountyBook(PriceBook):
             FROM g JOIN reg r USING(npi) JOIN counties c ON c.zip=r.zip
             LEFT JOIN overrides o ON o.zip=r.zip AND o.city=upper(r.city) WHERE r.state='WA'""")
 
+    def _local_office(self, org, zip5, city):
+        # Groups are keyed by county; an office elsewhere in WA belongs to that county's group.
+        if not hasattr(self, "_zip_county"):
+            self._zip_county = read(WA / "data/zip-counties.json")
+            self._zip_city = read(WA / "data/zip-cities.json")
+        county = self._zip_city.get(zip5, {}).get(city.upper()) or self._zip_county.get(zip5)
+        return county == org.split("|")[0]
+
     def _name_clinics(self):
         super()._name_clinics()
         for org, clinic in self.clinics.items():
@@ -83,7 +91,8 @@ def extract(cache, work):
         members[org].append(carrier)
     groups = {}
     for o, c in book.clinics.items():
-        sites = [[z, city.title(), n, c["phones"].get((z, addr, city))] for (z, addr, city), n in sorted(c["sites"].items())]
+        sites = [[z, city.title(), n, c["phones"].get((z, addr, city)), int((z, addr, city) in c["offices"])]
+                 for (z, addr, city), n in sorted(c["sites"].items())]
         groups[o] = dict(name=c["name"], size=len(c["people"]) + sum(c["orgs"].values()), sites=sites,
                          carriers=members[o], missing=[k for k in members[o] if o in missing.get(k, ())])
     (work / "groups.json").write_text(json.dumps(groups))
@@ -225,9 +234,15 @@ def publish(cache, work):
                 row["u"] = missing
             if hospital_system(name) or re.search(r"\bhospital\b", name, re.I):
                 row["h"] = 1
-            code, city, count, phone = sites[0]
+            code, city, count, phone, *_ = sites[0]
+            offices = Counter(town for z, town, n, _, *office in sites if office and office[0])
+            if len(offices) and sum(offices.values()) > 1:
+                # A multi-office group is shown in the city with most of its offices.
+                city = max(offices, key=lambda t: (offices[t], t == city, t))
             row["c"] = city
-            row["z"] = {z: town for z, town, n, _ in reversed(sites) if n >= max(2, count * .1)} or {code: city}
+            # Doctors often register a home or past office; a real site is a registered office or has several doctors.
+            row["z"] = {z: town for z, town, n, _, *office in reversed(sites)
+                        if n >= max(2, count * .1) or (office and office[0])} or {code: city}
             if phone:
                 row["p"] = phone
             clinics.append(row)

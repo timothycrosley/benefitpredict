@@ -189,7 +189,7 @@ def build(parquet_dir: Path, druglists: Path, nadac_csv: Path, cost_plus_json: P
             "id": s.id, "name": s.name, "group": s.group, "benefit": s.benefit, "per": s.per,
             "codes": [f"{c}×{q}" if q > 1 else c for c, q in s.codes], "price": estimates(summary),
         }
-        for attr in ("words", "note", "preventive", "facility"):
+        for attr in ("words", "note", "preventive", "facility", "visit", "alt"):
             if getattr(s, attr):
                 row[attr] = getattr(s, attr)
         # Hospitals bill their own fee on top for scans and procedures; visits with one built in are separate.
@@ -221,9 +221,11 @@ def build(parquet_dir: Path, druglists: Path, nadac_csv: Path, cost_plus_json: P
     for org in index:
         sites: Counter = Counter()
         phones = {}
+        offices = set()
         for other in by_name[book.clinics[org]["name"].lower()]:
             sites.update(book.clinics[other]["sites"])
             phones |= book.clinics[other]["phones"]
+            offices |= book.clinics[other]["offices"]
         c = book.clinics[org]
         # Bitmask of insurers with a contract for anything here: "does this plan include my clinic?"
         mask = 0
@@ -245,9 +247,15 @@ def build(parquet_dir: Path, druglists: Path, nadac_csv: Path, cost_plus_json: P
             (zip5, addr, city), _ = sites.most_common(1)[0]
             # Doctors often register a home or past office; a real site has a clinic record or several doctors.
             floor = max(2, 0.1 * sites.most_common(1)[0][1])
-            real = {z: town.title() for (z, _, town), n in reversed(sites.most_common()) if n >= floor} or {zip5: city.title()}
+            real = {z: town.title() for (z, a, town), n in reversed(sites.most_common())
+                    if n >= floor or (z, a, town) in offices} or {zip5: city.title()}
+            phone = phones.get((zip5, addr, city))
+            towns = Counter(town for _, _, town in offices)
+            if len(offices) > 1:
+                # A multi-office group is shown in the city with most of its offices.
+                city = max(towns, key=lambda t: (towns[t], t == city, t))
             row |= {"c": city.title(), "z": real}
-            if phone := phones.get((zip5, addr, city)):
+            if phone:
                 row["p"] = phone
         if c["national"] and not sites:
             row["ships"] = 1

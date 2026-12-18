@@ -98,8 +98,14 @@ export function claim(design, year, row, allowed, { days = 1, insulin = false, r
  * Every claim one visit, scan, fill, or birth generates.
  * `price` is the negotiated price; `fee` is the typical hospital charge, if one applies.
  * `hospitalPrice` is set when a scan or procedure is done at a hospital, which bills its own fee on top.
+ * `visitPrice` is the office visit a procedure is done during (item.visitRow): that visit is billed first,
+ * at its own copay, and the procedure on top under the procedure's row.
  */
-export function visit(design, year, item, price, fee = 0, hospitalPrice = 0) {
+export function visit(design, year, item, price, fee = 0, hospitalPrice = 0, visitPrice = 0) {
+  if (item.visitRow && visitPrice > 0 && !item.preventive && !item.free && !item.uncovered) {
+    const office = claim(design, year, item.visitRow, visitPrice);
+    return [office, ...visit(design, year, { ...item, visitRow: null }, price, fee, hospitalPrice)];
+  }
   const opts = { insulin: Boolean(item.insulin), rule: item.rule };
   const limit = design.visits?.[item.benefit];
   if (limit && !item.free && !item.preventive) {
@@ -254,7 +260,9 @@ export function simulate(plan, design, care, options = {}) {
     const hospitalFee = hospital && item.hospital ? item.hospital[feeKey] ?? item.hospital.typical : 0;
     const effective = people.length === 1 ? design : currentDesign(design, year, family, totals);
     const before = { ...year };
-    const claims = visit(effective, year, item, priceFor(item, plan.net || plan.carrier, level), fee, hospitalFee);
+    const network = plan.net || plan.carrier;
+    const office = item.visitRow && item.visitPrice ? priceFor({ price: item.visitPrice }, network, level) : 0;
+    const claims = visit(effective, year, item, priceFor(item, network, level), fee, hospitalFee, office);
     for (const key of ["deductible", "rxDeductible", "oop"]) totals[key] = cents(totals[key] + year[key] - before[key]);
     const owe = sum(claims, "owe");
     if (claims[0].why === "visitLimit") line.beyondLimit++;

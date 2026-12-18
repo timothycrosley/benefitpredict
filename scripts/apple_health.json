@@ -1,0 +1,714 @@
+{
+  "reviewed": "2026-12-17",
+  "sources": {
+    "hca-map": {"short": "HCA region map", "title": "HCA Apple Health managed care service area map, January 2026 (HCA 19-0036)", "url": "https://www.hca.wa.gov/assets/free-or-low-cost/19-0036-apple-health-service-area-map.pdf", "date": "2026-01", "kind": "published"},
+    "hca-matrix": {"short": "HCA county matrix", "title": "HCA Apple Health managed care service area matrix, January 2026 (HCA 19-0038)", "url": "https://www.hca.wa.gov/assets/free-or-low-cost/19-0038-apple-health-service-area-matrix.pdf", "date": "2026-01", "kind": "published"},
+    "hca-mc": {"short": "HCA", "title": "HCA: Apple Health managed care", "url": "https://www.hca.wa.gov/free-or-low-cost-health-care/i-need-medical-dental-or-vision-care/apple-health-managed-care", "date": "2026-12-17", "kind": "retrieved"},
+    "hca-nemt": {"short": "HCA rides", "title": "HCA: Transportation services (nonemergency)", "url": "https://www.hca.wa.gov/free-or-low-cost-health-care/i-need-medical-dental-or-vision-care/transportation-services-nonemergency", "date": "2026-12-17", "kind": "retrieved"},
+    "hca-vab": {"short": "HCA 2026 chart", "title": "HCA 2026 Apple Health plans value-added benefits comparison chart (HCA 19-0084)", "url": "https://www.hca.wa.gov/assets/free-or-low-cost/19-0084-apple-health-managed-care-plan-comparison-chart.pdf", "date": "2025-10", "kind": "published"},
+    "cc-vab": {"short": "Plan page", "title": "Coordinated Care: Apple Health value-added benefits", "url": "https://www.coordinatedcarehealth.com/members/medicaid/benefits-services/vab.html", "date": "2026-12-17", "kind": "retrieved"},
+    "chpw-vab": {"short": "Plan page", "title": "CHPW: Benefits+ for Apple Health members", "url": "https://www.chpw.org/chpw-benefits-plus/", "date": "2026-12-17", "kind": "retrieved"},
+    "molina-vab": {"short": "Plan page", "title": "Molina Healthcare of Washington: Apple Health value-added benefits", "url": "https://www.molinahealthcare.com/medicaid/wa/apple-health/benefits-services/value-added-benefits", "date": "2026-12-17", "kind": "retrieved"},
+    "uhc-vab": {"short": "Plan page", "title": "UnitedHealthcare Community Plan of Washington: Apple Health value-added benefits", "url": "https://www.uhc.com/communityplan/washington/plans/medicaid/imc/value-added-benefits", "date": "2026-12-17", "kind": "retrieved"},
+    "wlp-vab": {"short": "Plan page", "title": "Wellpoint Washington: Apple Health extra benefits", "url": "https://www.wellpoint.com/wa/medicaid/extras", "date": "2026-12-17", "kind": "retrieved"},
+    "cc-pa-member": {"short": "Member PA page", "title": "Coordinated Care: Apple Health prior authorization and referrals (member page)", "url": "https://www.coordinatedcarehealth.com/members/medicaid/resources/Prior-Authorization-Referral.html", "date": "2026-12-17", "kind": "retrieved"},
+    "cc-pa-provider": {"short": "Provider PA page", "title": "Coordinated Care: Apple Health pre-auth check (provider page)", "url": "https://www.coordinatedcarehealth.com/providers/preauth-check/medicaid-pre-auth.html", "date": "2026-12-17", "kind": "retrieved"},
+    "chpw-pa-medical": {"short": "Medical PA list", "title": "CHPW 2026 prior authorization list: medical and surgical", "url": "https://www.chpw.org/wp-content/uploads/content/provider-center/prior-authorization/2026/Prior-Authorization-List-and-Utilization-Guidelines-Medical-Surgical.pdf", "date": "2026-04-01", "kind": "effective"},
+    "chpw-pa-behavioral": {"short": "Behavioral PA list", "title": "CHPW 2026 prior authorization list: behavioral services", "url": "https://www.chpw.org/wp-content/uploads/content/provider-center/prior-authorization/2026/Prior-Authorization-List-and-Utilization-Guidelines-Behavioral-Services.pdf", "date": "2026-01-01", "kind": "effective"},
+    "molina-pa": {"short": "PA guide", "title": "Molina Healthcare of Washington 2026 Medicaid pre-service review guide", "url": "https://www.molinahealthcare.com/-/media/Project/PWS/Healthcare/PDF/PDF/Providers/WA/Prior-Auth/Forms/pa-pre-service-guide-form-medicaid.pdf", "date": "2026-01-01", "kind": "effective"},
+    "uhc-pa": {"short": "PA list", "title": "UnitedHealthcare Community Plan of Washington prior authorization requirements", "url": "https://www.uhcprovider.com/content/dam/provider/docs/public/commplan/wa/prior-authorization/WA-UHCCP-Prior-Auth-11-1-2026.pdf", "date": "2026-11-01", "kind": "effective"},
+    "uhc-manual": {"short": "Provider manual", "title": "UnitedHealthcare Community Plan of Washington 2026 care provider manual", "url": "https://www.uhcprovider.com/content/dam/provider/docs/public/admin-guides/comm-plan/WA-Care-Provider-Manual.pdf", "date": "2026-05-28", "kind": "published"},
+    "wlp-pa": {"short": "PA code list", "title": "Wellpoint Washington Medicaid list of services that require prior authorization", "url": "https://www.wellpoint.com/content/dam/digital/wellpoint/documents/medicaid/washington/wa_medicaid_chip_priorauthservices.pdf", "date": "2026-02-11", "kind": "published"},
+    "wlp-manual": {"short": "Provider manual", "title": "Wellpoint Washington Apple Health provider manual", "url": "https://provider.wellpoint.com/docs/gpp/WA_WLP_CAID_ProviderManual.pdf", "date": "2026-07-01", "kind": "published"},
+    "hca-kids": {"short": "HCA kids page", "title": "HCA: Apple Health for Kids income limits and premiums (April 2026 standards)", "url": "https://www.hca.wa.gov/free-or-low-cost-health-care/i-need-medical-dental-or-vision-care/children", "date": "2026-12-17", "kind": "retrieved"},
+    "hca-costs": {"short": "HCA 19-040", "title": "HCA 19-040: Apple Health essential health benefits (no co-pays or deductibles)", "url": "https://www.hca.wa.gov/assets/free-or-low-cost/19-040.pdf", "date": "2015-04", "kind": "published"},
+    "wac-same-plan": {"short": "WAC 182-538-060", "title": "WAC 182-538-060(5): all family members are enrolled with the same managed care organization", "url": "https://app.leg.wa.gov/WAC/default.aspx?cite=182-538-060", "date": "2020-10-25", "kind": "effective"},
+    "hca-pdl": {"short": "Apple Health PDL", "title": "HCA Apple Health Preferred Drug List, used by every Apple Health plan", "url": "https://www.hca.wa.gov/billers-providers-partners/program-information-providers/apple-health-preferred-drug-list-pdl", "date": "2026-12-12", "kind": "effective"},
+    "cc-home": {"short": "Plan page", "title": "Coordinated Care: Washington Apple Health plan", "url": "https://www.coordinatedcarehealth.com/members/medicaid.html", "date": "2026-12-17", "kind": "retrieved"},
+    "chpw-home": {"short": "Plan page", "title": "CHPW: Washington State Apple Health (Medicaid)", "url": "https://www.chpw.org/", "date": "2026-12-17", "kind": "retrieved"},
+    "molina-services": {"short": "Plan page", "title": "Molina Healthcare of Washington: Apple Health benefits and services", "url": "https://www.molinahealthcare.com/medicaid/wa/apple-health/benefits-services", "date": "2026-12-17", "kind": "retrieved"},
+    "uhc-imc": {"short": "Plan page", "title": "UnitedHealthcare Community Plan of Washington: Apple Health (Medicaid)", "url": "https://www.uhc.com/communityplan/washington/plans/medicaid/imc", "date": "2026-12-17", "kind": "retrieved"},
+    "wlp-home": {"short": "Plan page", "title": "Wellpoint: Washington Apple Health (Medicaid)", "url": "https://www.wellpoint.com/wa/medicaid", "date": "2026-12-17", "kind": "retrieved"},
+    "hca-preg": {"short": "HCA pregnancy page", "title": "HCA: Pregnancy services (breast pump coverage)", "url": "https://www.hca.wa.gov/free-or-low-cost-health-care/i-need-medical-dental-or-vision-care/pregnancy-services", "date": "2026-12-17", "kind": "retrieved"},
+    "cc-ssfyb": {"short": "Start Smart page", "title": "Coordinated Care: Start Smart for Your Baby", "url": "https://www.coordinatedcarehealth.com/members/medicaid/benefits-services/start-smart-for-your-baby.html", "date": "2026-12-17", "kind": "retrieved"},
+    "chpw-hyhb": {"short": "Healthy You, Healthy Baby", "title": "CHPW: Healthy You, Healthy Baby (free breast pump)", "url": "https://www.chpw.org/chpw-benefits-plus/healthy-you-healthy-baby/#breast-pump", "date": "2026-12-17", "kind": "retrieved"},
+    "wlp-preg": {"short": "Pregnancy page", "title": "Wellpoint Washington: Pregnancy and women's health", "url": "https://www.wellpoint.com/wa/medicaid/pregnancy-and-womens-health", "date": "2026-12-17", "kind": "retrieved"},
+    "cc-dme": {"short": "Equipment page", "title": "Coordinated Care: Durable medical equipment (preferred vendors)", "url": "https://www.coordinatedcarehealth.com/members/medicaid/resources/dme.html", "date": "2026-12-17", "kind": "retrieved"},
+    "cc-handbook": {"short": "2026 handbook", "title": "Coordinated Care Apple Health enrollee handbook 2026", "url": "https://www.coordinatedcarehealth.com/content/dam/centene/Coordinated%20Care/pdfs/MedicaidMbrHandbooks/508-AppleHealthIntegratedCareMemberHandbook.pdf", "date": "2026-12-17", "kind": "retrieved"},
+    "chpw-handbook": {"short": "2026 handbook", "title": "CHPW medical and behavioral health benefit book 2026", "url": "https://www.chpw.org/wp-content/uploads/content/member-center/CHPW-Medical-and-Behavioral-Health-Benefit-Handbook.pdf", "date": "2026-12-17", "kind": "retrieved"},
+    "wlp-handbook": {"short": "2026 handbook", "title": "Wellpoint Washington Apple Health enrollee handbook 2026", "url": "https://www.wellpoint.com/content/dam/digital/wellpoint/documents/medicaid/washington/member-handbook-apple-health-managed-care-(english)-WA.pdf", "date": "2026-12-17", "kind": "retrieved"}
+  },
+  "plans": [
+    {"id": "cc", "name": "Coordinated Care", "legal": "Coordinated Care of Washington, Inc.", "phone": "1-877-644-4613", "phoneSource": "hca-mc", "extras": "cc-vab", "directory": "https://www.coordinatedcarehealth.com/members/medicaid/find-a-provider.html", "directorySource": "cc-home"},
+    {"id": "chpw", "name": "Community Health Plan of Washington", "legal": "Community Health Plan of Washington (CHPW)", "phone": "1-800-440-1561", "phoneSource": "hca-mc", "extras": "chpw-vab", "directory": "https://mychpw.chpw.org/en/ProviderDirectory/page#/PCPSearch/Medicaid", "directorySource": "chpw-home"},
+    {"id": "molina", "name": "Molina Healthcare", "legal": "Molina Healthcare of Washington", "phone": "1-800-869-7165", "phoneSource": "hca-mc", "extras": "molina-vab", "directory": "https://molina.sapphirethreesixtyfive.com/", "directorySource": "molina-services"},
+    {"id": "uhc", "name": "UnitedHealthcare Community Plan", "legal": "UnitedHealthcare Community Plan of Washington", "phone": "1-877-542-8997", "phoneSource": "hca-mc", "extras": "uhc-vab", "directory": "https://www.uhc.com/communityplan/find-a-provider", "directorySource": "uhc-imc"},
+    {"id": "wellpoint", "name": "Wellpoint", "legal": "Wellpoint Washington (previously Amerigroup)", "phone": "1-833-731-2167", "phoneSource": "hca-mc", "extras": "wlp-vab", "directory": "https://www.wellpoint.com/wa/medicaid/search-providers", "directorySource": "wlp-home"}
+  ],
+  "regions": [
+    {"id": "great-rivers", "name": "Great Rivers", "counties": ["Cowlitz", "Grays Harbor", "Lewis", "Pacific", "Wahkiakum"], "plans": ["cc", "chpw", "molina", "uhc", "wellpoint"]},
+    {"id": "greater-columbia", "name": "Greater Columbia", "counties": ["Asotin", "Benton", "Columbia", "Franklin", "Garfield", "Kittitas", "Walla Walla", "Whitman", "Yakima"], "plans": ["cc", "chpw", "molina", "wellpoint"]},
+    {"id": "king", "name": "King", "counties": ["King"], "plans": ["cc", "chpw", "molina", "uhc", "wellpoint"]},
+    {"id": "north-central", "name": "North Central", "counties": ["Chelan", "Douglas", "Grant", "Okanogan"], "plans": ["cc", "chpw", "molina", "wellpoint"]},
+    {"id": "north-sound", "name": "North Sound", "counties": ["Island", "San Juan", "Skagit", "Snohomish", "Whatcom"], "plans": ["cc", "chpw", "molina", "uhc", "wellpoint"]},
+    {"id": "pierce", "name": "Pierce", "counties": ["Pierce"], "plans": ["cc", "chpw", "molina", "uhc", "wellpoint"]},
+    {"id": "salish", "name": "Salish", "counties": ["Clallam", "Jefferson", "Kitsap"], "plans": ["cc", "chpw", "molina", "uhc", "wellpoint"]},
+    {"id": "southwest", "name": "Southwest Washington", "counties": ["Clark", "Klickitat", "Skamania"], "plans": ["cc", "chpw", "molina", "wellpoint"]},
+    {"id": "spokane", "name": "Spokane", "counties": ["Adams", "Ferry", "Lincoln", "Pend Oreille", "Spokane", "Stevens"], "plans": ["cc", "chpw", "molina", "wellpoint"]},
+    {"id": "thurston-mason", "name": "Thurston-Mason", "counties": ["Mason", "Thurston"], "plans": ["cc", "chpw", "molina", "uhc", "wellpoint"]}
+  ],
+  "regionSources": ["hca-map", "hca-matrix"],
+  "categories": [
+    {"id": "rewards", "name": "Rewards and gift cards"},
+    {"id": "memberships", "name": "Memberships and discounts"},
+    {"id": "phone", "name": "Phone and internet"},
+    {"id": "transport", "name": "Rides and transit"},
+    {"id": "food", "name": "Food and meals"},
+    {"id": "fitness", "name": "Fitness and healthy habits"},
+    {"id": "vision", "name": "Eyeglasses (adults)"},
+    {"id": "pregnancy", "name": "Pregnancy and new parents"},
+    {"id": "kids", "name": "Kids and teens"},
+    {"id": "care", "name": "Virtual and alternative care"},
+    {"id": "support", "name": "Housing, jobs and life changes"},
+    {"id": "other", "name": "Other extras"}
+  ],
+  "extras": {
+    "cc": [
+      {"cat": "rewards", "name": "Healthy activity rewards", "detail": "Earn reward dollars for healthy activities and spend them on utilities, transportation, childcare, rent or everyday items at Walmart. HCA's 2026 chart lists up to $200 a year for preventive screenings and services.", "sources": ["cc-vab", "hca-vab"]},
+      {"cat": "memberships", "name": "Amazon Prime discount", "detail": "Members may qualify for a reduced-cost Amazon Prime membership.", "sources": ["cc-vab"]},
+      {"cat": "phone", "name": "Lifeline cell phone program", "detail": "350 minutes, 4.5 GB of data and unlimited calls to Coordinated Care Member Services for members who qualify for Lifeline.", "sources": ["cc-vab"]},
+      {"cat": "food", "name": "Harvest Bucks", "detail": "$10 off fruit and vegetable purchases at Safeway stores in Washington. HCA's 2026 chart lists up to $100 a year in fruit and vegetable vouchers.", "sources": ["cc-vab", "hca-vab"]},
+      {"cat": "fitness", "name": "Weight and diabetes coaching", "detail": "Weight management coaching, post-bariatric surgery support and diabetes management.", "sources": ["hca-vab"]},
+      {"cat": "fitness", "name": "Quit tobacco coaching", "detail": "Phone coaching and a personal plan to quit smoking or other tobacco.", "sources": ["cc-vab"]},
+      {"cat": "vision", "name": "Eyeglasses or contacts", "detail": "Eyeglass or contact lens benefit for members 21 and older. HCA's 2026 chart lists $100 toward eyeglasses or contacts.", "sources": ["cc-vab", "hca-vab"]},
+      {"cat": "pregnancy", "name": "Start Smart for Your Baby", "detail": "A free breast pump (once per lifetime) and your choice of a stroller, car seat or pack 'n play, plus pregnancy and newborn tips.", "sources": ["cc-vab"]},
+      {"cat": "pregnancy", "name": "Prenatal vitamins and doula connection", "detail": "Three-month supply of prenatal vitamins and doula care. The Pacify app connects members to doulas and breastfeeding specialists.", "sources": ["hca-vab", "cc-vab"]},
+      {"cat": "kids", "name": "Boys & Girls Club membership", "detail": "Free basic membership for members 6 to 18. Show the member ID card at a local club.", "sources": ["cc-vab"]},
+      {"cat": "kids", "name": "Sports physical", "detail": "A yearly sports physical at no cost when done with a full well-child exam.", "sources": ["cc-vab"]},
+      {"cat": "kids", "name": "Healthy Kids Club", "detail": "Health, nutrition and exercise activities for kids 12 and younger.", "sources": ["cc-vab"]},
+      {"cat": "care", "name": "24/7 nurse line and telehealth", "detail": "Nurse advice line any time, plus phone or video visits.", "sources": ["cc-vab"]},
+      {"cat": "care", "name": "Virtual behavioral health", "detail": "MDLive, Teladoc Mental Health, NeuroFlow, BoulderCare for addiction treatment and Charlie Health intensive outpatient care for youth and young adults.", "sources": ["hca-vab"]},
+      {"cat": "support", "name": "Community resources and MemberConnections", "detail": "Help finding food, housing and clothing, and the findhelp search tool for local services.", "sources": ["cc-vab"]},
+      {"cat": "support", "name": "Release from jail or detention", "detail": "Grants for essentials such as food and clothing after release.", "sources": ["hca-vab"]},
+      {"cat": "support", "name": "LGBTQIA+ care navigation", "detail": "A care manager who helps with providers and gender-affirming care navigation.", "sources": ["cc-vab", "hca-vab"]},
+      {"cat": "other", "name": "90-day medication fills", "detail": "Option to get prescriptions by mail or at your pharmacy in 90-day supplies.", "sources": ["hca-vab"]}
+    ],
+    "chpw": [
+      {"cat": "rewards", "name": "MemberFirst and ChildrenFirst gift cards", "detail": "Gift cards for prenatal and postnatal care, well-child visits and cancer screenings. HCA's 2026 chart lists up to $200 a year.", "sources": ["chpw-vab", "hca-vab"]},
+      {"cat": "memberships", "name": "Amazon Prime discount", "detail": "Members may qualify for a reduced-cost Amazon Prime membership.", "sources": ["chpw-vab"]},
+      {"cat": "phone", "name": "Free cell phone", "detail": "Members may qualify for a free phone, data or minutes through the federal Lifeline program.", "sources": ["chpw-vab"]},
+      {"cat": "transport", "name": "Ride scheduling help", "detail": "Unlimited help booking free rides to medical appointments.", "sources": ["hca-vab"]},
+      {"cat": "food", "name": "Nutrition support and meals after a hospital stay", "detail": "Registered dietitian coaching, two weeks of free healthy meals after a hospital stay, and help with food banks and food assistance applications.", "sources": ["hca-vab"]},
+      {"cat": "fitness", "name": "Wellness coaching", "detail": "Health coaches, nurses and dietitians, a diabetes care program for adults and bariatric care management.", "sources": ["hca-vab"]},
+      {"cat": "vision", "name": "Free eyeglasses", "detail": "Free glasses for members over 21, with low-cost extras and upgrades.", "sources": ["chpw-vab"]},
+      {"cat": "pregnancy", "name": "Baby item gift cards and supplies", "detail": "Up to $150 in gift cards for baby items for completing prenatal and postpartum visits, free prenatal vitamins, a free manual or electric breast pump and Healthy You, Healthy Baby case management.", "sources": ["hca-vab"]},
+      {"cat": "kids", "name": "Boys & Girls Club membership", "detail": "Free after-school activities for children 6 to 18 where available.", "sources": ["chpw-vab"]},
+      {"cat": "kids", "name": "Sports physical", "detail": "A free sports physical every year for children and teens.", "sources": ["chpw-vab"]},
+      {"cat": "care", "name": "Acupuncture, massage and chiropractic", "detail": "Up to 20 combined visits a year. HCA's chart notes no referral or prior authorization is needed.", "sources": ["chpw-vab", "hca-vab"]},
+      {"cat": "care", "name": "CHPW Virtual Care", "detail": "Phone or video visits with a doctor at any hour.", "sources": ["chpw-vab"]},
+      {"cat": "care", "name": "Virtual behavioral health", "detail": "Brightside online mental health care, BoulderCare addiction treatment and Charlie Health intensive outpatient care for youth.", "sources": ["hca-vab"]},
+      {"cat": "support", "name": "Housing and community programs", "detail": "Help with housing applications, moving support and referrals to housing assistance programs.", "sources": ["chpw-vab", "hca-vab"]},
+      {"cat": "support", "name": "Independent living", "detail": "Life skills and job training for members 15 to 22 leaving foster care.", "sources": ["chpw-vab"]},
+      {"cat": "other", "name": "Circumcision", "detail": "Up to $200 toward circumcision with an in-network provider.", "sources": ["chpw-vab", "hca-vab"]}
+    ],
+    "molina": [
+      {"cat": "rewards", "name": "Molina rewards", "detail": "Up to $200 in total rewards every 12 months. Examples: $100 for a breast cancer screening, $50 for a cervical cancer screening, $35 each for a diabetes screening and diabetic eye exam, and $25 to $75 rewards for children's visits, immunizations and ADHD medication follow-up.", "sources": ["molina-vab"]},
+      {"cat": "memberships", "name": "Amazon Prime discount", "detail": "Discounted Prime membership, including Prime Video and free shipping.", "sources": ["molina-vab"]},
+      {"cat": "phone", "name": "TruConnect wireless service", "detail": "For qualified members: 4 GB of data, unlimited talk and text, and free calls to Mexico, Canada, China, South Korea and Vietnam.", "sources": ["molina-vab"]},
+      {"cat": "transport", "name": "Ride help", "detail": "Help finding transportation and scheduling rides to and from medical appointments.", "sources": ["hca-vab"]},
+      {"cat": "food", "name": "Meals after a hospital stay", "detail": "Up to 28 ready-to-eat meals from Mom's Meals after an inpatient stay: two meals a day for up to two weeks.", "sources": ["molina-vab"]},
+      {"cat": "fitness", "name": "Healthy Lifestyles program", "detail": "One-on-one sessions with a registered dietitian, weight management educators and quit-smoking support.", "sources": ["molina-vab"]},
+      {"cat": "fitness", "name": "Diabetes Prevention Program", "detail": "Educational classes with a free YMCA membership.", "sources": ["hca-vab"]},
+      {"cat": "vision", "name": "Free eyeglasses", "detail": "Free glasses from Zenni Eyewear for members 21 and older, ordered online with a prescription.", "sources": ["molina-vab"]},
+      {"cat": "pregnancy", "name": "Pregnancy rewards and supplies", "detail": "$50 for telling Molina about a pregnancy, $100 for a prenatal visit and $50 for a postpartum visit (within the $200 yearly limit), plus a free breast pump and prenatal vitamins.", "sources": ["molina-vab"]},
+      {"cat": "kids", "name": "Boys & Girls Club membership", "detail": "Free annual membership at Washington clubs for members 6 to 18.", "sources": ["molina-vab"]},
+      {"cat": "kids", "name": "Sports physicals and teen app", "detail": "Sports physicals and the BeMe mental wellness app for teens 13 to 19.", "sources": ["hca-vab"]},
+      {"cat": "care", "name": "24/7 virtual care and nurse line", "detail": "Teladoc doctor visits at any hour and a 24-hour nurse advice line.", "sources": ["molina-vab"]},
+      {"cat": "care", "name": "Virtual behavioral health", "detail": "Boulder Care and Bicycle Health for substance use treatment, and Teladoc therapists and psychiatrists.", "sources": ["molina-vab"]},
+      {"cat": "support", "name": "Help Finder and release support", "detail": "Help finding transportation, housing, job training and education, and Community Connectors for people leaving incarceration.", "sources": ["molina-vab"]}
+    ],
+    "uhc": [
+      {"cat": "rewards", "name": "UCard rewards", "detail": "New for 2027: up to $200 a year for approved healthy activities such as screenings, immunizations and well-child visits, spent on eligible over-the-counter products at stores such as Walmart, Walgreens, Dollar General and Target.", "sources": ["uhc-vab"]},
+      {"cat": "memberships", "name": "Amazon Prime and Walmart+ discounts", "detail": "50% off Prime through Prime Access and 50% off Walmart+ through Walmart+ Assist for most Medicaid enrollees.", "sources": ["uhc-vab"]},
+      {"cat": "phone", "name": "Assurance Wireless phone service", "detail": "10 GB of data and unlimited talk and text each month through the federal Lifeline program, one account per household.", "sources": ["uhc-vab"]},
+      {"cat": "transport", "name": "Ride scheduling help", "detail": "Help scheduling free rides to medical appointments.", "sources": ["hca-vab"]},
+      {"cat": "fitness", "name": "Quit for Life", "detail": "One-on-one coaching and a free 8-week supply of nicotine patches or gum.", "sources": ["uhc-vab"]},
+      {"cat": "vision", "name": "Eyeglasses", "detail": "Up to $100 for one pair of frames and lenses every two years through March Vision for members 21 and older.", "sources": ["uhc-vab"]},
+      {"cat": "pregnancy", "name": "My Maternity Journey", "detail": "New for 2027: a $100 UCard reward for baby items such as car seats and pack 'n plays, $25 for a prenatal visit and $25 for a postpartum visit, plus a no-cost breast pump.", "sources": ["uhc-vab"]},
+      {"cat": "pregnancy", "name": "Meals after delivery", "detail": "For high-risk pregnancies in Healthy First Steps: two weeks of home-delivered meals for the birthing parent and up to four household members.", "sources": ["uhc-vab"]},
+      {"cat": "pregnancy", "name": "Healthy First Steps and Wellhop", "detail": "A maternity professional for support and WIC referrals, plus Wellhop peer groups.", "sources": ["uhc-vab"]},
+      {"cat": "kids", "name": "Boys & Girls Club membership", "detail": "Youth 6 to 18 can join any Washington Boys & Girls Club.", "sources": ["uhc-vab"]},
+      {"cat": "care", "name": "Calm Health and UHC Doctor Chat", "detail": "The Calm Health mindfulness app and 24/7 chat with a doctor.", "sources": ["uhc-vab"]},
+      {"cat": "care", "name": "Virtual behavioral health", "detail": "Boulder Care, Charlie Health for youth, Eleanor Health, and Hazel Health in the Bethel, Bremerton, Kent, Renton, Mount Adams, Richland and Riverview school districts.", "sources": ["uhc-vab"]},
+      {"cat": "support", "name": "Life transitions and release support", "detail": "Help with housing, work and job skills, and for people leaving jail or detention, help with health care, food, housing and items such as clothes and hygiene kits.", "sources": ["uhc-vab"]},
+      {"cat": "other", "name": "90-day medication fills", "detail": "90-day fills for most chronic conditions by mail through Optum Rx or at a local pharmacy.", "sources": ["uhc-vab"]}
+    ],
+    "wellpoint": [
+      {"cat": "rewards", "name": "Healthy rewards", "detail": "HCA's 2026 chart lists up to $200 a year for preventive screenings and services. Wellpoint lists $25 for a timely prenatal visit and $25 for a postpartum visit.", "sources": ["hca-vab", "wlp-vab"]},
+      {"cat": "memberships", "name": "Costco Gold Star membership", "detail": "One membership per family after a wellness visit in the previous 12 months.", "sources": ["wlp-vab"]},
+      {"cat": "memberships", "name": "Disability advocacy membership", "detail": "Membership in one of ASAN, NCIL or TASH.", "sources": ["wlp-vab"]},
+      {"cat": "phone", "name": "Laptop and internet after incarceration", "detail": "A laptop and a $100 internet package for members released in the previous 12 months who are seeking work or education.", "sources": ["wlp-vab"]},
+      {"cat": "transport", "name": "Transit, gas or ferry card", "detail": "$50 ORCA LIFT card in King, Pierce and Snohomish counties, a $50 gas card elsewhere, or a $50 ferry pass for island residents.", "sources": ["wlp-vab"]},
+      {"cat": "food", "name": "Home-delivered meals", "detail": "Two weeks of meals for members on bed rest or recently discharged after giving birth, and ten weeks for pregnant members with diabetes.", "sources": ["wlp-vab"]},
+      {"cat": "fitness", "name": "Gym or exercise items", "detail": "$50 toward a participating gym or two items from an exercise catalog, for members 18 and older diagnosed with obesity.", "sources": ["wlp-vab"]},
+      {"cat": "fitness", "name": "WW voucher", "detail": "Covers the WW sign-up fee and 13 weeks of digital tools for members 18 and older diagnosed with obesity.", "sources": ["wlp-vab"]},
+      {"cat": "fitness", "name": "Quit smoking and fitness coaching", "detail": "The EX Program for members 18 and older, an online fitness coach program and Choose Healthy resources.", "sources": ["wlp-vab"]},
+      {"cat": "vision", "name": "Eyeglasses", "detail": "One pair up to $100 a year for members 21 to 64.", "sources": ["wlp-vab"]},
+      {"cat": "pregnancy", "name": "Baby essentials and diapers", "detail": "A $100 gift card for baby items per pregnancy, free diapers at 3, 6, 9 and 12 months after required visits, and two items from the Baby on the Way catalog.", "sources": ["wlp-vab"]},
+      {"cat": "kids", "name": "Club membership", "detail": "Choice of a Boys & Girls Club, 4-H, or YMCA (Wenatchee and Longview) membership for kids 5 to 17.", "sources": ["wlp-vab"]},
+      {"cat": "kids", "name": "Childcare and swim lessons", "detail": "A $200 gift card for licensed childcare for kids 5 to 10, and $120 toward swim lessons for members 18 and younger with a recent wellness visit.", "sources": ["wlp-vab"]},
+      {"cat": "kids", "name": "Sports physicals and family coaching", "detail": "Sports physicals for ages 7 to 18, Healthy Families coaching for families with kids 7 to 13 and a meditation app for teens 13 to 18.", "sources": ["wlp-vab"]},
+      {"cat": "care", "name": "Acupuncture", "detail": "Seven sessions a year with an in-network provider.", "sources": ["wlp-vab"]},
+      {"cat": "care", "name": "LiveHealth Online and emotional well-being", "detail": "Video visits with a doctor, therapist or psychiatrist, online emotional health resources, and a light box for members 19 and older with seasonal affective disorder or depression.", "sources": ["wlp-vab"]},
+      {"cat": "support", "name": "GED, certification and peer support fees", "detail": "GED or HiSET test fees for members 16 and older and industry certification help, each after a recent wellness visit, plus peer support counselor registration fees.", "sources": ["wlp-vab"]},
+      {"cat": "support", "name": "Life transition kit", "detail": "First-aid supplies, hygiene items and an emergency blanket for members experiencing homelessness, leaving an institution or in a local employment program.", "sources": ["wlp-vab"]},
+      {"cat": "other", "name": "Newborn circumcision", "detail": "Up to $150 with an in-network provider.", "sources": ["wlp-vab"]}
+    ]
+  },
+  "statuses": {
+    "required": "Needs approval",
+    "some": "Sometimes",
+    "notify": "Notify plan",
+    "not-required": "No approval",
+    "not-listed": "Not on list",
+    "unknown": "Not stated",
+    "hca": "Through HCA"
+  },
+  "services": [
+    {"id": "office", "name": "Doctor and specialist visits (in network)"},
+    {"id": "emergency", "name": "Emergency room"},
+    {"id": "urgent", "name": "Urgent care"},
+    {"id": "inpatient", "name": "Planned hospital stay"},
+    {"id": "imaging", "name": "MRI, CT and PET scans"},
+    {"id": "therapy", "name": "Physical, occupational and speech therapy"},
+    {"id": "home-health", "name": "Home health care"},
+    {"id": "dme", "name": "Medical equipment such as CPAP or wheelchairs"},
+    {"id": "sleep", "name": "Sleep studies"},
+    {"id": "genetic", "name": "Genetic testing"},
+    {"id": "bariatric", "name": "Weight-loss surgery"},
+    {"id": "joint", "name": "Hip and knee replacement"},
+    {"id": "spine", "name": "Spine surgery"},
+    {"id": "transplant", "name": "Organ transplant"},
+    {"id": "snf", "name": "Skilled nursing facility"},
+    {"id": "hospice", "name": "Hospice"},
+    {"id": "counseling", "name": "Outpatient counseling and therapy"},
+    {"id": "behavioral-stay", "name": "Psychiatric or substance use residential care"},
+    {"id": "aba", "name": "ABA therapy for autism"},
+    {"id": "out-of-network", "name": "Care from out-of-network providers"},
+    {"id": "dental", "name": "Dental care"},
+    {"id": "rides", "name": "Rides to appointments"},
+    {"id": "med-drugs", "name": "Provider-administered & specialty drugs (medical benefit)"},
+    {"id": "chemo", "name": "Injectable chemotherapy & oncology drugs"},
+    {"id": "enteral", "name": "Enteral nutrition, feeding pumps & medical formula"},
+    {"id": "insulin-pump", "name": "Insulin pumps & administration supplies"},
+    {"id": "wound-care", "name": "Wound care dressings & wound vacs"}
+  ],
+  "priorAuth": {
+    "office": {
+      "cc": {"status": "not-listed", "detail": "Not on the PA list. No referral is needed to see a specialist, for routine vision care or for counseling.", "source": "cc-pa-member"},
+      "chpw": {"status": "not-listed", "detail": "Not on the medical and surgical PA list.", "source": "chpw-pa-medical"},
+      "molina": {"status": "not-required", "detail": "Office visits with participating providers and referrals to network specialists need no PA.", "source": "molina-pa"},
+      "uhc": {"status": "not-listed", "detail": "Not on the PA list.", "source": "uhc-pa"},
+      "wellpoint": {"status": "not-listed", "detail": "Office visit codes such as 99213 are not on the code list.", "source": "wlp-pa"}
+    },
+    "emergency": {
+      "cc": {"status": "not-required", "detail": "Emergency room services need no PA.", "source": "cc-pa-provider"},
+      "chpw": {"status": "notify", "detail": "The PA lists don't cover ER visits. Admissions from the ER need notification within 24 hours or the next business day.", "source": "chpw-pa-medical"},
+      "molina": {"status": "not-required", "detail": "Emergency services need no PA.", "source": "molina-pa"},
+      "uhc": {"status": "not-required", "detail": "No PA for emergency or urgent care.", "source": "uhc-pa"},
+      "wellpoint": {"status": "not-required", "detail": "Emergency services need no PA. Admissions through the ER need notification within 24 hours or the next business day.", "source": "wlp-manual"}
+    },
+    "urgent": {
+      "cc": {"status": "not-required", "detail": "Urgent care center services need no PA.", "source": "cc-pa-provider"},
+      "chpw": {"status": "unknown", "detail": "Not addressed in CHPW's PA lists. Ask CHPW.", "source": "chpw-pa-medical"},
+      "molina": {"status": "unknown", "detail": "The guide exempts urgently needed services from inpatient PA but doesn't list urgent care visits. Ask Molina.", "source": "molina-pa"},
+      "uhc": {"status": "not-required", "detail": "No PA for emergency or urgent care.", "source": "uhc-pa"},
+      "wellpoint": {"status": "not-required", "detail": "Participating urgent care centers need no PA.", "source": "wlp-manual"}
+    },
+    "inpatient": {
+      "cc": {"status": "required", "detail": "Inpatient hospital services and admissions need PA.", "source": "cc-pa-member"},
+      "chpw": {"status": "required", "detail": "All planned admissions need PA. All admissions need notification within 24 hours or the next business day.", "source": "chpw-pa-medical"},
+      "molina": {"status": "required", "detail": "Elective inpatient admissions need PA, except emergency and urgently needed services.", "source": "molina-pa"},
+      "uhc": {"status": "notify", "detail": "Facilities must notify the plan of planned and unplanned acute admissions. Specific surgeries on the PA list still need PA.", "source": "uhc-manual"},
+      "wellpoint": {"status": "required", "detail": "All elective admissions need PA, requested at least 72 hours ahead.", "source": "wlp-manual"}
+    },
+    "imaging": {
+      "cc": {"status": "required", "detail": "High-cost radiology needs PA.", "source": "cc-pa-member"},
+      "chpw": {"status": "required", "detail": "MRI and MRA, and CT and nuclear imaging of most body areas.", "source": "chpw-pa-medical"},
+      "molina": {"status": "required", "detail": "Advanced imaging and specialty tests.", "source": "molina-pa"},
+      "uhc": {"status": "some", "detail": "Certain outpatient CT, MRI, MRA and PET scans. No PA in the ER, urgent care, observation or inpatient settings.", "source": "uhc-pa"},
+      "wellpoint": {"status": "required", "detail": "MRI, CT and PET codes such as 70551, 72148 and 78815 are on the list. Carelon manages imaging reviews.", "source": "wlp-pa"}
+    },
+    "therapy": {
+      "cc": {"status": "some", "detail": "Some outpatient therapy services need PA.", "source": "cc-pa-member"},
+      "chpw": {"status": "some", "detail": "The first 12 physical or occupational therapy visits in a calendar year need no PA, and the same applies to speech therapy at 21 and over. Later visits need PA.", "source": "chpw-pa-medical"},
+      "molina": {"status": "some", "detail": "No PA for physical or occupational therapy at 20 and younger. At 21 and older, PA after the first 12 visits per discipline.", "source": "molina-pa"},
+      "uhc": {"status": "some", "detail": "PA after the 12th visit for members 21 and older.", "source": "uhc-pa"},
+      "wellpoint": {"status": "some", "detail": "No PA with participating providers for an evaluation and the first six visits. Later visits need PA.", "source": "wlp-manual"}
+    },
+    "home-health": {
+      "cc": {"status": "required", "detail": "Home health care services need PA.", "source": "cc-pa-member"},
+      "chpw": {"status": "some", "detail": "Various home care services are on the list.", "source": "chpw-pa-medical"},
+      "molina": {"status": "some", "detail": "Skilled home health needs PA after the evaluation and six visits per calendar year.", "source": "molina-pa"},
+      "uhc": {"status": "required", "detail": "Home health care needs PA in outpatient settings, including the home.", "source": "uhc-pa"},
+      "wellpoint": {"status": "required", "detail": "Home nursing and home therapy codes such as G0299, G0151 and T1030 are on the list.", "source": "wlp-pa"}
+    },
+    "dme": {
+      "cc": {"status": "some", "detail": "Some items need PA.", "source": "cc-pa-member"},
+      "chpw": {"status": "some", "detail": "Equipment over $500 or rentals over $200 a month, and items such as CPAP, hospital beds and wheelchairs.", "source": "chpw-pa-medical"},
+      "molina": {"status": "required", "detail": "Durable medical equipment is on the PA list. Check codes with Molina.", "source": "molina-pa"},
+      "uhc": {"status": "some", "detail": "Listed items with a purchase price or total rental over $500.", "source": "uhc-pa"},
+      "wellpoint": {"status": "some", "detail": "Some codes are listed, such as E0601 (CPAP) and K0823 (power wheelchair). Others, such as E0260 and K0001, are not.", "source": "wlp-pa"}
+    },
+    "sleep": {
+      "cc": {"status": "unknown", "detail": "Not on the member PA list. Ask Coordinated Care.", "source": "cc-pa-member"},
+      "chpw": {"status": "required", "detail": "Sleep medicine testing and long-term EEG.", "source": "chpw-pa-medical"},
+      "molina": {"status": "some", "detail": "Sleep studies need PA, except home sleep studies.", "source": "molina-pa"},
+      "uhc": {"status": "not-listed", "detail": "Sleep study codes are not on the list. Sleep apnea surgeries need PA.", "source": "uhc-pa"},
+      "wellpoint": {"status": "some", "detail": "In-lab studies such as 95810 and 95811 are listed. The home study code 95806 is not.", "source": "wlp-pa"}
+    },
+    "genetic": {
+      "cc": {"status": "some", "detail": "Prenatal genetic testing needs PA.", "source": "cc-pa-member"},
+      "chpw": {"status": "required", "detail": "Genetic testing and genetic analysis procedures.", "source": "chpw-pa-medical"},
+      "molina": {"status": "required", "detail": "Genetic counseling and testing.", "source": "molina-pa"},
+      "uhc": {"status": "required", "detail": "Genetic and molecular testing, including BRCA.", "source": "uhc-pa"},
+      "wellpoint": {"status": "some", "detail": "Some codes such as 81162 are listed. Others such as 81211 are not.", "source": "wlp-pa"}
+    },
+    "bariatric": {
+      "cc": {"status": "some", "detail": "Some services need PA. Restrictions may apply.", "source": "cc-pa-member"},
+      "chpw": {"status": "required", "detail": "Bariatric surgery.", "source": "chpw-pa-medical"},
+      "molina": {"status": "required", "detail": "Elective admissions and outpatient hospital or surgery center procedures need PA.", "source": "molina-pa"},
+      "uhc": {"status": "required", "detail": "Inpatient and outpatient bariatric surgery.", "source": "uhc-pa"},
+      "wellpoint": {"status": "required", "detail": "Weight-loss surgery needs PA and an approved six-month presurgical program.", "source": "wlp-manual"}
+    },
+    "joint": {
+      "cc": {"status": "unknown", "detail": "The member page says some surgery center and outpatient hospital services need PA. Ask Coordinated Care.", "source": "cc-pa-member"},
+      "chpw": {"status": "required", "detail": "Hip and knee arthroplasty.", "source": "chpw-pa-medical"},
+      "molina": {"status": "required", "detail": "Elective admissions and outpatient hospital or surgery center procedures need PA.", "source": "molina-pa"},
+      "uhc": {"status": "required", "detail": "Total hip and knee replacement.", "source": "uhc-pa"},
+      "wellpoint": {"status": "required", "detail": "Codes such as 27130 and 27447 are on the list.", "source": "wlp-pa"}
+    },
+    "spine": {
+      "cc": {"status": "unknown", "detail": "The member page says some surgery center and outpatient hospital services need PA. Ask Coordinated Care.", "source": "cc-pa-member"},
+      "chpw": {"status": "required", "detail": "Spinal surgeries.", "source": "chpw-pa-medical"},
+      "molina": {"status": "required", "detail": "Elective admissions and outpatient hospital or surgery center procedures need PA.", "source": "molina-pa"},
+      "uhc": {"status": "required", "detail": "Spinal surgery.", "source": "uhc-pa"},
+      "wellpoint": {"status": "required", "detail": "Codes such as 22630 and 63030 are on the list.", "source": "wlp-pa"}
+    },
+    "transplant": {
+      "cc": {"status": "required", "detail": "Transplant services.", "source": "cc-pa-member"},
+      "chpw": {"status": "required", "detail": "Transplants and evaluation, except corneal.", "source": "chpw-pa-medical"},
+      "molina": {"status": "required", "detail": "Transplants and gene therapy, except cornea.", "source": "molina-pa"},
+      "uhc": {"status": "required", "detail": "Transplants and CAR T-cell therapy.", "source": "uhc-pa"},
+      "wellpoint": {"status": "required", "detail": "Transplant codes such as 47135 are on the list.", "source": "wlp-pa"}
+    },
+    "snf": {
+      "cc": {"status": "required", "detail": "Skilled nursing facility.", "source": "cc-pa-member"},
+      "chpw": {"status": "required", "detail": "Skilled nursing facility and inpatient rehabilitation.", "source": "chpw-pa-medical"},
+      "molina": {"status": "required", "detail": "Elective admissions to skilled nursing, rehabilitation and long-term acute care.", "source": "molina-pa"},
+      "uhc": {"status": "notify", "detail": "Facilities must notify the plan of skilled nursing admissions.", "source": "uhc-manual"},
+      "wellpoint": {"status": "required", "detail": "Skilled nursing facility services.", "source": "wlp-manual"}
+    },
+    "hospice": {
+      "cc": {"status": "some", "detail": "Some hospice services need PA. The provider page lists hospice services as needing PA.", "source": "cc-pa-member"},
+      "chpw": {"status": "unknown", "detail": "Not on the medical and surgical list. Ask CHPW.", "source": "chpw-pa-medical"},
+      "molina": {"status": "unknown", "detail": "Not on the guide. Ask Molina.", "source": "molina-pa"},
+      "uhc": {"status": "required", "detail": "In-home and short-stay inpatient hospice.", "source": "uhc-manual"},
+      "wellpoint": {"status": "some", "detail": "Approval may be needed for certain home hospice services.", "source": "wlp-manual"}
+    },
+    "counseling": {
+      "cc": {"status": "not-listed", "detail": "No referral needed for counseling. Some substance use treatment services need PA.", "source": "cc-pa-member"},
+      "chpw": {"status": "not-listed", "detail": "Not on the behavioral list. Psychological testing, ECT and TMS need PA.", "source": "chpw-pa-behavioral"},
+      "molina": {"status": "not-listed", "detail": "Not on the guide. Intensive outpatient needs review above 16 units. Psychological testing over 12 units needs PA.", "source": "molina-pa"},
+      "uhc": {"status": "not-listed", "detail": "No referral needed for outpatient behavioral health. Psychological testing over 12 units needs PA.", "source": "uhc-manual"},
+      "wellpoint": {"status": "not-listed", "detail": "Therapy codes such as 90837 are not on the list. Partial hospitalization (H0035) is.", "source": "wlp-pa"}
+    },
+    "behavioral-stay": {
+      "cc": {"status": "some", "detail": "Inpatient admissions need PA. Some substance use treatment services need PA.", "source": "cc-pa-member"},
+      "chpw": {"status": "notify", "detail": "Emergency psychiatric admissions and substance use residential care need notification within 24 hours. Mental health residential treatment needs PA.", "source": "chpw-pa-behavioral"},
+      "molina": {"status": "some", "detail": "Inpatient stays need notification and concurrent review. Residential treatment and partial hospitalization need PA.", "source": "molina-pa"},
+      "uhc": {"status": "some", "detail": "No PA at admission for substance use withdrawal, inpatient or residential care. Mental health residential treatment needs PA.", "source": "uhc-manual"},
+      "wellpoint": {"status": "some", "detail": "Elective psychiatric admissions need PA. Emergency admissions need notification. Residential and withdrawal codes such as H0018 and H0011 are listed.", "source": "wlp-manual"}
+    },
+    "aba": {
+      "cc": {"status": "unknown", "detail": "Not on the member PA list. Ask Coordinated Care.", "source": "cc-pa-member"},
+      "chpw": {"status": "required", "detail": "Applied behavior analysis for autism spectrum disorder.", "source": "chpw-pa-behavioral"},
+      "molina": {"status": "required", "detail": "Applied behavior analysis for autism spectrum disorder.", "source": "molina-pa"},
+      "uhc": {"status": "unknown", "detail": "Behavioral PA codes are by phone. Call the number on the member ID card.", "source": "uhc-pa"},
+      "wellpoint": {"status": "required", "detail": "ABA codes 97151 to 97158 are on the list.", "source": "wlp-pa"}
+    },
+    "out-of-network": {
+      "cc": {"status": "required", "detail": "Out-of-network services need PA, except emergency and urgent care.", "source": "cc-pa-provider"},
+      "chpw": {"status": "unknown", "detail": "The list states an out-of-network rule only for CHPW's marketplace plan. Ask CHPW.", "source": "chpw-pa-medical"},
+      "molina": {"status": "required", "detail": "Nearly all services from non-contracted providers need approval.", "source": "molina-pa"},
+      "uhc": {"status": "required", "detail": "Out-of-network requests must come from a network provider.", "source": "uhc-pa"},
+      "wellpoint": {"status": "required", "detail": "All visits and procedures by nonparticipating providers need PA.", "source": "wlp-manual"}
+    },
+    "dental": {
+      "cc": {"status": "hca", "detail": "Apple Health covers dental care directly with your ProviderOne card, not through the plan.", "source": "hca-mc"},
+      "chpw": {"status": "hca", "detail": "Apple Health covers dental care directly with your ProviderOne card, not through the plan.", "source": "hca-mc"},
+      "molina": {"status": "hca", "detail": "Apple Health covers dental care directly with your ProviderOne card, not through the plan.", "source": "hca-mc"},
+      "uhc": {"status": "hca", "detail": "Apple Health covers dental care directly with your ProviderOne card, not through the plan.", "source": "hca-mc"},
+      "wellpoint": {"status": "hca", "detail": "Apple Health covers dental care directly with your ProviderOne card, not through the plan.", "source": "hca-mc"}
+    },
+    "rides": {
+      "cc": {"status": "hca", "detail": "HCA's regional transportation brokers arrange nonemergency rides.", "source": "hca-nemt"},
+      "chpw": {"status": "hca", "detail": "HCA's regional transportation brokers arrange nonemergency rides.", "source": "hca-nemt"},
+      "molina": {"status": "hca", "detail": "Transportation is carved out and managed by HCA.", "source": "molina-pa"},
+      "uhc": {"status": "hca", "detail": "HCA's regional transportation brokers arrange nonemergency rides.", "source": "hca-nemt"},
+      "wellpoint": {"status": "hca", "detail": "HCA's regional transportation brokers arrange nonemergency rides.", "source": "hca-nemt"}
+    },
+    "med-drugs": {
+      "cc": {"status": "some", "detail": "High-cost and non-contracted medical-benefit drugs need PA; some non-contracted drugs are covered through HCA fee-for-service.", "source": "cc-pa-provider"},
+      "chpw": {"status": "some", "detail": "Unlisted or unspecified drug codes and select medical-benefit infusions need PA; check specific J-codes in CHPW's provider portal.", "source": "chpw-pa-medical"},
+      "molina": {"status": "required", "detail": "Healthcare Administered Drugs are on Molina's PA list.", "source": "molina-pa"},
+      "uhc": {"status": "some", "detail": "Lists 169 J and Q codes on its PA list, including specialty injectables, IVIG, viscosupplements and cancer drugs.", "source": "uhc-pa"},
+      "wellpoint": {"status": "some", "detail": "Lists 330 J and Q drug codes on its PA code list (for example J2350 and J9312); some codes such as J1745 are not on the list.", "source": "wlp-pa"}
+    },
+    "chemo": {
+      "cc": {"status": "some", "detail": "High-cost and non-contracted oncology drugs need PA.", "source": "cc-pa-member"},
+      "chpw": {"status": "some", "detail": "Oncology services and radiation therapy are on CHPW's PA list; verify specific drug J-codes with CHPW.", "source": "chpw-pa-medical"},
+      "molina": {"status": "required", "detail": "Healthcare Administered Drugs need PA; adult (21 and older) oncology authorizations are managed by Evolent.", "source": "molina-pa"},
+      "uhc": {"status": "required", "detail": "Outpatient injectable chemotherapy (J9000-J9999, Q-codes and miscellaneous codes) and cancer supportive drugs need PA for a cancer diagnosis.", "source": "uhc-pa"},
+      "wellpoint": {"status": "some", "detail": "Specific chemotherapy J-codes such as J9264, J9271, J9299 and J9312 are on the PA code list.", "source": "wlp-pa"}
+    },
+    "enteral": {
+      "cc": {"status": "some", "detail": "Covered under DME and home health rules; most equipment needs PA.", "source": "cc-pa-member"},
+      "chpw": {"status": "required", "detail": "PA required for enteral nutrition (age 21 and older) and enteral pumps.", "source": "chpw-pa-medical"},
+      "molina": {"status": "required", "detail": "Covered under Durable Medical Equipment and home infusion PA.", "source": "molina-pa"},
+      "uhc": {"status": "required", "detail": "PA required for in-home enteral nutritional therapy and pumps (B4034-B4161, B9002, B9998).", "source": "uhc-pa"},
+      "wellpoint": {"status": "some", "detail": "Enteral formula codes such as B4150 and parenteral pumps (B9006) are on the PA list; supply kits (B4034) and B9002 are not on the list.", "source": "wlp-pa"}
+    },
+    "insulin-pump": {
+      "cc": {"status": "some", "detail": "Most equipment needs PA; diabetic pump supplies can be ordered from preferred vendors with a prescription.", "source": "cc-dme"},
+      "chpw": {"status": "required", "detail": "All DME over $500 allowed amount or rental over $200 a month needs PA, which includes insulin pumps.", "source": "chpw-pa-medical"},
+      "molina": {"status": "required", "detail": "Durable Medical Equipment is on Molina's PA list.", "source": "molina-pa"},
+      "uhc": {"status": "required", "detail": "External ambulatory insulin pump (E0784) is on UHC's DME PA list (items over $500 retail or rental).", "source": "uhc-pa"},
+      "wellpoint": {"status": "required", "detail": "External ambulatory insulin pump (E0784) is on the PA code list.", "source": "wlp-pa"}
+    },
+    "wound-care": {
+      "cc": {"status": "some", "detail": "Wound vacs and most equipment need PA; routine wound supplies can be ordered from preferred vendors with a prescription.", "source": "cc-dme"},
+      "chpw": {"status": "some", "detail": "Wound vacs and skin substitutes need PA; routine dressings under $500 are not listed.", "source": "chpw-pa-medical"},
+      "molina": {"status": "required", "detail": "Hyperbaric/wound therapy and Durable Medical Equipment are on Molina's PA list.", "source": "molina-pa"},
+      "uhc": {"status": "some", "detail": "Wound vac (E2402) needs PA; routine dressings are not on the PA list.", "source": "uhc-pa"},
+      "wellpoint": {"status": "some", "detail": "Negative pressure wound therapy pump (E2402) and electrical stimulation wound therapy (G0282) are on the PA list; routine dressings are not listed.", "source": "wlp-pa"}
+    }
+  },
+  "costs": {
+    "copay": 0,
+    "deductible": 0,
+    "detail": "Apple Health has no copays or deductibles for covered services. Care you get outside the plan's rules, such as a service denied prior authorization, may not be covered.",
+    "sources": ["hca-costs", "uhc-manual"],
+    "kids": {
+      "freeLimit": 215,
+      "tiers": [
+        {"limit": 265, "perChild": 20, "familyMax": 40},
+        {"limit": 317, "perChild": 30, "familyMax": 60}
+      ],
+      "detail": "Children under 19 are covered free at or below 215% of the poverty level. Up to 317%, uninsured children can get Apple Health for Kids with a monthly premium: $20 per child (at most $40 a family) up to about 265%, then $30 per child (at most $60).",
+      "sources": ["hca-kids"]
+    }
+  },
+  "rewards": {
+    "cc": {"yearly": 200, "pregnancy": 0, "sources": ["hca-vab", "cc-vab"]},
+    "chpw": {"yearly": 200, "pregnancy": 150, "sources": ["hca-vab", "chpw-vab"]},
+    "molina": {"yearly": 200, "pregnancy": 0, "sources": ["molina-vab", "hca-vab"]},
+    "uhc": {"yearly": 200, "pregnancy": 100, "sources": ["uhc-vab"]},
+    "wellpoint": {"yearly": 200, "pregnancy": 100, "sources": ["hca-vab", "wlp-vab"]}
+  },
+  "rewardNote": "HCA's chart lists rewards of up to $200 per member per year in every plan. We add a separate pregnancy gift card only where the plan lists one apart from that limit (CHPW $150, UnitedHealthcare $100, Wellpoint $100). Rewards need completed activities, such as screenings and well-child visits, and are paid as gift cards or store credit, not cash off a bill.",
+  "itemHelp": {
+    "breast_pump": {
+      "title": "Getting a breast pump",
+      "all": {
+        "detail": "Apple Health covers a manual or electric breast pump without prior authorization, one per person every three years. Hospital-grade pumps need prior authorization.",
+        "sources": [
+          "hca-preg"
+        ]
+      },
+      "plans": {
+        "cc": {
+          "detail": "Comes through Start Smart for Your Baby. Join by completing a Notification of Pregnancy in your member account or by calling Member Services.",
+          "links": [
+            {
+              "label": "Start Smart for Your Baby",
+              "url": "https://www.coordinatedcarehealth.com/members/medicaid/benefits-services/start-smart-for-your-baby.html"
+            },
+            {
+              "label": "Call 1-877-644-4613",
+              "url": "tel:18776444613"
+            }
+          ],
+          "sources": [
+            "cc-ssfyb"
+          ]
+        },
+        "chpw": {
+          "detail": "Within 90 days of your due date, get a prescription from your PCP, OB-GYN or midwife, then order from one of CHPW's suppliers. You pick the brand, manual or electric, and it's mailed to you.",
+          "links": [
+            {
+              "label": "Order from Nurturing Expressions",
+              "url": "https://zfrmz.com/1bt3a2X1MVeJpkxeriX3"
+            },
+            {
+              "label": "Order from Byram Healthcare",
+              "url": "https://breastpumps.byramhealthcare.com/"
+            }
+          ],
+          "sources": [
+            "chpw-hyhb"
+          ]
+        },
+        "molina": {
+          "detail": "Molina lists a free breast pump through Aeroflow, with a sign-up link on its benefits page.",
+          "links": [
+            {
+              "label": "Sign up with Aeroflow",
+              "url": "https://aeroflowbreastpumps.com/qualify-through-insurance"
+            }
+          ],
+          "sources": [
+            "molina-vab"
+          ]
+        },
+        "uhc": {
+          "detail": "UnitedHealthcare lists a no-cost breast pump in its My Maternity Journey hub for 2027. Healthy First Steps can help you get one.",
+          "links": [
+            {
+              "label": "My Maternity Journey",
+              "url": "https://myuhc.com/maternity"
+            },
+            {
+              "label": "Call Healthy First Steps 1-800-599-5985",
+              "url": "tel:18005995985"
+            }
+          ],
+          "sources": [
+            "uhc-vab"
+          ]
+        },
+        "wellpoint": {
+          "detail": "Call Member Services and a case manager will help you get a breast pump.",
+          "links": [
+            {
+              "label": "Call 1-833-731-2167",
+              "url": "tel:18337312167"
+            }
+          ],
+          "sources": [
+            "wlp-preg"
+          ]
+        }
+      }
+    },
+    "cgm": {
+      "title": "Getting glucose monitor (CGM) supplies",
+      "all": {
+        "detail": "HCA's drug list covers Dexcom and FreeStyle Libre sensors and readers through the pharmacy or medical benefit, with no prior authorization listed. Ask your prescriber to send the prescription to an in-network pharmacy. They aren't on the preferred list itself, so a plan may add its own rules.",
+        "sources": [
+          "hca-pdl"
+        ]
+      },
+      "plans": {}
+    },
+    "equipment": {
+      "title": "Getting medical equipment",
+      "items": [
+        "cpap_kit",
+        "cpap_machine",
+        "bipap",
+        "cpap_fullface",
+        "cpap_ffcushion",
+        "cpap_nasal",
+        "cpap_cushion",
+        "cpap_pillows",
+        "cpap_headgear",
+        "cpap_hose",
+        "cpap_hose_std",
+        "cpap_filter",
+        "cpap_chamber",
+        "walker",
+        "crutches",
+        "wheelchair",
+        "boot",
+        "knee_brace",
+        "wrist_brace",
+        "nebulizer",
+        "oxygen"
+      ],
+      "all": {
+        "detail": "Plans cover medical equipment and supplies when they're medically necessary and prescribed by your provider. Most equipment needs the plan's approval first, so ask your provider to request it and send the order to a supplier in your plan's network.",
+        "sources": [
+          "cc-handbook",
+          "chpw-handbook",
+          "wlp-handbook"
+        ]
+      },
+      "plans": {
+        "cc": {
+          "detail": "Most equipment needs pre-approval. With a prescription, you can order some supplies yourself from Coordinated Care's preferred vendors through your member account: diabetic pumps, incontinence, ostomy, urological and wound care supplies.",
+          "links": [
+            {
+              "label": "Preferred supply vendors",
+              "url": "https://www.coordinatedcarehealth.com/members/medicaid/resources/dme.html"
+            },
+            {
+              "label": "Call 1-877-644-4613",
+              "url": "tel:18776444613"
+            }
+          ],
+          "sources": [
+            "cc-handbook",
+            "cc-dme"
+          ]
+        },
+        "chpw": {
+          "detail": "Most equipment needs pre-approval. CHPW's list includes equipment over $500, rentals over $200 a month and items such as CPAP.",
+          "links": [
+            {
+              "label": "Call 1-800-440-1561",
+              "url": "tel:18004401561"
+            }
+          ],
+          "sources": [
+            "chpw-handbook",
+            "chpw-pa-medical"
+          ]
+        },
+        "molina": {
+          "detail": "Durable medical equipment is on Molina's prior authorization list, so your provider requests approval before the supplier delivers it.",
+          "links": [
+            {
+              "label": "Call 1-800-869-7165",
+              "url": "tel:18008697165"
+            }
+          ],
+          "sources": [
+            "molina-pa",
+            "hca-mc"
+          ]
+        },
+        "uhc": {
+          "detail": "Listed items with a purchase price or total rental over $500 need prior authorization.",
+          "links": [
+            {
+              "label": "Call 1-877-542-8997",
+              "url": "tel:18775428997"
+            }
+          ],
+          "sources": [
+            "uhc-pa",
+            "hca-mc"
+          ]
+        },
+        "wellpoint": {
+          "detail": "Most equipment needs pre-approval. Wellpoint's code list includes items such as CPAP (E0601) and power wheelchairs (K0823).",
+          "links": [
+            {
+              "label": "Call 1-833-731-2167",
+              "url": "tel:18337312167"
+            }
+          ],
+          "sources": [
+            "wlp-handbook",
+            "wlp-pa"
+          ]
+        }
+      }
+    },
+    "pregnancy": {
+      "title": "Pregnancy programs",
+      "items": [
+        "birth",
+        "csection",
+        "us_early",
+        "us_20wk"
+      ],
+      "all": {
+        "detail": "Tell your plan you're pregnant as early as you can. It connects you with its pregnancy program, and some plans pay rewards for prenatal and postpartum visits.",
+        "sources": [
+          "hca-vab"
+        ]
+      },
+      "plans": {
+        "cc": {
+          "detail": "Join Start Smart for Your Baby by completing a Notification of Pregnancy in your member account or by calling Member Services.",
+          "links": [
+            {
+              "label": "Start Smart for Your Baby",
+              "url": "https://www.coordinatedcarehealth.com/members/medicaid/benefits-services/start-smart-for-your-baby.html"
+            },
+            {
+              "label": "Call 1-877-644-4613",
+              "url": "tel:18776444613"
+            }
+          ],
+          "sources": [
+            "cc-ssfyb"
+          ]
+        },
+        "chpw": {
+          "detail": "Sign up for Healthy You, Healthy Baby with CHPW's online Pregnancy Notification form, and a maternal and child health case manager contacts you.",
+          "links": [
+            {
+              "label": "Pregnancy Notification form",
+              "url": "https://forms.chpw.org/pregnancy-notification/"
+            },
+            {
+              "label": "Healthy You, Healthy Baby",
+              "url": "https://www.chpw.org/chpw-benefits-plus/healthy-you-healthy-baby/"
+            }
+          ],
+          "sources": [
+            "chpw-hyhb"
+          ]
+        },
+        "molina": {
+          "detail": "Molina lists a $50 reward for telling it about your pregnancy, $100 for a prenatal visit and $50 for a postpartum visit, within its $200 yearly limit.",
+          "links": [
+            {
+              "label": "Call 1-800-869-7165",
+              "url": "tel:18008697165"
+            }
+          ],
+          "sources": [
+            "molina-vab",
+            "hca-mc"
+          ]
+        },
+        "uhc": {
+          "detail": "Healthy First Steps pairs you with a maternity professional. For 2027, My Maternity Journey adds a $100 UCard reward for baby items.",
+          "links": [
+            {
+              "label": "My Maternity Journey",
+              "url": "https://myuhc.com/maternity"
+            },
+            {
+              "label": "Call Healthy First Steps 1-800-599-5985",
+              "url": "tel:18005995985"
+            }
+          ],
+          "sources": [
+            "uhc-vab"
+          ]
+        },
+        "wellpoint": {
+          "detail": "Wellpoint's Taking Care of Baby and Me program is described in its Pregnancy and Beyond guide. Enroll in Healthy Rewards through the Benefit Reward Hub to earn rewards for prenatal and postpartum visits.",
+          "links": [
+            {
+              "label": "Pregnancy and Beyond guide",
+              "url": "https://www.wellpoint.com/content/dam/digital/wellpoint/documents/medicaid/washington/Pregnancy-and-beyond-resource-guide-(English)-WA.pdf"
+            },
+            {
+              "label": "Benefit Reward Hub",
+              "url": "https://member.wellpoint.com/secure/my-health-dashboard/my-rewards"
+            }
+          ],
+          "sources": [
+            "wlp-preg"
+          ]
+        }
+      }
+    }
+  }
+}

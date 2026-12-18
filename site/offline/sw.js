@@ -1,5 +1,5 @@
 // Only pages inside /offline/ are controlled. No API requests or user inputs are cached.
-const shell = 'benefitpredict-offline-shell-v7';
+const shell = 'benefitpredict-offline-shell-v8';
 const assets = [
   './', './app.js', './storage.js', './manifest.webmanifest', './icon-192.png', './icon-512.png',
   '../wa/king/engine.js', '../wa/king/coverage.js', '../wa/king/regence.js', '../wa/king/rewards.js',

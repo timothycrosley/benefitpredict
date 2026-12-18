@@ -14,7 +14,8 @@ import { currentDoctors } from "./providers.js";
 import { rewardProgram } from "./rewards.js";
 import { privateComparison, evidence, matches, hsaEstimate, reconcile, crossing } from "./insights.js?v=3570096792";
 import { householdError, parseAges } from "./inputs.js?v=17dc044e63";
-import * as E from "./engine.js?v=40634375ea";
+import * as E from "./engine.js?v=45ae887ad6";
+import { appleCompareView, appleEstimate, appleId, appleOptions, applePanel, applePlan, appleValue, appleWhere, coverageGroups, formatAges, groupSwitcher } from "./apple-plan.js?v=d58d13b1fd";
 
 const county = document.body.dataset.county || "King";
 const isKing = county === "King";
@@ -28,6 +29,7 @@ const plural = (n, word) => `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" 
 
 const ambetterSource = "https://www.ambetterhealth.com/en/wa/json-file-directory/";
 const STORE = `benefitpredict.wa.${county.toLowerCase().replaceAll(" ", "-")}.v2`;
+const OPT_OUT = "benefitpredict.no_remember";
 // Only the original King County calculator may inherit the old opt-in settings.
 try {
   const previous = isKing ? localStorage.getItem("benefitpredict.v2") : null;
@@ -67,8 +69,17 @@ let state = {
   family: cleanFamily(null, {}), ages: "40", income: "", size: 1, care: { ...quick["Mostly healthy"] }, keep: [], travel: [], listedOnly: false, includeFinders: false, sort: "total", metal: "", insurer: "", hsaOnly: false, level: "mid",
 };
 // Session controls. Only the pregnancy selection can be saved locally.
-const ui = { group: { have: "", choose: "" }, query: { have: "", choose: "" }, clinicQuery: "", miles: "", moreClinics: 0, morePlans: false, keepQuery: "", keepAll: true, noFederal: false, pregnant: false, pregnantAge: null, pregnancyEnded: false };
-let books, book, destinations, care, items, clinics, clinicByName, zips, meta, carrierIndex;
+const ui = { group: { have: "", choose: "" }, query: { have: "", choose: "" }, clinicQuery: "", miles: "", moreClinics: 0, morePlans: false, keepQuery: "", keepAll: true, noFederal: false, pregnant: false, pregnantAge: null, pregnancyEnded: false, apple: "", chooseGroup: "" };
+// An Apple Health choice is an eligibility answer: kept for the session, saved only with Remember my details, never in links.
+let pdl = null, pdlState = "idle";
+function loadPdl(onDone) {
+  if (pdlState === "ready" || pdlState === "loading") return;
+  pdlState = "loading";
+  fetch("../apple-health/pdl.json").then(r => r.ok ? r.json() : Promise.reject())
+    .then(d => { pdl = d; pdlState = "ready"; }, () => { pdl = null; pdlState = "error"; })
+    .then(onDone);
+}
+let books, book, destinations, care, items, clinics, clinicByName, zips, meta, carrierIndex, appleHealth;
 let marketplace, community, hospitalRates, practices;
 let pharmacies, stores, finders, areas, leads, complaints;
 let doctors = null; // loaded the first time someone looks for one
@@ -93,20 +104,36 @@ const mine = (year = state.year) => ({ plan: initialPlan(year), csr: "", paid: 0
 function setMine(change, year = state.year) { state.mine[year] = { ...mine(year), ...change }; }
 const planLabel = (p) => `${carrier(p.carrier).name} ${p.name}`;
 
-let remember = false;
+let remember = true;
+let temporaryLink = false;
+function savingAllowed() {
+  try { return localStorage.getItem(OPT_OUT) !== "1"; } catch { return false; }
+}
+function clearSavedHouseholds() {
+  try {
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && (k === "benefitpredict.v2" || /^benefitpredict\.wa\..+\.v2$/.test(k))) keys.push(k);
+    }
+    for (const k of keys) localStorage.removeItem(k);
+  } catch { /* storage unavailable */ }
+}
 function storeDetails() {
   const pregnancy = ui.pregnant ? { age: pregnantAdult(), ended: ui.pregnancyEnded } : undefined;
   const grouping = careExamples.snapshot();
-  localStorage.setItem(STORE, JSON.stringify({ ...state, remember: true, pregnancy, grouping }));
+  localStorage.setItem(STORE, JSON.stringify({ ...state, remember: true, pregnancy, grouping, apple: ui.apple || undefined }));
 }
 
 function save() {
+  if (temporaryLink) return;
+  if (!savingAllowed()) { remember = false; return; }
   if (!remember) return;
   try { storeDetails(); } catch { /* private browsing: just don't remember */ }
 }
 
 /** Only accept known keys with sane values, since links can be edited by hand. */
-function restore(raw) {
+function restore(raw, localSave = false) {
   if (!raw || typeof raw !== "object") return;
   const next = { ...state };
   for (const key of Object.keys(state)) if (raw && key in raw && (raw[key] !== null && (typeof raw[key] === typeof state[key] || state[key] === null))) next[key] = raw[key];
@@ -120,7 +147,7 @@ function restore(raw) {
     // Older saves kept the deductible ("spent") and out-of-pocket ("oop") amounts apart.
     const paid = Math.max(dollars(m.paid), dollars(m.spent), dollars(m.oop));
     const met = m.met ?? (dollars(m.spent) && dollars(m.oop) > dollars(m.spent) ? m.spent : null);
-    const progress = remember ? {
+    const progress = localSave ? {
       rxDeductible: Math.min(paid, dollars(m.rxDeductible)),
       firstVisits: Array.isArray(m.firstVisits) ? m.firstVisits.slice(0, 3).map(n => Math.floor(dollars(n))) : [],
       visits: { pt: Math.floor(dollars(m.visits?.pt)), chiro: Math.floor(dollars(m.visits?.chiro)) },
@@ -140,7 +167,7 @@ function restore(raw) {
   next.care = Object.fromEntries(Object.entries(next.care || {}).filter(([id, n]) => items.has(id) && Number.isFinite(n) && n >= 1).map(([id, n]) => [id, Math.min(365, Math.round(n))]));
   // Preserve the prescription count in legacy example saves without implying a diagnosis.
   if (JSON.stringify(next.care) === '{"physical":1,"pcp":2,"panel":1,"rx_sertraline":12}') next.care = { ...quick["Mostly healthy"], rx_generic:12 };
-  next.family = cleanFamily(remember ? raw.family : null, next.care);
+  next.family = cleanFamily(localSave ? raw.family : null, next.care);
   next.tier = Object.fromEntries(Object.entries(next.tier || {}).filter(([id, t]) => items.has(id.split(":")[2]) && [1, 2, 3, 4].includes(t)));
   // Saved by name, not position: positions change whenever the data is rebuilt.
   if (!clinicByName.has(next.clinic)) next.clinic = null;
@@ -158,7 +185,7 @@ function item(id) {
 }
 
 async function load(name) {
-  const res = await fetch(`./data/${name}.json`, { cache: ["clinic-prices", "locations", "clinic-locations", "pharmacy-finders", "services", "rx-identity", "meta"].includes(name) ? "no-cache" : "default" });
+  const res = await fetch(`./data/${name}.json`, { cache: ["clinic-prices", "clinics", "doctors", "locations", "clinic-locations", "pharmacy-finders", "services", "rx-identity", "meta"].includes(name) ? "no-cache" : "default" });
   if (!res.ok) throw new Error(`${name}: ${res.status}`);
   return res.json();
 }
@@ -172,22 +199,34 @@ async function offlineSnapshot() {
   const prices = await load("clinic-prices");
   const services = [...items.values()].map(it => {
     const listed = E.asListed(plan, E.byVideo(plan, it, false));
-    const { benefit, cash, facility, free, insulin, noChargeExam, preventive, rule, uncovered, any_generic, found } = listed;
+    const { benefit, cash, facility, free, insulin, noChargeExam, preventive, rule, uncovered, any_generic, found, visitRow } = listed;
+    const visitMap = new Map();
+    if (it.visit) {
+      for (const row of prices[it.visit] || []) {
+        const rate = rateFor(row, network);
+        if (rate.price && !rate.blueCard) visitMap.set(row[0], rate.price);
+      }
+    }
     const sites = [];
     for (const row of prices[it.id] || []) {
       const rate = rateFor(row, network);
       if (!rate.price || rate.blueCard) continue;
       const clinic = clinics[row[0]];
       const fee = clinic.h ? it.hospital?.typical || 0 : 0;
-      sites.push([clinic.n + " · " + clinic.c, rate.price,
+      const visitPrice = visitRow ? visitMap.get(row[0]) || 0 : 0;
+      const entry = [clinic.n + " · " + clinic.c, rate.price,
         (rate.est ? "Estimated clinic price from other schedules." : "Published clinic price.") +
-        (fee ? " Includes a modeled hospital charge in the estimate." : ""), fee]);
+        (fee ? " Includes a modeled hospital charge in the estimate." : ""), fee];
+      if (visitPrice) entry.push(visitPrice);
+      sites.push(entry);
     }
     sites.sort((a,b) => a[1] - b[1]);
+    const office = visitRow && listed.visitPrice ? E.priceFor({ price: listed.visitPrice }, network) : 0;
     const rates = it.price?.[network];
     const source = it.group === "rx" ? "Estimated pharmacy price" : rates?.statewide
       ? "Washington price estimate" : rates && rates.n < 3 ? "Limited pricing data · approximate price" : "Typical area price";
     const note = [
+      office && "Includes the office visit billed with this procedure.",
       facility && "The total includes a modeled facility charge.",
       found?.pa && "Preapproval required. The estimate assumes approval.",
       found?.st && "Step therapy applies.", found?.ql && "Quantity limits apply.",
@@ -195,12 +234,15 @@ async function offlineSnapshot() {
       it.group === "rx" && !any_generic && !uncovered && found?.tier == null && "Drug coverage unverified. Confirm the tier and restrictions.",
       found?.conditional, design.assumed?.includes(benefit) && "Estimated using a similar benefit."
     ].filter(Boolean).join(" ");
-    return {
+    const used = { benefit, cash, facility, free, insulin, noChargeExam, preventive, rule, uncovered, any_generic };
+    if (visitRow) used.visitRow = visitRow;
+    const out = {
       name: it.name, terms: [...(it.codes || []), care.groups[it.group], it.aliases || ""].join(" "),
-      used: { benefit, cash, facility, free, insulin, noChargeExam, preventive, rule, uncovered, any_generic },
-      price: E.priceFor(it, network), fee: facility ? care.facility[facility].typical : 0,
+      used, price: E.priceFor(it, network), fee: facility ? care.facility[facility].typical : 0,
       sites, source, note
     };
+    if (office) out.office = office;
+    return out;
   });
   return {
     region: "WA-" + county, area: localLabel + ", WA", year, variant, built: meta.built, id: plan.id,
@@ -316,7 +358,7 @@ function drawOptions(where) {
   const found = query || group ? search(query, group) : [];
   const feedback = root.querySelector(".search-feedback");
   feedback.hidden = !query;
-  const plan = where === "have" ? myPlan().plan : null;
+  const plan = where === "have" && !ui.apple ? myPlan().plan : null;
   const matches = found.filter(it => it.on);
   root.querySelector("[data-drug-rules]").dataset.drugRules = matches.length === 1 ? matches[0].id : "";
   const restriction = it => {
@@ -398,18 +440,39 @@ function myPlan(year = state.year) {
 }
 
 /** The claims for the chosen care at a given price, from where the person stands today. */
-function predict(it, price, plan, design, progress = mine(), hospitalPrice = 0) {
+/** `visit` is the clinic's own office-visit price, when known; `facility` overrides the typical facility fee. */
+function predict(it, price, plan, design, progress = mine(), hospitalPrice = 0, { visit = 0, facility = null } = {}) {
   const year = E.newYear(design, progress);
   const used = E.asListed(plan, E.byVideo(plan, it, false));
   const free = Boolean(used.free);
-  const claims = E.visit(design, year, used, price, it.facility ? care.facility[it.facility].typical : 0, hospitalPrice);
-  return { claims, year, free, owe: E.sum(claims, "owe") };
+  const office = used.visitRow && used.visitPrice ? visit || E.priceFor({ price: used.visitPrice }, net(plan)) : 0;
+  const fee = it.facility ? facility ?? care.facility[it.facility].typical : 0;
+  const claims = E.visit(design, year, used, price, fee, hospitalPrice, office);
+  return { claims, year, free, owe: E.sum(claims, "owe"), office };
 }
 
 let drawToken = 0;
 
+/** Estimate care costs for someone who chose an Apple Health plan: no commercial prices or cost sharing apply. */
+function drawAppleHave(token) {
+  const it = item(state.item);
+  $("my-benefits").innerHTML = applePanel(appleHealth, county, ui.apple);
+  ui.benefitKey = "apple:" + ui.apple;
+  if (ui.pickerPlan !== null) { ui.pickerPlan = null; drawOptions("have"); }
+  save();
+  if (it.group === "rx" && pdlState === "idle") {
+    loadPdl(() => { if (ui.apple && state.mode === "have") drawHave(); });
+  }
+  if (token !== drawToken) return;
+  const fullPrice = it.group === "rx" && Number.isFinite(it.price) ? Math.min(it.price, it.cash ?? it.price) : null;
+  $("eob").innerHTML = appleEstimate(appleHealth, county, ui.apple, it, { pdl, pdlState, fullPrice });
+  $("where").innerHTML = appleWhere(appleHealth, county, ui.apple);
+}
+
 async function drawHave() {
   const token = ++drawToken;
+  $("have").classList.toggle("on-apple", Boolean(ui.apple));
+  if (ui.apple) return drawAppleHave(token);
   const { plan, design } = myPlan();
   const it = item(state.item);
   const key = state.year + ":" + plan.id + ":" + mine().csr;
@@ -448,9 +511,11 @@ async function drawHave() {
   const prices = (table || []).map((r) => ({ i: r[0], ...rateFor(r, net(plan)) })).filter((r) => r.price);
   const chosen = prices.find((r) => clinics[r.i].n === state.clinic && (!r.blueCard || state.blueCard));
   if (!chosen && !failed && state.clinic) { state.clinic = null; save(); }
-  drawEob(it, plan, design, chosen);
+  const visits = await visitRates(it, plan);
+  if (token !== drawToken) return;
+  drawEob(it, plan, design, chosen, visits);
   if (it.group === "rx") drawPharmacy(it, plan, design);
-  else drawClinics(it, plan, design, prices, failed);
+  else drawClinics(it, plan, design, prices, failed, visits);
 }
 
 /** Show how the one number someone typed counts toward both the deductible and the yearly limit. */
@@ -461,13 +526,83 @@ function drawStanding(design) {
     ${now.oop >= design.oop_max ? `<p class="done">Based on the amount entered, you may have reached your limit. You could owe $0 for covered in-network care for the rest of ${state.year}.</p>` : ""}`;
 }
 
-/** The extra a hospital's own fee would cost on this plan, from its cheaper to its pricier end. */
-function hospitalExtra(it, price, plan, design) {
-  if (!it.hospital) return null;
-  const clinic = predict(it, price, plan, design).owe;
-  const at = (level) => Math.max(0, predict(it, price, plan, design, mine(), it.hospital[level]).owe - clinic);
-  const [low, typical, high] = ["low", "typical", "high"].map(at);
-  return { low, typical, high, text: high - low < 5 ? `about ${usd0(typical)}` : `about ${usd0(low)} to ${usd0(high)}` };
+/** Each clinic's own office-visit price for the visit this procedure happens during: clinic index -> price. */
+async function visitRates(it, plan) {
+  const visit = it.visit && items.get(it.visit);
+  if (!visit?.clinics) return new Map();
+  try {
+    return new Map((await clinicPrices(visit.id)).map((r) => [r[0], rateFor(r, net(plan))]).filter(([, r]) => r.price && !r.blueCard).map(([i, r]) => [i, r.price]));
+  } catch { return new Map(); }
+}
+
+const SETTING = { pcp: "a primary care office", urgent: "urgent care", specialist: "a specialist's office" };
+
+/**
+ * The bills one place could send for this care. The first is the most likely; the others are the
+ * common alternatives, each with your share. Questions close the gap before you go. Only amounts
+ * we can price are listed; the rest become questions.
+ */
+function billScenarios(it, price, plan, design, { clinic = null, visit = 0 } = {}) {
+  const hospital = Boolean(clinic?.h);
+  const fee = hospital && it.hospital ? it.hospital.typical : 0;
+  const owe = (x, opts = {}) => predict(x, price, plan, design, mine(), opts.fee ?? fee, opts).owe;
+  const base = predict(it, price, plan, design, mine(), fee, { visit });
+  const list = [];
+  const ask = [];
+  const code = (it.codes || []).map((c) => c.split("×")[0]).join(", ");
+  const insurer = carrier(plan.carrier).name;
+  const inVisit = base.claims.length > 1 && it.visitRow && base.claims[0].row === it.visitRow;
+  const at = clinic ? "this clinic" : "a typical clinic";
+  if (inVisit) {
+    const visitName = ROW_NAMES[it.visitRow] || it.visitName.toLowerCase();
+    list.push({ label: `${visitName[0].toUpperCase()}${visitName.slice(1)} plus the procedure`, owe: base.owe, likely: true,
+      detail: `Most offices bill the visit and the procedure separately.${visit ? " Uses this clinic's own visit price." : ""}${fee ? " Includes the hospital's typical facility fee." : ""}` });
+    list.push({ label: "Procedure only", owe: owe({ ...it, visitRow: null }), detail: `If the office bills code ${code} and no visit${fee ? ", plus the facility fee" : ""}.` });
+    if (it.altVisit) list.push({ label: clinic ? `If the visit is billed as ${it.altVisit.row === "urgent" ? "urgent care" : "a primary care visit"}` : `At ${SETTING[it.altVisit.row] || it.altVisit.name.toLowerCase()} instead`,
+      detail: "The visit share changes with the kind of office.",
+      owe: owe({ ...it, visitRow: it.altVisit.row, visitPrice: it.altVisit.price, visitName: it.altVisit.name }) });
+    ask.push(`“I’m coming in only for this. Will you bill an office visit as well as the procedure (code ${code}), or the procedure only?”`);
+    if (it.altVisit || it.visitRow === "urgent") ask.push("“Do you bill visits as urgent care or as a primary care office visit?” The two can have different copays.");
+  } else {
+    list.push({ label: hospital && fee ? "With a hospital facility fee" : it.hospital ? "At a freestanding clinic" : "As listed", owe: base.owe, likely: true,
+      detail: hospital && fee ? "This is a hospital system, so we include its typical facility fee." : `The usual bill ${clinic ? "here" : "at a freestanding clinic"}.` });
+  }
+  if (it.hospital) {
+    if (hospital) list.push({ label: "Without a facility fee", owe: owe(it, { fee: 0, visit }), detail: "If this site bills like a freestanding clinic." });
+    else if (!clinic) {
+      // At a named clinic that isn't a hospital system, the hospital case is a question, not part of its range.
+      const [low, high] = [owe(it, { fee: it.hospital.low, visit }), owe(it, { fee: it.hospital.high, visit })];
+      list.push({ label: "At a hospital outpatient department", owe: high, low, detail: "The hospital also bills a facility fee." });
+    }
+  }
+  if (it.facility && it.facility !== "er") {
+    const f = care.facility[it.facility];
+    list.push({ label: `${f.label}: lower end`, owe: owe(it, { facility: f.low, visit }), detail: `Facility fees here run ${usd0(f.low)}–${usd0(f.high)}.` });
+    list.push({ label: `${f.label}: higher end`, owe: owe(it, { facility: f.high, visit }), detail: "Usually a hospital rather than a surgery center." });
+    ask.push("“Is this done at a surgery center or a hospital, and who else will bill me: anesthesia, pathology, the facility?”");
+  }
+  if (it.hospital || hospital) ask.push(`“Is ${clinic ? "this location" : "the place I’m booking"} part of a hospital? Will there be a separate facility fee?”`);
+  if (it.group === "imaging" || it.benefit === "xray" || it.benefit === "imaging") {
+    ask.push("“Does the radiologist who reads the scan bill separately, and are they in my network?”");
+    if (!hospital) ask.push("Your doctor’s order isn’t tied to one place. You can take it to any in-network imaging center.");
+  }
+  if (it.benefit === "lab") ask.push("“Is there a separate fee to draw blood? Is this a hospital lab?”");
+  if (it.visitRow === "pcp" || it.benefit === "pcp") ask.push(`“Is this clinic my primary care provider on file with ${insurer}?” Some plans charge more at other offices.`);
+  if (["pcp", "specialist", "mental", "urgent"].includes(it.benefit) && !inVisit) ask.push("Tests or procedures done during a visit are billed on top. Ask what’s likely for your reason for visiting.");
+  if (it.id === "biopsy") ask.push("The lab that reads the sample bills separately. Ask which lab they use and whether it’s in your network.");
+  const amounts = list.flatMap((x) => [x.owe, x.low ?? x.owe]);
+  return { likely: base.owe, low: Math.min(...amounts), high: Math.max(...amounts), list, ask, at };
+}
+
+function drawScenarios(sc) {
+  if (sc.list.length < 2 && !sc.ask.length) return "";
+  const range = sc.high - sc.low >= 1;
+  return `<section class="scenarios">
+    <h3>Most likely ${usd(sc.likely)}${range ? ` <span>· could be ${usd0(sc.low)} to ${usd0(sc.high)}</span>` : ""}</h3>
+    ${sc.list.length > 1 ? `<p class="small muted">What you could owe at ${sc.at} depends on how the bill is coded:</p>
+    <table class="scen"><tbody>${sc.list.map((x) => `<tr class="${x.likely ? "likely" : ""}"><th scope="row">${esc(x.label)}${x.likely ? ' <span class="tag">Most likely</span>' : ""}<br /><small>${esc(x.detail)}</small></th><td>${x.low != null && Math.abs(x.low - x.owe) >= 1 ? `${usd0(x.low)}–${usd0(x.owe)}` : usd(x.owe)}</td></tr>`).join("")}</tbody></table>` : ""}
+    ${sc.ask.length ? `<h4>Ask before you go</h4><ul>${sc.ask.map((q) => `<li>${esc(q)}</li>`).join("")}</ul>` : ""}
+  </section>`;
 }
 
 function videoTerms(plan, showScope = true) {
@@ -486,15 +621,19 @@ function videoCost(it, plan, design, price, owe) {
   return cost < owe - 0.5 ? cost : null;
 }
 
-function drawEob(it, plan, design, chosen) {
+function drawEob(it, plan, design, chosen, visits = new Map()) {
   const price = chosen ? chosen.price : E.priceFor(it, net(plan));
   const atHospital = Boolean(chosen && clinics[chosen.i].h);
-  const extra = hospitalExtra(it, price, plan, design);
-  const { claims, year, free } = predict(it, price, plan, design, mine(), atHospital && it.hospital ? it.hospital.typical : 0);
+  const visit = chosen ? visits.get(chosen.i) || 0 : 0;
+  const { claims, year, free } = predict(it, price, plan, design, mine(), atHospital && it.hospital ? it.hospital.typical : 0, { visit });
+  const scenarios = it.group === "rx" || it.group === "dme" || free ? null : billScenarios(it, price, plan, design, { clinic: chosen && clinics[chosen.i], visit });
   const owe = E.sum(claims, "owe");
   const estimate = typeof it.price === "object" ? it.price[net(plan)] : null;
   const combined = it.id === "combined_scopes";
-  const titles = combined ? ["Doctor’s fees for both scopes", "One estimated facility fee"] : claims.length > 1 ? ["Doctor's bill", it.facility ? care.facility[it.facility].label : "Hospital facility fee (typical)"] : [""];
+  const inVisit = claims.length > 1 && it.visitRow && claims[0].row === it.visitRow;
+  const titles = combined ? ["Doctor’s fees for both scopes", "One estimated facility fee"]
+    : inVisit ? [it.visitName, `${it.name}, billed on top`, "Hospital facility fee (typical)"]
+    : claims.length > 1 ? ["Doctor's bill", it.facility ? care.facility[it.facility].label : "Hospital facility fee (typical)"] : [""];
   const place = chosen ? state.clinic : it.group === "rx" ? "Estimated pharmacy price" : estimate?.statewide ? "Washington estimate" : `Typical ${localLabel} price`;
   const codes = (it.codes || []).join(", ");
 
@@ -515,16 +654,9 @@ function drawEob(it, plan, design, chosen) {
     : blueCardNote(it));
   if (chosen?.est) notes.push(`This clinic appears in ${carrier(plan.carrier).name}’s rate file without a price for this service. Confirm its network status. This estimate is ${chosen.est.from === "BlueCard" ? "its BlueCard price, the best match we have" : "the middle of what other insurers pay the same clinic"}. Published prices there run from ${usd0(chosen.est.low)} to ${usd0(chosen.est.high)}, so ask before you go.`);
   const video = videoCost(it, plan, design, price, owe);
-  if (atHospital && extra?.high >= 1) notes.unshift(`This is a hospital system. At the hospital or a hospital-owned site, a separate facility fee could add ${extra.text} to your cost.`);
-  else if (atHospital && it.benefit === "lab") notes.unshift("This is a hospital system. Hospital labs often charge several times more than Labcorp or Quest, and some plans add a facility fee.");
-  else if (atHospital && ["pcp", "specialist", "mental", "pt", "allergy"].includes(it.benefit)) notes.unshift("This is a hospital system. Some hospital-owned clinics add a facility fee to a visit. Ask before you book.");
-  else if (!chosen && extra?.high >= 1) notes.unshift(`Having this done at a hospital usually adds a facility fee: ${extra.text} more on your plan. This price is for a freestanding clinic.`);
-  if (it.facility) {
-    const f = care.facility[it.facility];
-    notes.push(it.facility === "er"
-      ? `The price combines the doctor with a typical hospital fee (${usd0(f.low)}–${usd0(f.high)}). Tests and scans add more.`
-      : `The ${f.label.toLowerCase()} varies widely (${usd0(f.low)}–${usd0(f.high)}, based on ${f.n} prices). Ask about separate bills for anesthesia, ${["birth", "csection"].includes(it.facility) ? "newborn care" : "pathology"} and other services.`);
-  }
+  if (atHospital && it.benefit === "lab") notes.unshift("This is a hospital system. Hospital labs often charge several times more than Labcorp or Quest, and some plans add a facility fee.");
+  if (it.facility === "er") notes.push(`The price combines the doctor with a typical hospital fee (${usd0(care.facility.er.low)}–${usd0(care.facility.er.high)}). Tests and scans add more.`);
+  if (["birth", "csection"].includes(it.facility)) notes.push("Newborn care is billed separately.");
 
   const used = Math.min(year.deductible, design.deductible);
   $("eob").innerHTML = `<article class="eob">
@@ -540,6 +672,7 @@ function drawEob(it, plan, design, chosen) {
       <p class="owe video"><span>You could owe by video</span><strong>${usd(video)}</strong></p>
     </div>
     <p>${videoTerms(plan)} Everything else on this page is for an in-person visit.</p>`}
+    ${scenarios ? drawScenarios(scenarios) : ""}
     ${combined ? `<p class="small" id="scope-alternative">If the facility also billed the typical upper endoscopy fee of ${usd(care.facility.endoscopy.typical)}, your estimated total could be <strong>${usd(owe + E.claim(design, {...year}, "facility", care.facility.endoscopy.typical).owe)}</strong>. Ask whether your plan discounts the second scope or charges a separate copay.</p>` : ""}
     ${free ? `<p>${regenceVideoBenefit(plan) ? videoTerms(plan) : `${esc(carrier(plan.carrier).name)} could cover this visit at $0 through its own virtual care service.`}</p>` : [...new Set(claims.map((c) => explain(c, design, it.group === "rx")))].map((t) => `<p>${esc(t)}</p>`).join("")}
     ${it.tierSet ? '<p class="note">This bill uses your tier override for this plan and year. The published drug list is shown below.</p>' : ""}
@@ -648,7 +781,7 @@ function clinicFeedback(selected) {
   </div>`;
 }
 
-function drawClinics(it, plan, design, priced, failed) {
+function drawClinics(it, plan, design, priced, failed, visits = new Map()) {
   const root = $("where");
   const name = carrier(plan.carrier).name;
   const cards = priced.filter((r) => r.blueCard).length;
@@ -675,8 +808,8 @@ function drawClinics(it, plan, design, priced, failed) {
     .map((r) => ({ ...r, far: r.site?.miles ?? null }))
     .map((r) => {
       const fee = r.clinic.h && it.hospital ? it.hospital.typical : 0;
-      const owe = predict(it, r.price, plan, design, mine(), fee).owe;
-      return { ...r, owe, fee: fee ? owe - predict(it, r.price, plan, design).owe : 0 };
+      const sc = billScenarios(it, r.price, plan, design, { clinic: r.clinic, visit: visits.get(r.i) || 0 });
+      return { ...r, owe: sc.likely, low: sc.low, high: sc.high, fee: fee ? sc.likely - predict(it, r.price, plan, design, mine(), 0, { visit: visits.get(r.i) || 0 }).owe : 0 };
     })
     .sort((a, b) => a.owe - b.owe || a.price - b.price || (a.far ?? 999) - (b.far ?? 999));
   const near = rows.filter((r) => limit === Infinity || r.clinic.ships || (r.far !== null && r.far <= limit));
@@ -706,7 +839,7 @@ function drawClinics(it, plan, design, priced, failed) {
     <ul class="rows">${shown.slice(0, 12 + ui.moreClinics).map((r) => {
       const c = r.clinic;
       const place = c.ships ? "Ships to you" : [r.site?.city || c.c, r.far !== null ? `${r.far < 1 ? "under 1" : Math.round(r.far)} mi` : ""].filter(Boolean).join(" · ");
-      return `<li><button type="button" class="clinic" data-clinic="${r.i}" aria-pressed="${state.clinic === c.n}"><b>${esc(c.n)}${r.yours ? ` <span class="tag">Yours</span>` : ""}${r.blueCard ? ` <span class="tag">BlueCard</span>` : ""}${r.est ? ` <span class="tag">Estimated</span>` : ""}${plan.carrier === "kaiser" && !covers(c.in, "kaiser")?.startsWith("direct") ? ` <span class="tag">Referral</span>` : ""}${c.h ? ` <span class="tag warn">Hospital</span>` : ""}</b><span class="amt">${usd(r.owe)}</span><small>${esc(place)}</small><small>${r.fee >= 1 ? `with ~${usd0(r.fee)} hospital fee` : Math.abs(r.owe - r.price) < 0.01 ? "full price" : `price ${usd(r.price)}`}</small></button>
+      return `<li><button type="button" class="clinic" data-clinic="${r.i}" aria-pressed="${state.clinic === c.n}"><b>${esc(c.n)}${r.yours ? ` <span class="tag">Yours</span>` : ""}${r.blueCard ? ` <span class="tag">BlueCard</span>` : ""}${r.est ? ` <span class="tag">Estimated</span>` : ""}${plan.carrier === "kaiser" && !covers(c.in, "kaiser")?.startsWith("direct") ? ` <span class="tag">Referral</span>` : ""}${c.h ? ` <span class="tag warn">Hospital</span>` : ""}</b><span class="amt">${usd(r.owe)}</span><small>${esc(place)}</small><small>${r.fee >= 1 ? `with ~${usd0(r.fee)} hospital fee` : Math.abs(r.owe - r.price) < 0.01 ? "full price" : `price ${usd(r.price)}`}${r.high - r.low >= 1 ? ` · could be ${usd0(r.low)}–${usd0(r.high)}` : ""}</small></button>
         ${state.clinic === c.n ? clinicFeedback(true) : ""}
         ${clinicEvidence(community,c)}</li>`;
     }).join("")}</ul>
@@ -1121,8 +1254,17 @@ function helpLine(help, skip = []) {
     : "free coverage for the pregnancy and 12 months after, whatever their immigration status, with no work rules. Applications are accepted year-round.";
   const pregnant = help.pregnant ? `<p class="note"><b>${who} likely qualifies for ${link}:</b> ${covers} ${!help.nobodyLeft ? `These prices leave them out${skip.length ? ", along with the pregnancy care in your list" : ""}.` : "The prices below are without financial help."}</p>`
     : ui.pregnant && pregnantAdult() !== null ? `<p class="small">This income exceeds the screening threshold for ${link} (the limit is 215% of the poverty level${ended ? "" : ", counting the baby"}).</p>` : "";
-  if (help.nobodyLeft) return pregnant + kids;
-  return pregnant + kids + adultHelp(help);
+  const plans = help.kids || help.pregnant || help.medicaid ? appleHealthPlans() : "";
+  if (help.nobodyLeft) return pregnant + kids + plans;
+  return pregnant + kids + adultHelp(help) + plans;
+}
+
+/** For people who may qualify: the county's Apple Health plans and a link to compare them. */
+function appleHealthPlans() {
+  const region = appleHealth?.regions.find(r => r.id === appleHealth.counties[county]);
+  if (!region) return "";
+  const names = appleHealth.plans.filter(p => region.plans.includes(p.id)).map(p => esc(p.name));
+  return `<p class="small">Apple Health plans in ${localLabel}: ${names.join(", ")}. Already have one? Choose it under Your plan in Estimate care costs. <a href="../apple-health/?county=${county.toLowerCase().replaceAll(" ", "-")}">Compare their extra benefits and prior authorization rules →</a></p>`;
 }
 
 function appliedSavings({ savings, plan, help }) {
@@ -1203,9 +1345,26 @@ function drawChoose() {
 
   // Apple Health would pay for the pregnancy, so leave that care out of everyone else's plan.
   const covered = E.financialHelp(book.plans, household());
+  const groups = coverageGroups(covered, ages);
+  if (!groups.apple.length) ui.chooseGroup = "";
+  const activeGroup = !groups.apple.length ? "market"
+    : groups.allApple ? (ui.chooseGroup === "market" ? "market" : "apple")
+    : (ui.chooseGroup === "apple" ? "apple" : "market");
   const skip = covered.pregnant && !covered.nobodyLeft ? Object.keys(state.care).filter((id) => PREGNANCY_CARE.has(id)) : [];
   renderFamily(state, ui, covered, items, skip);
   save();
+  if (activeGroup === "apple" && appleHealth) {
+    const careItems = Object.keys(state.care).map(item);
+    if (careItems.some(it => it.group === "rx") && pdlState === "idle") {
+      loadPdl(() => { if (state.mode === "choose") drawChoose(); });
+    }
+    ui.peek = `Apple Health · ${formatAges(groups.apple)}`;
+    drawPeek();
+    root.innerHTML = groupSwitcher(groups, "apple") + appleCompareView(appleHealth, county, {
+      groups, help: covered, careItems, careCounts: state.care, pdl, pregnant: ui.pregnant, showMarketplaceLink: groups.allApple,
+    });
+    return;
+  }
   const basket = Object.entries(state.care).filter(([id]) => !skip.includes(id))
     .flatMap(([id, qty]) => distribute(item(id), qty, state.family.assigned[id], covered.ages.length));
   const options = { fees: care.facility, level: state.level, video: state.byVideo, ...familyOptions(state),
@@ -1276,7 +1435,10 @@ function drawChoose() {
     : pricesUsed.some(p => p.n < 3) ? "Some services have only one or two local rates." : "";
   ui.peek = `${planLabel(best.plan)} · ${usd0(annual)}/${best.months === 12 ? "yr" : best.months+" mo"}`;
   drawPeek();
-  root.innerHTML = `<div class="panel best">
+  const groupBar = groups.allApple
+    ? `<p class="small" style="margin:0 0 10px"><button type="button" class="link" data-choose-group="apple">← Back to Apple Health plans (${esc(formatAges(groups.apple))})</button></p>`
+    : groupSwitcher(groups, "market");
+  root.innerHTML = `${groupBar}<div class="panel best">
       <div class="overview">
         <div>
           <div class="eyebrow">${help.medicareCheck || help.medicaid || help.nobodyLeft ? "Illustrative estimate" : reason} · 2027${state.insurer || state.hsaOnly ? " · Filtered results" : ""}</div>
@@ -1542,6 +1704,7 @@ async function drawFind() {
     .find(s => s.clinics && s.price[net(plan)].n) || services[0];
   $("map-year").value = state.year;
   $("map-plan").innerHTML = $("plan").innerHTML;
+  $("map-plan").querySelector("[data-apple]")?.remove(); // the map compares commercial prices only
   $("map-plan").value = plan.id;
   $("map-zip").value = state.zip;
   $("map-care").innerHTML = services.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join("");
@@ -1552,6 +1715,8 @@ async function drawFind() {
     if (token !== findToken || state.mode !== "find") return;
     findView ??= createFinder({ load, esc, usd, usd0, zips, miles:E.miles, community, pharmacies, storeKey,
       storeStatus, listed, finderMatch, clinicEvidence, estimate(id, name) {
+        ui.apple = "";
+        $("plan").value = myPlan().plan.id;
         state.item = id;
         state.clinic = name;
         state.mode = "have";
@@ -1570,12 +1735,13 @@ async function drawFind() {
           throw new Error("Check your spending in Estimate care costs before comparing prices.");
         }
         const table = await clinicPrices(service.id);
+        const visits = await visitRates(service, plan);
         return table.flatMap(row => {
           const clinic = clinics[row[0]];
           const rate = rateFor(row, net(plan));
           if (!rate.price || rate.blueCard || clinic.ships) return [];
           const fee = clinic.h && service.hospital ? service.hospital.typical : 0;
-          const owe = predict(service, rate.price, plan, design, mine(), fee).owe;
+          const owe = predict(service, rate.price, plan, design, mine(), fee, { visit: visits.get(row[0]) || 0 }).owe;
           return [{ clinic, owe, fee, rate, referral: covers(clinic.in, net(plan)) === "referral" }];
         });
       }
@@ -1601,7 +1767,8 @@ function fillInputs() {
   const { plans } = books[state.year];
   for (const b of document.querySelectorAll("#year [data-year]")) b.setAttribute("aria-pressed", String(Number(b.dataset.year) === state.year));
   $("plan").innerHTML = meta.carriers.filter((c) => plans.some((p) => p.carrier === c.id)).map((c) => `<optgroup label="${esc(c.full)}">${plans.filter((p) => p.carrier === c.id).sort((a, b) => a.name.localeCompare(b.name)).map((p) => `<option value="${p.id}">${esc(c.name)} ${esc(p.name)}</option>`).join("")}</optgroup>`).join("");
-  $("plan").value = now.plan;
+  $("plan").insertAdjacentHTML("beforeend", appleOptions(appleHealth, county));
+  $("plan").value = ui.apple ? appleValue(ui.apple) : now.plan;
   $("csr").value = now.csr;
   $("paid").value = now.paid || "";
   $("met").value = now.met ?? "";
@@ -1622,6 +1789,12 @@ function wire() {
   $("eob").addEventListener("reset", e => { e.target.querySelector("[role=status]").textContent = ""; });
   $("guides").hidden = false;
   document.addEventListener("click", event => {
+    if (event.target.closest("[data-retry-pdl]")) {
+      pdlState = "idle";
+      loadPdl(() => { if (state.mode === "have") drawHave(); else if (state.mode === "choose") drawChoose(); });
+      if (state.mode === "have") drawHave();
+      return;
+    }
     if (event.target.closest("[data-open-map]")) {
       ui.openClinics = true;
       state.mode = "find";
@@ -1650,7 +1823,7 @@ function wire() {
   $("reset").onclick = () => {
     modal("Reset your estimates?", `<p>This clears both calculators and any details saved in this browser.</p><button class="btn" id="confirm-reset">Clear and start over</button>`);
     $("confirm-reset").onclick = () => {
-      try { localStorage.removeItem(STORE); } catch { /* storage blocked */ }
+      clearSavedHouseholds();
       history.replaceState(null, "", location.pathname);
       location.reload();
     };
@@ -1660,6 +1833,7 @@ function wire() {
     if (mode) { state.mode = mode; drawMode(); }
   });
   function changePlan(id) {
+    ui.apple = "";
     $("plan").value = id;
     setMine({ plan:id, firstVisits:[], visits:{}, rxDeductible:0 });
     $("year-note").textContent = "";
@@ -1668,7 +1842,12 @@ function wire() {
       $("csr").value = "";
     }
   }
-  $("plan").addEventListener("change", e => { changePlan(e.target.value); drawHave(); });
+  $("plan").addEventListener("change", e => {
+    ui.apple = appleId(e.target.value);
+    if (!ui.apple) changePlan(e.target.value);
+    else $("year-note").textContent = "";
+    drawHave();
+  });
   $("csr").addEventListener("change", (e) => { setMine({ csr: e.target.value, rxDeductible: 0, firstVisits: [] }); drawHave(); });
   const dollars = (e) => Math.max(0, Number(e.target.value) || 0);
   $("paid").addEventListener("input", (e) => { setMine({ paid: dollars(e) }); drawHave(); });
@@ -1845,6 +2024,27 @@ function wire() {
     if (e.target.closest("[data-clear-travel]")) return changeTravel([]);
     const removeState = e.target.closest("[data-remove-state]")?.dataset.removeState;
     if (removeState) return changeTravel(state.travel.filter(code => code !== removeState));
+    const chooseGroup = e.target.closest("[data-choose-group]")?.dataset.chooseGroup;
+    if (chooseGroup) {
+      ui.chooseGroup = chooseGroup;
+      drawChoose();
+      return;
+    }
+    const useApple = e.target.closest("[data-use-apple]")?.dataset.useApple;
+    if (useApple && applePlan(appleHealth, county, useApple)) {
+      ui.apple = useApple;
+      state.clinic = null; state.mode = "have";
+      const first = Object.keys(state.care)[0];
+      if (first) state.item = first;
+      ui.query.have = $("have-q").value = ui.clinicQuery = "";
+      ui.group.have = items.get(state.item).group;
+      ui.moreClinics = 0;
+      $("year-note").textContent = "";
+      fillInputs(); drawOptions("have"); drawMode();
+      $("plan").focus({ preventScroll: true });
+      scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
     const use = e.target.closest("[data-use]")?.dataset.use;
     if (use) {
       const { csr } = E.financialHelp(book.plans, household());
@@ -1853,6 +2053,7 @@ function wire() {
       if (mine().plan !== use || String(mine().csr) !== savings) {
         setMine({ plan: use, firstVisits: [], visits: {}, rxDeductible: 0, csr: savings, paid: 0, met: null });
       }
+      ui.apple = "";
       state.clinic = null; state.mode = "have";
       const first = Object.keys(state.care)[0];
       if (first) state.item = first;
@@ -1883,7 +2084,7 @@ function wire() {
 
 try {
   let clinicRows, identity, scenarios;
-  [books, care, clinicRows, zips, meta, pharmacies, finders, areas, leads, complaints, marketplace, community, hospitalRates, identity, scenarios] = await Promise.all([
+  [books, care, clinicRows, zips, meta, pharmacies, finders, areas, leads, complaints, marketplace, community, hospitalRates, identity, scenarios, appleHealth] = await Promise.all([
     ...["plans", "services", "clinics", "zips", "meta"].map(load),
     load("pharmacies").catch(() => null),
     load("pharmacy-finders").catch(() => null),
@@ -1891,6 +2092,7 @@ try {
     load("area-leads").catch(() => null),
     load("complaints").catch(() => null),
     ...["marketplace", "community", "hospital-prices", "rx-identity", "meps"].map(name => load(name).catch(() => null)),
+    fetch("../apple-health/plans.json").then(r => r.ok ? r.json() : null).catch(() => null),
   ]);
 
   for (const s of pharmacies?.rows || []) s.finders = finders?.matches[storeKey(s)];
@@ -1901,35 +2103,51 @@ try {
   clinicByName = new Map(clinics.map((c, i) => [c.n, i]));
   carrierIndex = Object.fromEntries(meta.carriers.map((c, i) => [c.id, i]));
   items = new Map([...care.services, ...care.drugs].map((it) => [it.id, it]));
+  // In-office procedures are billed on top of the visit they happen during: the visit at its own copay.
+  const office = (id) => items.has(id) ? { id, row: items.get(id).benefit, price: items.get(id).price, name: items.get(id).name } : null;
+  for (const it of care.services) {
+    const at = it.visit && office(it.visit);
+    if (!at) continue;
+    Object.assign(it, { visitRow: at.row, visitPrice: at.price, visitName: at.name });
+    if (it.alt) it.altVisit = office(it.alt);
+  }
   care.identity = identity;
   installScenarios(scenarios);
   for (const it of care.drugs) {
     if (it.twin && identity?.drugs?.[it.id]?.equivalent === it.twin) it.twinItem = items.get(it.twin);
   }
+  const fromLink = /^#%7b/i.test(location.hash);
+  temporaryLink = fromLink;
   let raw = null;
-  if (/^#%7b/i.test(location.hash)) {
+  remember = savingAllowed();
+  if (fromLink) {
     try { raw = JSON.parse(decodeURIComponent(location.hash.slice(1))); } catch { /* use defaults */ }
     history.replaceState(null, "", location.pathname);
-  } else {
-    try { raw = JSON.parse(localStorage.getItem(STORE)); remember = raw?.remember === true; } catch { /* storage unavailable */ }
+  } else if (remember) {
+    try { raw = JSON.parse(localStorage.getItem(STORE)); } catch { /* storage unavailable */ }
   }
-  restore(raw);
+  const localSave = remember && !fromLink;
+  restore(raw, localSave);
   await revalidateDoctors();
   if (doctors) loadPractices();
   $("demo").hidden = Boolean(raw && !raw.demo);
   if (raw?.demo) $("demo").textContent = "Example household. ";
-  careExamples = restoreExamples(state.care, remember ? raw?.grouping : null);
-  // Only restore sensitive answers from an opted-in local save, never from a URL.
-  if (remember && typeof raw?.pregnancy?.ended === "boolean") {
+  careExamples = restoreExamples(state.care, localSave ? raw?.grouping : null);
+  // Only restore sensitive answers from local storage, never from a URL.
+  if (localSave && typeof raw?.pregnancy?.ended === "boolean") {
     ui.pregnant = true;
     ui.pregnancyEnded = raw.pregnancy.ended;
     ui.pregnantAge = raw.pregnancy.age;
     $("eligibility").open = true;
   }
   if (raw?.keepAll === false) ui.keepAll = false;
+  if (localSave && typeof raw?.apple === "string" && applePlan(appleHealth, county, raw.apple)) ui.apple = raw.apple;
   ui.group.have = items.get(state.item).group;
   $("status").hidden = true;
   fillInputs(); drawPicker("have"); drawPicker("choose"); drawAbout(); wire(); drawMode();
+  window.addEventListener("storage", e => {
+    if (e.key === OPT_OUT || e.key === null) remember = savingAllowed();
+  });
   window.addEventListener("hashchange", showPage);
   showPage();
 } catch (err) {
@@ -2023,10 +2241,12 @@ function showAppeals() {
 }
 
 function privacySettings() {
+  const savingNow = !temporaryLink && remember && savingAllowed();
   modal("Your privacy", `<p>Calculations run in this browser. Clinic prices download together, so the request doesn’t name the service. Its host can log file requests and IP addresses.</p>
     <p>Map searches and distance calculations stay in your browser. Selecting Directions opens Google Maps with the facility address.</p>
-    <label class="check"><input type="checkbox" id="remember" ${remember ? "checked" : ""}> Remember my details on this device</label>
-    <p class="small">This includes ages, income, pregnancy selection, selected examples, care assignments, timing, reward settings, care, providers, pharmacies, travel states, ZIP code and spending. Leave this off on shared devices. Turning it off removes previously saved details. The federal tax credit eligibility answer is never saved.</p>
+    ${temporaryLink ? '<p class="note">You’re viewing a shared link. Your own saved details were left untouched. Check the box below if you want to save this comparison instead.</p>' : ""}
+    <label class="check"><input type="checkbox" id="remember" ${savingNow ? "checked" : ""}> Remember my details on this device</label>
+    <p class="small">Saved on this device by default so your entries stay if you refresh. Includes ages, income, pregnancy selection, Apple Health choice, selected examples, care assignments, timing, reward settings, care, providers, pharmacies, travel states, ZIP code and spending. Turn this off on shared devices to remove saved details across all Washington counties and stop saving. The federal tax credit eligibility answer is never saved.</p>
     <p class="small">Offline plans are separate. Manage them in the <a href="/offline/">offline app</a>. Delete downloaded files separately.</p>
     <button class="link" id="forget">Remove saved details</button>
     <p role="status" id="saved"></p><a href="./terms.html">Terms of use</a>`);
@@ -2036,10 +2256,18 @@ function privacySettings() {
   };
   $("remember").onchange = e => {
     try {
-      if (e.target.checked) storeDetails();
-      else localStorage.removeItem(STORE);
-      remember = e.target.checked;
-      $("saved").textContent = remember ? "Saving enabled." : "Saved details removed.";
+      if (e.target.checked) {
+        localStorage.removeItem(OPT_OUT);
+        remember = true;
+        temporaryLink = false;
+        storeDetails();
+      } else {
+        clearSavedHouseholds();
+        localStorage.setItem(OPT_OUT, "1");
+        remember = false;
+        temporaryLink = false;
+      }
+      $("saved").textContent = remember ? "Saving enabled." : "Saved details removed across all counties. Saving disabled on this device.";
     } catch {
       e.target.checked = remember;
       $("saved").textContent = "Browser storage is unavailable.";
