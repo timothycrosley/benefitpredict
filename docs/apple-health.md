@@ -17,7 +17,7 @@ The reviewed source is [scripts/apple_health.json](../scripts/apple_health.json)
 python3 scripts/apple_health.py --raw build/apple-health/raw
 ```
 
-This validates the file and writes `site/wa/apple-health/data/plans.json`. It stops if a county is missing or appears in two regions, a plan or source id is unknown, a service lacks a cell for any plan, or a source has no date. `--raw` also checks the Wellpoint code statements against a `pdftotext -layout` copy of its list (`wlp-pa-services.txt`). Keep downloaded documents under the ignored `build/apple-health/raw/`. A new or changed data file changes the frozen checksum: update `SNAPSHOT` in `scripts/check_pages.py` once the review is final.
+This validates the file and writes `site/wa/apple-health/plans.json`. It stops if a county is missing or appears in two regions, a plan or source id is unknown, a service lacks a cell for any plan, or a source has no date. `--raw` also checks the Wellpoint code statements against a `pdftotext -layout` copy of its list (`wlp-pa-services.txt`). Keep downloaded documents under the ignored `build/apple-health/raw/`. A new or changed data file changes the frozen checksum: update `SNAPSHOT` in `scripts/check_pages.py` once the review is final.
 
 ## Sources (reviewed 2026-12-17)
 

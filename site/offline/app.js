@@ -162,9 +162,11 @@ function calculate() {
       if ((met || 0) + value('rx') > paid + 1e-6) return fail('Deductibles met exceed what you’ve paid.');
       const year = WA.newYear(d, {paid, met, rxDeductible:value('rx'),
         firstVisits:(d.first || []).map((_,i) => value('first'+i)), visits:{[it.benefit]:value('previous')}});
-      const hospital = current.sites?.[$('site').value]?.[3] || 0;
+      const site = current.sites?.[$('site').value];
+      const hospital = site?.[3] || 0;
+      const office = site?.[4] || current.office || 0;
       const claims = [];
-      for (let n=0;n<qty;n++) claims.push(...WA.visit(d, year, it, price, current.fee, hospital));
+      for (let n=0;n<qty;n++) claims.push(...WA.visit(d, year, it, price, current.fee, hospital, office));
       allowed = WA.sum(claims, 'allowed');
       owe = WA.sum(claims, 'owe');
       credit = WA.sum(claims, 'deductible');

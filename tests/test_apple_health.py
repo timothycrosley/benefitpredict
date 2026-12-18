@@ -15,7 +15,7 @@ DATA = json.loads((ROOT / "scripts" / "apple_health.json").read_text())
 def test_reviewed_data_builds_the_published_copy():
     out = source.build(DATA, source.wa_counties())
     assert len(out["counties"]) == 39
-    published = json.loads((ROOT / "site" / "wa" / "apple-health" / "data" / "plans.json").read_text())
+    published = json.loads((ROOT / "site" / "wa" / "apple-health" / "plans.json").read_text())
     assert published == json.loads(json.dumps(out))
 
 
@@ -87,7 +87,7 @@ def test_pdl_summary_merges_versions_and_skips_compounding_ingredients():
 
 
 def test_published_pdl_summary_is_well_formed():
-    out = json.loads((ROOT / "site" / "wa" / "apple-health" / "data" / "pdl.json").read_text())
+    out = json.loads((ROOT / "site" / "wa" / "apple-health" / "pdl.json").read_text())
     assert out["source"].startswith("https://www.hca.wa.gov/")
     assert len(out["items"]) > 10000
     assert {item[3] for item in out["items"]} <= set(pdl.STATUSES)

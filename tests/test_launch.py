@@ -48,7 +48,7 @@ def test_state_map_and_totals():
 
 
 def test_cost_estimates_avoid_promises():
-    counties = list((SITE / "wa").glob("*/index.html"))
+    counties = [p for p in (SITE / "wa").glob("*/index.html") if p.parent.name != "apple-health"]
     assert len(counties) == 39
     for path in counties:
         assert "What could care cost?" in path.read_text()

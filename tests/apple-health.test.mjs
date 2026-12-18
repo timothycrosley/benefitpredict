@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { asOf, cite, contacts, extrasTable, matchServices, plansFor, priorAuthTable, regionFor, regionNote }
   from "../site/wa/apple-health/apple-health.js";
 
-const data = JSON.parse(readFileSync(new URL("../site/wa/apple-health/data/plans.json", import.meta.url)));
+const data = JSON.parse(readFileSync(new URL("../site/wa/apple-health/plans.json", import.meta.url)));
 
 test("every county maps to an HCA region and its plans", () => {
   assert.equal(Object.keys(data.counties).length, 39);
@@ -70,7 +70,7 @@ test("the comparison page leads with one line per benefit and a search, details 
 test("county plan picker offers Apple Health plans with costs, rewards, item guides and drug status", async () => {
   const { appleEstimate, appleId, appleOptions, applePanel, appleValue, appleWhere, itemGuide, paService }
     = await import("../site/wa/king/apple-plan.js");
-  const pdl = JSON.parse(readFileSync(new URL("../site/wa/apple-health/data/pdl.json", import.meta.url)));
+  const pdl = JSON.parse(readFileSync(new URL("../site/wa/apple-health/pdl.json", import.meta.url)));
 
   assert.equal(appleId(appleValue("molina")), "molina");
   assert.equal(appleId("87718WA2170015"), "");
@@ -166,7 +166,7 @@ test("estimated Apple Health perks differentiate plans using published amounts a
 
 test("Apple Health page searches HCA drug list and filters to medications needing prior auth", async () => {
   const { COMMON_DRUGS, drugTable, matchDrugs } = await import("../site/wa/apple-health/apple-health.js");
-  const pdl = JSON.parse(readFileSync(new URL("../site/wa/apple-health/data/pdl.json", import.meta.url)));
+  const pdl = JSON.parse(readFileSync(new URL("../site/wa/apple-health/pdl.json", import.meta.url)));
 
   const empty = drugTable(pdl, "", { paOnly: false });
   assert.equal((empty.match(/data-drug=/g) || []).length, COMMON_DRUGS.length);
@@ -193,4 +193,26 @@ test("Apple Health page searches HCA drug list and filters to medications needin
   const spokanePump = drugTable(pdl, "Insulin Pump", { filter: "d", data, plans: plansFor(data, "Spokane") });
   assert.match(spokanePump, /Compare 4 plans’ rules/);
   assert.ok(!spokanePump.includes("UnitedHealthcare"));
+});
+
+test("failed or unmatched Apple Health drug lookup never shows $0.00", async () => {
+  const { appleEstimate } = await import("../site/wa/king/apple-plan.js");
+  const errHtml = appleEstimate(data, "King", "molina", { id: "rx_armour", name: "Armour Thyroid", group: "rx" }, { pdl: null, pdlState: "error", fullPrice: 43.81 });
+  assert.match(errHtml, /Unknown/);
+  assert.match(errHtml, /data-retry-pdl/);
+  assert.ok(!errHtml.includes("$0.00"));
+
+  const unmatchedHtml = appleEstimate(data, "King", "molina", { id: "rx_unknown_xyz", name: "Unknown Drug", group: "rx" }, { pdl: { curated: {} }, pdlState: "ready", fullPrice: 50 });
+  assert.match(unmatchedHtml, /Check with plan/);
+  assert.ok(!unmatchedHtml.includes("$0.00"));
+});
+
+test("King County ZoomCare Shoreline uses ZIP 98133 and exists in zips.json", () => {
+  const clinics = JSON.parse(readFileSync(new URL("../site/wa/king/data/clinics.json", import.meta.url)));
+  const zips = JSON.parse(readFileSync(new URL("../site/wa/king/data/zips.json", import.meta.url)));
+  const zoom = clinics.find(c => c.n === "ZoomCare");
+  assert.ok(zoom);
+  assert.equal(zoom.z["98133"], "Shoreline");
+  assert.equal(zoom.z["98113"], undefined);
+  assert.ok(zips["98133"]);
 });

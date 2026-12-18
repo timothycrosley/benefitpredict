@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "scripts" / "apple_health.json"
-OUT = ROOT / "site" / "wa" / "apple-health" / "data" / "plans.json"
+OUT = ROOT / "site" / "wa" / "apple-health" / "plans.json"
 KINDS = {"published", "effective", "retrieved"}
 # Codes the reviewed Wellpoint cells say are, or are not, on its list. Numbers only.
 WELLPOINT_CODES = {

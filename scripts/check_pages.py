@@ -6,7 +6,7 @@ from pathlib import Path
 SITE = Path(__file__).resolve().parents[1] / "site"
 # Project budget based on the last successful deployment, not a promise from Pages.
 MAX_BYTES = 1_068_000_000
-SNAPSHOT = "a004586ec6ac7c716cda9c50bea9980b66a136cdc78b501f8a0115efe49262c7"
+SNAPSHOT = "97e3327f76f520218399894befc8ad17dbb412b3777b4d869cc5faacdc6f4463"
 
 
 def inventory(root):

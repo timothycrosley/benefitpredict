@@ -86,24 +86,34 @@ const DRUG = {
 };
 
 /** What someone on this Apple Health plan could owe for one service or drug, and what to check first. */
-export function appleEstimate(data, county, id, it, { pdl = null, fullPrice = null } = {}) {
+export function appleEstimate(data, county, id, it, { pdl = null, pdlState = pdl ? "ready" : "loading", fullPrice = null } = {}) {
   const plan = applePlan(data, county, id);
   if (!plan) return "";
   const usd = (n) => n.toLocaleString("en-US", { style: "currency", currency: "USD" });
   const rows = [];
-  let owe = 0, unknown = false;
+  let owe = 0, amountText = null;
   if (it.group === "rx") {
-    const hit = pdl?.curated?.[it.id];
-    if (!hit) {
-      unknown = !pdl;
-      rows.push(pdl ? `<p class="note">This drug isn’t matched in HCA’s drug list. Ask the pharmacy or plan whether it’s covered.</p>`
-        : `<p class="small muted">Checking HCA’s drug list…</p>`);
+    if (pdlState === "error") {
+      amountText = "Unknown";
+      rows.push(`<p class="note">HCA’s drug list couldn’t load, so coverage and cost are unknown. <button type="button" class="link" data-retry-pdl>Try again</button></p>`);
+    } else if (pdlState !== "ready" || !pdl) {
+      amountText = "…";
+      rows.push(`<p class="small muted">Checking HCA’s drug list…</p>`);
     } else {
-      const [cls, label, text] = DRUG[hit[0]] || DRUG.d;
-      if (hit[0] === "n") owe = fullPrice ?? 0;
-      rows.push(`<p><span class="pa ${cls}">${esc(label)}</span> ${esc(hit[1])}. ${hit[0] === "n"
-        ? `Apple Health doesn’t cover it${fullPrice ? `, so you could pay about ${usd(fullPrice)}` : ""}. Ask your prescriber about a covered alternative.`
-        : esc(text)} <a class="cite small" href="${esc(pdl.source)}" target="_blank" rel="noreferrer">HCA drug list · ${esc(pdl.effective)}</a></p>`);
+      const hit = pdl.curated?.[it.id];
+      if (!hit) {
+        amountText = "Check with plan";
+        rows.push(`<p class="note">This drug isn’t matched in HCA’s drug list. Ask the pharmacy or plan whether it’s covered.</p>`);
+      } else {
+        const [cls, label, text] = DRUG[hit[0]] || DRUG.d;
+        if (hit[0] === "n") {
+          owe = fullPrice ?? 0;
+          if (!fullPrice) amountText = "Full price";
+        }
+        rows.push(`<p><span class="pa ${cls}">${esc(label)}</span> ${esc(hit[1])}. ${hit[0] === "n"
+          ? `Apple Health doesn’t cover it${fullPrice ? `, so you could pay about ${usd(fullPrice)}` : ""}. Ask your prescriber about a covered alternative.`
+          : esc(text)} <a class="cite small" href="${esc(pdl.source)}" target="_blank" rel="noreferrer">HCA drug list · ${esc(pdl.effective)}</a></p>`);
+      }
     }
   }
   const service = paService(it);
@@ -120,7 +130,7 @@ export function appleEstimate(data, county, id, it, { pdl = null, fullPrice = nu
   }
   return `<article class="eob">
     <header><div><h2>${esc(it.name)}</h2><p>Apple Health · ${esc(plan.name)}</p></div><span class="stamp">Estimate, not a bill</span></header>
-    <p class="owe"><span>You could owe</span><strong>${unknown ? "…" : usd(owe)}</strong></p>
+    <p class="owe"><span>You could owe</span><strong>${amountText ?? usd(owe)}</strong></p>
     <p>${esc(data.costs.detail)} ${cite(data, data.costs.sources)}</p>
     ${rows.join("")}
     ${!service && it.group !== "rx" && !guide ? `<p class="small">Check with ${esc(plan.name)} that this service is covered and whether it needs approval.</p>` : ""}

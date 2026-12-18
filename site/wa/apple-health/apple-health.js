@@ -181,7 +181,7 @@ export function regionNote(data, county) {
 
 if (typeof document !== "undefined") {
   const $ = id => document.getElementById(id);
-  const data = await fetch("./data/plans.json").then(r => r.json());
+  const data = await fetch("./plans.json").then(r => r.json());
   const counties = Object.keys(data.counties);
   const slug = c => c.toLowerCase().replaceAll(" ", "-");
   for (const c of counties) $("county").add(new Option(c + " County", c));
@@ -193,7 +193,7 @@ if (typeof document !== "undefined") {
   let pdl = null, pdlLoading = null;
   const loadPdl = () => {
     if (pdl || pdlLoading) return pdlLoading;
-    pdlLoading = fetch("./data/pdl.json").then(r => r.ok ? r.json() : Promise.reject())
+    pdlLoading = fetch("./pdl.json").then(r => r.ok ? r.json() : Promise.reject())
       .then(d => { pdl = d; renderDrugs(); }, () => { $("rx").innerHTML = `<p class="note">HCA’s drug list couldn’t load. Refresh to try again.</p>`; });
     return pdlLoading;
   };

@@ -15,7 +15,7 @@ import { rewardProgram } from "./rewards.js";
 import { privateComparison, evidence, matches, hsaEstimate, reconcile, crossing } from "./insights.js?v=3570096792";
 import { householdError, parseAges } from "./inputs.js?v=17dc044e63";
 import * as E from "./engine.js?v=45ae887ad6";
-import { appleCompareView, appleEstimate, appleId, appleOptions, applePanel, applePlan, appleValue, appleWhere, coverageGroups, formatAges, groupSwitcher } from "./apple-plan.js?v=887a7362ac";
+import { appleCompareView, appleEstimate, appleId, appleOptions, applePanel, applePlan, appleValue, appleWhere, coverageGroups, formatAges, groupSwitcher } from "./apple-plan.js?v=d58d13b1fd";
 
 const county = document.body.dataset.county || "King";
 const isKing = county === "King";
@@ -71,7 +71,14 @@ let state = {
 // Session controls. Only the pregnancy selection can be saved locally.
 const ui = { group: { have: "", choose: "" }, query: { have: "", choose: "" }, clinicQuery: "", miles: "", moreClinics: 0, morePlans: false, keepQuery: "", keepAll: true, noFederal: false, pregnant: false, pregnantAge: null, pregnancyEnded: false, apple: "", chooseGroup: "" };
 // An Apple Health choice is an eligibility answer: kept for the session, saved only with Remember my details, never in links.
-let pdl = null, pdlLoading = null;
+let pdl = null, pdlState = "idle";
+function loadPdl(onDone) {
+  if (pdlState === "ready" || pdlState === "loading") return;
+  pdlState = "loading";
+  fetch("../apple-health/pdl.json").then(r => r.ok ? r.json() : Promise.reject())
+    .then(d => { pdl = d; pdlState = "ready"; }, () => { pdl = null; pdlState = "error"; })
+    .then(onDone);
+}
 let books, book, destinations, care, items, clinics, clinicByName, zips, meta, carrierIndex, appleHealth;
 let marketplace, community, hospitalRates, practices;
 let pharmacies, stores, finders, areas, leads, complaints;
@@ -98,6 +105,20 @@ function setMine(change, year = state.year) { state.mine[year] = { ...mine(year)
 const planLabel = (p) => `${carrier(p.carrier).name} ${p.name}`;
 
 let remember = true;
+let temporaryLink = false;
+function savingAllowed() {
+  try { return localStorage.getItem(OPT_OUT) !== "1"; } catch { return false; }
+}
+function clearSavedHouseholds() {
+  try {
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && (k === "benefitpredict.v2" || /^benefitpredict\.wa\..+\.v2$/.test(k))) keys.push(k);
+    }
+    for (const k of keys) localStorage.removeItem(k);
+  } catch { /* storage unavailable */ }
+}
 function storeDetails() {
   const pregnancy = ui.pregnant ? { age: pregnantAdult(), ended: ui.pregnancyEnded } : undefined;
   const grouping = careExamples.snapshot();
@@ -105,6 +126,8 @@ function storeDetails() {
 }
 
 function save() {
+  if (temporaryLink) return;
+  if (!savingAllowed()) { remember = false; return; }
   if (!remember) return;
   try { storeDetails(); } catch { /* private browsing: just don't remember */ }
 }
@@ -176,22 +199,34 @@ async function offlineSnapshot() {
   const prices = await load("clinic-prices");
   const services = [...items.values()].map(it => {
     const listed = E.asListed(plan, E.byVideo(plan, it, false));
-    const { benefit, cash, facility, free, insulin, noChargeExam, preventive, rule, uncovered, any_generic, found } = listed;
+    const { benefit, cash, facility, free, insulin, noChargeExam, preventive, rule, uncovered, any_generic, found, visitRow } = listed;
+    const visitMap = new Map();
+    if (it.visit) {
+      for (const row of prices[it.visit] || []) {
+        const rate = rateFor(row, network);
+        if (rate.price && !rate.blueCard) visitMap.set(row[0], rate.price);
+      }
+    }
     const sites = [];
     for (const row of prices[it.id] || []) {
       const rate = rateFor(row, network);
       if (!rate.price || rate.blueCard) continue;
       const clinic = clinics[row[0]];
       const fee = clinic.h ? it.hospital?.typical || 0 : 0;
-      sites.push([clinic.n + " · " + clinic.c, rate.price,
+      const visitPrice = visitRow ? visitMap.get(row[0]) || 0 : 0;
+      const entry = [clinic.n + " · " + clinic.c, rate.price,
         (rate.est ? "Estimated clinic price from other schedules." : "Published clinic price.") +
-        (fee ? " Includes a modeled hospital charge in the estimate." : ""), fee]);
+        (fee ? " Includes a modeled hospital charge in the estimate." : ""), fee];
+      if (visitPrice) entry.push(visitPrice);
+      sites.push(entry);
     }
     sites.sort((a,b) => a[1] - b[1]);
+    const office = visitRow && listed.visitPrice ? E.priceFor({ price: listed.visitPrice }, network) : 0;
     const rates = it.price?.[network];
     const source = it.group === "rx" ? "Estimated pharmacy price" : rates?.statewide
       ? "Washington price estimate" : rates && rates.n < 3 ? "Limited pricing data · approximate price" : "Typical area price";
     const note = [
+      office && "Includes the office visit billed with this procedure.",
       facility && "The total includes a modeled facility charge.",
       found?.pa && "Preapproval required. The estimate assumes approval.",
       found?.st && "Step therapy applies.", found?.ql && "Quantity limits apply.",
@@ -199,12 +234,15 @@ async function offlineSnapshot() {
       it.group === "rx" && !any_generic && !uncovered && found?.tier == null && "Drug coverage unverified. Confirm the tier and restrictions.",
       found?.conditional, design.assumed?.includes(benefit) && "Estimated using a similar benefit."
     ].filter(Boolean).join(" ");
-    return {
+    const used = { benefit, cash, facility, free, insulin, noChargeExam, preventive, rule, uncovered, any_generic };
+    if (visitRow) used.visitRow = visitRow;
+    const out = {
       name: it.name, terms: [...(it.codes || []), care.groups[it.group], it.aliases || ""].join(" "),
-      used: { benefit, cash, facility, free, insulin, noChargeExam, preventive, rule, uncovered, any_generic },
-      price: E.priceFor(it, network), fee: facility ? care.facility[facility].typical : 0,
+      used, price: E.priceFor(it, network), fee: facility ? care.facility[facility].typical : 0,
       sites, source, note
     };
+    if (office) out.office = office;
+    return out;
   });
   return {
     region: "WA-" + county, area: localLabel + ", WA", year, variant, built: meta.built, id: plan.id,
@@ -422,13 +460,12 @@ function drawAppleHave(token) {
   ui.benefitKey = "apple:" + ui.apple;
   if (ui.pickerPlan !== null) { ui.pickerPlan = null; drawOptions("have"); }
   save();
-  if (it.group === "rx" && !pdl && !pdlLoading) {
-    pdlLoading = fetch("../apple-health/data/pdl.json").then(r => r.ok ? r.json() : Promise.reject()).then(d => { pdl = d; }, () => { pdl = { curated: {}, source: "", effective: "" }; })
-      .then(() => { if (ui.apple && state.mode === "have") drawHave(); });
+  if (it.group === "rx" && pdlState === "idle") {
+    loadPdl(() => { if (ui.apple && state.mode === "have") drawHave(); });
   }
   if (token !== drawToken) return;
   const fullPrice = it.group === "rx" && Number.isFinite(it.price) ? Math.min(it.price, it.cash ?? it.price) : null;
-  $("eob").innerHTML = appleEstimate(appleHealth, county, ui.apple, it, { pdl, fullPrice });
+  $("eob").innerHTML = appleEstimate(appleHealth, county, ui.apple, it, { pdl, pdlState, fullPrice });
   $("where").innerHTML = appleWhere(appleHealth, county, ui.apple);
 }
 
@@ -562,7 +599,7 @@ function drawScenarios(sc) {
   const range = sc.high - sc.low >= 1;
   return `<section class="scenarios">
     <h3>Most likely ${usd(sc.likely)}${range ? ` <span>· could be ${usd0(sc.low)} to ${usd0(sc.high)}</span>` : ""}</h3>
-    ${sc.list.length > 1 ? `<p class="small muted">What you’d pay at ${sc.at} depends on how the bill is coded:</p>
+    ${sc.list.length > 1 ? `<p class="small muted">What you could owe at ${sc.at} depends on how the bill is coded:</p>
     <table class="scen"><tbody>${sc.list.map((x) => `<tr class="${x.likely ? "likely" : ""}"><th scope="row">${esc(x.label)}${x.likely ? ' <span class="tag">Most likely</span>' : ""}<br /><small>${esc(x.detail)}</small></th><td>${x.low != null && Math.abs(x.low - x.owe) >= 1 ? `${usd0(x.low)}–${usd0(x.owe)}` : usd(x.owe)}</td></tr>`).join("")}</tbody></table>` : ""}
     ${sc.ask.length ? `<h4>Ask before you go</h4><ul>${sc.ask.map((q) => `<li>${esc(q)}</li>`).join("")}</ul>` : ""}
   </section>`;
@@ -1318,10 +1355,8 @@ function drawChoose() {
   save();
   if (activeGroup === "apple" && appleHealth) {
     const careItems = Object.keys(state.care).map(item);
-    if (careItems.some(it => it.group === "rx") && !pdl && !pdlLoading) {
-      pdlLoading = fetch("../apple-health/data/pdl.json").then(r => r.ok ? r.json() : Promise.reject())
-        .then(d => { pdl = d; }, () => { pdl = { curated: {}, source: "", effective: "" }; })
-        .then(() => { if (state.mode === "choose") drawChoose(); });
+    if (careItems.some(it => it.group === "rx") && pdlState === "idle") {
+      loadPdl(() => { if (state.mode === "choose") drawChoose(); });
     }
     ui.peek = `Apple Health · ${formatAges(groups.apple)}`;
     drawPeek();
@@ -1754,6 +1789,12 @@ function wire() {
   $("eob").addEventListener("reset", e => { e.target.querySelector("[role=status]").textContent = ""; });
   $("guides").hidden = false;
   document.addEventListener("click", event => {
+    if (event.target.closest("[data-retry-pdl]")) {
+      pdlState = "idle";
+      loadPdl(() => { if (state.mode === "have") drawHave(); else if (state.mode === "choose") drawChoose(); });
+      if (state.mode === "have") drawHave();
+      return;
+    }
     if (event.target.closest("[data-open-map]")) {
       ui.openClinics = true;
       state.mode = "find";
@@ -1782,7 +1823,7 @@ function wire() {
   $("reset").onclick = () => {
     modal("Reset your estimates?", `<p>This clears both calculators and any details saved in this browser.</p><button class="btn" id="confirm-reset">Clear and start over</button>`);
     $("confirm-reset").onclick = () => {
-      try { localStorage.removeItem(STORE); } catch { /* storage blocked */ }
+      clearSavedHouseholds();
       history.replaceState(null, "", location.pathname);
       location.reload();
     };
@@ -2051,7 +2092,7 @@ try {
     load("area-leads").catch(() => null),
     load("complaints").catch(() => null),
     ...["marketplace", "community", "hospital-prices", "rx-identity", "meps"].map(name => load(name).catch(() => null)),
-    fetch("../apple-health/data/plans.json").then(r => r.ok ? r.json() : null).catch(() => null),
+    fetch("../apple-health/plans.json").then(r => r.ok ? r.json() : null).catch(() => null),
   ]);
 
   for (const s of pharmacies?.rows || []) s.finders = finders?.matches[storeKey(s)];
@@ -2076,8 +2117,9 @@ try {
     if (it.twin && identity?.drugs?.[it.id]?.equivalent === it.twin) it.twinItem = items.get(it.twin);
   }
   const fromLink = /^#%7b/i.test(location.hash);
+  temporaryLink = fromLink;
   let raw = null;
-  try { remember = localStorage.getItem(OPT_OUT) !== "1"; } catch { remember = false; }
+  remember = savingAllowed();
   if (fromLink) {
     try { raw = JSON.parse(decodeURIComponent(location.hash.slice(1))); } catch { /* use defaults */ }
     history.replaceState(null, "", location.pathname);
@@ -2103,6 +2145,9 @@ try {
   ui.group.have = items.get(state.item).group;
   $("status").hidden = true;
   fillInputs(); drawPicker("have"); drawPicker("choose"); drawAbout(); wire(); drawMode();
+  window.addEventListener("storage", e => {
+    if (e.key === OPT_OUT || e.key === null) remember = savingAllowed();
+  });
   window.addEventListener("hashchange", showPage);
   showPage();
 } catch (err) {
@@ -2196,10 +2241,12 @@ function showAppeals() {
 }
 
 function privacySettings() {
+  const savingNow = !temporaryLink && remember && savingAllowed();
   modal("Your privacy", `<p>Calculations run in this browser. Clinic prices download together, so the request doesn’t name the service. Its host can log file requests and IP addresses.</p>
     <p>Map searches and distance calculations stay in your browser. Selecting Directions opens Google Maps with the facility address.</p>
-    <label class="check"><input type="checkbox" id="remember" ${remember ? "checked" : ""}> Remember my details on this device</label>
-    <p class="small">Saved on this device by default so your entries stay if you refresh. Includes ages, income, pregnancy selection, Apple Health choice, selected examples, care assignments, timing, reward settings, care, providers, pharmacies, travel states, ZIP code and spending. Turn this off on shared devices to remove saved details and stop saving. The federal tax credit eligibility answer is never saved.</p>
+    ${temporaryLink ? '<p class="note">You’re viewing a shared link. Your own saved details were left untouched. Check the box below if you want to save this comparison instead.</p>' : ""}
+    <label class="check"><input type="checkbox" id="remember" ${savingNow ? "checked" : ""}> Remember my details on this device</label>
+    <p class="small">Saved on this device by default so your entries stay if you refresh. Includes ages, income, pregnancy selection, Apple Health choice, selected examples, care assignments, timing, reward settings, care, providers, pharmacies, travel states, ZIP code and spending. Turn this off on shared devices to remove saved details across all Washington counties and stop saving. The federal tax credit eligibility answer is never saved.</p>
     <p class="small">Offline plans are separate. Manage them in the <a href="/offline/">offline app</a>. Delete downloaded files separately.</p>
     <button class="link" id="forget">Remove saved details</button>
     <p role="status" id="saved"></p><a href="./terms.html">Terms of use</a>`);
@@ -2212,13 +2259,15 @@ function privacySettings() {
       if (e.target.checked) {
         localStorage.removeItem(OPT_OUT);
         remember = true;
+        temporaryLink = false;
         storeDetails();
       } else {
-        localStorage.removeItem(STORE);
+        clearSavedHouseholds();
         localStorage.setItem(OPT_OUT, "1");
         remember = false;
+        temporaryLink = false;
       }
-      $("saved").textContent = remember ? "Saving enabled." : "Saved details removed. Saving disabled on this device.";
+      $("saved").textContent = remember ? "Saving enabled." : "Saved details removed across all counties. Saving disabled on this device.";
     } catch {
       e.target.checked = remember;
       $("saved").textContent = "Browser storage is unavailable.";

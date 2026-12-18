@@ -7,6 +7,7 @@ import unittest
 BUILD = Path(__file__).resolve().parents[1] / "build/python-rates"
 
 
+@unittest.skipUnless(BUILD.exists(), "built wheels not present in checkout")
 class WheelTests(unittest.TestCase):
     def install_and_run(self, extra, script):
         directory = BUILD / ("wheels" if extra else "nationwide")
