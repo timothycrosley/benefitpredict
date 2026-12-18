@@ -41,5 +41,17 @@ any push, upload, deploy, material spending or external publication.
 - Retired Goal 3 material is archived outside the repo. Do not restore or
   resume it unless the owner asks.
 
+## Client-side household storage decision (2026-12-17)
+
+- Save household inputs locally in browser `localStorage` by default so users
+  do not lose their setup across refreshes or visits. Data never leaves the
+  user's device.
+- Provide a clear opt-out in Privacy (**Remember my details on this device** /
+  **Remove saved details**): turning it off deletes saved household data and
+  records only a boolean opt-out flag (`benefitpredict.no_remember`).
+- Never save the federal tax credit / immigration eligibility answer
+  (`noFederal`), and never include personal inputs in shared URLs by default
+  or restore sensitive local-only fields from URL hashes.
+
 Run `python3 scripts/check_pages.py` before publishing. See
 [hosting notes](docs/hosting.md).

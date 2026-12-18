@@ -29,6 +29,7 @@ const plural = (n, word) => `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" 
 
 const ambetterSource = "https://www.ambetterhealth.com/en/wa/json-file-directory/";
 const STORE = `benefitpredict.wa.${county.toLowerCase().replaceAll(" ", "-")}.v2`;
+const OPT_OUT = "benefitpredict.no_remember";
 // Only the original King County calculator may inherit the old opt-in settings.
 try {
   const previous = isKing ? localStorage.getItem("benefitpredict.v2") : null;
@@ -96,7 +97,7 @@ const mine = (year = state.year) => ({ plan: initialPlan(year), csr: "", paid: 0
 function setMine(change, year = state.year) { state.mine[year] = { ...mine(year), ...change }; }
 const planLabel = (p) => `${carrier(p.carrier).name} ${p.name}`;
 
-let remember = false;
+let remember = true;
 function storeDetails() {
   const pregnancy = ui.pregnant ? { age: pregnantAdult(), ended: ui.pregnancyEnded } : undefined;
   const grouping = careExamples.snapshot();
@@ -109,7 +110,7 @@ function save() {
 }
 
 /** Only accept known keys with sane values, since links can be edited by hand. */
-function restore(raw) {
+function restore(raw, localSave = false) {
   if (!raw || typeof raw !== "object") return;
   const next = { ...state };
   for (const key of Object.keys(state)) if (raw && key in raw && (raw[key] !== null && (typeof raw[key] === typeof state[key] || state[key] === null))) next[key] = raw[key];
@@ -123,7 +124,7 @@ function restore(raw) {
     // Older saves kept the deductible ("spent") and out-of-pocket ("oop") amounts apart.
     const paid = Math.max(dollars(m.paid), dollars(m.spent), dollars(m.oop));
     const met = m.met ?? (dollars(m.spent) && dollars(m.oop) > dollars(m.spent) ? m.spent : null);
-    const progress = remember ? {
+    const progress = localSave ? {
       rxDeductible: Math.min(paid, dollars(m.rxDeductible)),
       firstVisits: Array.isArray(m.firstVisits) ? m.firstVisits.slice(0, 3).map(n => Math.floor(dollars(n))) : [],
       visits: { pt: Math.floor(dollars(m.visits?.pt)), chiro: Math.floor(dollars(m.visits?.chiro)) },
@@ -143,7 +144,7 @@ function restore(raw) {
   next.care = Object.fromEntries(Object.entries(next.care || {}).filter(([id, n]) => items.has(id) && Number.isFinite(n) && n >= 1).map(([id, n]) => [id, Math.min(365, Math.round(n))]));
   // Preserve the prescription count in legacy example saves without implying a diagnosis.
   if (JSON.stringify(next.care) === '{"physical":1,"pcp":2,"panel":1,"rx_sertraline":12}') next.care = { ...quick["Mostly healthy"], rx_generic:12 };
-  next.family = cleanFamily(remember ? raw.family : null, next.care);
+  next.family = cleanFamily(localSave ? raw.family : null, next.care);
   next.tier = Object.fromEntries(Object.entries(next.tier || {}).filter(([id, t]) => items.has(id.split(":")[2]) && [1, 2, 3, 4].includes(t)));
   // Saved by name, not position: positions change whenever the data is rebuilt.
   if (!clinicByName.has(next.clinic)) next.clinic = null;
@@ -2074,28 +2075,31 @@ try {
   for (const it of care.drugs) {
     if (it.twin && identity?.drugs?.[it.id]?.equivalent === it.twin) it.twinItem = items.get(it.twin);
   }
+  const fromLink = /^#%7b/i.test(location.hash);
   let raw = null;
-  if (/^#%7b/i.test(location.hash)) {
+  try { remember = localStorage.getItem(OPT_OUT) !== "1"; } catch { remember = false; }
+  if (fromLink) {
     try { raw = JSON.parse(decodeURIComponent(location.hash.slice(1))); } catch { /* use defaults */ }
     history.replaceState(null, "", location.pathname);
-  } else {
-    try { raw = JSON.parse(localStorage.getItem(STORE)); remember = raw?.remember === true; } catch { /* storage unavailable */ }
+  } else if (remember) {
+    try { raw = JSON.parse(localStorage.getItem(STORE)); } catch { /* storage unavailable */ }
   }
-  restore(raw);
+  const localSave = remember && !fromLink;
+  restore(raw, localSave);
   await revalidateDoctors();
   if (doctors) loadPractices();
   $("demo").hidden = Boolean(raw && !raw.demo);
   if (raw?.demo) $("demo").textContent = "Example household. ";
-  careExamples = restoreExamples(state.care, remember ? raw?.grouping : null);
-  // Only restore sensitive answers from an opted-in local save, never from a URL.
-  if (remember && typeof raw?.pregnancy?.ended === "boolean") {
+  careExamples = restoreExamples(state.care, localSave ? raw?.grouping : null);
+  // Only restore sensitive answers from local storage, never from a URL.
+  if (localSave && typeof raw?.pregnancy?.ended === "boolean") {
     ui.pregnant = true;
     ui.pregnancyEnded = raw.pregnancy.ended;
     ui.pregnantAge = raw.pregnancy.age;
     $("eligibility").open = true;
   }
   if (raw?.keepAll === false) ui.keepAll = false;
-  if (remember && typeof raw?.apple === "string" && applePlan(appleHealth, county, raw.apple)) ui.apple = raw.apple;
+  if (localSave && typeof raw?.apple === "string" && applePlan(appleHealth, county, raw.apple)) ui.apple = raw.apple;
   ui.group.have = items.get(state.item).group;
   $("status").hidden = true;
   fillInputs(); drawPicker("have"); drawPicker("choose"); drawAbout(); wire(); drawMode();
@@ -2195,7 +2199,7 @@ function privacySettings() {
   modal("Your privacy", `<p>Calculations run in this browser. Clinic prices download together, so the request doesn’t name the service. Its host can log file requests and IP addresses.</p>
     <p>Map searches and distance calculations stay in your browser. Selecting Directions opens Google Maps with the facility address.</p>
     <label class="check"><input type="checkbox" id="remember" ${remember ? "checked" : ""}> Remember my details on this device</label>
-    <p class="small">This includes ages, income, pregnancy selection, selected examples, care assignments, timing, reward settings, care, providers, pharmacies, travel states, ZIP code and spending. Leave this off on shared devices. Turning it off removes previously saved details. The federal tax credit eligibility answer is never saved.</p>
+    <p class="small">Saved on this device by default so your entries stay if you refresh. Includes ages, income, pregnancy selection, Apple Health choice, selected examples, care assignments, timing, reward settings, care, providers, pharmacies, travel states, ZIP code and spending. Turn this off on shared devices to remove saved details and stop saving. The federal tax credit eligibility answer is never saved.</p>
     <p class="small">Offline plans are separate. Manage them in the <a href="/offline/">offline app</a>. Delete downloaded files separately.</p>
     <button class="link" id="forget">Remove saved details</button>
     <p role="status" id="saved"></p><a href="./terms.html">Terms of use</a>`);
@@ -2205,10 +2209,16 @@ function privacySettings() {
   };
   $("remember").onchange = e => {
     try {
-      if (e.target.checked) storeDetails();
-      else localStorage.removeItem(STORE);
-      remember = e.target.checked;
-      $("saved").textContent = remember ? "Saving enabled." : "Saved details removed.";
+      if (e.target.checked) {
+        localStorage.removeItem(OPT_OUT);
+        remember = true;
+        storeDetails();
+      } else {
+        localStorage.removeItem(STORE);
+        localStorage.setItem(OPT_OUT, "1");
+        remember = false;
+      }
+      $("saved").textContent = remember ? "Saving enabled." : "Saved details removed. Saving disabled on this device.";
     } catch {
       e.target.checked = remember;
       $("saved").textContent = "Browser storage is unavailable.";
