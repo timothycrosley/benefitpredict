@@ -9,7 +9,7 @@
   <link rel="icon" href="../king/mark.svg">
   <link rel="stylesheet" href="../king/styles.css">
   <link rel="stylesheet" href="../county.css">
-  <link rel="stylesheet" href="./apple-health.css?v=1e91e5b3da">
+  <link rel="stylesheet" href="./apple-health.css?v=6cb00b4990">
 </head>
 <body class="state">
   <header class="top"><div class="wrap">
@@ -66,6 +66,22 @@
 
     </section>
 
+    <section class="panel" aria-labelledby="rx-h">
+      <h2 id="rx-h">Does a medication need prior authorization?</h2>
+      <p class="small">All Apple Health plans use Washington HCA’s single Preferred Drug List, so prior authorization rules are the same across plans.</p>
+      <div class="rx-controls">
+        <div>
+          <label for="drug">Find a medication, generic or drug class</label>
+          <input id="drug" type="search" autocomplete="off" placeholder="Ozempic, Adderall, Vyvanse, ADHD, diabetes…">
+        </div>
+        <label class="check"><input id="pa-only" type="checkbox"> Only show medications that need prior authorization</label>
+      </div>
+      <div id="rx"></div>
+      <details class="more"><summary>About the Apple Health drug list</summary>
+        <p class="small">Results come from HCA’s weekly Apple Health Preferred Drug List. “Prior authorization” means your prescriber must request approval from your plan before the pharmacy can fill it. Supplies and medical-benefit items outside the preferred list may have extra plan rules. Always confirm the exact strength and form with your pharmacy or plan.</p>
+      </details>
+    </section>
+
     <section class="panel small about">
       <details class="more about-comparison"><summary><h2>About this comparison</h2></summary>
       <p>Plans offered by county come from the Health Care Authority’s (HCA) January 2026 service area map and matrix. Extra benefits come from each plan’s own value-added benefits page, checked on the date shown, and from HCA’s 2026 comparison chart. Prior authorization entries come from each plan’s published lists, guides and provider manuals. Each entry links its source and date.</p>
@@ -80,6 +96,6 @@
     <p>Information only, provided as is with no warranty. Not insurance, medical, or legal advice. BenefitPredict is independent and not run by any plan or the state.</p>
     <p><a href="../king/terms.html">Terms of use</a> · <a href="https://www.hca.wa.gov/free-or-low-cost-health-care/i-need-medical-dental-or-vision-care/apple-health-managed-care">HCA Apple Health managed care</a></p>
   </footer>
-  <script type="module" src="./apple-health.js?v=a9a47f55e1"></script>
+  <script type="module" src="./apple-health.js?v=3a4525da3d"></script>
 </body>
 </html>

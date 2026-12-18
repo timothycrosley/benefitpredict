@@ -32,3 +32,9 @@ details.more[open] > summary { margin-bottom: 8px; }
 .picks { display: flex; flex-wrap: wrap; gap: 6px; }
 .about-comparison { border-top: 0; }
 .about-comparison > summary h2 { display: inline; }
+.rx-controls { display: grid; gap: 8px; margin-bottom: 10px; }
+.rx-controls label:first-child { display: block; font-weight: 600; }
+.rx-controls input[type="search"] { margin-top: 4px; }
+.rx-table { min-width: 520px; table-layout: auto; }
+.rx-table tbody th { width: auto; font-weight: 600; }
+.drug-class, .drug-note { display: block; font-size: 12px; }

@@ -163,3 +163,23 @@ test("estimated Apple Health perks differentiate plans using published amounts a
   // Acupuncture/chiro care items credit CHPW's 20 covered visits
   assert.ok(estimatePerks("chpw", { ages: [40], careCounts: { chiro: 4 } }).total === 275 + 300);
 });
+
+test("Apple Health page searches HCA drug list and filters to medications needing prior auth", async () => {
+  const { COMMON_DRUGS, drugTable, matchDrugs } = await import("../site/wa/apple-health/apple-health.js");
+  const pdl = JSON.parse(readFileSync(new URL("../site/wa/apple-health/data/pdl.json", import.meta.url)));
+
+  const empty = drugTable(pdl, "", { paOnly: false });
+  assert.equal((empty.match(/data-drug=/g) || []).length, COMMON_DRUGS.length);
+
+  const paAll = matchDrugs(pdl, "", { paOnly: true });
+  assert.ok(paAll.total > 2000);
+  assert.ok(paAll.rows.every(r => r[3] === "p"));
+
+  const ozempic = drugTable(pdl, "Ozempic");
+  assert.match(ozempic, /Ozempic/);
+  assert.match(ozempic, /Prior authorization/);
+  assert.match(ozempic, /HCA Preferred Drug List/);
+
+  const none = drugTable(pdl, "zzznomatch", { paOnly: true });
+  assert.match(none, /No matching medication/);
+});
