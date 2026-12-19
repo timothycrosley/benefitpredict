@@ -7,15 +7,18 @@
 
 /* Top household income & person tabs bar */
 .household-bar {
-  background: rgb(255 255 255 / .78);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: rgb(255 255 255 / .46);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
   color: var(--ink);
-  border: 1px solid rgb(16 61 57 / .12);
+  border: 1px solid rgb(255 255 255 / .68);
   border-radius: 14px;
   padding: 14px 16px;
   margin: 0;
-  box-shadow: 0 2px 10px rgb(0 0 0 / .05);
+  box-shadow: 0 2px 12px rgb(16 61 57 / .06);
+}
+.household-bar input {
+  background: rgb(255 255 255 / .88);
 }
 .household-bar p { max-width: none; margin: 4px 0 0; font-size: 13px; }
 .household-bar a { color: var(--brand); }
