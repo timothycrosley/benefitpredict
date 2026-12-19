@@ -837,6 +837,7 @@ function drawPeopleBar() {
   const idx = state.people.findIndex(p => p.id === person.id);
   const tabs = $("people-tabs");
   if (!tabs) return;
+  $("people-tabs-bar")?.classList.toggle("is-multi", state.people.length > 1);
   const renderTab = (p, includeStatusBadge = false) => {
     const i = state.people.findIndex(x => x.id === p.id);
     const selectedTab = p.id === person.id;
@@ -1115,7 +1116,8 @@ function drawHouseholdTotal() {
 
   const rangeHtml = rangeBar({ best: least, expected: estimated, worst: most, unbounded }, scale, { showLabels: true });
 
-  bar.hidden = false;
+  const multiPerson = state.people.length > 1;
+  bar.hidden = !multiPerson;
   bar.classList.remove("is-collapsed");
   bar.classList.toggle("is-open", dockCollapsed);
   bar.innerHTML = `${popoverHtml}
@@ -1132,7 +1134,7 @@ function drawHouseholdTotal() {
 
   const fullCard = $("hh-total-full");
   if (fullCard) {
-    fullCard.hidden = false;
+    fullCard.hidden = !multiPerson;
     fullCard.innerHTML = `<div class="hh-full-head">
         <h2>Whole-household 2027 estimate <span class="muted">(${esc(peopleLabel)})</span></h2>
         <span class="small muted">${esc(notes.join(" · "))}</span>
