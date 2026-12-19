@@ -8,7 +8,7 @@
     <meta name="description" content="Compare Cowlitz County marketplace plans, estimate your share of care and explore clinic prices. Free, open source and calculated in your browser." />
     <link rel="icon" href="../king/mark.svg" />
     <link rel="stylesheet" href="../king/styles.css?v=bf31dd30a1" />
-    <link rel="stylesheet" href="../king/family.css?v=20261218x" />
+    <link rel="stylesheet" href="../king/family.css?v=20261218aa" />
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://benefitpredict.org/wa/cowlitz/">
     <meta property="og:title" content="BenefitPredict · Cowlitz County, WA">
@@ -50,13 +50,27 @@
             </div>
             <div id="hh-summary" class="hh-summary small" aria-live="polite"></div>
           </div>
+          <div id="hh-fpl-gauge" class="hh-fpl-gauge" aria-live="polite" hidden></div>
           <div id="hh-total-bar" class="hh-total-bar" aria-live="polite" hidden></div>
           <div class="people-tabs-row">
             <div id="people-tabs" class="people-tabs" role="tablist" aria-label="People in household"></div>
             <button type="button" id="add-person" class="person-add">+ Add person</button>
+            <button type="button" id="open-wizard" class="person-wizard">Guided setup</button>
           </div>
           <div id="person-panel" class="person-config" role="tabpanel" aria-label="Selected person details">
-            <div class="person-fields">
+            <div class="person-compact-row">
+              <div class="person-compact-id" id="person-compact-summary"></div>
+              <div class="hh-field person-cov-field">
+                <span class="sr-only" id="person-coverage-label">Coverage</span>
+                <div id="person-coverage" class="cov-segment" role="group" aria-labelledby="person-coverage-label">
+                  <button type="button" data-cov="market" aria-pressed="true">Marketplace</button>
+                  <button type="button" data-cov="workplace" aria-pressed="false">Workplace</button>
+                  <button type="button" data-cov="none" aria-pressed="false">Uninsured</button>
+                </div>
+              </div>
+              <button type="button" id="toggle-person-edit" class="link person-edit-toggle" aria-expanded="false">Edit details ▾</button>
+            </div>
+            <div id="person-edit-details" class="person-fields" hidden>
               <div class="hh-field person-name-field">
                 <label for="person-name">Name</label>
                 <input id="person-name" type="text" maxlength="40" placeholder="Person 1" autocomplete="off" />
@@ -64,14 +78,6 @@
               <div class="hh-field person-age-field">
                 <label for="person-age">Age</label>
                 <input id="person-age" type="number" min="0" max="120" inputmode="numeric" />
-              </div>
-              <div class="hh-field person-cov-field">
-                <span class="field-label" id="person-coverage-label">Coverage</span>
-                <div id="person-coverage" class="cov-segment" role="group" aria-labelledby="person-coverage-label">
-                  <button type="button" data-cov="market" aria-pressed="true">Marketplace</button>
-                  <button type="button" data-cov="workplace" aria-pressed="false">Workplace</button>
-                  <button type="button" data-cov="none" aria-pressed="false">Uninsured</button>
-                </div>
               </div>
               <div class="person-preg-field" id="person-pregnant-wrap">
                 <label class="check person-check"><input id="person-pregnant" type="checkbox" /> Pregnant or gave birth in past 12 mo</label>
@@ -394,6 +400,6 @@
       <form method="dialog"><h2 id="modal-title"></h2><button aria-label="Close">×</button></form>
       <div id="modal-content"></div>
     </dialog>
-    <script type="module" src="../king/app.js?v=20261218y"></script>
+    <script type="module" src="../king/app.js?v=20261218aa"></script>
   </body>
 </html>

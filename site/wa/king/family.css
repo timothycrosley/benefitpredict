@@ -574,6 +574,330 @@
   background: var(--panel);
   max-height: 220px;
 }
+
+/* Compact person bar & Guided Setup button */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.person-wizard {
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 1px solid var(--brand);
+  border-radius: 10px;
+  background: var(--tint);
+  color: var(--brand);
+  font-size: 14px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.person-wizard:hover { background: var(--brand); color: var(--on-brand); }
+.person-compact-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.person-compact-id {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  min-width: 110px;
+}
+.person-compact-id span { font-weight: 400; color: var(--muted); }
+.person-edit-toggle {
+  margin-left: auto;
+  min-height: 40px;
+  font-size: 14px;
+}
+#person-edit-details {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+}
+
+/* Visual #1: FPL Eligibility Thermometer */
+.hh-fpl-gauge { margin-top: 10px; }
+.viz-fpl {
+  padding: 10px 12px 22px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+.viz-fpl-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+.viz-fpl-badge {
+  font-family: var(--num);
+  color: var(--brand);
+}
+.viz-fpl-status { color: var(--muted); }
+.viz-fpl-track {
+  position: relative;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--line);
+}
+.viz-fpl-zone {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  opacity: .55;
+}
+.viz-fpl-zone:first-child { border-radius: 5px 0 0 5px; }
+.viz-fpl-zone.zone-ah { background: #14b8a6; }
+.viz-fpl-zone.zone-csr { background: #0ea5e9; }
+.viz-fpl-zone.zone-aptc { background: #f59e0b; }
+.viz-fpl-zone.zone-full { background: var(--field); border-radius: 0 5px 5px 0; opacity: .35; }
+.viz-fpl-tick {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  background: var(--panel);
+}
+.viz-fpl-tick em {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-style: normal;
+  font-size: 11px;
+  font-family: var(--num);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.viz-fpl-tick.is-hit em { color: var(--brand); font-weight: 700; }
+.viz-fpl-pin {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--ink);
+  border: 3px solid var(--panel);
+  box-shadow: 0 0 0 2px var(--brand);
+  transform: translate(-50%, -50%);
+}
+
+/* Visual #2: Stacked Cost Composition Bar */
+.viz-comp { margin: 12px 0; }
+.viz-comp-bar, .viz-split-bar {
+  display: flex;
+  height: 12px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--line);
+  gap: 2px;
+}
+.viz-seg { display: block; height: 100%; }
+.seg-prem { background: var(--brand); }
+.seg-paid { background: #d97706; }
+.seg-rem { background: #f59e0b; opacity: .65; }
+.seg-plan { background: var(--brand); }
+.seg-you { background: var(--owe); }
+.viz-comp-legend, .viz-split-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.viz-comp-legend b, .viz-split-legend b { color: var(--ink); font-family: var(--num); }
+.swatch {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  margin-right: 5px;
+  vertical-align: -1px;
+}
+.viz-reward { color: var(--brand); }
+
+/* Visual #3: Unified Spending Journey (Deductible -> OOP Max) */
+.standing { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
+.viz-journey-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+.viz-journey-nums { font-size: 13px; color: var(--muted); }
+.viz-journey-nums b { color: var(--ink); font-family: var(--num); }
+.viz-journey-track {
+  position: relative;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--line);
+  overflow: hidden;
+}
+.viz-journey-paid {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  background: var(--brand);
+}
+.viz-journey-proj {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  background: repeating-linear-gradient(135deg, var(--brand) 0 4px, transparent 4px 8px);
+  opacity: .5;
+}
+.viz-journey-ded {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--panel);
+  box-shadow: 0 0 0 1px var(--ink);
+  transform: translateX(-50%);
+}
+.viz-journey-ded.is-met { box-shadow: 0 0 0 1px var(--brand); }
+.viz-journey-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted);
+  font-family: var(--num);
+}
+.viz-ded-label.is-met { color: var(--brand); font-weight: 700; }
+
+/* Visual #4: EOB Bill Split Bar */
+.viz-split { margin: 10px 0 14px; }
+
+/* Visual #5: Checklist Progress Bar */
+.viz-cl-prog { margin: 8px 0 10px; }
+.viz-cl-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+.viz-cl-head b { color: var(--ink); font-family: var(--num); }
+
+/* Guided Setup Wizard */
+.wiz-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0 0 12px;
+  border-bottom: 1px solid var(--line);
+}
+.wiz-step button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.wiz-step.is-current button { background: var(--brand); color: var(--on-brand); border-color: var(--brand); }
+.wiz-step.is-done button { border-color: var(--brand); color: var(--brand); background: var(--tint); }
+.wiz-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / .12);
+  font-size: 12px;
+}
+.wiz-presets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 8px;
+  margin: 10px 0 14px;
+}
+.wiz-preset, .wiz-care-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+  padding: 10px 12px;
+  border: 1px solid var(--field);
+  border-radius: 10px;
+  background: var(--panel);
+  min-height: 54px;
+}
+.wiz-preset:hover, .wiz-care-card:hover { background: var(--tint); border-color: var(--brand); }
+.wiz-preset span, .wiz-care-card span { font-size: 12px; color: var(--muted); }
+.wiz-care-card[aria-pressed="true"] {
+  background: var(--tint);
+  border-color: var(--brand);
+  box-shadow: inset 3px 0 0 var(--brand);
+}
+.wiz-care-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.wiz-people-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+.wiz-person-card {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+}
+.wiz-person-grid {
+  display: grid;
+  grid-template-columns: minmax(100px, 1fr) 74px minmax(185px, 1.4fr);
+  gap: 8px 10px;
+}
+.wiz-person-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+}
+.wiz-elig-preview { margin-top: 14px; }
+.wiz-elig-preview h3 { font-size: 14px; margin: 0 0 6px; }
+.wiz-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 620px) {
+  .wiz-person-grid { grid-template-columns: 1fr 82px; }
+  .wiz-person-grid label:last-child { grid-column: 1 / -1; }
+  .person-edit-toggle { margin-left: 0; }
+}
 .plan-overview-card h2 { margin: 0 0 8px; }
 .plan-overview-card h3 { margin: 16px 0 6px; font-size: 15px; }
 .plan-key-stats {

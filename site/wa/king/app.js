@@ -19,6 +19,8 @@ import { appleCompareView, appleEstimate, appleId, appleOptions, applePanel, app
 import { createCodeReader, guessBenefitRow, parseCodeQuery, renderCodeClinics, renderCodeEob, searchIndex } from "./code-lookup.js?v=40bbf24d6c";
 import { activePerson, activePregnancies, cleanPeople, createPerson, hasSelectedCoverage, isAppleHealthEligible, marketplacePeople, personLabel, personStatusBadge } from "./people.js?v=20261218w";
 import { fetchWorkplaceRate, findWorkplacePlans, renderWorkplaceEob, renderWorkplaceWhere } from "./ratecommons.js";
+import { billSplitBar, checklistProgressBar, costCompositionBar, fplThermometer, spendingJourney } from "./visuals.js?v=20261218z";
+import { openGuidedWizard } from "./wizard.js?v=20261218aa";
 import { waJson } from "../data-base.js?v=1e1b98af6e";
 
 const county = document.body.dataset.county || "King";
@@ -851,6 +853,11 @@ function drawPeopleBar() {
   if (document.activeElement !== $("person-age")) {
     $("person-age").value = person.age;
   }
+  const compactEl = $("person-compact-summary");
+  if (compactEl) {
+    const pregTxt = person.age >= 19 && person.pregnant !== "none" ? ` · ${person.pregnant === "now" ? "Pregnant" : "Postpartum"}` : "";
+    compactEl.innerHTML = `${esc(personLabel(person, idx))} <span>· age ${person.age}${esc(pregTxt)}</span>`;
+  }
   const activeIsApple = personAppleEligible(person);
   for (const b of $("person-coverage").querySelectorAll("[data-cov]")) {
     if (b.dataset.cov === "market") b.textContent = activeIsApple ? "Apple Health" : "Marketplace";
@@ -905,9 +912,21 @@ function drawPeopleBar() {
   if (wpCount) parts.push(`${wpCount} workplace`);
   if (noCount) parts.push(`${noCount} uninsured`);
   if (mCount && (wpCount || noCount)) parts.push(`${mCount} marketplace/Apple Health`);
+  const fplBox = $("hh-fpl-gauge");
   if (state.income !== "" && Number.isFinite(Number(state.income))) {
-    const fpl = Math.round((Number(state.income) / E.povertyLine(Math.max(state.size || 1, state.people.length))) * 100);
-    parts.push(`~${fpl}% FPL`);
+    const fpl = (Number(state.income) / E.povertyLine(Math.max(state.size || 1, state.people.length))) * 100;
+    parts.push(`~${Math.round(fpl)}% FPL`);
+    if (fplBox) {
+      fplBox.hidden = false;
+      fplBox.innerHTML = fplThermometer({
+        fpl,
+        hasKids: state.people.some(p => p.age < 19),
+        hasPregnant: state.people.some(p => p.age >= 19 && p.pregnant !== "none"),
+      });
+    }
+  } else if (fplBox) {
+    fplBox.hidden = true;
+    fplBox.innerHTML = "";
   }
   $("hh-summary").textContent = parts.join(" · ");
   drawHouseholdTotal();
@@ -1146,9 +1165,13 @@ function drawPlanChecklist(person) {
     </li>`;
   }).join("");
 
+  const totalVisits = entries.reduce((s, [, q]) => s + q, 0);
+  const totalDone = entries.reduce((s, [id, q]) => s + Math.min(q, completedCount(person, id)), 0);
+  const totalRecPaid = completedPaidTotal(person);
   const prevQuery = $("checklist-add-q")?.value || "";
   root.innerHTML = `<h3>${esc(label)}’s 2027 care checklist</h3>
     <p class="hint">Check off each visit or fill as you get it and adjust what you paid—it moves into “You’ve paid this year” and drops out of remaining estimates.</p>
+    ${checklistProgressBar({ done: totalDone, total: totalVisits, paid: totalRecPaid, usd0 })}
     ${entries.length ? `<ul class="checklist-items">${rowsHtml}</ul>` : '<p class="small muted" style="margin:10px 0">No expected care listed yet. Search below to add services or medicines.</p>'}
     <div class="checklist-add-wrap">
       <label for="checklist-add-q">Add expected care or medicine</label>
@@ -1271,6 +1294,7 @@ function drawPlanYearEstimate(person) {
   box.hidden = false;
   box.innerHTML = `<h2>Estimated 2027 cost · ${esc(planLabel(plan))}${esc(whoLabel)}</h2>
     ${rangeBar({ best: leastTotal, expected: estTotal, worst: mostTotal }, scale, { showLabels: true })}
+    ${costCompositionBar({ premium: row.premium, paid: paidSoFar, remaining: remEst, reward: row.reward, usd0 })}
     <table class="lines" style="margin-top:12px"><tbody>
       <tr><th scope="row">Plan premiums (${usd(row.monthly)}/mo × ${row.months} mo)</th><td>${usd(row.premium)}</td></tr>
       ${row.savings.credit ? `<tr class="sub"><th scope="row">Includes federal tax credit</th><td>−${usd(row.savings.credit * row.months)}</td></tr>` : ""}
@@ -1590,22 +1614,45 @@ async function drawHave() {
   else drawClinics(it, plan, design, prices, failed, visits);
 }
 
-/** Show how individual and shared family spending count toward deductibles and yearly limits. */
+/** Show unified Deductible -> OOP Max spending journey for individual and shared family. */
 function drawStanding(design) {
   const { plan } = myPlan();
   const st = activeFamilyStanding(plan, design);
   const now = st.years[st.activeIdx];
-  const bar = (label, value, max) => `<div><p class="small">${label}: <b>${usd0(value)}</b> of ${usd0(max)}${value >= max ? " ✓" : ""}</p><div class="meter"><i style="width:${max ? Math.min(100, (value / max) * 100) : 100}%"></i></div></div>`;
-  const activeName = st.count > 1 ? `${esc(personLabel(st.members[st.activeIdx], state.people.findIndex(p => p.id === st.members[st.activeIdx].id)))}’s ` : "";
-  const familyBars = st.count > 1 ? `
-    ${st.family.deductible ? bar(`Family deductible${st.family.estimated ? " (est.)" : ""}`, st.totals.deductible, st.family.deductible) : ""}
-    ${st.family.rxDeductible ? bar("Family drug deductible", st.totals.rxDeductible, st.family.rxDeductible) : ""}
-    ${bar(`Family out-of-pocket limit${st.family.estimated ? " (est.)" : ""}`, st.totals.oop, st.family.oop)}
-    <p class="small muted" style="grid-column:1/-1;margin:0 0 8px">Combined spending: ${st.members.map((m, i) => `${esc(personLabel(m, state.people.findIndex(p => p.id === m.id)))} ${usd0(st.years[i].oop)}`).join(" + ")} = <b>${usd0(st.totals.oop)}</b> toward ${usd0(st.family.oop)} family limit.</p>
-    ${st.totals.oop >= st.family.oop ? `<p class="done">Based on combined family spending, your household may have reached the shared family out-of-pocket limit. Covered in-network care could be $0 for everyone on this plan for the rest of ${state.year}.</p>` : ""}` : "";
-  $("standing").innerHTML = `${design.deductible ? bar(`${activeName}Deductible`, now.deductible, design.deductible) : ""}${design.rx_deductible ? bar(`${activeName}Drug deductible`, now.rxDeductible, design.rx_deductible) : ""}${bar(`${activeName}Out-of-pocket limit`, now.oop, design.oop_max)}
-    ${st.count === 1 && now.oop >= design.oop_max ? `<p class="done">Based on the amount entered, you may have reached your limit. You could owe $0 for covered in-network care for the rest of ${state.year}.</p>` : ""}
-    ${familyBars}`;
+  const active = st.members[st.activeIdx];
+  const activeName = st.count > 1 ? `${personLabel(active, state.people.findIndex(p => p.id === active.id))}’s spending` : "Your 2027 spending journey";
+  const remInd = groupBasket([active], [], true);
+  const projInd = remInd.length
+    ? E.simulate(plan, st.effectiveDesign, remInd, { fees: care.facility, level: state.level, video: state.byVideo, start: mine(), ages: [active.age] }).owe
+    : 0;
+  const indJourney = spendingJourney({
+    label: activeName,
+    deductible: design.deductible,
+    oopMax: design.oop_max,
+    paid: now.oop,
+    deductibleMet: now.deductible,
+    projectedRemaining: projInd,
+    usd0,
+  });
+  const familyJourney = st.count > 1 ? spendingJourney({
+    label: "Shared family spending journey",
+    deductible: st.family.deductible,
+    oopMax: st.family.oop,
+    paid: st.totals.oop,
+    deductibleMet: st.totals.deductible,
+    projectedRemaining: projInd,
+    estimated: st.family.estimated,
+    usd0,
+  }) : "";
+  const familyLine = st.count > 1
+    ? `<p class="small muted" style="margin:0">Combined: ${st.members.map((m, i) => `${esc(personLabel(m, state.people.findIndex(p => p.id === m.id)))} ${usd0(st.years[i].oop)}`).join(" + ")} = <b>${usd0(st.totals.oop)}</b> of ${usd0(st.family.oop)} family limit.</p>`
+    : "";
+  const doneBanner = st.count > 1 && st.totals.oop >= st.family.oop
+    ? `<p class="done">Based on combined family spending, your household may have reached the shared family out-of-pocket limit. Covered in-network care could be $0 for everyone on this plan for the rest of ${state.year}.</p>`
+    : (st.count === 1 && now.oop >= design.oop_max
+      ? `<p class="done">Based on the amount entered, you may have reached your limit. You could owe $0 for covered in-network care for the rest of ${state.year}.</p>`
+      : "");
+  $("standing").innerHTML = `${indJourney}${familyJourney}${familyLine}${doneBanner}`;
 }
 
 /** Each clinic's own office-visit price for the visit this procedure happens during: clinic index -> price. */
@@ -1756,6 +1803,7 @@ function drawEob(it, plan, design, chosen, visits = new Map()) {
       <p class="owe video"><span>You could owe by video</span><strong>${usd(video)}</strong></p>
     </div>
     <p>${videoTerms(plan)} Everything else on this page is for an in-person visit.</p>`}
+    ${billSplitBar({ allowed: E.sum(claims, "allowed"), owe, planPays: E.sum(claims, "planPays"), usd })}
     ${it.group !== "rx" && it.codes?.length === 1 ? cashComparison({ hospitalRates, extraCash: cashPrices, countySlug, code: it.codes[0], owe, multiPart: claims.length > 1 || Boolean(inVisit || it.facility) }) : ""}
     ${scenarios ? drawScenarios(scenarios) : ""}
     ${combined ? `<p class="small" id="scope-alternative">If the facility also billed the typical upper endoscopy fee of ${usd(care.facility.endoscopy.typical)}, your estimated total could be <strong>${usd(owe + E.claim(design, {...year}, "facility", care.facility.endoscopy.typical).owe)}</strong>. Ask whether your plan discounts the second scope or charges a separate copay.</p>` : ""}
@@ -3486,6 +3534,41 @@ function wire() {
     drawOptions("choose");
     drawMode();
   });
+  $("toggle-person-edit").addEventListener("click", () => {
+    const details = $("person-edit-details");
+    const open = details.hidden;
+    details.hidden = !open;
+    $("toggle-person-edit").setAttribute("aria-expanded", String(open));
+    $("toggle-person-edit").textContent = open ? "Done editing ▴" : "Edit details ▾";
+    if (open) $("person-name").focus();
+  });
+  $("open-wizard").addEventListener("click", () => {
+    saveActivePersonCare();
+    openGuidedWizard({
+      state,
+      items,
+      modal,
+      onUpdate: () => {
+        syncFromPeople();
+        loadActivePersonCare();
+        applyActivePersonPlan();
+        fillInputs();
+        drawPeopleBar();
+        drawModeTabs();
+      },
+      onFinish: () => {
+        syncFromPeople();
+        loadActivePersonCare();
+        applyActivePersonPlan();
+        const active = currentPerson();
+        state.mode = hasSelectedCoverage(active) ? "plan" : "choose";
+        fillInputs();
+        drawOptions("choose");
+        drawMode();
+        scrollTo({ top: 0, behavior: "smooth" });
+      },
+    });
+  });
   $("add-person").addEventListener("click", () => {
     if (state.people.length >= 12) return;
     saveActivePersonCare();
@@ -3496,6 +3579,9 @@ function wire() {
     if (state.people.length > state.size) state.size = Math.min(12, state.people.length);
     ui.rcSearch = { loading: false, results: [], error: "", query: "" };
     ui.rcRate = null;
+    $("person-edit-details").hidden = false;
+    $("toggle-person-edit").setAttribute("aria-expanded", "true");
+    $("toggle-person-edit").textContent = "Done editing ▴";
     drawOptions("choose");
     refreshActivePerson(false);
     $("person-age").focus();
