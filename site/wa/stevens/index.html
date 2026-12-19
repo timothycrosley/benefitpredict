@@ -8,7 +8,7 @@
     <meta name="description" content="Compare Stevens County marketplace plans, estimate your share of care and explore clinic prices. Free, open source and calculated in your browser." />
     <link rel="icon" href="../king/mark.svg" />
     <link rel="stylesheet" href="../king/styles.css?v=bf31dd30a1" />
-    <link rel="stylesheet" href="../king/family.css?v=20261218ac" />
+    <link rel="stylesheet" href="../king/family.css?v=20261218ad" />
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://benefitpredict.org/wa/stevens/">
     <meta property="og:title" content="BenefitPredict · Stevens County, WA">
@@ -36,7 +36,7 @@
         </div>
         <h1 id="calculator-title" tabindex="-1">What could care cost?</h1>
         <p>Compare marketplace plans, estimate care costs and find local providers.</p>
-        <section id="household-bar" class="household-bar" aria-label="Household income and people">
+        <section id="household-bar" class="household-bar" aria-label="Household income">
           <div class="hh-income-row">
             <div class="hh-field hh-income-field">
               <label for="income">2027 household income (MAGI)</label>
@@ -48,74 +48,74 @@
               <input id="size" type="number" min="1" max="12" inputmode="numeric" aria-describedby="size-hint" />
               <p class="hint" id="size-hint">People on your tax return</p>
             </div>
-            <div id="hh-summary" class="hh-summary small" aria-live="polite"></div>
-          </div>
-          <div class="people-tabs-row">
-            <div id="people-tabs" class="people-tabs" role="tablist" aria-label="People in household"></div>
-            <button type="button" id="add-person" class="person-add">+ Add person</button>
-            <button type="button" id="open-wizard" class="person-wizard">Guided setup</button>
-          </div>
-          <div id="person-panel" class="person-config" role="tabpanel" aria-label="Selected person details">
-            <div class="person-compact-row">
-              <div class="person-compact-id" id="person-compact-summary"></div>
-              <div class="hh-field person-cov-field">
-                <span class="sr-only" id="person-coverage-label">Coverage</span>
-                <div id="person-coverage" class="cov-segment" role="group" aria-labelledby="person-coverage-label">
-                  <button type="button" data-cov="market" aria-pressed="true">Marketplace</button>
-                  <button type="button" data-cov="workplace" aria-pressed="false">Workplace</button>
-                  <button type="button" data-cov="none" aria-pressed="false">Uninsured</button>
-                </div>
-              </div>
-              <button type="button" id="toggle-person-edit" class="link person-edit-toggle" aria-expanded="false">Edit details ▾</button>
-            </div>
-            <div id="person-edit-details" class="person-fields" hidden>
-              <div class="hh-field person-name-field">
-                <label for="person-name">Name</label>
-                <input id="person-name" type="text" maxlength="40" placeholder="Person 1" autocomplete="off" />
-              </div>
-              <div class="hh-field person-age-field">
-                <label for="person-age">Age</label>
-                <input id="person-age" type="number" min="0" max="120" inputmode="numeric" />
-              </div>
-              <div class="person-preg-field" id="person-pregnant-wrap">
-                <label class="check person-check"><input id="person-pregnant" type="checkbox" /> Pregnant or gave birth in past 12 mo</label>
-                <select id="person-pregnant-when" aria-label="Pregnancy timing" hidden>
-                  <option value="now">Currently pregnant</option>
-                  <option value="ended">Ended in past 12 months</option>
-                </select>
-              </div>
-              <button type="button" id="remove-person" class="link person-remove" hidden>Remove</button>
-            </div>
-            <div id="workplace-bar" class="workplace-bar" hidden>
-              <div class="wp-search-row">
-                <div class="hh-field wp-query-field">
-                  <label for="rc-query">Find your employer or workplace plan (<a href="https://www.ratecommons.org" target="_blank" rel="noopener noreferrer">RateCommons</a>)</label>
-                  <input id="rc-query" type="search" placeholder="e.g. Boeing, Aetna Choice POS II, Cigna OAP" autocomplete="off" />
-                </div>
-                <button type="button" id="rc-search" class="btn wp-search-btn">Search plans</button>
-              </div>
-              <p id="rc-status" class="hint" role="status"></p>
-              <div id="rc-selected" class="wp-selected" hidden></div>
-              <ul id="rc-results" class="wp-results" hidden></ul>
+            <div class="hh-summary-col">
+              <div id="hh-summary" class="hh-summary small" aria-live="polite"></div>
+              <button type="button" id="open-wizard" class="person-wizard">Guided setup</button>
             </div>
           </div>
         </section>
-        <div class="modes" role="group" aria-label="What do you need?">
-          <button type="button" data-mode="choose"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h7v16H3zM14 4h7v16h-7zM6 9h1m10 0h1M6 13h1m10 0h1"/></svg><span>Compare <span class="wide-label">2027 </span>plans</span></button>
-          <button type="button" data-mode="have"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v19l-4-2-3 2-3-2-4 2zM9 8h6m-6 4h6m-6 4h3"/></svg><span>Estimate <span class="wide-label">care </span>costs</span></button>
-          <button type="button" data-mode="find"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>Find care</button>
+        <div class="people-tabs-row">
+          <div id="people-tabs" class="people-tabs" role="tablist" aria-label="People in household"></div>
+          <button type="button" id="add-person" class="person-add">+ Add person</button>
         </div>
       </div>
     </div>
     <main class="wrap" id="calculator">
-      <div class="resources">
+      <div id="person-panel" class="person-config" role="tabpanel" aria-label="Selected person details">
+        <div class="person-fields">
+          <div class="hh-field person-name-field">
+            <label for="person-name">Name</label>
+            <input id="person-name" type="text" maxlength="40" placeholder="Person 1" autocomplete="off" />
+          </div>
+          <div class="hh-field person-age-field">
+            <label for="person-age">Age</label>
+            <input id="person-age" type="number" min="0" max="120" inputmode="numeric" />
+          </div>
+          <div class="hh-field person-cov-field">
+            <span class="field-label" id="person-coverage-label">Coverage</span>
+            <div id="person-coverage" class="cov-segment" role="group" aria-labelledby="person-coverage-label">
+              <button type="button" data-cov="market" aria-pressed="true">Marketplace</button>
+              <button type="button" data-cov="workplace" aria-pressed="false">Workplace</button>
+              <button type="button" data-cov="none" aria-pressed="false">Uninsured</button>
+            </div>
+          </div>
+          <div class="person-preg-field" id="person-pregnant-wrap">
+            <label class="check person-check"><input id="person-pregnant" type="checkbox" /> Pregnant or gave birth in past 12 mo</label>
+            <select id="person-pregnant-when" aria-label="Pregnancy timing" hidden>
+              <option value="now">Currently pregnant</option>
+              <option value="ended">Ended in past 12 months</option>
+            </select>
+          </div>
+          <button type="button" id="remove-person" class="link person-remove" hidden>Remove</button>
+        </div>
+        <div id="workplace-bar" class="workplace-bar" hidden>
+          <div class="wp-search-row">
+            <div class="hh-field wp-query-field">
+              <label for="rc-query">Find your employer or workplace plan (<a href="https://www.ratecommons.org" target="_blank" rel="noopener noreferrer">RateCommons</a>)</label>
+              <input id="rc-query" type="search" placeholder="e.g. Boeing, Aetna Choice POS II, Cigna OAP" autocomplete="off" />
+            </div>
+            <button type="button" id="rc-search" class="btn wp-search-btn">Search plans</button>
+          </div>
+          <p id="rc-status" class="hint" role="status"></p>
+          <div id="rc-selected" class="wp-selected" hidden></div>
+          <ul id="rc-results" class="wp-results" hidden></ul>
+        </div>
+      </div>
+      <div class="mode-toolbar">
+        <div class="modes" role="group" aria-label="What do you need?">
+          <button type="button" data-mode="choose"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h7v16H3zM14 4h7v16h-7zM6 9h1m10 0h1M6 13h1m10 0h1"/></svg><span>Shop for plans</span></button>
+          <button type="button" data-mode="have"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v19l-4-2-3 2-3-2-4 2zM9 8h6m-6 4h6m-6 4h3"/></svg><span>Estimate <span class="wide-label">care </span>costs</span></button>
+          <button type="button" data-mode="find"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>Find care</button>
+        </div>
+        <aside class="notice"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 1 0 0 20M12 11v5m0-9v.5"/></svg><span>Estimates only. Confirm prices and coverage with your insurer and provider. <a href="./terms.html">Terms</a></span></aside>
+      </div>
+      <div class="resources" hidden>
         <nav aria-label="Coverage guides" id="guides" hidden>
           <button type="button" data-guide="highlights"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 2 3 6.5 7 1-5 5 1.2 7-6.2-3.4-6.2 3.4 1.2-7-5-5 7-1Z"/></svg>Plan highlights</button>
           <button type="button" data-guide="areas"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 22S4 14 4 10a8 8 0 1 1 16 0c0 4-8 12-8 12ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg>Care locations</button>
           <button type="button" data-guide="pharmacy"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12 12 4a5.65 5.65 0 0 1 8 8l-8 8a5.65 5.65 0 0 1-8-8ZM8 8l8 8"/></svg>Find pharmacies</button>
           <button type="button" data-guide="complaints"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h16v13H9l-5 4zM8 9h8m-8 4h5"/></svg>Complaints</button>
         </nav>
-        <aside class="notice"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 1 0 0 20M12 11v5m0-9v.5"/></svg><span>Estimates only. Confirm prices and coverage with your insurer and provider. <a href="./terms.html">Terms</a></span></aside>
       </div>
       <noscript>Enable JavaScript to calculate estimates in your browser.</noscript>
       <p id="status" role="status">Loading prices…</p>
@@ -399,6 +399,6 @@
       <form method="dialog"><h2 id="modal-title"></h2><button aria-label="Close">×</button></form>
       <div id="modal-content"></div>
     </dialog>
-    <script type="module" src="../king/app.js?v=20261218ac"></script>
+    <script type="module" src="../king/app.js?v=20261218ae"></script>
   </body>
 </html>

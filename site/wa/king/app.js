@@ -853,11 +853,6 @@ function drawPeopleBar() {
   if (document.activeElement !== $("person-age")) {
     $("person-age").value = person.age;
   }
-  const compactEl = $("person-compact-summary");
-  if (compactEl) {
-    const pregTxt = person.age >= 19 && person.pregnant !== "none" ? ` · ${person.pregnant === "now" ? "Pregnant" : "Postpartum"}` : "";
-    compactEl.innerHTML = `${esc(personLabel(person, idx))} <span>· age ${person.age}${esc(pregTxt)}</span>`;
-  }
   const activeIsApple = personAppleEligible(person);
   for (const b of $("person-coverage").querySelectorAll("[data-cov]")) {
     if (b.dataset.cov === "market") b.textContent = activeIsApple ? "Apple Health" : "Marketplace";
@@ -1108,7 +1103,7 @@ function drawModeTabs() {
       <button type="button" data-mode="find"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>Find care</button>`;
   } else {
     modesEl.innerHTML = `
-      <button type="button" data-mode="choose"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h7v16H3zM14 4h7v16h-7zM6 9h1m10 0h1M6 13h1m10 0h1"/></svg><span>Compare <span class="wide-label">2027 </span>plans</span></button>
+      <button type="button" data-mode="choose"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h7v16H3zM14 4h7v16h-7zM6 9h1m10 0h1M6 13h1m10 0h1"/></svg><span>Shop for plans</span></button>
       <button type="button" data-mode="have"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v19l-4-2-3 2-3-2-4 2zM9 8h6m-6 4h6m-6 4h3"/></svg><span>Estimate <span class="wide-label">care </span>costs</span></button>
       <button type="button" data-mode="find"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>Find care</button>`;
   }
@@ -3604,14 +3599,6 @@ function wire() {
     drawOptions("choose");
     drawMode();
   });
-  $("toggle-person-edit").addEventListener("click", () => {
-    const details = $("person-edit-details");
-    const open = details.hidden;
-    details.hidden = !open;
-    $("toggle-person-edit").setAttribute("aria-expanded", String(open));
-    $("toggle-person-edit").textContent = open ? "Done editing ▴" : "Edit details ▾";
-    if (open) $("person-name").focus();
-  });
   $("open-wizard").addEventListener("click", () => {
     saveActivePersonCare();
     openGuidedWizard({
@@ -3649,9 +3636,6 @@ function wire() {
     if (state.people.length > state.size) state.size = Math.min(12, state.people.length);
     ui.rcSearch = { loading: false, results: [], error: "", query: "" };
     ui.rcRate = null;
-    $("person-edit-details").hidden = false;
-    $("toggle-person-edit").setAttribute("aria-expanded", "true");
-    $("toggle-person-edit").textContent = "Done editing ▴";
     drawOptions("choose");
     refreshActivePerson(false);
     $("person-age").focus();
