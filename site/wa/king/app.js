@@ -78,7 +78,7 @@ let state = {
   family: cleanFamily(null, {}), people: [createPerson({ id: "p1", age: 40 }, 0)], activePersonId: "p1", ages: "40", income: "", size: 1, care: { ...quick["Mostly healthy"] }, keep: [], travel: [], listedOnly: false, includeFinders: false, sort: "total", metal: "", market: "", insurer: "", hsaOnly: false, level: "mid",
 };
 // Session controls. Only the pregnancy selection can be saved locally.
-const ui = { group: { have: "", choose: "" }, query: { have: "", choose: "" }, clinicQuery: "", miles: "", moreClinics: 0, morePlans: false, keepQuery: "", keepAll: true, noFederal: false, pregnant: false, pregnantAge: null, pregnancyEnded: false, apple: "", chooseGroup: "", codeLookup: null, mapCode: "", rcSearch: { loading: false, results: [], error: "", query: "" }, rcRate: null };
+const ui = { group: { have: "", choose: "" }, query: { have: "", choose: "" }, clinicQuery: "", miles: "", moreClinics: 0, morePlans: false, keepQuery: "", keepAll: true, noFederal: false, pregnant: false, pregnantAge: null, pregnancyEnded: false, apple: "", chooseGroup: "", travelOpen: false, codeLookup: null, mapCode: "", rcSearch: { loading: false, results: [], error: "", query: "" }, rcRate: null };
 const codeReader = createCodeReader({ local: ["localhost", "127.0.0.1"].includes(location.hostname) });
 let curatedCodes = new Set();
 const parseMapCode = text => parseCodeQuery(String(text || "").split("·")[0]);
@@ -2607,28 +2607,44 @@ let ranked = [];
 function travelFilter() {
   const chosen = state.travel;
   const options = destinations.filter(([code]) => !chosen.includes(code));
-  return `<section class="travel-filter" aria-label="Travel">
-    <label for="travel">Nearby states I spend time in</label>
-    <select id="travel" aria-describedby="travel-note" ${options.length ? "" : "disabled"}>
-      <option value="">${!areas ? "No travel listings loaded" : !options.length ? "No more states" : chosen.length ? "Add another state" : "Add a state"}</option>
-      ${options.map(([code, name]) => `<option value="${code}">${esc(name)}</option>`).join("")}
-    </select>
-    ${chosen.length ? `<div class="chips">${chosen.map(code => {
-      const name = destinations.find(([id]) => id === code)[1];
-      return `<button type="button" class="chip" data-remove-state="${code}" aria-label="Remove ${esc(name)}">${esc(name)} ×</button>`;
-    }).join("")}<button type="button" class="link" data-clear-travel>Clear travel filter</button></div>` : ""}
-    <p class="small muted" id="travel-note"><a href="https://www.healthcare.gov/using-marketplace-coverage/getting-emergency-care/" target="_blank" rel="noopener noreferrer">Emergency room care</a> is covered across the US, even out of network. Your share of the cost still applies. Most plans limit routine care to specific locations.</p>
-    ${chosen.length ? `<p class="small">Showing plans with documented non-emergency care in <b>every selected state</b>. This may be limited to certain clinics or visiting-member programs. Check the exact location before you travel. Prices reflect ${localLabel}.</p>` : ""}
-  </section>`;
+  return `<details class="travel-disclosure" ${ui.travelOpen ? "open" : ""}>
+    <summary>Nearby states${chosen.length ? ` <span class="filter-badge">${chosen.length}</span>` : ""}</summary>
+    <div class="travel-filter" role="region" aria-label="Travel">
+      <label for="travel">Nearby states I spend time in</label>
+      <select id="travel" aria-describedby="travel-note" ${options.length ? "" : "disabled"}>
+        <option value="">${!areas ? "No travel listings loaded" : !options.length ? "No more states" : chosen.length ? "Add another state" : "Add a state"}</option>
+        ${options.map(([code, name]) => `<option value="${code}">${esc(name)}</option>`).join("")}
+      </select>
+      ${chosen.length ? `<div class="chips">${chosen.map(code => {
+        const name = destinations.find(([id]) => id === code)[1];
+        return `<button type="button" class="chip" data-remove-state="${code}" aria-label="Remove ${esc(name)}">${esc(name)} ×</button>`;
+      }).join("")}<button type="button" class="link" data-clear-travel>Clear travel filter</button></div>` : ""}
+      <p class="small muted" id="travel-note"><a href="https://www.healthcare.gov/using-marketplace-coverage/getting-emergency-care/" target="_blank" rel="noopener noreferrer">Emergency room care</a> is covered across the US, even out of network. Your share of the cost still applies. Most plans limit routine care to specific locations.</p>
+      ${chosen.length ? `<p class="small">Showing plans with documented non-emergency care in <b>every selected state</b>. This may be limited to certain clinics or visiting-member programs. Check the exact location before you travel. Prices reflect ${localLabel}.</p>` : ""}
+    </div>
+  </details>`;
+}
+
+function travelActiveChips() {
+  if (!state.travel.length) return "";
+  return `<div class="active-travel-chips">${state.travel.map(code => {
+    const name = destinations.find(([id]) => id === code)?.[1] || code;
+    return `<button type="button" class="chip compact-chip" data-remove-state="${code}" aria-label="Remove ${esc(name)}">${esc(name)} ×</button>`;
+  }).join("")}</div>`;
 }
 
 function changeTravel(next) {
-  const top = $("travel").getBoundingClientRect().top;
+  const prev = $("travel");
+  const top = prev && ui.travelOpen ? prev.getBoundingClientRect().top : null;
   state.travel = travelStates(next, destinations);
   drawChoose();
-  const field = $("travel");
-  field.focus({ preventScroll: true });
-  window.scrollBy(0, field.getBoundingClientRect().top - top);
+  if (ui.travelOpen) {
+    const field = $("travel");
+    if (field) {
+      field.focus({ preventScroll: true });
+      if (top !== null) window.scrollBy(0, field.getBoundingClientRect().top - top);
+    }
+  }
 }
 
 function drawChoose() {
@@ -2739,30 +2755,43 @@ function drawChoose() {
   const storeMatches = rows.filter(r => r.listedCount === selectedStores.length).length;
   const storeFilter = state.listedOnly ? "Show all pharmacy networks"
     : storeMatches ? `Show only ${plural(storeMatches, "plan")} listing ${selectedStores.length === 1 ? "my pharmacy" : "all my pharmacies"}` : "";
-  const head = `<div class="rank-title"><h2 aria-live="polite">${plural(rows.length, "plan")}</h2>
-      <button class="compare" id="compare" disabled>Compare selected</button>
-      <button class="link" id="share">Share</button></div>
-    ${householdSavings(help)}
+  const notices = `${householdSavings(help)}
     ${helpLine(help, skip)}
     ${selectedStores.length ? `<p class="small">${storeFilter
       ? `<button type="button" class="link" id="toggle-stores">${storeFilter}</button>`
       : "Network data not available for this state across all selected pharmacies. Participation is unknown."}</p>` : ""}
-    ${state.listedOnly && state.includeFinders ? '<p class="small muted">Includes finder matches. Verify your plan before enrolling.</p>' : ""}
-    <div class="toolbar" id="filters">
-      <label>Sort by <select id="sort">${[["total", "Estimated cost"], ["fit", "Most matches"], ["best", state.rewards ? "Lowest net annual cost before care (Least)" : "Lowest annual premium (Least)"], ["worst", "Lowest maximum (Most)"], ["monthly", "Monthly premium"]].map(([v, t]) => `<option value="${v}" ${state.sort === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
-      <label>Level <select id="metal">${[["", "All"], ["Bronze", "Bronze"], ["Silver", "Silver"], ["Gold", "Gold"], ["Catastrophic", "Catastrophic"]].map(([v, t]) => `<option value="${v}" ${state.metal === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
-      <label>Clinics <select id="level">${[["low", "Low-priced"], ["mid", "Typical"], ["high", "High-priced"]].map(([v, t]) => `<option value="${v}" ${state.level === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
-      <label>Insurance company
-        <select id="insurer"><option value="">All insurers</option>
-          ${insurers.map(c => `<option value="${esc(c.id)}" ${state.insurer === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}
-        </select>
-      </label>
-      <label>Market
-        <select id="market">${[["", "Marketplace & off-exchange"], ["on", "Marketplace only"], ["off", "Off-exchange only"]].map(([v, t]) => `<option value="${v}" ${state.market === v ? "selected" : ""}>${t}</option>`).join("")}</select>
-      </label>
-      <label class="check"><input id="hsaOnly" type="checkbox" ${state.hsaOnly ? "checked" : ""}> HSA-eligible plans only</label>
-    </div>
-    ${travelFilter()}`;
+    ${state.listedOnly && state.includeFinders ? '<p class="small muted">Includes finder matches. Verify your plan before enrolling.</p>' : ""}`;
+  const head = `${notices}
+    <section class="plan-controls" aria-label="Filter and compare plans">
+      <div class="rank-title">
+        <h2 aria-live="polite">${plural(rows.length, "plan")}</h2>
+        <div class="rank-actions">
+          <button class="compare" id="compare" disabled hidden>Compare selected</button>
+          ${rows.length > 1 ? `<button class="btn-outline" id="top-plans">Compare top ${Math.min(3, rows.length)}</button>` : ""}
+          ${rows.length ? `<button class="link" id="renew">Compare with 2026</button>` : ""}
+          <button class="link" id="share">Share</button>
+        </div>
+      </div>
+      <div class="toolbar" id="filters">
+        <label>Sort <select id="sort">${[["total", "Estimated cost"], ["fit", "Most matches"], ["best", state.rewards ? "Lowest net annual cost" : "Lowest annual premium"], ["worst", "Lowest maximum"], ["monthly", "Monthly premium"]].map(([v, t]) => `<option value="${v}" ${state.sort === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+        <label>Level <select id="metal">${[["", "All"], ["Bronze", "Bronze"], ["Silver", "Silver"], ["Gold", "Gold"], ["Catastrophic", "Catastrophic"]].map(([v, t]) => `<option value="${v}" ${state.metal === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+        <label>Insurer
+          <select id="insurer"><option value="">All insurers</option>
+            ${insurers.map(c => `<option value="${esc(c.id)}" ${state.insurer === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}
+          </select>
+        </label>
+        <label>Market
+          <select id="market">${[["", "All markets"], ["on", "Marketplace"], ["off", "Off-exchange"]].map(([v, t]) => `<option value="${v}" ${state.market === v ? "selected" : ""}>${t}</option>`).join("")}</select>
+        </label>
+        <label>Clinics <select id="level">${[["low", "Low-priced"], ["mid", "Typical"], ["high", "High-priced"]].map(([v, t]) => `<option value="${v}" ${state.level === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+        <label class="check hsa-pill"><input id="hsaOnly" type="checkbox" ${state.hsaOnly ? "checked" : ""}> <span>HSA only</span></label>
+      </div>
+      <div class="controls-foot">
+        ${travelFilter()}
+        ${rows.length ? priorities(rows) : ""}
+        ${travelActiveChips()}
+      </div>
+    </section>`;
   if (!rows.length) { drawPeek(); root.innerHTML = `${head}<div class="panel"><h2>No plans match</h2><p>${state.insurer || state.hsaOnly || state.market ? "Try another insurer, market, level or HSA setting." : state.travel.length ? "We couldn’t verify routine care in every selected state with these filters. Other plans may offer care there. Remove a state or check the insurer’s directory." : state.listedOnly ? "Network data not available for this state across all selected pharmacies and filters. Turn off the pharmacy filter to include unverified plans." : "Change the level to see more plans."}</p>${state.insurer || state.hsaOnly || state.market ? '<button class="link" type="button" id="clear-company-hsa">Clear insurer, market and HSA filters</button>' : ""}</div>`; return; }
 
   const best = rows[0];
@@ -2853,11 +2882,7 @@ function drawChoose() {
         <button type="button" class="chip" data-guide="complaints" data-for-plan="${best.plan.id}">Complaints</button>
       </div>
     </div>
-    <div class="launch">
-      ${rows.length > 1 ? `<button class="btn" id="top-plans">Compare top ${Math.min(3,rows.length)}</button>` : ""}
-      <button class="link" id="renew">Compare with 2026</button>
-    </div>
-    ${priorities(rows)}${head}${scaleKey}
+    ${head}${scaleKey}
 
     ${listHtml.join("")}
     ${rows.length > shown.length ? `<button type="button" class="link" data-all>Show all ${plural(rows.length, "plan")}</button>` : ""}
@@ -3997,6 +4022,11 @@ function wire() {
   });
   $("keep").addEventListener("focusin", (e) => { if (e.target.id === "keep-q") loadDoctors(); });
   new IntersectionObserver(([seen]) => { ui.plansSeen = seen.isIntersecting || seen.boundingClientRect.bottom < 0; drawPeek(); }).observe($("plans"));
+  $("plans").addEventListener("toggle", (e) => {
+    if (e.target.classList?.contains("travel-disclosure")) {
+      ui.travelOpen = e.target.open;
+    }
+  }, true);
   $("plans").addEventListener("change", (e) => {
     if (e.target.id === "travel" && e.target.value) return changeTravel([...state.travel, e.target.value]);
     const id = e.target.dataset.select;
@@ -4431,10 +4461,10 @@ function caution(r, { compact = false } = {}) {
 function priorities(rows) {
   const fit = matches(rows[0]).total;
   return `<details class="priorities"><summary>Compare priorities</summary>
-    ${[["total","Estimated cost"],["monthly","Monthly premium"],["worst","Highest modeled cost"],...(fit ? [["fit","Most matches"]] : [])].map(([k,title]) => {
+    <div class="priorities-grid">${[["total","Estimated cost"],["monthly","Monthly premium"],["worst","Highest modeled cost"],...(fit ? [["fit","Most matches"]] : [])].map(([k,title]) => {
       const r = [...rows].sort((a,b) => (k === "fit" ? matches(b).count - matches(a).count : a[k]-b[k]) || a.total-b.total)[0];
       return `<button type="button" data-priority="${k}"><span>${title} · ${k === "fit" ? matches(r).count + "/" + fit : usd0(r[k])}</span>${esc(planLabel(r.plan))}</button>`;
-    }).join("")}
+    }).join("")}</div>
     ${fit ? '<p class="hint">One point each for a provider in rate files, a pharmacy listed for this plan or an exact prescription without flagged restrictions. Ties favor lower costs. Missing data can reduce matches. Verify with the insurer.</p>' : ""}
     <p class="hint">Uses the current filters. Select a priority to reorder the list.</p></details>`;
 }
@@ -4511,8 +4541,12 @@ function sharePlans() {
 
 function updateSelection() {
   const count = selected.size;
-  $("compare").textContent = count ? `Compare (${count}/3)` : "Compare selected";
-  $("compare").disabled = count < 2;
+  const btn = $("compare");
+  if (btn) {
+    btn.hidden = count === 0;
+    btn.textContent = count ? `Compare (${count}/3)` : "Compare selected";
+    btn.disabled = count < 2;
+  }
   for (const box of $("plans").querySelectorAll("[data-select]")) box.disabled = count >= 3 && !box.checked;
 }
 
