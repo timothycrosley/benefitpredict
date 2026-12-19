@@ -2918,7 +2918,7 @@ function estimateUninsured(basket, fees) {
 function costScale(rows, uninsured) {
   const mins = rows.map(r => Math.min(r.best, r.total));
   if (uninsured) mins.push(uninsured.best);
-  const min = mins.length ? Math.min(...mins) : 0;
+  const min = Math.min(0, ...mins);
   const worsts = rows.map(r => r.worst).filter(Number.isFinite);
   const max = (worsts.length ? Math.max(...worsts) : 10000) + 1000;
   return { min, max, span: Math.max(1, max - min) };
