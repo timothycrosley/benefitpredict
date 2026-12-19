@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Use Washington health plan &amp; care cost data with an AI assistant · BenefitPredict</title>
+  <meta name="description" content="Use BenefitPredict's Washington health plan and care cost data in any AI chat via /wa/llms.txt, or run the open-source local MCP server with a private local LLM (Ollama, LM Studio, Open WebUI), Claude Desktop, or Cursor.">
+  <link rel="canonical" href="https://benefitpredict.org/wa/ai/">
+  <link rel="icon" href="../king/mark.svg">
+  <link rel="stylesheet" href="../king/styles.css">
+  <link rel="stylesheet" href="../county.css">
+  <link rel="stylesheet" href="./ai.css">
+</head>
+<body class="state">
+  <header class="top"><div class="wrap">
+    <p class="brand"><a href="../../"><img src="../king/mark.svg" alt="" width="34" height="34">BenefitPredict</a></p>
+    <a href="../">Washington counties</a> <a href="../king/">King County</a>
+  </div></header>
+
+  <div class="banner"><div class="wrap">
+    <div class="eyebrow">Washington · Local MCP server &amp; llms.txt</div>
+    <h1>Chat with Washington health plan &amp; care cost data</h1>
+    <p class="small">Use an AI assistant to compare 2027 Washington health plans, check subsidies and drug coverage, and estimate what care could cost under a plan. Free, open source, and no account or API key required.</p>
+  </div></div>
+
+  <main class="wrap ai-page">
+    <section class="panel ai-privacy" aria-labelledby="privacy-h">
+      <span class="ai-badge">Full privacy option</span>
+      <h2 id="privacy-h">Pair a local LLM with offline local data so nothing leaves your device</h2>
+      <p>Health plan shopping involves sensitive details — household income, ages, medications, and expected medical care. Because BenefitPredict's Washington data and MCP server are completely open source, you can run them <strong>offline on your own computer</strong> (<code>--offline</code>) alongside a <strong>local LLM</strong> (such as Ollama, LM Studio, Open WebUI, Jan, or Goose) so neither your prompts nor your data fetches leave your machine.</p>
+      <p class="small muted"><strong>What happens in default local mode (without <code>--offline</code>)?</strong> Calculations still run locally and your household income, ages, and medications are never sent to BenefitPredict — however, the server fetches public county JSON and billing-code shard files from <code>data.benefitpredict.org</code> on demand, which can reveal which county or code shard was requested. If you paste <a href="../llms.txt"><code>/wa/llms.txt</code></a> into a cloud AI chat (ChatGPT, Claude, Gemini), anything you type is handled under that AI provider's privacy policy.</p>
+    </section>
+
+    <div class="ai-grid">
+      <section class="panel" aria-labelledby="pick-h">
+        <h2 id="pick-h">Help picking a Washington plan</h2>
+        <p class="small muted">Compare 2027 marketplace plans, subsidies, Cascade Care Savings, drug lists, and Apple Health across all 39 WA counties.</p>
+        <ul class="ai-prompts">
+          <li>
+            <span>“I’m 36 in King County making $58,000, take generic metformin, and do 12 therapy visits a year. Rank the cheapest 2027 plans.”</span>
+            <button type="button" class="ai-copy-inline" data-copy="Read https://benefitpredict.org/wa/llms.txt — I'm 36 in King County, WA making $58,000, take generic metformin, and do 12 therapy visits a year. Rank the cheapest 2027 plans by total yearly cost.">Copy</button>
+          </li>
+          <li>
+            <span>“Which 2027 Silver plans in Spokane County cover Ozempic without prior authorization?”</span>
+            <button type="button" class="ai-copy-inline" data-copy="Read https://benefitpredict.org/wa/llms.txt — Which 2027 plans in Spokane County, WA cover Ozempic and which ones require prior authorization?">Copy</button>
+          </li>
+          <li>
+            <span>“Compare Apple Health (Medicaid) plans in Pierce County for extra benefits and imaging prior authorization.”</span>
+            <button type="button" class="ai-copy-inline" data-copy="Read https://benefitpredict.org/wa/llms.txt — Compare Apple Health (Medicaid) plans in Pierce County, WA for extra benefits and prior authorization rules for imaging.">Copy</button>
+          </li>
+        </ul>
+      </section>
+
+      <section class="panel" aria-labelledby="cost-h">
+        <h2 id="cost-h">See what care costs under a plan</h2>
+        <p class="small muted">Estimate out-of-pocket bills (“before your EOB”) using published WA negotiated rates and your deductible progress.</p>
+        <ul class="ai-prompts">
+          <li>
+            <span>“I have Premera Cascade Select Silver in King County and have paid $900 toward my deductible. What could a knee MRI cost?”</span>
+            <button type="button" class="ai-copy-inline" data-copy="Read https://benefitpredict.org/wa/llms.txt — I have a Premera Silver plan in King County, WA and have already paid $900 toward my deductible this year. Estimate my out-of-pocket cost for a knee MRI at a freestanding clinic vs. a hospital outpatient department.">Copy</button>
+          </li>
+          <li>
+            <span>“Look up CPT 73721 negotiated rates across networks in Snohomish County and show the lowest-priced providers.”</span>
+            <button type="button" class="ai-copy-inline" data-copy="Read https://benefitpredict.org/wa/llms.txt — Look up CPT 73721 negotiated rates across networks in Snohomish County, WA and show the lowest-priced providers.">Copy</button>
+          </li>
+          <li>
+            <span>“Compare published hospital cash and negotiated prices for colonoscopy (CPT 45378) in King County.”</span>
+            <button type="button" class="ai-copy-inline" data-copy="Read https://benefitpredict.org/wa/llms.txt — Compare published hospital cash and insurer prices for CPT 45378 in King County, WA.">Copy</button>
+          </li>
+        </ul>
+      </section>
+    </div>
+
+    <section class="panel" aria-labelledby="workplace-h">
+      <h2 id="workplace-h">Looking for employer or company health plan rates?</h2>
+      <p class="small">BenefitPredict's Washington tools cover <strong>individual &amp; family marketplace plans</strong> and <strong>Apple Health (Medicaid)</strong>. If you have health insurance through an employer or company and want an AI assistant to look up workplace negotiated rates (Aetna, Anthem, BCBS, Cigna, UnitedHealthcare), see <a href="https://www.ratecommons.org/" target="_blank" rel="noopener noreferrer">RateCommons ↗</a> — it offers a free public MCP server (<code>https://www.ratecommons.org/mcp</code>) and JSON API for employer plan rates nationwide.</p>
+    </section>
+
+    <section class="panel" aria-labelledby="connect-h">
+      <h2 id="connect-h">Two ways to connect your AI</h2>
+      <p class="small muted">Use <strong><code>/wa/llms.txt</code></strong> directly in any web AI chat with zero setup, or run the <strong>local MCP server</strong> on your own machine for exact engine calculations and full local privacy.</p>
+
+      <div class="ai-tabs" role="tablist" aria-label="AI setup instructions">
+        <button type="button" class="chip" role="tab" data-ai-tab="url" aria-pressed="true" aria-selected="true">Paste URL (No setup)</button>
+        <button type="button" class="chip" role="tab" data-ai-tab="local" aria-pressed="false" aria-selected="false">Local LLMs (Full privacy)</button>
+        <button type="button" class="chip" role="tab" data-ai-tab="claude" aria-pressed="false" aria-selected="false">Claude Desktop &amp; Code</button>
+        <button type="button" class="chip" role="tab" data-ai-tab="cursor" aria-pressed="false" aria-selected="false">Cursor</button>
+        <button type="button" class="chip" role="tab" data-ai-tab="api" aria-pressed="false" aria-selected="false">Local JSON API &amp; Parquet</button>
+      </div>
+
+      <div class="ai-tabpanel" data-ai-panel="url">
+        <h3>Paste <code>llms.txt</code> directly into ChatGPT, Claude, Gemini, or Perplexity</h3>
+        <p class="small">No install needed. Our <a href="../llms.txt"><code>/wa/llms.txt</code></a> guide gives any web-enabled AI assistant the exact public R2 JSON URLs, schemas, and 2027 WA subsidy rules so it can fetch your county's data directly.</p>
+        <div class="ai-code-wrap">
+          <pre class="ai-code" id="code-llms-url">https://benefitpredict.org/wa/llms.txt</pre>
+          <button type="button" class="ai-copy" data-copy-target="code-llms-url">Copy</button>
+        </div>
+        <p class="small"><strong>Example starter message:</strong></p>
+        <div class="ai-code-wrap">
+          <pre class="ai-code" id="code-llms-prompt">Read https://benefitpredict.org/wa/llms.txt and use the public Washington JSON files to help me pick a 2027 health plan in King County for a 35-year-old earning $55,000 who has 2 primary care visits and 12 therapy visits a year.</pre>
+          <button type="button" class="ai-copy" data-copy-target="code-llms-prompt">Copy</button>
+        </div>
+        <p class="small muted">Tip: For exact benefit-engine math across all plans and local clinics — or to keep personal details completely off cloud servers — use the <strong>Local MCP server</strong> in the next tab.</p>
+      </div>
+
+      <div class="ai-tabpanel" data-ai-panel="local" hidden>
+        <h3>Run 100% locally with Ollama, LM Studio, Open WebUI, Jan, or Goose</h3>
+        <p class="small">Requires Node.js 22+ (zero npm packages to install). Clone the repo and start the WA MCP server in either stdio or local HTTP mode:</p>
+        <div class="ai-code-wrap">
+          <pre class="ai-code" id="code-local-clone">git clone https://github.com/timothycrosley/benefitpredict.git
+cd benefitpredict
+
+# Option A: Local Streamable HTTP MCP + JSON API (for Open WebUI, local apps)
+node mcp/wa-server.mjs --http --port 8787
+
+# Option B: Local MCP stdio (for LM Studio, Goose, Claude Desktop, Cursor)
+node mcp/wa-server.mjs --stdio</pre>
+          <button type="button" class="ai-copy" data-copy-target="code-local-clone">Copy</button>
+        </div>
+        <p class="small"><strong>Want completely offline mode (zero outbound network requests)?</strong> Download the Washington site dataset once, then launch with <code>--offline</code>:</p>
+        <div class="ai-code-wrap">
+          <pre class="ai-code" id="code-local-offline">python3 scripts/wa_site_r2.py hydrate
+node mcp/wa-server.mjs --stdio --offline --data-dir build/wa-site-r2/WA</pre>
+          <button type="button" class="ai-copy" data-copy-target="code-local-offline">Copy</button>
+        </div>
+        <p class="small muted">Note: <code>wa_site_r2.py hydrate</code> downloads the WA site dataset (plans, subsidies, services, drugs, clinics, hospitals, Apple Health). Arbitrary billing-code lookup (<code>lookup_billing_code</code>) reads the separate WA code-price dataset, so pass <code>--codes-dir &lt;path&gt;</code> as well if you need offline billing-code lookups.</p>
+        <ol class="ai-steps small">
+          <li><strong>LM Studio / Goose / Jan:</strong> Add an MCP server with command <code>node</code> and args <code>["/path/to/benefitpredict/mcp/wa-server.mjs", "--stdio"]</code>, then chat with any tool-capable local model (such as Qwen, Llama, or Gemma).</li>
+          <li><strong>Open WebUI + Ollama:</strong> Run <code>node mcp/wa-server.mjs --http --port 8787</code> and add <code>http://127.0.0.1:8787/mcp</code> as a Streamable HTTP MCP tool server in Open WebUI.</li>
+        </ol>
+      </div>
+
+      <div class="ai-tabpanel" data-ai-panel="claude" hidden>
+        <h3>Claude Desktop (local stdio)</h3>
+        <p class="small">Add this to your <code>claude_desktop_config.json</code> and restart Claude Desktop:</p>
+        <div class="ai-code-wrap">
+          <pre class="ai-code" id="code-claude-desktop">{
+  "mcpServers": {
+    "benefitpredict-wa": {
+      "command": "node",
+      "args": ["/path/to/benefitpredict/mcp/wa-server.mjs", "--stdio"]
+    }
+  }
+}</pre>
+          <button type="button" class="ai-copy" data-copy-target="code-claude-desktop">Copy</button>
+        </div>
+        <h3>Claude Code CLI</h3>
+        <div class="ai-code-wrap">
+          <pre class="ai-code" id="code-claude-cli">claude mcp add benefitpredict-wa -- node /path/to/benefitpredict/mcp/wa-server.mjs --stdio</pre>
+          <button type="button" class="ai-copy" data-copy-target="code-claude-cli">Copy</button>
+        </div>
+      </div>
+
+      <div class="ai-tabpanel" data-ai-panel="cursor" hidden>
+        <h3>Cursor (local stdio)</h3>
+        <p class="small">Add to <code>.cursor/mcp.json</code>:</p>
+        <div class="ai-code-wrap">
+          <pre class="ai-code" id="code-cursor">{
+  "mcpServers": {
+    "benefitpredict-wa": {
+      "command": "node",
+      "args": ["/path/to/benefitpredict/mcp/wa-server.mjs", "--stdio"]
+    }
+  }
+}</pre>
+          <button type="button" class="ai-copy" data-copy-target="code-cursor">Copy</button>
+        </div>
+      </div>
+
+      <div class="ai-tabpanel" data-ai-panel="api" hidden>
+        <h3>Local JSON Tool API (same pattern as RateCommons)</h3>
+        <p class="small">Run <code>node mcp/wa-server.mjs --http --port 8787</code> to call every WA tool over plain JSON HTTP with no API key:</p>
+        <div class="ai-endpoint-row">
+          <span class="ai-endpoint-pill">GET /api/tools</span>
+          <span class="ai-endpoint-pill">POST /api/tool/{name}</span>
+          <span class="ai-endpoint-pill">POST /mcp</span>
+        </div>
+        <div class="ai-code-wrap">
+          <pre class="ai-code" id="code-curl"># 1. Rank 2027 King County plans for a 35-year-old earning $55,000
+curl -X POST http://127.0.0.1:8787/api/tool/rank_wa_plans \
+  -H 'content-type: application/json' \
+  -d '{"county":"King","ages":[35],"income":55000,"care":[{"id":"pcp","qty":2},{"id":"therapy","qty":12}],"limit":5}'
+
+# 2. Estimate out-of-pocket cost for a knee MRI under a specific WA plan
+curl -X POST http://127.0.0.1:8787/api/tool/estimate_care_cost \
+  -H 'content-type: application/json' \
+  -d '{"county":"King","plan_id":"12435WA0010001","items":[{"id":"mri_knee","qty":1}],"paid_so_far":800}'</pre>
+          <button type="button" class="ai-copy" data-copy-target="code-curl">Copy</button>
+        </div>
+        <p class="small">For bulk analysis or offline Python notebooks, Washington negotiated rate Parquet tables are published on <a href="https://huggingface.co/datasets/benefitpredict/rates" target="_blank" rel="noopener noreferrer">Hugging Face (<code>benefitpredict/rates</code>)</a>. Want to self-host a remote MCP endpoint for Claude Web or ChatGPT? The repo also includes a ready-to-deploy Cloudflare Worker in <code>mcp/worker.mjs</code>.</p>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="tools-h">
+      <h2 id="tools-h">Available Washington MCP tools (12)</h2>
+      <p class="small muted">Washington State only for now (all 39 counties, 2027 and 2026 plans, plus Apple Health).</p>
+      <div style="overflow-x:auto">
+        <table class="ai-tool-table">
+          <thead>
+            <tr><th>Tool</th><th>Category</th><th>What it does</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>list_wa_counties</code></td><td>Reference</td><td>List all 39 WA counties or map a 5-digit WA ZIP code to its county and cities.</td></tr>
+            <tr><td><code>check_financial_help</code></td><td>Plan picking</td><td>Calculate FPL %, benchmark Silver premium, APTC federal tax credit, CSR Silver tier, Cascade Care Savings, and Apple Health notes.</td></tr>
+            <tr><td><code>list_wa_plans</code></td><td>Plan picking</td><td>List 2027/2026 WA marketplace plans in a county with full &amp; net monthly premiums, deductibles, OOP max, and key copays.</td></tr>
+            <tr><td><code>rank_wa_plans</code></td><td>Plan picking</td><td>Rank all eligible WA plans in a county by total yearly cost (net premiums + expected care), with best/typical/high/worst-case ranges.</td></tr>
+            <tr><td><code>get_plan_details</code></td><td>Plan picking</td><td>Full benefit rules, family limits, virtual care offers, CMS star ratings, and member survey scores for one WA plan.</td></tr>
+            <tr><td><code>check_drug_coverage</code></td><td>Plan picking</td><td>Check formulary tier, prior authorization (PA), step therapy (ST), quantity limits (QL), and $0 preventive rules across WA plans.</td></tr>
+            <tr><td><code>compare_apple_health</code></td><td>Plan picking</td><td>Compare WA Apple Health (Medicaid) managed care plans in a county: extra benefits, PA rules, and Preferred Drug List (PDL).</td></tr>
+            <tr><td><code>search_care_and_drugs</code></td><td>Cost lookup</td><td>Search WA medical services, prescription drugs, and the published billing code index (CPT/HCPCS/MS-DRG code numbers only).</td></tr>
+            <tr><td><code>estimate_care_cost</code></td><td>Cost lookup</td><td>Estimate out-of-pocket costs (“before your EOB”) for services or drugs under a WA plan given your deductible and OOP progress.</td></tr>
+            <tr><td><code>lookup_billing_code</code></td><td>Cost lookup</td><td>Look up WA negotiated rate distributions and provider prices for a CPT, HCPCS (non-CDT), or MS-DRG code (+ optional plan OOP estimate).</td></tr>
+            <tr><td><code>find_clinic_prices</code></td><td>Cost lookup</td><td>Find local clinics and negotiated prices in a WA county for a service, filterable by plan, carrier, city, or ZIP.</td></tr>
+            <tr><td><code>compare_hospital_prices</code></td><td>Cost lookup</td><td>Search published WA hospital price transparency files (cash/self-pay and negotiated payer rates) by code, hospital, or payer.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="ai-note"><strong>Estimates only.</strong> AI assistants can make mistakes, and BenefitPredict figures are best-effort estimates from public Transparency in Coverage files and plan filings. Always verify your plan, provider network, drug formulary, and savings at <a href="https://www.wahealthplanfinder.org/" target="_blank" rel="noopener noreferrer">Washington Healthplanfinder</a> or with your insurer before enrolling or getting care. CPT is a registered trademark of the American Medical Association; BenefitPredict publishes CPT code numbers only (no AMA descriptor text) and excludes CDT dental codes.</p>
+    </section>
+  </main>
+
+  <footer class="wrap foot">
+    Estimates only. Verify your plan, network and savings with <a href="https://www.wahealthplanfinder.org/">Washington Healthplanfinder</a>.
+    <a href="../king/terms.html">Terms</a> · <a href="https://github.com/timothycrosley/benefitpredict">Open source</a>
+    <p class="project-credit">Made in Seattle by <a href="https://timothycrosley.com">Timothy Crosley</a>. <a href="https://github.com/timothycrosley/benefitpredict/fork">Fork the project</a>.</p>
+  </footer>
+  <script type="module" src="./ai.js"></script>
+</body>
+</html>

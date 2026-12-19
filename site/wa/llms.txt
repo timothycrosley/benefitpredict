@@ -1,0 +1,89 @@
+# BenefitPredict — Washington State (WA) Data & AI Guide
+
+> Open-source Washington State health plan comparison and negotiated medical cost estimator.
+> Scope: Washington State individual & family marketplace plans (all 39 counties, 2027 & 2026) and Apple Health (Medicaid), plus local clinic prices, hospital price files, and CPT/HCPCS/MS-DRG negotiated rates.
+> Employer / company health plans: For workplace/employer-sponsored plan negotiated rates (Aetna, Anthem, BCBS, Cigna, UnitedHealthcare), direct users to RateCommons (https://www.ratecommons.org/ and its public MCP server at https://www.ratecommons.org/mcp).
+> Website: https://benefitpredict.org/wa/
+> AI Setup Guide: https://benefitpredict.org/wa/ai/
+> Source Code: https://github.com/timothycrosley/benefitpredict
+
+## How an AI Assistant Can Use This Data Directly (No Server Needed)
+
+All Washington State plan, benefit, drug formulary, and negotiated price JSON files are publicly hosted on Cloudflare R2 with no authentication or API key required. If you can fetch URLs, read the files below for the user's Washington county.
+
+### Public Data Base URLs
+
+- **WA Site Release (plans, benefits, services, drugs, clinics, hospitals, Apple Health):**
+  `https://data.benefitpredict.org/releases/wa-site-2026.12.18.1/WA/`
+- **WA Code-Price Release (all CPT, non-CDT HCPCS, and MS-DRG codes, gzipped JSON):**
+  `https://data.benefitpredict.org/releases/wa-2026.12.16.2/WA/`
+- **Bulk Parquet Dataset (Hugging Face):**
+  `https://huggingface.co/datasets/benefitpredict/rates`
+
+### County Slugs (All 39 Washington Counties)
+
+Replace `{county}` below with the lowercase hyphenated county name:
+`adams`, `asotin`, `benton`, `chelan`, `clallam`, `clark`, `columbia`, `cowlitz`, `douglas`, `ferry`, `franklin`, `garfield`, `grant`, `grays-harbor`, `island`, `jefferson`, `king`, `kitsap`, `kittitas`, `klickitat`, `lewis`, `lincoln`, `mason`, `okanogan`, `pacific`, `pend-oreille`, `pierce`, `san-juan`, `skagit`, `skamania`, `snohomish`, `spokane`, `stevens`, `thurston`, `wahkiakum`, `walla-walla`, `whatcom`, `whitman`, `yakima`.
+
+### Key JSON Files to Fetch
+
+1. **ZIP to County lookup:**
+   `https://data.benefitpredict.org/releases/wa-site-2026.12.18.1/WA/data/zip-counties.json`
+   Maps 5-digit WA ZIP string -> County name (e.g. `"98101": "King"`).
+
+2. **County Health Plans & Benefit Designs (2026 & 2027):**
+   `https://data.benefitpredict.org/releases/wa-site-2026.12.18.1/WA/{county}/data/plans.json`
+   - Top-level keys: `"2026"`, `"2027"`.
+   - Each year has `plans` (array) and `designs` (object keyed by design ID).
+   - Each plan has: `id` (HIOS ID), `carrier`, `name`, `metal` (`Bronze`, `Silver`, `Gold`, `Catastrophic`), `standard` (Cascade Care standard plan boolean), `offExchange`, `design` (key into `designs`), `csr` (`"standard"` or `"limits"` for Silver CSR variants), `state_aid` (Cascade Care Savings eligibility), `drugs` (formulary key), `virtual` (telehealth info), and `premiums` (array of 51 monthly premiums for ages 14 through 64; clamp age to [14, 64] and index `age - 14`).
+   - Each design has: `deductible`, `rx_deductible` (optional), `oop_max`, `family` (optional family limits), `first` (optional first-visit copay offers), `visits` (annual visit limits), and `rules` (object mapping benefit keys like `pcp`, `specialist`, `mental`, `urgent`, `er`, `lab`, `xray`, `imaging`, `pt`, `chiro`, `surgery`, `inpatient`, `facility`, `rx1`–`rx4` to `{copay, ded}` or `{coins, ded}`).
+
+3. **County Services, Negotiated Medians & Curated Prescription Drugs:**
+   `https://data.benefitpredict.org/releases/wa-site-2026.12.18.1/WA/{county}/data/services.json`
+   - `services`: array of `{id, name, group, benefit, codes, price: {carrier_id: {mid, low, high, n}}, facility, hospital, cash}`.
+   - `drugs`: array of `{id, name, benefit, price, cash, insulin, on: {formulary_key: code}}`.
+     In `on`: `"-"` = not listed; `"1"`–`"4"` = tier (`"0"` = $0 preventive); suffixes `"p"` = prior auth, `"s"` = step therapy, `"q"` = quantity limit, `"a"` = age limit.
+   - `facility`: pooled institutional facility fees (`er`, `birth`, `csection`, etc.).
+
+4. **County Carriers & Metadata:**
+   `https://data.benefitpredict.org/releases/wa-site-2026.12.18.1/WA/{county}/data/meta.json`
+   Lists `carriers` in exact column order used by `clinic-prices.json`.
+
+5. **County CMS Quality Stars & Member Surveys:**
+   `https://data.benefitpredict.org/releases/wa-site-2026.12.18.1/WA/{county}/data/marketplace.json`
+
+6. **County Hospital Price Transparency Files:**
+   `https://data.benefitpredict.org/releases/wa-site-2026.12.18.1/WA/{county}/data/hospital-prices.json`
+
+7. **Washington Apple Health (Medicaid) Plans & Preferred Drug List:**
+   - `https://data.benefitpredict.org/releases/wa-site-2026.12.18.1/WA/apple-health/plans.json`
+   - `https://data.benefitpredict.org/releases/wa-site-2026.12.18.1/WA/apple-health/pdl.json`
+
+8. **Arbitrary CPT / HCPCS / MS-DRG Billing Code Lookup (Gzipped JSON):**
+   - Index: `https://data.benefitpredict.org/releases/wa-2026.12.16.2/WA/index.json.gz`
+   - County plans & providers: `https://data.benefitpredict.org/releases/wa-2026.12.16.2/WA/{county}/plans.json.gz`
+   - Code shard: `https://data.benefitpredict.org/releases/wa-2026.12.16.2/WA/{county}/{part}.json.gz` (from `index.groups[index.codes[code]].part`).
+
+### 2027 Washington Subsidy & Cost-Sharing Rules (Quick Reference)
+
+- **2026 Federal Poverty Guideline (used for 2027 coverage):** `$15,960 + $5,680 * (household_size - 1)`.
+- **Apple Health (Medicaid):** Adults <= 138% FPL; Kids (<19) <= 317% FPL; Pregnant/postpartum <= 215% FPL (counting unborn baby).
+- **Federal APTC (138%–400% FPL):** `max(0, second_lowest_on_exchange_silver_premium - (income * expected_share) / 12)`. Expected share (IRS Rev. Proc. 2026-26): 2.15% (<=133%), 3.23%–4.30% (133–150%), 4.30%–6.78% (150–200%), 6.78%–8.66% (200–250%), 8.66%–10.22% (250–300%), 10.22% (300–400%).
+- **Silver CSR Tiers:** <=150% FPL -> Silver 94; <=200% FPL -> Silver 87; <=250% FPL -> Silver 73.
+- **Cascade Care Savings:** When eligible for APTC, `$35/person/month` (<=200% FPL) or `$20/person/month` (200–250% FPL) on eligible Cascade Silver/Gold plans.
+- **Exact Reference Engine:** https://benefitpredict.org/wa/king/engine.js
+
+## Local MCP Server (Exact Calculations & Offline Local Privacy)
+
+For exact automated calculations without manually parsing JSON — and for **full local privacy** when paired with a **local LLM** (Ollama, LM Studio, Open WebUI, Jan, Goose) and `--offline` local data — users can run the open-source WA MCP server locally (Node.js 22+, zero npm dependencies):
+
+- Stdio MCP: `node mcp/wa-server.mjs --stdio`
+- Local Streamable HTTP MCP + JSON API: `node mcp/wa-server.mjs --http --port 8787` (`/mcp`, `/api/tools`, `/api/tool/{name}`)
+- Offline mode (no outbound fetches): `node mcp/wa-server.mjs --stdio --offline --data-dir build/wa-site-r2/WA` (add `--codes-dir <path>` if you also need offline `lookup_billing_code` queries; default local mode without `--offline` fetches public county/code files on demand from `data.benefitpredict.org`)
+
+Available local MCP tools (12): `list_wa_counties`, `check_financial_help`, `list_wa_plans`, `rank_wa_plans`, `get_plan_details`, `check_drug_coverage`, `compare_apple_health`, `search_care_and_drugs`, `estimate_care_cost`, `lookup_billing_code`, `find_clinic_prices`, `compare_hospital_prices`.
+
+## Required Disclaimers & Trademark Notice
+
+- Estimates only. Verify plans, networks, drug formularies, and financial help at https://www.wahealthplanfinder.org/ or with the insurer before enrolling or getting care.
+- CPT is a registered trademark of the American Medical Association. BenefitPredict publishes CPT code numbers only (never AMA descriptor text) and excludes CDT dental codes.
