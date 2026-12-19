@@ -1780,3 +1780,261 @@ dialog#modal:has(.wiz) > form {
     background: rgb(255 255 255 / .14);
   }
 }
+
+/* Unified plan controls & single-row filter bar */
+.plan-controls {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin: 16px 0 12px;
+}
+.plan-controls .rank-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin: 0 0 10px;
+}
+.plan-controls .rank-title h2 {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.25;
+}
+.rank-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.rank-actions .btn-outline,
+.rank-actions .compare {
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.rank-actions .btn-outline {
+  border: 1px solid var(--brand);
+  background: var(--panel);
+  color: var(--brand);
+}
+.rank-actions .btn-outline:hover {
+  background: var(--tint);
+}
+.rank-actions .compare:not(:disabled) {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--on-brand);
+}
+.rank-actions .link {
+  min-height: 32px;
+  padding: 4px 2px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.plan-controls .toolbar {
+  display: grid;
+  grid-template-columns: minmax(126px, 1.35fr) minmax(76px, 0.78fr) minmax(110px, 1.15fr) minmax(98px, 0.95fr) minmax(88px, 0.85fr) auto;
+  gap: 8px;
+  align-items: end;
+  margin: 0;
+}
+.plan-controls .toolbar label {
+  display: block;
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+  min-width: 0;
+}
+.plan-controls .toolbar select {
+  display: block;
+  width: 100%;
+  height: 36px;
+  min-height: 36px;
+  margin-top: 3px;
+  padding: 0 8px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--ink);
+  border-radius: 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.plan-controls .toolbar label.hsa-pill {
+  grid-column: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--field);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+.plan-controls .toolbar label.hsa-pill:hover {
+  border-color: var(--brand);
+  background: var(--tint);
+}
+.plan-controls .toolbar label.hsa-pill:has(input:checked) {
+  border-color: var(--brand);
+  background: var(--tint);
+  color: var(--brand);
+}
+.plan-controls .toolbar label.hsa-pill input {
+  width: 15px;
+  height: 15px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--brand);
+}
+
+.controls-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.controls-foot > details {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.controls-foot > details[open] {
+  flex: 1 1 100%;
+  display: block;
+}
+.controls-foot > details > summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.controls-foot > details > summary::-webkit-details-marker { display: none; }
+.controls-foot > details > summary::before {
+  content: "▸";
+  font-size: 11px;
+  color: var(--brand);
+  transition: transform .12s;
+}
+.controls-foot > details[open] > summary::before {
+  transform: rotate(90deg);
+}
+.controls-foot > details > summary:hover,
+.controls-foot > details[open] > summary {
+  color: var(--brand);
+}
+.filter-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--brand);
+  color: var(--on-brand);
+  font-size: 11px;
+  font-weight: 700;
+}
+.travel-disclosure .travel-filter {
+  margin: 8px 0 2px;
+  padding: 10px 12px;
+  background: var(--bg);
+  border-radius: 10px;
+}
+.travel-disclosure .travel-filter label {
+  font-size: 13px;
+}
+.travel-disclosure .travel-filter select {
+  min-height: 36px;
+  font-size: 13px;
+}
+.active-travel-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.controls-foot:has(.travel-disclosure[open]) .active-travel-chips {
+  display: none;
+}
+.compact-chip {
+  min-height: 26px;
+  padding: 2px 10px;
+  font-size: 12px;
+  background: var(--tint);
+  border-color: var(--brand);
+  color: var(--brand);
+}
+.controls-foot .priorities {
+  border-bottom: 0;
+  padding: 0;
+}
+.controls-foot .priorities[open] {
+  display: block;
+}
+.controls-foot .priorities-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.controls-foot .priorities button {
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+
+@media (min-width: 901px) and (max-width: 1180px), (max-width: 760px) {
+  .plan-controls .toolbar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .plan-controls .toolbar label:first-child {
+    grid-column: auto;
+  }
+  .plan-controls .toolbar label.hsa-pill {
+    width: 100%;
+  }
+}
+@media (max-width: 520px) {
+  .plan-controls {
+    padding: 10px 12px;
+  }
+  .plan-controls .toolbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .plan-controls .toolbar select {
+    font-size: 16px;
+    height: 40px;
+    min-height: 40px;
+  }
+  .plan-controls .toolbar label.hsa-pill {
+    min-height: 40px;
+  }
+  .controls-foot .priorities-grid {
+    grid-template-columns: 1fr;
+  }
+}
