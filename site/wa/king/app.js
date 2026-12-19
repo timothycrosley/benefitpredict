@@ -2546,7 +2546,6 @@ function storeStatus(s, plan, year) {
 function helpLine(help, skip = []) {
   if (help.medicareCheck) return "";
   if (help.fpl === null) return ui.pregnant ? `<p class="note">Add your income above. People who are pregnant, or were in the past 12 months, can get free Apple Health at higher incomes than other adults.</p>` : "";
-  const kids = help.kids ? `<p class="note">At this income, ${help.kids === 1 ? "your child" : `your ${help.kids} children`} under 19 likely qualif${help.kids === 1 ? "ies" : "y"} for <a href="https://www.hca.wa.gov/free-or-low-cost-health-care/i-need-medical-dental-or-vision-care/children">Apple Health for Kids</a>, which is free or has a small monthly premium. ${help.nobodyLeft ? "The prices below are without financial help" : `These prices cover only the ${help.ages.length === 1 ? "adult" : "adults"}${help.pregnant ? ` who need${help.ages.length === 1 ? "s" : ""} a plan` : ""}`}.</p>` : "";
   const ended = ui.pregnancyEnded;
   const link = `<a href="https://www.hca.wa.gov/free-or-low-cost-health-care/i-need-medical-dental-or-vision-care/${ended ? "after-pregnancy-coverage" : "pregnant-individuals"}">${ended ? "After-Pregnancy Coverage" : "Apple Health for pregnant individuals"}</a>`;
   const who = ended ? "The adult who was recently pregnant" : "The pregnant adult";
@@ -2555,17 +2554,8 @@ function helpLine(help, skip = []) {
     : "free coverage for the pregnancy and 12 months after, whatever their immigration status, with no work rules. Applications are accepted year-round.";
   const pregnant = help.pregnant ? `<p class="note"><b>${who} likely qualifies for ${link}:</b> ${covers} ${!help.nobodyLeft ? `These prices leave them out${skip.length ? ", along with the pregnancy care in your list" : ""}.` : "The prices below are without financial help."}</p>`
     : ui.pregnant && pregnantAdult() !== null ? `<p class="small">This income exceeds the screening threshold for ${link} (the limit is 215% of the poverty level${ended ? "" : ", counting the baby"}).</p>` : "";
-  const plans = help.kids || help.pregnant || help.medicaid ? appleHealthPlans() : "";
-  if (help.nobodyLeft) return pregnant + kids + plans;
-  return pregnant + kids + adultHelp(help) + plans;
-}
-
-/** For people who may qualify: the county's Apple Health plans and a link to compare them. */
-function appleHealthPlans() {
-  const region = appleHealth?.regions.find(r => r.id === appleHealth.counties[county]);
-  if (!region) return "";
-  const names = appleHealth.plans.filter(p => region.plans.includes(p.id)).map(p => esc(p.name));
-  return `<p class="small">Apple Health plans in ${localLabel}: ${names.join(", ")}. Already have one? Choose it under Your plan in Estimate care costs. <a href="../apple-health/?county=${county.toLowerCase().replaceAll(" ", "-")}">Compare their extra benefits and prior authorization rules →</a></p>`;
+  if (help.nobodyLeft) return pregnant;
+  return pregnant + adultHelp(help);
 }
 
 function appliedSavings({ savings, plan, help }) {
@@ -2589,17 +2579,6 @@ function adultHelp(help) {
   if (help.noFederal && !help.stateAid) return `<p class="small">Your income is above the Cascade Care Savings limit. Prices reflect full premiums.</p>`;
   if (help.credit || help.stateAid) return "";
   return `<p>${help.fpl > 400 ? "This income is above the limit for tax credits, so these are full prices." : "At this income and age, the benchmark plan is already considered affordable, so there's no tax credit."}</p>`;
-}
-
-function householdSavings(help) {
-  if (!help.stateAid && !help.csr) return "";
-  const levels = help.noFederal ? "Bronze, Silver and Gold" : "Silver and Gold";
-  return `<section class="household-savings" aria-labelledby="savings-title">
-    <h3 id="savings-title">Savings your household may qualify for</h3>
-    ${help.stateAid ? `<p><b>Cascade Care Savings</b> · Up to ${usd0(help.stateAid)} a month on eligible Cascade ${levels} plans.</p>` : ""}
-    ${help.csr ? `<p><b>Silver ${help.csr}</b> · Lower deductibles and copays on Silver plans only.</p>` : ""}
-    <p class="muted">Each estimate already includes the savings we could apply to that plan.</p>
-  </section>`;
 }
 
 const selected = new Set();
@@ -2755,8 +2734,7 @@ function drawChoose() {
   const storeMatches = rows.filter(r => r.listedCount === selectedStores.length).length;
   const storeFilter = state.listedOnly ? "Show all pharmacy networks"
     : storeMatches ? `Show only ${plural(storeMatches, "plan")} listing ${selectedStores.length === 1 ? "my pharmacy" : "all my pharmacies"}` : "";
-  const notices = `${householdSavings(help)}
-    ${helpLine(help, skip)}
+  const notices = `${helpLine(help, skip)}
     ${selectedStores.length ? `<p class="small">${storeFilter
       ? `<button type="button" class="link" id="toggle-stores">${storeFilter}</button>`
       : "Network data not available for this state across all selected pharmacies. Participation is unknown."}</p>` : ""}
@@ -2861,7 +2839,7 @@ function drawChoose() {
       <div class="overview-foot">${usd(best.monthly)}/mo premium${best.videoSaves >= 1 && state.sort !== "worst" ? `<div>${videoTerms(best.plan)}</div>` : ""}
         ${appliedSavings(best)}
         ${limited ? `<div>Limited pricing data · ${limited} Expand the plan for details.</div>` : ""}
-        ${!help.nobodyLeft && (help.kids || help.pregnant) ? `<div>Estimate covers ${plural(help.ages.length, "person").replace("persons","people")}. See Apple Health eligibility below.</div>` : ""}
+        ${!help.nobodyLeft && (help.kids || help.pregnant) ? `<div>Estimate covers ${plural(help.ages.length, "person").replace("persons","people")}.</div>` : ""}
       </div>
       ${best.stores.length ? `<p class="store-summary">${storeSummary(best)}</p>` : ""}
       <button class="area-preview" type="button" data-experience="${best.plan.id}"><span>Member experience</span> ${esc(qualitySummary(marketplace,best.plan,2027))} →</button>
