@@ -803,7 +803,7 @@ function drawPeopleBar() {
   const idx = state.people.findIndex(p => p.id === person.id);
   const tabs = $("people-tabs");
   if (!tabs) return;
-  const editingInTabs = tabs.contains(document.activeElement);
+  const editingInTabs = Boolean(document.activeElement?.closest?.("#people-tabs input"));
   const renderTab = (p, includeStatusBadge = false) => {
     const i = state.people.findIndex(x => x.id === p.id);
     const selectedTab = p.id === person.id;
