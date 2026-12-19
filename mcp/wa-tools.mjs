@@ -210,10 +210,13 @@ function resolveCareItem(itemMap, servicesData, idOrQuery) {
   for (const item of itemMap.values()) {
     if (item.id.toLowerCase() === lower || item.name.toLowerCase() === lower) return item;
   }
-  // Fall back to keyword search
+  // Fall back to keyword search, preferring name-prefix matches over words/parenthetical matches
   const words = lower.split(/[^a-z0-9]+/).filter(Boolean);
   if (!words.length) return null;
   const candidates = [...(servicesData.services || []), ...(servicesData.drugs || [])];
+  for (const item of candidates) {
+    if (item.name.toLowerCase().startsWith(lower)) return item;
+  }
   for (const item of candidates) {
     const hay = `${item.id} ${item.name} ${item.words || ""} ${(item.codes || []).join(" ")}`.toLowerCase();
     if (words.every((w) => hay.includes(w))) return item;
@@ -533,6 +536,10 @@ export function createWaTools(store) {
           },
           video: { type: "boolean", description: "True if willing to use video visits when cheaper (default false)." },
           hospital: { type: "boolean", description: "True to model hospital outpatient facility fees where applicable (default false)." },
+          allow_substitutions: {
+            type: "boolean",
+            description: "If true, substitute an unlisted brand drug with its covered generic twin (or vice versa). Default false (matches website).",
+          },
           employer_offer: { type: "boolean", description: "True if everyone shopping has an affordable job-based offer." },
           no_federal: { type: "boolean", description: "True if unable to get federal tax credits." },
           pregnant_age: { type: "integer", minimum: 0, maximum: 120, description: "Optional age of pregnant/postpartum adult." },
@@ -618,6 +625,7 @@ export function createWaTools(store) {
           months: args.months || 12,
           video: Boolean(args.video),
           hospital: Boolean(args.hospital),
+          swap: Boolean(args.allow_substitutions),
         });
 
         let rows = ranked.rows;
@@ -686,6 +694,8 @@ export function createWaTools(store) {
               estimated_oop: l.owe,
               estimated_allowed: l.allowed,
               uncovered: Boolean(l.item.uncovered),
+              requested_id: l.item.insteadOf?.id || undefined,
+              requested_name: l.item.insteadOf?.name || undefined,
               substituted_from: l.item.insteadOf?.name || undefined,
             })),
           })),
@@ -1093,6 +1103,10 @@ export function createWaTools(store) {
             description: "Negotiated rate percentile level (default 'mid').",
           },
           age: { type: "integer", minimum: 0, maximum: 120, description: "Patient age (for age-specific preventive drug rules, default 40)." },
+          allow_substitutions: {
+            type: "boolean",
+            description: "If true, substitute an unlisted brand drug with its covered generic twin (or vice versa). Default false (matches website).",
+          },
         },
         additionalProperties: false,
       },
@@ -1142,6 +1156,7 @@ export function createWaTools(store) {
           fees: servicesData.facility || {},
           video: setting === "video",
           hospital: setting === "hospital",
+          swap: Boolean(args.allow_substitutions),
           start,
           ages: [args.age != null ? Number(args.age) : 40],
         });
@@ -1177,6 +1192,9 @@ export function createWaTools(store) {
             estimated_you_owe: l.owe,
             estimated_plan_pays: round2(Math.max(0, l.allowed - l.owe)),
             uncovered: Boolean(l.item.uncovered),
+            requested_id: l.item.insteadOf?.id || undefined,
+            requested_name: l.item.insteadOf?.name || undefined,
+            substituted_from: l.item.insteadOf?.name || undefined,
             beyond_visit_limit_count: l.beyondLimit || 0,
             codes: l.item.codes || [],
           })),

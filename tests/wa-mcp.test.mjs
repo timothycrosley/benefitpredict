@@ -493,3 +493,51 @@ test("regression: local HTTP enforces Origin validation, body limits, and MCP GE
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test("regression: prescription substitution defaults to false and reports original + substituted names when enabled", async () => {
+  const store = makeStoreWithMockCodeRelease();
+  const toolset = createWaTools(store);
+
+  // Default (allow_substitutions=false): unlisted brand Lipitor stays uncovered (no silent generic swap)
+  const noSwap = await toolset.call("estimate_care_cost", {
+    county: "King",
+    plan_id: "12435WA0010001",
+    items: [{ id: "rx_atorvastatin_brand", qty: 1 }],
+  });
+  assert.equal(noSwap.items.length, 1);
+  assert.equal(noSwap.items[0].id, "rx_atorvastatin_brand");
+  assert.match(noSwap.items[0].name, /Lipitor/i);
+  assert.equal(noSwap.items[0].uncovered, true);
+  assert.equal(noSwap.items[0].substituted_from, undefined);
+  assert.ok(noSwap.total_estimated_oop > 100);
+
+  // Explicit allow_substitutions=true: swaps to covered generic twin and reports both requested & substituted names
+  const withSwap = await toolset.call("estimate_care_cost", {
+    county: "King",
+    plan_id: "12435WA0010001",
+    items: [{ id: "rx_atorvastatin_brand", qty: 1 }],
+    allow_substitutions: true,
+  });
+  assert.equal(withSwap.items.length, 1);
+  assert.equal(withSwap.items[0].id, "rx_atorvastatin");
+  assert.match(withSwap.items[0].name, /Atorvastatin/i);
+  assert.equal(withSwap.items[0].requested_id, "rx_atorvastatin_brand");
+  assert.match(withSwap.items[0].requested_name, /Lipitor/i);
+  assert.match(withSwap.items[0].substituted_from, /Lipitor/i);
+  assert.equal(withSwap.items[0].uncovered, false);
+  assert.ok(withSwap.total_estimated_oop < noSwap.total_estimated_oop);
+
+  // rank_wa_plans also defaults to allow_substitutions=false
+  const rankedNoSwap = await toolset.call("rank_wa_plans", {
+    county: "King",
+    ages: [40],
+    care: [{ id: "rx_atorvastatin_brand", qty: 1 }],
+    carrier: "wellpoint",
+    limit: 10,
+  });
+  const wellpointPlan = rankedNoSwap.top_plans.find((p) => p.plan_id === "12435WA0010001");
+  assert.ok(wellpointPlan);
+  assert.match(wellpointPlan.care_breakdown[0].name, /Lipitor/i);
+  assert.equal(wellpointPlan.care_breakdown[0].uncovered, true);
+  assert.equal(wellpointPlan.care_breakdown[0].substituted_from, undefined);
+});
