@@ -272,6 +272,7 @@ async function exercise(browser, width, colorScheme) {
   await page.addScriptTag({path:axe});
   assert.ok(await page.isChecked("#person-pregnant"));
   assert.equal(await page.inputValue("#person-pregnant-when"),"ended");
+  assert.equal(await page.evaluate(() => document.getElementById("hh-more").open),false);
   assert.equal(await page.inputValue("[data-cap=regence]"),"35");
   assert.equal(await page.locator("#people-tabs .person-tab").count(),2);
   assert.equal(await page.inputValue("#person-age"),"36");

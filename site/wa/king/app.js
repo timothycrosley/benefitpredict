@@ -4228,7 +4228,6 @@ try {
     ui.pregnant = true;
     ui.pregnancyEnded = raw.pregnancy.ended;
     ui.pregnantAge = raw.pregnancy.age;
-    if ($("hh-more")) $("hh-more").open = true;
   }
   if (raw?.keepAll === false) ui.keepAll = false;
   if (localSave && typeof raw?.apple === "string" && applePlan(appleHealth, county, raw.apple)) ui.apple = raw.apple;
