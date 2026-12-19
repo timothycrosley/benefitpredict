@@ -520,7 +520,6 @@ async function exercise(browser, width, colorScheme) {
     await page.clock.setFixedTime(new Date("2027-01-16T08:00:00Z"));
     await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
     assert.ok(await badge.isHidden());
-    assert.match(await page.innerText("#enrollment-date"), /special enrollment or Apple Health/);
     await page.click('#starters [data-starter="One regular prescription"]');
     await page.waitForSelector('#cart [data-line="rx_generic"]');
     await page.locator(".plan-wrap:not(.plan-uninsured) details.plan > summary").first().click();

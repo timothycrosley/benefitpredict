@@ -20,6 +20,8 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
       const wa = region === 'WA', matched = region === 'AR';
       await page.goto(origin + (wa ? '/wa/king/' : matched ? '/us/#AR/05007/2027/70525AR0070264' : '/us/#NE/31019'));
       if (wa) {
+        await page.waitForSelector('#insurer');
+        await page.selectOption('#insurer','regence');
         await page.waitForSelector('.best .estimate-plan');
         await page.click('.best .estimate-plan');
         await page.fill('#paid','2512.47');

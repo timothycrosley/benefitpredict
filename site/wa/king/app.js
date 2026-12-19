@@ -2749,7 +2749,7 @@ function drawChoose() {
       : "Network data not available for this state across all selected pharmacies. Participation is unknown."}</p>` : ""}
     ${state.listedOnly && state.includeFinders ? '<p class="small muted">Includes finder matches. Verify your plan before enrolling.</p>' : ""}
     <div class="toolbar" id="filters">
-      <label>Sort by <select id="sort">${[["total", "Estimated cost"], ["fit", "Most matches"], ["best", "Lowest annual premium (Least)"], ["worst", "Lowest maximum (Most)"], ["monthly", "Monthly premium"]].map(([v, t]) => `<option value="${v}" ${state.sort === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+      <label>Sort by <select id="sort">${[["total", "Estimated cost"], ["fit", "Most matches"], ["best", state.rewards ? "Lowest net annual cost before care (Least)" : "Lowest annual premium (Least)"], ["worst", "Lowest maximum (Most)"], ["monthly", "Monthly premium"]].map(([v, t]) => `<option value="${v}" ${state.sort === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
       <label>Level <select id="metal">${[["", "All"], ["Bronze", "Bronze"], ["Silver", "Silver"], ["Gold", "Gold"], ["Catastrophic", "Catastrophic"]].map(([v, t]) => `<option value="${v}" ${state.metal === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
       <label>Clinics <select id="level">${[["low", "Low-priced"], ["mid", "Typical"], ["high", "High-priced"]].map(([v, t]) => `<option value="${v}" ${state.level === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
       <label>Insurance company
@@ -2768,12 +2768,12 @@ function drawChoose() {
   const best = rows[0];
   const eligible = rows.find(r => r.plan.hsa);
   $("hsa-result").textContent = best.months < 12 ? "Only available for a full year." : eligible ? hsaText(eligible) && planLabel(eligible.plan) + " · " + hsaText(eligible) : "No HSA plans in these results.";
-  const reason = { total: "Lowest estimated cost for the care you entered", fit: "Most matches", best: "Lowest annual premium (least)", worst: "Lowest maximum cost", monthly: "Lowest monthly premium" }[state.sort];
+  const reason = { total: "Lowest estimated cost for the care you entered", fit: "Most matches", best: state.rewards ? "Lowest net annual cost before care (least)" : "Lowest annual premium (least)", worst: "Lowest maximum cost", monthly: "Lowest monthly premium" }[state.sort];
   const key = ["monthly","fit"].includes(state.sort) ? "total" : state.sort;
   const annual = state.sort === "best" ? planLeast(best) : best[key];
   const gross = state.sort === "best" ? best.premium : best.gross[key];
   const careCost = state.sort === "best" ? 0 : gross - best.premium;
-  const scenario = { best: "least (premiums only)", worst: "most" }[state.sort] || "estimated";
+  const scenario = { best: state.rewards ? "least (premiums minus rewards)" : "least (premiums only)", worst: state.rewards ? "most (after rewards)" : "most" }[state.sort] || (state.rewards ? "estimated (after rewards)" : "estimated");
   const family = familyNote(help);
   const shown = rows.filter((r, i) => ui.morePlans || i < 8 || selected.has(r.plan.id));
 
@@ -2789,7 +2789,7 @@ function drawChoose() {
     : "";
   const uninsured = estimateUninsured(basket, care.facility);
   const scale = costScale(rows, uninsured);
-  const scaleKey = `<div class="range-scale-key"><span>Scale: <b>${usd0(scale.min)}</b></span><span class="range-legend"><span><i class="rl-dot dot-best" aria-hidden="true"></i> Least (premiums)</span><span><i class="rl-dot dot-expected" aria-hidden="true"></i> Estimated (+ care)</span><span><i class="rl-dot dot-worst" aria-hidden="true"></i> Most (out-of-pocket max)</span></span><span><b>${usd0(scale.max)}</b></span></div>`;
+  const scaleKey = `<div class="range-scale-key"><span>Scale: <b>${usd0(scale.min)}</b></span><span class="range-legend"><span><i class="rl-dot dot-best" aria-hidden="true"></i> ${state.rewards ? "Least (premiums − rewards)" : "Least (premiums)"}</span><span><i class="rl-dot dot-expected" aria-hidden="true"></i> ${state.rewards ? "Estimated (after rewards)" : "Estimated (+ care)"}</span><span><i class="rl-dot dot-worst" aria-hidden="true"></i> ${state.rewards ? "Most (after rewards)" : "Most (out-of-pocket max)"}</span></span><span><b>${usd0(scale.max)}</b></span></div>`;
   const activeIdx = state.people.findIndex(p => p.id === active.id);
   const activeName = personLabel(active, activeIdx);
   const multiMarket = marketMembers.length > 1;
