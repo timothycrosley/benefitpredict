@@ -873,17 +873,42 @@ body { padding-bottom: 24px; }
 }
 .btn.secondary:hover { background: var(--tint); }
 .have-plan-summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 14px;
-  padding: 10px 12px;
-  border-radius: 10px;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
   background: var(--tint);
+  border: 1px solid rgb(9 108 96 / .24);
   border-left: 4px solid var(--brand);
 }
-.have-plan-summary p { margin: 2px 0 0; }
+.have-plan-picker {
+  position: relative;
+}
+.have-plan-select {
+  width: 100%;
+  min-height: 38px;
+  padding: 6px 32px 6px 10px;
+  border: 1px solid rgb(9 108 96 / .28);
+  border-radius: 8px;
+  background: rgb(255 255 255 / .82);
+  color: #103d39;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.have-plan-select:hover,
+.have-plan-select:focus {
+  background: #ffffff;
+  border-color: var(--brand);
+}
+.have-plan-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-top: 8px;
+}
+.have-plan-foot .link { min-height: auto; padding: 0; font-size: 13px; }
 .resources:has(#guides[hidden]) {
   justify-content: flex-start;
   flex-direction: row;

@@ -1535,11 +1535,18 @@ function drawHavePlanSummary(person) {
   } else {
     sub = "Self-pay / hospital cash prices";
   }
-  box.innerHTML = `<div><strong>${esc(title)}</strong><p class="small muted">${esc(sub)}</p></div>
-    <button type="button" class="link" data-open-plan>${selected ? "Plan overview &amp; spending →" : "Compare &amp; select a plan →"}</button>`;
-  $("quick-plan-wrap").hidden = selected || person.coverage !== "market";
-  if (!selected && person.coverage === "market") {
-    $("quick-plan").innerHTML = $("plan").innerHTML;
+  const canSwitchPlan = person.coverage === "market";
+  const headHtml = canSwitchPlan
+    ? `<div class="have-plan-picker">
+        <select id="quick-plan" class="have-plan-select" aria-label="Switch plan for estimate">${$("plan").innerHTML}</select>
+      </div>`
+    : `<strong>${esc(title)}</strong>`;
+  box.innerHTML = `${headHtml}
+    <div class="have-plan-foot">
+      <span class="small muted">${esc(sub)}</span>
+      <button type="button" class="link" data-open-plan>${selected ? "Plan overview &amp; spending →" : "Shop for plans →"}</button>
+    </div>`;
+  if (canSwitchPlan && $("quick-plan")) {
     $("quick-plan").value = $("plan").value;
   }
 }
@@ -3333,9 +3340,11 @@ function wire() {
     drawModeTabs();
     drawActivePlanOrHave();
   });
-  $("quick-plan").addEventListener("change", (e) => {
-    $("plan").value = e.target.value;
-    $("plan").dispatchEvent(new Event("change"));
+  $("have-plan-summary").addEventListener("change", (e) => {
+    if (e.target.id === "quick-plan") {
+      $("plan").value = e.target.value;
+      $("plan").dispatchEvent(new Event("change"));
+    }
   });
   $("csr").addEventListener("change", (e) => { setMine({ csr: e.target.value, rxDeductible: 0, firstVisits: [] }); drawActivePlanOrHave(); });
   const dollars = (e) => Math.max(0, Number(e.target.value) || 0);
