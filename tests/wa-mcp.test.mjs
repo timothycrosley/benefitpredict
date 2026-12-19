@@ -541,3 +541,28 @@ test("regression: prescription substitution defaults to false and reports origin
   assert.equal(wellpointPlan.care_breakdown[0].uncovered, true);
   assert.equal(wellpointPlan.care_breakdown[0].substituted_from, undefined);
 });
+
+test("regression: check_drug_coverage matches estimate_care_cost for brand-name query 'Lipitor' without explicit ID", async () => {
+  const store = makeStoreWithMockCodeRelease();
+  const toolset = createWaTools(store);
+
+  const cov = await toolset.call("check_drug_coverage", {
+    county: "King",
+    drug: "Lipitor",
+    plan_id: "12435WA0010001",
+  });
+  assert.equal(cov.found, true);
+  assert.equal(cov.drug.id, "rx_atorvastatin_brand");
+  assert.match(cov.drug.name, /^Lipitor/i);
+  assert.equal(cov.formulary_groups[0].covered, false);
+  assert.equal(cov.formulary_groups[0].not_listed, true);
+  assert.ok(cov.other_matches.some((m) => m.id === "rx_atorvastatin"));
+
+  const est = await toolset.call("estimate_care_cost", {
+    county: "King",
+    plan_id: "12435WA0010001",
+    items: [{ id: "Lipitor", qty: 1 }],
+  });
+  assert.equal(est.items[0].id, "rx_atorvastatin_brand");
+  assert.equal(est.items[0].uncovered, true);
+});

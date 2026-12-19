@@ -202,26 +202,40 @@ function buildItemMap(servicesData) {
   return map;
 }
 
+function rankCareMatches(candidates, idOrQuery) {
+  if (!idOrQuery) return [];
+  const raw = String(idOrQuery).trim();
+  if (!raw) return [];
+  const lower = raw.toLowerCase();
+  const words = lower.split(/[^a-z0-9]+/).filter(Boolean);
+
+  const exactId = [];
+  const exactName = [];
+  const namePrefix = [];
+  const keyword = [];
+  for (const item of candidates) {
+    const idLow = item.id.toLowerCase();
+    const nameLow = item.name.toLowerCase();
+    if (idLow === lower) {
+      exactId.push(item);
+    } else if (nameLow === lower) {
+      exactName.push(item);
+    } else if (nameLow.startsWith(lower)) {
+      namePrefix.push(item);
+    } else if (words.length) {
+      const hay = `${idLow} ${nameLow} ${item.words || ""} ${(item.codes || []).join(" ")}`.toLowerCase();
+      if (words.every((w) => hay.includes(w))) keyword.push(item);
+    }
+  }
+  return [...exactId, ...exactName, ...namePrefix, ...keyword];
+}
+
 function resolveCareItem(itemMap, servicesData, idOrQuery) {
   if (!idOrQuery) return null;
   const raw = String(idOrQuery).trim();
   if (itemMap.has(raw)) return itemMap.get(raw);
-  const lower = raw.toLowerCase();
-  for (const item of itemMap.values()) {
-    if (item.id.toLowerCase() === lower || item.name.toLowerCase() === lower) return item;
-  }
-  // Fall back to keyword search, preferring name-prefix matches over words/parenthetical matches
-  const words = lower.split(/[^a-z0-9]+/).filter(Boolean);
-  if (!words.length) return null;
   const candidates = [...(servicesData.services || []), ...(servicesData.drugs || [])];
-  for (const item of candidates) {
-    if (item.name.toLowerCase().startsWith(lower)) return item;
-  }
-  for (const item of candidates) {
-    const hay = `${item.id} ${item.name} ${item.words || ""} ${(item.codes || []).join(" ")}`.toLowerCase();
-    if (words.every((w) => hay.includes(w))) return item;
-  }
-  return null;
+  return rankCareMatches(candidates, raw)[0] || null;
 }
 
 function summarizeHelp(help) {
@@ -818,14 +832,7 @@ export function createWaTools(store) {
         ]);
         const { year, data } = pickYearData(plansBook, args.year);
         const carriers = carrierNameMap(meta);
-        const q = String(args.drug).trim().toLowerCase();
-        const drugs = servicesData.drugs || [];
-        const matches = drugs.filter(
-          (d) =>
-            d.id.toLowerCase() === q ||
-            d.name.toLowerCase().includes(q) ||
-            (d.words || "").toLowerCase().includes(q),
-        );
+        const matches = rankCareMatches(servicesData.drugs || [], args.drug);
         if (!matches.length) {
           return {
             county: county.name,
