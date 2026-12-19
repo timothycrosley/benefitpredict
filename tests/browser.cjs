@@ -88,15 +88,13 @@ async function checkCounties(browser) {
     assert.ok(bytes < 1800000, url+" loaded "+bytes+" bytes of initial JSON");
     const modules = downloads.filter(path=>path.split("?")[0].endsWith(".js")).map(path=>path.split("?")[0]);
     assert.equal(new Set(modules).size,modules.length,"Duplicate JS on "+url);
-    await page.click('#guides [data-guide="pharmacy"]');
+    await page.click('.best .plan-guides-bar [data-guide="pharmacy"]');
     await page.waitForSelector("#guide-count");
     assert.doesNotMatch(await page.innerText("#modal-content"),/undefined|Invalid Date|NaN/);
     if (name === "Wahkiakum") assert.match(await page.innerText("#guide-count"), /no local|don’t have local/i);
     await page.keyboard.press("Escape");
     await page.click("[data-mode=have]");
     await page.waitForSelector("#eob .owe strong");
-    await page.click("[data-year='2027']");
-    await page.waitForSelector("#eob header");
     assert.doesNotMatch(await page.innerText("#eob"),/undefined|NaN/);
     if (name !== "King") assert.doesNotMatch(await page.innerText("body"),/King County price/);
     assert.ok(downloads.filter(path=>path.includes("/data/")).every(allowedData),url);
@@ -112,7 +110,7 @@ async function checkCounties(browser) {
     assert.equal(new Set(tabs.map(t => t.top)).size,1,`Tabs split at ${width}px`);
     assert.ok(tabs.every(t => t.height >= 44 && t.left >= 0 && t.right <= width && t.fits &&
       !t.label.includes("\n")), JSON.stringify({width,tabs}));
-    if (width <= 620) assert.deepEqual(tabs.map(t => t.label),["Compare plans","Estimate costs","Find care"]);
+    if (width <= 620) assert.deepEqual(tabs.map(t => t.label),["Shop for plans","Estimate costs","Find care"]);
   }
   for (const width of [375,1280]) {
     await page.setViewportSize({width,height:820});
@@ -125,6 +123,7 @@ async function checkCounties(browser) {
     await page.check("#hsaOnly");
     await audit(page,"Clark County");
     await page.click(".estimate-plan");
+    await page.click("#go-estimate-costs");
     await page.waitForSelector("#eob .owe strong");
     assert.match(await page.innerText("#eob header"),/Kaiser Northwest/);
     await page.click("[data-mode=find]");
@@ -208,13 +207,13 @@ async function exercise(browser, width, colorScheme) {
   for (const metal of ["Gold", "Bronze"]) {
     await page.selectOption("#metal",metal);
     const recommended = await page.innerText(".best h2");
-    await page.getByRole("button",{name:"Estimate care costs with this plan"}).click();
+    await page.click(".best .estimate-plan");
     assert.equal(await page.innerText("#plan option:checked"),recommended);
     assert.equal(await page.getAttribute('[data-year="2027"]',"aria-pressed"),"true");
-    await page.click("[data-mode=choose]");
+    await page.click("#shop-different-plan");
   }
   await page.selectOption("#metal","");
-  await page.click('#guides [data-guide="pharmacy"]');
+  await page.click('.best .plan-guides-bar [data-guide="pharmacy"]');
   await page.selectOption("#guide-year","2027");
   await page.selectOption("#guide-plan","87718WA2170004");
   await page.fill("#guide-search","859 Northgate");
@@ -255,12 +254,12 @@ async function exercise(browser, width, colorScheme) {
   assert.match(await page.textContent("#renewal-cost"),/After aid/);
   await page.keyboard.press("Escape");
   await page.fill("#size","2");
-  await page.fill("#ages","34,36");
+  await page.fill("#person-age","34");
+  await page.click("#add-person");
+  await page.fill("#person-age","36");
   await page.fill("#income","83050");
-  await page.selectOption("[data-assign=pcp]","split");
-  await page.click("#eligibility summary");
-  await page.check("#pregnant");
-  await page.selectOption("#pregnant-when","ended");
+  await page.check("#person-pregnant");
+  await page.selectOption("#person-pregnant-when","ended");
   await page.check("#rewards");
   await page.selectOption("#reward-mode","custom");
   await page.fill("[data-cap=regence]","35");
@@ -270,8 +269,8 @@ async function exercise(browser, width, colorScheme) {
   await page.reload();
   await page.waitForSelector("#status",{state:"hidden"});
   await page.addScriptTag({path:axe});
-  assert.ok(await page.isChecked("#pregnant"));
-  assert.equal(await page.inputValue("#pregnant-when"),"ended");
+  assert.ok(await page.isChecked("#person-pregnant"));
+  assert.equal(await page.inputValue("#person-pregnant-when"),"ended");
   assert.equal(await page.inputValue("[data-cap=regence]"),"35");
   assert.equal(await page.inputValue("[data-assign=pcp]"),"split");
   await page.click("#share");

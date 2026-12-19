@@ -2,8 +2,8 @@
  * Household people model: per-person age, coverage type (marketplace/workplace/uninsured),
  * pregnancy status (adults 19+ only), and selected plan. Tested in tests/people.test.mjs.
  */
-import { parseAges } from "./inputs.js";
-import { povertyLine } from "./engine.js";
+import { parseAges } from "./inputs.js?v=17dc044e63";
+import { povertyLine } from "./engine.js?v=20261218bb";
 
 export const COVERAGE_TYPES = ["market", "workplace", "none"];
 
@@ -148,6 +148,74 @@ export function cleanPeople(rawPeople, fallbackAges = "40", fallbackPregnancy = 
     }
     return createPerson({ id: `p${i + 1}`, age, pregnant }, i);
   });
+}
+
+/**
+ * Migrate a legacy saved household (without `raw.people`) into per-person records
+ * without losing saved spending progress, plan selection, or inflating care for 2nd+ people.
+ */
+export function migrateLegacyHousehold({ people, care = {}, keep = [], mine = null, year = 2027, mode = "choose", family = null, apple = "" }) {
+  if (!Array.isArray(people) || !people.length) return people;
+  const assign = family?.assign && typeof family.assign === "object" ? family.assign : null;
+  const perCare = people.map(() => ({}));
+  for (const [id, qty] of Object.entries(care || {})) {
+    const n = Math.min(365, Math.round(Number(qty) || 0));
+    if (n < 1) continue;
+    const target = assign?.[id];
+    if (Number.isInteger(target) && target >= 0 && target < people.length) {
+      perCare[target][id] = (perCare[target][id] || 0) + n;
+    } else if (Array.isArray(target) && target.length) {
+      const valid = target.filter((idx) => Number.isInteger(idx) && idx >= 0 && idx < people.length);
+      if (valid.length) {
+        const each = Math.max(1, Math.floor(n / valid.length));
+        let rem = n - each * valid.length;
+        for (const idx of valid) {
+          const share = each + (rem > 0 ? 1 : 0);
+          if (rem > 0) rem -= 1;
+          perCare[idx][id] = (perCare[idx][id] || 0) + share;
+        }
+      } else {
+        perCare[0][id] = (perCare[0][id] || 0) + n;
+      }
+    } else {
+      perCare[0][id] = (perCare[0][id] || 0) + n;
+    }
+  }
+  people.forEach((p, i) => {
+    p.care = perCare[i];
+    p.keep = i === 0 ? (Array.isArray(keep) ? keep.map((k) => ({ ...k })) : []) : [];
+  });
+
+  const savedYear = mine?.[year] ? year : (mine?.[2027] ? 2027 : (mine?.[2026] ? 2026 : null));
+  const m = savedYear ? mine[savedYear] : null;
+  if (m) {
+    people[0].progress = cleanProgress(m);
+    const hasProgress = people[0].progress.paid > 0
+      || people[0].progress.met != null
+      || people[0].progress.rxDeductible > 0
+      || people[0].progress.firstVisits.length > 0;
+    if (apple) {
+      people[0].selectedPlan = { kind: "apple", id: apple, enrolled: true };
+    } else if (m.plan && (hasProgress || mode === "have" || mode === "plan")) {
+      people[0].selectedPlan = {
+        kind: "market",
+        id: m.plan,
+        year: savedYear === 2026 ? 2026 : 2027,
+        csr: ["73", "87", "94"].includes(String(m.csr || "")) ? String(m.csr) : "",
+        enrolled: true,
+      };
+    }
+  } else if (apple) {
+    people[0].selectedPlan = { kind: "apple", id: apple, enrolled: true };
+  }
+  if (Array.isArray(family?.progress)) {
+    family.progress.forEach((fp, i) => {
+      if (i > 0 && i < people.length && fp && typeof fp === "object") {
+        people[i].progress = cleanProgress(fp);
+      }
+    });
+  }
+  return people;
 }
 
 export function personLabel(person, index) {

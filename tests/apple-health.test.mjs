@@ -225,12 +225,13 @@ test("Apple Health comparison shows WA HCA ProviderOne enrollment status for sav
     help: { fpl: 120 },
     keptPlaces: [
       { kind: "clinic", name: "UW Physicians", accepted: true },
+      { kind: "doctor", name: "Dr. Practice Only", accepted: "practice" },
       { kind: "pharmacy", name: "Local Pharmacy", accepted: false },
     ],
     providerOneMeta: { checked: "2026-12-18", source: "https://wa.fhir.mhbapp.com/pd/api/v1/" },
   });
-  assert.match(html, /1 of 2 saved places found in WA HCA ProviderOne/);
-  assert.match(html, /1\/2 found in Apple Health \(ProviderOne\)/);
+  assert.match(html, /1\/3 confirmed in Apple Health \(ProviderOne\)/);
   assert.match(html, /Enrolled in WA Apple Health \(ProviderOne\)/);
+  assert.match(html, /Practice name matches WA HCA ProviderOne \(clinician NPI not directly matched\)/);
   assert.match(html, /Not found in ProviderOne snapshot/);
 });

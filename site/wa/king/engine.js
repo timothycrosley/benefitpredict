@@ -240,10 +240,18 @@ function currentDesign(design, year, family, totals) {
 /** Evenly space each person's visits and fills. Ties retain the order of the basket. */
 export function simulate(plan, design, care, options = {}) {
   const { level = "mid", fees = {}, video = false, start, ages = [undefined], swap = true, denied = false, hospital = false } = options;
-  const people = ages.map((age, index) => ({ age, year: newYear(design, index === 0 ? start : undefined), owe: 0 }));
+  const startList = Array.isArray(start) ? start : null;
+  const people = ages.map((age, index) => ({
+    age,
+    year: newYear(design, startList ? startList[index] : (index === 0 ? start : undefined)),
+    owe: 0,
+  }));
   const family = familyLimits(design, people.length);
-  const { deductible, rxDeductible, oop } = people[0].year;
-  const totals = { deductible, rxDeductible, oop };
+  const totals = {
+    deductible: Math.min(family.deductible, cents(people.reduce((s, p) => s + p.year.deductible, 0))),
+    rxDeductible: Math.min(family.rxDeductible, cents(people.reduce((s, p) => s + p.year.rxDeductible, 0))),
+    oop: Math.min(family.oop, cents(people.reduce((s, p) => s + p.year.oop, 0))),
+  };
   const events = [];
   const lines = care.map(({ item, qty, person = 0 }, order) => {
     if (!people[person]) person = 0;

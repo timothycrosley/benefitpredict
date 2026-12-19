@@ -8,8 +8,10 @@ import {
   hasSelectedCoverage,
   isAppleHealthEligible,
   marketplacePeople,
+  migrateLegacyHousehold,
   personStatusBadge,
 } from "../site/wa/king/people.js";
+import { simulate } from "../site/wa/king/engine.js";
 
 test("createPerson suppresses pregnancy for under-19 and normalizes coverage", () => {
   const teen = createPerson({ age: 18, pregnant: "now" });
@@ -93,4 +95,67 @@ test("createPerson preserves per-person care, careGrouping, and keep lists", () 
     urgent: { items: [{ paid: 145 }] },
     pcp: { items: [{ paid: 25 }, { paid: 25 }] },
   });
+});
+
+test("migrateLegacyHousehold preserves saved spending, plan selection, and avoids adding default care to 2nd person", () => {
+  // Single-person legacy save with $1,750 paid and $1,200 deductible met
+  const one = cleanPeople(null, "40", null);
+  migrateLegacyHousehold({
+    people: one,
+    care: { physical: 1 },
+    keep: [{ clinic: "UW Medicine" }],
+    mine: { 2027: { plan: "87718WA2170004", csr: "", paid: 1750, met: 1200, rxDeductible: 0, firstVisits: [1] } },
+    year: 2027,
+    mode: "have",
+  });
+  assert.equal(one[0].progress.paid, 1750);
+  assert.equal(one[0].progress.met, 1200);
+  assert.deepEqual(one[0].progress.firstVisits, [1]);
+  assert.equal(one[0].selectedPlan?.kind, "market");
+  assert.equal(one[0].selectedPlan?.id, "87718WA2170004");
+  assert.equal(one[0].selectedPlan?.enrolled, true);
+  assert.deepEqual(one[0].care, { physical: 1 });
+
+  // Two-person legacy save with only 1 physical selected -> Person 2 gets empty care {}, not default basket
+  const two = cleanPeople(null, "40, 38", null);
+  migrateLegacyHousehold({
+    people: two,
+    care: { physical: 1 },
+    keep: [],
+    mine: {},
+    year: 2027,
+    mode: "choose",
+  });
+  assert.deepEqual(two[0].care, { physical: 1 });
+  assert.deepEqual(two[1].care, {});
+});
+
+test("simulate honors per-member starting family deductibles and preserves uncovered costs above OOP max", () => {
+  const plan = { id: "test", carrier: "regence", net: "regence" };
+  const design = {
+    deductible: 2000,
+    oop_max: 5000,
+    family: { deductible: 4000, oop: 10000 },
+    rules: {
+      specialist: { coins: 0.2, ded: true },
+      rx1: { copay: 10, ded: false },
+    },
+  };
+  const visitItem = { id: "spec", name: "Specialist", benefit: "specialist", price: { regence: { mid: 500 } } };
+  const uncoveredItem = { id: "uncov", name: "Uncovered drug", group: "rx", benefit: "rx4", uncovered: true, cash: 300, price: { regence: { mid: 300 } } };
+
+  // Family deductible already fully met ($2,000 + $2,000 = $4,000): should only pay 20% coinsurance ($100), not deductible again
+  const metRun = simulate(plan, design, [{ item: visitItem, qty: 1, person: 0 }, { item: visitItem, qty: 1, person: 1 }], {
+    ages: [40, 38],
+    start: [{ paid: 2000, met: 2000 }, { paid: 2000, met: 2000 }],
+  });
+  assert.equal(metRun.owe, 200);
+
+  // Family OOP already fully met ($5,000 + $5,000 = $10,000): covered visit owes $0, but uncovered cash drug ($300) is preserved
+  const oopMetRun = simulate(plan, design, [{ item: visitItem, qty: 1, person: 0 }, { item: uncoveredItem, qty: 1, person: 1 }], {
+    ages: [40, 38],
+    start: [{ paid: 5000, met: 2000 }, { paid: 5000, met: 2000 }],
+  });
+  assert.equal(oopMetRun.owe, 300);
+  assert.equal(oopMetRun.uncovered, 300);
 });

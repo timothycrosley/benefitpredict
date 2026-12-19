@@ -126,8 +126,9 @@ def match_county(county_dir: Path, zip_records: list[dict]) -> dict:
                 zset.add(nn)
                 all_norm_names.add(nn)
 
-    # Match doctors by 10-digit NPI or practice name
+    # Match doctors: separate direct 10-digit NPI matches from practice-name-only matches
     matched_doctor_npis: set[str] = set()
+    matched_doctor_practice_npis: set[str] = set()
     doctors_file = county_dir / "doctors.json"
     if doctors_file.exists():
         doctors_data = json.loads(doctors_file.read_text())
@@ -139,8 +140,10 @@ def match_county(county_dir: Path, zip_records: list[dict]) -> dict:
                 matched_place_idx.add(idx)
         for row in doctors_data.get("doctors", []):
             npi = str(row[0])
-            if npi in all_npis or (len(row) > 2 and row[2] in matched_place_idx):
+            if npi in all_npis:
                 matched_doctor_npis.add(npi)
+            elif len(row) > 2 and row[2] in matched_place_idx:
+                matched_doctor_practice_npis.add(npi)
 
     # Match pharmacies by exact 10-digit NPI or normalized name in same ZIP
     matched_pharmacy_npis: set[str] = set()
@@ -187,12 +190,14 @@ def match_county(county_dir: Path, zip_records: list[dict]) -> dict:
         "sourceLabel": "WA HCA ProviderOne FHIR Provider Directory",
         "checked": date.today().isoformat(),
         "npis": matched_npis,
+        "practiceNpis": sorted(matched_doctor_practice_npis),
         "clinics": sorted(matched_clinics),
         "stats": {
             "zips": len(zip_records),
             "locations": total_locations,
             "orgNpis": len(all_npis),
             "matchedDoctors": len(matched_doctor_npis),
+            "matchedDoctorsByPractice": len(matched_doctor_practice_npis),
             "matchedPharmacies": len(matched_pharmacy_npis),
             "matchedClinics": len(matched_clinics),
         },

@@ -2,9 +2,9 @@
  * Optional 4-step Guided Setup Wizard for BenefitPredict WA.
  * Renders inside the existing #modal dialog and mutates live household state cleanly.
  */
-import { createPerson, isAppleHealthEligible, personLabel } from "./people.js?v=20261218w";
-import { fplThermometer } from "./visuals.js?v=20261218z";
-import { povertyLine } from "./engine.js?v=20261218n";
+import { createPerson, isAppleHealthEligible, personLabel } from "./people.js?v=20261218bb";
+import { fplThermometer } from "./visuals.js?v=20261218af";
+import { povertyLine } from "./engine.js?v=20261218bb";
 import { quick } from "./examples.js?v=20261218t";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);

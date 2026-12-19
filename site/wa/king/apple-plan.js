@@ -289,6 +289,7 @@ export function appleCompareView(data, county, { groups, help, careItems = [], c
   ];
   const hasKept = places.length > 0;
   const p1Matched = places.filter(p => p.accepted === true);
+  const p1Practice = places.filter(p => p.accepted === "practice");
   const p1Missing = places.filter(p => p.accepted === false);
 
   const ranked = plans.map(plan => ({
@@ -315,9 +316,11 @@ export function appleCompareView(data, county, { groups, help, careItems = [], c
       return `<li><span class="pa ${cls}">${esc(label)}</span> <b>${esc(it.name)}</b> (${esc(hit[1])})</li>`;
     });
     const p1Badge = !hasKept ? "" : providerOneMeta
-      ? (p1Missing.length === 0
+      ? (p1Missing.length === 0 && p1Practice.length === 0
         ? `<span class="tag">✓ ${p1Matched.length}/${places.length} enrolled in Apple Health (ProviderOne)</span>`
-        : `<span class="tag warn">${p1Matched.length}/${places.length} found in Apple Health (ProviderOne)</span>`)
+        : p1Missing.length === 0 && p1Practice.length > 0
+          ? `<span class="tag">${p1Matched.length} NPI + ${p1Practice.length} practice match${p1Practice.length === 1 ? "" : "es"} (ProviderOne)</span>`
+          : `<span class="tag warn">${p1Matched.length}/${places.length} confirmed in Apple Health (ProviderOne)</span>`)
       : `<span class="tag">Verify ${places.length} saved place${places.length === 1 ? "" : "s"} in Medicaid directory</span>`;
     const rxBadges = [
       rxNotCovered.length ? `<span class="tag unlisted">${rxNotCovered.length === 1 ? `${esc(rxNotCovered[0].name.split(" ")[0])} not on HCA drug list` : `${rxNotCovered.length} drugs not on HCA list`}</span>` : "",
@@ -333,9 +336,11 @@ export function appleCompareView(data, county, { groups, help, careItems = [], c
         : `Apple Health plans use separate Medicaid networks that aren't in our commercial marketplace directories. Confirm each one directly in ${directory(plan)} or by calling ${phone(plan)}:`}</p>
       <ul class="ticks">${places.map(p => p.accepted === true
         ? `<li class="yes">${esc(p.name)} · Enrolled in WA Apple Health (ProviderOne) · confirm with ${esc(plan.name)}</li>`
-        : p.accepted === false
-          ? `<li class="maybe">${esc(p.name)} · Not found in ProviderOne snapshot · verify with ${esc(plan.name)}</li>`
-          : `<li class="maybe">${esc(p.name)} · Verify in ${esc(plan.name)} Medicaid directory</li>`).join("")}</ul>` : "";
+        : p.accepted === "practice"
+          ? `<li class="maybe">${esc(p.name)} · Practice name matches WA HCA ProviderOne (clinician NPI not directly matched) · confirm with ${esc(plan.name)}</li>`
+          : p.accepted === false
+            ? `<li class="maybe">${esc(p.name)} · Not found in ProviderOne snapshot · verify with ${esc(plan.name)}</li>`
+            : `<li class="maybe">${esc(p.name)} · Verify in ${esc(plan.name)} Medicaid directory</li>`).join("")}</ul>` : "";
 
     return `<details class="plan apple-row">
       <summary>

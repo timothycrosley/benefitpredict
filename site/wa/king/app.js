@@ -14,10 +14,10 @@ import { currentDoctors } from "./providers.js";
 import { rewardProgram } from "./rewards.js";
 import { privateComparison, evidence, matches, hsaEstimate, reconcile, crossing } from "./insights.js?v=3570096792";
 import { householdError, parseAges } from "./inputs.js?v=17dc044e63";
-import * as E from "./engine.js?v=20261218n";
-import { appleCompareView, appleEstimate, appleId, appleOptions, applePanel, applePlan, appleValue, appleWhere, coverageGroups, formatAges, groupSwitcher, kidsMonthlyPremium } from "./apple-plan.js?v=20261218h";
+import * as E from "./engine.js?v=20261218bb";
+import { appleCompareView, appleEstimate, appleId, appleOptions, applePanel, applePlan, appleValue, appleWhere, coverageGroups, formatAges, groupSwitcher, kidsMonthlyPremium } from "./apple-plan.js?v=20261218bk";
 import { createCodeReader, guessBenefitRow, parseCodeQuery, renderCodeClinics, renderCodeEob, searchIndex } from "./code-lookup.js?v=40bbf24d6c";
-import { activePerson, activePregnancies, cleanPeople, createPerson, hasSelectedCoverage, isAppleHealthEligible, marketplacePeople, personLabel, personStatusBadge } from "./people.js?v=20261218w";
+import { activePerson, activePregnancies, cleanPeople, createPerson, hasSelectedCoverage, isAppleHealthEligible, marketplacePeople, migrateLegacyHousehold, personLabel, personStatusBadge } from "./people.js?v=20261218bb";
 import { fetchWorkplaceRate, findWorkplacePlans, renderWorkplaceEob, renderWorkplaceWhere } from "./ratecommons.js";
 import { billSplitBar, checklistProgressBar, costCompositionBar, fplThermometer, spendingJourney } from "./visuals.js?v=20261218af";
 import { openGuidedWizard } from "./wizard.js?v=20261218ax";
@@ -97,7 +97,7 @@ function loadAppleProviderOne(onDone) {
   appleProviderOneState = "loading";
   waJson(`${countySlug}/data/apple-providerone.json`)
     .then(d => {
-      appleProviderOne = { ...d, npiSet: new Set(d.npis || []), clinicSet: new Set(d.clinics || []) };
+      appleProviderOne = { ...d, npiSet: new Set(d.npis || []), practiceNpiSet: new Set(d.practiceNpis || []), clinicSet: new Set(d.clinics || []) };
       appleProviderOneState = "ready";
     }, () => {
       appleProviderOne = null;
@@ -215,9 +215,22 @@ function restore(raw, localSave = false) {
   if (!clinicByName.has(next.clinic)) next.clinic = null;
   next.keep = (Array.isArray(next.keep) ? next.keep : []).filter(k => k?.pharmacy ? stores.has(k.pharmacy) : (typeof k?.npi === "string") || clinicByName.has(k?.clinic));
   if (!next.keep.some(k => k.pharmacy)) next.listedOnly = false;
+  const isLegacySave = localSave && !Array.isArray(raw.people);
   next.people = cleanPeople(localSave ? raw.people : null, next.ages, localSave ? raw.pregnancy : null);
+  if (isLegacySave) {
+    migrateLegacyHousehold({
+      people: next.people,
+      care: next.care,
+      keep: next.keep,
+      mine: next.mine,
+      year: next.year,
+      mode: next.mode,
+      family: next.family,
+      apple: typeof raw?.apple === "string" && applePlan(appleHealth, county, raw.apple) ? raw.apple : "",
+    });
+  }
   next.people.forEach((p, idx) => {
-    const rawCare = p.care ?? (idx === 0 ? next.care : { ...quick["Mostly healthy"] });
+    const rawCare = p.care ?? (idx === 0 ? next.care : {});
     p.care = Object.fromEntries(Object.entries(rawCare || {}).filter(([id, n]) => items.has(id) && Number.isFinite(n) && n >= 1).map(([id, n]) => [id, Math.min(365, Math.round(n))]));
     const rawKeep = p.keep ?? (idx === 0 ? next.keep : []);
     p.keep = (Array.isArray(rawKeep) ? rawKeep : []).filter(k => k?.pharmacy ? stores.has(k.pharmacy) : (typeof k?.npi === "string") || clinicByName.has(k?.clinic));
@@ -960,16 +973,19 @@ function drawHouseholdTotal() {
     for (const [planKey, members] of byPlan.entries()) {
       const subAges = members.map(m => m.age);
       const subHelp = E.subgroupHelp(book.plans, covered, subAges);
-      const hasProgress = planKey !== "shopping" && members.some(m => (m.progress?.paid || 0) > 0 || Object.keys(m.completed || {}).length > 0);
+      const hasProgress = planKey !== "shopping" && members.some(m => {
+        const pr = m.id === state.activePersonId ? mine() : (m.progress || {});
+        return (Number(pr.paid) || 0) > 0 || pr.met != null || (Number(pr.rxDeductible) || 0) > 0 || Object.keys(m.completed || {}).length > 0;
+      });
       const subBasket = groupBasket(members, skip, hasProgress);
-      const paidSoFar = hasProgress ? members.reduce((s, m) => s + (Number(m.progress?.paid) || 0), 0) : 0;
-      const startOpt = hasProgress && members.length === 1 ? { start: members[0].progress } : {};
+      const memberProgress = members.map(m => (m.id === state.activePersonId ? mine() : (m.progress || {})));
+      const paidSoFar = hasProgress ? memberProgress.reduce((s, pr) => s + (Number(pr.paid) || 0), 0) : 0;
+      const startOpt = hasProgress ? { start: members.length === 1 ? memberProgress[0] : memberProgress } : {};
       const { rows } = E.rankPlans(book, subBasket, h, { ...options, ...startOpt, help: subHelp });
       if (!rows.length) continue;
       const chosen = (planKey !== "shopping" && rows.find(r => r.plan.id === planKey)) || rows[0];
-      const maxOop = chosen.family?.oop ?? chosen.design.oop_max;
-      const effBest = hasProgress ? Math.min(chosen.premium + maxOop, chosen.best + paidSoFar) : chosen.best;
-      const effTotal = hasProgress ? Math.min(chosen.premium + maxOop, chosen.total + paidSoFar) : chosen.total;
+      const effBest = hasProgress ? chosen.best + paidSoFar : chosen.best;
+      const effTotal = hasProgress ? chosen.total + paidSoFar : chosen.total;
       least += effBest;
       estimated += effTotal;
       most += chosen.worst;
@@ -989,7 +1005,7 @@ function drawHouseholdTotal() {
           const mStart = mHasProg ? { start: m.progress } : {};
           const mRanked = E.rankPlans(book, mBasket, h, { ...options, ...mStart, help: mHelp }).rows;
           const mRow = mRanked.find(r => r.plan.id === chosen.plan.id) || mRanked[0];
-          if (mRow) pEst = mHasProg ? Math.min(mRow.premium + mRow.design.oop_max, mRow.total + mPaid) : mRow.total;
+          if (mRow) pEst = mHasProg ? mRow.total + mPaid : mRow.total;
           else pEst = effTotal / members.length;
         }
         perPerson.set(m.id, {
@@ -1356,7 +1372,8 @@ function drawPlanYearEstimate(person) {
   const subHelp = E.subgroupHelp(book.plans, covered, subAges);
   const skip = covered.pregnant && !covered.nobodyLeft ? Object.keys(groupCareCounts(members)).filter(id => PREGNANCY_CARE.has(id)) : [];
   const remBasket = groupBasket(members, skip, true);
-  const paidSoFar = members.reduce((s, m) => s + (m.id === person.id ? (Number(mine().paid) || 0) : (Number(m.progress?.paid) || 0)), 0);
+  const memberProgress = members.map(m => (m.id === person.id ? mine() : (m.progress || {})));
+  const paidSoFar = memberProgress.reduce((s, pr) => s + (Number(pr.paid) || 0), 0);
   const st = activeFamilyStanding(plan, design);
   const options = {
     fees: care.facility,
@@ -1364,16 +1381,15 @@ function drawPlanYearEstimate(person) {
     video: state.byVideo,
     ...familyOptions(state),
     ...comparisonOptions(),
-    ...(members.length === 1 ? { start: mine() } : {}),
+    start: members.length === 1 ? memberProgress[0] : memberProgress,
     help: subHelp,
   };
   const { rows } = E.rankPlans(book, remBasket, h, options);
   const row = rows.find(r => r.plan.id === plan.id);
   if (!row) { box.hidden = true; return; }
 
-  const maxOop = st.family.oop;
-  const remEst = Math.min(Math.max(0, maxOop - paidSoFar) + row.run.uncovered, row.care);
-  const remLow = Math.min(Math.max(0, maxOop - paidSoFar) + row.run.uncovered, Math.max(0, row.gross.best - row.premium));
+  const remEst = row.care;
+  const remLow = Math.max(0, row.gross.best - row.premium);
   const estTotal = Math.max(0, row.premium + paidSoFar + remEst - row.reward);
   const leastTotal = Math.max(0, row.premium + paidSoFar + remLow - row.reward);
   const mostTotal = row.worst;
@@ -1633,14 +1649,28 @@ async function drawWorkplaceHave(token, person) {
 
   const key = `${wp.payer}:${wp.networkQuery}:${code}`;
   if (!ui.rcRate || ui.rcRate.key !== key) {
-    ui.rcRate = { key, loading: true, rate: null, error: "" };
-    $("eob").innerHTML = renderWorkplaceEob({ plan: wp, item: ui.codeLookup ? null : it, code, rateState: ui.rcRate, benefits: b, progress: person.progress, E, usd, usd0 });
+    const svcName = ui.codeLookup ? `Code ${code}` : it.name;
+    $("eob").innerHTML = `<article class="eob">
+      <header><div><h2>${esc(svcName)}</h2><p>${esc(wp.payerName)} · ${esc(wp.label || wp.product || "Workplace plan")}</p></div><span class="stamp">Workplace</span></header>
+      <p class="small">To protect your privacy, BenefitPredict does <strong>not</strong> send billing codes to third parties automatically.</p>
+      <p class="small muted">Clicking below sends billing code <code>${esc(code)}</code> and your employer plan name (<strong>${esc(wp.payerName)}</strong>, WA) to <a href="https://www.ratecommons.org" target="_blank" rel="noopener noreferrer">RateCommons ↗</a> to look up negotiated rates.</p>
+      <p style="margin:12px 0 0"><button type="button" class="btn" id="rc-fetch-rate">Look up rate on RateCommons</button></p>
+      ${cashHtml}
+    </article>`;
     $("where").innerHTML = renderWorkplaceWhere({ plan: wp, code });
-    const res = await fetchWorkplaceRate(code, { payer: wp.payer, network: wp.networkQuery, state: "WA" });
-    if (token !== drawToken) return;
-    ui.rcRate = { key, loading: false, rate: res.rate, error: res.error };
+    $("rc-fetch-rate")?.addEventListener("click", async () => {
+      ui.rcRate = { key, loading: true, rate: null, error: "" };
+      $("eob").innerHTML = renderWorkplaceEob({ plan: wp, item: ui.codeLookup ? null : it, code, rateState: ui.rcRate, benefits: b, progress: person.progress, E, usd, usd0, cashHtml });
+      const res = await fetchWorkplaceRate(code, { payer: wp.payer, network: wp.networkQuery, state: "WA" });
+      if (token !== drawToken) return;
+      ui.rcRate = { key, loading: false, rate: res.rate, error: res.error };
+      const rateCashHtml = ui.rcRate.rate ? cashComparison({ hospitalRates, extraCash: cashPrices, countySlug, code, owe: ui.rcRate.rate.median }) : cashHtml;
+      $("eob").innerHTML = renderWorkplaceEob({ plan: wp, item: ui.codeLookup ? null : it, code, rateState: ui.rcRate, benefits: b, progress: person.progress, E, usd, usd0, cashHtml: rateCashHtml });
+      $("where").innerHTML = renderWorkplaceWhere({ plan: wp, code });
+    });
+    return;
   }
-  const rateCashHtml = ui.rcRate.rate ? cashComparison({ hospitalRates, extraCash: cashPrices, countySlug, code, owe: ui.rcRate.rate.median }) : "";
+  const rateCashHtml = ui.rcRate.rate ? cashComparison({ hospitalRates, extraCash: cashPrices, countySlug, code, owe: ui.rcRate.rate.median }) : cashHtml;
   $("eob").innerHTML = renderWorkplaceEob({ plan: wp, item: ui.codeLookup ? null : it, code, rateState: ui.rcRate, benefits: b, progress: person.progress, E, usd, usd0, cashHtml: rateCashHtml });
   $("where").innerHTML = renderWorkplaceWhere({ plan: wp, code });
 }
@@ -2636,7 +2666,12 @@ function drawChoose() {
         return { kind: "pharmacy", name: storeLabel(s), accepted: appleProviderOne ? appleProviderOne.npiSet.has(String(s.npi || "")) : null };
       }
       if (k.npi) {
-        return { kind: "doctor", name: keepName(k), accepted: appleProviderOne ? appleProviderOne.npiSet.has(String(k.npi)) : null };
+        const id = String(k.npi);
+        const accepted = !appleProviderOne ? null
+          : appleProviderOne.npiSet.has(id) ? true
+          : appleProviderOne.practiceNpiSet?.has(id) ? "practice"
+          : false;
+        return { kind: "doctor", name: keepName(k), accepted };
       }
       return { kind: "clinic", name: keepName(k), accepted: appleProviderOne ? appleProviderOne.clinicSet.has(k.clinic) : null };
     }).filter(Boolean);
@@ -4257,7 +4292,8 @@ function showAppeals() {
 
 function privacySettings() {
   const savingNow = !temporaryLink && remember && savingAllowed();
-  modal("Your privacy", `<p>Calculations run in this browser. Clinic prices download together, so the request doesn’t name the service. Its host can log file requests and IP addresses.</p>
+  modal("Your privacy", `<p>Washington marketplace, Apple Health, and hospital cash estimates run in this browser. Clinic prices download together, so the request doesn’t name the service. Its host can log file requests and IP addresses.</p>
+    <p>Optional workplace plan searches and rate lookups only contact <a href="https://www.ratecommons.org" target="_blank" rel="noopener noreferrer">RateCommons ↗</a> when you explicitly click Search plans or Look up rate on RateCommons. Nothing is sent automatically.</p>
     <p>Map searches and distance calculations stay in your browser. Selecting Directions opens Google Maps with the facility address.</p>
     ${temporaryLink ? '<p class="note">You’re viewing a shared link. Your own saved details were left untouched. Check the box below if you want to save this comparison instead.</p>' : ""}
     <label class="check"><input type="checkbox" id="remember" ${savingNow ? "checked" : ""}> Remember my details on this device</label>
