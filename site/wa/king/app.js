@@ -17,7 +17,7 @@ import { householdError, parseAges } from "./inputs.js?v=17dc044e63";
 import * as E from "./engine.js?v=20261218bb";
 import { appleCompareView, appleEstimate, appleId, appleOptions, applePanel, applePlan, appleValue, appleWhere, coverageGroups, formatAges, groupSwitcher, kidsMonthlyPremium } from "./apple-plan.js?v=20261218bk";
 import { createCodeReader, guessBenefitRow, parseCodeQuery, renderCodeClinics, renderCodeEob, searchIndex } from "./code-lookup.js?v=40bbf24d6c";
-import { activePerson, activePregnancies, cleanPeople, createPerson, hasSelectedCoverage, isAppleHealthEligible, marketplacePeople, migrateLegacyHousehold, personLabel, personStatusBadge } from "./people.js?v=20261218bb";
+import { activePerson, activePregnancies, cleanPeople, createPerson, hasSelectedCoverage, isAppleHealthEligible, marketplacePeople, migrateLegacyHousehold, personLabel, personProgressForYear, personStatusBadge } from "./people.js?v=20261218bl";
 import { fetchWorkplaceRate, findWorkplacePlans, renderWorkplaceEob, renderWorkplaceWhere } from "./ratecommons.js";
 import { billSplitBar, checklistProgressBar, costCompositionBar, fplThermometer, spendingJourney } from "./visuals.js?v=20261218af";
 import { openGuidedWizard } from "./wizard.js?v=20261218ax";
@@ -130,15 +130,19 @@ const mine = (year = state.year) => ({ plan: initialPlan(year), csr: "", paid: 0
 function setMine(change, year = state.year) {
   state.mine[year] = { ...mine(year), ...change };
   const person = state.people?.length ? activePerson(state.people, state.activePersonId) : null;
-  if (person && year === state.year) {
+  if (person) {
     const m = state.mine[year];
-    person.progress = {
+    const yr = Number(year) === 2026 ? 2026 : 2027;
+    const snap = {
       paid: m.paid || 0,
       met: m.met ?? null,
       rxDeductible: m.rxDeductible || 0,
       firstVisits: Array.isArray(m.firstVisits) ? [...m.firstVisits] : [],
       visits: { ...(m.visits || {}) },
     };
+    if (!person.progressByYear) person.progressByYear = { 2026: personProgressForYear(person, 2026), 2027: personProgressForYear(person, 2027) };
+    person.progressByYear[yr] = snap;
+    if (yr === state.year) person.progress = snap;
   }
 }
 const planLabel = (p) => `${carrier(p.carrier).name} ${p.name}`;
@@ -228,6 +232,7 @@ function restore(raw, localSave = false) {
       family: next.family,
       apple: typeof raw?.apple === "string" && applePlan(appleHealth, county, raw.apple) ? raw.apple : "",
     });
+    next.family.assigned = {};
   }
   next.people.forEach((p, idx) => {
     const rawCare = p.care ?? (idx === 0 ? next.care : {});
@@ -744,7 +749,7 @@ function applyActivePersonPlan() {
     } else if (person.selectedPlan.kind === "market" && planById(person.selectedPlan.id, person.selectedPlan.year || state.year)) {
       ui.apple = "";
       state.year = person.selectedPlan.year || state.year;
-      const p = person.progress || {};
+      const p = personProgressForYear(person, state.year);
       state.mine[state.year] = {
         ...mine(state.year),
         plan: person.selectedPlan.id,
@@ -758,7 +763,7 @@ function applyActivePersonPlan() {
     }
   } else if (person.coverage === "market") {
     ui.apple = "";
-    const p = person.progress || {};
+    const p = personProgressForYear(person, state.year);
     state.mine[state.year] = {
       ...mine(state.year),
       paid: p.paid || 0,
@@ -786,7 +791,7 @@ function activeFamilyStanding(plan, design) {
   const active = currentPerson();
   const members = sharedMarketplaceMembers(plan.id);
   const activeIdx = Math.max(0, members.findIndex(m => m.id === active.id));
-  const progressList = members.map((m, i) => (i === activeIdx ? mine() : (m.progress || {})));
+  const progressList = members.map((m, i) => (i === activeIdx ? mine() : personProgressForYear(m, state.year)));
   return { members, activeIdx, ...familyStanding(design, progressList, activeIdx, E) };
 }
 
@@ -973,12 +978,13 @@ function drawHouseholdTotal() {
     for (const [planKey, members] of byPlan.entries()) {
       const subAges = members.map(m => m.age);
       const subHelp = E.subgroupHelp(book.plans, covered, subAges);
-      const hasProgress = planKey !== "shopping" && members.some(m => {
-        const pr = m.id === state.activePersonId ? mine() : (m.progress || {});
+      const memberProgress = members.map(m => (m.id === state.activePersonId && state.year === 2027 ? mine(2027) : personProgressForYear(m, 2027)));
+      const hasProgress = planKey !== "shopping" && members.some((m, idx) => {
+        if (m.selectedPlan?.year === 2026) return false;
+        const pr = memberProgress[idx];
         return (Number(pr.paid) || 0) > 0 || pr.met != null || (Number(pr.rxDeductible) || 0) > 0 || Object.keys(m.completed || {}).length > 0;
       });
       const subBasket = groupBasket(members, skip, hasProgress);
-      const memberProgress = members.map(m => (m.id === state.activePersonId ? mine() : (m.progress || {})));
       const paidSoFar = hasProgress ? memberProgress.reduce((s, pr) => s + (Number(pr.paid) || 0), 0) : 0;
       const startOpt = hasProgress ? { start: members.length === 1 ? memberProgress[0] : memberProgress } : {};
       const { rows } = E.rankPlans(book, subBasket, h, { ...options, ...startOpt, help: subHelp });
@@ -999,10 +1005,11 @@ function drawHouseholdTotal() {
         let pEst = effTotal;
         if (members.length > 1) {
           const mHelp = E.subgroupHelp(book.plans, covered, [m.age]);
-          const mHasProg = planKey !== "shopping" && ((m.progress?.paid || 0) > 0 || Object.keys(m.completed || {}).length > 0);
-          const mPaid = mHasProg ? (Number(m.progress?.paid) || 0) : 0;
+          const mPr = m.id === state.activePersonId && state.year === 2027 ? mine(2027) : personProgressForYear(m, 2027);
+          const mHasProg = planKey !== "shopping" && m.selectedPlan?.year !== 2026 && ((mPr.paid || 0) > 0 || mPr.met != null || Object.keys(m.completed || {}).length > 0);
+          const mPaid = mHasProg ? (Number(mPr.paid) || 0) : 0;
           const mBasket = groupBasket([m], skip, mHasProg);
-          const mStart = mHasProg ? { start: m.progress } : {};
+          const mStart = mHasProg ? { start: mPr } : {};
           const mRanked = E.rankPlans(book, mBasket, h, { ...options, ...mStart, help: mHelp }).rows;
           const mRow = mRanked.find(r => r.plan.id === chosen.plan.id) || mRanked[0];
           if (mRow) pEst = mHasProg ? mRow.total + mPaid : mRow.total;
@@ -1371,8 +1378,9 @@ function drawPlanYearEstimate(person) {
   const subAges = members.map(m => m.age);
   const subHelp = E.subgroupHelp(book.plans, covered, subAges);
   const skip = covered.pregnant && !covered.nobodyLeft ? Object.keys(groupCareCounts(members)).filter(id => PREGNANCY_CARE.has(id)) : [];
-  const remBasket = groupBasket(members, skip, true);
-  const memberProgress = members.map(m => (m.id === person.id ? mine() : (m.progress || {})));
+  const is2027Plan = state.year === 2027;
+  const remBasket = groupBasket(members, skip, is2027Plan);
+  const memberProgress = members.map(m => (m.id === person.id && is2027Plan ? mine(2027) : personProgressForYear(m, 2027)));
   const paidSoFar = memberProgress.reduce((s, pr) => s + (Number(pr.paid) || 0), 0);
   const st = activeFamilyStanding(plan, design);
   const options = {

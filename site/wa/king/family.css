@@ -1548,8 +1548,39 @@ dialog#modal:has(.wiz) > form {
   .person-config { padding: 12px; }
   .person-name-field, .person-cov-field { max-width: none; flex: 1 1 100%; }
   .person-age-field { flex: 0 0 92px; }
-  .modes { width: 100%; }
-  .modes button { flex: 1 1 auto; padding: 8px 10px; font-size: 13px; }
-  .modes button.plan-selected-tab span { max-width: 140px; }
+  .modes {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+    gap: 2px;
+    padding: 3px;
+  }
+  .modes button {
+    min-height: 44px;
+    padding: 6px 4px;
+    gap: 4px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .modes svg { width: 15px; height: 15px; }
+  .modes button.plan-selected-tab span { max-width: 100%; }
   .modes button.shop-plan-tab { margin-left: 0; padding: 6px 10px; font-size: 13px; }
+}
+@media (max-width: 420px) {
+  .cov-segment {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+  .cov-segment button {
+    padding: 6px 4px;
+    font-size: 12.5px;
+    min-width: 0;
+  }
+  .hh-dock-title span { display: none; }
+  .hh-dock-nums { font-size: 11px; }
+}
+@media (max-width: 360px) {
+  .modes button { font-size: 11px; gap: 3px; padding: 6px 2px; }
+  .modes svg { width: 13px; height: 13px; }
 }

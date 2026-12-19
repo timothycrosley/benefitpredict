@@ -9,6 +9,7 @@ import {
   isAppleHealthEligible,
   marketplacePeople,
   migrateLegacyHousehold,
+  personProgressForYear,
   personStatusBadge,
 } from "../site/wa/king/people.js";
 import { simulate } from "../site/wa/king/engine.js";
@@ -128,6 +129,35 @@ test("migrateLegacyHousehold preserves saved spending, plan selection, and avoid
   });
   assert.deepEqual(two[0].care, { physical: 1 });
   assert.deepEqual(two[1].care, {});
+
+  // Legacy family.assigned ("split" and index 1) migrates accurately via distribute()
+  const assignedTwo = cleanPeople(null, "40, 38", null);
+  migrateLegacyHousehold({
+    people: assignedTwo,
+    care: { pcp: 4, physical: 1 },
+    keep: [],
+    mine: {},
+    year: 2027,
+    mode: "choose",
+    family: { assigned: { pcp: "split", physical: 1 } },
+  });
+  assert.deepEqual(assignedTwo[0].care, { pcp: 2 });
+  assert.deepEqual(assignedTwo[1].care, { pcp: 2, physical: 1 });
+
+  // Cross-year isolation: 2026 spending ($1,750) never leaks into 2027 progress
+  const crossYear = cleanPeople(null, "40", null);
+  migrateLegacyHousehold({
+    people: crossYear,
+    care: { physical: 1 },
+    keep: [],
+    mine: { 2026: { plan: "87718WA2170004", csr: "", paid: 1750, met: 1200 } },
+    year: 2026,
+    mode: "have",
+  });
+  assert.equal(personProgressForYear(crossYear[0], 2026).paid, 1750);
+  assert.equal(personProgressForYear(crossYear[0], 2026).met, 1200);
+  assert.equal(personProgressForYear(crossYear[0], 2027).paid, 0);
+  assert.equal(personProgressForYear(crossYear[0], 2027).met, null);
 });
 
 test("simulate honors per-member starting family deductibles and preserves uncovered costs above OOP max", () => {
