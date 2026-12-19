@@ -19,7 +19,7 @@ import { appleCompareView, appleEstimate, appleId, appleOptions, applePanel, app
 import { createCodeReader, guessBenefitRow, parseCodeQuery, renderCodeClinics, renderCodeEob, searchIndex } from "./code-lookup.js?v=40bbf24d6c";
 import { activePerson, activePregnancies, cleanPeople, createPerson, hasSelectedCoverage, isAppleHealthEligible, marketplacePeople, personLabel, personStatusBadge } from "./people.js?v=20261218w";
 import { fetchWorkplaceRate, findWorkplacePlans, renderWorkplaceEob, renderWorkplaceWhere } from "./ratecommons.js";
-import { billSplitBar, checklistProgressBar, costCompositionBar, fplThermometer, spendingJourney } from "./visuals.js?v=20261218z";
+import { billSplitBar, checklistProgressBar, costCompositionBar, spendingJourney } from "./visuals.js?v=20261218z";
 import { openGuidedWizard } from "./wizard.js?v=20261218aa";
 import { waJson } from "../data-base.js?v=1e1b98af6e";
 
@@ -912,25 +912,15 @@ function drawPeopleBar() {
   if (wpCount) parts.push(`${wpCount} workplace`);
   if (noCount) parts.push(`${noCount} uninsured`);
   if (mCount && (wpCount || noCount)) parts.push(`${mCount} marketplace/Apple Health`);
-  const fplBox = $("hh-fpl-gauge");
   if (state.income !== "" && Number.isFinite(Number(state.income))) {
     const fpl = (Number(state.income) / E.povertyLine(Math.max(state.size || 1, state.people.length))) * 100;
     parts.push(`~${Math.round(fpl)}% FPL`);
-    if (fplBox) {
-      fplBox.hidden = false;
-      fplBox.innerHTML = fplThermometer({
-        fpl,
-        hasKids: state.people.some(p => p.age < 19),
-        hasPregnant: state.people.some(p => p.age >= 19 && p.pregnant !== "none"),
-      });
-    }
-  } else if (fplBox) {
-    fplBox.hidden = true;
-    fplBox.innerHTML = "";
   }
   $("hh-summary").textContent = parts.join(" · ");
   drawHouseholdTotal();
 }
+
+let dockCollapsed = false;
 
 function drawHouseholdTotal() {
   const bar = $("hh-total-bar");
@@ -944,7 +934,6 @@ function drawHouseholdTotal() {
   const h = household();
   const covered = E.financialHelp(book.plans, h);
   const skip = covered.pregnant && !covered.nobodyLeft ? Object.keys(groupCareCounts(marketMembers)).filter((id) => PREGNANCY_CARE.has(id)) : [];
-  const marketBasket = groupBasket(marketMembers, skip);
 
   let least = 0;
   let estimated = 0;
@@ -953,6 +942,7 @@ function drawHouseholdTotal() {
   let scaleMin = 0;
   let scaleMax = 10000;
   const notes = [];
+  const perPerson = new Map();
 
   if (marketMembers.length) {
     const options = { fees: care.facility, level: state.level, video: state.byVideo, ...familyOptions(state), ...comparisonOptions() };
@@ -983,6 +973,25 @@ function drawHouseholdTotal() {
       const short = `${carrier(chosen.plan.carrier).name} ${chosen.plan.metal}`;
       const who = byPlan.size > 1 ? ` (${members.map(m => personLabel(m, state.people.findIndex(x => x.id === m.id))).join(", ")})` : "";
       notes.push(`${planKey !== "shopping" ? short : `Lowest est. (${short})`}${who}`);
+
+      for (const m of members) {
+        let pEst = effTotal;
+        if (members.length > 1) {
+          const mHelp = E.subgroupHelp(book.plans, covered, [m.age]);
+          const mHasProg = planKey !== "shopping" && ((m.progress?.paid || 0) > 0 || Object.keys(m.completed || {}).length > 0);
+          const mPaid = mHasProg ? (Number(m.progress?.paid) || 0) : 0;
+          const mBasket = groupBasket([m], skip, mHasProg);
+          const mStart = mHasProg ? { start: m.progress } : {};
+          const mRanked = E.rankPlans(book, mBasket, h, { ...options, ...mStart, help: mHelp }).rows;
+          const mRow = mRanked.find(r => r.plan.id === chosen.plan.id) || mRanked[0];
+          if (mRow) pEst = mHasProg ? Math.min(mRow.premium + mRow.design.oop_max, mRow.total + mPaid) : mRow.total;
+          else pEst = effTotal / members.length;
+        }
+        perPerson.set(m.id, {
+          plan: planKey !== "shopping" ? short : `${short} (est.)`,
+          est: usd0(pEst),
+        });
+      }
     }
   }
 
@@ -997,6 +1006,11 @@ function drawHouseholdTotal() {
     estimated += ahYear;
     most += ahYear;
     notes.push(`Apple Health (${appleMembers.length}): ${usd0(ahYear)}/yr`);
+    for (const m of appleMembers) {
+      const mShare = m.age < 19 && kidsCount > 0 ? ahYear / kidsCount : 0;
+      const selName = m.selectedPlan?.kind === "apple" ? (applePlan(appleHealth, m.selectedPlan.id)?.name || "Apple Health") : "Apple Health";
+      perPerson.set(m.id, { plan: selName, est: `${usd0(mShare)}/yr` });
+    }
   }
 
   if (uninsuredMembers.length) {
@@ -1008,22 +1022,78 @@ function drawHouseholdTotal() {
     scaleMin = Math.min(scaleMin, u.best + uPaid);
     scaleMax = Math.max(scaleMax, u.expected + uPaid);
     notes.push(`${uninsuredMembers.length} uninsured (unbounded)`);
+    for (const m of uninsuredMembers) {
+      const mu = estimateUninsured(groupBasket([m], [], true), care.facility);
+      const mp = completedPaidTotal(m);
+      perPerson.set(m.id, { plan: "Uninsured", est: `${usd0(mu.expected + mp)}+` });
+    }
   }
 
   if (wpMembers.length) {
     notes.push(`+ ${wpMembers.length} workplace (employer premium not included)`);
+    for (const m of wpMembers) {
+      const wpName = m.workplace?.payerName || "Workplace plan";
+      perPerson.set(m.id, { plan: wpName, est: "Employer" });
+    }
   }
 
   const totalScaleMax = Math.max(scaleMax, most) + 1000;
   const totalScaleMin = Math.min(scaleMin, least);
   const scale = { min: totalScaleMin, max: totalScaleMax, span: Math.max(1, totalScaleMax - totalScaleMin) };
+  const peopleLabel = plural(state.people.length, "person").replace("persons", "people");
 
   bar.hidden = false;
-  bar.innerHTML = `<div class="hh-total-head">
-      <strong>Whole-household 2027 estimate (${plural(state.people.length, "person").replace("persons", "people")})</strong>
-      <span class="muted">${esc(notes.join(" · "))}</span>
-    </div>
-    ${rangeBar({ best: least, expected: estimated, worst: most, unbounded }, scale, { showLabels: true })}`;
+  bar.classList.toggle("is-collapsed", dockCollapsed);
+
+  if (dockCollapsed) {
+    bar.innerHTML = `<div class="hh-dock-mini">
+      <strong>2027 household est. ${esc(usd0(estimated))}</strong>
+      <span class="muted">(${esc(peopleLabel)} · ${esc(usd0(least))}–${unbounded ? "unbounded" : esc(usd0(most))})</span>
+      <button type="button" class="hh-dock-toggle" data-dock-toggle="1" aria-expanded="false">Expand ▴</button>
+    </div>`;
+  } else {
+    const breakdown = state.people.length > 1
+      ? `<div class="hh-dock-people" role="list" aria-label="Estimated 2027 cost by person">${state.people.map((p, i) => {
+          const info = perPerson.get(p.id) || { plan: "", est: "—" };
+          const active = p.id === state.activePersonId;
+          return `<button type="button" class="hh-dock-person${active ? " is-active" : ""}" data-dock-person="${esc(p.id)}" aria-current="${active ? "true" : "false"}">
+            <span class="hh-dock-person-top"><strong>${esc(personLabel(p, i))}</strong><span class="hh-dock-est">${esc(info.est)}</span></span>
+            <span class="hh-dock-plan">${esc(info.plan)}</span>
+          </button>`;
+        }).join("")}</div>`
+      : "";
+
+    bar.innerHTML = `<div class="hh-total-head">
+        <div class="hh-total-title">
+          <strong>Household 2027 estimate (${esc(peopleLabel)})</strong>
+          <span class="hh-total-notes muted">${esc(notes.join(" · "))}</span>
+        </div>
+        <button type="button" class="hh-dock-toggle" data-dock-toggle="1" aria-expanded="true">Minimize ▾</button>
+      </div>
+      ${rangeBar({ best: least, expected: estimated, worst: most, unbounded }, scale, { showLabels: true })}
+      ${breakdown}`;
+  }
+
+  bar.querySelector("[data-dock-toggle]")?.addEventListener("click", () => {
+    dockCollapsed = !dockCollapsed;
+    drawHouseholdTotal();
+  });
+  bar.querySelectorAll("[data-dock-person]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const pid = btn.dataset.dockPerson;
+      if (pid && pid !== state.activePersonId) {
+        saveActivePersonCare();
+        state.activePersonId = pid;
+        loadActivePersonCare();
+        ui.rcSearch = { loading: false, results: [], error: "", query: "" };
+        ui.rcRate = null;
+        syncFromPeople();
+        applyActivePersonPlan();
+        fillInputs();
+        drawMode();
+      }
+    });
+  });
 }
 
 function drawModeTabs() {

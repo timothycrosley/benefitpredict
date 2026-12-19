@@ -8,7 +8,7 @@
     <meta name="description" content="Compare Columbia County marketplace plans, estimate your share of care and explore clinic prices. Free, open source and calculated in your browser." />
     <link rel="icon" href="../king/mark.svg" />
     <link rel="stylesheet" href="../king/styles.css?v=bf31dd30a1" />
-    <link rel="stylesheet" href="../king/family.css?v=20261218aa" />
+    <link rel="stylesheet" href="../king/family.css?v=20261218ac" />
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://benefitpredict.org/wa/columbia/">
     <meta property="og:title" content="BenefitPredict · Columbia County, WA">
@@ -50,8 +50,6 @@
             </div>
             <div id="hh-summary" class="hh-summary small" aria-live="polite"></div>
           </div>
-          <div id="hh-fpl-gauge" class="hh-fpl-gauge" aria-live="polite" hidden></div>
-          <div id="hh-total-bar" class="hh-total-bar" aria-live="polite" hidden></div>
           <div class="people-tabs-row">
             <div id="people-tabs" class="people-tabs" role="tablist" aria-label="People in household"></div>
             <button type="button" id="add-person" class="person-add">+ Add person</button>
@@ -396,10 +394,11 @@
       <p><span id="method-footer"><a href="#about-h">How estimates work</a> · </span><a href="./terms.html">Terms of use</a> · <a href="https://github.com/timothycrosley/benefitpredict/issues/new?template=wrong-estimate.yml">Report a wrong price or network</a></p>
       <p class="project-credit">Made in Seattle by <a href="https://timothycrosley.com">Timothy Crosley</a>. <a href="https://github.com/timothycrosley/benefitpredict/fork">Fork the project</a>.</p>
     </footer>
+    <aside id="hh-total-bar" class="hh-total-dock" aria-label="Whole-household 2027 estimate" aria-live="polite" hidden></aside>
     <dialog id="modal" aria-labelledby="modal-title">
       <form method="dialog"><h2 id="modal-title"></h2><button aria-label="Close">×</button></form>
       <div id="modal-content"></div>
     </dialog>
-    <script type="module" src="../king/app.js?v=20261218aa"></script>
+    <script type="module" src="../king/app.js?v=20261218ac"></script>
   </body>
 </html>
