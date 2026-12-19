@@ -12,7 +12,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 /** Horizontal FPL eligibility thermometer (0% to 450% FPL) with WA program thresholds. */
-export function fplThermometer({ fpl, hasKids = false, hasPregnant = false }) {
+export function fplThermometer({ fpl, hasKids = false, hasPregnant = false, compact = false, prefix = "" }) {
   if (fpl == null || !Number.isFinite(fpl) || fpl < 0) return "";
   const MAX = 450;
   const pct = (v) => clamp((v / MAX) * 100, 0, 100).toFixed(1);
@@ -37,9 +37,11 @@ export function fplThermometer({ fpl, hasKids = false, hasPregnant = false }) {
     else statusParts.push("Full marketplace prices (>400% FPL)");
   }
 
-  return `<div class="viz-fpl" aria-label="Household income is approximately ${rounded}% of the federal poverty line: ${esc(statusParts.join(", "))}">
+  const badgeText = prefix ? `${prefix} · ~${rounded}% FPL` : `${rounded}% FPL`;
+
+  return `<div class="viz-fpl${compact ? " is-compact" : ""}" aria-label="Household income is approximately ${rounded}% of the federal poverty line: ${esc(statusParts.join(", "))}">
     <div class="viz-fpl-head">
-      <span class="viz-fpl-badge"><strong>${rounded}% FPL</strong></span>
+      <span class="viz-fpl-badge"><strong>${esc(badgeText)}</strong></span>
       <span class="viz-fpl-status">${esc(statusParts.join(" · "))}</span>
     </div>
     <div class="viz-fpl-track">

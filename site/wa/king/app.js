@@ -19,7 +19,7 @@ import { appleCompareView, appleEstimate, appleId, appleOptions, applePanel, app
 import { createCodeReader, guessBenefitRow, parseCodeQuery, renderCodeClinics, renderCodeEob, searchIndex } from "./code-lookup.js?v=40bbf24d6c";
 import { activePerson, activePregnancies, cleanPeople, createPerson, hasSelectedCoverage, isAppleHealthEligible, marketplacePeople, personLabel, personStatusBadge } from "./people.js?v=20261218w";
 import { fetchWorkplaceRate, findWorkplacePlans, renderWorkplaceEob, renderWorkplaceWhere } from "./ratecommons.js";
-import { billSplitBar, checklistProgressBar, costCompositionBar, spendingJourney } from "./visuals.js?v=20261218z";
+import { billSplitBar, checklistProgressBar, costCompositionBar, fplThermometer, spendingJourney } from "./visuals.js?v=20261218af";
 import { openGuidedWizard } from "./wizard.js?v=20261218aa";
 import { waJson } from "../data-base.js?v=1e1b98af6e";
 
@@ -907,11 +907,23 @@ function drawPeopleBar() {
   if (wpCount) parts.push(`${wpCount} workplace`);
   if (noCount) parts.push(`${noCount} uninsured`);
   if (mCount && (wpCount || noCount)) parts.push(`${mCount} marketplace/Apple Health`);
+  const summaryEl = $("hh-summary");
   if (state.income !== "" && Number.isFinite(Number(state.income))) {
     const fpl = (Number(state.income) / E.povertyLine(Math.max(state.size || 1, state.people.length))) * 100;
+    const prefix = parts.join(" · ");
     parts.push(`~${Math.round(fpl)}% FPL`);
+    summaryEl.classList.add("has-gauge");
+    summaryEl.innerHTML = `<span class="hh-summary-text">${esc(parts.join(" · "))}</span><div class="hh-summary-gauge">${fplThermometer({
+      fpl,
+      hasKids: state.people.some(p => p.age < 19),
+      hasPregnant: state.people.some(p => p.age >= 19 && p.pregnant !== "none"),
+      compact: true,
+      prefix,
+    })}</div>`;
+  } else {
+    summaryEl.classList.remove("has-gauge");
+    summaryEl.textContent = parts.join(" · ");
   }
-  $("hh-summary").textContent = parts.join(" · ");
   drawHouseholdTotal();
 }
 

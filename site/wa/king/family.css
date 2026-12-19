@@ -40,8 +40,40 @@
   background: var(--tint);
   color: var(--ink);
   font-size: 14px;
+  min-width: 0;
 }
 .hh-summary:empty { display: none; }
+.hh-summary.has-gauge {
+  padding: 0;
+  background: transparent;
+}
+.hh-summary-text { display: none; }
+.hh-summary-gauge .viz-fpl.is-compact {
+  padding: 6px 11px 16px;
+  border-radius: 10px;
+}
+.viz-fpl.is-compact .viz-fpl-head {
+  font-size: 12px;
+  margin-bottom: 5px;
+}
+.viz-fpl.is-compact .viz-fpl-status {
+  font-size: 11.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 240px;
+}
+.viz-fpl.is-compact .viz-fpl-track { height: 7px; }
+.viz-fpl.is-compact .viz-fpl-pin { width: 12px; height: 12px; }
+.viz-fpl.is-compact .viz-fpl-tick em { font-size: 9.5px; top: 9px; }
+@media (max-width: 980px) {
+  .hh-summary.has-gauge {
+    padding: 9px 12px;
+    background: var(--tint);
+  }
+  .hh-summary-text { display: inline; }
+  .hh-summary-gauge { display: none; }
+}
 body { padding-bottom: 168px; }
 .hh-total-dock {
   position: fixed;
