@@ -22,6 +22,19 @@ export function qualitySummary(data, plan, year) {
   return `${match.type ? "Shared " + match.type + " rating" : "Issuer only"} · ${stars(unit.ratings[0])}`;
 }
 
+export function memberSurveySummary(data, plan, year) {
+  const { match, unit } = quality(data, plan, year);
+  if (!match?.type || !unit?.survey?.scores) return null;
+  const entries = Object.entries(surveyNames)
+    .map(([k, label]) => [label, unit.survey.scores[k]])
+    .filter(([, v]) => Number.isFinite(v));
+  if (!entries.length) return null;
+  const avg = entries.reduce((s, [, v]) => s + v, 0) / entries.length;
+  const star = Number.isInteger(unit.ratings?.[0]) && unit.ratings[0] > 0 && unit.ratings[0] <= 5 ? unit.ratings[0] : null;
+  const detail = `${unit.survey.year} CMS member survey (out of 100): ` + entries.map(([l, v]) => `${l} ${v.toFixed(1)}`).join(" · ");
+  return { year: unit.survey.year, avg: Math.round(avg), avgExact: avg.toFixed(1), star, detail };
+}
+
 export function qualityPanel(data, plan, year) {
   const { match, unit } = quality(data, plan, year);
   const label = esc(qualitySummary(data, plan, year));

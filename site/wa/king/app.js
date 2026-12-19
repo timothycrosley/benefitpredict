@@ -1,5 +1,5 @@
 import { cleanFamily, distribute, enrollmentDate, familyNote, familyOptions, familyStanding, familySummary, renderFamily, renderProgress, wireFamily } from "./family.js?v=20261218m";
-import { qualitySummary, qualityPanel as cmsQualityPanel, coverageExamples } from "./marketplace.js";
+import { qualitySummary, qualityPanel as cmsQualityPanel, coverageExamples, memberSurveySummary } from "./marketplace.js?v=20261218bc";
 import { cashComparison, collectLocalCash, hospitalPrices, networkReports } from "./hospital-prices.js?v=20261218a";
 import { hospitalGuide, centerGuide, clinicEvidence, linkedHospital } from "./community.js?v=c8b983386b";
 import { installScenarios, surveyGroup, surveySamples, quick, groups, examples, extraServices, yearLabels, searchExamples, CareExamples, restoreExamples } from "./examples.js?v=20261218t";
@@ -1479,6 +1479,7 @@ function drawPlan() {
 
   const st = activeFamilyStanding(plan, design);
   const highlights = planHighlights(plan, state.year);
+  const sv = memberSurveySummary(marketplace, plan, state.year);
   const ruleText = (r) => !r ? "Check plan" : ("copay" in r ? usd0(r.copay) : Math.round((r.coins || 0) * 100) + "%") + (r.ded ? " after ded." : "");
   $("my-benefits").innerHTML = `<div class="plan-overview-card">
     <h2>${esc(planLabel(plan))} <span class="muted small">· ${state.year}</span></h2>
@@ -1492,6 +1493,7 @@ function drawPlan() {
       <div class="plan-stat"><small>Specialist</small><b>${esc(ruleText(design.rules.specialist))}</b></div>
       <div class="plan-stat"><small>Generic Rx</small><b>${esc(ruleText(design.rules.rx1))}</b></div>
       <div class="plan-stat"><small>Emergency room</small><b>${esc(ruleText(design.rules.er))}</b></div>
+      ${sv ? `<div class="plan-stat" title="${esc(sv.detail)}"><small>${sv.year} member survey</small><b>${sv.avg}/100</b></div>` : ""}
     </div>
     <div class="plan-guides-bar" role="group" aria-label="Plan guides">
       <button type="button" class="chip" data-guide="highlights" data-for-plan="${plan.id}">Plan highlights</button>
@@ -2758,7 +2760,7 @@ function drawChoose() {
       </div>
       ${rangeBar({ best: best.best, expected: best.total, worst: best.worst }, scale, { showLabels: true })}
       ${selectButtons(best.plan.id, true)}
-      <div class="overview-foot">${usd(best.monthly)}/mo premium${best.videoSaves >= 1 && state.sort !== "worst" ? `<div>${videoTerms(best.plan)}</div>` : ""}
+      <div class="overview-foot">${usd(best.monthly)}/mo premium${(() => { const sv = memberSurveySummary(marketplace, best.plan, 2027); return sv ? ` · <span title="${esc(sv.detail)}">${sv.year} member survey ${sv.avg}/100${sv.star ? ` (${sv.star}/5 ★)` : ""}</span>` : ""; })()}${best.videoSaves >= 1 && state.sort !== "worst" ? `<div>${videoTerms(best.plan)}</div>` : ""}
         ${appliedSavings(best)}
         ${limited ? `<div>Limited pricing data · ${limited} Expand the plan for details.</div>` : ""}
         ${!help.nobodyLeft && (help.kids || help.pregnant) ? `<div>Estimate covers ${plural(help.ages.length, "person").replace("persons","people")}. See Apple Health eligibility below.</div>` : ""}
@@ -2905,6 +2907,8 @@ function planRow(r, scale, selectButtons = null) {
   const approvals = E.preapprovals(r);
   const highlights = planHighlights(plan, 2027);
   const quality = evidence(r);
+  const sv = memberSurveySummary(marketplace, plan, 2027);
+  const borrowedTotal = run.lines.reduce((s, l) => s + (l.item.price?.[net(plan)]?.est ? (l.allowed || 0) : 0), 0);
   const tags = [plan.metal, plan.hsa && "HSA-eligible"].filter(Boolean).join(" · ");
   const fig = (label, n, key) => `<div class="fig ${key === state.sort ? "total" : ""}"><small>${label}</small>${usd0(n)}</div>`;
   const notes = [design.stale].filter(Boolean);
@@ -2915,7 +2919,7 @@ function planRow(r, scale, selectButtons = null) {
   return `<div class="plan-wrap">
     <input type="checkbox" data-select="${plan.id}" aria-label="Compare ${esc(planLabel(plan))}" ${selected.has(plan.id) ? "checked" : ""}>
     <details class="plan"><summary>
-      <div><b>${esc(planLabel(plan))}</b><br /><span class="small muted">${esc(tags)}${plan.offExchange ? ' <span class="tag">Off-exchange</span>' : ""}${r.kept.length ? ` · ${r.kept.length - r.missing} of ${r.kept.length} provider matches · other matches unknown` : ""}${state.sort === "fit" ? ` · ${matches(r).count}/${matches(r).total} total matches` : ""}${r.help.csr && plan.csr === "unknown" ? ' <span class="tag warn">Silver savings missing</span>' : ""}${quality.borrowed.length ? ` <span class="tag warn" title="${esc(pricingNote)}">Limited pricing data</span>` : ""}${quality.risk.length ? ' <span class="tag warn">Check drug coverage</span>' : ""}${r.savings.state > 0 ? ` <span class="tag">State savings</span>` : ""}${r.help.csr && plan.csr === "standard" ? ` <span class="tag">Silver ${r.help.csr}</span>` : ""}${r.videoSaves >= 1 ? ` <span class="tag">Video could save ${usd0(r.videoSaves)}</span>` : ""}${approvals.length ? ` <span class="tag warn">Preapproval required · ${approvals.length}</span>` : ""}${unlisted(run).length ? ` <span class="tag unlisted">${unlisted(run).length === 1 ? `${esc(unlisted(run)[0].item.name.split(" ")[0])} not on list` : `${unlisted(run).length} medicines not on list`}</span>` : ""}</span>${r.stores.length ? `<span class="benefit-label${r.listedCount < r.stores.length ? " pending" : ""}">${storeSummary(r)}</span>` : ""}${r.total < r.gross.total ? `<span class="benefit-label">${esc(r.program.name)} · −${usd0(r.gross.total - r.total)} estimated</span>` : highlights.length ? `<span class="benefit-label">${esc(highlights[0].label)}</span>` : ""}</div>
+      <div><b>${esc(planLabel(plan))}</b><br /><span class="small muted">${esc(tags)}${sv ? ` <span class="tag" title="${esc(sv.detail)}">${sv.year} member survey · ${sv.avg}/100</span>` : ""}${plan.offExchange ? ' <span class="tag">Off-exchange</span>' : ""}${r.kept.length ? ` · ${r.kept.length - r.missing} of ${r.kept.length} provider matches · other matches unknown` : ""}${state.sort === "fit" ? ` · ${matches(r).count}/${matches(r).total} total matches` : ""}${r.help.csr && plan.csr === "unknown" ? ' <span class="tag warn">Silver savings missing</span>' : ""}${quality.borrowed.length && borrowedTotal >= 75 ? ` <span class="tag warn" title="${esc(pricingNote)}">Limited pricing data</span>` : ""}${quality.risk.length ? ' <span class="tag warn">Check drug coverage</span>' : ""}${r.savings.state > 0 ? ` <span class="tag">State savings</span>` : ""}${r.help.csr && plan.csr === "standard" ? ` <span class="tag">Silver ${r.help.csr}</span>` : ""}${r.videoSaves >= 1 ? ` <span class="tag">Video could save ${usd0(r.videoSaves)}</span>` : ""}${approvals.length ? ` <span class="tag warn">Preapproval required · ${approvals.length}</span>` : ""}${unlisted(run).length ? ` <span class="tag unlisted">${unlisted(run).length === 1 ? `${esc(unlisted(run)[0].item.name.split(" ")[0])} not on list` : `${unlisted(run).length} medicines not on list`}</span>` : ""}</span>${r.stores.length ? `<span class="benefit-label${r.listedCount < r.stores.length ? " pending" : ""}">${storeSummary(r)}</span>` : ""}${r.total < r.gross.total ? `<span class="benefit-label">${esc(r.program.name)} · −${usd0(r.gross.total - r.total)} estimated</span>` : highlights.length ? `<span class="benefit-label">${esc(highlights[0].label)}</span>` : ""}</div>
       ${fig("Premium/mo", r.monthly, "monthly")}${fig("Your care", r.care)}
       <div class="plan-range-row">${rangeBar({ best: r.best, expected: r.total, worst: r.worst }, scale)}</div>
     </summary><div class="body">
