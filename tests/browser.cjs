@@ -131,7 +131,8 @@ async function checkCounties(browser) {
     await page.waitForSelector("#map-pins button");
     assert.ok(downloads.some(url=>url.endsWith("/clark/map/county.pmtiles")));
     assert.ok(!downloads.some(url=>url.endsWith("/king.pmtiles")));
-    await page.click("[data-mode=choose]");
+    await page.click("[data-mode=plan]");
+    await page.click("#shop-different-plan");
     await page.click('a[href="./quotes.html"]');
     await page.waitForSelector(".county-plan");
     await page.addScriptTag({path:axe});
@@ -272,7 +273,8 @@ async function exercise(browser, width, colorScheme) {
   assert.ok(await page.isChecked("#person-pregnant"));
   assert.equal(await page.inputValue("#person-pregnant-when"),"ended");
   assert.equal(await page.inputValue("[data-cap=regence]"),"35");
-  assert.equal(await page.inputValue("[data-assign=pcp]"),"split");
+  assert.equal(await page.locator("#people-tabs .person-tab").count(),2);
+  assert.equal(await page.inputValue("#person-age"),"36");
   await page.click("#share");
   const shared = async () => JSON.parse(decodeURIComponent(new URL(await page.inputValue("#manual")).hash.slice(1)));
   assert.deepEqual((await shared()).care,{physical:1});
@@ -521,7 +523,7 @@ async function exercise(browser, width, colorScheme) {
     assert.match(await page.innerText("#enrollment-date"), /special enrollment or Apple Health/);
     await page.click('#starters [data-starter="One regular prescription"]');
     await page.waitForSelector('#cart [data-line="rx_generic"]');
-    await page.locator("details.plan > summary").first().click();
+    await page.locator(".plan-wrap:not(.plan-uninsured) details.plan > summary").first().click();
     await page.locator("details.plan[open]").getByText(/Everyday generic prescription/).first().waitFor();
     assert.doesNotMatch(await page.textContent("#plans"), /Check drug coverage|Drug coverage needs review|Check drug list/);
     await page.click("[data-mode=find]");

@@ -537,7 +537,8 @@ body { padding-bottom: 24px; }
     box-shadow: none;
   }
   .person-tab[aria-selected="true"] .p-meta {
-    color: rgb(255 255 255 / .88);
+    color: var(--on-brand);
+    opacity: .88;
   }
   .person-tab[aria-selected="true"] .p-badge {
     background: #064840;
@@ -1583,4 +1584,116 @@ dialog#modal:has(.wiz) > form {
 @media (max-width: 360px) {
   .modes button { font-size: 11px; gap: 3px; padding: 6px 2px; }
   .modes svg { width: 13px; height: 13px; }
+}
+
+@media (prefers-color-scheme: dark) {
+  .hero-toggle {
+    background: rgb(16 25 22 / .78);
+    color: var(--ink);
+    border-color: rgb(255 255 255 / .24);
+  }
+  .hero-toggle:hover {
+    background: var(--panel);
+    border-color: var(--brand);
+    color: var(--brand);
+  }
+  .wizard-trigger {
+    background: rgb(16 25 22 / .84);
+    color: var(--ink);
+    border-color: rgb(255 255 255 / .24);
+  }
+  .wizard-trigger:hover {
+    background: var(--panel);
+    border-color: var(--brand);
+    color: var(--brand);
+  }
+  .household-bar {
+    background: rgb(16 25 22 / .84);
+    border-color: rgb(255 255 255 / .18);
+    color: var(--ink);
+  }
+  .household-bar input,
+  .hh-more-box select {
+    background: var(--panel);
+    color: var(--ink);
+  }
+  .hh-bar-foot {
+    border-top-color: rgb(255 255 255 / .14);
+  }
+  .hh-less-common > summary {
+    color: var(--ink);
+  }
+  .people-tabs-bar {
+    background: linear-gradient(105deg, #132d2b, #173c3a 55%, #122826);
+    border-bottom-color: var(--line);
+  }
+  .person-tab {
+    background: rgb(25 32 28 / .76);
+    border-color: rgb(255 255 255 / .16);
+    color: var(--ink);
+  }
+  .person-tab:hover {
+    background: var(--panel);
+    border-color: var(--brand);
+  }
+  .person-tab[aria-selected="true"] {
+    background: var(--bg);
+    color: var(--ink);
+    border-color: var(--line);
+  }
+  .person-add {
+    background: rgb(25 32 28 / .72);
+    border-color: var(--line);
+    color: var(--brand);
+  }
+  @media (max-width: 720px) {
+    .person-tab {
+      background: rgb(25 32 28 / .84);
+      color: var(--ink);
+    }
+    .person-tab[aria-selected="true"] {
+      background: var(--brand);
+      color: var(--on-brand);
+      border-color: var(--brand);
+    }
+    .person-tab[aria-selected="true"] .p-badge {
+      background: #0c2019;
+      color: #e7ede9;
+      border-color: rgb(12 32 25 / .4);
+    }
+  }
+  .hh-total-bar {
+    background: rgb(25 32 28 / .96);
+    border-color: var(--line);
+  }
+  .hh-total-full,
+  .hh-dock-popover {
+    background: var(--panel);
+    border-color: var(--line);
+  }
+  .hh-share-bar {
+    background: var(--line);
+  }
+  .wiz-side {
+    background: linear-gradient(155deg, #132d2b, #173c3a 55%, #122826);
+    color: var(--ink);
+  }
+  .wiz-side h2,
+  .wiz-side p {
+    color: var(--ink);
+  }
+  .wiz-step button {
+    background: rgb(25 32 28 / .72);
+    color: var(--ink);
+    border-color: rgb(255 255 255 / .18);
+  }
+  .wiz-step button:hover,
+  .wiz-step.is-done button {
+    background: var(--panel);
+    border-color: var(--brand);
+    color: var(--brand);
+  }
+  .wiz-num {
+    background: rgb(255 255 255 / .14);
+  }
 }

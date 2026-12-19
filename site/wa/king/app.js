@@ -652,6 +652,10 @@ function updatePersonSectionHeaders() {
   }
 }
 
+function checklistYear(person) {
+  return person?.coverage === "market" && !ui.apple ? state.year : 2027;
+}
+
 function personCompletedMap(person, year = state.year) {
   const yr = Number(year) === 2026 ? 2026 : 2027;
   if (!person.completedByYear) {
@@ -1054,16 +1058,16 @@ function drawHouseholdTotal() {
 
   if (uninsuredMembers.length) {
     unbounded = true;
-    const u = estimateUninsured(groupBasket(uninsuredMembers, [], true), care.facility);
-    const uPaid = uninsuredMembers.reduce((s, m) => s + completedPaidTotal(m), 0);
+    const u = estimateUninsured(groupBasket(uninsuredMembers, [], true, 2027), care.facility);
+    const uPaid = uninsuredMembers.reduce((s, m) => s + completedPaidTotal(m, 2027), 0);
     least += u.best + uPaid;
     estimated += u.expected + uPaid;
     scaleMin = Math.min(scaleMin, u.best + uPaid);
     scaleMax = Math.max(scaleMax, u.expected + uPaid);
     notes.push(`${uninsuredMembers.length} uninsured (unbounded)`);
     for (const m of uninsuredMembers) {
-      const mu = estimateUninsured(groupBasket([m], [], true), care.facility);
-      const mp = completedPaidTotal(m);
+      const mu = estimateUninsured(groupBasket([m], [], true, 2027), care.facility);
+      const mp = completedPaidTotal(m, 2027);
       const amt = Math.max(0, mu.expected + mp);
       perPerson.set(m.id, { plan: "Uninsured", est: `${usd0(amt)}+`, amount: amt });
     }
@@ -1229,7 +1233,8 @@ function drawPlanChecklist(person) {
   const idx = state.people.findIndex(p => p.id === person.id);
   const label = personLabel(person, idx);
   const careMap = person.care || {};
-  const completed = personCompletedMap(person, state.year);
+  const yr = checklistYear(person);
+  const completed = personCompletedMap(person, yr);
   const entries = Object.entries(careMap).filter(([id, qty]) => items.has(id) && qty > 0);
   const availableToAdd = [...items.values()]
     .filter(it => !careMap[it.id])
@@ -1290,10 +1295,10 @@ function drawPlanChecklist(person) {
   }).join("");
 
   const totalVisits = entries.reduce((s, [, q]) => s + q, 0);
-  const totalDone = entries.reduce((s, [id, q]) => s + Math.min(q, completedCount(person, id)), 0);
-  const totalRecPaid = completedPaidTotal(person);
+  const totalDone = entries.reduce((s, [id, q]) => s + Math.min(q, completedCount(person, id, yr)), 0);
+  const totalRecPaid = completedPaidTotal(person, yr);
   const prevQuery = $("checklist-add-q")?.value || "";
-  root.innerHTML = `<h3>${esc(label)}’s 2027 care checklist</h3>
+  root.innerHTML = `<h3>${esc(label)}’s ${yr} care checklist</h3>
     <p class="hint">Check off each visit or fill as you get it and adjust what you paid—it moves into “You’ve paid this year” and drops out of remaining estimates.</p>
     ${checklistProgressBar({ done: totalDone, total: totalVisits, paid: totalRecPaid, usd0 })}
     ${entries.length ? `<ul class="checklist-items">${rowsHtml}</ul>` : '<p class="small muted" style="margin:10px 0">No expected care listed yet. Search below to add services or medicines.</p>'}
@@ -1331,8 +1336,8 @@ function drawPlanYearEstimate(person) {
   if (!box || !book?.plans?.length || !items?.size) return;
 
   if (person.coverage === "none") {
-    const paidSoFar = completedPaidTotal(person);
-    const rem = estimateUninsured(groupBasket([person], [], true), care.facility);
+    const paidSoFar = completedPaidTotal(person, 2027);
+    const rem = estimateUninsured(groupBasket([person], [], true, 2027), care.facility);
     const least = paidSoFar + rem.best;
     const est = paidSoFar + rem.expected;
     const scale = { min: 0, max: Math.max(10000, est + 2000), span: Math.max(10000, est + 2000) };
@@ -1350,7 +1355,7 @@ function drawPlanYearEstimate(person) {
   }
 
   if (person.coverage === "workplace") {
-    const paidSoFar = completedPaidTotal(person);
+    const paidSoFar = completedPaidTotal(person, 2027);
     box.hidden = false;
     box.innerHTML = `<h2>2027 care spending · Workplace plan</h2>
       <p class="small">Employer payroll premiums aren’t included. You’ve recorded <b>${usd(paidSoFar)}</b> in completed care so far. Use <b>Estimate care costs</b> to price individual services with RateCommons Washington negotiated rates.</p>`;
@@ -1366,7 +1371,7 @@ function drawPlanYearEstimate(person) {
       : null;
     const monthly = kidsMonthlyPremium(appleHealth, fpl, kidsCount);
     const yearly = monthly * 12;
-    const paidSoFar = appleMembers.reduce((s, m) => s + completedPaidTotal(m), 0);
+    const paidSoFar = appleMembers.reduce((s, m) => s + completedPaidTotal(m, 2027), 0);
     const total = yearly + paidSoFar;
     const scale = { min: 0, max: Math.max(1000, total + 1000), span: Math.max(1000, total + 1000) };
     box.hidden = false;
@@ -1769,8 +1774,8 @@ function drawStanding(design) {
   const st = activeFamilyStanding(plan, design);
   const now = st.years[st.activeIdx];
   const active = st.members[st.activeIdx];
-  const activeName = st.count > 1 ? `${personLabel(active, state.people.findIndex(p => p.id === active.id))}’s spending` : "Your 2027 spending journey";
-  const remInd = groupBasket([active], [], true);
+  const activeName = st.count > 1 ? `${personLabel(active, state.people.findIndex(p => p.id === active.id))}’s spending` : `Your ${state.year} spending journey`;
+  const remInd = groupBasket([active], [], true, state.year);
   const projInd = remInd.length
     ? E.simulate(plan, st.effectiveDesign, remInd, { fees: care.facility, level: state.level, video: state.byVideo, start: mine(), ages: [active.age] }).owe
     : 0;
@@ -2790,17 +2795,18 @@ function drawChoose() {
   const selectButtons = (planId, isBest = false) => multiMarket
     ? `<div class="select-actions"><button type="button" class="btn${isBest ? " estimate-plan" : ""}" data-use="${planId}">Select for ${esc(activeName)}${isBest ? ' <span aria-hidden="true">→</span>' : ""}</button><button type="button" class="btn secondary" data-use-all="${planId}">Select for all (${marketMembers.length})</button></div>`
     : `<p style="margin:14px 0 0"><button type="button" class="btn${isBest ? " estimate-plan" : ""}" data-use="${planId}">Select this plan${isBest ? ' <span aria-hidden="true">→</span>' : ""}</button></p>`;
-  const listHtml = [
-    ...shown.map(r => planRow(r, scale, selectButtons)),
-    uninsuredRow(uninsured, scale),
-  ];
-  // Keep uninsured placed in expected-cost order when sorting by total/best/monthly, or at bottom for worst/fit.
-  if (["total", "best", "monthly"].includes(state.sort)) {
-    const uninsuredVal = state.sort === "monthly" ? 0 : state.sort === "best" ? uninsured.best : uninsured.expected;
-    const insertAt = shown.findIndex(r => r[state.sort] > uninsuredVal);
-    if (insertAt >= 0) {
-      listHtml.pop();
-      listHtml.splice(insertAt, 0, uninsuredRow(uninsured, scale));
+  const showUninsured = !state.insurer && !state.metal && !state.hsaOnly && !state.market;
+  const listHtml = shown.map(r => planRow(r, scale, selectButtons));
+  if (showUninsured) {
+    listHtml.push(uninsuredRow(uninsured, scale));
+    // Keep uninsured placed in expected-cost order when sorting by total/best/monthly, or at bottom for worst/fit.
+    if (["total", "best", "monthly"].includes(state.sort)) {
+      const uninsuredVal = state.sort === "monthly" ? 0 : state.sort === "best" ? uninsured.best : uninsured.expected;
+      const insertAt = shown.findIndex(r => r[state.sort] > uninsuredVal);
+      if (insertAt >= 0) {
+        listHtml.pop();
+        listHtml.splice(insertAt, 0, uninsuredRow(uninsured, scale));
+      }
     }
   }
   root.innerHTML = `${groupBar}<div class="panel best">
@@ -3442,7 +3448,7 @@ function wire() {
       const person = currentPerson();
       const nextQty = (state.care[id] || 0) + delta;
       if (nextQty <= 0) {
-        const comp = personCompletedMap(person, state.year);
+        const comp = personCompletedMap(person, checklistYear(person));
         const prevItems = comp[id]?.items || [];
         const prevPaid = prevItems.reduce((a, x) => a + (Number(x?.paid) || 0), 0);
         if (prevPaid > 0 && person.coverage === "market" && !ui.apple) {
@@ -3453,7 +3459,7 @@ function wire() {
         delete comp[id];
       } else {
         state.care[id] = Math.min(365, nextQty);
-        const comp = personCompletedMap(person, state.year);
+        const comp = personCompletedMap(person, checklistYear(person));
         const curItems = comp[id]?.items;
         if (Array.isArray(curItems) && curItems.length > state.care[id]) {
           const removed = curItems.splice(state.care[id]);
@@ -3478,7 +3484,7 @@ function wire() {
   });
   $("plan-care-checklist").addEventListener("change", (e) => {
     const person = currentPerson();
-    const comp = personCompletedMap(person, state.year);
+    const comp = personCompletedMap(person, checklistYear(person));
     const checkId = e.target.dataset.checkDone;
     if (!checkId) return;
     const slotIdx = Number(e.target.dataset.checkIdx) || 0;
@@ -3521,7 +3527,7 @@ function wire() {
     if (!paidId) return;
     const slotIdx = Number(e.target.dataset.checkIdx) || 0;
     const person = currentPerson();
-    const list = personCompletedMap(person, state.year)?.[paidId]?.items;
+    const list = personCompletedMap(person, checklistYear(person))?.[paidId]?.items;
     if (!Array.isArray(list) || !list[slotIdx]) return;
     const prev = Number(list[slotIdx].paid) || 0;
     const next = Math.max(0, Number(e.target.value) || 0);
