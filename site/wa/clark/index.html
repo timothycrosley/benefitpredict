@@ -8,7 +8,7 @@
     <meta name="description" content="Compare Clark County marketplace plans, estimate your share of care and explore clinic prices. Free, open source and calculated in your browser." />
     <link rel="icon" href="../king/mark.svg" />
     <link rel="stylesheet" href="../king/styles.css?v=bf31dd30a1" />
-    <link rel="stylesheet" href="../king/family.css?v=20261218bd" />
+    <link rel="stylesheet" href="../king/family.css?v=20261218be" />
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://benefitpredict.org/wa/clark/">
     <meta property="og:title" content="BenefitPredict · Clark County, WA">
@@ -60,30 +60,31 @@
             <label class="check"><input id="medicare-clear" type="checkbox"> Nobody shopping for marketplace coverage has Medicare or qualifies for premium-free Part A</label>
           </div>
           <p id="partial-year" class="note" hidden>Partial year selected. Check the number of visits and prescription fills below.</p>
-          <details id="hh-more" class="hh-less-common">
-            <summary>Less common situations <span class="muted small">(partial year, job offer, tax credit rules, examples)</span></summary>
-            <div class="hh-more-grid">
-              <div id="coverage-period" class="hh-more-box">
-                <label for="months"><strong>Starting after January?</strong> Coverage starts in 2027</label>
-                <select id="months"></select>
-                <p class="hint">We count premiums through December. Enter only care expected during coverage. Deductibles and spending limits stay at yearly amounts.</p>
-              </div>
-              <div id="eligibility" class="hh-more-box">
-                <label class="check"><input id="employer" type="checkbox"> Everyone shopping has an affordable job-based offer meeting minimum value</label>
-                <p class="hint">Turns off estimated premium savings. <a href="https://www.healthcare.gov/glossary/affordable-coverage/" target="_blank" rel="noopener noreferrer">Check affordability</a> separately for family members.</p>
-                <div hidden>
-                  <input id="pregnant" type="checkbox" />
-                  <div id="pregnant-more"><select id="pregnant-when"><option value="now">Now</option><option value="ended">Ended</option></select><p id="pregnant-hint"></p><div id="pregnant-who"><select id="pregnant-age"></select></div></div>
+          <div class="hh-bar-foot">
+            <details id="hh-more" class="hh-less-common">
+              <summary>Less common situations <span class="muted small">(partial year, job offer, tax credit rules)</span></summary>
+              <div class="hh-more-grid">
+                <div id="coverage-period" class="hh-more-box">
+                  <label for="months"><strong>Starting after January?</strong> Coverage starts in 2027</label>
+                  <select id="months"></select>
+                  <p class="hint">We count premiums through December. Enter only care expected during coverage. Deductibles and spending limits stay at yearly amounts.</p>
                 </div>
-                <label class="check"><input id="no-federal" type="checkbox" aria-describedby="no-federal-hint" /> We can't get federal tax credits</label>
-                <p class="hint" id="no-federal-hint">For example, because of immigration status. State savings may still apply. Never saved or shared.</p>
+                <div id="eligibility" class="hh-more-box">
+                  <label class="check"><input id="employer" type="checkbox"> Everyone shopping has an affordable job-based offer meeting minimum value</label>
+                  <p class="hint">Turns off estimated premium savings. <a href="https://www.healthcare.gov/glossary/affordable-coverage/" target="_blank" rel="noopener noreferrer">Check affordability</a> separately for family members.</p>
+                  <div hidden>
+                    <input id="pregnant" type="checkbox" />
+                    <div id="pregnant-more"><select id="pregnant-when"><option value="now">Now</option><option value="ended">Ended</option></select><p id="pregnant-hint"></p><div id="pregnant-who"><select id="pregnant-age"></select></div></div>
+                  </div>
+                  <label class="check"><input id="no-federal" type="checkbox" aria-describedby="no-federal-hint" /> We can't get federal tax credits</label>
+                  <p class="hint" id="no-federal-hint">For example, because of immigration status. State savings may still apply. Never saved or shared.</p>
+                </div>
               </div>
+            </details>
+            <div class="hh-examples-row small">
+              <span id="demo" class="muted">Example for one 40-year-old. </span><button type="button" class="link" id="profiles">Try an example ↗</button>
             </div>
-            <div class="hh-more-foot small">
-              <span id="demo">Example for one 40-year-old. </span><button type="button" class="link" id="profiles">Try an example ↗</button>
-              <a id="enrollment-date" href="https://www.wahealthplanfinder.org/us/en/home-page.html" target="_blank" rel="noopener noreferrer"></a>
-            </div>
-          </details>
+          </div>
         </section>
       </div>
     </div>
@@ -411,6 +412,6 @@
       <form method="dialog"><h2 id="modal-title"></h2><button aria-label="Close">×</button></form>
       <div id="modal-content"></div>
     </dialog>
-    <script type="module" src="../king/app.js?v=20261218bd"></script>
+    <script type="module" src="../king/app.js?v=20261218be"></script>
   </body>
 </html>

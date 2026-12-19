@@ -54,8 +54,10 @@ function updateEnrollment() {
   badge.hidden = !deadline;
   if (badge.textContent !== deadline) badge.textContent = deadline;
   const hint = $("enrollment-date");
-  const full = enrollmentDate(now);
-  if (hint.textContent !== full) hint.textContent = full;
+  if (hint) {
+    const full = enrollmentDate(now);
+    if (hint.textContent !== full) hint.textContent = full;
+  }
 }
 
 // Keep both notices current when someone leaves the calculator open overnight.
