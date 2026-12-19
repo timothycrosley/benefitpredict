@@ -819,7 +819,7 @@ function drawPeopleBar() {
         : "";
       return `<div role="tab" class="person-tab is-active" data-person="${esc(p.id)}" aria-selected="true">
         <span class="tab-inline-edit">
-          <span class="tab-name-sizer" data-val="${esc(displayName || placeholder)}"><input type="text" class="tab-name-input" data-tab-name="${esc(p.id)}" value="${esc(displayName)}" placeholder="${esc(placeholder)}" aria-label="Name for ${esc(personLabel(p, i))}" maxlength="40" autocomplete="off" /></span>
+          <span class="tab-name-sizer" data-val="${esc(displayName || placeholder)}"><input type="text" class="tab-name-input" data-tab-name="${esc(p.id)}" value="${esc(displayName)}" placeholder="${esc(placeholder)}" aria-label="Name for ${esc(personLabel(p, i))}" maxlength="40" size="1" autocomplete="off" /></span>
           <label class="tab-age-wrap"><span>age</span><input type="number" class="tab-age-input" data-tab-age="${esc(p.id)}" value="${p.age}" min="0" max="120" inputmode="numeric" aria-label="Age for ${esc(personLabel(p, i))}" /></label>
           ${statusTag}${pregTag}${closeBtn}
         </span>

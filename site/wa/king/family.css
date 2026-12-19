@@ -401,7 +401,8 @@ body { padding-bottom: 168px; }
   pointer-events: none;
 }
 .tab-name-input {
-  width: 100%;
+  width: 0;
+  min-width: 100%;
   min-height: 26px;
   border: 1px solid transparent;
   border-radius: 6px;
