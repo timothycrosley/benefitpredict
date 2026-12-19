@@ -119,6 +119,7 @@ jobs:
           uv run --frozen python scripts/marketplace.py --counties
           uv run --frozen python scripts/marketplace.py --counties --check
           uv run --frozen python scripts/wa_community.py --cache "$RUNNER_TEMP/community"
+          uv run --frozen python scripts/wa_apple_providerone.py --all-counties --workers 2
       - name: Collect county pharmacy matches and refresh the coverage report
         timeout-minutes: 120
         run: |

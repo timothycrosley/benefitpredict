@@ -1076,6 +1076,7 @@ function drawHouseholdTotal() {
 
   const SHARE_COLORS = ["#096c60", "#3b82b6", "#d97706", "#7c5cbf", "#c25134", "#2d8a68"];
   let popoverHtml = "";
+  let fullBreakdownHtml = "";
   if (state.people.length > 1 || notes.length) {
     const entries = state.people.map((p, i) => {
       const info = perPerson.get(p.id) || { plan: "", est: "—", amount: 0 };
@@ -1095,8 +1096,11 @@ function drawHouseholdTotal() {
            return `<li><span class="hh-pop-who"><i style="background:${e.amount > 0 ? e.color : "#cbd5e1"}"></i><strong>${esc(e.label)}</strong> <span class="muted">${esc(e.plan)}</span></span><span class="hh-pop-amt">${esc(e.est)}<span class="muted">${esc(pct)}</span></span></li>`;
          }).join("")}</ul>`
       : `<p class="small muted" style="margin:0">${esc(notes.join(" · "))}</p>`;
+    fullBreakdownHtml = rows;
     popoverHtml = `<div class="hh-dock-popover" role="region" aria-label="Household cost breakdown">${rows}</div>`;
   }
+
+  const rangeHtml = rangeBar({ best: least, expected: estimated, worst: most, unbounded }, scale, { showLabels: true });
 
   bar.hidden = false;
   bar.classList.remove("is-collapsed");
@@ -1104,7 +1108,7 @@ function drawHouseholdTotal() {
   bar.innerHTML = `${popoverHtml}
     <div class="hh-dock-line" tabindex="0">
       <strong class="hh-dock-title">Household 2027 <span class="muted">(${esc(peopleLabel)})</span></strong>
-      <div class="hh-dock-range">${rangeBar({ best: least, expected: estimated, worst: most, unbounded }, scale, { showLabels: true })}</div>
+      <div class="hh-dock-range">${rangeHtml}</div>
       <span class="hh-dock-nums">
         <span class="muted">Least</span> <b>${esc(usd0(least))}</b>
         <span class="muted">· Est.</span> <b class="hh-est-val">${esc(usd0(estimated))}</b>
@@ -1112,6 +1116,25 @@ function drawHouseholdTotal() {
       </span>
       <button type="button" class="hh-dock-mobile-toggle" data-dock-toggle="1" aria-expanded="${dockCollapsed}">${dockCollapsed ? "Hide ▾" : "Breakdown ▴"}</button>
     </div>`;
+
+  const fullCard = $("hh-total-full");
+  if (fullCard) {
+    fullCard.hidden = false;
+    fullCard.innerHTML = `<div class="hh-full-head">
+        <h2>Whole-household 2027 estimate <span class="muted">(${esc(peopleLabel)})</span></h2>
+        <span class="small muted">${esc(notes.join(" · "))}</span>
+      </div>
+      ${rangeHtml}
+      ${fullBreakdownHtml ? `<div class="hh-full-breakdown">${fullBreakdownHtml}</div>` : ""}`;
+    if (!fullCard._dockObserved && "IntersectionObserver" in window) {
+      fullCard._dockObserved = true;
+      const obs = new IntersectionObserver((entries) => {
+        const visible = entries.some(en => en.isIntersecting);
+        bar.classList.toggle("is-docked-away", visible);
+      }, { threshold: 0.15 });
+      obs.observe(fullCard);
+    }
+  }
 
   bar.querySelector("[data-dock-toggle]")?.addEventListener("click", () => {
     dockCollapsed = !dockCollapsed;

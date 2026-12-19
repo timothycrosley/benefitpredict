@@ -118,7 +118,7 @@
   .hh-summary-text { display: inline; }
   .hh-summary-gauge { display: none; }
 }
-body { padding-bottom: 72px; }
+body { padding-bottom: 24px; }
 .hh-total-dock {
   position: fixed;
   bottom: 10px;
@@ -132,6 +132,34 @@ body { padding-bottom: 72px; }
   backdrop-filter: blur(10px);
   border: 1px solid var(--line);
   box-shadow: 0 8px 24px rgb(15 23 42 / .13), 0 2px 6px rgb(15 23 42 / .05);
+  transition: opacity .18s ease, transform .18s ease;
+}
+.hh-total-dock.is-docked-away {
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 16px);
+}
+.hh-total-full {
+  margin-top: 24px;
+  background: #ffffff;
+}
+.hh-full-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 8px;
+}
+.hh-full-head h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.hh-full-head h2 span { font-weight: 450; font-size: 15px; }
+.hh-full-breakdown {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
 }
 .hh-dock-line {
   display: flex;
