@@ -830,10 +830,20 @@ function drawPeopleBar() {
         </span>
       </div>`;
     }
+    const closeSpacer = state.people.length > 1
+      ? `<span class="tab-close-spacer" aria-hidden="true"></span>`
+      : "";
     return `<button type="button" role="tab" class="person-tab" data-person="${esc(p.id)}" aria-selected="false">
-      <span>${esc(personLabel(p, i))}</span>
-      <span class="p-meta">age ${p.age}</span>
-      ${statusTag}${pregTag}
+      <span class="tab-inline-edit">
+        <span class="tab-name-static">${esc(personLabel(p, i))}</span>
+        <span class="tab-age-wrap"><span>age</span><span class="tab-age-num">${p.age}</span></span>
+        ${statusTag}${pregTag}${closeSpacer}
+      </span>
+      <span class="tab-static-label">
+        <span>${esc(personLabel(p, i))}</span>
+        <span class="p-meta">age ${p.age}</span>
+        ${statusTag}${pregTag}
+      </span>
     </button>`;
   };
   if (!editingInTabs) {

@@ -320,14 +320,14 @@ body { padding-bottom: 168px; }
   align-items: center;
   gap: 7px;
   min-height: 44px;
-  padding: 9px 16px;
+  padding: 9px 14px;
   border: 1px solid rgb(16 61 57 / .12);
   border-bottom: 0;
   border-radius: 12px 12px 0 0;
   background: rgb(255 255 255 / .52);
   color: #244743;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 650;
   max-width: 100%;
   transition: background .12s, color .12s, box-shadow .12s;
 }
@@ -340,7 +340,7 @@ body { padding-bottom: 168px; }
   color: var(--brand);
   border-color: var(--line);
   box-shadow: 0 -2px 10px rgb(16 61 57 / .07), inset 0 3px 0 var(--brand);
-  font-weight: 700;
+  font-weight: 650;
   margin-bottom: -1px;
   padding-bottom: 10px;
   z-index: 2;
@@ -386,13 +386,22 @@ body { padding-bottom: 168px; }
   max-width: 170px;
 }
 .tab-name-sizer::after,
-.tab-name-input {
+.tab-name-input,
+.tab-name-static {
   grid-area: 1 / 1;
   font: inherit;
-  font-weight: 700;
+  font-weight: 650;
   padding: 2px 5px;
   margin: 0;
   min-width: 2ch;
+  border: 1px solid transparent;
+}
+.tab-name-static {
+  display: inline-block;
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .tab-name-sizer::after {
   content: attr(data-val) "\200b";
@@ -427,7 +436,9 @@ body { padding-bottom: 168px; }
   font-weight: 450;
   color: #2d6a63;
 }
-.tab-age-input {
+.tab-age-input,
+.tab-age-num {
+  display: inline-block;
   width: 3.1ch;
   min-width: 30px;
   min-height: 24px;
@@ -459,7 +470,8 @@ body { padding-bottom: 168px; }
   color: var(--ink);
   outline: none;
 }
-.tab-close {
+.tab-close,
+.tab-close-spacer {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -475,6 +487,7 @@ body { padding-bottom: 168px; }
   font-size: 16px;
   line-height: 1;
 }
+.tab-close-spacer { pointer-events: none; }
 .tab-close:hover {
   background: var(--owe-tint);
   color: var(--owe);
