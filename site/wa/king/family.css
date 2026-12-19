@@ -22,6 +22,7 @@
 .hero-toggle:hover { background: rgb(255 255 255 / .9); border-color: var(--brand); color: var(--brand); }
 .hero .wrap { padding-bottom: 14px; }
 .hero.is-collapsed .wrap { padding-top: 12px; padding-bottom: 8px; }
+.hero.is-collapsed .wrap::after,
 .hero.is-collapsed #calculator-title,
 .hero.is-collapsed .wrap > p,
 .hero.is-collapsed #freshness,
