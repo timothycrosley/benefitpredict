@@ -1,0 +1,8 @@
+# Cloudflare Worker configuration for the BenefitPredict Washington (WA) MCP & JSON API.
+# Deploy only after owner approval: `npx wrangler deploy -c mcp/wrangler.toml`
+name = "benefitpredict-wa-mcp"
+main = "worker.mjs"
+compatibility_date = "2025-12-01"
+
+[observability]
+enabled = false
