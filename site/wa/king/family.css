@@ -529,6 +529,45 @@ body { padding-bottom: 168px; }
 @media (max-width: 720px) {
   .tab-inline-edit { display: none; }
   .tab-static-label { display: inline-flex; }
+  .people-tabs-bar { padding: 8px 0 10px; }
+  .people-tabs-row { align-items: center; gap: 8px; }
+  .people-tabs { align-items: center; gap: 8px 12px; }
+  .people-group-tabs { gap: 6px; }
+  .group-pill { padding: 0 2px 3px; }
+  .person-tab {
+    border-radius: 999px;
+    border: 1px solid rgb(16 61 57 / .18);
+    padding: 6px 13px;
+    min-height: 36px;
+    font-size: 13.5px;
+    background: rgb(255 255 255 / .72);
+  }
+  .person-tab[aria-selected="true"] {
+    background: var(--brand);
+    color: var(--on-brand);
+    border-color: var(--brand);
+    box-shadow: none;
+    margin-bottom: 0;
+    padding-bottom: 6px;
+  }
+  .people-group.group-uninsured .person-tab[aria-selected="true"] {
+    background: var(--owe);
+    border-color: var(--owe);
+    box-shadow: none;
+  }
+  .person-tab[aria-selected="true"] .p-meta {
+    color: rgb(255 255 255 / .88);
+  }
+  .person-tab[aria-selected="true"] .p-badge {
+    background: rgb(255 255 255 / .2);
+    color: var(--on-brand);
+    border-color: transparent;
+  }
+  .person-add {
+    min-height: 36px;
+    margin-bottom: 0;
+    padding: 5px 12px;
+  }
 }
 .person-add {
   min-height: 36px;
