@@ -897,6 +897,12 @@ body { padding-bottom: 24px; }
   gap: 8px;
   margin: 12px 0 14px;
 }
+.plan-guides-bar a.chip {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  color: var(--ink);
+}
 .best .plan-guides-bar {
   margin: 14px 0 0;
   padding-top: 12px;

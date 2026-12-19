@@ -1501,6 +1501,7 @@ function drawPlan() {
       <button type="button" class="chip" data-guide="highlights" data-for-plan="${plan.id}">Plan highlights</button>
       <button type="button" class="chip" data-guide="areas" data-for-plan="${plan.id}">Care locations</button>
       <button type="button" class="chip" data-guide="pharmacy" data-for-plan="${plan.id}">Find pharmacies</button>
+      ${carrier(plan.carrier)?.find ? `<a class="chip" href="${esc(carrier(plan.carrier).find)}" target="_blank" rel="noopener noreferrer">Provider directory ↗</a>` : ""}
       <button type="button" class="chip" data-guide="complaints" data-for-plan="${plan.id}">Complaints</button>
     </div>
     ${highlights.length ? `<h3>Unique benefits &amp; highlights</h3>${benefitList(highlights)}` : ""}
@@ -2374,11 +2375,7 @@ function drawKeep() {
     root.innerHTML = `<ul class="kept"></ul><label for="keep-q">Add a doctor, clinic, or hospital</label>
       <input id="keep-q" type="search" autocomplete="off" placeholder="Doctor, clinic, hospital, or NPI" /><ul class="options"></ul>
       <label class="check" id="keep-all-row"><input id="keep-all" type="checkbox" ${ui.keepAll ? "checked" : ""} /> Only show likely matches for all my doctors and clinics</label>
-      <p class="small muted">Matches come from insurer price files. Confirm the exact address, clinician and plan in the insurer’s directory. A missing rate can hide a participating provider.</p>
-      <details class="topic"><summary>Check a provider with your insurer</summary>
-        <p class="small">Ask whether the exact plan covers the doctor at your location and whether you need a referral. Use the provider ID (NPI) to distinguish people with similar names.</p>
-        ${[...new Set(book.plans.map(p => p.carrier))].sort().map(id => `<a class="small" href="${esc(carrier(id).find)}" target="_blank" rel="noopener noreferrer">${esc(carrier(id).name)} ↗</a>`).join(" · ")}
-      </details>
+      <p class="small muted">Matches come from insurer price files. Confirm the exact address, clinician and plan in each plan’s provider directory. A missing rate can hide a participating provider.</p>
       ${networkReports()}
       <p class="hint">CMS specialties and cities reflect Medicare practice records. Check your exact network and <a href="https://doh.wa.gov/licenses-permits-and-certificates/provider-credential-or-facility-search" target="_blank" rel="noreferrer">verify Washington credentials ↗</a>.</p>
       <label for="store-q">Add a pharmacy</label>
@@ -2783,6 +2780,7 @@ function drawChoose() {
         <button type="button" class="chip" data-guide="highlights" data-for-plan="${best.plan.id}">Plan highlights</button>
         <button type="button" class="chip" data-guide="areas" data-for-plan="${best.plan.id}">Care locations</button>
         <button type="button" class="chip" data-guide="pharmacy" data-for-plan="${best.plan.id}">Find pharmacies</button>
+        ${carrier(best.plan.carrier)?.find ? `<a class="chip" href="${esc(carrier(best.plan.carrier).find)}" target="_blank" rel="noopener noreferrer">Provider directory ↗</a>` : ""}
         <button type="button" class="chip" data-guide="complaints" data-for-plan="${best.plan.id}">Complaints</button>
       </div>
     </div>
@@ -2940,6 +2938,7 @@ function planRow(r, scale, selectButtons = null) {
         <button type="button" class="chip" data-guide="highlights" data-for-plan="${plan.id}">Plan highlights</button>
         <button type="button" class="chip" data-guide="areas" data-for-plan="${plan.id}">Care locations</button>
         <button type="button" class="chip" data-guide="pharmacy" data-for-plan="${plan.id}">Find pharmacies</button>
+        ${carrier(plan.carrier)?.find ? `<a class="chip" href="${esc(carrier(plan.carrier).find)}" target="_blank" rel="noopener noreferrer">Provider directory ↗</a>` : ""}
         <button type="button" class="chip" data-guide="complaints" data-for-plan="${plan.id}">Complaints</button>
       </div>
       <p class="small">WA Attorney General · ${complaintSummary(complaints, plan)}.</p>
