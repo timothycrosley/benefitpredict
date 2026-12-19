@@ -1671,7 +1671,7 @@ async function drawHave() {
     ui.pickerPlan = plan.drugs;
     drawOptions("have");
   }
-  $("zip-hint").textContent = state.zip && !zips[state.zip] ? `Use a ZIP in ${localLabel} to filter by distance.` : "";
+  if ($("zip-hint")) $("zip-hint").textContent = state.zip && !zips[state.zip] ? `Use a ZIP in ${localLabel} to filter by distance.` : "";
   save();
 
   if (ui.codeLookup) {
@@ -2062,13 +2062,14 @@ function drawClinics(it, plan, design, priced, failed, visits = new Map()) {
     <p>${headline}</p>
     <button class="link" data-open-map>See clinic prices on a map →</button>
     ${it.group !== "dme" ? `<p class="small"><a href="https://www.wahealthcarecompare.com/provider-quality-search" target="_blank" rel="noreferrer">Compare practice ratings ↗</a> · <button class="link" data-community="guide">See hospital ratings</button></p>` : ""}
-    <div class="filters">
+    <div class="filters where-filters">
       <div><label for="clinic-q">Find a ${it.group === "dme" ? "supplier" : "clinic"}</label><input id="clinic-q" type="search" autocomplete="off" value="${esc(ui.clinicQuery)}" placeholder="Name or city" /></div>
+      <div><label for="zip">ZIP code</label><input id="zip" inputmode="numeric" maxlength="5" value="${esc(state.zip)}" placeholder="98101" autocomplete="postal-code" aria-describedby="zip-hint" /></div>
       <div><label for="miles">Distance</label><select id="miles" ${zips[state.zip] ? "" : "disabled"}>
         ${[["", "Any"], ["5", "5 miles"], ["10", "10 miles"], ["25", "25 miles"]].map(([v, t]) => `<option value="${v}" ${ui.miles === v ? "selected" : ""}>${t}</option>`).join("")}
       </select></div>
     </div>
-    ${zips[state.zip] ? "" : `<p class="hint">Enter a ZIP code in ${localLabel} above to filter by distance.</p>`}
+    <p class="hint" id="zip-hint">${state.zip && !zips[state.zip] ? `Use a ZIP in ${localLabel} to filter by distance.` : !zips[state.zip] ? `Enter a ZIP code in ${localLabel} to filter by distance.` : ""}</p>
     <p class="hint clinic-instructions">Select a ${it.group === "dme" ? "supplier" : "clinic"} to update the estimate above. Select it again to use the typical ${localLabel} price.</p>
     <ul class="rows">${shown.slice(0, 12 + ui.moreClinics).map((r) => {
       const c = r.clinic;
@@ -2084,7 +2085,8 @@ function drawClinics(it, plan, design, priced, failed, visits = new Map()) {
     ${plan.carrier === "kaiser" ? `<p class="note">Kaiser mostly uses its own clinics and covers outside specialists only with a referral. Start with Kaiser; don't book a place tagged Referral on your own.</p>` : ""}
     <p class="small muted" style="margin:10px 0 0">A listed price isn't proof a clinic is taking patients or is in your exact network. Confirm in ${find}.</p>
   </div>`;
-  if (active === "clinic-q") { $("clinic-q").focus(); $("clinic-q").setSelectionRange(caret, caret); }
+  if (active === "clinic-q" && $("clinic-q")) { $("clinic-q").focus(); $("clinic-q").setSelectionRange(caret, caret); }
+  else if (active === "zip" && $("zip")) { $("zip").focus(); $("zip").setSelectionRange(caret, caret); }
 }
 
 function listLink(plan, text) {
@@ -3209,7 +3211,7 @@ function fillInputs() {
   $("paid").value = now.paid || "";
   $("met").value = now.met ?? "";
   $("met-field").open = now.met !== null;
-  $("zip").value = state.zip;
+  if ($("zip")) $("zip").value = state.zip;
   $("ages").value = state.ages;
   $("income").value = state.income;
   $("size").value = state.size;
@@ -3524,11 +3526,18 @@ function wire() {
     if (code || !val) drawFind();
   };
   $("map-zip").oninput = e => {
-    state.zip = $("zip").value = e.target.value.trim();
+    state.zip = e.target.value.trim();
+    if ($("zip")) $("zip").value = state.zip;
     if (!zips[state.zip]) ui.miles = "";
     save();
   };
-  $("zip").addEventListener("input", (e) => { state.zip = e.target.value.trim(); if (!zips[state.zip]) ui.miles = ""; drawHave(); });
+  $("where").addEventListener("input", (e) => {
+    if (e.target.id === "zip") {
+      state.zip = e.target.value.trim();
+      if (!zips[state.zip]) ui.miles = "";
+      drawHave();
+    }
+  });
   $("eob").addEventListener("click", (e) => {
     const id = e.target.closest("[data-item]")?.dataset.item;
     if (!id) return;

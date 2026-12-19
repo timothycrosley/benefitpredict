@@ -8,7 +8,7 @@
     <meta name="description" content="Compare King County marketplace plans, estimate your share of care and explore clinic prices. Free, open source and calculated in your browser." />
     <link rel="icon" href="./mark.svg" />
     <link rel="stylesheet" href="./styles.css?v=bf31dd30a1" />
-    <link rel="stylesheet" href="./family.css?v=20261218bh" />
+    <link rel="stylesheet" href="./family.css?v=20261218bi" />
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://benefitpredict.org/wa/king/">
     <meta property="og:title" content="BenefitPredict · King County, WA">
@@ -253,18 +253,11 @@
       <!-- I have a plan (Estimate care costs) -->
       <div id="have" class="split" hidden>
         <div>
-          <section class="panel" aria-label="Active plan and location">
+          <section class="panel" aria-label="Active plan">
             <div id="have-plan-summary" class="have-plan-summary"></div>
-            <div class="inputs" style="margin-top:12px">
-              <div class="field" id="quick-plan-wrap" hidden>
-                <label for="quick-plan">Preview plan</label>
-                <select id="quick-plan"></select>
-              </div>
-              <div class="field">
-                <label for="zip">ZIP code</label>
-                <input id="zip" inputmode="numeric" maxlength="5" placeholder="98101" autocomplete="postal-code" aria-describedby="zip-hint" />
-                <p class="hint" id="zip-hint"></p>
-              </div>
+            <div id="quick-plan-wrap" style="margin-top:12px" hidden>
+              <label for="quick-plan">Preview plan</label>
+              <select id="quick-plan"></select>
             </div>
           </section>
           <section class="panel" aria-label="Choose care">
@@ -411,6 +404,6 @@
       <form method="dialog"><h2 id="modal-title"></h2><button aria-label="Close">×</button></form>
       <div id="modal-content"></div>
     </dialog>
-    <script type="module" src="./app.js?v=20261218bh"></script>
+    <script type="module" src="./app.js?v=20261218bi"></script>
   </body>
 </html>

@@ -903,6 +903,15 @@ body { padding-bottom: 24px; }
   text-decoration: none;
   color: var(--ink);
 }
+.where-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 104px 116px;
+  gap: 8px 10px;
+}
+@media (max-width: 620px) {
+  .where-filters { grid-template-columns: 1fr 1fr; }
+  .where-filters > div:first-child { grid-column: 1 / -1; }
+}
 .best .plan-guides-bar {
   margin: 14px 0 0;
   padding-top: 12px;
