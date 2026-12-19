@@ -814,13 +814,12 @@ function drawPeopleBar() {
     if (selectedTab) {
       const displayName = p.name || "";
       const placeholder = `Person ${i + 1}`;
-      const size = Math.max(7, Math.min(18, (displayName || placeholder).length + 1));
       const closeBtn = state.people.length > 1
         ? `<button type="button" class="tab-close" data-tab-remove="${esc(p.id)}" aria-label="Remove ${esc(personLabel(p, i))}" title="Remove ${esc(personLabel(p, i))}">×</button>`
         : "";
       return `<div role="tab" class="person-tab is-active" data-person="${esc(p.id)}" aria-selected="true">
         <span class="tab-inline-edit">
-          <input type="text" class="tab-name-input" data-tab-name="${esc(p.id)}" value="${esc(displayName)}" placeholder="${esc(placeholder)}" aria-label="Name for ${esc(personLabel(p, i))}" maxlength="40" size="${size}" autocomplete="off" />
+          <span class="tab-name-sizer" data-val="${esc(displayName || placeholder)}"><input type="text" class="tab-name-input" data-tab-name="${esc(p.id)}" value="${esc(displayName)}" placeholder="${esc(placeholder)}" aria-label="Name for ${esc(personLabel(p, i))}" maxlength="40" autocomplete="off" /></span>
           <label class="tab-age-wrap"><span>age</span><input type="number" class="tab-age-input" data-tab-age="${esc(p.id)}" value="${p.age}" min="0" max="120" inputmode="numeric" aria-label="Age for ${esc(personLabel(p, i))}" /></label>
           ${statusTag}${pregTag}${closeBtn}
         </span>
@@ -3684,7 +3683,8 @@ function wire() {
     if (nameIn) {
       const p = currentPerson();
       p.name = nameIn.value.slice(0, 40);
-      nameIn.size = Math.max(7, Math.min(18, (p.name || nameIn.placeholder).length + 1));
+      const sizer = nameIn.closest(".tab-name-sizer");
+      if (sizer) sizer.dataset.val = p.name || nameIn.placeholder;
       if ($("person-name")) $("person-name").value = p.name;
       updatePersonSectionHeaders();
       drawHouseholdTotal();

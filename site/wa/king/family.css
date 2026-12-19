@@ -380,18 +380,33 @@ body { padding-bottom: 168px; }
   align-items: center;
   gap: 7px;
 }
-.tab-name-input {
-  width: auto;
-  min-width: 68px;
+.tab-name-sizer {
+  display: inline-grid;
+  align-items: center;
   max-width: 170px;
-  min-height: 28px;
-  padding: 2px 6px;
+}
+.tab-name-sizer::after,
+.tab-name-input {
+  grid-area: 1 / 1;
+  font: inherit;
+  font-weight: 700;
+  padding: 2px 5px;
+  margin: 0;
+  min-width: 2ch;
+}
+.tab-name-sizer::after {
+  content: attr(data-val) "\200b";
+  visibility: hidden;
+  white-space: pre;
+  pointer-events: none;
+}
+.tab-name-input {
+  width: 100%;
+  min-height: 26px;
   border: 1px solid transparent;
   border-radius: 6px;
   background: transparent;
   color: var(--brand);
-  font: inherit;
-  font-weight: 700;
 }
 .tab-name-input:hover {
   border-color: rgb(9 108 96 / .28);
@@ -404,33 +419,43 @@ body { padding-bottom: 168px; }
 }
 .tab-age-wrap {
   display: inline-flex;
-  align-items: center;
-  gap: 3px;
+  align-items: baseline;
+  gap: 2px;
   margin: 0;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 450;
   color: #2d6a63;
 }
 .tab-age-input {
-  width: 48px;
-  min-height: 26px;
-  padding: 1px 4px;
+  width: 3.1ch;
+  min-width: 30px;
+  min-height: 24px;
+  padding: 2px 3px;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: 5px;
   background: transparent;
-  color: var(--ink);
+  color: #2d6a63;
   font-family: var(--num);
-  font-size: 13px;
-  font-weight: 650;
-  text-align: center;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: left;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+.tab-age-input::-webkit-inner-spin-button,
+.tab-age-input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 .tab-age-input:hover {
   border-color: rgb(9 108 96 / .28);
   background: var(--panel);
+  color: var(--ink);
 }
 .tab-age-input:focus {
   border-color: var(--brand);
   background: var(--panel);
+  color: var(--ink);
   outline: none;
 }
 .tab-close {
