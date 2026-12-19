@@ -2750,6 +2750,7 @@ function drawChoose() {
             <p>The selected sort and filters determine the order. Cost ranking leaves out network fit, plan quality and whether your drugs are covered. Estimates use available drug prices and benefit rules. “Most matches” counts recorded matches separately.</p>
           </details>
           <h2>${esc(planLabel(best.plan))}</h2>
+          ${(() => { const sv = memberSurveySummary(marketplace, best.plan, 2027); return sv ? `<p class="best-survey-pill" title="${esc(sv.detail)}">${sv.year} member survey · <strong>${sv.avg}/100</strong>${sv.star ? ` · CMS ${sv.star}/5 ★` : ""}</p>` : ""; })()}
           <p class="big">${usd0(annual)} <span>/ ${best.months === 12 ? "year" : best.months+" months"} · ${scenario}</span></p>
         </div>
         <div class="breakdown">
@@ -2760,7 +2761,7 @@ function drawChoose() {
       </div>
       ${rangeBar({ best: best.best, expected: best.total, worst: best.worst }, scale, { showLabels: true })}
       ${selectButtons(best.plan.id, true)}
-      <div class="overview-foot">${usd(best.monthly)}/mo premium${(() => { const sv = memberSurveySummary(marketplace, best.plan, 2027); return sv ? ` · <span title="${esc(sv.detail)}">${sv.year} member survey ${sv.avg}/100${sv.star ? ` (${sv.star}/5 ★)` : ""}</span>` : ""; })()}${best.videoSaves >= 1 && state.sort !== "worst" ? `<div>${videoTerms(best.plan)}</div>` : ""}
+      <div class="overview-foot">${usd(best.monthly)}/mo premium${best.videoSaves >= 1 && state.sort !== "worst" ? `<div>${videoTerms(best.plan)}</div>` : ""}
         ${appliedSavings(best)}
         ${limited ? `<div>Limited pricing data · ${limited} Expand the plan for details.</div>` : ""}
         ${!help.nobodyLeft && (help.kids || help.pregnant) ? `<div>Estimate covers ${plural(help.ages.length, "person").replace("persons","people")}. See Apple Health eligibility below.</div>` : ""}
@@ -4132,7 +4133,7 @@ try {
     ui.pregnant = true;
     ui.pregnancyEnded = raw.pregnancy.ended;
     ui.pregnantAge = raw.pregnancy.age;
-    $("eligibility").open = true;
+    if ($("hh-more")) $("hh-more").open = true;
   }
   if (raw?.keepAll === false) ui.keepAll = false;
   if (localSave && typeof raw?.apple === "string" && applePlan(appleHealth, county, raw.apple)) ui.apple = raw.apple;
