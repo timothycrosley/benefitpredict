@@ -264,10 +264,17 @@ body { padding-bottom: 168px; }
   align-items: center;
   margin-top: 14px;
 }
+.select-actions .btn {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
 .best .select-actions .btn.secondary {
   background: transparent;
   color: #ffffff;
-  border-color: rgb(255 255 255 / .7);
+  border: 1px solid rgb(255 255 255 / .7);
 }
 .best .select-actions .btn.secondary:hover {
   background: rgb(255 255 255 / .15);
