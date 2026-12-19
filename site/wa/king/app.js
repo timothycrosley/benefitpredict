@@ -1263,7 +1263,7 @@ function drawPlanChecklist(person) {
           </div>
         </div>
         ${isDone ? `<div class="checklist-paid-row">
-          <label>How much did you pay? ($) <input type="number" min="0" step="any" inputmode="decimal" data-check-paid="${esc(id)}" data-check-idx="0" value="${paidVal}" placeholder="0" /></label>
+          <label>Amount paid ($) <input type="number" min="0" step="any" inputmode="decimal" data-check-paid="${esc(id)}" data-check-idx="0" value="${paidVal}" placeholder="0" /></label>
         </div>` : ""}
       </li>`;
     }
