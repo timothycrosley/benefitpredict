@@ -4318,13 +4318,20 @@ function hsaText(r) {
   return `${usd0(h.savings)} estimated federal tax savings on ${usd0(h.eligible)} of your deposits. ${usd0(h.remaining)} of care left if all costs qualify and you spend available funds.`;
 }
 
-function caution(r) {
+function caution(r, { compact = false } = {}) {
   const e = evidence(r);
   const statewide = new Set(r.run.lines.filter(l => l.item.price?.[net(r.plan)]?.statewide).map(l => l.item.name));
+  const borrowedAllowed = new Map();
+  for (const l of r.run.lines) {
+    if (l.item.price?.[net(r.plan)]?.est && !statewide.has(l.item.name)) {
+      borrowedAllowed.set(l.item.name, (borrowedAllowed.get(l.item.name) || 0) + (l.allowed || 0));
+    }
+  }
+  const meaningfulBorrowed = e.borrowed.filter(name => !statewide.has(name) && (borrowedAllowed.get(name) || 0) >= 75);
   const notes = [
     ["Silver savings terms unavailable. Uses base cost sharing", r.help.csr && r.plan.csr === "unknown" ? [planLabel(r.plan)] : []],
     ["Statewide price estimate", [...statewide], "We found no local rates for these services. Provider quotes may differ."],
-    ["Limited pricing data", e.borrowed.filter(name => !statewide.has(name)), pricingNote], ["Fewer than ten local rates", e.sparse],
+    ...(compact ? [] : [["Limited pricing data", meaningfulBorrowed, pricingNote]]),
     ["Estimated benefit rules", e.assumed], ["Drug coverage needs review", e.risk],
   ].filter(([,list]) => list.length);
   return notes.map(([title,list,note]) => `<p class="small"><strong>${title}</strong> · ${esc(list.join(", "))}${note ? `<br>${note}` : ""}</p>`).join("");
@@ -4349,7 +4356,7 @@ function rationale(rows) {
   const gap = (x,y) => Math.abs(x-y) < .01 ? "the same" : `${usd(Math.abs(x-y))} ${x < y ? "less" : "more"}`;
   const changes = ["best","high"].some(k => rows.some(r => r[k] < a[k]));
   return `${key === "total" && near.length > 1 ? `<p class="note"><b>Close call</b> · ${near.length} plans within $100 for this period. Network fit and drug coverage are separate from this cost comparison.</p>` : ""}
-    ${caution(a)}
+    ${caution(a, { compact: true })}
     ${evidence(a).risk.length ? `<p class="small">With restricted or uncertain medicines priced outside coverage, estimated total ${usd0(alternateTotal(a,[],{denied:true}))}. With coverage, ${usd0(alternateTotal(a,[],{denied:false}))}.</p>` : ""}
     ${a.run.lines.some(l => l.item.insteadOf) ? '<p class="small">Includes a brand or generic substitution. Check the medicine in the plan breakdown.</p>' : ""}
     ${key === "total" && changes ? '<p class="small">Using lower or higher clinic prices changes which plan costs least.</p>' : ""}
