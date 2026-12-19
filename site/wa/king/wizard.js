@@ -179,13 +179,25 @@ export function openGuidedWizard({ state, items, modal, onUpdate, onFinish }) {
   function draw() {
     const body = [renderStep1, renderStep2, renderStep3, renderStep4][step]();
     const html = `<div class="wiz">
-      ${renderStepNav()}
-      <div class="wiz-body">${body}</div>
-      <div class="wiz-foot">
-        ${step > 0 ? '<button type="button" class="btn secondary" id="wiz-back">← Back</button>' : '<button type="button" class="link" id="wiz-skip">Skip wizard</button>'}
-        ${step < STEPS.length - 1
-          ? '<button type="button" class="btn" id="wiz-next">Next →</button>'
-          : '<button type="button" class="btn" id="wiz-done">Show my personalized plans →</button>'}
+      <aside class="wiz-side" aria-label="Setup progress">
+        <div class="wiz-side-top">
+          <p class="wiz-eyebrow">BenefitPredict · WA</p>
+          <h2 class="wiz-title">Guided household setup</h2>
+        </div>
+        ${renderStepNav()}
+      </aside>
+      <div class="wiz-main">
+        <div class="wiz-main-head">
+          <h3>${esc(STEPS[step])}</h3>
+          <button type="button" class="wiz-close" id="wiz-close" aria-label="Close">×</button>
+        </div>
+        <div class="wiz-body">${body}</div>
+        <div class="wiz-foot">
+          ${step > 0 ? '<button type="button" class="btn secondary" id="wiz-back">← Back</button>' : '<button type="button" class="link" id="wiz-skip">Skip wizard</button>'}
+          ${step < STEPS.length - 1
+            ? '<button type="button" class="btn" id="wiz-next">Next →</button>'
+            : '<button type="button" class="btn" id="wiz-done">Show my personalized plans →</button>'}
+        </div>
       </div>
     </div>`;
     const isOpen = document.getElementById("modal")?.open;
@@ -210,6 +222,8 @@ export function openGuidedWizard({ state, items, modal, onUpdate, onFinish }) {
     if (next) next.onclick = () => { step = Math.min(STEPS.length - 1, step + 1); draw(); };
     const skip = root.querySelector("#wiz-skip");
     if (skip) skip.onclick = () => { document.getElementById("modal").close(); };
+    const closeBtn = root.querySelector("#wiz-close");
+    if (closeBtn) closeBtn.onclick = () => { document.getElementById("modal").close(); };
     const done = root.querySelector("#wiz-done");
     if (done) done.onclick = () => { document.getElementById("modal").close(); onFinish(); };
 
