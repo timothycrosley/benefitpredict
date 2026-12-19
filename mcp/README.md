@@ -9,9 +9,11 @@ Zero hosting cost and zero external npm dependencies (uses Node.js 22+ built-ins
 - **Pick a WA health plan:** Compare 2027 & 2026 marketplace plans in any of Washington's 39 counties, calculate estimated federal APTC tax credits, Silver CSR tiers, Cascade Care Savings, and Apple Health eligibility, rank plans by total yearly cost (premiums + expected care), check prescription drug coverage (tiers, PA/ST/QL), and compare Apple Health managed care plans.
 - **Estimate care costs under a plan:** Calculate estimated out-of-pocket costs ("before your EOB") for medical services, prescriptions, or CPT/HCPCS/MS-DRG billing codes accounting for your deductible and OOP progress, find local clinic negotiated prices, and compare hospital price transparency files.
 
-## Run locally for full privacy (recommended for sensitive health details)
+## Run locally for full privacy (with a local LLM + `--offline` data)
 
-When you run the server locally and pair it with a **local LLM** (Ollama, LM Studio, Open WebUI, Jan, Goose, etc.), your household income, ages, medications, and health questions **never leave your computer**.
+When you run the server in `--offline` mode with local WA data and pair it with a **local LLM** (Ollama, LM Studio, Open WebUI, Jan, Goose, etc.), neither your prompts nor any data fetches leave your computer.
+
+> **Privacy note on default local mode (without `--offline`):** Calculations still run locally and your household income, ages, and medications are never sent to BenefitPredict, but on-demand fetches of public county JSON or billing-code shard files from `data.benefitpredict.org` can reveal which county or code shard was requested.
 
 ### 1. Local MCP stdio mode (Claude Desktop, Cursor, Goose, LM Studio)
 
@@ -19,12 +21,14 @@ When you run the server locally and pair it with a **local LLM** (Ollama, LM Stu
 node mcp/wa-server.mjs --stdio
 ```
 
-If you want 100% offline execution with no outbound fetches at all, hydrate the WA dataset once and pass `--offline`:
+For completely offline execution (zero outbound network requests), hydrate the WA site dataset once and pass `--offline`:
 
 ```bash
 python3 scripts/wa_site_r2.py hydrate
 node mcp/wa-server.mjs --stdio --offline --data-dir build/wa-site-r2/WA
 ```
+
+`wa_site_r2.py hydrate` populates the WA site dataset (plans, subsidies, services, drugs, clinics, hospitals, Apple Health). Arbitrary billing-code lookup (`lookup_billing_code`) uses the separate WA code-price dataset; pass `--codes-dir <path>` (or `BP_WA_CODES_DIR`) as well if you need offline billing-code lookups.
 
 ### 2. Local Streamable HTTP MCP + JSON API mode (Open WebUI, local apps, curl)
 

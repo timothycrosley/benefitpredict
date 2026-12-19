@@ -31,6 +31,6 @@ function getRuntime(env) {
 export default {
   async fetch(request, env) {
     const { store, toolset } = getRuntime(env);
-    return handleHttpRequest(request, toolset, store);
+    return handleHttpRequest(request, toolset, store, { mode: "public" });
   },
 };

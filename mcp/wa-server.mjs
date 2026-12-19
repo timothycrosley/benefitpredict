@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 
 import { createWaDataStore } from "./wa-data.mjs";
 import { createWaTools } from "./wa-tools.mjs";
-import { handleHttpRequest, handleJsonRpcMessage } from "./protocol.mjs";
+import { MAX_BODY_BYTES, handleHttpRequest, handleJsonRpcMessage } from "./protocol.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -97,12 +97,27 @@ async function runStdio(toolset) {
   }
 }
 
-export function createNodeHttpServer(toolset, store) {
+export function createNodeHttpServer(toolset, store, { maxBodyBytes = MAX_BODY_BYTES } = {}) {
   return http.createServer(async (req, res) => {
     try {
       const origin = `http://${req.headers.host || "127.0.0.1"}`;
       const chunks = [];
-      for await (const chunk of req) chunks.push(chunk);
+      let received = 0;
+      let tooLarge = false;
+      for await (const chunk of req) {
+        received += chunk.length;
+        if (received > maxBodyBytes) {
+          tooLarge = true;
+          break;
+        }
+        chunks.push(chunk);
+      }
+      if (tooLarge) {
+        res.statusCode = 413;
+        res.setHeader("content-type", "application/json; charset=utf-8");
+        res.end(JSON.stringify({ ok: false, error: `Request body exceeds ${maxBodyBytes} byte limit.` }));
+        return;
+      }
       const bodyBuf = Buffer.concat(chunks);
       const init = {
         method: req.method,
@@ -112,7 +127,7 @@ export function createNodeHttpServer(toolset, store) {
         init.body = bodyBuf;
       }
       const webReq = new Request(new URL(req.url || "/", origin), init);
-      const webRes = await handleHttpRequest(webReq, toolset, store);
+      const webRes = await handleHttpRequest(webReq, toolset, store, { mode: "local", maxBodyBytes });
 
       res.statusCode = webRes.status;
       webRes.headers.forEach((v, k) => res.setHeader(k, v));

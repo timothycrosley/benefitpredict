@@ -72,13 +72,13 @@ Replace `{county}` below with the lowercase hyphenated county name:
 - **Cascade Care Savings:** When eligible for APTC, `$35/person/month` (<=200% FPL) or `$20/person/month` (200–250% FPL) on eligible Cascade Silver/Gold plans.
 - **Exact Reference Engine:** https://benefitpredict.org/wa/king/engine.js
 
-## Local MCP Server (Exact Calculations & Full Privacy)
+## Local MCP Server (Exact Calculations & Offline Local Privacy)
 
-For exact automated calculations without manually parsing JSON — and for **100% privacy with local LLMs** (Ollama, LM Studio, Open WebUI, Jan, Goose) or desktop MCP clients (Claude Desktop, Cursor, Claude Code) — users can run the open-source WA MCP server locally (Node.js 22+, zero npm dependencies):
+For exact automated calculations without manually parsing JSON — and for **full local privacy** when paired with a **local LLM** (Ollama, LM Studio, Open WebUI, Jan, Goose) and `--offline` local data — users can run the open-source WA MCP server locally (Node.js 22+, zero npm dependencies):
 
 - Stdio MCP: `node mcp/wa-server.mjs --stdio`
 - Local Streamable HTTP MCP + JSON API: `node mcp/wa-server.mjs --http --port 8787` (`/mcp`, `/api/tools`, `/api/tool/{name}`)
-- Fully offline mode: `node mcp/wa-server.mjs --stdio --offline --data-dir build/wa-site-r2/WA`
+- Offline mode (no outbound fetches): `node mcp/wa-server.mjs --stdio --offline --data-dir build/wa-site-r2/WA` (add `--codes-dir <path>` if you also need offline `lookup_billing_code` queries; default local mode without `--offline` fetches public county/code files on demand from `data.benefitpredict.org`)
 
 Available local MCP tools (12): `list_wa_counties`, `check_financial_help`, `list_wa_plans`, `rank_wa_plans`, `get_plan_details`, `check_drug_coverage`, `compare_apple_health`, `search_care_and_drugs`, `estimate_care_cost`, `lookup_billing_code`, `find_clinic_prices`, `compare_hospital_prices`.
 

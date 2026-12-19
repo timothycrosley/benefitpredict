@@ -12,6 +12,114 @@ import { guessBenefitRow, parseCodeQuery, searchIndex } from "../site/wa/king/co
 import { WA_COUNTIES } from "./wa-data.mjs";
 
 const round2 = (n) => (Number.isFinite(n) ? Math.round((n + Number.EPSILON) * 100) / 100 : null);
+const MAX_TOTAL_SIMULATED_EVENTS = 1000;
+
+/**
+ * Lightweight, strict JSON Schema validator for MCP tool arguments.
+ * Enforces required fields, additionalProperties: false, types, enums, numeric bounds,
+ * and array/string length limits before any tool executes.
+ */
+export function validateArgs(schema, value, path = "arguments") {
+  if (!schema || typeof schema !== "object") return;
+  if (schema.type === "object") {
+    if (value === null || typeof value !== "object" || Array.isArray(value)) {
+      throw new Error(`${path} must be an object.`);
+    }
+    const props = schema.properties || {};
+    for (const req of schema.required || []) {
+      if (value[req] === undefined || value[req] === null) {
+        throw new Error(`Missing required parameter "${req}".`);
+      }
+    }
+    if (schema.additionalProperties === false) {
+      for (const k of Object.keys(value)) {
+        if (!(k in props)) {
+          throw new Error(`Unknown parameter "${k}" in ${path}.`);
+        }
+      }
+    }
+    for (const [k, v] of Object.entries(value)) {
+      if (v === undefined) continue;
+      if (props[k]) validateArgs(props[k], v, k);
+    }
+    return;
+  }
+
+  if (schema.type === "array") {
+    if (!Array.isArray(value)) throw new Error(`${path} must be an array.`);
+    if (schema.minItems != null && value.length < schema.minItems) {
+      throw new Error(`${path} must have at least ${schema.minItems} item(s).`);
+    }
+    if (schema.maxItems != null && value.length > schema.maxItems) {
+      throw new Error(`${path} must have at most ${schema.maxItems} item(s).`);
+    }
+    if (schema.items) {
+      for (let i = 0; i < value.length; i++) {
+        validateArgs(schema.items, value[i], `${path}[${i}]`);
+      }
+    }
+    return;
+  }
+
+  if (schema.type === "string") {
+    if (typeof value !== "string") throw new Error(`${path} must be a string.`);
+    if (schema.minLength != null && value.length < schema.minLength) {
+      throw new Error(`${path} must be at least ${schema.minLength} characters.`);
+    }
+    if (schema.maxLength != null && value.length > schema.maxLength) {
+      throw new Error(`${path} must be at most ${schema.maxLength} characters.`);
+    }
+  } else if (schema.type === "integer") {
+    if (typeof value !== "number" || !Number.isInteger(value)) {
+      throw new Error(`${path} must be an integer.`);
+    }
+  } else if (schema.type === "number") {
+    if (typeof value !== "number" || !Number.isFinite(value)) {
+      throw new Error(`${path} must be a finite number.`);
+    }
+  } else if (schema.type === "boolean") {
+    if (typeof value !== "boolean") throw new Error(`${path} must be a boolean.`);
+  }
+
+  if (schema.enum && !schema.enum.includes(value)) {
+    throw new Error(`${path} must be one of: ${schema.enum.join(", ")}.`);
+  }
+  if (typeof value === "number") {
+    if (schema.minimum != null && value < schema.minimum) {
+      throw new Error(`${path} must be >= ${schema.minimum}.`);
+    }
+    if (schema.maximum != null && value > schema.maximum) {
+      throw new Error(`${path} must be <= ${schema.maximum}.`);
+    }
+  }
+}
+
+/**
+ * Determine which original household member indices remain in Marketplace coverage
+ * after financialHelp() removes children (<19 at <=317% FPL) or pregnant adults (<=215% FPL)
+ * for Apple Health. Mirrors site/wa/king/engine.js financialHelp() exactly.
+ */
+function mapMarketplaceMemberIndices(everyone, household, help) {
+  const allIndices = everyone.map((_, i) => i);
+  if (help.nobodyLeft || household.income == null || help.medicareCheck) {
+    return { marketplaceOrigIndices: allIndices, appleHealthOrigIndices: [] };
+  }
+  const baseSize = Math.max(household.size || 1, everyone.length);
+  const fpl = (household.income / E.povertyLine(baseSize)) * 100;
+  const remaining = allIndices.filter((i) => everyone[i] >= 19 || fpl > 317);
+  if (household.pregnantAge != null && household.pregnantAge >= 19) {
+    const unborn = household.pregnancyEnded ? 0 : 1;
+    if ((household.income / E.povertyLine(baseSize + unborn)) * 100 <= 215) {
+      const pos = remaining.findIndex((i) => everyone[i] === household.pregnantAge && everyone[i] >= 19);
+      if (pos >= 0) remaining.splice(pos, 1);
+    }
+  }
+  const remSet = new Set(remaining);
+  return {
+    marketplaceOrigIndices: remaining,
+    appleHealthOrigIndices: allIndices.filter((i) => !remSet.has(i)),
+  };
+}
 
 function medianOf(nums) {
   if (!nums.length) return null;
@@ -225,25 +333,27 @@ export function createWaTools(store) {
     {
       name: "check_financial_help",
       description:
-        "Calculate estimated Washington Marketplace financial help for a household in a WA county: Federal Poverty Level (FPL) %, benchmark Silver plan premium, monthly federal APTC tax credit, Silver Cost-Sharing Reduction (CSR 73/87/94), Cascade Care Savings, and Apple Health (Medicaid / Kids / Pregnancy) eligibility notes.",
+        "Calculate estimated 2027 Washington Marketplace financial help for a household in a WA county: Federal Poverty Level (FPL) %, benchmark Silver plan premium, monthly federal APTC tax credit, Silver Cost-Sharing Reduction (CSR 73/87/94), Cascade Care Savings, and Apple Health (Medicaid / Kids / Pregnancy) eligibility notes.",
       inputSchema: {
         type: "object",
         required: ["county", "ages", "income"],
         properties: {
-          county: { type: "string", description: "Washington county name (e.g. 'King', 'Pierce', 'Spokane')." },
+          county: { type: "string", minLength: 1, maxLength: 60, description: "Washington county name (e.g. 'King', 'Pierce', 'Spokane')." },
           ages: {
             type: "array",
+            minItems: 1,
+            maxItems: 12,
             items: { type: "integer", minimum: 0, maximum: 120 },
             description: "Ages of people shopping for coverage (e.g. [35] or [40, 38, 8]).",
           },
-          income: { type: "number", minimum: 0, description: "Expected annual household MAGI in USD." },
+          income: { type: "number", minimum: 0, maximum: 100000000, description: "Expected annual household MAGI in USD." },
           household_size: {
             type: "integer",
             minimum: 1,
             maximum: 12,
             description: "Total people on the tax return (defaults to ages.length).",
           },
-          year: { type: "integer", enum: [2026, 2027], description: "Plan year (default 2027)." },
+          year: { type: "integer", enum: [2027], description: "Plan year (2027 only; subsidy rules are modeled for 2027 coverage)." },
           employer_offer: {
             type: "boolean",
             description: "True if everyone shopping has an affordable employer plan offer.",
@@ -254,6 +364,8 @@ export function createWaTools(store) {
           },
           pregnant_age: {
             type: "integer",
+            minimum: 0,
+            maximum: 120,
             description: "Optional age of an adult who is pregnant or gave birth in the last 12 months.",
           },
           pregnancy_ended: {
@@ -271,7 +383,7 @@ export function createWaTools(store) {
         const county = store.resolveCounty(args.county);
         const ages = parseAges(args.ages);
         const plansBook = await store.countyPlans(county.slug);
-        const { year, data } = pickYearData(plansBook, args.year);
+        const { year, data } = pickYearData(plansBook, args.year || 2027);
         const household = {
           ages,
           income: Number(args.income),
@@ -305,26 +417,28 @@ export function createWaTools(store) {
     {
       name: "list_wa_plans",
       description:
-        "List Washington health plans available in a county for 2027 (or 2026) with monthly premiums (full and net after estimated tax credits & Cascade Care Savings), deductibles, OOP max, and key copays/coinsurance.",
+        "List Washington health plans available in a county for 2027 (with optional subsidy estimates) or 2026 (full unsubsidized premiums only, since subsidy rules are modeled for 2027).",
       inputSchema: {
         type: "object",
         required: ["county"],
         properties: {
-          county: { type: "string", description: "Washington county name (e.g. 'King', 'Clark')." },
+          county: { type: "string", minLength: 1, maxLength: 60, description: "Washington county name (e.g. 'King', 'Clark')." },
           year: { type: "integer", enum: [2026, 2027], description: "Plan year (default 2027)." },
           ages: {
             type: "array",
+            minItems: 1,
+            maxItems: 12,
             items: { type: "integer", minimum: 0, maximum: 120 },
             description: "Ages of people shopping (default [40]).",
           },
-          income: { type: "number", minimum: 0, description: "Optional annual household MAGI in USD for subsidy calculation." },
+          income: { type: "number", minimum: 0, maximum: 100000000, description: "Optional annual household MAGI in USD for 2027 subsidy calculation." },
           household_size: { type: "integer", minimum: 1, maximum: 12, description: "Tax household size (defaults to ages.length)." },
           metal: {
             type: "string",
             enum: ["Bronze", "Silver", "Gold", "Catastrophic"],
             description: "Optional metal tier filter.",
           },
-          carrier: { type: "string", description: "Optional insurer/carrier filter (e.g. 'kaiser', 'premera', 'molina', 'ambetter')." },
+          carrier: { type: "string", maxLength: 80, description: "Optional insurer/carrier filter (e.g. 'kaiser', 'premera', 'molina', 'ambetter')." },
           cascade_only: { type: "boolean", description: "If true, only return Washington Cascade Care standard plans." },
           include_off_exchange: { type: "boolean", description: "Include off-exchange plans (default true)." },
           limit: { type: "integer", minimum: 1, maximum: 100, description: "Maximum plans to return (default 25)." },
@@ -340,9 +454,10 @@ export function createWaTools(store) {
         ]);
         const { year, data } = pickYearData(plansBook, args.year);
         const carriers = carrierNameMap(meta);
+        const subsidiesSupported = year === 2027;
         const help = E.financialHelp(data.plans, {
           ages,
-          income: args.income != null ? Number(args.income) : null,
+          income: subsidiesSupported && args.income != null ? Number(args.income) : null,
           size: args.household_size || ages.length,
         });
 
@@ -369,6 +484,9 @@ export function createWaTools(store) {
           year,
           total_matching: rows.length,
           financial_help: summarizeHelp(help),
+          financial_help_note: subsidiesSupported
+            ? undefined
+            : "Subsidy, CSR, and Cascade Care Savings estimates are modeled for 2027 coverage only. Showing 2026 plans at full unsubsidized premiums.",
           plans: rows.slice(0, limit),
           disclaimer:
             "Estimates only. Verify plans, networks, and premiums at wahealthplanfinder.org.",
@@ -380,32 +498,35 @@ export function createWaTools(store) {
     {
       name: "rank_wa_plans",
       description:
-        "Rank Washington health plans in a county by total estimated yearly cost (net premiums + out-of-pocket medical & prescription costs) for a household and expected annual care basket. Use search_care_and_drugs first to find service/drug IDs if needed.",
+        "Rank Washington health plans in a county by total estimated yearly cost (net premiums + out-of-pocket medical & prescription costs) for a household and expected annual care basket. Use search_care_and_drugs first to find service/drug IDs if needed. Subsidies are modeled for 2027; 2026 rankings use full unsubsidized premiums.",
       inputSchema: {
         type: "object",
         required: ["county", "ages"],
         properties: {
-          county: { type: "string", description: "Washington county name (e.g. 'King', 'Snohomish')." },
+          county: { type: "string", minLength: 1, maxLength: 60, description: "Washington county name (e.g. 'King', 'Snohomish')." },
           ages: {
             type: "array",
+            minItems: 1,
+            maxItems: 12,
             items: { type: "integer", minimum: 0, maximum: 120 },
             description: "Ages of people shopping for coverage (e.g. [35] or [42, 40, 10]).",
           },
-          income: { type: "number", minimum: 0, description: "Optional annual household MAGI in USD." },
+          income: { type: "number", minimum: 0, maximum: 100000000, description: "Optional annual household MAGI in USD (used for 2027 subsidy calculation)." },
           household_size: { type: "integer", minimum: 1, maximum: 12, description: "Tax household size (defaults to ages.length)." },
           year: { type: "integer", enum: [2026, 2027], description: "Plan year (default 2027)." },
           months: { type: "integer", minimum: 1, maximum: 12, description: "Months of coverage remaining in the year (default 12)." },
           care: {
             type: "array",
+            maxItems: 50,
             description:
               "Expected care items during coverage. Each entry has an `id` (service or drug ID from search_care_and_drugs, e.g. 'pcp', 'therapy', 'mri_knee', 'rx_generic') and `qty` (count per year, default 1).",
             items: {
               type: "object",
               required: ["id"],
               properties: {
-                id: { type: "string", description: "Service or drug ID (or exact name)." },
+                id: { type: "string", minLength: 1, maxLength: 120, description: "Service or drug ID (or exact name)." },
                 qty: { type: "integer", minimum: 1, maximum: 365, description: "Number of visits or 30-day fills (default 1)." },
-                person: { type: "integer", minimum: 0, description: "0-based index into ages array (default 0)." },
+                person: { type: "integer", minimum: 0, maximum: 11, description: "0-based index into ages array (default 0)." },
               },
               additionalProperties: false,
             },
@@ -414,13 +535,15 @@ export function createWaTools(store) {
           hospital: { type: "boolean", description: "True to model hospital outpatient facility fees where applicable (default false)." },
           employer_offer: { type: "boolean", description: "True if everyone shopping has an affordable job-based offer." },
           no_federal: { type: "boolean", description: "True if unable to get federal tax credits." },
-          pregnant_age: { type: "integer", description: "Optional age of pregnant/postpartum adult." },
+          pregnant_age: { type: "integer", minimum: 0, maximum: 120, description: "Optional age of pregnant/postpartum adult." },
+          pregnancy_ended: { type: "boolean", description: "True if the baby is already born and counted in household_size." },
+          medicare_clear: { type: "boolean", description: "Set true if someone is 65+ and confirmed NOT eligible for Medicare Part A." },
           metal: {
             type: "string",
             enum: ["Bronze", "Silver", "Gold", "Catastrophic"],
             description: "Optional metal tier filter.",
           },
-          carrier: { type: "string", description: "Optional carrier filter." },
+          carrier: { type: "string", maxLength: 80, description: "Optional carrier filter." },
           limit: { type: "integer", minimum: 1, maximum: 30, description: "Number of top ranked plans to return (default 10)." },
         },
         additionalProperties: false,
@@ -436,32 +559,61 @@ export function createWaTools(store) {
         const { year, data } = pickYearData(plansBook, args.year);
         const carriers = carrierNameMap(meta);
         const itemMap = buildItemMap(servicesData);
+        const subsidiesSupported = year === 2027;
 
-        const resolvedCare = [];
+        const household = {
+          ages,
+          income: subsidiesSupported && args.income != null ? Number(args.income) : null,
+          size: args.household_size || ages.length,
+          employer: Boolean(args.employer_offer),
+          noFederal: Boolean(args.no_federal),
+          pregnantAge: args.pregnant_age != null ? Number(args.pregnant_age) : null,
+          pregnancyEnded: Boolean(args.pregnancy_ended),
+          medicareClear: Boolean(args.medicare_clear),
+        };
+        const help = E.financialHelp(data.plans, household);
+        const { marketplaceOrigIndices, appleHealthOrigIndices } = mapMarketplaceMemberIndices(ages, household, help);
+        const origToMarketplace = new Map(marketplaceOrigIndices.map((origIdx, mIdx) => [origIdx, mIdx]));
+
+        const marketplaceCare = [];
+        const appleHealthCare = [];
         const unresolved = [];
+        let totalEvents = 0;
         for (const entry of args.care || []) {
+          const origPerson = entry.person != null ? entry.person : 0;
+          if (origPerson < 0 || origPerson >= ages.length) {
+            throw new Error(`care person index ${origPerson} is out of range for ages (length ${ages.length}).`);
+          }
           const item = resolveCareItem(itemMap, servicesData, entry.id);
           if (!item) {
             unresolved.push(entry.id);
             continue;
           }
-          resolvedCare.push({
-            item,
-            qty: Math.max(1, Math.round(Number(entry.qty) || 1)),
-            person: Math.max(0, Math.round(Number(entry.person) || 0)),
-          });
+          const qty = entry.qty != null ? entry.qty : 1;
+          totalEvents += qty;
+          if (totalEvents > MAX_TOTAL_SIMULATED_EVENTS) {
+            throw new Error(`Total simulated care events (${totalEvents}) exceeds maximum allowed (${MAX_TOTAL_SIMULATED_EVENTS}).`);
+          }
+          if (origToMarketplace.has(origPerson)) {
+            marketplaceCare.push({
+              item,
+              qty,
+              person: origToMarketplace.get(origPerson),
+              original_person: origPerson,
+            });
+          } else {
+            appleHealthCare.push({
+              id: item.id,
+              name: item.name,
+              qty,
+              person: origPerson,
+              person_age: ages[origPerson],
+            });
+          }
         }
 
-        const household = {
-          ages,
-          income: args.income != null ? Number(args.income) : null,
-          size: args.household_size || ages.length,
-          employer: Boolean(args.employer_offer),
-          noFederal: Boolean(args.no_federal),
-          pregnantAge: args.pregnant_age != null ? Number(args.pregnant_age) : null,
-        };
-
-        const ranked = E.rankPlans(data, resolvedCare, household, {
+        const ranked = E.rankPlans(data, marketplaceCare, household, {
+          help,
           fees: servicesData.facility || {},
           months: args.months || 12,
           video: Boolean(args.video),
@@ -487,7 +639,22 @@ export function createWaTools(store) {
           year,
           months: Math.min(12, Math.max(1, Math.round(args.months || 12))),
           financial_help: summarizeHelp(ranked.help),
-          care_basket: resolvedCare.map((c) => ({ id: c.item.id, name: c.item.name, qty: c.qty, person: c.person })),
+          financial_help_note: subsidiesSupported
+            ? undefined
+            : "Subsidy, CSR, and Cascade Care Savings estimates are modeled for 2027 coverage only. Showing 2026 plans at full unsubsidized premiums.",
+          care_basket: marketplaceCare.map((c) => ({
+            id: c.item.id,
+            name: c.item.name,
+            qty: c.qty,
+            person: c.original_person,
+          })),
+          apple_health_member_care: appleHealthCare.length
+            ? {
+                note: "Excluded from Marketplace plan cost estimates because these household member(s) were screened as potentially eligible for Apple Health (Medicaid). Use compare_apple_health to review Apple Health options.",
+                member_indices: appleHealthOrigIndices,
+                items: appleHealthCare,
+              }
+            : undefined,
           unresolved_care_ids: unresolved.length ? unresolved : undefined,
           total_plans_ranked: rows.length,
           top_plans: rows.slice(0, limit).map((r, idx) => ({
@@ -901,12 +1068,13 @@ export function createWaTools(store) {
           items: {
             type: "array",
             minItems: 1,
+            maxItems: 50,
             description: "Services or drugs to estimate (use IDs from search_care_and_drugs).",
             items: {
               type: "object",
               required: ["id"],
               properties: {
-                id: { type: "string", description: "Service or drug ID (e.g. 'mri_knee', 'pcp', 'er', 'birth')." },
+                id: { type: "string", minLength: 1, maxLength: 120, description: "Service or drug ID (e.g. 'mri_knee', 'pcp', 'er', 'birth')." },
                 qty: { type: "integer", minimum: 1, maximum: 365, description: "Number of visits/fills (default 1)." },
               },
               additionalProperties: false,
@@ -945,13 +1113,19 @@ export function createWaTools(store) {
 
         const care = [];
         const unresolved = [];
+        let totalEvents = 0;
         for (const entry of args.items || []) {
           const item = resolveCareItem(itemMap, servicesData, entry.id);
           if (!item) {
             unresolved.push(entry.id);
             continue;
           }
-          care.push({ item, qty: Math.max(1, Math.round(Number(entry.qty) || 1)), person: 0 });
+          const qty = entry.qty != null ? entry.qty : 1;
+          totalEvents += qty;
+          if (totalEvents > MAX_TOTAL_SIMULATED_EVENTS) {
+            throw new Error(`Total simulated care events (${totalEvents}) exceeds maximum allowed (${MAX_TOTAL_SIMULATED_EVENTS}).`);
+          }
+          care.push({ item, qty, person: 0 });
         }
         if (!care.length) {
           throw new Error(`Could not resolve any requested care items: ${unresolved.join(", ")}. Use search_care_and_drugs first.`);
@@ -1072,9 +1246,28 @@ export function createWaTools(store) {
         let targetNetwork = null;
         if (args.plan_id) {
           const pid = String(args.plan_id).trim().toUpperCase();
-          const yearBook = countyCodePlans[yearStr] || countyCodePlans["2027"] || countyCodePlans["2026"];
+          const yearBook = countyCodePlans[yearStr];
           const foundPlan = (yearBook?.plans || []).find((p) => p.id.toUpperCase() === pid);
-          if (foundPlan) targetNetwork = foundPlan.network;
+          const mappedNet = foundPlan?.network || null;
+          if (!mappedNet || !index.networks?.[mappedNet]) {
+            return {
+              county: county.name,
+              year: Number(yearStr),
+              code,
+              plan_id: pid,
+              benefitpredict_group: group.name,
+              suggested_benefit_row: guessBenefitRow(code),
+              found: false,
+              reason: "no-network",
+              networks: [],
+              plan_oop_estimate: null,
+              lowest_priced_providers: [],
+              total_provider_rows: 0,
+              note: `Plan "${pid}" has no verified ${yearStr} code-price network mapping in ${county.name} County. Omit plan_id to compare all published networks in the county.`,
+              trademark_notice: "CPT is a registered trademark of the American Medical Association.",
+            };
+          }
+          targetNetwork = mappedNet;
         }
 
         const byNet = new Map();
@@ -1154,10 +1347,14 @@ export function createWaTools(store) {
 
         return {
           county: county.name,
+          year: Number(yearStr),
           code,
+          plan_id: args.plan_id ? String(args.plan_id).trim().toUpperCase() : undefined,
+          network: targetNetwork || undefined,
           benefitpredict_group: group.name,
           suggested_benefit_row: guessBenefitRow(code),
           found: networkSummaries.length > 0,
+          reason: networkSummaries.length > 0 ? undefined : "no-prices",
           networks: networkSummaries,
           plan_oop_estimate: planEstimate,
           lowest_priced_providers: providerRows.slice(0, limit),
@@ -1393,7 +1590,9 @@ export function createWaTools(store) {
       if (!tool) {
         throw new Error(`Unknown tool "${name}". Available tools: ${tools.map((t) => t.name).join(", ")}`);
       }
-      return tool.execute(args || {});
+      const normalized = args == null ? {} : args;
+      validateArgs(tool.inputSchema, normalized);
+      return tool.execute(normalized);
     },
   };
 }

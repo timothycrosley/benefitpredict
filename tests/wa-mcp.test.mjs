@@ -303,3 +303,193 @@ test("Node HTTP server and stdio subprocess work end-to-end", async () => {
   assert.equal(reply.id, 99);
   assert.equal(reply.result.tools.length, 12);
 });
+
+test("regression: lookup_billing_code never falls back to an unrelated network when plan has no mapping", async () => {
+  const store = makeStoreWithMockCodeRelease();
+  const toolset = createWaTools(store);
+
+  // Plan exists in site plans.json (or any unmapped ID) but has no mapping in mockCountyPlans["2027"]
+  const res = await toolset.call("lookup_billing_code", {
+    county: "King",
+    code: "73721",
+    plan_id: "99999WA9999999",
+    year: 2027,
+  });
+  assert.equal(res.found, false);
+  assert.equal(res.reason, "no-network");
+  assert.deepEqual(res.networks, []);
+  assert.equal(res.plan_oop_estimate, null);
+  assert.equal(res.total_provider_rows, 0);
+});
+
+test("regression: mixed Marketplace + Apple Health household does not charge adult for child's care", async () => {
+  const store = makeStoreWithMockCodeRelease();
+  const toolset = createWaTools(store);
+
+  const childCare = await toolset.call("rank_wa_plans", {
+    county: "King",
+    ages: [40, 8],
+    income: 50000,
+    care: [{ id: "mri_knee", qty: 1, person: 1 }],
+    limit: 3,
+  });
+  assert.equal(childCare.financial_help.apple_health_kids_count, 1);
+  assert.equal(childCare.care_basket.length, 0);
+  assert.equal(childCare.apple_health_member_care.items.length, 1);
+  assert.equal(childCare.apple_health_member_care.items[0].person, 1);
+  assert.equal(childCare.top_plans[0].estimated_care_oop, 0);
+
+  const adultCare = await toolset.call("rank_wa_plans", {
+    county: "King",
+    ages: [40, 8],
+    income: 50000,
+    care: [{ id: "mri_knee", qty: 1, person: 0 }],
+    limit: 3,
+  });
+  assert.equal(adultCare.care_basket.length, 1);
+  assert.equal(adultCare.apple_health_member_care, undefined);
+  assert.ok(adultCare.top_plans[0].estimated_care_oop > 0);
+});
+
+test("regression: 2026 plans do not apply 2027 subsidy rules", async () => {
+  const store = makeStoreWithMockCodeRelease();
+  const toolset = createWaTools(store);
+
+  await assert.rejects(
+    () => toolset.call("check_financial_help", { county: "King", ages: [40], income: 32000, year: 2026 }),
+    /must be one of: 2027/,
+  );
+
+  const list26 = await toolset.call("list_wa_plans", {
+    county: "King",
+    year: 2026,
+    ages: [40],
+    income: 32000,
+    limit: 3,
+  });
+  assert.equal(list26.year, 2026);
+  assert.equal(list26.financial_help.fpl_percent, null);
+  assert.equal(list26.financial_help.monthly_federal_tax_credit, 0);
+  assert.equal(list26.financial_help.monthly_cascade_care_savings, 0);
+  assert.match(list26.financial_help_note, /2027/);
+  assert.equal(list26.plans[0].monthly_net_premium, list26.plans[0].monthly_full_premium);
+
+  const rank26 = await toolset.call("rank_wa_plans", {
+    county: "King",
+    year: 2026,
+    ages: [40],
+    income: 32000,
+    limit: 3,
+  });
+  assert.equal(rank26.financial_help.fpl_percent, null);
+  assert.match(rank26.financial_help_note, /2027/);
+});
+
+test("regression: centralized schema validation and simulation bounds are enforced", async () => {
+  const store = makeStoreWithMockCodeRelease();
+  const toolset = createWaTools(store);
+
+  // qty > 365 rejected
+  await assert.rejects(
+    () =>
+      toolset.call("estimate_care_cost", {
+        county: "King",
+        plan_id: "12435WA0010001",
+        items: [{ id: "pcp", qty: 366 }],
+      }),
+    /<= 365/,
+  );
+
+  // Unknown extra property rejected
+  await assert.rejects(
+    () => toolset.call("list_wa_counties", { bogus: true }),
+    /Unknown parameter "bogus"/,
+  );
+
+  // Out-of-range person index rejected
+  await assert.rejects(
+    () =>
+      toolset.call("rank_wa_plans", {
+        county: "King",
+        ages: [40],
+        care: [{ id: "pcp", qty: 1, person: 2 }],
+      }),
+    /out of range/,
+  );
+
+  // Total simulated events > 1000 rejected
+  await assert.rejects(
+    () =>
+      toolset.call("estimate_care_cost", {
+        county: "King",
+        plan_id: "12435WA0010001",
+        items: [
+          { id: "pcp", qty: 365 },
+          { id: "therapy", qty: 365 },
+          { id: "rx_generic", qty: 365 },
+        ],
+      }),
+    /exceeds maximum allowed/,
+  );
+});
+
+test("regression: local HTTP enforces Origin validation, body limits, and MCP GET /mcp 405", async () => {
+  const store = makeStoreWithMockCodeRelease();
+  const toolset = createWaTools(store);
+
+  // Untrusted origin rejected in local mode
+  const evilRes = await handleHttpRequest(
+    new Request("http://127.0.0.1:8787/api/tools", {
+      headers: { origin: "https://evil.example" },
+    }),
+    toolset,
+    store,
+    { mode: "local" },
+  );
+  assert.equal(evilRes.status, 403);
+  assert.equal(evilRes.headers.get("access-control-allow-origin"), null);
+
+  // Loopback origin allowed and echoed (never *)
+  const localRes = await handleHttpRequest(
+    new Request("http://127.0.0.1:8787/api/tools", {
+      headers: { origin: "http://localhost:3000" },
+    }),
+    toolset,
+    store,
+    { mode: "local" },
+  );
+  assert.equal(localRes.status, 200);
+  assert.equal(localRes.headers.get("access-control-allow-origin"), "http://localhost:3000");
+
+  // Public Worker mode allows *
+  const pubRes = await handleHttpRequest(
+    new Request("https://example.workers.dev/api/tools", {
+      headers: { origin: "https://claude.ai" },
+    }),
+    toolset,
+    store,
+    { mode: "public" },
+  );
+  assert.equal(pubRes.status, 200);
+  assert.equal(pubRes.headers.get("access-control-allow-origin"), "*");
+
+  // MCP Streamable HTTP 2025-03-26: GET /mcp returns 405 Method Not Allowed
+  const getMcp = await handleHttpRequest(new Request("http://127.0.0.1:8787/mcp"), toolset, store, { mode: "local" });
+  assert.equal(getMcp.status, 405);
+  assert.match(getMcp.headers.get("allow"), /POST/);
+
+  // Oversized body returns 413 Payload Too Large on live Node HTTP server
+  const server = createNodeHttpServer(toolset, store, { maxBodyBytes: 128 });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address();
+  try {
+    const bigRes = await fetch(`http://127.0.0.1:${port}/api/tool/list_wa_counties`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ zip: "98101", padding: "x".repeat(200) }),
+    });
+    assert.equal(bigRes.status, 413);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});

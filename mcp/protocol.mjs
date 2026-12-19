@@ -18,22 +18,53 @@ export const SERVER_INFO = {
 
 export const SUPPORTED_PROTOCOL_VERSIONS = ["2025-03-26", "2024-11-05"];
 
-export const CORS_HEADERS = {
-  "access-control-allow-origin": "*",
-  "access-control-allow-methods": "GET, POST, DELETE, OPTIONS",
-  "access-control-allow-headers": "content-type, accept, mcp-session-id, mcp-protocol-version",
-  "access-control-expose-headers": "mcp-session-id, mcp-protocol-version",
-};
+export const MAX_BODY_BYTES = 64 * 1024;
+
+const LOCAL_ORIGIN_RE = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
+
+export function isAllowedLocalOrigin(origin) {
+  return typeof origin === "string" && LOCAL_ORIGIN_RE.test(origin);
+}
+
+function corsHeadersFor(request, mode) {
+  const base = {
+    "access-control-allow-methods": "GET, POST, DELETE, OPTIONS",
+    "access-control-allow-headers": "content-type, accept, mcp-session-id, mcp-protocol-version",
+    "access-control-expose-headers": "mcp-session-id, mcp-protocol-version",
+  };
+  if (mode === "public") {
+    return { "access-control-allow-origin": "*", ...base };
+  }
+  const origin = request.headers.get("origin");
+  if (origin && isAllowedLocalOrigin(origin)) {
+    return { "access-control-allow-origin": origin, vary: "Origin", ...base };
+  }
+  return { vary: "Origin", ...base };
+}
 
 function jsonResponse(body, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       "content-type": "application/json; charset=utf-8",
-      ...CORS_HEADERS,
       ...extraHeaders,
     },
   });
+}
+
+async function readBoundedText(request, maxBytes) {
+  const lenHeader = request.headers.get("content-length");
+  if (lenHeader != null) {
+    const declared = Number(lenHeader);
+    if (Number.isFinite(declared) && declared > maxBytes) {
+      return { tooLarge: true, text: "" };
+    }
+  }
+  const buf = await request.arrayBuffer();
+  if (buf.byteLength > maxBytes) {
+    return { tooLarge: true, text: "" };
+  }
+  return { tooLarge: false, text: new TextDecoder().decode(buf) };
 }
 
 function rpcOk(id, result) {
@@ -126,99 +157,138 @@ export async function handleJsonRpcMessage(msg, toolset) {
 
 /**
  * Standard Web Fetch Request -> Response HTTP handler for both Node HTTP and Cloudflare Workers.
+ *
+ * Security policy:
+ *   mode = "local" (default): validates Origin header against loopback hosts only (403 on untrusted
+ *     origins) and never sends Access-Control-Allow-Origin: *.
+ *   mode = "public" (Cloudflare Worker): allows cross-origin requests with Access-Control-Allow-Origin: *.
  */
-export async function handleHttpRequest(request, toolset, store) {
+export async function handleHttpRequest(request, toolset, store, options = {}) {
+  const mode = options.mode === "public" ? "public" : "local";
+  const maxBodyBytes = Number.isInteger(options.maxBodyBytes) && options.maxBodyBytes > 0
+    ? options.maxBodyBytes
+    : MAX_BODY_BYTES;
+
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, "") || "/";
   const method = request.method.toUpperCase();
+  const origin = request.headers.get("origin");
+
+  if (mode === "local" && origin && !isAllowedLocalOrigin(origin)) {
+    return jsonResponse(
+      { ok: false, error: `Forbidden Origin "${origin}". Local MCP server only accepts loopback origins.` },
+      403,
+      { vary: "Origin" },
+    );
+  }
+
+  const cors = corsHeadersFor(request, mode);
 
   if (method === "OPTIONS") {
-    return new Response(null, { status: 204, headers: CORS_HEADERS });
+    return new Response(null, { status: 204, headers: cors });
   }
 
   if (path === "/health" && method === "GET") {
-    return jsonResponse({
-      ok: true,
-      service: SERVER_INFO.name,
-      version: SERVER_INFO.version,
-      state: "WA",
-      tools: toolset.tools.length,
-      site_release: store?.siteVersion || null,
-      code_release: store?.codeVersion || null,
-    });
+    return jsonResponse(
+      {
+        ok: true,
+        service: SERVER_INFO.name,
+        version: SERVER_INFO.version,
+        state: "WA",
+        tools: toolset.tools.length,
+        site_release: store?.siteVersion || null,
+        code_release: store?.codeVersion || null,
+      },
+      200,
+      cors,
+    );
   }
 
   if (path === "/" && method === "GET") {
-    return jsonResponse({
-      ok: true,
-      name: "BenefitPredict Washington (WA) MCP & JSON Tool API",
-      version: SERVER_INFO.version,
-      state: "WA",
-      auth_required: false,
-      endpoints: {
-        mcp: "/mcp",
-        tools_list: "/api/tools",
-        tool_call: "/api/tool/{name}",
-        health: "/health",
+    return jsonResponse(
+      {
+        ok: true,
+        name: "BenefitPredict Washington (WA) MCP & JSON Tool API",
+        version: SERVER_INFO.version,
+        state: "WA",
+        auth_required: false,
+        endpoints: {
+          mcp: "/mcp",
+          tools_list: "/api/tools",
+          tool_call: "/api/tool/{name}",
+          health: "/health",
+        },
+        docs: "https://benefitpredict.org/wa/ai/",
+        privacy: "No account or API key required. For full privacy, run this server locally with --offline data and a local LLM.",
+        tools: toolset.tools.map((t) => t.name),
       },
-      docs: "https://benefitpredict.org/wa/ai/",
-      privacy: "No account or API key required. For full privacy, run this server locally with a local LLM.",
-      tools: toolset.tools.map((t) => t.name),
-    });
+      200,
+      cors,
+    );
   }
 
   // RateCommons-style JSON Tool API: GET /api/tools
   if (path === "/api/tools" && method === "GET") {
-    return jsonResponse({
-      ok: true,
-      state: "WA",
-      count: toolset.tools.length,
-      tools: toolset.listSchemas(),
-    });
+    return jsonResponse(
+      {
+        ok: true,
+        state: "WA",
+        count: toolset.tools.length,
+        tools: toolset.listSchemas(),
+      },
+      200,
+      cors,
+    );
   }
 
   // RateCommons-style JSON Tool API: POST /api/tool/{name}
   if (path.startsWith("/api/tool/") && method === "POST") {
     const name = decodeURIComponent(path.slice("/api/tool/".length));
+    const { tooLarge, text } = await readBoundedText(request, maxBodyBytes);
+    if (tooLarge) {
+      return jsonResponse({ ok: false, error: `Request body exceeds ${maxBodyBytes} byte limit.` }, 413, cors);
+    }
     let args = {};
     try {
-      const text = await request.text();
       args = text.trim() ? JSON.parse(text) : {};
     } catch {
-      return jsonResponse({ ok: false, error: "Invalid JSON request body." }, 400);
+      return jsonResponse({ ok: false, error: "Invalid JSON request body." }, 400, cors);
     }
     try {
       const result = await toolset.call(name, args);
-      return jsonResponse({ ok: true, tool: name, result });
+      return jsonResponse({ ok: true, tool: name, result }, 200, cors);
     } catch (err) {
       const msg = err?.message || String(err);
       const status = msg.startsWith("Unknown tool") ? 404 : 400;
-      return jsonResponse({ ok: false, tool: name, error: msg }, status);
+      return jsonResponse({ ok: false, tool: name, error: msg }, status, cors);
     }
   }
 
-  // MCP Streamable HTTP endpoint: /mcp
+  // MCP Streamable HTTP endpoint: /mcp (2025-03-26 spec: GET returns SSE or 405)
   if (path === "/mcp") {
     if (method === "GET") {
-      return jsonResponse({
-        ok: true,
-        protocol: "mcp",
-        transport: "streamable-http",
-        serverInfo: SERVER_INFO,
-        protocolVersions: SUPPORTED_PROTOCOL_VERSIONS,
-        tools: toolset.tools.length,
-        note: "Send JSON-RPC 2.0 POST requests to /mcp, or use GET /api/tools and POST /api/tool/{name} for plain JSON.",
-      });
+      return jsonResponse(
+        {
+          ok: false,
+          error: "Method Not Allowed. Server-initiated SSE streams are not enabled; send JSON-RPC 2.0 POST requests to /mcp.",
+        },
+        405,
+        { ...cors, allow: "POST, DELETE, OPTIONS" },
+      );
     }
     if (method === "DELETE") {
-      return new Response(null, { status: 204, headers: CORS_HEADERS });
+      return new Response(null, { status: 204, headers: cors });
     }
     if (method === "POST") {
+      const { tooLarge, text } = await readBoundedText(request, maxBodyBytes);
+      if (tooLarge) {
+        return jsonResponse(rpcError(null, -32600, `Request body exceeds ${maxBodyBytes} byte limit.`), 413, cors);
+      }
       let payload;
       try {
-        payload = await request.json();
+        payload = JSON.parse(text);
       } catch {
-        return jsonResponse(rpcError(null, -32700, "Parse error: invalid JSON"), 400);
+        return jsonResponse(rpcError(null, -32700, "Parse error: invalid JSON"), 400, cors);
       }
 
       if (Array.isArray(payload)) {
@@ -227,15 +297,15 @@ export async function handleHttpRequest(request, toolset, store) {
           const res = await handleJsonRpcMessage(msg, toolset);
           if (res !== null) responses.push(res);
         }
-        if (!responses.length) return new Response(null, { status: 202, headers: CORS_HEADERS });
-        return jsonResponse(responses, 200);
+        if (!responses.length) return new Response(null, { status: 202, headers: cors });
+        return jsonResponse(responses, 200, cors);
       }
 
       const res = await handleJsonRpcMessage(payload, toolset);
-      if (res === null) return new Response(null, { status: 202, headers: CORS_HEADERS });
-      return jsonResponse(res, 200);
+      if (res === null) return new Response(null, { status: 202, headers: cors });
+      return jsonResponse(res, 200, cors);
     }
   }
 
-  return jsonResponse({ ok: false, error: `Not found: ${method} ${path}` }, 404);
+  return jsonResponse({ ok: false, error: `Not found: ${method} ${path}` }, 404, cors);
 }

@@ -26,9 +26,9 @@
   <main class="wrap ai-page">
     <section class="panel ai-privacy" aria-labelledby="privacy-h">
       <span class="ai-badge">Full privacy option</span>
-      <h2 id="privacy-h">Use a local LLM so your health and income details never leave your device</h2>
-      <p>Health plan shopping involves sensitive details — household income, ages, medications, and expected medical care. Because BenefitPredict's Washington data and MCP server are completely open source, you can run them <strong>100% locally on your own computer</strong> alongside a <strong>local LLM</strong> (such as Ollama, LM Studio, Open WebUI, Jan, or Goose). Nothing you ask or share leaves your machine.</p>
-      <p class="small muted">Prefer a web AI chat like ChatGPT, Claude, or Gemini? You can paste our <a href="../llms.txt"><code>/wa/llms.txt</code></a> link directly into any web-enabled chat — just remember that anything you type in a cloud chat is handled under that AI provider's privacy policy.</p>
+      <h2 id="privacy-h">Pair a local LLM with offline local data so nothing leaves your device</h2>
+      <p>Health plan shopping involves sensitive details — household income, ages, medications, and expected medical care. Because BenefitPredict's Washington data and MCP server are completely open source, you can run them <strong>offline on your own computer</strong> (<code>--offline</code>) alongside a <strong>local LLM</strong> (such as Ollama, LM Studio, Open WebUI, Jan, or Goose) so neither your prompts nor your data fetches leave your machine.</p>
+      <p class="small muted"><strong>What happens in default local mode (without <code>--offline</code>)?</strong> Calculations still run locally and your household income, ages, and medications are never sent to BenefitPredict — however, the server fetches public county JSON and billing-code shard files from <code>data.benefitpredict.org</code> on demand, which can reveal which county or code shard was requested. If you paste <a href="../llms.txt"><code>/wa/llms.txt</code></a> into a cloud AI chat (ChatGPT, Claude, Gemini), anything you type is handled under that AI provider's privacy policy.</p>
     </section>
 
     <div class="ai-grid">
@@ -112,12 +112,13 @@ node mcp/wa-server.mjs --http --port 8787
 node mcp/wa-server.mjs --stdio</pre>
           <button type="button" class="ai-copy" data-copy-target="code-local-clone">Copy</button>
         </div>
-        <p class="small"><strong>Want completely offline mode (zero outbound network requests)?</strong> Download the Washington snapshot once, then launch with <code>--offline</code>:</p>
+        <p class="small"><strong>Want completely offline mode (zero outbound network requests)?</strong> Download the Washington site dataset once, then launch with <code>--offline</code>:</p>
         <div class="ai-code-wrap">
           <pre class="ai-code" id="code-local-offline">python3 scripts/wa_site_r2.py hydrate
 node mcp/wa-server.mjs --stdio --offline --data-dir build/wa-site-r2/WA</pre>
           <button type="button" class="ai-copy" data-copy-target="code-local-offline">Copy</button>
         </div>
+        <p class="small muted">Note: <code>wa_site_r2.py hydrate</code> downloads the WA site dataset (plans, subsidies, services, drugs, clinics, hospitals, Apple Health). Arbitrary billing-code lookup (<code>lookup_billing_code</code>) reads the separate WA code-price dataset, so pass <code>--codes-dir &lt;path&gt;</code> as well if you need offline billing-code lookups.</p>
         <ol class="ai-steps small">
           <li><strong>LM Studio / Goose / Jan:</strong> Add an MCP server with command <code>node</code> and args <code>["/path/to/benefitpredict/mcp/wa-server.mjs", "--stdio"]</code>, then chat with any tool-capable local model (such as Qwen, Llama, or Gemma).</li>
           <li><strong>Open WebUI + Ollama:</strong> Run <code>node mcp/wa-server.mjs --http --port 8787</code> and add <code>http://127.0.0.1:8787/mcp</code> as a Streamable HTTP MCP tool server in Open WebUI.</li>
