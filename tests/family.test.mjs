@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import * as E from "../site/wa/king/engine.js";
-import { cleanFamily, distribute, enrollmentDate } from "../site/wa/king/family.js";
+import { cleanFamily, distribute, enrollmentDate, familyStanding } from "../site/wa/king/family.js";
 
 const { 2026: old, 2027: book } = JSON.parse(readFileSync(new URL("king/data/plans.json", WA_DATA_URL)));
 const plan = book.plans.find(p => p.id === "87718WA2170015");
@@ -123,4 +123,17 @@ test("hero shows only the active Washington enrollment deadline in Pacific time"
   assert.equal(badge("2027-01-16T07:59Z"), "Enroll by Jan 15 for Feb 1 coverage");
   assert.equal(badge("2027-01-16T08:00Z"), "");
   assert.equal(badge("2027-12-01T08:00Z"), "");
+});
+
+test("familyStanding combines member spending toward the shared family out-of-pocket max", () => {
+  const design = book.designs["61836WA0050008"]; // ind OOP 9500, family OOP 19000
+  const st = familyStanding(design, [{ paid: 9500 }, { paid: 9000 }, { paid: 0 }], 2, E);
+  assert.equal(st.count, 3);
+  assert.equal(st.family.oop, 19000);
+  assert.equal(st.totals.oop, 18500);
+  // Third member only has $500 left before hitting the shared $19,000 family OOP max
+  assert.equal(st.effectiveDesign.oop_max, 500);
+  const c = E.claim(st.effectiveDesign, E.newYear(st.effectiveDesign, { paid: 0 }), "er", 5000);
+  assert.equal(c.owe, 500);
+  assert.equal(c.why, "limit");
 });

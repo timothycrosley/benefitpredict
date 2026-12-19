@@ -318,23 +318,38 @@ export function fullPremium(plan, ages) {
  * `noFederal` is for people who can't get federal credits, such as many immigrants from 2027.
  * `pregnantAge` is the age of an adult who is pregnant or was in the past 12 months, who can get Apple Health at a higher income.
  * `pregnancyEnded` means a born baby is already counted in `size`, so it isn't added again.
- * Returns { fpl, credit, csr, stateAid, medicaid, kids, pregnant, ages }, where `ages` is who needs a
+ * `pregnancies` is an optional list of `{ age, ended }` entries when more than one adult is pregnant or recently gave birth.
+ * Returns { fpl, credit, csr, stateAid, medicaid, kids, pregnant, pregnantCount, ages }, where `ages` is who needs a
  * marketplace plan (`nobodyLeft` if Apple Health could cover them all) and `kids` is how many children Apple Health for Kids should cover instead.
  */
-export function financialHelp(plans, { ages: everyone, income, size, noFederal = false, pregnantAge = null, pregnancyEnded = false, employer = false, medicareClear = false }) {
-  const unknown = { fpl: null, credit: 0, csr: null, stateAid: 0, medicaid: false, kids: 0, pregnant: false, ages: everyone, nobodyLeft: false, noFederal };
+export function financialHelp(plans, { ages: everyone, income, size, noFederal = false, pregnantAge = null, pregnancyEnded = false, pregnancies = null, employer = false, medicareClear = false }) {
+  const unknown = { fpl: null, credit: 0, csr: null, stateAid: 0, medicaid: false, kids: 0, pregnant: false, pregnantCount: 0, ages: everyone, nobodyLeft: false, noFederal };
   // Age alone does not determine Medicare eligibility. Withhold aid until the
   // visitor confirms that everyone listed needs a Marketplace plan.
   if (!medicareClear && everyone.some(age => age >= 65)) return { ...unknown, medicareCheck: true };
   if (income == null || !everyone.length) return unknown;
-  const fpl = (income / povertyLine(Math.max(size || 1, everyone.length))) * 100;
+  const baseSize = Math.max(size || 1, everyone.length);
+  const fpl = (income / povertyLine(baseSize)) * 100;
   const ages = everyone.filter((a) => a >= 19 || fpl > KIDS_LIMIT);
   const none = { ...unknown, ages, kids: everyone.length - ages.length };
-  const who = pregnantAge === null ? -1 : ages.findIndex((a) => a === pregnantAge && a >= 19);
-  // An unborn baby counts as a household member for pregnancy coverage.
-  if (who >= 0 && (income / povertyLine(Math.max(size || 1, everyone.length) + (pregnancyEnded ? 0 : 1))) * 100 <= PREGNANCY_LIMIT) {
-    none.pregnant = true;
-    ages.splice(who, 1);
+  const pregList = Array.isArray(pregnancies) && pregnancies.length
+    ? pregnancies.filter((p) => Number.isFinite(p?.age) && p.age >= 19)
+    : (pregnantAge !== null && pregnantAge >= 19 ? [{ age: pregnantAge, ended: pregnancyEnded }] : []);
+  if (pregList.length) {
+    // Each unborn baby counts as a household member for pregnancy coverage.
+    const unborn = pregList.filter((p) => !p.ended).length;
+    if ((income / povertyLine(baseSize + unborn)) * 100 <= PREGNANCY_LIMIT) {
+      let matched = 0;
+      for (const p of pregList) {
+        const who = ages.findIndex((a) => a === p.age && a >= 19);
+        if (who >= 0) {
+          ages.splice(who, 1);
+          matched += 1;
+        }
+      }
+      none.pregnant = matched > 0;
+      none.pregnantCount = matched;
+    }
   }
   // Everyone may have Apple Health. Still price plans for them, at full cost, in case they don't.
   if (!ages.length) return { ...none, fpl, ages: everyone, nobodyLeft: true };
@@ -372,6 +387,27 @@ export function netPremium(plan, ages, help) {
   return cents(getsStateAid(plan, help) ? Math.max(0, afterCredit - help.stateAid) : afterCredit);
 }
 
+/**
+ * Allocate household APTC and per-person state aid to a subgroup of Marketplace members
+ * when people in the same tax household enroll in different Marketplace plans.
+ */
+export function subgroupHelp(plans, fullHelp, subAges) {
+  if (!subAges.length || subAges.length >= fullHelp.ages.length) return { ...fullHelp, ages: subAges };
+  const benchmarkFor = (ages) => {
+    const silver = plans.filter((p) => p.metal === "Silver" && !p.offExchange).map((p) => fullPremium(p, ages)).sort((a, b) => a - b);
+    return silver[Math.min(1, silver.length - 1)] || 0;
+  };
+  const allBench = benchmarkFor(fullHelp.ages);
+  const subBench = benchmarkFor(subAges);
+  const ratio = allBench > 0 ? Math.min(1, subBench / allBench) : subAges.length / fullHelp.ages.length;
+  return {
+    ...fullHelp,
+    ages: subAges,
+    credit: cents(fullHelp.credit * ratio),
+    stateAid: cents(fullHelp.stateAid * (subAges.length / fullHelp.ages.length)),
+  };
+}
+
 /** The plan's cost sharing once income-based Silver savings are applied. */
 export function designFor(plan, designs, csr) {
   if (plan.offExchange) return designs[plan.design];
@@ -384,7 +420,7 @@ export const canBuy = (plan, ages) => plan.metal !== "Catastrophic" || ages.ever
 
 /** Rank every plan by total yearly cost: premiums plus your share of care, less optional rewards. */
 export function rankPlans({ plans, designs }, care, household, options = {}) {
-  const help = financialHelp(plans, household);
+  const help = options.help || financialHelp(plans, household);
   const { ages } = help;
   options = { ...options, ages };
   const months = Math.min(12, Math.max(1, Math.round(options.months || 12)));

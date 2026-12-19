@@ -1,0 +1,106 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import * as E from "../site/wa/king/engine.js";
+import {
+  clearRateCache,
+  estimateWorkplaceCost,
+  fetchWorkplaceRate,
+  findWorkplacePlans,
+  renderWorkplaceEob,
+  workplaceDesign,
+} from "../site/wa/king/ratecommons.js";
+
+test("findWorkplacePlans normalizes and deduplicates RateCommons rows", async () => {
+  const mockFetch = async () => ({
+    ok: true,
+    json: async () => ({
+      ok: true,
+      rows: [
+        {
+          payer: "aetna",
+          product: "Aetna Choice POS II",
+          label: "Aetna Choice POS II (network 3119)",
+          n_plans: 3032,
+          matching_plans: ["THE BOEING COMPANY C/O AETNA Open Access"],
+        },
+        {
+          payer: "aetna",
+          product: "Aetna Choice POS II",
+          label: "Aetna Choice POS II (network 3119)",
+          n_plans: 3032,
+          matching_plans: ["DUPLICATE"],
+        },
+      ],
+    }),
+  });
+  const res = await findWorkplacePlans("Boeing", { fetchImpl: mockFetch });
+  assert.equal(res.ok, true);
+  assert.equal(res.plans.length, 1);
+  assert.equal(res.plans[0].payerName, "Aetna");
+  assert.equal(res.plans[0].networkQuery, "Aetna Choice POS II");
+});
+
+test("fetchWorkplaceRate caches results and falls back to payer-wide WA distribution", async () => {
+  clearRateCache();
+  let calls = 0;
+  const mockFetch = async (_url, init) => {
+    calls += 1;
+    const body = JSON.parse(init.body);
+    if (body.network) return { ok: true, json: async () => ({ ok: true, rows: [] }) };
+    return {
+      ok: true,
+      json: async () => ({
+        ok: true,
+        rows: [{ payer: "aetna", code: "73721", median: 320, p25: 250, p75: 480, provider_groups: 412, medicare: 227 }],
+      }),
+    };
+  };
+  const first = await fetchWorkplaceRate("73721", { payer: "aetna", network: "Rare Net", fetchImpl: mockFetch });
+  assert.equal(first.ok, true);
+  assert.equal(first.rate.median, 320);
+  assert.equal(first.rate.fallback, true);
+  assert.equal(calls, 2);
+
+  const cached = await fetchWorkplaceRate("73721", { payer: "aetna", network: "Rare Net", fetchImpl: mockFetch });
+  assert.equal(cached.rate.median, 320);
+  assert.equal(calls, 2);
+});
+
+test("workplaceDesign and estimateWorkplaceCost compute deductible and coinsurance accurately", () => {
+  assert.equal(workplaceDesign({}), null);
+  const est = estimateWorkplaceCost(
+    500,
+    { deductible: 1000, coinsurance: 20, oopMax: 5000 },
+    { paid: 800, met: 800 },
+    E,
+  );
+  // $200 left on deductible + 20% of remaining $300 = $260
+  assert.equal(est.claim.deductible, 200);
+  assert.equal(est.claim.coinsurance, 60);
+  assert.equal(est.claim.owe, 260);
+  assert.equal(est.claim.planPays, 240);
+});
+
+test("renderWorkplaceEob renders both raw negotiated rate and benefit-adjusted estimate", () => {
+  const usd = (n) => `$${n.toFixed(2)}`;
+  const usd0 = (n) => `$${Math.round(n)}`;
+  const plan = { payer: "aetna", payerName: "Aetna", product: "Aetna Choice POS II", label: "Aetna Choice POS II", matchingPlans: ["Boeing"] };
+  const rateState = { loading: false, error: "", rate: { median: 400, p25: 300, p75: 550, providerGroups: 250, medicare: 220 } };
+  const rawHtml = renderWorkplaceEob({ plan, item: { name: "Knee MRI" }, code: "73721", rateState, benefits: {}, progress: {}, E, usd, usd0 });
+  assert.match(rawHtml, /Typical WA negotiated rate/);
+  assert.match(rawHtml, /\$400\.00/);
+
+  const withBenefits = renderWorkplaceEob({
+    plan,
+    item: { name: "Knee MRI" },
+    code: "73721",
+    rateState,
+    benefits: { deductible: 0, coinsurance: 20, oopMax: 4000 },
+    progress: { paid: 0 },
+    E,
+    usd,
+    usd0,
+  });
+  assert.match(withBenefits, /You could owe/);
+  assert.match(withBenefits, /\$80\.00/);
+});

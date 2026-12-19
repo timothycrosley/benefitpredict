@@ -14,6 +14,37 @@ export function cleanFamily(data, care) {
 
 export const familyOptions = ({ family }) => ({ months: family.months, hospital: family.hospital });
 
+/**
+ * Compute shared family deductible/OOP standing and the effective design for one member
+ * when multiple people share the same marketplace plan.
+ */
+export function familyStanding(design, memberProgressList, activeIndex, E) {
+  const count = Math.max(1, memberProgressList.length);
+  const family = E.familyLimits(design, count);
+  const years = memberProgressList.map((p) => E.newYear(design, p));
+  const totals = {
+    deductible: Math.min(family.deductible, years.reduce((s, y) => s + y.deductible, 0)),
+    rxDeductible: Math.min(family.rxDeductible || 0, years.reduce((s, y) => s + y.rxDeductible, 0)),
+    oop: Math.min(family.oop, years.reduce((s, y) => s + y.oop, 0)),
+  };
+  if (count < 2) {
+    return { count, family, years, totals, effectiveDesign: design };
+  }
+  const active = years[activeIndex] || years[0];
+  const others = {
+    deductible: totals.deductible - active.deductible,
+    rxDeductible: totals.rxDeductible - active.rxDeductible,
+    oop: totals.oop - active.oop,
+  };
+  const effectiveDesign = {
+    ...design,
+    deductible: Math.min(family.aggregate ? family.deductible : design.deductible, Math.max(0, family.deductible - others.deductible)),
+    rx_deductible: design.rx_deductible ? Math.min(design.rx_deductible, Math.max(0, (family.rxDeductible || 0) - others.rxDeductible)) : 0,
+    oop_max: Math.min(design.oop_max, Math.max(0, family.oop - others.oop)),
+  };
+  return { count, family, years, totals, effectiveDesign };
+}
+
 export function distribute(item, qty, target, count) {
   if (target === "split" && count > 1) {
     return Array.from({ length: count }, (_, person) => ({

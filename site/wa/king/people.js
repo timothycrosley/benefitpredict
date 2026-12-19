@@ -1,0 +1,187 @@
+/**
+ * Household people model: per-person age, coverage type (marketplace/workplace/uninsured),
+ * pregnancy status (adults 19+ only), and selected plan. Tested in tests/people.test.mjs.
+ */
+import { parseAges } from "./inputs.js";
+import { povertyLine } from "./engine.js";
+
+export const COVERAGE_TYPES = ["market", "workplace", "none"];
+
+/**
+ * Whether a household member is likely eligible for WA Apple Health (Medicaid)
+ * given household income (MAGI) and tax household size.
+ * - Under 19: <= 317% FPL (Apple Health for Kids)
+ * - Pregnant / postpartum adult (19+): <= 215% FPL (counting unborn babies)
+ * - Other adults 19-64: <= 138% FPL (Apple Health for Adults)
+ */
+export function isAppleHealthEligible(person, people, income, size) {
+  if (!person || income === "" || income == null || !Number.isFinite(Number(income))) return false;
+  const inc = Number(income);
+  if (inc < 0) return false;
+  const list = Array.isArray(people) && people.length ? people : [person];
+  const baseSize = Math.max(Number(size) || 1, list.length);
+  const fpl = (inc / povertyLine(baseSize)) * 100;
+  if (person.age < 19) return fpl <= 317;
+  if (person.age >= 19 && person.pregnant !== "none") {
+    const unborn = list.filter((p) => p.age >= 19 && p.pregnant === "now").length;
+    if ((inc / povertyLine(baseSize + unborn)) * 100 <= 215) return true;
+  }
+  if (person.age >= 19 && person.age < 65) return fpl <= 138;
+  return false;
+}
+
+export function createPerson(overrides = {}, index = 0) {
+  const age = overrides.age === "" || overrides.age == null
+    ? (index === 0 ? 40 : 35)
+    : Math.max(0, Math.min(120, Math.floor(Number(overrides.age) || 0)));
+  const coverage = COVERAGE_TYPES.includes(overrides.coverage) ? overrides.coverage : "market";
+  const pregnant = age >= 19 && ["now", "ended"].includes(overrides.pregnant) ? overrides.pregnant : "none";
+  return {
+    id: typeof overrides.id === "string" && overrides.id ? overrides.id : `p${Date.now().toString(36)}${index}`,
+    name: typeof overrides.name === "string" ? overrides.name.slice(0, 40) : "",
+    age,
+    coverage,
+    pregnant,
+    selectedPlan: cleanSelectedPlan(overrides.selectedPlan),
+    workplace: cleanWorkplace(overrides.workplace),
+    workplaceBenefits: cleanWorkplaceBenefits(overrides.workplaceBenefits),
+    progress: cleanProgress(overrides.progress),
+    care: overrides.care && typeof overrides.care === "object" ? { ...overrides.care } : null,
+    careGrouping: overrides.careGrouping && typeof overrides.careGrouping === "object" ? overrides.careGrouping : null,
+    completed: cleanCompleted(overrides.completed),
+    keep: Array.isArray(overrides.keep) ? overrides.keep.map((k) => ({ ...k })) : null,
+  };
+}
+
+export function cleanCompleted(raw) {
+  if (!raw || typeof raw !== "object") return {};
+  const out = {};
+  for (const [id, v] of Object.entries(raw)) {
+    if (!v || typeof v !== "object") continue;
+    if (Array.isArray(v.items)) {
+      const items = v.items
+        .slice(0, 365)
+        .map((x) => ({ paid: Math.max(0, Math.min(99999, Number(x?.paid) || 0)) }));
+      if (items.length) out[id] = { items };
+      continue;
+    }
+    const done = Math.max(0, Math.min(365, Math.floor(Number(v.done) || 0)));
+    const paid = Math.max(0, Math.min(99999, Number(v.paid) || 0));
+    if (done > 0) {
+      const per = Math.round((paid / done) * 100) / 100;
+      out[id] = { items: Array.from({ length: done }, (_, i) => ({ paid: i === 0 ? Math.round((paid - per * (done - 1)) * 100) / 100 : per })) };
+    }
+  }
+  return out;
+}
+
+export function cleanSelectedPlan(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  if (raw.kind === "apple" && typeof raw.id === "string" && raw.id) {
+    return { kind: "apple", id: raw.id, enrolled: raw.enrolled === true };
+  }
+  if (raw.kind === "market" && typeof raw.id === "string" && raw.id) {
+    return {
+      kind: "market",
+      id: raw.id,
+      year: raw.year === 2026 ? 2026 : 2027,
+      csr: ["73", "87", "94"].includes(String(raw.csr || "")) ? String(raw.csr) : "",
+      enrolled: raw.enrolled === true,
+    };
+  }
+  return null;
+}
+
+export function cleanWorkplace(raw) {
+  if (!raw || typeof raw !== "object" || !raw.payer) return null;
+  return {
+    id: String(raw.id || `${raw.payer}:${raw.label || raw.product || ""}`),
+    payer: String(raw.payer),
+    payerName: String(raw.payerName || raw.payer),
+    product: String(raw.product || raw.label || ""),
+    label: String(raw.label || raw.product || ""),
+    matchingPlans: Array.isArray(raw.matchingPlans) ? raw.matchingPlans.slice(0, 3).map(String) : [],
+    networkQuery: String(raw.networkQuery || raw.product || ""),
+  };
+}
+
+export function cleanWorkplaceBenefits(raw) {
+  const num = (v, max) => (v === "" || v == null || !Number.isFinite(Number(v)))
+    ? ""
+    : Math.max(0, Math.min(max, Number(v)));
+  return {
+    deductible: num(raw?.deductible, 99999),
+    coinsurance: num(raw?.coinsurance, 100),
+    oopMax: num(raw?.oopMax, 99999),
+    copay: num(raw?.copay, 9999),
+  };
+}
+
+export function cleanProgress(raw) {
+  const dollars = (n) => Math.min(99999, Math.max(0, Number(n) || 0));
+  const paid = dollars(raw?.paid);
+  const met = raw?.met === "" || raw?.met == null ? null : Math.min(paid, dollars(raw.met));
+  return {
+    paid,
+    met,
+    rxDeductible: Math.min(paid, dollars(raw?.rxDeductible)),
+    firstVisits: Array.isArray(raw?.firstVisits) ? raw.firstVisits.slice(0, 3).map((n) => Math.floor(dollars(n))) : [],
+    visits: {
+      pt: Math.floor(dollars(raw?.visits?.pt)),
+      chiro: Math.floor(dollars(raw?.visits?.chiro)),
+    },
+  };
+}
+
+export function cleanPeople(rawPeople, fallbackAges = "40", fallbackPregnancy = null) {
+  if (Array.isArray(rawPeople) && rawPeople.length) {
+    return rawPeople.slice(0, 12).map((p, i) => createPerson(p, i));
+  }
+  const parsed = parseAges(fallbackAges);
+  const ages = parsed?.length ? parsed : [40];
+  let matchedPreg = false;
+  return ages.map((age, i) => {
+    let pregnant = "none";
+    if (!matchedPreg && fallbackPregnancy && age >= 19 && (fallbackPregnancy.age == null || fallbackPregnancy.age === age)) {
+      pregnant = fallbackPregnancy.ended ? "ended" : "now";
+      matchedPreg = true;
+    }
+    return createPerson({ id: `p${i + 1}`, age, pregnant }, i);
+  });
+}
+
+export function personLabel(person, index) {
+  const name = person?.name?.trim();
+  return name || `Person ${index + 1}`;
+}
+
+export function activePerson(people, activeId) {
+  return people.find((p) => p.id === activeId) || people[0];
+}
+
+export function hasSelectedCoverage(person) {
+  if (!person) return false;
+  if (person.coverage === "none" || person.coverage === "workplace") return true;
+  return Boolean(person.selectedPlan);
+}
+
+/** People in the household who need Marketplace or Apple Health coverage. */
+export function marketplacePeople(people) {
+  return (people || []).filter((p) => p.coverage === "market" && Number.isInteger(p.age) && p.age >= 0 && p.age <= 120);
+}
+
+/** Adult (19+) pregnancies among people shopping for Marketplace / Apple Health. */
+export function activePregnancies(people) {
+  return marketplacePeople(people)
+    .filter((p) => p.age >= 19 && p.pregnant !== "none")
+    .map((p) => ({ age: p.age, ended: p.pregnant === "ended" }));
+}
+
+export function personStatusBadge(person) {
+  if (!person) return "";
+  if (person.coverage === "none") return "No insurance";
+  if (person.coverage === "workplace") return person.workplace?.payerName || "Workplace";
+  if (person.selectedPlan?.kind === "apple") return "Apple Health";
+  if (person.selectedPlan?.kind === "market") return "Plan selected";
+  return "Shopping";
+}

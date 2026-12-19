@@ -270,7 +270,7 @@ export function estimatePerks(planId, { ages = [], pregnant = false, careCounts 
 }
 
 /** Apple Health plan list shown in Compare plans when everyone qualifies or the Apple Health group is selected. */
-export function appleCompareView(data, county, { groups, help, careItems = [], careCounts = {}, pdl = null, pregnant = false, showMarketplaceLink = false }) {
+export function appleCompareView(data, county, { groups, help, careItems = [], careCounts = {}, pdl = null, pregnant = false, showMarketplaceLink = false, keptDoctors = [], keptPharmacies = [], keptPlaces = null, providerOneMeta = null }) {
   const plans = applePlans(data, county);
   if (!plans.length) return "";
   const usd0 = (n) => n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
@@ -280,6 +280,16 @@ export function appleCompareView(data, county, { groups, help, careItems = [], c
   const paServices = [...new Set(careItems.map(paService).filter(Boolean))];
   const guides = [...new Map(careItems.map(it => [it.id, itemGuide(data, it.id)]).filter(([, g]) => g).map(([, g]) => [g.title, g])).values()];
   const rxItems = careItems.filter(it => it.group === "rx");
+  const rxNotCovered = rxItems.filter(it => pdl?.curated?.[it.id]?.[0] === "n");
+  const rxPa = rxItems.filter(it => pdl?.curated?.[it.id]?.[0] === "p");
+  const rxPlanDecides = rxItems.filter(it => pdl?.curated?.[it.id]?.[0] === "d");
+  const places = Array.isArray(keptPlaces) ? keptPlaces : [
+    ...keptDoctors.map(name => ({ kind: "doctor", name, accepted: null })),
+    ...keptPharmacies.map(name => ({ kind: "pharmacy", name, accepted: null })),
+  ];
+  const hasKept = places.length > 0;
+  const p1Matched = places.filter(p => p.accepted === true);
+  const p1Missing = places.filter(p => p.accepted === false);
 
   const ranked = plans.map(plan => ({
     plan,
@@ -300,33 +310,61 @@ export function appleCompareView(data, county, { groups, help, careItems = [], c
     });
     const rxLines = rxItems.map(it => {
       const hit = pdl?.curated?.[it.id];
-      if (!hit) return "";
+      if (!hit) return `<li><span class="pa pa-unknown">Check HCA drug list</span> <b>${esc(it.name)}</b></li>`;
       const [cls, label] = DRUG[hit[0]] || DRUG.d;
       return `<li><span class="pa ${cls}">${esc(label)}</span> <b>${esc(it.name)}</b> (${esc(hit[1])})</li>`;
-    }).filter(Boolean);
+    });
+    const p1Badge = !hasKept ? "" : providerOneMeta
+      ? (p1Missing.length === 0
+        ? `<span class="tag">✓ ${p1Matched.length}/${places.length} enrolled in Apple Health (ProviderOne)</span>`
+        : `<span class="tag warn">${p1Matched.length}/${places.length} found in Apple Health (ProviderOne)</span>`)
+      : `<span class="tag">Verify ${places.length} saved place${places.length === 1 ? "" : "s"} in Medicaid directory</span>`;
+    const rxBadges = [
+      rxNotCovered.length ? `<span class="tag unlisted">${rxNotCovered.length === 1 ? `${esc(rxNotCovered[0].name.split(" ")[0])} not on HCA drug list` : `${rxNotCovered.length} drugs not on HCA list`}</span>` : "",
+      rxPa.length ? `<span class="tag warn">Drug prior auth · ${rxPa.length}</span>` : "",
+      rxPlanDecides.length ? `<span class="tag warn">Plan decides drug · ${rxPlanDecides.length}</span>` : "",
+      p1Badge,
+    ].filter(Boolean).join(" ");
     const perkLines = perks.lines.map(l =>
       `<li><b>${l.est ? "~" : ""}${usd0(l.total)}</b> — ${esc(l.label)}${l.count > 1 ? ` (×${l.count})` : ""}${l.est ? ' <span class="muted">(est. retail value)</span>' : ""}</li>`);
+    const keptSection = hasKept ? `<h4>Your doctors, clinics &amp; pharmacies</h4>
+      <p class="small">${providerOneMeta
+        ? `WA HCA ProviderOne (${esc(providerOneMeta.checked)}) checks overall Apple Health enrollment. Confirm plan-specific contracting in ${directory(plan)} or call ${phone(plan)}:`
+        : `Apple Health plans use separate Medicaid networks that aren't in our commercial marketplace directories. Confirm each one directly in ${directory(plan)} or by calling ${phone(plan)}:`}</p>
+      <ul class="ticks">${places.map(p => p.accepted === true
+        ? `<li class="yes">${esc(p.name)} · Enrolled in WA Apple Health (ProviderOne) · confirm with ${esc(plan.name)}</li>`
+        : p.accepted === false
+          ? `<li class="maybe">${esc(p.name)} · Not found in ProviderOne snapshot · verify with ${esc(plan.name)}</li>`
+          : `<li class="maybe">${esc(p.name)} · Verify in ${esc(plan.name)} Medicaid directory</li>`).join("")}</ul>` : "";
 
     return `<details class="plan apple-row">
       <summary>
-        <div><b>${esc(plan.name)}</b><small>${esc(plan.legal)}</small></div>
+        <div><b>${esc(plan.name)}</b><small>${esc(plan.legal)}</small>${rxBadges ? `<div style="margin-top:4px">${rxBadges}</div>` : ""}</div>
         <div class="num"><b>${usd0(yearly)}</b><small>${monthly ? `${usd0(monthly)}/mo kids premium` : "$0/mo · no copays"}</small></div>
         <div class="num"><b>~${usd0(perks.total)}</b><small>est. perks &amp; rewards/yr</small></div>
         <div class="num"><b>${extras.length}</b><small>extra benefits</small></div>
       </summary>
       <div class="plan-body">
-        <p class="small">${phone(plan)} · ${directory(plan)} · <button type="button" class="link" data-use-apple="${esc(plan.id)}">Estimate care costs with this plan →</button></p>
+        <p style="margin:0 0 12px"><button type="button" class="btn" data-use-apple="${esc(plan.id)}">Select this plan</button> <span class="small" style="margin-left:8px">${phone(plan)} · ${directory(plan)}</span></p>
+        ${keptSection}
+        ${rxLines.length ? `<h4>Your prescriptions (shared WA HCA drug list)</h4><ul class="apple-list">${rxLines.join("")}</ul>` : ""}
         <h4>Estimated perks &amp; rewards for this group (up to ~${usd0(perks.total)}/yr)</h4>
         <ul class="apple-list">${perkLines.join("")}</ul>
         <p class="small muted">Includes published reward caps plus estimated retail values for plan-specific extras (such as Costco membership or eyeglasses). Requires completing eligible activities or using the benefit.</p>
         ${paLines.length ? `<h4>Prior authorization for your care</h4><ul class="apple-list">${paLines.join("")}</ul>` : ""}
-        ${rxLines.length ? `<h4>Your prescriptions (HCA drug list)</h4><ul class="apple-list">${rxLines.join("")}</ul>` : ""}
         ${guideLines.length ? `<h4>Equipment &amp; program guides</h4><ul class="apple-list">${guideLines.join("")}</ul>` : ""}
         <h4>All extra benefits</h4>
         <ul class="apple-list">${extras.map(e => `<li><b>${esc(e.name)}</b> ${esc(e.detail)} ${cite(data, e.sources)}</li>`).join("")}</ul>
       </div>
     </details>`;
   }).join("");
+
+  const keptNotice = !hasKept ? "" : providerOneMeta
+    ? `<p class="${p1Missing.length ? "note" : "later small"}"><strong>Apple Health (ProviderOne) enrollment check:</strong> ${p1Matched.length} of ${places.length} saved place${places.length === 1 ? "" : "s"} found in WA HCA ProviderOne (${esc(providerOneMeta.checked)})${p1Missing.length ? ` — not found: <b>${esc(p1Missing.map(p => p.name).join(", "))}</b>` : ""}. ProviderOne shows state Apple Health enrollment; expand any plan below to confirm plan-specific contracting.</p>`
+    : `<p class="note"><strong>Your saved doctors, clinics &amp; pharmacies (${places.length}):</strong> Commercial marketplace directories don't cover Apple Health (Medicaid) networks, so we don't filter plans out here. Expand any plan below for direct Medicaid directory links to verify ${esc(places.map(p => p.name).slice(0, 3).join(", "))}${places.length > 3 ? " and others" : ""}.</p>`;
+  const rxNotice = rxNotCovered.length
+    ? `<p class="note unlisted"><strong>HCA drug list alert:</strong> ${esc(rxNotCovered.map(it => it.name).join(", "))} ${rxNotCovered.length === 1 ? "is" : "are"} marked <b>Not covered</b> on Washington's shared Apple Health Preferred Drug List (applies across all Apple Health plans). Ask your prescriber about a covered alternative or exception.</p>`
+    : "";
 
   return `<div class="panel best">
       <div class="overview">
@@ -343,6 +381,7 @@ export function appleCompareView(data, county, { groups, help, careItems = [], c
       </div>
       <p style="margin:12px 0 0"><a class="btn estimate-plan" href="../apple-health/?county=${esc(county.toLowerCase().replaceAll(" ", "-"))}">Compare benefits &amp; prior authorization side by side →</a></p>
     </div>
+    ${rxNotice}${keptNotice}
     ${cards}
     <div class="panel" style="margin-top:16px">
       <p>Apply for Apple Health on <a href="https://www.wahealthplanfinder.org/" target="_blank" rel="noreferrer">Washington Healthplanfinder</a>. Eligibility is confirmed when you apply.</p>

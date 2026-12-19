@@ -1,6 +1,36 @@
+// Built-in preventive immunizations merged into the service catalog if not already present.
+export const extraServices = [
+  {
+    id: "flu_shot",
+    name: "Annual flu shot",
+    group: "doctor",
+    benefit: "preventive",
+    per: "shot",
+    codes: ["90686"],
+    price: 45,
+    cash: 45,
+    words: "influenza vaccine immunization shot preventive pharmacy",
+    preventive: true,
+    note: "Covered at $0 in-network as preventive care. Uninsured cash prices vary by pharmacy.",
+  },
+  {
+    id: "covid_shot",
+    name: "Annual COVID-19 shot",
+    group: "doctor",
+    benefit: "preventive",
+    per: "shot",
+    codes: ["91320"],
+    price: 130,
+    cash: 130,
+    words: "covid-19 coronavirus vaccine immunization shot preventive pharmacy",
+    preventive: true,
+    note: "Covered at $0 in-network as preventive care. Confirm coverage and pharmacy network.",
+  },
+];
+
 // Illustrative annual budgets. These are editable examples, not clinical schedules.
 export const quick = {
-  "Mostly healthy": { physical: 1, pcp: 2, panel: 1 },
+  "Mostly healthy": { physical: 1, flu_shot: 1, covid_shot: 1, pcp: 2, urgent: 1, specialist: 1, panel: 1 },
   "Preventive only": { physical: 1 },
   "One regular prescription": { rx_generic: 12 },
   "Weekly therapy": { therapy: 45, pcp: 2, physical: 1 },

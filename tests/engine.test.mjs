@@ -426,3 +426,41 @@ test("earwax removal and stitches include modeled hospital outpatient facility f
   assert.equal(claims.length, 3);
   assert.equal(E.sum(claims, "owe"), 15 + 75 + earwax.hospital.typical);
 });
+
+test("multiple pregnant adults each qualify for Apple Health and count unborn babies", () => {
+  // 3 adults (30, 28, 32), 2 pregnant now -> pregnancy household size = 5 (FPL = $38,680, 215% = $83,162)
+  const help = E.financialHelp(book.plans, {
+    ages: [30, 28, 32],
+    income: 75000,
+    size: 3,
+    pregnancies: [{ age: 30, ended: false }, { age: 28, ended: false }],
+  });
+  assert.equal(help.pregnant, true);
+  assert.equal(help.pregnantCount, 2);
+  assert.deepEqual(help.ages, [32]);
+  assert.equal(help.nobodyLeft, false);
+
+  // Under-19 pregnancy entries are ignored since under-19 uses the 317% kids limit.
+  const teen = E.financialHelp(book.plans, {
+    ages: [17, 40],
+    income: 60000,
+    size: 2,
+    pregnancies: [{ age: 17, ended: false }],
+  });
+  assert.equal(teen.pregnant, false);
+  assert.equal(teen.pregnantCount, 0);
+  assert.equal(teen.kids, 1);
+  assert.deepEqual(teen.ages, [40]);
+});
+
+test("subgroupHelp allocates household APTC proportionally across split Marketplace plans", () => {
+  const full = E.financialHelp(book.plans, { ages: [45, 30], income: 50000, size: 2 });
+  assert.ok(full.credit > 0);
+  const a = E.subgroupHelp(book.plans, full, [45]);
+  const b = E.subgroupHelp(book.plans, full, [30]);
+  // Older adult has higher benchmark premium -> larger share of household credit, and shares sum to full credit
+  assert.ok(a.credit > b.credit);
+  assert.ok(Math.abs((a.credit + b.credit) - full.credit) <= 0.02);
+  assert.equal(a.stateAid + b.stateAid, full.stateAid);
+  assert.equal(a.csr, full.csr);
+});

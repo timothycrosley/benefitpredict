@@ -2,12 +2,12 @@ import { WA_DATA, WA_DATA_URL, waDataPath, waDataUrl } from "./wa-data-root.mjs"
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { examples, groups, quick, CareExamples, restoreExamples, searchExamples } from "../site/wa/king/examples.js";
+import { examples, extraServices, groups, quick, CareExamples, restoreExamples, searchExamples } from "../site/wa/king/examples.js";
 import { rankPlans } from "../site/wa/king/engine.js";
 
 const load = name => JSON.parse(readFileSync(new URL(`king/data/${name}.json`, WA_DATA_URL)));
 const { services, drugs, facility } = load("services");
-const items = new Map([...services, ...drugs].map(item => [item.id, item]));
+const items = new Map([...services, ...extraServices, ...drugs].map(item => [item.id, item]));
 const book = load("plans")[2027];
 
 test("every example uses available services and produces finite yearly costs", () => {

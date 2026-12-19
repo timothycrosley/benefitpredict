@@ -8,7 +8,7 @@
     <meta name="description" content="Compare Pacific County marketplace plans, estimate your share of care and explore clinic prices. Free, open source and calculated in your browser." />
     <link rel="icon" href="../king/mark.svg" />
     <link rel="stylesheet" href="../king/styles.css?v=bf31dd30a1" />
-    <link rel="stylesheet" href="../king/family.css" />
+    <link rel="stylesheet" href="../king/family.css?v=20261218x" />
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://benefitpredict.org/wa/pacific/">
     <meta property="og:title" content="BenefitPredict · Pacific County, WA">
@@ -36,6 +36,66 @@
         </div>
         <h1 id="calculator-title" tabindex="-1">What could care cost?</h1>
         <p>Compare marketplace plans, estimate care costs and find local providers.</p>
+        <section id="household-bar" class="household-bar" aria-label="Household income and people">
+          <div class="hh-income-row">
+            <div class="hh-field hh-income-field">
+              <label for="income">2027 household income (MAGI)</label>
+              <div class="money"><input id="income" type="number" min="0" step="any" inputmode="decimal" placeholder="Optional" aria-describedby="income-hint" /></div>
+              <p class="hint" id="income-hint">Expected annual <a target="_blank" rel="noopener noreferrer" href="https://www.healthcare.gov/income-and-household-information/how-to-report/">modified adjusted gross income</a>. Applies to everyone.</p>
+            </div>
+            <div class="hh-field hh-size-field">
+              <label for="size">Tax household size</label>
+              <input id="size" type="number" min="1" max="12" inputmode="numeric" aria-describedby="size-hint" />
+              <p class="hint" id="size-hint">People on your tax return</p>
+            </div>
+            <div id="hh-summary" class="hh-summary small" aria-live="polite"></div>
+          </div>
+          <div id="hh-total-bar" class="hh-total-bar" aria-live="polite" hidden></div>
+          <div class="people-tabs-row">
+            <div id="people-tabs" class="people-tabs" role="tablist" aria-label="People in household"></div>
+            <button type="button" id="add-person" class="person-add">+ Add person</button>
+          </div>
+          <div id="person-panel" class="person-config" role="tabpanel" aria-label="Selected person details">
+            <div class="person-fields">
+              <div class="hh-field person-name-field">
+                <label for="person-name">Name</label>
+                <input id="person-name" type="text" maxlength="40" placeholder="Person 1" autocomplete="off" />
+              </div>
+              <div class="hh-field person-age-field">
+                <label for="person-age">Age</label>
+                <input id="person-age" type="number" min="0" max="120" inputmode="numeric" />
+              </div>
+              <div class="hh-field person-cov-field">
+                <span class="field-label" id="person-coverage-label">Coverage</span>
+                <div id="person-coverage" class="cov-segment" role="group" aria-labelledby="person-coverage-label">
+                  <button type="button" data-cov="market" aria-pressed="true">Marketplace</button>
+                  <button type="button" data-cov="workplace" aria-pressed="false">Workplace</button>
+                  <button type="button" data-cov="none" aria-pressed="false">Uninsured</button>
+                </div>
+              </div>
+              <div class="person-preg-field" id="person-pregnant-wrap">
+                <label class="check person-check"><input id="person-pregnant" type="checkbox" /> Pregnant or gave birth in past 12 mo</label>
+                <select id="person-pregnant-when" aria-label="Pregnancy timing" hidden>
+                  <option value="now">Currently pregnant</option>
+                  <option value="ended">Ended in past 12 months</option>
+                </select>
+              </div>
+              <button type="button" id="remove-person" class="link person-remove" hidden>Remove</button>
+            </div>
+            <div id="workplace-bar" class="workplace-bar" hidden>
+              <div class="wp-search-row">
+                <div class="hh-field wp-query-field">
+                  <label for="rc-query">Find your employer or workplace plan (<a href="https://www.ratecommons.org" target="_blank" rel="noopener noreferrer">RateCommons</a>)</label>
+                  <input id="rc-query" type="search" placeholder="e.g. Boeing, Aetna Choice POS II, Cigna OAP" autocomplete="off" />
+                </div>
+                <button type="button" id="rc-search" class="btn wp-search-btn">Search plans</button>
+              </div>
+              <p id="rc-status" class="hint" role="status"></p>
+              <div id="rc-selected" class="wp-selected" hidden></div>
+              <ul id="rc-results" class="wp-results" hidden></ul>
+            </div>
+          </div>
+        </section>
         <div class="modes" role="group" aria-label="What do you need?">
           <button type="button" data-mode="choose"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h7v16H3zM14 4h7v16h-7zM6 9h1m10 0h1M6 13h1m10 0h1"/></svg><span>Compare <span class="wide-label">2027 </span>plans</span></button>
           <button type="button" data-mode="have"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v19l-4-2-3 2-3-2-4 2zM9 8h6m-6 4h6m-6 4h3"/></svg><span>Estimate <span class="wide-label">care </span>costs</span></button>
@@ -56,56 +116,115 @@
       <noscript>Enable JavaScript to calculate estimates in your browser.</noscript>
       <p id="status" role="status">Loading prices…</p>
 
-      <!-- I have a plan -->
+      <!-- Selected plan overview & spending -->
+      <div id="my-plan" class="split" hidden>
+        <div>
+          <section class="panel" aria-label="Your selected plan">
+            <div id="selected-plan-banner" class="selected-banner">
+              <div id="selected-plan-info"></div>
+              <button type="button" class="btn secondary" id="shop-different-plan">Shop for a different plan</button>
+            </div>
+            <p id="enrollment-warning" class="note" hidden></p>
+            <div id="uninsured-panel" class="uninsured-panel" hidden>
+              <h2>No insurance (self-pay)</h2>
+              <p class="small">Estimate published local hospital cash prices and self-pay drug costs in the Estimate care costs tab. Washington hospitals also offer <a href="https://www.atg.wa.gov/charity-care" target="_blank" rel="noopener noreferrer">Charity Care</a> based on household income.</p>
+              <p id="uninsured-charity" class="small"></p>
+            </div>
+            <div id="workplace-benefits" class="wp-benefits" hidden>
+              <h2>Workplace plan benefits <span class="muted small">(optional)</span></h2>
+              <p class="small muted">RateCommons provides negotiated prices. Add your deductible, coinsurance, or copay from your plan's SBC to estimate your share.</p>
+              <div class="inputs">
+                <div class="field">
+                  <label for="wp-deductible">Deductible</label>
+                  <div class="money"><input id="wp-deductible" type="number" min="0" step="any" inputmode="decimal" placeholder="Optional" /></div>
+                </div>
+                <div class="field">
+                  <label for="wp-coinsurance">Coinsurance (%)</label>
+                  <input id="wp-coinsurance" type="number" min="0" max="100" step="any" inputmode="decimal" placeholder="20" />
+                </div>
+                <div class="field">
+                  <label for="wp-oop">Out-of-pocket max</label>
+                  <div class="money"><input id="wp-oop" type="number" min="0" step="any" inputmode="decimal" placeholder="Optional" /></div>
+                </div>
+                <div class="field">
+                  <label for="wp-copay">Flat copay (if any)</label>
+                  <div class="money"><input id="wp-copay" type="number" min="0" step="any" inputmode="decimal" placeholder="Optional" /></div>
+                </div>
+              </div>
+            </div>
+            <div id="market-plan-controls">
+              <div class="year-row"><h2>Plan year</h2><div class="segment" id="year" role="group" aria-label="Plan year">
+                <button type="button" data-year="2026">2026</button><button type="button" data-year="2027">2027</button>
+              </div><p id="year-note" role="status" class="small"></p></div>
+              <div class="inputs">
+                <div class="field wide">
+                  <label for="plan">Your plan</label>
+                  <select id="plan"></select>
+                </div>
+                <div class="field" id="csr-field">
+                  <label for="csr">Silver savings level</label>
+                  <select id="csr">
+                    <option value="">None</option>
+                    <option value="73">Silver 73</option>
+                    <option value="87">Silver 87</option>
+                    <option value="94">Silver 94</option>
+                  </select>
+                </div>
+              </div>
+              <h3 style="margin-top:18px">Spending &amp; visits used this year</h3>
+              <div class="inputs">
+                <div class="field">
+                  <label for="paid">You've paid this year</label>
+                  <div class="money"><input id="paid" type="number" min="0" step="any" inputmode="decimal" placeholder="0" aria-describedby="paid-hint" /></div>
+                  <p class="hint" id="paid-hint">For covered care, with copays. Not premiums.</p>
+                </div>
+              </div>
+              <p class="note" id="spending-error" role="alert" hidden></p>
+              <div id="standing" class="standing" aria-live="polite"></div>
+              <div id="progress-fields" class="small" hidden></div>
+              <details id="met-field"><summary>My deductible shows a different amount</summary>
+                <div class="met"><label for="met">Deductible met so far</label>
+                <div class="money"><input id="met" type="number" min="0" step="any" inputmode="decimal" aria-describedby="met-hint" /></div>
+                <p class="hint" id="met-hint">On some plans, flat copays count toward the yearly limit but not the deductible. If your insurer's site shows a lower deductible amount, enter it here.</p></div>
+              </details>
+              <details id="offlineTools">
+                <summary>Use this plan offline</summary>
+                <p class="small">Save this plan, year and area for offline estimates. Includes public prices and the selected benefit variant, which may reflect savings or family coverage. Excludes spending, searches, income and ages. Anyone with the file or access to this browser can see the plan and area.</p>
+                <p class="small">Save on this device, then open the offline app to add it to your home screen. Download a file for a backup or another device. Refresh the snapshot by exporting again.</p>
+                <button type="button" class="btn" data-offline="save">Save on this device</button>
+                <button type="button" class="btn secondary" data-offline="download">Download HTML file</button>
+                <p class="small" role="status" id="offlineStatus"></p>
+                <a class="small" href="/offline/">Open offline app &amp; saved plans</a>
+              </details>
+            </div>
+            <div id="plan-care-checklist" class="plan-checklist"></div>
+            <p style="margin:16px 0 0"><button type="button" class="btn" id="go-estimate-costs">Estimate care costs on this plan →</button></p>
+          </section>
+        </div>
+        <div>
+          <section class="panel" id="plan-overview-details" aria-label="Plan overview and unique benefits">
+            <div id="my-benefits"></div>
+          </section>
+          <section class="panel" id="plan-year-estimate" aria-label="Estimated yearly cost on this plan" hidden></section>
+        </div>
+      </div>
+
+      <!-- I have a plan (Estimate care costs) -->
       <div id="have" class="split" hidden>
         <div>
-          <section class="panel" aria-label="Your plan">
-            <div class="year-row"><h2>Plan year</h2><div class="segment" id="year" role="group" aria-label="Plan year">
-              <button type="button" data-year="2026">2026</button><button type="button" data-year="2027">2027</button>
-            </div><p id="year-note" role="status" class="small"></p></div>
-            <div class="inputs">
-            <div class="field wide">
-              <label for="plan">Your plan</label>
-              <select id="plan"></select>
-              <div id="my-benefits"></div>
+          <section class="panel" aria-label="Active plan and location">
+            <div id="have-plan-summary" class="have-plan-summary"></div>
+            <div class="inputs" style="margin-top:12px">
+              <div class="field" id="quick-plan-wrap" hidden>
+                <label for="quick-plan">Preview plan</label>
+                <select id="quick-plan"></select>
+              </div>
+              <div class="field">
+                <label for="zip">ZIP code</label>
+                <input id="zip" inputmode="numeric" maxlength="5" placeholder="ZIP code" autocomplete="postal-code" aria-describedby="zip-hint" />
+                <p class="hint" id="zip-hint"></p>
+              </div>
             </div>
-            <div class="field" id="csr-field">
-              <label for="csr">Silver savings level</label>
-              <select id="csr">
-                <option value="">None</option>
-                <option value="73">Silver 73</option>
-                <option value="87">Silver 87</option>
-                <option value="94">Silver 94</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="paid">You've paid this year</label>
-              <div class="money"><input id="paid" type="number" min="0" step="any" inputmode="decimal" placeholder="0" aria-describedby="paid-hint" /></div>
-              <p class="hint" id="paid-hint">For covered care, with copays. Not premiums.</p>
-            </div>
-            <div class="field">
-              <label for="zip">ZIP code</label>
-              <input id="zip" inputmode="numeric" maxlength="5" placeholder="ZIP code" autocomplete="postal-code" aria-describedby="zip-hint" />
-              <p class="hint" id="zip-hint"></p>
-            </div>
-            </div>
-            <p class="note" id="spending-error" role="alert" hidden></p>
-            <div id="standing" class="standing" aria-live="polite"></div>
-            <div id="progress-fields" class="small" hidden></div>
-            <details id="met-field"><summary>My deductible shows a different amount</summary>
-              <div class="met"><label for="met">Deductible met so far</label>
-              <div class="money"><input id="met" type="number" min="0" step="any" inputmode="decimal" aria-describedby="met-hint" /></div>
-              <p class="hint" id="met-hint">On some plans, flat copays count toward the yearly limit but not the deductible. If your insurer's site shows a lower deductible amount, enter it here.</p></div>
-            </details>
-            <details id="offlineTools">
-              <summary>Use this plan offline</summary>
-              <p class="small">Save this plan, year and area for offline estimates. Includes public prices and the selected benefit variant, which may reflect savings or family coverage. Excludes spending, searches, income and ages. Anyone with the file or access to this browser can see the plan and area.</p>
-              <p class="small">Save on this device, then open the offline app to add it to your home screen. Download a file for a backup or another device. Refresh the snapshot by exporting again.</p>
-              <button type="button" class="btn" data-offline="save">Save on this device</button>
-              <button type="button" class="btn secondary" data-offline="download">Download HTML file</button>
-              <p class="small" role="status" id="offlineStatus"></p>
-              <a class="small" href="/offline/">Open offline app &amp; saved plans</a>
-            </details>
           </section>
           <section class="panel" aria-label="Choose care">
             <h2>Choose care</h2>
@@ -125,28 +244,12 @@
       <div id="choose" class="split choose" hidden>
         <div>
           <section class="panel" aria-labelledby="who-h">
-            <h2 id="who-h"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM2 21v-2a7 5 0 0 1 14 0v2M16 5a4 4 0 0 1 0 7m2 3q4 1 4 6"/></svg>Your household</h2>
-            <div class="start-here small"><span id="demo">Example for one 40-year-old. </span>Enter your household and care to compare premiums plus bills. <button type="button" class="link" id="profiles">Try an example ↗</button></div>
-            <div class="inputs">
-              <div class="field">
-                <label for="ages">Ages to cover</label>
-                <input id="ages" inputmode="text" placeholder="40, 38, 6" aria-describedby="ages-hint" />
-                <p class="hint" id="ages-hint">At coverage start, comma-separated</p>
-              </div>
-              <div class="field">
-                <label for="size">Household size</label>
-                <input id="size" type="number" min="1" max="12" inputmode="numeric" aria-describedby="size-hint" />
-                <p class="hint" id="size-hint">People on your tax return</p>
-              </div>
-              <div class="field">
-                <label for="income">2027 household income (MAGI)</label>
-                <div class="money"><input id="income" type="number" min="0" step="any" inputmode="decimal" placeholder="Optional" aria-describedby="income-hint" /></div>
-                <p class="hint" id="income-hint">Use expected annual <a target="_blank" rel="noopener noreferrer" href="https://www.healthcare.gov/income-and-household-information/how-to-report/">modified adjusted gross income</a>. Leave blank for full prices.</p>
-              </div>
-            </div>
+            <h2 id="who-h"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM2 21v-2a7 5 0 0 1 14 0v2M16 5a4 4 0 0 1 0 7m2 3q4 1 4 6"/></svg>Household &amp; eligibility</h2>
+            <div class="start-here small"><span id="demo">Example for one 40-year-old. </span>Edit household income and people at the top, then adjust expected care below. <button type="button" class="link" id="profiles">Try an example ↗</button></div>
+            <input id="ages" type="hidden" />
             <p class="note" id="input-error" role="alert" hidden></p>
-            <div id="medicare" class="note" hidden>Someone is 65 or older. Remove anyone on <a href="https://www.healthcare.gov/medicare/" target="_blank" rel="noopener noreferrer">Medicare</a> from Ages to cover. Keep tax household members in Household size. We hold back savings until you confirm.
-              <label class="check"><input id="medicare-clear" type="checkbox"> Nobody listed has Medicare or qualifies for premium-free Part A</label>
+            <div id="medicare" class="note" hidden>Someone is 65 or older. Remove anyone on <a href="https://www.healthcare.gov/medicare/" target="_blank" rel="noopener noreferrer">Medicare</a> or switch their coverage above. Keep tax household members in Tax household size. We hold back savings until you confirm.
+              <label class="check"><input id="medicare-clear" type="checkbox"> Nobody shopping for marketplace coverage has Medicare or qualifies for premium-free Part A</label>
             </div>
             <p class="hint"><a id="enrollment-date" href="https://www.wahealthplanfinder.org/us/en/home-page.html" target="_blank" rel="noopener noreferrer"></a></p>
             <details id="coverage-period"><summary>Starting after January?</summary>
@@ -154,16 +257,12 @@
               <p class="hint">We count premiums through December. Enter only care expected during coverage. Deductibles and spending limits stay at yearly amounts. Confirm any rewards for a partial year.</p>
             </details>
             <p id="partial-year" class="note" hidden>Partial year selected. Check the number of visits and prescription fills below.</p>
-            <details id="eligibility"><summary>Pregnancy, job coverage &amp; tax credits</summary>
-            <label class="check"><input id="employer" type="checkbox"> Everyone listed has an affordable job-based offer meeting minimum value</label>
-            <p class="hint">This turns off estimated premium savings. <a href="https://www.healthcare.gov/glossary/affordable-coverage/" target="_blank" rel="noopener noreferrer">Check affordability</a> separately for family members. For mixed eligibility, list only those needing marketplace coverage. Keep the full tax household size. This answer stays in this session.</p>
-            <label class="check"><input id="pregnant" type="checkbox" /> Someone is pregnant or recently gave birth</label>
-            <p class="hint">Saved locally on this device by default. Turn off “Remember my details” in Privacy on shared devices. Shared links leave it out.</p>
-            <div id="pregnant-more" class="who" hidden>
-              <label for="pregnant-when">Pregnancy</label>
-              <select id="pregnant-when"><option value="now">Now</option><option value="ended">Ended in the past 12 months</option></select>
-              <p class="hint" id="pregnant-hint" hidden>Count the baby in "People on your tax return".</p>
-              <div id="pregnant-who" hidden><label for="pregnant-age">Which adult? (by age)</label><select id="pregnant-age"></select></div>
+            <details id="eligibility"><summary>Job coverage &amp; tax credits</summary>
+            <label class="check"><input id="employer" type="checkbox"> Everyone shopping has an affordable job-based offer meeting minimum value</label>
+            <p class="hint">This turns off estimated premium savings. <a href="https://www.healthcare.gov/glossary/affordable-coverage/" target="_blank" rel="noopener noreferrer">Check affordability</a> separately for family members. For someone already on workplace coverage, switch their coverage type in the people bar above.</p>
+            <div hidden>
+              <input id="pregnant" type="checkbox" />
+              <div id="pregnant-more"><select id="pregnant-when"><option value="now">Now</option><option value="ended">Ended</option></select><p id="pregnant-hint"></p><div id="pregnant-who"><select id="pregnant-age"></select></div></div>
             </div>
             <label class="check"><input id="no-federal" type="checkbox" aria-describedby="no-federal-hint" /> We can't get federal tax credits</label>
             <p class="hint" id="no-federal-hint">For example, because of immigration status. State savings may still apply. This tax credit answer is never saved or shared.</p>
@@ -295,6 +394,6 @@
       <form method="dialog"><h2 id="modal-title"></h2><button aria-label="Close">×</button></form>
       <div id="modal-content"></div>
     </dialog>
-    <script type="module" src="../king/app.js?v=0897bb3b86"></script>
+    <script type="module" src="../king/app.js?v=20261218y"></script>
   </body>
 </html>

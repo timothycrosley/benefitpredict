@@ -4,3 +4,632 @@
 #progress-fields input { margin-top: 4px; }
 .family-summary { padding: 12px 14px; margin-bottom: 12px; background: var(--tint); border-radius: 8px; }
 .family-summary p { margin: 6px 0 0; }
+
+/* Top household income & person tabs bar */
+.household-bar {
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin: 0 0 18px;
+  box-shadow: 0 2px 10px rgb(0 0 0 / .05);
+}
+.household-bar p { max-width: none; margin: 4px 0 0; font-size: 13px; }
+.household-bar a { color: var(--brand); }
+.hh-income-row {
+  display: grid;
+  grid-template-columns: minmax(190px, 280px) minmax(130px, 180px) minmax(0, 1fr);
+  gap: 10px 16px;
+  align-items: start;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.hh-field label { font-size: 13px; margin-bottom: 4px; }
+.hh-summary {
+  align-self: center;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--tint);
+  color: var(--ink);
+  font-size: 14px;
+}
+.hh-summary:empty { display: none; }
+.hh-total-bar {
+  margin-top: 10px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+.hh-total-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  font-size: 13px;
+}
+.hh-total-head strong { font-size: 14px; }
+.hh-total-bar .cost-range { margin: 6px 0 0; }
+
+.people-tabs-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.people-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.people-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+.people-group.group-apple {
+  border-color: var(--brand);
+  background: var(--tint);
+}
+.people-group.group-plan {
+  border-color: var(--brand);
+  background: var(--panel);
+}
+.people-group.group-plan .group-pill {
+  color: var(--brand);
+}
+.people-group.group-workplace {
+  border-color: var(--field);
+  background: var(--panel);
+}
+.people-group.group-uninsured {
+  border-color: var(--owe);
+  border-style: dashed;
+  background: var(--owe-tint);
+}
+.people-group.group-uninsured .group-pill {
+  color: var(--owe);
+}
+.select-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 14px;
+}
+.best .select-actions .btn.secondary {
+  background: transparent;
+  color: #ffffff;
+  border-color: rgb(255 255 255 / .7);
+}
+.best .select-actions .btn.secondary:hover {
+  background: rgb(255 255 255 / .15);
+}
+.people-group:not(.group-active) {
+  cursor: pointer;
+}
+.people-group.group-active {
+  box-shadow: 0 0 0 2px var(--brand);
+}
+.group-pill {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--brand);
+  padding: 0 6px;
+  white-space: nowrap;
+}
+.people-group.group-market .group-pill {
+  color: var(--muted);
+}
+.person-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 1px solid var(--field);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  max-width: 100%;
+}
+.person-tab:hover { background: var(--tint); }
+.person-tab[aria-selected="true"] {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--on-brand);
+}
+.person-tab .p-meta {
+  font-weight: 400;
+  font-size: 12px;
+  opacity: .9;
+}
+.person-tab .p-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+.person-tab[aria-selected="true"] .p-badge {
+  background: rgb(255 255 255 / .2);
+  color: var(--on-brand);
+  border-color: transparent;
+}
+.person-add {
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 1px dashed var(--brand);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--brand);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.person-add:hover { background: var(--tint); }
+
+.person-config {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.person-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  align-items: end;
+}
+.person-name-field { flex: 1 1 120px; max-width: 170px; }
+.person-age-field { flex: 0 0 78px; }
+.person-cov-field { flex: 0 1 auto; }
+.field-label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+.cov-segment {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  border: 1px solid var(--field);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--bg);
+}
+.cov-segment button {
+  min-height: 44px;
+  padding: 6px 11px;
+  border: 0;
+  border-right: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.cov-segment button:last-child { border-right: 0; }
+.cov-segment button:hover { background: var(--tint); }
+.cov-segment button[aria-pressed="true"] {
+  background: var(--brand);
+  color: var(--on-brand);
+}
+
+/* Best / Expected / Worst cost-range bar */
+.cost-range {
+  margin: 12px 0 6px;
+}
+.range-track {
+  position: relative;
+  height: 20px;
+  display: flex;
+  align-items: center;
+}
+.range-rail {
+  position: relative;
+  width: 100%;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+}
+.range-span {
+  position: absolute;
+  top: 0;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--brand);
+  opacity: .5;
+}
+.range-span.unbounded {
+  background: repeating-linear-gradient(90deg, var(--owe) 0 6px, transparent 6px 10px);
+  opacity: .85;
+}
+.range-dot {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.range-dot.dot-best {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  background: var(--panel);
+  border: 2px solid var(--brand);
+}
+.range-dot.dot-expected {
+  width: 11px;
+  height: 11px;
+  padding: 0;
+  background: var(--brand);
+  border: 2px solid var(--panel);
+  box-shadow: 0 0 0 1px var(--brand);
+}
+.range-dot.dot-worst {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  background: var(--owe);
+  border: 1px solid var(--panel);
+}
+.range-dot.dot-unbounded {
+  width: 11px;
+  height: 11px;
+  padding: 0;
+  background: var(--owe);
+  border: 2px solid var(--panel);
+  box-shadow: 0 0 0 1px var(--owe);
+}
+.range-arrow {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-52%);
+  font: 700 13px/1 var(--num);
+  color: var(--owe);
+  background: var(--panel);
+  padding-left: 3px;
+}
+.range-labels {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 4px 8px;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 6px;
+}
+.range-labels .rl-least { text-align: left; }
+.range-labels .rl-est { text-align: center; }
+.range-labels .rl-most { text-align: right; }
+.range-labels b { color: var(--ink); font-family: var(--num); }
+.range-labels .unbounded-label { color: var(--owe); font-weight: 700; }
+.plan > summary {
+  grid-template-columns: minmax(0, 1fr) 88px 88px;
+}
+@media (max-width: 900px) {
+  .plan > summary { grid-template-columns: repeat(2, 1fr); }
+}
+.best .range-rail { background: rgb(255 255 255 / .28); }
+.best .range-span { background: #ffffff; opacity: .75; }
+.best .range-dot.dot-best { background: #0b504c; border-color: #ffffff; }
+.best .range-dot.dot-expected { background: #ffffff; border-color: #0b504c; box-shadow: 0 0 0 1px #ffffff; }
+.best .range-dot.dot-worst { background: #ffb088; border-color: #0b504c; }
+.best .range-labels { color: rgb(255 255 255 / .9); }
+.best .range-labels b { color: #ffffff; }
+.plan-range-row {
+  grid-column: 1 / -1;
+  margin-top: 6px;
+}
+.plan-uninsured .plan {
+  border-color: var(--owe);
+  border-style: dashed;
+}
+.plan-uninsured .plan > summary {
+  background: var(--owe-tint);
+}
+.range-scale-key {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+  margin: 4px 0 10px;
+}
+.person-preg-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  flex: 1 1 220px;
+}
+.person-check { margin: 0; font-size: 14px; }
+.person-preg-field select { width: auto; min-width: 170px; }
+.person-remove { margin-left: auto; min-height: 44px; padding: 6px 8px; }
+
+/* Workplace RateCommons search */
+.workplace-bar {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+.wp-search-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: end;
+}
+.wp-query-field { flex: 1 1 240px; }
+.wp-search-btn { flex: none; }
+.wp-selected {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--tint);
+  font-size: 14px;
+}
+.wp-results {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  max-height: 240px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.wp-results li + li { border-top: 1px solid var(--line); }
+.wp-result-btn {
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.wp-result-btn:hover { background: var(--tint); }
+.wp-result-btn small { color: var(--muted); font-size: 12px; }
+
+/* Selected plan banner & workplace/uninsured controls in first tab */
+.selected-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 12px 14px;
+  margin: 0 0 16px;
+  border-radius: 10px;
+  background: var(--tint);
+  border-left: 4px solid var(--brand);
+}
+.selected-banner p { margin: 2px 0 0; }
+.btn.secondary {
+  background: var(--panel);
+  color: var(--brand);
+  border: 1px solid var(--brand);
+}
+.btn.secondary:hover { background: var(--tint); }
+.have-plan-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--tint);
+  border-left: 4px solid var(--brand);
+}
+.have-plan-summary p { margin: 2px 0 0; }
+.resources:has(#guides[hidden]) {
+  justify-content: flex-start;
+  flex-direction: row;
+}
+.resources:has(#guides[hidden]) .notice {
+  padding: 12px 0;
+}
+.plan-guides-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 14px;
+}
+.best .plan-guides-bar .chip {
+  color: #ffffff;
+  border-color: rgb(255 255 255 / .55);
+}
+.best .plan-guides-bar .chip:hover {
+  background: rgb(255 255 255 / .16);
+}
+
+/* Selected plan expected care checklist */
+.plan-checklist {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.plan-checklist h3 { margin: 0 0 4px; font-size: 16px; }
+.checklist-items {
+  list-style: none;
+  margin: 10px 0 12px;
+  padding: 0;
+}
+.checklist-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.checklist-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.checklist-row label.check {
+  margin: 0;
+  flex: 1 1 auto;
+  min-height: 36px;
+}
+.checklist-item.is-done .checklist-name {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.checklist-sublist {
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.checklist-subrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+.checklist-subrow label.check {
+  margin: 0;
+  min-height: 34px;
+  font-size: 14px;
+}
+.checklist-subrow.is-done .checklist-name {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.checklist-inline-paid {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+}
+.checklist-inline-paid input[type="number"] {
+  width: 92px;
+  min-height: 34px;
+  padding: 4px 8px;
+}
+.checklist-paid-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding-left: 32px;
+  font-size: 13px;
+}
+.checklist-paid-row label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-weight: 500;
+}
+.checklist-paid-row input[type="number"] {
+  width: 96px;
+  min-height: 36px;
+  padding: 4px 8px;
+}
+.checklist-paid-row select {
+  width: auto;
+  min-height: 36px;
+  padding: 4px 8px;
+}
+.checklist-add-wrap {
+  margin-top: 10px;
+}
+.checklist-add-wrap label {
+  font-size: 13px;
+  margin-bottom: 4px;
+}
+.checklist-results {
+  margin-top: 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  max-height: 220px;
+}
+.plan-overview-card h2 { margin: 0 0 8px; }
+.plan-overview-card h3 { margin: 16px 0 6px; font-size: 15px; }
+.plan-key-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+  margin: 12px 0 16px;
+}
+.plan-stat {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+.plan-stat small { display: block; color: var(--muted); font-size: 12px; }
+.plan-stat b { font-family: var(--num); font-size: 18px; }
+#my-plan.on-apple .year-row,
+#my-plan.on-apple #csr-field,
+#my-plan.on-apple h3,
+#my-plan.on-apple .inputs .field:not(.wide),
+#my-plan.on-apple #spending-error,
+#my-plan.on-apple #standing,
+#my-plan.on-apple #progress-fields,
+#my-plan.on-apple #met-field,
+#my-plan.on-apple #offlineTools { display: none; }
+.wp-benefits { margin-bottom: 16px; }
+.uninsured-panel { margin-bottom: 16px; }
+
+/* Mode tab when a plan is selected */
+.modes button.plan-selected-tab span {
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: inline-block;
+  vertical-align: bottom;
+}
+.modes button.shop-plan-tab {
+  margin-left: auto;
+  border: 1px solid currentColor;
+  border-radius: 10px;
+  padding: 10px 16px;
+  align-self: center;
+  font-size: 14px;
+  min-height: 44px;
+}
+
+@media (max-width: 820px) {
+  .hh-income-row { grid-template-columns: 1fr 1fr; }
+  .hh-summary { grid-column: 1 / -1; }
+}
+@media (max-width: 620px) {
+  .household-bar { padding: 12px; margin-bottom: 12px; }
+  .hh-income-row { grid-template-columns: 1fr; gap: 8px; }
+  .person-name-field, .person-cov-field { max-width: none; flex: 1 1 100%; }
+  .person-age-field { flex: 0 0 100px; }
+  .modes button.plan-selected-tab span { max-width: 140px; }
+  .modes button.shop-plan-tab { margin-left: 0; padding: 6px 10px; font-size: 13px; }
+}
