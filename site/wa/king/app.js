@@ -803,7 +803,6 @@ function drawPeopleBar() {
   const idx = state.people.findIndex(p => p.id === person.id);
   const tabs = $("people-tabs");
   if (!tabs) return;
-  const editingInTabs = Boolean(document.activeElement?.closest?.("#people-tabs input"));
   const renderTab = (p, includeStatusBadge = false) => {
     const i = state.people.findIndex(x => x.id === p.id);
     const selectedTab = p.id === person.id;
@@ -811,61 +810,30 @@ function drawPeopleBar() {
       ? `<span class="p-badge">${p.pregnant === "now" ? "Pregnant" : "Postpartum"}</span>`
       : "";
     const statusTag = includeStatusBadge ? `<span class="p-badge">${esc(personStatusBadge(p))}</span>` : "";
-    if (selectedTab) {
-      const displayName = p.name || "";
-      const placeholder = `Person ${i + 1}`;
-      const closeBtn = state.people.length > 1
-        ? `<button type="button" class="tab-close" data-tab-remove="${esc(p.id)}" aria-label="Remove ${esc(personLabel(p, i))}" title="Remove ${esc(personLabel(p, i))}">×</button>`
-        : "";
-      return `<div role="tab" class="person-tab is-active" data-person="${esc(p.id)}" aria-selected="true">
-        <span class="tab-inline-edit">
-          <span class="tab-name-sizer" data-val="${esc(displayName || placeholder)}"><input type="text" class="tab-name-input" data-tab-name="${esc(p.id)}" value="${esc(displayName)}" placeholder="${esc(placeholder)}" aria-label="Name for ${esc(personLabel(p, i))}" maxlength="40" size="1" autocomplete="off" /></span>
-          <label class="tab-age-wrap"><span>age</span><input type="number" class="tab-age-input" data-tab-age="${esc(p.id)}" value="${p.age}" min="0" max="120" inputmode="numeric" aria-label="Age for ${esc(personLabel(p, i))}" /></label>
-          ${statusTag}${pregTag}${closeBtn}
-        </span>
-        <span class="tab-static-label">
-          <span>${esc(personLabel(p, i))}</span>
-          <span class="p-meta">age ${p.age}</span>
-          ${statusTag}${pregTag}
-        </span>
-      </div>`;
-    }
-    const closeSpacer = state.people.length > 1
-      ? `<span class="tab-close-spacer" aria-hidden="true"></span>`
-      : "";
-    return `<button type="button" role="tab" class="person-tab" data-person="${esc(p.id)}" aria-selected="false">
-      <span class="tab-inline-edit">
-        <span class="tab-name-static">${esc(personLabel(p, i))}</span>
-        <span class="tab-age-wrap"><span>age</span><span class="tab-age-num">${p.age}</span></span>
-        ${statusTag}${pregTag}${closeSpacer}
-      </span>
-      <span class="tab-static-label">
-        <span>${esc(personLabel(p, i))}</span>
-        <span class="p-meta">age ${p.age}</span>
-        ${statusTag}${pregTag}
-      </span>
+    return `<button type="button" role="tab" class="person-tab" data-person="${esc(p.id)}" aria-selected="${selectedTab}">
+      <span>${esc(personLabel(p, i))}</span>
+      <span class="p-meta">age ${p.age}</span>
+      ${statusTag}${pregTag}
     </button>`;
   };
-  if (!editingInTabs) {
-    const groupMap = new Map();
-    for (const p of state.people) {
-      const info = personGroupInfo(p);
-      if (!groupMap.has(info.key)) groupMap.set(info.key, { ...info, members: [] });
-      groupMap.get(info.key).members.push(p);
-    }
-    const groupList = [...groupMap.values()];
-    const showGroups = groupList.length > 1 || groupList.some(g => g.members.length > 1 || g.key !== "mkt:shopping");
-    if (showGroups) {
-      tabs.innerHTML = groupList.map(g => {
-        const isActive = g.members.some(m => m.id === person.id);
-        return `<div class="people-group ${g.cls}${isActive ? " group-active" : ""}" data-group-first="${esc(g.members[0].id)}" aria-label="${esc(g.label)} group">
-          <span class="group-pill">${esc(g.label)}</span>
-          <div class="people-group-tabs">${g.members.map(p => renderTab(p, false)).join("")}</div>
-        </div>`;
-      }).join("");
-    } else {
-      tabs.innerHTML = state.people.map(p => renderTab(p, true)).join("");
-    }
+  const groupMap = new Map();
+  for (const p of state.people) {
+    const info = personGroupInfo(p);
+    if (!groupMap.has(info.key)) groupMap.set(info.key, { ...info, members: [] });
+    groupMap.get(info.key).members.push(p);
+  }
+  const groupList = [...groupMap.values()];
+  const showGroups = groupList.length > 1 || groupList.some(g => g.members.length > 1 || g.key !== "mkt:shopping");
+  if (showGroups) {
+    tabs.innerHTML = groupList.map(g => {
+      const isActive = g.members.some(m => m.id === person.id);
+      return `<div class="people-group ${g.cls}${isActive ? " group-active" : ""}" data-group-first="${esc(g.members[0].id)}" aria-label="${esc(g.label)} group">
+        <span class="group-pill">${esc(g.label)}</span>
+        <div class="people-group-tabs">${g.members.map(p => renderTab(p, false)).join("")}</div>
+      </div>`;
+    }).join("");
+  } else {
+    tabs.innerHTML = state.people.map(p => renderTab(p, true)).join("");
   }
   $("add-person").disabled = state.people.length >= 12;
 
@@ -3676,13 +3644,6 @@ function wire() {
     }
   });
   $("people-tabs").addEventListener("click", (e) => {
-    const removeBtn = e.target.closest("[data-tab-remove]");
-    if (removeBtn) {
-      e.stopPropagation();
-      removePersonById(removeBtn.dataset.tabRemove);
-      return;
-    }
-    if (e.target.closest("input, label.tab-age-wrap")) return;
     let id = e.target.closest("[data-person]")?.dataset.person;
     if (!id) {
       const group = e.target.closest("[data-group-first]");
@@ -3703,46 +3664,6 @@ function wire() {
     fillInputs();
     drawOptions("choose");
     drawMode();
-  });
-  $("people-tabs").addEventListener("input", (e) => {
-    const nameIn = e.target.closest("[data-tab-name]");
-    if (nameIn) {
-      const p = currentPerson();
-      p.name = nameIn.value.slice(0, 40);
-      const sizer = nameIn.closest(".tab-name-sizer");
-      if (sizer) sizer.dataset.val = p.name || nameIn.placeholder;
-      if ($("person-name")) $("person-name").value = p.name;
-      updatePersonSectionHeaders();
-      drawHouseholdTotal();
-      if (state.mode === "plan") drawSelectedBanner(p);
-      else if (state.mode === "have") drawHavePlanSummary(p);
-      save();
-      return;
-    }
-    const ageIn = e.target.closest("[data-tab-age]");
-    if (ageIn) {
-      const val = ageIn.value.trim();
-      if (val === "") return;
-      const age = Math.max(0, Math.min(120, Math.floor(Number(val) || 0)));
-      const p = currentPerson();
-      p.age = age;
-      if (age < 19) p.pregnant = "none";
-      if ($("person-age")) $("person-age").value = age;
-      ui.medicareClear = false;
-      syncFromPeople();
-      drawPeopleBar();
-      if (state.mode === "choose") drawChoose();
-      else save();
-    }
-  });
-  $("people-tabs").addEventListener("change", (e) => {
-    if (e.target.closest("[data-tab-age]")) {
-      const ageIn = e.target.closest("[data-tab-age]");
-      if (ageIn.value.trim() === "") ageIn.value = currentPerson().age;
-      ageIn.blur();
-      drawOptions("choose");
-      refreshActivePerson(false);
-    }
   });
   $("toggle-hero")?.addEventListener("click", () => {
     const hero = $("calculator-hero");
@@ -3791,13 +3712,7 @@ function wire() {
     ui.rcRate = null;
     drawOptions("choose");
     refreshActivePerson(false);
-    const tabName = $("people-tabs")?.querySelector(".tab-name-input");
-    if (tabName && window.matchMedia("(min-width: 721px)").matches) {
-      tabName.focus();
-      tabName.select();
-    } else {
-      $("person-age").focus();
-    }
+    $("person-name").focus();
   });
   $("remove-person").addEventListener("click", () => {
     removePersonById(state.activePersonId);
