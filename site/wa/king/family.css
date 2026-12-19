@@ -5,6 +5,39 @@
 .family-summary { padding: 12px 14px; margin-bottom: 12px; background: var(--tint); border-radius: 8px; }
 .family-summary p { margin: 6px 0 0; }
 
+.hero-toggle {
+  margin-left: auto;
+  padding: 4px 11px;
+  min-height: 30px;
+  border: 1px solid rgb(16 61 57 / .24);
+  border-radius: 999px;
+  background: rgb(255 255 255 / .56);
+  color: #103d39;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+}
+.hero-toggle:hover { background: rgb(255 255 255 / .9); border-color: var(--brand); color: var(--brand); }
+.hero-collapsed-summary {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #103d39;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / .62);
+}
+.hero.is-collapsed .wrap { padding-top: 12px; }
+.hero.is-collapsed #calculator-title,
+.hero.is-collapsed .wrap > p,
+.hero.is-collapsed #freshness,
+.hero.is-collapsed #enrollment-deadline,
+.hero.is-collapsed #household-bar { display: none; }
+.hero.is-collapsed .people-tabs-row { margin-top: 10px; }
+
 /* Top household income & person tabs bar */
 .household-bar {
   background: rgb(255 255 255 / .46);

@@ -908,6 +908,7 @@ function drawPeopleBar() {
   if (noCount) parts.push(`${noCount} uninsured`);
   if (mCount && (wpCount || noCount)) parts.push(`${mCount} marketplace/Apple Health`);
   const summaryEl = $("hh-summary");
+  const collapsedSummary = $("hero-collapsed-summary");
   if (state.income !== "" && Number.isFinite(Number(state.income))) {
     const fpl = (Number(state.income) / E.povertyLine(Math.max(state.size || 1, state.people.length))) * 100;
     const prefix = parts.join(" · ");
@@ -920,9 +921,11 @@ function drawPeopleBar() {
       compact: true,
       prefix,
     })}</div>`;
+    if (collapsedSummary) collapsedSummary.textContent = `Income ${usd0(Number(state.income))} · Tax size ${Math.max(state.size || 1, state.people.length)} (~${Math.round(fpl)}% FPL)`;
   } else {
     summaryEl.classList.remove("has-gauge");
     summaryEl.textContent = parts.join(" · ");
+    if (collapsedSummary) collapsedSummary.textContent = `Income not entered · Tax size ${Math.max(state.size || 1, state.people.length)}`;
   }
   drawHouseholdTotal();
 }
@@ -3610,6 +3613,16 @@ function wire() {
     fillInputs();
     drawOptions("choose");
     drawMode();
+  });
+  $("toggle-hero")?.addEventListener("click", () => {
+    const hero = $("calculator-hero");
+    const btn = $("toggle-hero");
+    const sum = $("hero-collapsed-summary");
+    if (!hero || !btn) return;
+    const collapsed = hero.classList.toggle("is-collapsed");
+    btn.setAttribute("aria-expanded", String(!collapsed));
+    btn.textContent = collapsed ? "Expand banner ▾" : "Collapse banner ▴";
+    if (sum) sum.hidden = !collapsed;
   });
   $("open-wizard").addEventListener("click", () => {
     saveActivePersonCare();
