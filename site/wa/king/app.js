@@ -828,7 +828,7 @@ function drawPeopleBar() {
       const isActive = g.members.some(m => m.id === person.id);
       return `<div class="people-group ${g.cls}${isActive ? " group-active" : ""}" data-group-first="${esc(g.members[0].id)}" aria-label="${esc(g.label)} group">
         <span class="group-pill">${esc(g.label)}</span>
-        ${g.members.map(renderTab).join("")}
+        <div class="people-group-tabs">${g.members.map(renderTab).join("")}</div>
       </div>`;
     }).join("");
   } else {
