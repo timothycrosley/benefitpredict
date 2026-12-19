@@ -844,16 +844,17 @@ function drawPeopleBar() {
       ? `<span class="p-badge">${p.pregnant === "now" ? "Pregnant" : "Postpartum"}</span>`
       : "";
     const statusTag = includeStatusBadge ? `<span class="p-badge">${esc(personStatusBadge(p))}</span>` : "";
-    const closeSlot = state.people.length > 1
-      ? (selectedTab
-        ? `<span role="button" tabindex="0" class="tab-close" data-tab-remove="${esc(p.id)}" aria-label="Remove ${esc(personLabel(p, i))}" title="Remove ${esc(personLabel(p, i))}">×</span>`
-        : `<span class="tab-close-spacer" aria-hidden="true"></span>`)
+    const hasClose = state.people.length > 1;
+    const closeBtn = hasClose && selectedTab
+      ? `<button type="button" class="tab-close" data-tab-remove="${esc(p.id)}" aria-label="Remove ${esc(personLabel(p, i))}" title="Remove ${esc(personLabel(p, i))}">×</button>`
       : "";
-    return `<button type="button" role="tab" class="person-tab" data-person="${esc(p.id)}" aria-selected="${selectedTab}">
-      <span>${esc(personLabel(p, i))}</span>
-      <span class="p-meta">age ${p.age}</span>
-      ${statusTag}${pregTag}${closeSlot}
-    </button>`;
+    return `<div class="person-tab-wrap${hasClose ? " has-close" : ""}">
+      <button type="button" class="person-tab" data-person="${esc(p.id)}" aria-pressed="${selectedTab}">
+        <span>${esc(personLabel(p, i))}</span>
+        <span class="p-meta">age ${p.age}</span>
+        ${statusTag}${pregTag}
+      </button>${closeBtn}
+    </div>`;
   };
   const groupMap = new Map();
   for (const p of state.people) {
@@ -2728,8 +2729,9 @@ function drawChoose() {
     .map((r) => ({ ...r, missing: r.kept.filter((k) => k.how !== "direct").length }));
   const keepsAll = inLevel.filter((r) => !r.missing);
   const fewest = Math.min(...inLevel.map((r) => r.missing));
+  const sortVal = (r) => state.sort === "best" ? planLeast(r) : r[state.sort];
   const rows = (!ui.keepAll ? inLevel : keepsAll.length ? keepsAll : inLevel.filter((r) => r.missing === fewest))
-    .sort((a, b) => (state.sort === "fit" ? matches(b).count - matches(a).count : a[state.sort] - b[state.sort]) || a.total - b.total);
+    .sort((a, b) => (state.sort === "fit" ? matches(b).count - matches(a).count : sortVal(a) - sortVal(b)) || a.total - b.total);
 
   comparison = { basket, options, help };
   ranked = rows;
@@ -2747,7 +2749,7 @@ function drawChoose() {
       : "Network data not available for this state across all selected pharmacies. Participation is unknown."}</p>` : ""}
     ${state.listedOnly && state.includeFinders ? '<p class="small muted">Includes finder matches. Verify your plan before enrolling.</p>' : ""}
     <div class="toolbar" id="filters">
-      <label>Sort by <select id="sort">${[["total", "Estimated cost"], ["fit", "Most matches"], ["best", "Lowest minimum (Least)"], ["worst", "Lowest maximum (Most)"], ["monthly", "Monthly premium"]].map(([v, t]) => `<option value="${v}" ${state.sort === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+      <label>Sort by <select id="sort">${[["total", "Estimated cost"], ["fit", "Most matches"], ["best", "Lowest annual premium (Least)"], ["worst", "Lowest maximum (Most)"], ["monthly", "Monthly premium"]].map(([v, t]) => `<option value="${v}" ${state.sort === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
       <label>Level <select id="metal">${[["", "All"], ["Bronze", "Bronze"], ["Silver", "Silver"], ["Gold", "Gold"], ["Catastrophic", "Catastrophic"]].map(([v, t]) => `<option value="${v}" ${state.metal === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
       <label>Clinics <select id="level">${[["low", "Low-priced"], ["mid", "Typical"], ["high", "High-priced"]].map(([v, t]) => `<option value="${v}" ${state.level === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
       <label>Insurance company
@@ -2766,12 +2768,12 @@ function drawChoose() {
   const best = rows[0];
   const eligible = rows.find(r => r.plan.hsa);
   $("hsa-result").textContent = best.months < 12 ? "Only available for a full year." : eligible ? hsaText(eligible) && planLabel(eligible.plan) + " · " + hsaText(eligible) : "No HSA plans in these results.";
-  const reason = { total: "Lowest estimated cost for the care you entered", fit: "Most matches", best: "Lowest minimum cost", worst: "Lowest maximum cost", monthly: "Lowest monthly premium" }[state.sort];
+  const reason = { total: "Lowest estimated cost for the care you entered", fit: "Most matches", best: "Lowest annual premium (least)", worst: "Lowest maximum cost", monthly: "Lowest monthly premium" }[state.sort];
   const key = ["monthly","fit"].includes(state.sort) ? "total" : state.sort;
-  const annual = best[key];
-  const gross = best.gross[key];
-  const careCost = gross - best.premium;
-  const scenario = { best: "least", worst: "most" }[state.sort] || "estimated";
+  const annual = state.sort === "best" ? planLeast(best) : best[key];
+  const gross = state.sort === "best" ? best.premium : best.gross[key];
+  const careCost = state.sort === "best" ? 0 : gross - best.premium;
+  const scenario = { best: "least (premiums only)", worst: "most" }[state.sort] || "estimated";
   const family = familyNote(help);
   const shown = rows.filter((r, i) => ui.morePlans || i < 8 || selected.has(r.plan.id));
 
@@ -2800,7 +2802,7 @@ function drawChoose() {
     listHtml.push(uninsuredRow(uninsured, scale));
     // Keep uninsured placed in expected-cost order when sorting by total/best/monthly, or at bottom for worst/fit.
     if (["total", "best", "monthly"].includes(state.sort)) {
-      const uninsuredVal = state.sort === "monthly" ? 0 : state.sort === "best" ? uninsured.best : uninsured.expected;
+      const uninsuredVal = state.sort === "monthly" || state.sort === "best" ? 0 : uninsured.expected;
       const insertAt = shown.findIndex(r => r[state.sort] > uninsuredVal);
       if (insertAt >= 0) {
         listHtml.pop();

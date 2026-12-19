@@ -426,11 +426,20 @@ body { padding-bottom: 24px; }
   max-width: 100%;
   transition: background .12s, color .12s, box-shadow .12s;
 }
+.person-tab-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
+  max-width: 100%;
+}
+.person-tab-wrap.has-close .person-tab {
+  padding-right: 32px;
+}
 .person-tab:hover {
   background: rgb(255 255 255 / .86);
   color: var(--brand);
 }
-.person-tab[aria-selected="true"] {
+.person-tab[aria-pressed="true"] {
   background: var(--bg);
   color: var(--brand);
   border-color: var(--line);
@@ -441,7 +450,7 @@ body { padding-bottom: 24px; }
   padding-bottom: 9px;
   z-index: 2;
 }
-.people-group.group-uninsured .person-tab[aria-selected="true"] {
+.people-group.group-uninsured .person-tab[aria-pressed="true"] {
   box-shadow: 0 -2px 10px rgb(16 61 57 / .07), inset 0 3px 0 var(--owe);
 }
 .person-tab .p-meta {
@@ -449,7 +458,7 @@ body { padding-bottom: 24px; }
   font-size: 12px;
   color: var(--muted);
 }
-.person-tab[aria-selected="true"] .p-meta {
+.person-tab[aria-pressed="true"] .p-meta {
   color: #2d6a63;
 }
 .person-tab .p-badge {
@@ -461,29 +470,36 @@ body { padding-bottom: 24px; }
   color: var(--ink);
   border: 1px solid var(--line);
 }
-.person-tab[aria-selected="true"] .p-badge {
+.person-tab[aria-pressed="true"] .p-badge {
   background: var(--tint);
   color: var(--brand);
   border-color: rgb(9 108 96 / .3);
 }
-.tab-close,
-.tab-close-spacer {
+.tab-close {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 3;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
-  margin-left: 2px;
+  width: 22px;
+  height: 22px;
+  min-height: 22px;
+  padding: 0;
+  border: 0;
   border-radius: 50%;
+  background: transparent;
   color: var(--muted);
   font-size: 16px;
   line-height: 1;
+  cursor: pointer;
 }
 .tab-close:hover {
   background: var(--owe-tint);
   color: var(--owe);
 }
-.tab-close-spacer { pointer-events: none; }
 .undo-toast {
   display: flex;
   align-items: center;
@@ -509,7 +525,8 @@ body { padding-bottom: 24px; }
 }
 .undo-dismiss:hover { background: rgb(0 0 0 / .08); color: var(--ink); }
 @media (max-width: 720px) {
-  .tab-close, .tab-close-spacer { display: none; }
+  .tab-close { display: none; }
+  .person-tab-wrap.has-close .person-tab { padding-right: 13px; }
   .people-tabs-bar { padding: 8px 0 10px; }
   .people-tabs-row { align-items: center; gap: 8px; }
   .people-tabs { align-items: center; gap: 8px 12px; }
@@ -523,7 +540,7 @@ body { padding-bottom: 24px; }
     font-size: 13.5px;
     background: rgb(255 255 255 / .72);
   }
-  .person-tab[aria-selected="true"] {
+  .person-tab[aria-pressed="true"] {
     background: var(--brand);
     color: var(--on-brand);
     border-color: var(--brand);
@@ -531,16 +548,16 @@ body { padding-bottom: 24px; }
     margin-bottom: 0;
     padding-bottom: 6px;
   }
-  .people-group.group-uninsured .person-tab[aria-selected="true"] {
+  .people-group.group-uninsured .person-tab[aria-pressed="true"] {
     background: var(--owe);
     border-color: var(--owe);
     box-shadow: none;
   }
-  .person-tab[aria-selected="true"] .p-meta {
+  .person-tab[aria-pressed="true"] .p-meta {
     color: var(--on-brand);
     opacity: .88;
   }
-  .person-tab[aria-selected="true"] .p-badge {
+  .person-tab[aria-pressed="true"] .p-badge {
     background: #064840;
     color: #ffffff;
     border-color: rgb(255 255 255 / .35);
@@ -1694,10 +1711,13 @@ dialog#modal:has(.wiz) > form {
     background: var(--panel);
     border-color: var(--brand);
   }
-  .person-tab[aria-selected="true"] {
+  .person-tab[aria-pressed="true"] {
     background: var(--bg);
     color: var(--ink);
     border-color: var(--line);
+  }
+  .person-tab[aria-pressed="true"] .p-meta {
+    color: var(--muted);
   }
   .person-add {
     background: rgb(25 32 28 / .72);
@@ -1709,20 +1729,25 @@ dialog#modal:has(.wiz) > form {
       background: rgb(25 32 28 / .84);
       color: var(--ink);
     }
-    .person-tab[aria-selected="true"] {
+    .person-tab[aria-pressed="true"] {
       background: var(--brand);
       color: var(--on-brand);
       border-color: var(--brand);
     }
-    .person-tab[aria-selected="true"] .p-badge {
+    .person-tab[aria-pressed="true"] .p-meta {
+      color: var(--on-brand);
+      opacity: .88;
+    }
+    .person-tab[aria-pressed="true"] .p-badge {
       background: #0c2019;
       color: #e7ede9;
       border-color: rgb(12 32 25 / .4);
     }
   }
-  .hh-total-bar {
+  .hh-total-dock {
     background: rgb(25 32 28 / .96);
     border-color: var(--line);
+    color: var(--ink);
   }
   .hh-total-full,
   .hh-dock-popover {

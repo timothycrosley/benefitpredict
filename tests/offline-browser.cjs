@@ -19,9 +19,16 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     for (const region of ['WA','NE','AR']) {
       const wa = region === 'WA', matched = region === 'AR';
       await page.goto(origin + (wa ? '/wa/king/' : matched ? '/us/#AR/05007/2027/70525AR0070264' : '/us/#NE/31019'));
-      await page.click(wa ? '[data-mode=have]' : '[data-mode=estimate]');
-      if (matched) await page.selectOption('#billPlan','70525AR0070264');
-      await page.fill('#paid','2512.47');
+      if (wa) {
+        await page.waitForSelector('.best .estimate-plan');
+        await page.click('.best .estimate-plan');
+        await page.fill('#paid','2512.47');
+        await page.click('[data-mode=have]');
+      } else {
+        await page.click('[data-mode=estimate]');
+        if (matched) await page.selectOption('#billPlan','70525AR0070264');
+        await page.fill('#paid','2512.47');
+      }
       if (wa) {
         await page.fill('#have-q', 'knee MRI');
         await page.locator('#have-picker .options button').first().click();
@@ -31,6 +38,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
         await page.click('#priceChoices button');
       }
       const expected = await page.innerText(wa ? '#eob .owe strong' : '#bill .billLine:last-child strong');
+      if (wa) await page.click('[data-mode=plan]');
       await page.click('#offlineTools summary');
       const [download] = await Promise.all([page.waitForEvent('download'), page.click('[data-offline=download]')]);
       const file = path.join(dir, download.suggestedFilename());
