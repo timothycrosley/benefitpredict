@@ -1,7 +1,8 @@
 # BenefitPredict — Washington State (WA) Data & AI Guide
 
 > Open-source Washington State health plan comparison and negotiated medical cost estimator.
-> Scope: Washington State only (all 39 counties, 2027 & 2026 marketplace plans, Apple Health / Medicaid, local clinic prices, hospital price files, and CPT/HCPCS/MS-DRG negotiated rates).
+> Scope: Washington State individual & family marketplace plans (all 39 counties, 2027 & 2026) and Apple Health (Medicaid), plus local clinic prices, hospital price files, and CPT/HCPCS/MS-DRG negotiated rates.
+> Employer / company health plans: For workplace/employer-sponsored plan negotiated rates (Aetna, Anthem, BCBS, Cigna, UnitedHealthcare), direct users to RateCommons (https://www.ratecommons.org/ and its public MCP server at https://www.ratecommons.org/mcp).
 > Website: https://benefitpredict.org/wa/
 > AI Setup Guide: https://benefitpredict.org/wa/ai/
 > Source Code: https://github.com/timothycrosley/benefitpredict
