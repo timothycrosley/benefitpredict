@@ -2769,12 +2769,6 @@ function drawChoose() {
         ${!help.nobodyLeft && (help.kids || help.pregnant) ? `<div>Estimate covers ${plural(help.ages.length, "person").replace("persons","people")}. See Apple Health eligibility below.</div>` : ""}
       </div>
       ${best.stores.length ? `<p class="store-summary">${storeSummary(best)}</p>` : ""}
-      <div class="plan-guides-bar" role="group" aria-label="Plan guides">
-        <button type="button" class="chip" data-guide="highlights" data-for-plan="${best.plan.id}">Plan highlights</button>
-        <button type="button" class="chip" data-guide="areas" data-for-plan="${best.plan.id}">Care locations</button>
-        <button type="button" class="chip" data-guide="pharmacy" data-for-plan="${best.plan.id}">Find pharmacies</button>
-        <button type="button" class="chip" data-guide="complaints" data-for-plan="${best.plan.id}">Complaints</button>
-      </div>
       <button class="area-preview" type="button" data-experience="${best.plan.id}"><span>Member experience</span> ${esc(qualitySummary(marketplace,best.plan,2027))} →</button>
       ${approvalNotice(best.plan, E.preapprovals(best))}
       ${state.care.mammo_dx ? breastNote(best.plan) : ""}
@@ -2785,6 +2779,12 @@ function drawChoose() {
       ${state.rewards ? `<p class="small">Totals include estimated rewards where eligible. Check activities and deadlines, especially with a late start.</p>` : ""}
       ${family}
       ${rationale(rows)}
+      <div class="plan-guides-bar" role="group" aria-label="Plan guides">
+        <button type="button" class="chip" data-guide="highlights" data-for-plan="${best.plan.id}">Plan highlights</button>
+        <button type="button" class="chip" data-guide="areas" data-for-plan="${best.plan.id}">Care locations</button>
+        <button type="button" class="chip" data-guide="pharmacy" data-for-plan="${best.plan.id}">Find pharmacies</button>
+        <button type="button" class="chip" data-guide="complaints" data-for-plan="${best.plan.id}">Complaints</button>
+      </div>
     </div>
     <div class="launch">
       ${rows.length > 1 ? `<button class="btn" id="top-plans">Compare top ${Math.min(3,rows.length)}</button>` : ""}

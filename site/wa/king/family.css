@@ -897,6 +897,11 @@ body { padding-bottom: 24px; }
   gap: 8px;
   margin: 12px 0 14px;
 }
+.best .plan-guides-bar {
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid rgb(255 255 255 / .18);
+}
 .best .plan-guides-bar .chip {
   color: #ffffff;
   border-color: rgb(255 255 255 / .55);
