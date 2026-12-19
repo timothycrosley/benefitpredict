@@ -1074,50 +1074,44 @@ function drawHouseholdTotal() {
   const scale = { min: totalScaleMin, max: totalScaleMax, span: Math.max(1, totalScaleMax - totalScaleMin) };
   const peopleLabel = plural(state.people.length, "person").replace("persons", "people");
 
-  bar.hidden = false;
-  bar.classList.toggle("is-collapsed", dockCollapsed);
-
-  if (dockCollapsed) {
-    bar.innerHTML = `<div class="hh-dock-mini">
-      <strong>2027 household est. ${esc(usd0(estimated))}</strong>
-      <span class="muted">(${esc(peopleLabel)} · ${esc(usd0(least))}–${unbounded ? "unbounded" : esc(usd0(most))})</span>
-      <button type="button" class="hh-dock-toggle" data-dock-toggle="1" aria-expanded="false">Expand ▴</button>
-    </div>`;
-  } else {
-    const SHARE_COLORS = ["#096c60", "#3b82b6", "#d97706", "#7c5cbf", "#c25134", "#2d8a68"];
-    let shareStrip = "";
-    if (state.people.length > 1) {
-      const entries = state.people.map((p, i) => {
-        const info = perPerson.get(p.id) || { plan: "", est: "—", amount: 0 };
-        return { label: personLabel(p, i), color: SHARE_COLORS[i % SHARE_COLORS.length], ...info };
-      });
-      const totalAmt = entries.reduce((s, e) => s + e.amount, 0);
-      const barSegs = totalAmt > 0
-        ? entries.filter(e => e.amount > 0).map(e => {
-            const pct = (e.amount / totalAmt) * 100;
-            return `<span class="hh-share-seg" style="width:${pct.toFixed(1)}%;background:${e.color}" title="${esc(e.label)}: ${esc(e.est)} (${Math.round(pct)}%)"></span>`;
-          }).join("")
-        : `<span class="hh-share-seg is-zero" style="width:100%"></span>`;
-      const legend = entries.map(e => {
-        const pct = totalAmt > 0 && e.amount > 0 ? ` <span class="muted">(${Math.round((e.amount / totalAmt) * 100)}%)</span>` : "";
-        return `<span class="hh-share-item" title="${esc(e.plan)}"><i style="background:${e.amount > 0 ? e.color : "#cbd5e1"}"></i>${esc(e.label)} <b>${esc(e.est)}</b>${pct}</span>`;
-      }).join("");
-      shareStrip = `<div class="hh-dock-shares" aria-label="Estimated cost share by person">
-        <div class="hh-share-bar" aria-hidden="true">${barSegs}</div>
-        <div class="hh-share-legend">${legend}</div>
-      </div>`;
-    }
-
-    bar.innerHTML = `<div class="hh-total-head">
-        <div class="hh-total-title">
-          <strong>Household 2027 (${esc(peopleLabel)})</strong>
-          <span class="hh-total-notes muted">${esc(notes.join(" · "))}</span>
-        </div>
-        <button type="button" class="hh-dock-toggle" data-dock-toggle="1" aria-expanded="true">Minimize ▾</button>
-      </div>
-      ${rangeBar({ best: least, expected: estimated, worst: most, unbounded }, scale, { showLabels: true })}
-      ${shareStrip}`;
+  const SHARE_COLORS = ["#096c60", "#3b82b6", "#d97706", "#7c5cbf", "#c25134", "#2d8a68"];
+  let popoverHtml = "";
+  if (state.people.length > 1 || notes.length) {
+    const entries = state.people.map((p, i) => {
+      const info = perPerson.get(p.id) || { plan: "", est: "—", amount: 0 };
+      return { label: personLabel(p, i), color: SHARE_COLORS[i % SHARE_COLORS.length], ...info };
+    });
+    const totalAmt = entries.reduce((s, e) => s + e.amount, 0);
+    const barSegs = totalAmt > 0
+      ? entries.filter(e => e.amount > 0).map(e => {
+          const pct = (e.amount / totalAmt) * 100;
+          return `<span class="hh-share-seg" style="width:${pct.toFixed(1)}%;background:${e.color}"></span>`;
+        }).join("")
+      : `<span class="hh-share-seg is-zero" style="width:100%"></span>`;
+    const rows = state.people.length > 1
+      ? `<div class="hh-share-bar" aria-hidden="true">${barSegs}</div>
+         <ul class="hh-pop-list">${entries.map(e => {
+           const pct = totalAmt > 0 && e.amount > 0 ? ` (${Math.round((e.amount / totalAmt) * 100)}%)` : "";
+           return `<li><span class="hh-pop-who"><i style="background:${e.amount > 0 ? e.color : "#cbd5e1"}"></i><strong>${esc(e.label)}</strong> <span class="muted">${esc(e.plan)}</span></span><span class="hh-pop-amt">${esc(e.est)}<span class="muted">${esc(pct)}</span></span></li>`;
+         }).join("")}</ul>`
+      : `<p class="small muted" style="margin:0">${esc(notes.join(" · "))}</p>`;
+    popoverHtml = `<div class="hh-dock-popover" role="region" aria-label="Household cost breakdown">${rows}</div>`;
   }
+
+  bar.hidden = false;
+  bar.classList.remove("is-collapsed");
+  bar.classList.toggle("is-open", dockCollapsed);
+  bar.innerHTML = `${popoverHtml}
+    <div class="hh-dock-line" tabindex="0">
+      <strong class="hh-dock-title">Household 2027 <span class="muted">(${esc(peopleLabel)})</span></strong>
+      <div class="hh-dock-range">${rangeBar({ best: least, expected: estimated, worst: most, unbounded }, scale, { showLabels: true })}</div>
+      <span class="hh-dock-nums">
+        <span class="muted">Least</span> <b>${esc(usd0(least))}</b>
+        <span class="muted">· Est.</span> <b class="hh-est-val">${esc(usd0(estimated))}</b>
+        <span class="muted">· Most</span> <b>${unbounded ? "unbounded" : esc(usd0(most))}</b>
+      </span>
+      <button type="button" class="hh-dock-mobile-toggle" data-dock-toggle="1" aria-expanded="${dockCollapsed}">${dockCollapsed ? "Hide ▾" : "Breakdown ▴"}</button>
+    </div>`;
 
   bar.querySelector("[data-dock-toggle]")?.addEventListener("click", () => {
     dockCollapsed = !dockCollapsed;
