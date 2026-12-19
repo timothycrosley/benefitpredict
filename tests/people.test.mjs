@@ -9,6 +9,7 @@ import {
   isAppleHealthEligible,
   marketplacePeople,
   migrateLegacyHousehold,
+  personCompletedForYear,
   personProgressForYear,
   personStatusBadge,
 } from "../site/wa/king/people.js";
@@ -158,6 +159,16 @@ test("migrateLegacyHousehold preserves saved spending, plan selection, and avoid
   assert.equal(personProgressForYear(crossYear[0], 2026).met, 1200);
   assert.equal(personProgressForYear(crossYear[0], 2027).paid, 0);
   assert.equal(personProgressForYear(crossYear[0], 2027).met, null);
+
+  // Cross-year completed checklist isolation: 2026 completed MRI stays in 2026, not 2027
+  const p2026 = createPerson({
+    id: "p26",
+    age: 40,
+    selectedPlan: { kind: "market", id: "87718WA2170004", year: 2026 },
+    completedByYear: { 2026: { mri_knee: { items: [{ paid: 392.24 }] } }, 2027: {} },
+  });
+  assert.equal(personCompletedForYear(p2026, 2026).mri_knee.items.length, 1);
+  assert.deepEqual(personCompletedForYear(p2026, 2027), {});
 });
 
 test("simulate honors per-member starting family deductibles and preserves uncovered costs above OOP max", () => {

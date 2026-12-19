@@ -540,9 +540,9 @@ body { padding-bottom: 24px; }
     color: rgb(255 255 255 / .88);
   }
   .person-tab[aria-selected="true"] .p-badge {
-    background: rgb(255 255 255 / .2);
-    color: var(--on-brand);
-    border-color: transparent;
+    background: #064840;
+    color: #ffffff;
+    border-color: rgb(255 255 255 / .35);
   }
   .person-add {
     min-height: 36px;

@@ -17,7 +17,7 @@ import { householdError, parseAges } from "./inputs.js?v=17dc044e63";
 import * as E from "./engine.js?v=20261218bb";
 import { appleCompareView, appleEstimate, appleId, appleOptions, applePanel, applePlan, appleValue, appleWhere, coverageGroups, formatAges, groupSwitcher, kidsMonthlyPremium } from "./apple-plan.js?v=20261218bk";
 import { createCodeReader, guessBenefitRow, parseCodeQuery, renderCodeClinics, renderCodeEob, searchIndex } from "./code-lookup.js?v=40bbf24d6c";
-import { activePerson, activePregnancies, cleanPeople, createPerson, hasSelectedCoverage, isAppleHealthEligible, marketplacePeople, migrateLegacyHousehold, personLabel, personProgressForYear, personStatusBadge } from "./people.js?v=20261218bl";
+import { activePerson, activePregnancies, cleanPeople, createPerson, hasSelectedCoverage, isAppleHealthEligible, marketplacePeople, migrateLegacyHousehold, personCompletedForYear, personLabel, personProgressForYear, personStatusBadge } from "./people.js?v=20261218bn";
 import { fetchWorkplaceRate, findWorkplacePlans, renderWorkplaceEob, renderWorkplaceWhere } from "./ratecommons.js";
 import { billSplitBar, checklistProgressBar, costCompositionBar, fplThermometer, spendingJourney } from "./visuals.js?v=20261218af";
 import { openGuidedWizard } from "./wizard.js?v=20261218ax";
@@ -652,29 +652,39 @@ function updatePersonSectionHeaders() {
   }
 }
 
-function completedCount(person, id) {
-  const rec = person?.completed?.[id];
+function personCompletedMap(person, year = state.year) {
+  const yr = Number(year) === 2026 ? 2026 : 2027;
+  if (!person.completedByYear) {
+    person.completedByYear = { 2026: { ...personCompletedForYear(person, 2026) }, 2027: { ...personCompletedForYear(person, 2027) } };
+  }
+  if (!person.completedByYear[yr]) person.completedByYear[yr] = {};
+  if (yr === state.year) person.completed = person.completedByYear[yr];
+  return person.completedByYear[yr];
+}
+
+function completedCount(person, id, year = state.year) {
+  const rec = personCompletedForYear(person, year)?.[id];
   if (!rec) return 0;
   return Array.isArray(rec.items) ? rec.items.length : (Number(rec.done) || 0);
 }
 
-function completedPaidTotal(person) {
+function completedPaidTotal(person, year = state.year) {
   let sum = 0;
-  for (const rec of Object.values(person?.completed || {})) {
+  for (const rec of Object.values(personCompletedForYear(person, year) || {})) {
     if (Array.isArray(rec?.items)) sum += rec.items.reduce((a, x) => a + (Number(x?.paid) || 0), 0);
     else sum += Number(rec?.paid) || 0;
   }
   return Math.round(sum * 100) / 100;
 }
 
-function groupBasket(members, skip = [], remainingOnly = false) {
+function groupBasket(members, skip = [], remainingOnly = false, year = 2027) {
   const skipSet = new Set(skip);
   const out = [];
   members.forEach((p, idx) => {
     const c = p.care || {};
     for (const [id, qty] of Object.entries(c)) {
       if (skipSet.has(id) || !items.has(id) || !qty) continue;
-      const rem = remainingOnly ? Math.max(0, qty - completedCount(p, id)) : qty;
+      const rem = remainingOnly ? Math.max(0, qty - completedCount(p, id, year)) : qty;
       if (!rem) continue;
       out.push({ item: items.get(id), qty: rem, person: idx });
     }
@@ -982,9 +992,9 @@ function drawHouseholdTotal() {
       const hasProgress = planKey !== "shopping" && members.some((m, idx) => {
         if (m.selectedPlan?.year === 2026) return false;
         const pr = memberProgress[idx];
-        return (Number(pr.paid) || 0) > 0 || pr.met != null || (Number(pr.rxDeductible) || 0) > 0 || Object.keys(m.completed || {}).length > 0;
+        return (Number(pr.paid) || 0) > 0 || pr.met != null || (Number(pr.rxDeductible) || 0) > 0 || Object.keys(personCompletedForYear(m, 2027)).length > 0;
       });
-      const subBasket = groupBasket(members, skip, hasProgress);
+      const subBasket = groupBasket(members, skip, hasProgress, 2027);
       const paidSoFar = hasProgress ? memberProgress.reduce((s, pr) => s + (Number(pr.paid) || 0), 0) : 0;
       const startOpt = hasProgress ? { start: members.length === 1 ? memberProgress[0] : memberProgress } : {};
       const { rows } = E.rankPlans(book, subBasket, h, { ...options, ...startOpt, help: subHelp });
@@ -1006,9 +1016,9 @@ function drawHouseholdTotal() {
         if (members.length > 1) {
           const mHelp = E.subgroupHelp(book.plans, covered, [m.age]);
           const mPr = m.id === state.activePersonId && state.year === 2027 ? mine(2027) : personProgressForYear(m, 2027);
-          const mHasProg = planKey !== "shopping" && m.selectedPlan?.year !== 2026 && ((mPr.paid || 0) > 0 || mPr.met != null || Object.keys(m.completed || {}).length > 0);
+          const mHasProg = planKey !== "shopping" && m.selectedPlan?.year !== 2026 && ((mPr.paid || 0) > 0 || mPr.met != null || Object.keys(personCompletedForYear(m, 2027)).length > 0);
           const mPaid = mHasProg ? (Number(mPr.paid) || 0) : 0;
-          const mBasket = groupBasket([m], skip, mHasProg);
+          const mBasket = groupBasket([m], skip, mHasProg, 2027);
           const mStart = mHasProg ? { start: mPr } : {};
           const mRanked = E.rankPlans(book, mBasket, h, { ...options, ...mStart, help: mHelp }).rows;
           const mRow = mRanked.find(r => r.plan.id === chosen.plan.id) || mRanked[0];
@@ -1219,7 +1229,7 @@ function drawPlanChecklist(person) {
   const idx = state.people.findIndex(p => p.id === person.id);
   const label = personLabel(person, idx);
   const careMap = person.care || {};
-  const completed = person.completed || (person.completed = {});
+  const completed = personCompletedMap(person, state.year);
   const entries = Object.entries(careMap).filter(([id, qty]) => items.has(id) && qty > 0);
   const availableToAdd = [...items.values()]
     .filter(it => !careMap[it.id])
@@ -1379,7 +1389,7 @@ function drawPlanYearEstimate(person) {
   const subHelp = E.subgroupHelp(book.plans, covered, subAges);
   const skip = covered.pregnant && !covered.nobodyLeft ? Object.keys(groupCareCounts(members)).filter(id => PREGNANCY_CARE.has(id)) : [];
   const is2027Plan = state.year === 2027;
-  const remBasket = groupBasket(members, skip, is2027Plan);
+  const remBasket = groupBasket(members, skip, is2027Plan, 2027);
   const memberProgress = members.map(m => (m.id === person.id && is2027Plan ? mine(2027) : personProgressForYear(m, 2027)));
   const paidSoFar = memberProgress.reduce((s, pr) => s + (Number(pr.paid) || 0), 0);
   const st = activeFamilyStanding(plan, design);
@@ -2648,7 +2658,7 @@ function drawChoose() {
   const active = currentPerson();
   const activeIsApple = active.coverage === "market" && personAppleEligible(active);
   const skip = covered.pregnant && !covered.nobodyLeft ? Object.keys(state.care).filter((id) => PREGNANCY_CARE.has(id)) : [];
-  renderFamily(state, ui, covered, items, skip);
+  renderFamily(state, ui, { ...covered, ages: [active.age] }, items, skip);
   save();
   if (activeIsApple && appleHealth) {
     const appleMembers = state.people.filter(p => p.coverage === "market" && personAppleEligible(p));
@@ -3432,17 +3442,19 @@ function wire() {
       const person = currentPerson();
       const nextQty = (state.care[id] || 0) + delta;
       if (nextQty <= 0) {
-        const prevItems = person.completed?.[id]?.items || [];
+        const comp = personCompletedMap(person, state.year);
+        const prevItems = comp[id]?.items || [];
         const prevPaid = prevItems.reduce((a, x) => a + (Number(x?.paid) || 0), 0);
         if (prevPaid > 0 && person.coverage === "market" && !ui.apple) {
           setMine({ paid: Math.max(0, Math.round(((mine().paid || 0) - prevPaid) * 100) / 100) });
           $("paid").value = mine().paid || "";
         }
         delete state.care[id];
-        if (person.completed) delete person.completed[id];
+        delete comp[id];
       } else {
         state.care[id] = Math.min(365, nextQty);
-        const curItems = person.completed?.[id]?.items;
+        const comp = personCompletedMap(person, state.year);
+        const curItems = comp[id]?.items;
         if (Array.isArray(curItems) && curItems.length > state.care[id]) {
           const removed = curItems.splice(state.care[id]);
           const removedPaid = removed.reduce((a, x) => a + (Number(x?.paid) || 0), 0);
@@ -3450,7 +3462,7 @@ function wire() {
             setMine({ paid: Math.max(0, Math.round(((mine().paid || 0) - removedPaid) * 100) / 100) });
             $("paid").value = mine().paid || "";
           }
-          if (!curItems.length) delete person.completed[id];
+          if (!curItems.length) delete comp[id];
         }
       }
       person.care = { ...state.care };
@@ -3466,15 +3478,15 @@ function wire() {
   });
   $("plan-care-checklist").addEventListener("change", (e) => {
     const person = currentPerson();
-    if (!person.completed) person.completed = {};
+    const comp = personCompletedMap(person, state.year);
     const checkId = e.target.dataset.checkDone;
     if (!checkId) return;
     const slotIdx = Number(e.target.dataset.checkIdx) || 0;
-    const list = Array.isArray(person.completed[checkId]?.items) ? person.completed[checkId].items : [];
+    const list = Array.isArray(comp[checkId]?.items) ? comp[checkId].items : [];
     if (e.target.checked) {
       const estPaid = estimateChecklistCost(person, checkId, 1);
       list.push({ paid: estPaid });
-      person.completed[checkId] = { items: list };
+      comp[checkId] = { items: list };
       if (estPaid > 0 && person.coverage === "market" && !ui.apple) {
         setMine({ paid: Math.round(((mine().paid || 0) + estPaid) * 100) / 100 });
         $("paid").value = mine().paid || "";
@@ -3490,8 +3502,8 @@ function wire() {
     } else {
       const removed = list.splice(Math.min(slotIdx, list.length - 1), 1)[0];
       const prevPaid = Number(removed?.paid) || 0;
-      if (list.length) person.completed[checkId] = { items: list };
-      else delete person.completed[checkId];
+      if (list.length) comp[checkId] = { items: list };
+      else delete comp[checkId];
       if (prevPaid > 0 && person.coverage === "market" && !ui.apple) {
         setMine({ paid: Math.max(0, Math.round(((mine().paid || 0) - prevPaid) * 100) / 100) });
         $("paid").value = mine().paid || "";
@@ -3509,7 +3521,7 @@ function wire() {
     if (!paidId) return;
     const slotIdx = Number(e.target.dataset.checkIdx) || 0;
     const person = currentPerson();
-    const list = person.completed?.[paidId]?.items;
+    const list = personCompletedMap(person, state.year)?.[paidId]?.items;
     if (!Array.isArray(list) || !list[slotIdx]) return;
     const prev = Number(list[slotIdx].paid) || 0;
     const next = Math.max(0, Number(e.target.value) || 0);

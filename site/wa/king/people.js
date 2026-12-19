@@ -41,6 +41,8 @@ export function createPerson(overrides = {}, index = 0) {
   const progress = cleanProgress(overrides.progress);
   const fallbackYear = selectedPlan?.kind === "market" ? (selectedPlan.year === 2026 ? 2026 : 2027) : 2027;
   const progressByYear = cleanProgressByYear(overrides.progressByYear, progress, fallbackYear);
+  const completed = cleanCompleted(overrides.completed);
+  const completedByYear = cleanCompletedByYear(overrides.completedByYear, completed, fallbackYear);
   return {
     id: typeof overrides.id === "string" && overrides.id ? overrides.id : `p${Date.now().toString(36)}${index}`,
     name: typeof overrides.name === "string" ? overrides.name.slice(0, 40) : "",
@@ -54,7 +56,8 @@ export function createPerson(overrides = {}, index = 0) {
     progressByYear,
     care: overrides.care && typeof overrides.care === "object" ? { ...overrides.care } : null,
     careGrouping: overrides.careGrouping && typeof overrides.careGrouping === "object" ? overrides.careGrouping : null,
-    completed: cleanCompleted(overrides.completed),
+    completed: completedByYear[fallbackYear],
+    completedByYear,
     keep: Array.isArray(overrides.keep) ? overrides.keep.map((k) => ({ ...k })) : null,
   };
 }
@@ -121,6 +124,28 @@ export function cleanWorkplaceBenefits(raw) {
     oopMax: num(raw?.oopMax, 99999),
     copay: num(raw?.copay, 9999),
   };
+}
+
+export function cleanCompletedByYear(rawByYear, fallbackCompleted = null, fallbackYear = 2027) {
+  const out = { 2026: {}, 2027: {} };
+  if (rawByYear && typeof rawByYear === "object") {
+    if (rawByYear[2026]) out[2026] = cleanCompleted(rawByYear[2026]);
+    if (rawByYear[2027]) out[2027] = cleanCompleted(rawByYear[2027]);
+    return out;
+  }
+  if (fallbackCompleted && Object.keys(fallbackCompleted).length) {
+    const yr = fallbackYear === 2026 ? 2026 : 2027;
+    out[yr] = cleanCompleted(fallbackCompleted);
+  }
+  return out;
+}
+
+export function personCompletedForYear(person, year = 2027) {
+  const yr = Number(year) === 2026 ? 2026 : 2027;
+  if (person?.completedByYear?.[yr]) return person.completedByYear[yr];
+  const selYr = person?.selectedPlan?.kind === "market" ? (person.selectedPlan.year === 2026 ? 2026 : 2027) : 2027;
+  if (person?.completed && selYr === yr) return person.completed;
+  return {};
 }
 
 export function cleanProgress(raw) {
