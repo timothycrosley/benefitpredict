@@ -810,10 +810,15 @@ function drawPeopleBar() {
       ? `<span class="p-badge">${p.pregnant === "now" ? "Pregnant" : "Postpartum"}</span>`
       : "";
     const statusTag = includeStatusBadge ? `<span class="p-badge">${esc(personStatusBadge(p))}</span>` : "";
+    const closeSlot = state.people.length > 1
+      ? (selectedTab
+        ? `<span role="button" tabindex="0" class="tab-close" data-tab-remove="${esc(p.id)}" aria-label="Remove ${esc(personLabel(p, i))}" title="Remove ${esc(personLabel(p, i))}">×</span>`
+        : `<span class="tab-close-spacer" aria-hidden="true"></span>`)
+      : "";
     return `<button type="button" role="tab" class="person-tab" data-person="${esc(p.id)}" aria-selected="${selectedTab}">
       <span>${esc(personLabel(p, i))}</span>
       <span class="p-meta">age ${p.age}</span>
-      ${statusTag}${pregTag}
+      ${statusTag}${pregTag}${closeSlot}
     </button>`;
   };
   const groupMap = new Map();
@@ -3643,7 +3648,22 @@ function wire() {
       refreshActivePerson(false);
     }
   });
+  $("people-tabs").addEventListener("keydown", (e) => {
+    const removeBtn = e.target.closest("[data-tab-remove]");
+    if (removeBtn && (e.key === "Enter" || e.key === " ")) {
+      e.preventDefault();
+      e.stopPropagation();
+      removePersonById(removeBtn.dataset.tabRemove);
+    }
+  });
   $("people-tabs").addEventListener("click", (e) => {
+    const removeBtn = e.target.closest("[data-tab-remove]");
+    if (removeBtn) {
+      e.stopPropagation();
+      e.preventDefault();
+      removePersonById(removeBtn.dataset.tabRemove);
+      return;
+    }
     let id = e.target.closest("[data-person]")?.dataset.person;
     if (!id) {
       const group = e.target.closest("[data-group-first]");

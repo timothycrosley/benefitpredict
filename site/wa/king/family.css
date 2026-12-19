@@ -403,6 +403,24 @@ body { padding-bottom: 24px; }
   color: var(--brand);
   border-color: rgb(9 108 96 / .3);
 }
+.tab-close,
+.tab-close-spacer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-left: 2px;
+  border-radius: 50%;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1;
+}
+.tab-close:hover {
+  background: var(--owe-tint);
+  color: var(--owe);
+}
+.tab-close-spacer { pointer-events: none; }
 .undo-toast {
   display: flex;
   align-items: center;
@@ -428,6 +446,7 @@ body { padding-bottom: 24px; }
 }
 .undo-dismiss:hover { background: rgb(0 0 0 / .08); color: var(--ink); }
 @media (max-width: 720px) {
+  .tab-close, .tab-close-spacer { display: none; }
   .people-tabs-bar { padding: 8px 0 10px; }
   .people-tabs-row { align-items: center; gap: 8px; }
   .people-tabs { align-items: center; gap: 8px 12px; }
