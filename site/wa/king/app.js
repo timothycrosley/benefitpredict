@@ -1020,6 +1020,7 @@ function drawHouseholdTotal() {
         perPerson.set(m.id, {
           plan: planKey !== "shopping" ? short : `${short} (est.)`,
           est: usd0(pEst),
+          amount: Math.max(0, pEst),
         });
       }
     }
@@ -1039,7 +1040,7 @@ function drawHouseholdTotal() {
     for (const m of appleMembers) {
       const mShare = m.age < 19 && kidsCount > 0 ? ahYear / kidsCount : 0;
       const selName = m.selectedPlan?.kind === "apple" ? (applePlan(appleHealth, m.selectedPlan.id)?.name || "Apple Health") : "Apple Health";
-      perPerson.set(m.id, { plan: selName, est: `${usd0(mShare)}/yr` });
+      perPerson.set(m.id, { plan: selName, est: usd0(mShare), amount: Math.max(0, mShare) });
     }
   }
 
@@ -1055,7 +1056,8 @@ function drawHouseholdTotal() {
     for (const m of uninsuredMembers) {
       const mu = estimateUninsured(groupBasket([m], [], true), care.facility);
       const mp = completedPaidTotal(m);
-      perPerson.set(m.id, { plan: "Uninsured", est: `${usd0(mu.expected + mp)}+` });
+      const amt = Math.max(0, mu.expected + mp);
+      perPerson.set(m.id, { plan: "Uninsured", est: `${usd0(amt)}+`, amount: amt });
     }
   }
 
@@ -1063,7 +1065,7 @@ function drawHouseholdTotal() {
     notes.push(`+ ${wpMembers.length} workplace (employer premium not included)`);
     for (const m of wpMembers) {
       const wpName = m.workplace?.payerName || "Workplace plan";
-      perPerson.set(m.id, { plan: wpName, est: "Employer" });
+      perPerson.set(m.id, { plan: wpName, est: "Employer", amount: 0 });
     }
   }
 
@@ -1082,47 +1084,44 @@ function drawHouseholdTotal() {
       <button type="button" class="hh-dock-toggle" data-dock-toggle="1" aria-expanded="false">Expand ▴</button>
     </div>`;
   } else {
-    const breakdown = state.people.length > 1
-      ? `<div class="hh-dock-people" role="list" aria-label="Estimated 2027 cost by person">${state.people.map((p, i) => {
-          const info = perPerson.get(p.id) || { plan: "", est: "—" };
-          const active = p.id === state.activePersonId;
-          return `<button type="button" class="hh-dock-person${active ? " is-active" : ""}" data-dock-person="${esc(p.id)}" aria-current="${active ? "true" : "false"}">
-            <span class="hh-dock-person-top"><strong>${esc(personLabel(p, i))}</strong><span class="hh-dock-est">${esc(info.est)}</span></span>
-            <span class="hh-dock-plan">${esc(info.plan)}</span>
-          </button>`;
-        }).join("")}</div>`
-      : "";
+    const SHARE_COLORS = ["#096c60", "#3b82b6", "#d97706", "#7c5cbf", "#c25134", "#2d8a68"];
+    let shareStrip = "";
+    if (state.people.length > 1) {
+      const entries = state.people.map((p, i) => {
+        const info = perPerson.get(p.id) || { plan: "", est: "—", amount: 0 };
+        return { label: personLabel(p, i), color: SHARE_COLORS[i % SHARE_COLORS.length], ...info };
+      });
+      const totalAmt = entries.reduce((s, e) => s + e.amount, 0);
+      const barSegs = totalAmt > 0
+        ? entries.filter(e => e.amount > 0).map(e => {
+            const pct = (e.amount / totalAmt) * 100;
+            return `<span class="hh-share-seg" style="width:${pct.toFixed(1)}%;background:${e.color}" title="${esc(e.label)}: ${esc(e.est)} (${Math.round(pct)}%)"></span>`;
+          }).join("")
+        : `<span class="hh-share-seg is-zero" style="width:100%"></span>`;
+      const legend = entries.map(e => {
+        const pct = totalAmt > 0 && e.amount > 0 ? ` <span class="muted">(${Math.round((e.amount / totalAmt) * 100)}%)</span>` : "";
+        return `<span class="hh-share-item" title="${esc(e.plan)}"><i style="background:${e.amount > 0 ? e.color : "#cbd5e1"}"></i>${esc(e.label)} <b>${esc(e.est)}</b>${pct}</span>`;
+      }).join("");
+      shareStrip = `<div class="hh-dock-shares" aria-label="Estimated cost share by person">
+        <div class="hh-share-bar" aria-hidden="true">${barSegs}</div>
+        <div class="hh-share-legend">${legend}</div>
+      </div>`;
+    }
 
     bar.innerHTML = `<div class="hh-total-head">
         <div class="hh-total-title">
-          <strong>Household 2027 estimate (${esc(peopleLabel)})</strong>
+          <strong>Household 2027 (${esc(peopleLabel)})</strong>
           <span class="hh-total-notes muted">${esc(notes.join(" · "))}</span>
         </div>
         <button type="button" class="hh-dock-toggle" data-dock-toggle="1" aria-expanded="true">Minimize ▾</button>
       </div>
       ${rangeBar({ best: least, expected: estimated, worst: most, unbounded }, scale, { showLabels: true })}
-      ${breakdown}`;
+      ${shareStrip}`;
   }
 
   bar.querySelector("[data-dock-toggle]")?.addEventListener("click", () => {
     dockCollapsed = !dockCollapsed;
     drawHouseholdTotal();
-  });
-  bar.querySelectorAll("[data-dock-person]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const pid = btn.dataset.dockPerson;
-      if (pid && pid !== state.activePersonId) {
-        saveActivePersonCare();
-        state.activePersonId = pid;
-        loadActivePersonCare();
-        ui.rcSearch = { loading: false, results: [], error: "", query: "" };
-        ui.rcRate = null;
-        syncFromPeople();
-        applyActivePersonPlan();
-        fillInputs();
-        drawMode();
-      }
-    });
   });
 }
 
