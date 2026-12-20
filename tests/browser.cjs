@@ -150,7 +150,7 @@ async function checkCounties(browser) {
     await audit(page,"Clark County quotes");
     await page.click('a[href="./"]');
     await page.click(".county");
-    await page.click('a[href="./grays-harbor/"]');
+    await page.click('.directory a[href="./grays-harbor/"]');
     await page.waitForSelector(".best h2");
     assert.equal(await page.inputValue("#income"),"");
   }
