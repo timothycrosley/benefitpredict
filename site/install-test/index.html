@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; manifest-src blob: data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; manifest-src blob: data:; worker-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="theme-color" content="#09504c">
   <link rel="apple-touch-icon" href="/offline/icon-192.png">
   <link rel="icon" href="/offline/icon-192.png">
@@ -23,6 +23,7 @@
     ol { padding-left:1.3rem } li { margin:.5rem 0 }
     small, footer { color:#506862; font-size:.88rem }
     a { color:#09504c; font-weight:600; display:inline-block; padding:.5rem .4rem }
+    button { font:inherit; color:#09504c; background:white; border:1px solid; border-radius:8px; padding:.5rem; }
     footer a { padding:0 }
     a[aria-current] { background:#d6eee5; text-decoration:none; border-radius:8px }
     [hidden] { display:none }
@@ -31,7 +32,7 @@
 <body>
 <main>
   <header><img width="38" height="38" src="/offline/icon-192.png" alt="">BenefitPredict</header>
-  <h1>Home Screen installation test</h1>
+  <h1>Home Screen cookie test</h1>
   <article role="status">
     <h2 id="result">Checking this browser…</h2>
     <p id="detail"></p>
@@ -41,15 +42,16 @@
     <ol>
       <li>In Safari, tap <b>Share → Add to Home Screen</b>.</li>
       <li>Leave <b>Open as Web App</b> on if shown. Tap <b>Add</b>.</li>
-      <li>Open the new icon while online. Compare the test number with the one above.</li>
+      <li>Open the new icon once while online. Note the result before closing it. The key is single-use.</li>
     </ol>
     <nav aria-label="Sample size">Sample size <a href="?size=512">512 B</a> <a href="?size=4096">4 KB</a> <a href="?size=16384">16 KB</a></nav>
     <p><a id="alternate"></a></p>
+    <button id="clear" type="button">Clear this test cookie in Safari</button>
   </section>
   <footer>This test uses a fictional household. It never reads your saved plans, care history or spending. Results stay on this screen. Remove the test icon when finished.
     <p class="project-credit">Made in Seattle by <a href="https://timothycrosley.com">Timothy Crosley</a>. <a href="https://github.com/timothycrosley/benefitpredict/fork">Fork the project</a>.</p>
   </footer>
 </main>
-<script src="./test.js"></script>
+<script src="./test.js?v=cookie1"></script>
 </body>
 </html>

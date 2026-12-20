@@ -13,28 +13,38 @@ function report(title, detail, context = '') {
   el('context').textContent = context;
 }
 
-// A non-exportable test key lets us distinguish a lost fragment from a
-// successful handoff to an isolated storage container. One key per profile.
-async function testKey(create) {
-  const db = await new Promise((resolve, reject) => {
-    const request = indexedDB.open('bp-manifest-probe-v1', 1);
-    request.onupgradeneeded = () => request.result.createObjectStore('test');
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
+// Fictional samples ONLY. A cookie path limits when the browser sends it,
+// but isn't a security boundary. Never use this to store a household key.
+// The cookie's path has no page or assets. A worker can read that scope
+// via Cookie Store without navigating there or issuing a network request.
+function writeCookie(id, value, seconds) {
+  const path = base.pathname + 'cookie-worker.js/probe/' + id + '/';
+  document.cookie = '__Secure-bp_probe=' + value + '; Secure; SameSite=Strict; Path=' + path + '; Max-Age=' + seconds;
+}
+
+async function readCookie(id) {
+  await navigator.serviceWorker.register('./cookie-worker.js');
+  const registration = await navigator.serviceWorker.ready;
+  return new Promise((resolve, reject) => {
+    const {port1,port2} = new MessageChannel();
+    const timeout = setTimeout(() => { port1.close(); reject(Error('Worker timeout')); }, 6000);
+    port1.onmessage = ({data}) => {
+      clearTimeout(timeout);
+      port1.close();
+      if (data.error) reject(Error(data.error));
+      else resolve(data.value);
+    };
+    registration.active.postMessage(id, [port2]);
   });
-  try {
-    const candidate = create && await crypto.subtle.generateKey({name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
-    return await new Promise((resolve, reject) => {
-      const tx = db.transaction('test', create ? 'readwrite' : 'readonly');
-      const store = tx.objectStore('test');
-      const read = store.get('key');
-      read.onsuccess = () => {
-        if (!read.result && candidate) store.put(candidate, 'key');
-      };
-      tx.oncomplete = () => resolve(read.result || candidate);
-      tx.onabort = () => reject(tx.error);
-    });
-  } finally { db.close(); }
+}
+
+async function consumeCookie(id) {
+  const value = await readCookie(id);
+  if (value) {
+    writeCookie(id, '', 0);
+    if (await readCookie(id)) throw Error('Cookie deletion failed');
+  }
+  return value;
 }
 
 const encode = bytes => btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/, '');
@@ -47,15 +57,24 @@ async function number(bytes) {
 
 async function prepare() {
   const params = new URLSearchParams(location.search);
-  const size = sizes.find(n => String(n) === params.get('size')) || 512;
+  const size = sizes.find(n => String(n) === params.get('size')) || 16384;
   const inline = params.get('format') === 'data';
-  const key = await testKey(true);
+  const key = await crypto.subtle.generateKey({name:'AES-GCM',length:256}, true, ['encrypt','decrypt']);
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const encrypted = await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, new TextEncoder().encode(sample(size)));
   const bytes = new Uint8Array([...iv, ...new Uint8Array(encrypted)]);
   const id = await number(bytes);
+  const raw = encode(new Uint8Array(await crypto.subtle.exportKey('raw', key)));
+  writeCookie(id, raw, 600);
+  let stored;
+  try { stored = await readCookie(id) === raw; }
+  catch {
+    writeCookie(id, '', 0);
+    return report('Cookie Store unavailable', 'This browser could not check the test cookie using a service worker.');
+  }
+  if (!stored) return report('Cookie unavailable', 'Safari could not save the temporary test cookie. Check cookie permissions.');
   const url = new URL('?launch', base);
-  url.hash = 'probe.' + id + '.' + encode(bytes);
+  url.hash = 'cookie1.' + id + '.' + encode(bytes);
   // Absolute URLs are required because the manifest has no directory base.
   const manifest = JSON.stringify({
     id: new URL('?test=' + id, base).href, scope:base.href, start_url:url.href,
@@ -73,9 +92,14 @@ async function prepare() {
   }
   el('alternate').href = '?size=' + size + (inline ? '' : '&format=data');
   el('alternate').textContent = inline ? 'Try a Blob manifest' : 'Try a data URL manifest';
-  report('Test ' + id, 'Ready to add to your Home Screen.',
+  report('Test ' + id, 'Cookie verified. Add to your Home Screen and open the new icon within 10 minutes.',
     (inline ? 'Data URL' : 'Blob') + ' · ' + size + ' bytes · ' + url.href.length + ' launch URL characters');
   el('steps').hidden = false;
+  el('clear').onclick = () => {
+    writeCookie(id, '', 0);
+    el('steps').hidden = true;
+    report('Safari test cookie cleared', 'Reload this page to prepare another test.');
+  };
 }
 
 async function verify() {
@@ -83,7 +107,8 @@ async function verify() {
   if (!launch) return report('Install page reopened', 'The app did not use the generated start URL.', mode);
   if (!fragment) return report('Fragment missing', 'The launch address arrived without the encrypted sample.', mode);
   const invalid = () => report('Fragment incomplete', 'The sample was changed or truncated.', mode);
-  const match = /^probe\.([a-f0-9]{8})\.([A-Za-z0-9_-]{1,22000})$/.exec(fragment);
+  if (fragment.startsWith('probe.')) return report('Earlier test', 'Remove this icon and install a fresh copy of the cookie test.', mode);
+  const match = /^cookie1\.([a-f0-9]{8})\.([A-Za-z0-9_-]{1,22000})$/.exec(fragment);
   if (!match) return invalid();
   let bytes;
   try {
@@ -92,14 +117,20 @@ async function verify() {
   const size = bytes.length - 28;
   if (!sizes.includes(size) || encode(bytes) !== match[2] || await number(bytes) !== match[1]) return invalid();
   const context = mode + ' · Test ' + match[1] + ' · ' + size + ' bytes';
+  let raw;
+  try { raw = await consumeCookie(match[1]); }
+  catch { return report('Cookie access failed', 'Could not read or clear the temporary test cookie.', context); }
+  if (!raw) return report('Fragment intact · Cookie missing',
+    'No matching cookie was found. It may not have transferred, may have expired, or may already have been used.', context);
   try {
-    const key = await testKey(false);
-    if (!key) return report('Fragment intact · Key missing', 'The app received the sample but cannot access Safari’s test key.', context);
+    const material = Uint8Array.from(atob(raw.replaceAll('-','+').replaceAll('_','/')), c => c.charCodeAt(0));
+    const key = await crypto.subtle.importKey('raw',material,'AES-GCM',false,['decrypt']);
     const plain = await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)}, key, bytes.slice(12));
     if (new TextDecoder().decode(plain) !== sample(size)) return invalid();
-    report(standalone ? 'Sample restored' : 'Preview restored', 'The full fragment arrived and the local test key decrypted both fictional plans.', context);
+    report(standalone ? 'Cookie handoff succeeded' : 'Preview restored',
+      'Both fictional plans decrypted. The test cookie was removed from this app. Safari’s copy expires automatically.', context);
   } catch {
-    report('Fragment intact · Key unavailable', 'The app could not read the test key or decrypt this sample.', context);
+    report('Cookie found · Decryption failed', 'The cookie was removed but did not unlock the sample.', context);
   }
 }
 
