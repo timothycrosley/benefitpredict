@@ -2529,17 +2529,21 @@ dialog#modal:has(.wiz) > form {
 .plan-wrap:not(.is-best) > .plan-row-select {
   position: absolute;
   z-index: 2;
-  right: 32px;
-  top: 13px;
+  right: 34px;
+  top: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
   min-height: 30px;
-  padding: 4px 11px;
+  padding: 0 11px;
   border: 1px solid var(--brand);
   border-radius: 7px;
   background: var(--panel);
   color: var(--brand);
   font-size: 12.5px;
   font-weight: 650;
-  line-height: 1.2;
+  line-height: 1;
   white-space: nowrap;
 }
 .plan-wrap:not(.is-best) > .plan-row-select:hover {
@@ -2547,10 +2551,14 @@ dialog#modal:has(.wiz) > form {
   color: var(--on-brand);
 }
 .plan-wrap:not(.is-best) .plan > summary {
-  grid-template-columns: minmax(0, 1fr) 82px 82px 72px;
+  grid-template-columns: minmax(0, 1fr) 82px 82px 74px;
 }
 .plan-wrap:not(.is-best) .plan > summary::after {
-  top: 24px;
+  top: 22px;
+  right: 14px;
+}
+.plan-wrap:not(.is-best) .plan[open] > summary::after {
+  top: 26px;
 }
 @media (min-width: 901px) and (max-width: 1050px), (max-width: 900px) {
   .plan-wrap:not(.is-best) .plan > summary {
@@ -2558,6 +2566,12 @@ dialog#modal:has(.wiz) > form {
   }
   .plan-wrap:not(.is-best) .plan > summary > div:first-child {
     grid-column: 1 / -1;
-    padding-right: 78px;
+    padding-right: 80px;
+  }
+  .plan-wrap:not(.is-best) .plan > summary::after {
+    top: 22px;
+  }
+  .plan-wrap:not(.is-best) .plan[open] > summary::after {
+    top: 26px;
   }
 }
