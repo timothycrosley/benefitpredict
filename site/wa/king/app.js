@@ -3288,6 +3288,9 @@ function drawMode() {
   $("steps").hidden = state.mode !== "choose";
   if (state.mode === "plan" && !hasSelectedCoverage(currentPerson())) state.mode = "choose";
   $("workspace")?.classList.toggle("is-choose", state.mode === "choose");
+  $("workspace")?.classList.toggle("is-have", state.mode === "have");
+  $("workspace")?.classList.toggle("is-find", state.mode === "find");
+  if ($("place-types")) $("place-types").hidden = state.mode !== "find";
   if ($("guides")) $("guides").hidden = true;
   drawPeopleBar();
   drawModeTabs();

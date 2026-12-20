@@ -8,7 +8,7 @@
     <meta name="description" content="Compare Mason County marketplace plans, estimate your share of care and explore clinic prices. Free, open source and calculated in your browser." />
     <link rel="icon" href="../king/mark.svg" />
     <link rel="stylesheet" href="../king/styles.css?v=bf31dd30a1" />
-    <link rel="stylesheet" href="../king/family.css?v=20261219d" />
+    <link rel="stylesheet" href="../king/family.css?v=20261219f" />
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://benefitpredict.org/wa/mason/">
     <meta property="og:title" content="BenefitPredict · Mason County, WA">
@@ -254,13 +254,13 @@
       <!-- I have a plan (Estimate care costs) -->
       <div id="have" class="split" hidden>
         <div>
-          <div id="have-plan-summary" class="have-plan-summary" aria-label="Active plan"></div>
           <section class="panel" aria-label="Choose care">
             <h2>Choose care</h2>
             <div id="have-picker"></div>
           </section>
         </div>
         <div>
+          <div id="have-plan-summary" class="have-plan-summary" aria-label="Active plan"></div>
           <section id="eob" aria-live="polite" aria-label="Predicted explanation of benefits"></section>
           <section id="where" aria-label="Where to go"></section>
         </div>
@@ -333,13 +333,13 @@
         <section id="plans" aria-live="polite" aria-label="Plans ranked by cost"></section>
       </div>
 
+      <div class="chips" id="place-types" role="group" aria-label="Places" hidden>
+        <button class="chip" data-kind="clinics">Clinic prices</button>
+        <button class="chip" data-kind="pharmacies">Pharmacies</button>
+        <button class="chip" data-kind="hospitals">Hospitals</button>
+        <button class="chip" data-kind="centers">Community clinics</button>
+      </div>
       <section id="find" class="panel" hidden aria-label="Find care in Mason County">
-        <div class="chips" id="place-types" role="group" aria-label="Places">
-          <button class="chip" data-kind="clinics">Clinic prices</button>
-          <button class="chip" data-kind="pharmacies">Pharmacies</button>
-          <button class="chip" data-kind="hospitals">Hospitals</button>
-          <button class="chip" data-kind="centers">Community clinics</button>
-        </div>
         <div class="map-fields">
           <label>Plan year<select id="map-year"><option>2026</option><option>2027</option></select></label>
           <label>Plan<select id="map-plan"></select></label>
@@ -401,6 +401,6 @@
       <form method="dialog"><h2 id="modal-title"></h2><button aria-label="Close">×</button></form>
       <div id="modal-content"></div>
     </dialog>
-    <script type="module" src="../king/app.js?v=20261219d"></script>
+    <script type="module" src="../king/app.js?v=20261219e"></script>
   </body>
 </html>
