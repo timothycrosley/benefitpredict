@@ -162,9 +162,22 @@ async function checkHouseholdSelection(browser, width) {
   try {
     await page.goto(origin+"/wa/king/");
     await page.waitForSelector(".best h2");
+    const tabs = page.locator("#people-tabs-bar");
+    assert.ok(await tabs.isHidden());
+    assert.ok(await page.locator("#person-panel #add-person").isVisible());
     await page.fill("#person-age","34");
     await page.click("#add-person");
-    const primary = page.locator(".best .select-actions button").first();
+    assert.ok(await tabs.isVisible());
+    assert.equal(await tabs.locator(".person-tab").count(), 2);
+    await page.click("#remove-person");
+    assert.ok(await tabs.isHidden());
+    assert.ok(await page.locator("#add-person").isVisible());
+    await page.click("[data-undo-remove]");
+    assert.ok(await tabs.isVisible());
+    const actions = page.locator(".best .select-actions button");
+    assert.equal(await actions.first().innerText(), "Select for Person 2");
+    const primary = actions.last();
+    assert.ok(await primary.evaluate(button => button.matches(".estimate-plan[data-use-all]")));
     const people = () => page.evaluate(() => JSON.parse(localStorage.getItem("benefitpredict.wa.king.v2")).people);
     assert.match(await primary.innerText(), /Select for all \(2\)/);
     await page.locator(".plan-row-select[data-use-all]").first().click();

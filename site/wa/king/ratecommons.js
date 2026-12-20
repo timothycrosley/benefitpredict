@@ -164,7 +164,7 @@ export function renderWorkplaceEob({ plan, item, code, rateState, benefits, prog
   if (!plan) {
     return `<article class="eob">
       <header><div><h2>${esc(title)}</h2><p>Workplace insurance</p></div><span class="stamp">Select a plan</span></header>
-      <p>Search for your employer or insurer network on the left to load Washington negotiated rates from <a href="${RATECOMMONS_HOME}" target="_blank" rel="noopener noreferrer">RateCommons</a>.</p>
+      <p>Search for your employer or insurer network above to load Washington negotiated rates from <a href="${RATECOMMONS_HOME}" target="_blank" rel="noopener noreferrer">RateCommons</a>.</p>
     </article>`;
   }
   if (!code) {
@@ -211,7 +211,7 @@ export function renderWorkplaceEob({ plan, item, code, rateState, benefits, prog
          <tr class="total"><th scope="row">Your estimated share</th><td>${usd(est.claim.owe)}</td></tr>
        </tbody></table>`
     : `<p class="owe"><span>Typical WA negotiated rate</span><strong>${usd(rate.median)}</strong></p>
-       <p class="small">Enter your plan's deductible, coinsurance, or copay on the left to estimate your out-of-pocket share of this negotiated rate.</p>`;
+       <p class="small">Enter your plan's deductible, coinsurance, or copay under Workplace plan benefits to estimate your out-of-pocket share of this negotiated rate.</p>`;
 
   return `<article class="eob">
     <header><div><h2>${esc(title)}</h2><p>${esc(planTitle)} · Code ${esc(code)}</p></div><span class="stamp">RateCommons WA estimate</span></header>

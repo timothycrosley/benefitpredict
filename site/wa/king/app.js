@@ -17,8 +17,8 @@ import { householdError, parseAges } from "./inputs.js?v=17dc044e63";
 import * as E from "./engine.js?v=20261218bb";
 import { appleCompareView, appleEstimate, appleId, appleOptions, applePanel, applePlan, appleValue, appleWhere, coverageGroups, formatAges, groupSwitcher, kidsMonthlyPremium } from "./apple-plan.js?v=20261218bk";
 import { createCodeReader, guessBenefitRow, parseCodeQuery, renderCodeClinics, renderCodeEob, searchIndex } from "./code-lookup.js?v=40bbf24d6c";
-import { activePerson, activePregnancies, cleanPeople, createPerson, hasSelectedCoverage, isAppleHealthEligible, marketplacePeople, migrateLegacyHousehold, personCompletedForYear, personLabel, personProgressForYear, personStatusBadge } from "./people.js?v=20261218bn";
-import { fetchWorkplaceRate, findWorkplacePlans, renderWorkplaceEob, renderWorkplaceWhere } from "./ratecommons.js";
+import { activePerson, activePregnancies, cleanPeople, createPerson, hasSelectedCoverage, isAppleHealthEligible, marketplacePeople, migrateLegacyHousehold, personCompletedForYear, personLabel, personProgressForYear } from "./people.js?v=20261218bn";
+import { fetchWorkplaceRate, findWorkplacePlans, renderWorkplaceEob, renderWorkplaceWhere } from "./ratecommons.js?v=20261220e";
 import { billSplitBar, checklistProgressBar, costCompositionBar, fplThermometer, spendingJourney } from "./visuals.js?v=20261218af";
 import { openGuidedWizard } from "./wizard.js?v=20261219k";
 import { waJson } from "../data-base.js?v=1e1b98af6e";
@@ -61,6 +61,15 @@ function updateEnrollment() {
 }
 
 // Keep both notices current when someone leaves the calculator open overnight.
+// Keep one set of live county links in visual and keyboard order.
+const desktopHeader = matchMedia("(min-width: 1160px)");
+function placeCountyInfo() {
+  const before = desktopHeader.matches ? $("how-link") : $("toggle-hero");
+  before.before($("county-info"));
+}
+placeCountyInfo();
+desktopHeader.addEventListener("change", placeCountyInfo);
+
 updateEnrollment();
 document.addEventListener("visibilitychange", updateEnrollment);
 setInterval(updateEnrollment, 60_000);
@@ -843,46 +852,51 @@ function drawPeopleBar() {
   const idx = state.people.findIndex(p => p.id === person.id);
   const tabs = $("people-tabs");
   if (!tabs) return;
-  $("people-tabs-bar")?.classList.toggle("is-multi", state.people.length > 1);
-  const renderTab = (p, includeStatusBadge = false) => {
+  const multi = state.people.length > 1;
+  if (multi || person.age !== 40 || person.name) $("demo").hidden = true;
+  const bar = $("people-tabs-bar");
+  const add = $("add-person");
+  const host = multi ? tabs.parentElement : $("person-panel").querySelector(".person-fields");
+  if (add.parentElement !== host) host.append(add);
+  bar.hidden = !multi;
+  bar.classList.toggle("is-multi", multi);
+  $("person-panel").setAttribute("role", multi ? "tabpanel" : "group");
+  const renderTab = p => {
     const i = state.people.findIndex(x => x.id === p.id);
     const selectedTab = p.id === person.id;
     const pregTag = p.age >= 19 && p.pregnant !== "none"
       ? `<span class="p-badge">${p.pregnant === "now" ? "Pregnant" : "Postpartum"}</span>`
       : "";
-    const statusTag = includeStatusBadge ? `<span class="p-badge">${esc(personStatusBadge(p))}</span>` : "";
-    const hasClose = state.people.length > 1;
-    const closeBtn = hasClose && selectedTab
+    const closeBtn = selectedTab
       ? `<button type="button" class="tab-close" data-tab-remove="${esc(p.id)}" aria-label="Remove ${esc(personLabel(p, i))}" title="Remove ${esc(personLabel(p, i))}">×</button>`
       : "";
-    return `<div class="person-tab-wrap${hasClose ? " has-close" : ""}">
+    return `<div class="person-tab-wrap has-close">
       <button type="button" class="person-tab" data-person="${esc(p.id)}" aria-pressed="${selectedTab}">
         <span>${esc(personLabel(p, i))}</span>
         <span class="p-meta">age ${p.age}</span>
-        ${statusTag}${pregTag}
+        ${pregTag}
       </button>${closeBtn}
     </div>`;
   };
-  const groupMap = new Map();
-  for (const p of state.people) {
-    const info = personGroupInfo(p);
-    if (!groupMap.has(info.key)) groupMap.set(info.key, { ...info, members: [] });
-    groupMap.get(info.key).members.push(p);
-  }
-  const groupList = [...groupMap.values()];
-  const showGroups = groupList.length > 1 || groupList.some(g => g.members.length > 1 || g.key !== "mkt:shopping");
-  if (showGroups) {
+  if (multi) {
+    const groupMap = new Map();
+    for (const p of state.people) {
+      const info = personGroupInfo(p);
+      if (!groupMap.has(info.key)) groupMap.set(info.key, { ...info, members: [] });
+      groupMap.get(info.key).members.push(p);
+    }
+    const groupList = [...groupMap.values()];
     tabs.innerHTML = groupList.map(g => {
       const isActive = g.members.some(m => m.id === person.id);
       return `<div class="people-group ${g.cls}${isActive ? " group-active" : ""}" data-group-first="${esc(g.members[0].id)}" aria-label="${esc(g.label)} group">
         <span class="group-pill">${esc(g.label)}</span>
-        <div class="people-group-tabs">${g.members.map(p => renderTab(p, false)).join("")}</div>
+        <div class="people-group-tabs">${g.members.map(renderTab).join("")}</div>
       </div>`;
     }).join("");
   } else {
-    tabs.innerHTML = state.people.map(p => renderTab(p, true)).join("");
+    tabs.replaceChildren();
   }
-  $("add-person").disabled = state.people.length >= 12;
+  add.disabled = state.people.length >= 12;
 
   if (document.activeElement !== $("person-name")) {
     $("person-name").value = person.name || "";
@@ -905,7 +919,10 @@ function drawPeopleBar() {
 
   // Workplace RateCommons search bar
   const isWp = person.coverage === "workplace";
-  $("workplace-bar").hidden = !isWp;
+  const searchBar = $("workplace-bar");
+  const searchHost = state.mode === "have" ? $("workplace-estimate-search") : $("plan-overview-details");
+  if (searchBar.parentElement !== searchHost) searchHost.prepend(searchBar);
+  searchBar.hidden = !isWp;
   if (isWp) {
     if (person.workplace) {
       $("rc-selected").hidden = false;
@@ -957,6 +974,7 @@ function drawPeopleBar() {
   if (noCount) parts.push(`${noCount} uninsured`);
   if (mCount && (wpCount || noCount)) parts.push(`${mCount} marketplace/Apple Health`);
   const summaryEl = $("hh-summary");
+  summaryEl.classList.toggle("solo-count", !multi && parts.length === 1 && state.income === "");
   if (state.income !== "" && Number.isFinite(Number(state.income))) {
     const fpl = (Number(state.income) / E.povertyLine(Math.max(state.size || 1, state.people.length))) * 100;
     const prefix = parts.join(" · ");
@@ -1318,7 +1336,17 @@ function drawPlanChecklist(person) {
   const totalDone = entries.reduce((s, [id, q]) => s + Math.min(q, completedCount(person, id, yr)), 0);
   const totalRecPaid = completedPaidTotal(person, yr);
   const prevQuery = $("checklist-add-q")?.value || "";
-  root.innerHTML = `<h3>${esc(label)}’s ${yr} care checklist</h3>
+  const workplace = person.coverage === "workplace";
+  const disclosure = $("workplace-checklist");
+  const title = `${label}’s ${yr} care checklist`;
+  disclosure.hidden = !workplace;
+  if (workplace) {
+    $("workplace-checklist-title").textContent = `${title} · ${totalDone} of ${totalVisits} completed`;
+    if (root.parentElement !== disclosure) disclosure.append(root);
+  } else if (root.parentElement === disclosure) {
+    disclosure.after(root);
+  }
+  root.innerHTML = `${workplace ? "" : `<h3>${esc(title)}</h3>`}
     <p class="hint">Check off each visit or fill as you get it and adjust what you paid—it moves into “You’ve paid this year” and drops out of remaining estimates.</p>
     ${checklistProgressBar({ done: totalDone, total: totalVisits, paid: totalRecPaid, usd0 })}
     ${entries.length ? `<ul class="checklist-items">${rowsHtml}</ul>` : '<p class="small muted" style="margin:10px 0">No expected care listed yet. Search below to add services or medicines.</p>'}
@@ -1466,6 +1494,7 @@ function drawPlan() {
   const isMarket = person.coverage === "market";
   $("uninsured-panel").hidden = person.coverage !== "none";
   $("workplace-benefits").hidden = person.coverage !== "workplace";
+  $("my-plan").classList.toggle("at-work", person.coverage === "workplace");
   $("market-plan-controls").hidden = !isMarket;
   $("my-plan").classList.toggle("on-apple", isMarket && Boolean(ui.apple));
 
@@ -1506,12 +1535,9 @@ function drawPlan() {
           <h2>${esc(wp.payerName)} · ${esc(wp.product || wp.label)}</h2>
           ${wp.matchingPlans?.length ? `<p class="small muted">Matched employer plan: ${esc(wp.matchingPlans.join(" · "))}</p>` : ""}
           <p class="small">Negotiated prices in <b>Estimate care costs</b> are looked up live for Washington via <a href="https://www.ratecommons.org" target="_blank" rel="noopener noreferrer">RateCommons</a> (insurer Transparency in Coverage files).</p>
-          <p class="small">Enter your deductible, coinsurance, or copay on the left from your employer's Summary of Benefits and Coverage (SBC) to estimate your out-of-pocket share.</p>
+          <p class="small">Enter your deductible, coinsurance, or copay from your employer's Summary of Benefits and Coverage (SBC) to estimate your out-of-pocket share.</p>
         </div>`
-      : `<div class="plan-overview-card">
-          <h2>Choose your workplace plan</h2>
-          <p class="small">Search for your employer or insurer network in the top person bar to link Washington negotiated prices from <a href="https://www.ratecommons.org" target="_blank" rel="noopener noreferrer">RateCommons</a>.</p>
-        </div>`;
+      : "";
     save();
     return;
   }
@@ -2840,8 +2866,8 @@ function drawChoose() {
     const alternate = selection(planId, !defaultAll);
     const label = multiMarket ? primary.label : planId ? "Select this plan" : "Select uninsured (self-pay)";
     return `<div class="select-actions">
-      <button type="button" class="btn${isBest ? " estimate-plan" : ""}" ${primary.target}>${esc(label)}${isBest ? ' <span aria-hidden="true">→</span>' : ""}</button>
       ${multiMarket ? `<button type="button" class="btn secondary" ${alternate.target}>${esc(alternate.label)}</button>` : ""}
+      <button type="button" class="btn${isBest ? " estimate-plan" : ""}" ${primary.target}>${esc(label)}${isBest ? ' <span aria-hidden="true">→</span>' : ""}</button>
     </div>`;
   };
   const showUninsured = !state.insurer && !state.metal && !state.hsaOnly && !state.market;
@@ -3116,7 +3142,7 @@ function showPage() {
   const quality = location.hash === "#quality";
   const reading = quality || contributing || location.hash === "#about-h";
   if (!reading && $("methodology").hidden) return;
-  for (const id of ["calculator", "calculator-hero", "how-link", "reset", "method-footer"]) $(id).hidden = reading;
+  for (const id of ["calculator", "calculator-hero", "county-info", "how-link", "reset", "method-footer"]) $(id).hidden = reading;
   $("return-link").hidden = $("methodology").hidden = !reading;
   document.title = reading ? "How estimates work · BenefitPredict" : calculatorTitle;
   if (reading) qualityTable();
@@ -4004,7 +4030,7 @@ function wire() {
     ui.rcRate = null;
     drawPeopleBar();
     drawModeTabs();
-    if (state.mode === "have") drawHave();
+    drawActivePlanOrHave();
     $("rc-query").focus();
   });
   for (const [id, key] of [["wp-deductible", "deductible"], ["wp-coinsurance", "coinsurance"], ["wp-oop", "oopMax"], ["wp-copay", "copay"]]) {

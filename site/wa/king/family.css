@@ -20,7 +20,47 @@
   white-space: nowrap;
 }
 .hero-toggle:hover { background: rgb(255 255 255 / .9); border-color: var(--brand); color: var(--brand); }
-.hero .wrap { padding-bottom: 14px; }
+.top .wrap { min-height: 56px; }
+.hero .wrap { padding-block: 15px 10px; }
+.hero h1 { font-size: clamp(36px, 4vw, 52px); margin: 5px 0; }
+.hero .hero-sub { margin-bottom: 12px; }
+.build-short { display: none; }
+.location #county-info { display: contents; }
+.top #county-info {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-right: auto;
+  color: var(--brand);
+}
+.top #county-info .county { font-weight: 700; }
+.top #county-info #freshness {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: var(--muted);
+  font-weight: 500;
+  gap: 4px;
+}
+.top #county-info #enrollment-deadline { min-height: 30px; margin: 0; }
+@media (min-width: 1160px) {
+  .top .wrap { gap: 20px; }
+  .hero:not(.is-collapsed) .location:has(> .hero-toggle:only-child) {
+    position: absolute;
+    top: 16px;
+    right: 20px;
+  }
+}
+@media (min-width: 1160px) and (max-width: 1259px) {
+  .top .wrap, .top #county-info { gap: 12px; }
+  .top .build-label { display: none; }
+  .top .build-short { display: inline; }
+  .top #county-info .county { font-size: 13px; }
+}
+
 .hero.is-collapsed .wrap { padding-top: 12px; padding-bottom: 8px; }
 .hero.is-collapsed .wrap::after,
 .hero.is-collapsed #calculator-title,
@@ -54,7 +94,7 @@
   color: var(--ink);
   border: 1px solid rgb(255 255 255 / .68);
   border-radius: 14px;
-  padding: 14px 16px;
+  padding: 10px 16px;
   margin: 0;
   box-shadow: 0 2px 12px rgb(16 61 57 / .06);
 }
@@ -95,8 +135,8 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 6px 16px;
-  margin-top: 10px;
-  padding-top: 8px;
+  margin-top: 7px;
+  padding-top: 5px;
   border-top: 1px solid rgb(16 61 57 / .12);
 }
 .hh-less-common {
@@ -611,8 +651,8 @@ body { padding-bottom: 24px; }
 }
 
 .person-config {
-  margin: 14px 0 12px;
-  padding: 12px 16px;
+  margin: 10px 0;
+  padding: 9px 16px;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--panel);
@@ -661,6 +701,7 @@ body { padding-bottom: 24px; }
   gap: 10px 14px;
   align-items: end;
 }
+.person-fields > .person-add { margin: 0 0 0 auto; min-height: 44px; }
 .person-name-field { flex: 1 1 120px; max-width: 170px; }
 .person-age-field { flex: 0 0 78px; }
 .person-cov-field { flex: 0 1 auto; }
@@ -1625,8 +1666,42 @@ dialog#modal:has(.wiz) > form {
   .hh-summary-col { grid-column: auto; margin-top: 0; }
 }
 @media (max-width: 620px) {
-  .household-bar { padding: 12px; margin-bottom: 0; }
-  .hh-income-row { grid-template-columns: 1fr; gap: 8px; }
+  .hero .wrap { padding-block: 10px 0; }
+  .hero .wrap::after { height: min(16vw, 78px); }
+  .hero .location { gap: 5px; letter-spacing: .8px; }
+  .location .hero-toggle { order: -1; margin: 0; }
+  .location .county { order: -2; margin-right: auto; }
+  .build-short { display: inline; }
+  .build-label, .hero-intro { display: none; }
+  .hero .hero-sub { line-height: 1.35; }
+  .hero .hero-sub .hero-notice { margin-top: 0; }
+  .hh-bar-foot { gap: 0 6px; }
+  .hh-less-common > summary { min-height: 28px; }
+  .hh-examples-row { font-size: 13px; }
+  .mode-toolbar .modes { margin-top: 0; }
+  body:has(#hh-total-bar:not([hidden], .is-docked-away)) #peek { bottom: max(52px, env(safe-area-inset-bottom)); }
+  .hh-dock-nums { flex-shrink: 1; min-width: 0; }
+  .location #freshness, .location #enrollment-deadline { font-size: 12px; padding: 3px 6px; }
+  .hero h1 { font-size: clamp(30px, 8.8vw, 38px); }
+  .hero .hero-sub { margin-bottom: 8px; }
+  .household-bar { padding: 10px; margin-bottom: 0; }
+  .hh-less-common > summary .muted.small { display: none; }
+  .person-fields:has(> .person-add) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 60px auto;
+    gap: 7px;
+  }
+  .person-fields > .person-add { grid-area: 1 / 3; padding-inline: 8px; }
+  .person-fields:has(> .person-add) :is(.person-cov-field, .person-preg-field) { grid-column: 1 / -1; }
+  .person-fields .person-name-field { min-width: 0; }
+  .person-cov-field .cov-segment { display: flex; }
+  .person-cov-field .cov-segment button { flex: 1; padding-inline: 4px; }
+  .hh-income-row { grid-template-columns: minmax(0, 1fr) auto; gap: 5px 8px; }
+  .hh-income-field, .hh-summary-col { display: contents; }
+  .hh-income-field label { grid-column: 1 / -1; margin-bottom: 0; }
+  .hh-income-row .person-wizard { grid-area: 2 / 2; padding-inline: 10px; }
+  .hh-income-row .hh-summary { grid-column: 1 / -1; padding-block: 4px; }
+  .hh-income-row .hh-summary.solo-count { display: none; }
   .person-tab { padding: 8px 12px; min-height: 42px; font-size: 13.5px; }
   .person-config { padding: 12px; }
   .person-name-field, .person-cov-field { max-width: none; flex: 1 1 100%; }
@@ -1661,7 +1736,9 @@ dialog#modal:has(.wiz) > form {
     min-width: 0;
   }
   .hh-dock-title span { display: none; }
-  .hh-dock-nums { font-size: 11px; }
+  .hh-dock-nums { font-size: 12px; }
+  .hh-dock-nums > :not(.hh-est-val) { display: none; }
+  .hh-dock-nums .hh-est-val::before { content: "Est. "; }
 }
 @media (max-width: 360px) {
   .modes button { font-size: 11px; gap: 3px; padding: 6px 2px; }
@@ -2624,4 +2701,36 @@ dialog#modal:has(.wiz) > form {
     grid-column: 1 / -1;
     padding-right: 0;
   }
+}
+
+/* Workplace search shares the overview card until a plan is linked. */
+#workplace-bar { margin: 0; border: 0; padding: 0; background: transparent; }
+#workplace-estimate-search:has(#workplace-bar:not([hidden])) {
+  padding: 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  margin-bottom: 12px;
+}
+.at-work #plan-overview-details:has(#my-benefits:empty) {
+  margin-bottom: 0;
+  border-radius: var(--radius) var(--radius) 0 0;
+  border-bottom: 0;
+}
+.at-work #plan-overview-details:has(#my-benefits:empty) + #plan-year-estimate {
+  border-radius: 0 0 var(--radius) var(--radius);
+  margin-top: 0;
+  padding-top: 8px;
+  border-top: 0;
+}
+#workplace-checklist > summary { font-weight: 650; overflow-wrap: anywhere; }
+@media (min-width: 1100px) {
+  #workplace-benefits .inputs {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: end;
+  }
+}
+@media (max-width: 900px) {
+  #my-plan.at-work > div:last-child { order: -1; }
+  #workplace-benefits .inputs { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }
 }

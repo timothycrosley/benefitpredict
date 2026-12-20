@@ -8,7 +8,7 @@
     <meta name="description" content="Compare Asotin County marketplace plans, estimate your share of care and explore clinic prices. Free, open source and calculated in your browser." />
     <link rel="icon" href="../king/mark.svg" />
     <link rel="stylesheet" href="../king/styles.css?v=bf31dd30a1" />
-    <link rel="stylesheet" href="../king/family.css?v=20261219l" />
+    <link rel="stylesheet" href="../king/family.css?v=20261220e" />
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://benefitpredict.org/wa/asotin/">
     <meta property="og:title" content="BenefitPredict · Asotin County, WA">
@@ -30,13 +30,15 @@
     <div class="hero" id="calculator-hero">
       <div class="wrap">
         <div class="location">
-          <a class="county" href="../" aria-label="Asotin County, WA. Change county"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 22S4 14 4 10a8 8 0 1 1 16 0c0 4-8 12-8 12ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg>Asotin County, WA <span aria-hidden="true">▾</span></a>
-          <a id="freshness" href="#about-h" hidden>Cost data built <time id="cost-date"></time></a>
-          <a id="enrollment-deadline" href="https://www.wahealthplanfinder.org/us/en/home-page.html" target="_blank" rel="noopener noreferrer" hidden></a>
+          <div id="county-info">
+            <a class="county" href="../" aria-label="Asotin County, WA. Change county"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 22S4 14 4 10a8 8 0 1 1 16 0c0 4-8 12-8 12ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg>Asotin County, WA <span aria-hidden="true">▾</span></a>
+            <a id="freshness" href="#about-h" hidden><span class="build-label">Cost data built </span><span class="build-short">Data </span><time id="cost-date"></time></a>
+            <a id="enrollment-deadline" href="https://www.wahealthplanfinder.org/us/en/home-page.html" target="_blank" rel="noopener noreferrer" hidden></a>
+          </div>
           <button type="button" id="toggle-hero" class="hero-toggle" aria-expanded="true" aria-controls="household-bar">Collapse banner ▴</button>
         </div>
         <h1 id="calculator-title" tabindex="-1">What could care cost?</h1>
-        <p class="hero-sub">Compare marketplace plans, estimate care costs and find local providers. <span class="hero-notice">Estimates only — confirm prices and coverage with your insurer and provider. <a href="./terms.html">Terms</a></span></p>
+        <p class="hero-sub"><span class="hero-intro">Compare marketplace plans, estimate care costs and find local providers.</span> <span class="hero-notice">Estimates only — confirm prices and coverage with your insurer and provider. <a href="./terms.html">Terms</a></span></p>
         <section id="household-bar" class="household-bar" aria-label="Household income">
           <div class="hh-income-row">
             <div class="hh-field hh-income-field">
@@ -87,7 +89,7 @@
         </section>
       </div>
     </div>
-    <div class="people-tabs-bar" id="people-tabs-bar">
+    <div class="people-tabs-bar" id="people-tabs-bar" hidden>
       <div class="wrap">
         <div class="people-tabs-row">
           <div id="people-tabs" class="people-tabs" role="group" aria-label="People in household"></div>
@@ -123,18 +125,6 @@
             </select>
           </div>
           <button type="button" id="remove-person" class="link person-remove" hidden>Remove</button>
-        </div>
-        <div id="workplace-bar" class="workplace-bar" hidden>
-          <div class="wp-search-row">
-            <div class="hh-field wp-query-field">
-              <label for="rc-query">Find your employer or workplace plan (<a href="https://www.ratecommons.org" target="_blank" rel="noopener noreferrer">RateCommons</a>)</label>
-              <input id="rc-query" type="search" placeholder="e.g. Boeing, Aetna Choice POS II, Cigna OAP" autocomplete="off" />
-            </div>
-            <button type="button" id="rc-search" class="btn wp-search-btn">Search plans</button>
-          </div>
-          <p id="rc-status" class="hint" role="status"></p>
-          <div id="rc-selected" class="wp-selected" hidden></div>
-          <ul id="rc-results" class="wp-results" hidden></ul>
         </div>
       </div>
       <div id="workspace" class="workspace">
@@ -173,7 +163,7 @@
             </div>
             <div id="workplace-benefits" class="wp-benefits" hidden>
               <h2>Workplace plan benefits <span class="muted small">(optional)</span></h2>
-              <p class="small muted">RateCommons provides negotiated prices. Add your deductible, coinsurance, or copay from your plan's SBC to estimate your share.</p>
+              <p class="small muted">Use your plan’s Summary of Benefits and Coverage to estimate your share of negotiated prices.</p>
               <div class="inputs">
                 <div class="field">
                   <label for="wp-deductible">Deductible</label>
@@ -188,7 +178,7 @@
                   <div class="money"><input id="wp-oop" type="number" min="0" step="any" inputmode="decimal" placeholder="Optional" /></div>
                 </div>
                 <div class="field">
-                  <label for="wp-copay">Flat copay (if any)</label>
+                  <label for="wp-copay">Flat copay</label>
                   <div class="money"><input id="wp-copay" type="number" min="0" step="any" inputmode="decimal" placeholder="Optional" /></div>
                 </div>
               </div>
@@ -238,12 +228,27 @@
                 <a class="small" href="/offline/">Open offline app &amp; saved plans</a>
               </details>
             </div>
+            <details id="workplace-checklist" hidden>
+              <summary id="workplace-checklist-title">Care checklist</summary>
+            </details>
             <div id="plan-care-checklist" class="plan-checklist"></div>
             <p style="margin:16px 0 0"><button type="button" class="btn" id="go-estimate-costs">Estimate care costs on this plan →</button></p>
           </section>
         </div>
         <div>
           <section class="panel" id="plan-overview-details" aria-label="Plan overview and unique benefits">
+            <div id="workplace-bar" class="workplace-bar" hidden>
+              <div class="wp-search-row">
+                <div class="hh-field wp-query-field">
+                  <label for="rc-query">Find your employer or workplace plan (<a href="https://www.ratecommons.org" target="_blank" rel="noopener noreferrer">RateCommons</a>)</label>
+                  <input id="rc-query" type="search" placeholder="e.g. Boeing, Aetna Choice POS II, Cigna OAP" autocomplete="off" />
+                </div>
+                <button type="button" id="rc-search" class="btn wp-search-btn">Search plans</button>
+              </div>
+              <p id="rc-status" class="hint" role="status"></p>
+              <div id="rc-selected" class="wp-selected" hidden></div>
+              <ul id="rc-results" class="wp-results" hidden></ul>
+            </div>
             <div id="my-benefits"></div>
           </section>
           <section class="panel" id="plan-year-estimate" aria-label="Estimated yearly cost on this plan" hidden></section>
@@ -259,6 +264,7 @@
           </section>
         </div>
         <div>
+          <div id="workplace-estimate-search"></div>
           <div id="have-plan-summary" class="have-plan-summary" aria-label="Active plan"></div>
           <section id="eob" aria-live="polite" aria-label="Predicted explanation of benefits"></section>
           <section id="where" aria-label="Where to go"></section>
@@ -400,6 +406,6 @@
       <form method="dialog"><h2 id="modal-title"></h2><button aria-label="Close">×</button></form>
       <div id="modal-content"></div>
     </dialog>
-    <script type="module" src="../king/app.js?v=20261219m"></script>
+    <script type="module" src="../king/app.js?v=20261220e"></script>
   </body>
 </html>
