@@ -120,6 +120,7 @@ async function checkCounties(browser) {
     await page.waitForSelector(".best h2");
     await page.addScriptTag({path:axe});
     await page.fill("#income","32000");
+    await page.click("#toggle-filters");
     await page.selectOption("#insurer","kaiser_nw");
     await page.check("#hsaOnly");
     await audit(page,"Clark County");
@@ -188,6 +189,7 @@ async function exercise(browser, width, colorScheme) {
   }
   assert.equal(await page.locator('aside.support, a[href*="pnw.kids"]').count(), 0);
   assert.ok(await page.locator('footer a[href="https://timothycrosley.com"]').isVisible());
+  await page.click("#toggle-filters");
   await page.selectOption("#insurer","regence");
   assert.equal(await page.locator("details.plan").count(),8); // 12 total, 8 shown initially
   await page.selectOption("#market","on");

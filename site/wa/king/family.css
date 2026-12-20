@@ -1788,13 +1788,71 @@ dialog#modal:has(.wiz) > form {
   }
 }
 
-/* Unified plan controls & single-row filter bar */
+/* Unified plan controls & collapsible filter drawer */
 .plan-controls {
   background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 12px 14px;
+  border: 1px solid var(--field);
+  border-radius: 12px;
+  padding: 8px 12px;
   margin: 0 0 12px;
+}
+.plan-controls-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 10px;
+  min-height: 36px;
+}
+.plan-controls-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.plan-controls-left h2 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.plan-controls .inline-sort {
+  width: auto;
+  max-width: 168px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 8px;
+  font-size: 13px;
+  font-weight: 500;
+  border-radius: 8px;
+  background: var(--bg);
+}
+.filter-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--field);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.filter-toggle-btn:hover,
+.filter-toggle-btn.has-active,
+.plan-controls.is-open .filter-toggle-btn {
+  border-color: var(--brand);
+  background: var(--tint);
+  color: var(--brand);
+}
+.filters-drawer {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
 }
 .plan-controls .rank-title {
   display: flex;
@@ -1846,7 +1904,7 @@ dialog#modal:has(.wiz) > form {
 
 .plan-controls .toolbar {
   display: grid;
-  grid-template-columns: minmax(126px, 1.35fr) minmax(76px, 0.78fr) minmax(110px, 1.15fr) minmax(98px, 0.95fr) minmax(88px, 0.85fr) auto;
+  grid-template-columns: minmax(76px, 0.85fr) minmax(110px, 1.2fr) minmax(98px, 1fr) minmax(88px, 0.9fr) auto;
   gap: 8px;
   align-items: end;
   margin: 0;

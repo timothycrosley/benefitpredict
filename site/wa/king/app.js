@@ -78,7 +78,7 @@ let state = {
   family: cleanFamily(null, {}), people: [createPerson({ id: "p1", age: 40 }, 0)], activePersonId: "p1", ages: "40", income: "", size: 1, care: { ...quick["Mostly healthy"] }, keep: [], travel: [], listedOnly: false, includeFinders: false, sort: "total", metal: "", market: "", insurer: "", hsaOnly: false, level: "mid",
 };
 // Session controls. Only the pregnancy selection can be saved locally.
-const ui = { group: { have: "", choose: "" }, query: { have: "", choose: "" }, clinicQuery: "", miles: "", moreClinics: 0, morePlans: false, keepQuery: "", keepAll: true, noFederal: false, pregnant: false, pregnantAge: null, pregnancyEnded: false, apple: "", chooseGroup: "", travelOpen: false, codeLookup: null, mapCode: "", rcSearch: { loading: false, results: [], error: "", query: "" }, rcRate: null };
+const ui = { group: { have: "", choose: "" }, query: { have: "", choose: "" }, clinicQuery: "", miles: "", moreClinics: 0, morePlans: false, keepQuery: "", keepAll: true, noFederal: false, pregnant: false, pregnantAge: null, pregnancyEnded: false, apple: "", chooseGroup: "", travelOpen: false, filtersOpen: false, codeLookup: null, mapCode: "", rcSearch: { loading: false, results: [], error: "", query: "" }, rcRate: null };
 const codeReader = createCodeReader({ local: ["localhost", "127.0.0.1"].includes(location.hostname) });
 let curatedCodes = new Set();
 const parseMapCode = text => parseCodeQuery(String(text || "").split("·")[0]);
@@ -2760,35 +2760,42 @@ function drawChoose() {
       ? `<button type="button" class="link" id="toggle-stores">${storeFilter}</button>`
       : "Network data not available for this state across all selected pharmacies. Participation is unknown."}</p>` : ""}
     ${state.listedOnly && state.includeFinders ? '<p class="small muted">Includes finder matches. Verify your plan before enrolling.</p>' : ""}`;
+  const activeFilterCount = [state.metal, state.insurer, state.market, state.hsaOnly, state.level !== "mid"].filter(Boolean).length + state.travel.length;
+  const filtersOpen = ui.filtersOpen || !rows.length;
   const head = `${notices}
-    <section class="plan-controls" aria-label="Filter and compare plans">
-      <div class="rank-title">
-        <h2 aria-live="polite">${plural(rows.length, "plan")}</h2>
+    <section class="plan-controls${filtersOpen ? " is-open" : ""}" aria-label="Filter and compare plans">
+      <div class="plan-controls-bar">
+        <div class="plan-controls-left">
+          <h2 aria-live="polite">${plural(rows.length, "plan")}</h2>
+          <select id="sort" class="inline-sort" aria-label="Sort plans">${[["total", "Estimated cost"], ["fit", "Most matches"], ["best", state.rewards ? "Lowest net annual cost" : "Lowest annual premium"], ["worst", "Lowest maximum"], ["monthly", "Monthly premium"]].map(([v, t]) => `<option value="${v}" ${state.sort === v ? "selected" : ""}>${t}</option>`).join("")}</select>
+          <button type="button" class="filter-toggle-btn${activeFilterCount ? " has-active" : ""}" id="toggle-filters" aria-expanded="${filtersOpen}" aria-controls="filters-drawer">Filters${activeFilterCount ? ` <span class="filter-badge">${activeFilterCount}</span>` : ""} <span aria-hidden="true">${filtersOpen ? "▴" : "▾"}</span></button>
+        </div>
         <div class="rank-actions">
           <button class="compare" id="compare" disabled hidden>Compare selected</button>
           ${rows.length > 1 ? `<button class="btn-outline" id="top-plans">Compare top ${Math.min(3, rows.length)}</button>` : ""}
-          ${rows.length ? `<button class="link" id="renew">Compare with 2026</button>` : ""}
+          ${rows.length ? `<button class="link" id="renew" title="Compare with 2026">2026</button>` : ""}
           <button class="link" id="share">Share</button>
         </div>
       </div>
-      <div class="toolbar" id="filters">
-        <label>Sort <select id="sort">${[["total", "Estimated cost"], ["fit", "Most matches"], ["best", state.rewards ? "Lowest net annual cost" : "Lowest annual premium"], ["worst", "Lowest maximum"], ["monthly", "Monthly premium"]].map(([v, t]) => `<option value="${v}" ${state.sort === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
-        <label>Level <select id="metal">${[["", "All"], ["Bronze", "Bronze"], ["Silver", "Silver"], ["Gold", "Gold"], ["Catastrophic", "Catastrophic"]].map(([v, t]) => `<option value="${v}" ${state.metal === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
-        <label>Insurer
-          <select id="insurer"><option value="">All insurers</option>
-            ${insurers.map(c => `<option value="${esc(c.id)}" ${state.insurer === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}
-          </select>
-        </label>
-        <label>Market
-          <select id="market">${[["", "All markets"], ["on", "Marketplace"], ["off", "Off-exchange"]].map(([v, t]) => `<option value="${v}" ${state.market === v ? "selected" : ""}>${t}</option>`).join("")}</select>
-        </label>
-        <label>Clinics <select id="level">${[["low", "Low-priced"], ["mid", "Typical"], ["high", "High-priced"]].map(([v, t]) => `<option value="${v}" ${state.level === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
-        <label class="check hsa-pill"><input id="hsaOnly" type="checkbox" ${state.hsaOnly ? "checked" : ""}> <span>HSA only</span></label>
-      </div>
-      <div class="controls-foot">
-        ${travelFilter()}
-        ${rows.length ? priorities(rows) : ""}
-        ${travelActiveChips()}
+      <div class="filters-drawer" id="filters-drawer"${filtersOpen ? "" : " hidden"}>
+        <div class="toolbar" id="filters">
+          <label>Level <select id="metal">${[["", "All"], ["Bronze", "Bronze"], ["Silver", "Silver"], ["Gold", "Gold"], ["Catastrophic", "Catastrophic"]].map(([v, t]) => `<option value="${v}" ${state.metal === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+          <label>Insurer
+            <select id="insurer"><option value="">All insurers</option>
+              ${insurers.map(c => `<option value="${esc(c.id)}" ${state.insurer === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}
+            </select>
+          </label>
+          <label>Market
+            <select id="market">${[["", "All markets"], ["on", "Marketplace"], ["off", "Off-exchange"]].map(([v, t]) => `<option value="${v}" ${state.market === v ? "selected" : ""}>${t}</option>`).join("")}</select>
+          </label>
+          <label>Clinics <select id="level">${[["low", "Low-priced"], ["mid", "Typical"], ["high", "High-priced"]].map(([v, t]) => `<option value="${v}" ${state.level === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+          <label class="check hsa-pill"><input id="hsaOnly" type="checkbox" ${state.hsaOnly ? "checked" : ""}> <span>HSA only</span></label>
+        </div>
+        <div class="controls-foot">
+          ${travelFilter()}
+          ${rows.length ? priorities(rows) : ""}
+          ${travelActiveChips()}
+        </div>
       </div>
     </section>`;
   if (!rows.length) { drawPeek(); root.innerHTML = `${head}<div class="panel"><h2>No plans match</h2><p>${state.insurer || state.hsaOnly || state.market ? "Try another insurer, market, level or HSA setting." : state.travel.length ? "We couldn’t verify routine care in every selected state with these filters. Other plans may offer care there. Remove a state or check the insurer’s directory." : state.listedOnly ? "Network data not available for this state across all selected pharmacies and filters. Turn off the pharmacy filter to include unverified plans." : "Change the level to see more plans."}</p>${state.insurer || state.hsaOnly || state.market ? '<button class="link" type="button" id="clear-company-hsa">Clear insurer, market and HSA filters</button>' : ""}</div>`; return; }
@@ -4161,6 +4168,12 @@ function wire() {
       syncFromPeople();
       fillInputs(); drawOptions("have"); drawMode();
       scrollTo({ top: 0, behavior: "smooth" });
+    }
+    if (e.target.closest("#toggle-filters")) {
+      ui.filtersOpen = !ui.filtersOpen;
+      drawChoose();
+      $("toggle-filters")?.focus();
+      return;
     }
     if (e.target.id === "toggle-stores") {
       state.listedOnly = !state.listedOnly;
