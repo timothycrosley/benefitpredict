@@ -1380,3 +1380,36 @@ button.clinicRow:hover { background:var(--tint); }
 @media(max-width:380px) {
   #householdInputs { grid-template-columns:1fr; }
 }
+
+#medicaidPlans dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 0 1rem;
+}
+#medicaidPlans label:has(input[type=checkbox]) {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 2.75rem;
+}
+#medicaidPlans input[type=checkbox] {
+  width: 1.2rem;
+  height: 1.2rem;
+  flex: none;
+}
+#medicaidPlans dl div {
+  display: block;
+  overflow-wrap: anywhere;
+}
+#medicaidPlans dd {
+  margin: .3rem 0 0;
+  text-align: left;
+}
+#medicaidPlans dd small {
+  display: block;
+  color: var(--muted);
+}
+#medicaidPlans summary small {
+  font-weight: normal;
+  color: var(--muted);
+}

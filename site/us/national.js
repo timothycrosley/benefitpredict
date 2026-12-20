@@ -1,3 +1,4 @@
+import { showMedicaid } from './medicaid.mjs';
 import { zipPicker } from './zip-picker.mjs';
 import { countySearch } from '../counties.js';
 import { familyGuide } from './eligibility.mjs';
@@ -1263,6 +1264,12 @@ function updateFamilyGuide() {
     result.append(p);
   }
 }
+$('openMedicaid').onclick = () => {
+  const panel = $('medicaidPlans');
+  panel.open = true;
+  panel.querySelector('summary').focus();
+  panel.scrollIntoView({ block: 'start' });
+};
 $('publicGuide').oninput = updateFamilyGuide;
 $('checkFamily').onclick = () => {
   $('publicGuide').open = true;
@@ -3365,6 +3372,7 @@ window.addEventListener('popstate', event => {
 });
 
 async function selectCounty(postal = '') {
+  showMedicaid($('medicaidPlans'), state.value, states[state.value]?.[0], county.value, counties[county.value]?.[0]);
   const current = ++request;
   plans = [];
   resetLocation();
@@ -3596,6 +3604,7 @@ async function selectState(wanted, historical = false, postal = '') {
   const current = ++request;
   const code = state.value;
   showStateHelp($('stateHelp'), code);
+  showMedicaid($('medicaidPlans'), code, states[code]?.[0]);
   if (code === 'WA') return location.assign('../wa/');
   landscape(code);
   plans = [];

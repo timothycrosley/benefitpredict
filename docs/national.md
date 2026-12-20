@@ -356,10 +356,10 @@ Open **Benefits and network** for the plan’s notes. Selected services surface 
 
 ## Rebuild
 
-Run from the repository root with uv, Python 3.12+, curl, Rust, Node with Playwright and Chromium, and Poppler (pdftotext and pdftoppm). Set `CHROME_BIN` when using a system Chrome executable. Nevada’s public report uses an interactive search, so the refresh drives the visible dropdowns in headless Chromium. Use a review branch and a fresh disk directory with at least 50 GiB available. The national pipeline writes into site/us and leaves the Washington pipeline independent.
+Run from the repository root with uv, Python 3.12+, curl, Rust, Node with Playwright and Chromium, and Poppler (pdftotext and pdftoppm). Set `CHROME_BIN` when using a system Chrome executable. Nevada’s public report uses an interactive search, so the refresh drives the visible dropdowns in headless Chromium. Use a review branch and a fresh cache on the verified project SSD. The refresh checks for 50 GiB in addition to the storage reserves before downloading. Budget extra space for the [Medicaid archive](medicaid.md) and the planned national inputs, scratch and outputs. The national pipeline writes into site/us and leaves the Washington pipeline independent.
 
 ```sh
-bash scripts/national_refresh.sh "$HOME/.cache/benefitpredict/national-$(date +%Y%m%d)"
+bash scripts/national_refresh.sh "/mnt/benefitpredict/cache/national-$(date +%Y%m%d)"
 uv run --with pytest python -m pytest -q
 node --test tests/*.test.mjs
 # With the local server and Playwright dependencies described in README
@@ -377,6 +377,10 @@ County catalogs have automated consistency checks. Individual insurer documents 
 Run `python scripts/national_travel.py "$cache"` after building the CMS county catalogs. The comparison loads one state and year of deduplicated [CMS plan attributes](https://www.cms.gov/marketplace/resources/data/public-use-files) with the county. It displays the issuer’s out-of-service-area description for the exact plan variant. Supplemental state catalogs do not inherit historical terms.
 
 The routine-care filter requires reviewed plan language. A national network flag, PPO label or emergency benefit alone is insufficient. Review new descriptions and issuer IDs before extending the rules in `scripts/national_travel.py`. The filter changes which plans appear. It does not estimate prices outside the selected county.
+
+## Medicaid documents
+
+[Medicaid comparison coverage and monthly review](medicaid.md) describe the state guides, county filters, selected benefits and authorization examples. Washington keeps its separate Apple Health comparison.
 
 ## Medicaid and CHIP income guide
 

@@ -3,6 +3,17 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 cache=${1:?Supply a dedicated national cache directory}
+# Check the private download destination before any national network calls.
+python3 - "$cache" <<'PYTHON'
+import sys
+from pathlib import Path
+from scripts.wa_storage import data_directory, reservation
+
+with reservation(50 * 1024**3):
+    data_directory(Path(sys.argv[1]))
+PYTHON
+python3 scripts/national_medicaid.py --monthly \
+  ${MEDICAID_PREVIOUS:+--previous "$MEDICAID_PREVIOUS"}
 uv run --frozen python scripts/national.py "$cache" --download
 uv run --frozen python scripts/national_hcsc.py "$cache/hcsc"
 uv run --frozen python scripts/national_ambetter.py "$cache/ambetter"
@@ -74,8 +85,8 @@ if ! node scripts/national_pharmacy_links.mjs --check; then
     echo 'Review pharmacy resource links before publishing.' >&2
 fi
 python3 scripts/national_report.py > "$cache/us-coverage.md"
-uv run --with pytest python -m pytest -q tests/test_national.py tests/test_market_rates.py
-node --test tests/national.test.mjs tests/offline-rates.test.mjs
+uv run --with pytest python -m pytest -q tests/test_national.py tests/test_market_rates.py tests/test_national_medicaid.py
+node --test tests/national.test.mjs tests/offline-rates.test.mjs tests/medicaid.test.mjs
 cp "$cache/us-coverage.md" docs/us-coverage.md
 python3 scripts/national_home.py
 python3 scripts/source_directory.py

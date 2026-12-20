@@ -1,0 +1,58 @@
+# Medicaid documents in the national calculator
+
+Select a state on the [national calculator](../site/us/index.html) and open **Medicaid plans and benefits**. The same panel opens from **Check Medicaid & CHIP**. Use **Choose plans to compare** when there are more than two options. Checking plans narrows the documents, benefits and service search together. Clear the selection to restore the full list. Changing the location clears the shortlist. Selecting a county filters the list only where the source describes county membership. ZIP, program, age, enrollment and provider restrictions can still apply. No household information is sent to state or insurer sites. The links open only on request.
+
+Washington retains its [Apple Health comparison](apple-health.md). The other 49 states and DC use the [reviewed document index](../site/us/medicaid-data.mjs). Each entry links the evidence for the list, contacts and selected differences. Some lists are historical or describe just one program. A guide can provide a second source for current enrollment options. The review date indicates when the reference was checked. It does not extend the effective dates of the source.
+
+## Coverage as of December 19, 2026
+
+| Feature outside Washington | Jurisdictions |
+| --- | --- |
+| County filtering | AZ, CA, CO, FL, HI, IL, MD, MI, MN, NJ, NV, NY, OR, PA, TX, WI |
+| County-specific fee-for-service choice | UT |
+| Town and city filtering | MA |
+| Selected extra benefits and programs | All 41 jurisdictions with plan rosters, with gaps by plan and topic |
+| Other comparisons of service areas or phone support | IN, MA, NV, TX, WV |
+| Searchable guidance on prior authorization and referrals | All 49 states outside Washington and DC |
+| Provider search or instructions for selected plans only | AZ, CA, FL, MI, MN, NJ, NM, OR, UT |
+| State provider lookup or instructions | Remaining 41 jurisdictions outside Washington |
+| Program guidance without a plan roster | AK, AL, CT, ID, ME, MT, SD, VT, WY |
+
+These rows overlap. The index includes 253 plan entries across 41 jurisdictions. One carrier can have several products or service areas. This is not a count of active, distinct insurers. Each entry has a handbook or a link to plan resources and a member phone number. Choose a county to see regional numbers. Directories, comparison charts and provider manuals are labeled where used. Some authorization sources give a program-wide rule or explain the request process. Each plan has at least two reviewed authorization or referral topics. A referral rule alone does not determine whether the plan must approve care. Search shows only topics with at least one source among the selected plans. Related imaging, equipment and therapy rules appear together with their original service scope and citations. Unverified cells link to plan materials. Where available, a provider search opens on the state or plan site. Verify the network for the specific plan and location. The national view does not include a full approval matrix, prescription coverage, complete reward totals, provider participation or Medicaid cost estimates. The marketplace calculator and income guide stay independent.
+
+## Local availability
+
+- California uses the July 2026 DHCS community supports elections for 113 pairs of counties and plans. Six services are compared across the 23 listed plans. A blank or dash does not establish denial. The table lists asthma remediation in Inyo and Mono for Anthem and Health Net starting January 1, 2027. Review the start dates with the next state matrix.
+- Oregon compares discretionary flexible service requests. Check the plan for funding and intake changes. Cascade Health Alliance posted an August 2026 pause on new requests, distinct from its health-related social needs benefit.
+- Pennsylvania groups the Northeast counties under AmeriHealth Caritas Pennsylvania using the Northeast zone guide and 2026 member handbook.
+- Texas uses 13 STAR service areas. Use the local chart for extras and phone numbers. The Nueces chart includes Goliad even though the state index omits it. Driscoll has different member phone numbers for Hidalgo and Nueces.
+- Florida compares regional MMA choices and labels the separate statewide specialty plan. The regional table distinguishes plans requiring long-term care enrollment. The over-the-counter comparison separates the two Molina products and flags conflicting amounts in Aetna and Simply documents. Check the household limit and time period before comparing amounts.
+- Colorado shows the two medical managed care plans only in the counties listed in the state enrollment guide. Elsewhere the panel directs members to the state handbook. In Utah all four plans appear in the county chart, with a fee-for-service choice in some counties. Hawaii's county list is approximate where islands share a county.
+- New York uses the September 2026 directory’s Medicaid column for general managed care. UnitedHealthcare's plan page and the October enrollment report both include Jefferson County. Use the plan directory for the separate New York City boroughs.
+- Massachusetts uses the January 2027 guide’s 519 town and locality entries in 38 service areas. Choosing a place in this panel leaves the marketplace county unchanged. Earlier authorization rules retain their coverage type and source. Verify them for the new plan year.
+
+## Monthly review
+
+The [manual monthly workflow](../.github/workflows/monthly.yml) validates the catalog offline. Its separate Medicaid job runs on main when the repository variable `MEDICAID_RUNNER` names a trusted runner with the dedicated SSD mounted and writable. If the runner variable is unset, the workflow flags the skipped refresh. Private downloads and reports remain on the host. No schedule is enabled.
+
+For a local Medicaid-only update, run the second command on the verified host. The first runs offline anywhere.
+
+```bash
+python3 scripts/national_medicaid.py
+python3 scripts/national_medicaid.py --monthly
+```
+
+An independently authorized full national refresh also calls this same monthly command. The storage guard checks the UUID, filesystem, label, physical drive, writable mount and available capacity. It reserves up to 32 MiB per distinct URL plus report space, respecting the project's 400 GB free-space floor and other worker allocations. There is no fallback to the system drive.
+
+- The original downloads and review files live in `/mnt/benefitpredict/cache/medicaid/`. On the original workstation, ignored `build/medicaid` links there.
+- Each successful download is stored once per SHA-256 digest under `/mnt/benefitpredict/raw/medicaid/<sha256>`. Use the digest in the report to find the exact bytes, including older editions. Files have no extension. The original review retained only some downloads, so older hashes may have no matching file.
+- Dated reports live under `/mnt/benefitpredict/reports/medicaid/`. The `latest` symlink advances after all three reports are written. A storage failure or a run with no successful downloads leaves the previous pointer intact.
+- By default, compare against `latest/medicaid.json`, falling back on the first run to `/mnt/benefitpredict/cache/medicaid/review-final.json` if present. Use `--previous PATH` to compare with a specific report, or set `MEDICAID_PREVIOUS` for the national refresh. Without a baseline, successful downloads are marked new. Keep the last manually reviewed report separate from the automatic download history.
+
+The report contains URLs, SHA-256 hashes and retrieval results. Start with `medicaid.review.md` for a state-by-state list of flagged documents and retrieval errors. Shared links are grouped within each state and status. The companion `medicaid.coverage.json` lists review gaps by state, plan and service outside Washington. A state with no named plan entries has program guidance only. The exact service gap list covers topics reviewed in that state. The separate `apple_health_topic_review` compares each plan or program with all 27 service topics in the Washington file, including topics entirely absent locally. A related topic is a prompt to review details. It does not establish the same service scope, referral requirements or approval decision. Changes to the Washington service IDs require review of the mapping. The checker requests shared URLs once per run and retains the last successful hash across temporary errors at the same URL. An unavailable result can mean the host blocked automation, a certificate failed, a PDF was replaced by HTML, or the file exceeded 32 MiB. Verify these links manually. Dynamic page content can change a hash without changing benefits. A stable index page can also link to a revised handbook, so check linked editions when reviewing coverage.
+
+1. Check new, changed, removed and unavailable references. Verify the program, enrollment period, service areas, network exceptions and applicable population with the agency or plan.
+2. Edit the index by hand. Use five-digit county FIPS identifiers in `counties` or `except`. For a regional table, use `regions` with each county assigned exactly once and the participating plan names. Cite each local `chart`, record local phone overrides in `phones`, and explain any empty list in `note`. For benefits that vary within a plan’s county list, keep the statewide summary in `details` and use `countyDetails` with `topic`, `counties` and `text`. Each local topic must account for every county the plan serves exactly once. For a town directory, map each place to a service area in `towns` and put the applicable `serviceAreas` on each restricted plan. Keep ZIP exceptions in the scope. For shared charts in `details`, supply a sourced entry for every plan. Use the roster as the default citation or add a separate `comparison` document for the chart. Use `changes` for a transition notice. Use `providerDirectory` on the state or individual plan for a provider lookup. Provide a `phone` for each plan or a number in every applicable region. Add `phoneSource` when a separate document supports the number. Include `checked` on plan links. Omission from a chart does not establish an exclusion.
+3. For individual plan benefits, add a document to the plan’s `extraBenefits` array with `url`, `title`, `checked` and a `topics` mapping from benefit name to a short summary. Use the same topic across plans, keeping eligibility, age limits, units and time periods explicit. Provide an optional `also` link with a title and URL for conflicting evidence reviewed at the same time. When one plan has no reviewed entry for a topic, the panel flags the gap and links to its materials. The coverage report lists these plans in `missing_by_extra_benefit`. Review `plans_without_benefit_comparison` for plans without any extra or shared chart entries.
+4. Each authorization entry has its own source. When another document supports different topics, add it to `additionalAuthorization` with its own title, URL, check date and services. Duplicate service names within an entry are rejected. If an edition is retired, keep its URL for review and provide a `current` document with a title and URL. The comparison marks the old wording as historical and directs readers to the current resource. Replace the old rules as soon as the new edition has been checked. Use an explicit no-approval statement only when supported by that source. Unreviewed cells remain unknown. Paraphrase benefits and exclude proprietary descriptors.
+5. Run the offline checks and inspect the panel before accepting a new comparison. No check automatically changes public benefits, advances a review date or publishes files.

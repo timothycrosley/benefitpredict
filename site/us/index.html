@@ -7,9 +7,9 @@
     <title>Compare US marketplace plans · BenefitPredict</title>
     <link rel="icon" href="../wa/king/mark.svg" />
     <link rel="stylesheet" href="../wa/king/styles.css?v=d337caf622" />
-    <link rel="stylesheet" href="./national.css?v=70a2607d2e" />
+    <link rel="stylesheet" href="./national.css?v=5b14e5015a" />
     <link rel="stylesheet" href="../counties.css?v=8238d5e495" />
-    <script type="module" src="./national.js?v=8ef4cad601"></script>
+    <script type="module" src="./national.js?v=75a8fa45e6"></script>
   </head>
   <body>
     <header class="top">
@@ -109,6 +109,7 @@
         </details>
         <p id="year" hidden></p>
         <details id="stateHelp" class="panel" hidden></details>
+        <details id="medicaidPlans" class="panel" hidden></details>
         <p id="status" role="status">Loading state directory…</p>
         <noscript>Enable JavaScript to compare plans.</noscript>
         <div id="workspace" hidden>
@@ -635,6 +636,7 @@
                       inputmode="numeric"
                       autocomplete="off"
                   /></label>
+                  <button type="button" id="openMedicaid">View Medicaid plans and benefits</button>
                   <div id="publicResult" role="status" aria-atomic="true"></div>
                   <p class="hint">
                     Adult guidelines cover people who aren’t pregnant and don’t have Medicare. Disability

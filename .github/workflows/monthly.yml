@@ -1,4 +1,4 @@
-name: Review Washington data (manual, artifacts only)
+name: Review Washington and Medicaid data (manual)
 on:
   workflow_dispatch:
 
@@ -10,6 +10,18 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Only the designated trusted host has the verified private data volume.
+  medicaid:
+    if: github.ref == 'refs/heads/main' && vars.MEDICAID_RUNNER != ''
+    runs-on: ${{ vars.MEDICAID_RUNNER || 'self-hosted' }}
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Refresh private Medicaid document archive
+        run: python3 scripts/national_medicaid.py --monthly
+
   pharmacies:
     uses: ./.github/workflows/refresh-pharmacies.yml
   areas:
@@ -69,7 +81,7 @@ jobs:
           if-no-files-found: error
 
   review:
-    needs: [areas, complaints, pharmacies, rates]
+    needs: [areas, complaints, pharmacies, rates, medicaid]
     if: >-
       always() && needs.areas.result == 'success' && needs.complaints.result == 'success' &&
       needs.pharmacies.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.rates.result)
@@ -135,6 +147,13 @@ jobs:
             echo "**Rates, drugs and provider data were not rebuilt.**" >> review.md
           fi
           python3 scripts/snapshot_qa.py "$RUNNER_TEMP/previous" build/wa-site-r2/WA/king/data >> review.md
+      - name: Validate Medicaid comparison documents offline
+        run: |
+          python3 scripts/national_medicaid.py >> review.md
+          if [[ '${{ needs.medicaid.result }}' != success ]]; then
+            echo "::warning::Medicaid document refresh ${{ needs.medicaid.result }}. Check MEDICAID_RUNNER and the dedicated SSD."
+            echo "**Medicaid document refresh ${{ needs.medicaid.result }}.**" >> review.md
+          fi
       - name: Monitor public member and authorization links
         run: uv run --frozen python scripts/check_sources.py >> review.md
       - if: always()
