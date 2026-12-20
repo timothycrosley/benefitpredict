@@ -10,7 +10,7 @@ const importFields = `
   <p class="small" role="status"></p>`;
 
 import { WA_DATA } from '../data-base.js?v=1e1b98af6e';
-import { RELEASE } from './code-lookup.js?v=40bbf24d6c';
+import { RELEASE } from './code-lookup.js?v=1d4c2fe5ca';
 
 const base = new URL('./', import.meta.url);
 const scope = new URL('./', location.href).href;

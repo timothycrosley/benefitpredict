@@ -424,6 +424,22 @@ async function exercise(browser, width, colorScheme) {
   assert.match(await page.textContent("#bill-form [role=status]"),/add up/);
   await audit(page,"Bill");
   const clinics = page.locator("#where [data-clinic]");
+  // Long hospital estimates used to collapse the provider name to a few letters.
+  const readable = await clinics.first().evaluate(original => {
+    const row = original.cloneNode(true);
+    row.style.width = "258px";
+    row.querySelector("b").textContent = "Example Medical Group";
+    row.querySelector(".amt").textContent = "$3,341.75";
+    row.querySelector("small").textContent = "Federal Way";
+    original.after(row);
+    const name = row.querySelector("b");
+    const before = name.offsetWidth;
+    row.querySelector("small:last-child").textContent = "with ~$2,525 hospital fee · could be $817–$3,342";
+    const fits = name.offsetWidth >= 120 && name.offsetWidth === before && row.scrollWidth <= row.clientWidth;
+    row.remove();
+    return fits;
+  });
+  assert.ok(readable, "Price notes must wrap independently of provider names");
   for (const index of [2, 6]) {
     const choice = clinics.nth(index);
     const name = await choice.locator("b").evaluate(b => b.firstChild.textContent.trim());

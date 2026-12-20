@@ -274,8 +274,8 @@ export function renderCodeClinics({ code, state, localLabel, usd }) {
       return `<li><button type="button" class="clinic" data-code-pid="${row.pid}" aria-pressed="${state.pid === row.pid}">
         <b>${esc(row.name)}${tags ? " " + tags : ""}</b>
         <span class="amt">${usd(row.minPrice)}</span>
-        <small>${esc(place)}</small>
-        <small>${esc(row.basis)}${row.mode ? " · " + esc(row.mode) : ""}${row.prices.length > 1 ? ` · up to ${usd(row.maxPrice)}` : ""}</small>
+        <span class="clinic-meta"><small>${esc(place)}</small>
+        <small>${esc(row.basis)}${row.mode ? " · " + esc(row.mode) : ""}${row.prices.length > 1 ? ` · up to ${usd(row.maxPrice)}` : ""}</small></span>
       </button></li>`;
     }).join("")}</ul>
     ${shown.length > limit ? `<button type="button" class="link" data-code-more>Show more (${(shown.length - limit).toLocaleString("en-US")} left)</button>` : ""}
