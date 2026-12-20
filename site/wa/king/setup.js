@@ -1,4 +1,4 @@
-import { prepareInstall, cancelInstall } from './household-transfer.js?v=20261220aa';
+import { prepareInstall, cancelInstall } from './household-transfer.js?v=20261220ad';
 import { installGuide } from './install-guide.js?v=20261220z';
 
 const slug = new URL('./', location.href).pathname.split('/').at(-2);

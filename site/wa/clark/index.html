@@ -6,12 +6,13 @@
     <link rel="canonical" href="https://benefitpredict.org/wa/clark/" />
     <title>Clark County health plans and care costs · BenefitPredict</title>
     <meta name="description" content="Compare Clark County marketplace plans, estimate your share of care and explore clinic prices. Free, open source and calculated in your browser." />
+    <meta name="apple-mobile-web-app-title" content="BenefitPredict" />
     <link rel="manifest" href="./household.webmanifest" />
     <link rel="apple-touch-icon" href="/offline/icon-192.png" />
     <meta name="theme-color" content="#09504c" />
     <link rel="icon" href="../king/mark.svg" />
     <link rel="stylesheet" href="../king/styles.css?v=20261220ab" />
-    <link rel="stylesheet" href="../king/family.css?v=20261220z" />
+    <link rel="stylesheet" href="../king/family.css?v=20261220ae" />
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://benefitpredict.org/wa/clark/">
     <meta property="og:title" content="BenefitPredict · Clark County, WA">
@@ -26,6 +27,7 @@
         <p class="brand"><a href="../../" aria-label="BenefitPredict home"><img src="../king/mark.svg" alt="" width="34" height="34"/>BenefitPredict</a></p>
         <a id="how-link" href="#about-h"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 1 0 0 20M9 9a3 3 0 1 1 4 3q-1 .5-1 2m0 3h.01"/></svg>How it works</a>
         <a id="return-link" href="#home" hidden>← Calculator</a>
+        <button type="button" id="app-update" aria-haspopup="dialog" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 3v6h-6M3 21v-6h6M3.5 9a9 9 0 0 1 14.86-3.36L21 9M3 15l2.64 3.36A9 9 0 0 0 20.5 15"/></svg>Update</button>
         <button id="privacy" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg>Privacy</button>
         <button id="reset" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4v6h6M4 9a9 9 0 1 1 0 7"/></svg>Reset</button>
       </div>
@@ -41,7 +43,7 @@
           <button type="button" id="toggle-hero" class="hero-toggle" aria-expanded="true" aria-controls="household-bar">Collapse banner ▴</button>
         </div>
         <h1 id="calculator-title" tabindex="-1">What could care cost?</h1>
-        <p class="hero-sub"><span class="hero-intro">Compare plans, estimate care costs, and find local providers.</span> <span class="hero-notice">Estimates only — confirm prices and coverage with your insurer and provider. <a href="./terms.html">Terms</a></span></p>
+        <p class="hero-sub"><span class="hero-intro">Compare plans, estimate costs, and find providers.</span> <span class="hero-notice">Estimates only. Confirm prices and coverage with your insurer and provider. <a href="./terms.html">Terms</a></span></p>
         <section id="household-bar" class="household-bar" aria-label="Household income">
           <div class="hh-income-row">
             <div class="hh-field hh-income-field">
@@ -408,6 +410,6 @@
       <form method="dialog"><h2 id="modal-title"></h2><button aria-label="Close">×</button></form>
       <div id="modal-content"></div>
     </dialog>
-    <script type="module" src="../king/app.js?v=20261220ab"></script>
+    <script type="module" src="../king/app.js?v=20261220ad"></script>
   </body>
 </html>

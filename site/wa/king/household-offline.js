@@ -1,4 +1,4 @@
-import { transferControls, cancelInstall } from './household-transfer.js?v=20261220aa';
+import { transferControls, cancelInstall } from './household-transfer.js?v=20261220ad';
 
 import { coverageChanges, snapshot } from './coverage-changes.js?v=20261220z';
 import { installGuide } from './install-guide.js?v=20261220z';
@@ -145,6 +145,11 @@ async function download(slug, progress, signal, compare) {
 
 export function householdOffline({slug, county, modal, remembering, clearRates, saveRates, store, downloadStore, downloadChoices, openCoverage, persist}) {
   const button = document.getElementById('household-offline');
+  const shortcut = document.getElementById('app-update');
+  const updateControls = `
+    <div data-info></div>
+    <p class="small" data-update-help hidden>Refresh the app and ${county} County data without changing your household. Where listings are available, we’ll flag saved medicines and providers that have dropped off your plan’s lists.</p>
+    <button type="button" class="btn" data-update hidden>Update app and data</button>`;
   const guide = installGuide();
   let installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   const appleSetup = guide.apple && !installed;
@@ -177,7 +182,7 @@ export function householdOffline({slug, county, modal, remembering, clearRates, 
     notice.className = 'update-report';
     notice.setAttribute('role','status');
     const heading = document.createElement('strong');
-    heading.textContent = changes.length ? 'Review changes to your saved care' : 'Offline data updated';
+    heading.textContent = changes.length ? 'Review changes to your saved care' : 'App and offline data updated';
     notice.append(heading);
     const list = document.createElement('ul');
     for (const change of changes) {
@@ -194,7 +199,7 @@ export function householdOffline({slug, county, modal, remembering, clearRates, 
       'There were no previously listed medicines or network matches we could compare for this download.';
     const apply = document.createElement('button');
     apply.className = 'btn';
-    apply.textContent = 'Open updated data';
+    apply.textContent = 'Open updated app';
     apply.onclick = () => location.reload();
     notice.append(detail,apply);
     document.querySelector('.update-report')?.remove();
@@ -209,28 +214,41 @@ export function householdOffline({slug, county, modal, remembering, clearRates, 
     } else document.getElementById('workspace').before(notice);
   }
   function refresh() {
+    shortcut.hidden = !entry || !remembering();
     button.textContent = entry ? 'Manage offline access' : 'Save for offline use';
     const root = panel();
     if (!root) return;
     root.querySelector('p[role=status]').textContent = message ||
       (!navigator.onLine ? 'Connect to the internet to download or update county data.' : '');
     root.querySelector('[data-info]').textContent = entry
-      ? 'Saved ' + new Date(entry.saved).toLocaleDateString() + ' · ' + mb(entry.bytes) +
+      ? 'Last updated ' + new Date(entry.saved).toLocaleString(undefined, {dateStyle:'medium', timeStyle:'short'}) +
+        '\nCurrent download · ' + mb(entry.bytes) +
         (entry.release !== WA_DATA.version ? ' · Update available' : '') : '';
     const {active, members, careOnly} = downloadChoices();
     const missing = members.filter(person => !person.ready);
     const savedId = remembering() && localStorage.getItem(downloadStore);
     const savedPerson = members.find(p => p.id === savedId);
     const ready = remembering() && (savedId ? savedPerson?.ready : !missing.length);
-    root.querySelector('[data-launch]').hidden = !entry || !ready || !!controller || !!installed;
-    if (entry && ready) root.querySelector('[data-info]').prepend((savedId ? savedPerson.name : 'Whole household') + ' · ');
-    const one = root.querySelector('[data-save=one]');
-    const all = root.querySelector('[data-save=all]');
     const unavailable = !remembering() || !navigator.onLine || !!controller;
     const update = root.querySelector('[data-update]');
     update.hidden = !entry || !ready || !!controller || !!root.querySelector('[data-again]');
     update.disabled = unavailable;
     root.querySelector('[data-update-help]').hidden = update.hidden;
+    root.querySelector('[data-cancel]').hidden = !controller;
+    if (root.hasAttribute('data-quick')) {
+      if (!navigator.onLine && !controller) update.hidden = true;
+      if (root.querySelector('.update-report')) {
+        update.hidden = true;
+        root.querySelector('[data-update-help]').hidden = true;
+      } else if (!controller && (!entry || !ready)) {
+        root.querySelector('p[role=status]').textContent = 'Save your selected coverage under Benefits to update this device.';
+      }
+      return;
+    }
+    root.querySelector('[data-launch]').hidden = !entry || !ready || !!controller || !!installed;
+    if (entry && ready) root.querySelector('[data-info]').prepend((savedId ? savedPerson.name : 'Whole household') + ' · ');
+    const one = root.querySelector('[data-save=one]');
+    const all = root.querySelector('[data-save=all]');
     one.disabled = unavailable || !active?.ready;
     all.disabled = unavailable || !!missing.length;
     one.querySelector('small').textContent = active ? active.name + ' · ' + active.plan : 'Select a person';
@@ -248,7 +266,6 @@ export function householdOffline({slug, county, modal, remembering, clearRates, 
       }
     }
     root.querySelector('[data-empty]')?.toggleAttribute('hidden', !!controller);
-    root.querySelector('[data-cancel]').hidden = !controller;
     if (!entry) root.querySelector('[data-again]')?.remove();
     const auto = root.querySelector('[data-auto]');
     if (auto) {
@@ -281,6 +298,41 @@ export function householdOffline({slug, county, modal, remembering, clearRates, 
   window.addEventListener('pageshow', event => { if (event.persisted) check(); });
   window.addEventListener('online', refresh);
   window.addEventListener('offline', refresh);
+  async function updateDownload() {
+    if (controller || !navigator.onLine || !remembering() || !entry) return;
+    controller = new AbortController();
+    report = null;
+    message = 'Checking for current county data…';
+    refresh();
+    try {
+      persist();
+      const singleId = localStorage.getItem(downloadStore);
+      entry = await download(slug, (_,bytes) => {
+        message = 'Updating offline data · ' + mb(bytes);
+        refresh();
+      },controller.signal,compareFor(singleId));
+      message = '';
+      showReport();
+    } catch {
+      report = null;
+      message = (controller.signal.aborted ? 'Update canceled.' : 'Could not finish the update.') + ' Your previous download is still available.';
+    } finally { controller = null; refresh(); }
+  }
+  function bindUpdate() {
+    panel().querySelector('[data-cancel]').onclick = () => controller?.abort();
+    panel().querySelector('[data-update]').onclick = updateDownload;
+  }
+  shortcut.onclick = () => {
+    if (!controller) message = '';
+    modal('Update BenefitPredict', `
+      <div id="county-download" data-quick>
+        ${updateControls}
+        <button type="button" class="btn secondary" data-cancel hidden>Cancel update</button>
+        <p role="status"></p>
+      </div>`);
+    bindUpdate();
+    refresh();
+  };
   button.onclick = () => {
     if (!supported) return modal('Offline access', '<p>Open this calculator over HTTPS in a browser with offline storage enabled.</p>');
     modal('Download for offline use', `
@@ -291,9 +343,7 @@ export function householdOffline({slug, county, modal, remembering, clearRates, 
           <p class="small" data-disclaimer>Experimental. The encrypted setup link may persist or sync across devices. Its separate key cookie expires in 10 minutes. Use a trusted device and keep the link private.</p>
         </div>` : ''}
         ${!installed && !appleSetup ? '<p class="small">On a shared device, anyone using this browser profile may see your plans and spending. An installed app may share this browser’s saved details or ask for an encrypted file.</p>' : ''}
-        <div data-info></div>
-        <button class="btn" data-update hidden>Update offline data</button>
-        <p class="small" data-update-help hidden>Checks for saved medicines and network providers that were listed before but no longer appear. Only items with comparable plan data can be checked.</p>
+        ${updateControls}
         <div data-options>
           <button class="btn secondary" data-save="one"><span></span><small></small></button>
           <button class="btn" data-save="all">Whole household<small></small></button>
@@ -365,27 +415,7 @@ export function householdOffline({slug, county, modal, remembering, clearRates, 
       prompt = null;
       try { await event.prompt(); } finally { refresh(); }
     };
-    panel().querySelector('[data-cancel]').onclick = () => controller?.abort();
-    panel().querySelector('[data-update]').onclick = async () => {
-      if (controller || !remembering() || !entry) return;
-      controller = new AbortController();
-      report = null;
-      message = 'Checking for current county data…';
-      refresh();
-      try {
-        persist();
-        const singleId = localStorage.getItem(downloadStore);
-        entry = await download(slug, (_,bytes) => {
-          message = 'Updating offline data · ' + mb(bytes);
-          refresh();
-        },controller.signal,compareFor(singleId));
-        message = '';
-        showReport();
-      } catch {
-        report = null;
-        message = (controller.signal.aborted ? 'Update canceled.' : 'Could not finish the update.') + ' Your previous download is still available.';
-      } finally { controller = null; refresh(); }
-    };
+    bindUpdate();
     for (const choice of panel().querySelectorAll('[data-save]')) choice.onclick = async () => {
       if (controller || !remembering()) return;
       const {active, members} = downloadChoices();

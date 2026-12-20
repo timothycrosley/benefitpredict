@@ -8,6 +8,7 @@ const url = (process.env.TEST_ORIGIN || 'http://127.0.0.1:8123') + '/wa/king/';
     const page = await context.newPage();
     page.setDefaultTimeout(12000);
     await page.goto(url);
+    await page.waitForSelector('.best h2',{timeout:30000});
     await page.click('[data-mode=have]');
     await page.click('[data-confirm-plan]');
     await page.click('[data-mode=plan]');
@@ -39,9 +40,31 @@ const url = (process.env.TEST_ORIGIN || 'http://127.0.0.1:8123') + '/wa/king/';
       localStorage.setItem(key,JSON.stringify(state));
       return [med.name,doc[1]];
     },url);
+    assert.ok(await page.isHidden('#app-update'));
+    await page.addInitScript(()=>Object.defineProperty(navigator,'standalone',{value:true}));
     await page.goto(url+'?care');
-    await page.click('[data-mode=plan]');
-    await page.click('#household-offline');
+    await page.waitForSelector('#app-update');
+    for (const width of [320,375,390,430,1280]) {
+      await page.setViewportSize({width,height:850});
+      const bar = await page.locator('.top .wrap').evaluate(el=>{
+        const center = selector => {
+          const rect=el.querySelector(selector).getBoundingClientRect();
+          return rect.y+rect.height/2;
+        };
+        return el.scrollWidth<=el.clientWidth && Math.abs(center('.brand')-center('#app-update'))<2 &&
+          Math.abs(center('#privacy')-center('#app-update'))<2;
+      });
+      assert.ok(await page.isVisible('#app-update svg'),'Show refresh icon at '+width);
+      assert.ok(bar,'Top bar must fit one line at '+width);
+    }
+    await page.setViewportSize({width:390,height:850});
+    await context.setOffline(true);
+    await page.click('#app-update');
+    assert.match(await page.innerText('[data-info]'),/Last updated .*Current download .*MB/s);
+    assert.ok(await page.isDisabled('[data-update]'));
+    assert.ok(await page.isHidden('[data-delete]'));
+    await context.setOffline(false);
+    await page.waitForSelector('[data-update]:enabled');
     await page.click('[data-update]');
     await page.waitForSelector('.update-report, #county-download:has-text("Could not finish")',{timeout:120000});
     assert.equal(await page.locator('.update-report li').count(),2,await page.innerText('#county-download'));

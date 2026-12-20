@@ -2875,6 +2875,13 @@ dialog#modal:has(.wiz) > form {
 #county-download [data-missing] { font-size: .9rem; }
 #county-download [data-missing] button { display: block; margin-bottom: 0; }
 #care-header { display: none; }
+body:not(.care-only) #app-update, .needs-coverage #app-update { display: none; }
+.care-only .top #app-update svg { display: block; width: 16px; height: 16px; stroke-width: 2; }
+.care-only .top #app-update { gap: 4px; color: var(--brand); font-weight: 650; min-height: 44px; }
+@media (max-width: 380px) {
+  .care-only .top .brand { width: auto; }
+  .care-only .top .wrap { gap: 10px; }
+}
 .care-only :is(#calculator-hero,#county-info,#person-panel,#add-person,#undo-person-toast,#workplace-bar,
   #shop-different-plan,#year-note,#offlineTools,#how-link,#reset,#hh-total-bar,#selected-plan-info,
   #choose,#plan-year-estimate,[data-drug-rules],[data-open-plan],[data-track-care],#market-plan-controls > .year-row,
@@ -2907,4 +2914,5 @@ html:has(body.care-only) { scrollbar-gutter: stable; }
 
 .update-report { background:var(--tint); padding:14px; margin-bottom:14px; border-radius:10px; overflow-wrap:anywhere; }
 .update-report ul { padding-left:20px; }
+#county-download [data-info] { white-space: pre-line; }
 #county-download [data-update] { width:100%; }

@@ -78,7 +78,7 @@ def quote_page(county=""):
 def household_manifest(county, *, app_only=False):
     # These URLs resolve relative to each county, even when installed from a shared link.
     return json.dumps({
-        "name": f"BenefitPredict · {county} County",
+        "name": "BenefitPredict",
         "short_name": "BenefitPredict",
         "id": "./?care=import" if app_only else "./",
         "scope": "./",

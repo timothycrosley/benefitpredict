@@ -166,7 +166,7 @@ export async function prepareInstall({store,downloadStore,remembering}, onExpire
   const manifest = await response.json();
   manifest.scope = scope.href;
   manifest.id = scope.href + '?care';
-  manifest.name = manifest.short_name = 'BP Care';
+  manifest.name = manifest.short_name = 'BenefitPredict';
   manifest.start_url = scope.href + '?care#install=v1.' + b64(sealed);
   for (const icon of manifest.icons) icon.src = new URL(icon.src, scope).href;
   if (!remembering()) throw Error();
