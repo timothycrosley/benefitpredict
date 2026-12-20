@@ -149,3 +149,20 @@ h1 { text-wrap: balance; }
 .offline[open] summary::after { content: "−"; }
 .offline p { margin-bottom: 10px; color: var(--muted); }
 .offline :focus-visible { outline-color: var(--brand); }
+#jump a { display: block; width: fit-content; padding-block: 7px; }
+#resume { margin-top: 18px; }
+#resume a, #resume summary {
+  display: block;
+  width: fit-content;
+  padding: 11px 15px;
+  background: var(--brand);
+  color: var(--card);
+  font-weight: 650;
+  border-radius: 10px;
+  text-decoration: none;
+  cursor: pointer;
+}
+#resume summary { display: list-item; }
+#resume a { text-wrap: balance; text-align: center; }
+#resume details a { background: transparent; color: var(--brand); }
+#resume a:hover, #resume summary:hover { text-decoration: underline; }

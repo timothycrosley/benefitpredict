@@ -1,19 +1,19 @@
 // Filter the existing links. Washington renders them at build time, other states
 // create them from the same local records as the calculator's county dropdown.
-function key(text) {
+export function key(text) {
   return text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
     .replace(/\bsaint\b/g, 'st').replace(/[^a-z0-9]/g, '');
 }
 
-export function countySearch(nav) {
+export function countySearch(nav, {labelText, placeholder, lookup} = {}) {
   const tools = document.createElement('div');
   tools.className = 'county-search';
   const label = document.createElement('label');
-  label.textContent = 'Find your county or area';
+  label.textContent = labelText || 'Find your county or area';
   const input = document.createElement('input');
   input.id = 'countySearch';
   input.type = 'search';
-  input.placeholder = 'Search by name';
+  input.placeholder = placeholder || 'Search by name';
   input.autocomplete = 'off';
   input.spellcheck = false;
   const status = document.createElement('span');
@@ -25,17 +25,18 @@ export function countySearch(nav) {
   let single;
   function filter() {
     const query = key(input.value.replace(/\s+county\s*$/i, ''));
+    const result = lookup?.(query, input.value.trim());
     let count = 0;
     for (const [link, name] of names) {
-      link.hidden = !name.includes(query);
+      link.hidden = result ? !result.links.has(link) : !name.includes(query);
       if (!link.hidden) {
         count++;
         single = link;
       }
     }
-    if (count !== 1) single = null;
-    status.textContent = count === 0 ? 'No matches. Try part of the name.'
-      : count === 1 ? '1 match' : count + (query ? ' matches' : ' areas');
+    if (count !== 1 || result?.incomplete) single = null;
+    status.textContent = result?.message || (count === 0 ? 'No matches. Try part of the name.'
+      : count === 1 ? '1 match' : count + (query ? ' matches' : ' areas'));
   }
   input.addEventListener('input', filter);
   input.addEventListener('keydown', event => {
@@ -46,10 +47,4 @@ export function countySearch(nav) {
   });
   filter();
   return input;
-}
-
-const washington = document.querySelector('nav[data-wa-counties]');
-if (washington) {
-  const search = countySearch(washington);
-  if (!location.hash && document.activeElement === document.body) search.focus({ preventScroll: true });
 }

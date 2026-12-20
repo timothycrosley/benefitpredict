@@ -1,0 +1,65 @@
+.wa-layout {
+  display: grid;
+  grid-template-columns: 46% 1fr;
+  gap: 24px;
+  align-items: start;
+  margin: 16px 0;
+}
+.wa-layout .directory {
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 8px;
+  margin: 0;
+}
+.wa-layout .directory a {
+  padding: 10px 12px;
+  gap: 4px;
+  font-size: .94rem;
+  overflow-wrap: anywhere;
+}
+.wa-layout .directory .highlight {
+  background: var(--tint);
+  border-color: var(--brand);
+}
+.wa-map {
+  position: sticky;
+  top: 80px;
+  padding: 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.wa-map summary { display: none; }
+.map-caption { color: var(--brand); font-weight: 700; margin-bottom: 8px; }
+.wa-map svg { display: block; width: 100%; height: auto; }
+.wa-map path {
+  fill: #a4d9c9;
+  stroke: var(--panel);
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+}
+.wa-map a:nth-child(3n) path { fill: #87cbb9; }
+.wa-map a:nth-child(3n+1) path { fill: #bde4d6; }
+.wa-map .dim path { opacity: .4; }
+.wa-map a.match path, .wa-map a.highlight path { fill: #08786c; opacity: 1; }
+.wa-map g {
+  pointer-events: bounding-box;
+  fill: #103833;
+  stroke: #fff;
+  stroke-width: 4px;
+  paint-order: stroke;
+  stroke-linejoin: round;
+  font: 650 20px system-ui,sans-serif;
+}
+@media (max-width: 1060px) {
+  .wa-layout .directory { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 849px) {
+  .wa-layout { display: block; margin-top: 8px; }
+  .wa-map { position: static; padding: 0 12px; margin-bottom: 10px; }
+  .wa-map summary { display: list-item; cursor: pointer; color: var(--brand); font-weight: 650; padding-block: 10px; }
+  .wa-map svg { max-width: 540px; margin: auto; }
+  .map-caption { display: none; }
+}
+@media (max-width: 380px) {
+  .wa-layout .directory a { padding-inline: 8px; font-size: .87rem; }
+}

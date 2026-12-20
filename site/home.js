@@ -16,26 +16,68 @@ for (const tile of tiles) {
   tile.addEventListener('mouseleave', reset);
   tile.addEventListener('blur', reset);
 }
-function filterStates() {
+// Fetch the same static index for every ZIP. Never send the input to a lookup service.
+let zipIndex;
+function loadAreas() {
+  if (!zipIndex) {
+    zipIndex = fetch('./zip-areas.txt').then(async response => {
+      if (!response.ok) throw new Error('ZIP index unavailable');
+      return (await response.text()).trim().split('\n').map(line => line.split('|'));
+    });
+  }
+  return zipIndex;
+}
+async function findZip(code) {
+  const rows = await loadAreas();
+  return rows.filter(([, , codes]) => codes.includes(code));
+}
+
+async function filterStates() {
   const query = search.value.trim().toLowerCase().replaceAll('.', '');
+  const numeric = /^\d/.test(query);
   const abbreviation = states.some((row) => row.dataset.code.toLowerCase() === query);
   const matches = new Map();
   for (const row of states) {
     const name = row.querySelector('strong').textContent.toLowerCase();
-    row.hidden = abbreviation ? row.dataset.code.toLowerCase() !== query : !name.includes(query);
+    row.hidden = numeric ? false : abbreviation ? row.dataset.code.toLowerCase() !== query : !name.includes(query);
     if (!row.hidden) matches.set(row.dataset.code, row);
   }
   const count = matches.size;
   for (const tile of tiles) {
-    tile.classList.toggle('found', Boolean(query) && matches.has(tile.textContent));
+    tile.classList.toggle('found', !numeric && Boolean(query) && matches.has(tile.textContent));
   }
-  document.getElementById('count').textContent = !query
+  document.getElementById('count').textContent = !query || numeric
     ? '50 states and the District of Columbia'
     : count
       ? count + (count === 1 ? ' result' : ' results')
       : 'No matching state. Try a two-letter abbreviation.';
   jump.replaceChildren();
-  if (count === 1) {
+  if (numeric) {
+    const code = search.value.trim();
+    if (!/^\d{5}$/.test(code)) {
+      jump.textContent = 'Enter a 5-digit ZIP code.';
+      return;
+    }
+    jump.textContent = 'Finding your county…';
+    let results;
+    try {
+      results = await findZip(code);
+    } catch {
+      zipIndex = null;
+      if (search.value.trim() === code) jump.textContent = 'ZIP search unavailable. Choose your state below.';
+      return;
+    }
+    if (search.value.trim() !== code) return;
+    jump.textContent = !results.length ? 'ZIP code not found. Try your state name.'
+      : results.length > 1 ? 'This ZIP area spans counties. Choose your home county.'
+      : 'Approximate ZIP match. Confirm your home county.';
+    for (const [path, name] of results) {
+      const link = document.createElement('a');
+      link.href = './' + path + '/';
+      link.textContent = name + ', ' + path.slice(0, 2).toUpperCase() + ' →';
+      jump.append(link);
+    }
+  } else if (count === 1) {
     const row = matches.values().next().value;
     const link = document.createElement('a');
     link.href = row.querySelector('a').href;
@@ -45,10 +87,93 @@ function filterStates() {
     jump.textContent = document.getElementById('count').textContent;
   }
 }
-search.addEventListener('keydown', (event) => {
-  if (event.key === 'Enter' && !event.isComposing) jump.querySelector('a')?.click();
+let pending;
+function update() { pending = filterStates(); }
+search.addEventListener('keydown', async event => {
+  if (event.key !== 'Enter' || event.isComposing) return;
+  event.preventDefault();
+  const current = pending;
+  await current;
+  if (current === pending) jump.querySelector('a:only-child')?.click();
 });
 document.getElementById('filter').hidden = false;
-search.addEventListener('input', filterStates);
-filterStates();
+search.addEventListener('input', update);
+update();
 if (!location.hash && document.activeElement === document.body) search.focus({ preventScroll: true });
+
+// Washington auto-saves even an untouched starter household. Only offer to
+// resume if the household, coverage, expected care or estimate was customized.
+function customized(saved, starter) {
+  if (!saved || saved.demo || saved.remember === false) return false;
+  const people = Array.isArray(saved.people) ? saved.people : [];
+  const person = people[0];
+  const care = person?.care || saved.care;
+  const changedCare = care && (Object.keys(care).length !== Object.keys(starter).length ||
+    Object.entries(starter).some(([id, count]) => care[id] !== count));
+  return changedCare || people.length > 1 || person?.name || (person?.age != null && person.age !== 40) ||
+    (person?.coverage && person.coverage !== 'market') || person?.selectedPlan || person?.keep?.length ||
+    person?.progress?.paid || (saved.ages && saved.ages !== '40') || saved.size > 1 || saved.income ||
+    saved.zip || saved.clinic || saved.keep?.length || saved.pregnancy || saved.apple ||
+    (saved.item && saved.item !== 'mri_knee');
+}
+
+const resume = document.getElementById('resume');
+let revision = 0;
+async function showSaved() {
+  const current = ++revision;
+  resume.hidden = true;
+  resume.replaceChildren();
+  const links = [];
+  function add(label, href) {
+    const link = document.createElement('a');
+    link.href = href;
+    link.textContent = 'Continue estimating care in ' + label + ' →';
+    links.push(link);
+    return link;
+  }
+  try {
+    if (localStorage.getItem('benefitpredict.no_remember') === '1') return;
+    const keys = Object.keys(localStorage);
+    if (keys.some(k => k.startsWith('benefitpredict.wa.') || k === 'benefitpredict.v2')) {
+      const [{default: areas}, {quick}] = await Promise.all([
+        import('./wa/geography.js'), import('./wa/king/examples.js?v=20261218t'),
+      ]);
+      for (const slug of Object.keys(areas)) {
+        const raw = localStorage.getItem('benefitpredict.wa.' + slug + '.v2') ??
+          (slug === 'king' && localStorage.getItem('benefitpredict.v2'));
+        if (!raw) continue;
+        let saved;
+        try { saved = JSON.parse(raw); } catch { continue; }
+        if (!customized(saved, quick['Mostly healthy'])) continue;
+        const county = slug.split('-').map(word => word[0].toUpperCase() + word.slice(1)).join(' ');
+        add(county + ' County, WA', './wa/' + slug + '/');
+      }
+    }
+    if (keys.includes('benefitpredict.us.comparison.v1')) {
+      const {storageKey, decode} = await import('./us/saved.mjs?v=4');
+      const saved = decode(localStorage.getItem(storageKey));
+      const area = (await loadAreas()).find(([path,,, id]) =>
+        id === saved.county && path.startsWith(saved.state.toLowerCase() + '/'));
+      if (area) {
+        const link = add(area[1] + ', ' + saved.state, './' + area[0] + '/');
+        link.addEventListener('click', event => {
+          if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+          // One-use request for the existing Reopen action. No personal inputs in the URL.
+          try { sessionStorage.setItem('benefitpredict.reopen', link.pathname); } catch {}
+        });
+      }
+    }
+  } catch { /* Unavailable storage or an invalid comparison must not block search. */ }
+  if (current !== revision || !links.length) return;
+  if (links.length === 1) resume.append(links[0]);
+  else {
+    const more = document.createElement('details');
+    const summary = document.createElement('summary');
+    summary.textContent = 'Continue estimating care (' + links.length + ' saved locations)';
+    more.append(summary, ...links);
+    resume.append(more);
+  }
+  resume.hidden = false;
+}
+window.addEventListener('storage', showSaved);
+window.addEventListener('pageshow', showSaved);

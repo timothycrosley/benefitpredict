@@ -39,8 +39,8 @@ def quote_page(county=""):
         'and prior authorization rules →</a></p>'
         '<p>Want to ask an AI assistant? <a href="./ai/">Connect Claude, ChatGPT, or a private local LLM '
         'to Washington plan and care cost data (MCP) →</a></p>')
-    directory_css = '' if county else '\n  <link rel="stylesheet" href="../counties.css">'
-    module = '  <script type="module" src="../county.js"></script>' if county else '  <script type="module" src="../counties.js"></script>'
+    directory_css = '' if county else '\n  <link rel="stylesheet" href="../counties.css">\n  <link rel="stylesheet" href="./directory.css">'
+    module = '  <script type="module" src="../county.js"></script>' if county else '  <script type="module" src="./directory.js?v=160746f3c5"></script>'
     return f'''<!doctype html>
 <html lang="en">
 <head>

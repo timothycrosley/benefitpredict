@@ -7,8 +7,8 @@
     <meta name="description" content="Compare marketplace plans and estimate procedure costs using published negotiated rates. Save a supported plan for quick offline estimates at the doctor’s office.">
     <link rel="canonical" href="https://benefitpredict.org/">
     <link rel="icon" href="./wa/king/mark.svg">
-    <link rel="stylesheet" href="./home.css">
-    <script defer src="./home.js"></script>
+    <link rel="stylesheet" href="./home.css?v=f0c1c4e89e">
+    <script defer src="./home.js?v=bb5e9b4252"></script>
   </head>
   <body>
     <header><div class="wrap bar">
@@ -22,9 +22,10 @@
           <p class="kicker">US health insurance marketplace</p>
           <h1>What could your care cost?</h1>
           <p>Compare marketplace plans for the year. Save your plan to your phone for <b>quick cost estimates, even offline</b> at the doctor’s office.</p>
+          <div id="resume" hidden></div>
           <div id="filter" hidden>
-            <label for="search">Find your state or DC</label>
-            <input type="search" id="search" placeholder="State name or abbreviation" autocomplete="off" spellcheck="false">
+            <label for="search">Find your state or ZIP code</label>
+            <input type="search" id="search" placeholder="State, DC or 5-digit ZIP code" autocomplete="off" spellcheck="false">
             <div id="jump" aria-live="polite"></div>
           </div>
           <details class="offline">

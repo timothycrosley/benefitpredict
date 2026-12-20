@@ -4057,3 +4057,15 @@ $('openLocal').onclick = async () => {
     $('openLocal').focus({ preventScroll: true });
   }
 };
+
+// Resume only after a same-tab homepage click for this exact county.
+try {
+  const requested = sessionStorage.getItem('benefitpredict.reopen');
+  if (requested) {
+    sessionStorage.removeItem('benefitpredict.reopen');
+    if (requested === location.pathname && localStorage.getItem('benefitpredict.no_remember') !== '1') {
+      const saved = decode(localStorage.getItem(storageKey));
+      if (saved.state === state.value && saved.county === county.value) $('openLocal').click();
+    }
+  }
+} catch { /* Storage unavailable or comparison removed during navigation. */ }
