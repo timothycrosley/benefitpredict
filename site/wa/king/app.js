@@ -1913,11 +1913,13 @@ async function offerCash(it, plan, token) {
   const reason = {out:"Not listed as covered",required:"Prior authorization required",
     "after-12":"Approval after 12 physical therapy visits this year",covered:"Listed as covered",
     "no-pa":"No prior authorization required"}[rule] || "Check current coverage";
-  const status = !remembering() ? "This session only" : saved ? "Saved for this plan" : "Check to save for this plan";
+  const prompt = rule==="required" || rule==="after-12"
+    ? "Show what I’d pay in cash if my plan doesn’t approve this"
+    : "Show what I’d pay in cash without insurance";
   const header = $("eob").querySelector("article header");
   header.insertAdjacentHTML("afterend", `<label class="cash-choice">
     <input type="checkbox" id="pay-cash" ${saved ? "checked" : ""}>
-    <span>I plan to pay cash without using insurance<small>${reason} · ${status}</small></span></label>`);
+    <span>${prompt}<small>${reason}${remembering() ? "" : " · This session only"}</small></span></label>`);
   $("pay-cash").onchange = async e => {
     const next = saved ? person.cashCare.filter(c=>c!==saved) :
       [...(person.cashCare || []),{kind:selected.kind,plan:selected.id,year:selected.year ?? null,item:it.id}];

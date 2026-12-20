@@ -215,6 +215,27 @@ async function checkHouseholdSelection(browser, width) {
   } finally { await page.close(); }
 }
 
+async function checkPregnancyNotice(browser, width) {
+  const page = await browser.newPage({viewport:{width,height:820},reducedMotion:"reduce"});
+  await page.clock.setFixedTime(new Date("2026-12-12T20:00:00Z"));
+  await page.goto(origin+"/wa/king/");
+  await page.waitForSelector(".best h2");
+  await page.fill("#person-age","34");
+  await page.click("#add-person");
+  await page.fill("#person-age","36");
+  await page.check("#person-pregnant");
+  await page.selectOption("#person-pregnant-when","ended");
+  await page.fill("#income","40000");
+  await page.locator("#people-tabs .group-apple .person-tab").waitFor();
+  await page.locator("#people-tabs .people-group:not(.group-apple) .person-tab").click();
+  await page.waitForSelector("#plans .plan-wrap");
+  assert.doesNotMatch(await page.innerText("#plans"), /recently pregnant|These prices leave them out/);
+  await page.locator("#people-tabs .group-apple .person-tab").click();
+  await page.fill("#income","83050");
+  assert.match(await page.innerText("#plans"), /exceeds the screening threshold for After-Pregnancy Coverage/);
+  await page.close();
+}
+
 async function exercise(browser, width, colorScheme) {
   const page = await browser.newPage({viewport:{width,height:820},colorScheme,reducedMotion:"reduce"});
   page.setDefaultTimeout(6000);
@@ -377,14 +398,6 @@ async function exercise(browser, width, colorScheme) {
   }
   await page.check("#person-pregnant");
   await page.selectOption("#person-pregnant-when","ended");
-  await page.fill("#income","40000");
-  await page.locator("#people-tabs .group-apple .person-tab").waitFor();
-  await page.locator("#people-tabs .people-group:not(.group-apple) .person-tab").click();
-  await page.waitForSelector("#plans .plan-wrap");
-  assert.doesNotMatch(await page.innerText("#plans"), /recently pregnant|These prices leave them out/);
-  await page.locator("#people-tabs .group-apple .person-tab").click();
-  await page.fill("#income","83050");
-  assert.match(await page.innerText("#plans"), /exceeds the screening threshold for After-Pregnancy Coverage/);
   await page.check("#rewards");
   await page.selectOption("#reward-mode","custom");
   await page.fill("[data-cap=regence]","35");
@@ -693,6 +706,7 @@ async function exercise(browser, width, colorScheme) {
     }
     await checkCounties(browser);
     for (const width of [1280, 390]) await checkHouseholdSelection(browser, width);
+    for (const width of [1280, 390]) await checkPregnancyNotice(browser, width);
     await exercise(browser,1280,"light");
     await exercise(browser,375,"dark");
     const page = await browser.newPage();

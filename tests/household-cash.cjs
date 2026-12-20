@@ -56,6 +56,7 @@ const url = (process.env.TEST_ORIGIN || 'http://127.0.0.1:8123') + '/wa/king/';
     assert.match(await page.innerText('.update-report'),/Prior authorization is no longer/);
     await page.click('.update-report button');
     await page.waitForSelector('#pay-cash:checked');
+    assert.match(await page.innerText('.cash-choice'),/in cash without insurance/);
     await page.click('#pay-cash');
     await page.waitForSelector('#pay-cash',{state:'detached'});
     await page.reload();
