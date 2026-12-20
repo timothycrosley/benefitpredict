@@ -50,7 +50,7 @@ def quote_page(county=""):
   <link rel="canonical" href="https://benefitpredict.org/wa/{path}">
   <link rel="icon" href="{prefix}king/mark.svg">
   <link rel="stylesheet" href="{prefix}king/styles.css">
-  <link rel="stylesheet" href="{prefix}county.css">{directory_css}
+  <link rel="stylesheet" href="{prefix}county.css{"" if county else "?v=d7861b873e"}">{directory_css}
 </head>
 <body class="state" data-county="{county}">
   <header class="top"><div class="wrap">

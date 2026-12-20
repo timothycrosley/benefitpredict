@@ -64,3 +64,27 @@
 @media(max-width:780px) {
   .skip-plans { display:inline-block; margin-bottom:14px; font-weight:600; }
 }
+
+/* The Washington directory shares the calculator's Puget Sound illustration. */
+.state[data-county=""] .banner {
+  background: linear-gradient(105deg, #e7f5ed, #e4f4ef 55%, #d3ede8);
+  position: relative;
+  isolation: isolate;
+}
+.state[data-county=""] .banner::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  margin-left: auto;
+  width: 47%;
+  background: url(./king/sound.svg) right bottom / contain no-repeat;
+}
+@media (max-width: 760px) {
+  .state[data-county=""] .banner .wrap { padding-block: 16px min(19vw, 98px); }
+  .state[data-county=""] .banner::after { width: 100%; background-size: auto min(19vw, 98px); }
+}
+@media (prefers-color-scheme: dark) {
+  .state[data-county=""] .banner { background: #173c3a; }
+  .state[data-county=""] .banner::after { opacity: .76; }
+}
