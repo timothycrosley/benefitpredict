@@ -7,8 +7,8 @@
     <title>Lewis County health plans and care costs · BenefitPredict</title>
     <meta name="description" content="Compare Lewis County marketplace plans, estimate your share of care and explore clinic prices. Free, open source and calculated in your browser." />
     <link rel="icon" href="../king/mark.svg" />
-    <link rel="stylesheet" href="../king/styles.css?v=bf31dd30a1" />
-    <link rel="stylesheet" href="../king/family.css?v=20261220e" />
+    <link rel="stylesheet" href="../king/styles.css?v=20261220q" />
+    <link rel="stylesheet" href="../king/family.css?v=20261220r" />
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://benefitpredict.org/wa/lewis/">
     <meta property="og:title" content="BenefitPredict · Lewis County, WA">
@@ -258,7 +258,7 @@
       <!-- I have a plan (Estimate care costs) -->
       <div id="have" class="split" hidden>
         <div>
-          <section class="panel" aria-label="Choose care">
+          <section id="have-care" class="panel" aria-label="Choose care">
             <h2>Choose care</h2>
             <div id="have-picker"></div>
           </section>
@@ -272,13 +272,10 @@
       </div>
 
       <!-- I'm choosing a plan -->
-      <nav id="steps" aria-label="Jump to comparison step" hidden>
-        <a href="#care-h">Care</a><a href="#keep-h">Network</a><a href="#plans">Plans</a>
-      </nav>
       <div id="choose" class="split choose" hidden>
         <div>
           <section class="panel" aria-labelledby="care-h">
-            <h2 id="care-h"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4v6a5 5 0 0 0 10 0V4M3 4h4m6 0h4M10 15a5 5 0 0 0 10 0v-3m2-2a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Expected care in 2027 <span id="care-count" class="count"></span></h2>
+            <h2 id="care-h"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4v6a5 5 0 0 0 10 0V4M3 4h4m6 0h4M10 15a5 5 0 0 0 10 0v-3m2-2a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg><span id="care-title">Expected care in 2027</span> <span id="care-count" class="count"></span><span id="care-summary" class="editor-summary"></span></h2>
             <p class="small muted">Choose examples, then adjust how many times you expect each service this year.</p>
             <div class="chips" id="starters" role="group" aria-label="Start from an example"></div>
             <div aria-live="polite" aria-atomic="true">
@@ -330,7 +327,7 @@
             <p class="small"><a href="./quotes.html">Compare plans using your own price quotes →</a></p>
           </section>
           <section class="panel" aria-labelledby="keep-h">
-            <h2 id="keep-h">Keep your doctors, clinics, and pharmacies <span class="muted">(optional)</span></h2>
+            <h2 id="keep-h"><span><span id="keep-title">Keep your doctors</span><span class="keep-suffix">, clinics, and pharmacies</span></span><span id="keep-summary" class="editor-summary"></span></h2>
             <p class="small muted">Add doctors by name if you can. Plans often cover only some of a clinic's doctors.</p>
             <div id="keep"></div>
           </section>
@@ -375,7 +372,6 @@
         <p class="small muted" id="map-source"></p>
       </section>
       </div>
-      <a id="peek" class="peek" href="#plans" hidden></a>
       <section id="hh-total-full" class="panel hh-total-full" aria-label="Whole-household 2027 estimate" aria-live="polite" hidden></section>
     </main>
 
@@ -406,6 +402,6 @@
       <form method="dialog"><h2 id="modal-title"></h2><button aria-label="Close">×</button></form>
       <div id="modal-content"></div>
     </dialog>
-    <script type="module" src="../king/app.js?v=20261220e"></script>
+    <script type="module" src="../king/app.js?v=20261220s"></script>
   </body>
 </html>

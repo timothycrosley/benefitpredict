@@ -169,6 +169,25 @@ async function checkHouseholdSelection(browser, width) {
     await page.click("#add-person");
     assert.ok(await tabs.isVisible());
     assert.equal(await tabs.locator(".person-tab").count(), 2);
+    if (width <= 900) {
+      assert.equal(await tabs.evaluate(el => getComputedStyle(el).position), "static");
+      assert.ok(await page.isHidden("#hh-total-bar"));
+      assert.ok(await page.isVisible("#hh-total-full"));
+      assert.ok(await page.isHidden("#care-content"));
+      await page.click("#care-h button");
+      await tabs.locator(".person-tab").first().click();
+      assert.ok(await page.isVisible("#starters"));
+      await tabs.locator(".person-tab").last().click();
+      await page.click("#starters [data-clear]");
+      assert.match(await page.textContent("#care-summary"), /No services/);
+      await page.click('#starters [data-starter="Preventive only"]');
+      await page.click("#care-h button");
+      assert.match(await page.innerText("#care-h"), /Preventive only · 1 service$/);
+      await tabs.locator(".person-tab").first().click();
+      assert.match(await page.innerText("#care-h"), /Mostly healthy · 7 services/);
+      await tabs.locator(".person-tab").last().click();
+      assert.match(await page.innerText("#care-h"), /Preventive only · 1 service$/);
+    }
     await page.click("#remove-person");
     assert.ok(await tabs.isHidden());
     assert.ok(await page.locator("#add-person").isVisible());
@@ -206,6 +225,29 @@ async function exercise(browser, width, colorScheme) {
   assert.match(page.url(), /\/wa\/king\//);
   await page.addScriptTag({path:axe});
   await page.click("[data-mode=choose]");
+  assert.doesNotMatch(await page.innerText("#keep-h"), /optional/i);
+  if (width <= 900) {
+    assert.ok(await page.isHidden("#starters"));
+    assert.ok(await page.isHidden("#keep-q"));
+    assert.ok(await page.isHidden("#peek"));
+    assert.equal(await page.locator("#steps").count(), 0);
+    assert.match(await page.innerText("#care-h"), /Mostly healthy · 7 services/);
+    assert.match(await page.innerText("#keep-h"), /No providers or pharmacies selected/);
+    await audit(page,"Folded comparison");
+    await page.click("#care-h button");
+    await page.fill("#choose-q", "vaccine");
+    await page.click("#care-h button");
+    assert.ok(await page.isHidden("#choose-q"));
+    await page.setViewportSize({width:1100,height:820});
+    await page.waitForSelector("#choose-q");
+    assert.ok(await page.isVisible("#keep-q"));
+    await page.setViewportSize({width,height:820});
+    await page.waitForSelector("#care-h button");
+    assert.ok(await page.isHidden("#choose-q"));
+    await page.click("#care-h button");
+    assert.equal(await page.inputValue("#choose-q"), "vaccine");
+    await page.fill("#choose-q", "");
+  }
   await checkCareSearch(page,"choose");
   await page.click('#plans .ranking-info summary');
   assert.match(await page.innerText('#plans .ranking-info'), /network fit, plan quality and whether your drugs are covered/);
@@ -225,6 +267,12 @@ async function exercise(browser, width, colorScheme) {
     assert.ok(hero.artHeight > 0 && hero.gap >= hero.artHeight, "Reserve the skyline above every mobile tab");
     assert.ok(hero.target >= 44, "Keep mobile tabs easy to tap");
   }
+  const deadlineVisible = await page.isVisible("#enrollment-deadline");
+  await page.click("#toggle-hero");
+  assert.ok(await page.isHidden("#household-bar"));
+  assert.ok(await page.isVisible("#freshness"));
+  assert.equal(await page.isVisible("#enrollment-deadline"), deadlineVisible);
+  await page.click("#toggle-hero");
   assert.equal(await page.locator('aside.support, a[href*="pnw.kids"]').count(), 0);
   assert.ok(await page.locator('footer a[href="https://timothycrosley.com"]').isVisible());
   await page.click("#toggle-filters");
@@ -278,7 +326,15 @@ async function exercise(browser, width, colorScheme) {
   await regence.locator(":scope > summary").click();
   assert.match(await regence.innerText(), /Listed in Regence’s pharmacy finder/);
   assert.match(await regence.innerText(), /WALGREENS #0*4157/);
+  if (width <= 900) {
+    assert.match(await page.innerText("#keep-h"), /1 pharmacy/);
+    await page.click("#keep-h button");
+  }
   await page.click("#keep .kept button");
+  if (width <= 900) {
+    await page.click("#keep-h button");
+    assert.match(await page.innerText("#keep-h"), /No providers or pharmacies selected/);
+  }
   await page.click('.best details.best-details > summary');
   await page.click("[data-experience]");
   await page.waitForSelector("#modal-content details[open]");
@@ -311,6 +367,13 @@ async function exercise(browser, width, colorScheme) {
   await page.click("#add-person");
   await page.fill("#person-age","36");
   await page.fill("#income","83050");
+  if (width > 980) {
+    await page.waitForSelector("#hh-summary.has-gauge");
+    const offset = await page.evaluate(() =>
+      document.querySelector("#income").getBoundingClientRect().bottom -
+      document.querySelector("#open-wizard").getBoundingClientRect().bottom);
+    assert.ok(Math.abs(offset) < 2, `Guided setup is offset from populated income by ${offset}px`);
+  }
   await page.check("#person-pregnant");
   await page.selectOption("#person-pregnant-when","ended");
   await page.check("#rewards");
@@ -339,6 +402,18 @@ async function exercise(browser, width, colorScheme) {
   assert.ok(!("pregnancy" in await shared()));
   await page.keyboard.press("Escape");
   await page.click("[data-mode=have]");
+  if (width <= 900) {
+    const plan = await page.locator("#have-plan-summary").boundingBox();
+    const care = await page.locator("#have-care").boundingBox();
+    const estimate = await page.locator("#eob").boundingBox();
+    assert.ok(plan.y + plan.height <= care.y && care.y + care.height <= estimate.y);
+    assert.ok(await page.isHidden("#have-picker .chips"));
+    assert.ok(await page.isHidden("#have-picker [data-drug-rules]"));
+    await page.fill("#have-q", "knee MRI");
+    await page.locator("#have-picker .options button").first().waitFor();
+    await page.fill("#have-q", "");
+    await page.click("#have-more summary");
+  }
   await checkCareSearch(page,"have");
   await page.click(".bill-review summary");
   for (const [key,v] of Object.entries({charge:500,allowed:420,paid:100,deductible:90,share:100})) {
@@ -432,10 +507,16 @@ async function exercise(browser, width, colorScheme) {
   await page.fill("#have-q", "combined colonoscopy upper endoscopy");
   await page.click('#have-picker [data-item="combined_scopes"]');
   await page.waitForSelector("#scope-alternative");
+  if (width <= 900) {
+    assert.equal(await page.inputValue("#have-q"), "");
+    assert.ok(await page.isHidden("#have-picker .options"));
+    assert.ok(await page.isHidden("#have-picker .chips"));
+  }
   assert.equal(await page.locator("#eob table.lines").count(),2);
   assert.match(await page.innerText("#eob"),/one colonoscopy facility fee/);
   await audit(page,"Combined scopes");
   await page.click("[data-mode=choose]");
+  if (width <= 900) await page.click("#care-h button");
   await page.fill("#choose-q","egd colonoscopy");
   await page.click('#choose-picker [data-item="combined_scopes"]');
   await page.waitForSelector('#cart [data-line="combined_scopes"]');
