@@ -2856,12 +2856,15 @@ function drawChoose() {
             <p class="best-meta">${esc(bestTags)}${bestSv ? ` <span class="best-survey-pill" title="${esc(bestSv.detail)}">${bestSv.year} survey <strong>${bestSv.avg}/100</strong>${bestSv.star ? ` · ${bestSv.star}/5 ★` : ""}</span>` : ""}${best.kept.length ? ` · ${best.kept.length - best.missing}/${best.kept.length} providers` : ""}${best.help.csr && best.plan.csr === "standard" ? ` · Silver ${best.help.csr}` : ""}${best.savings.state > 0 ? " · State savings" : ""}</p>
           </div>
           <div class="best-price-col">
-            <p class="big">${usd0(annual)} <span>/ ${best.months === 12 ? "yr" : best.months + " mo"} · ${scenario}</span></p>
-            <div class="best-split">
-              <span>Premiums <b>${usd0(best.premium)}</b></span>
-              <span>Care <b>${usd0(careCost)}</b></span>
-              ${annual < gross ? `<span>Rewards <b>−${usd0(gross - annual)}</b></span>` : ""}
+            <div class="best-price-text">
+              <p class="big">${usd0(annual)} <span>/ ${best.months === 12 ? "yr" : best.months + " mo"} · ${scenario}</span></p>
+              <div class="best-split">
+                <span class="split-prem">Premiums <b>${usd0(best.premium)}</b></span>
+                <span class="split-care">Care <b>${usd0(careCost)}</b></span>
+                ${annual < gross ? `<span>Rewards <b>−${usd0(gross - annual)}</b></span>` : ""}
+              </div>
             </div>
+            <div class="ring best-ring" aria-hidden="true" style="--portion:${gross ? best.premium / gross * 100 : 0}%"></div>
           </div>
         </div>
         ${rangeBar({ best: planLeast(best), expected: best.total, worst: best.worst }, scale, { showLabels: true })}

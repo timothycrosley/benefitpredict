@@ -2300,7 +2300,15 @@ dialog#modal:has(.wiz) > form {
   font-size: 12px;
 }
 .best-price-col {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   text-align: right;
+  flex: none;
+}
+.best-ring {
+  width: 48px;
+  height: 48px;
   flex: none;
 }
 .best .big {
@@ -2320,6 +2328,26 @@ dialog#modal:has(.wiz) > form {
   margin-top: 3px;
   font-size: 13px;
   color: #dcf8ee;
+}
+.best-split .split-prem,
+.best-split .split-care {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.best-split .split-prem::before,
+.best-split .split-care::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+.best-split .split-prem::before {
+  background: #7de2c1;
+}
+.best-split .split-care::before {
+  background: #ffce85;
 }
 .best-split b {
   font-family: var(--num);
@@ -2418,7 +2446,13 @@ dialog#modal:has(.wiz) > form {
 }
 @media (max-width: 620px) {
   .best-price-col {
+    width: 100%;
+    justify-content: space-between;
     text-align: left;
+  }
+  .best-ring {
+    width: 44px;
+    height: 44px;
   }
   .best-split {
     justify-content: flex-start;
