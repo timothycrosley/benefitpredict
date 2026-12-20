@@ -135,6 +135,7 @@ async function checkCounties(browser) {
     assert.ok(!downloads.some(url=>url.endsWith("/king.pmtiles")));
     await page.click("[data-mode=plan]");
     await page.click("#shop-different-plan");
+    if (width <= 900) await page.click("#care-h button");
     await page.click('a[href="./quotes.html"]');
     await page.waitForSelector(".county-plan");
     await page.addScriptTag({path:axe});
