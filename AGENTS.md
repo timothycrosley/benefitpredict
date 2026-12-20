@@ -51,7 +51,17 @@ any push, upload, deploy, material spending or external publication.
   records only a boolean opt-out flag (`benefitpredict.no_remember`).
 - Never save the federal tax credit / immigration eligibility answer
   (`noFederal`), and never include personal inputs in shared URLs by default
-  or restore sensitive local-only fields from URL hashes.
+  or restore sensitive local-only fields from ordinary URL hashes.
+- The only exception is a user-initiated Home Screen installation. A locally
+  generated manifest may put an authenticated, encrypted installation payload
+  for the selected people in the launch URL fragment. Explain persistence and
+  sync risks, offer encrypted file transfer, and respect the saving opt-out.
+  Never include the key, plaintext, or `noFederal` in the launch URL. Keep
+  the random key in a separate, restricted cookie for at most ten minutes.
+  Never request that cookie path or send the key or payload to a server.
+  Clear the visible fragment promptly. Only a standalone app with no saved
+  household may restore a valid, unexpired payload for its own county. Delete
+  the app's key after use. Fall back to file import on failure.
 
 Run `python3 scripts/check_pages.py` before publishing. See
 [hosting notes](docs/hosting.md).

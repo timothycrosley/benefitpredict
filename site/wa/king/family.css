@@ -991,7 +991,19 @@ body { padding-bottom: 24px; }
   background: var(--tint);
   border-left: 4px solid var(--brand);
 }
-.selected-banner p { margin: 2px 0 0; }
+#selected-plan-info { overflow-wrap: anywhere; }
+.plan-actions { display: flex; gap: 8px; flex: 1 1 340px; min-width: 0; }
+.plan-actions .btn {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 6px;
+  font-size: 14px;
+  line-height: 1.25;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.mode-toolbar .plan-actions { flex: 0 1 396px; }
+.care-only .selected-banner { padding: 0; border: 0; background: none; }
 .btn.secondary {
   background: var(--panel);
   color: var(--brand);
@@ -2664,7 +2676,6 @@ dialog#modal:has(.wiz) > form {
   padding: 4px 5px 4px 12px;
   border-radius: 9px;
   gap: 8px;
-  flex-wrap: nowrap;
   font-size: 14px;
   line-height: 1.25;
   overflow-wrap: anywhere;
@@ -2677,13 +2688,14 @@ dialog#modal:has(.wiz) > form {
   border-radius: 6px;
 }
 @media (max-width: 620px) {
+  .mode-toolbar .plan-actions { flex-grow: 1; }
   .mode-toolbar > .selected-banner,
   .mode-toolbar > .selected-banner .btn {
     font-size: 13px;
   }
   .mode-toolbar > .selected-banner .btn {
-    max-width: 44%;
-    padding: 1px 6px;
+    min-height: 44px;
+    padding: 3px 6px;
   }
 }
 .plan-wrap:not(.is-best) > .plan-row-select.for-person {
@@ -2817,3 +2829,70 @@ dialog#modal:has(.wiz) > form {
   #have-more[open] > summary::after { transform: rotate(225deg); margin-bottom: -4px; }
   #have-more[open] { padding-bottom: 10px; }
 }
+
+#install-progress { margin-bottom: 14px; background: var(--tint); }
+#county-download [data-launch] p { margin: 6px 0; }
+#county-download [data-open-care] { display: block; text-align: center; }
+#county-download [data-info]:not(:empty), #county-download [role=status]:not(:empty) {
+  padding: 8px 12px;
+  margin-block: 8px;
+  border-radius: 8px;
+  background: var(--tint);
+}
+#county-download button { margin: 4px 8px 10px 0; }
+
+#track-household { display: none; }
+.household-app #track-household { display: block; margin: 0 auto 10px; }
+.household-app .have-plan-foot [data-track-care] { display: none; }
+#county-download [data-launch], #track-summary:not(:empty) {
+  margin-block: 12px;
+  border-radius: 12px;
+  padding: 12px;
+  background: var(--tint);
+}
+[data-import] label, #county-download [data-transfer] label, .tracker-fields label {
+  display: block; font-size: .9rem; font-weight: 650; margin: 8px 0;
+}
+[data-import] input, #county-download input:not([type=checkbox]), .tracker-fields input { display: block; width: 100%; margin-top: 5px; font-weight: 400; }
+.tracker-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 0 12px; }
+#care-tracker #plan-care-checklist { display: block; }
+#track-summary { white-space: pre-line; font-size: .93rem; font-weight: 600; }
+#modal:has(#care-tracker, #county-download) { padding-top: 0; }
+#modal:has(#care-tracker, #county-download) > form {
+  position: sticky; top: 0; z-index: 3;
+  background: var(--panel); padding-block: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+/* Saved care has one plan per person. Keep household setup in the online site. */
+#county-download [data-options] { margin: 14px 0; }
+#county-download [data-save] {
+  display: block; width: 100%; text-align: left;
+  padding: 12px 16px; margin: 8px 0;
+}
+#county-download [data-save] small { display: block; font-weight: 450; margin-top: 3px; }
+#county-download [data-save]:disabled { opacity: .65; cursor: not-allowed; }
+#county-download [data-missing] { font-size: .9rem; }
+#county-download [data-missing] button { display: block; margin-bottom: 0; }
+#care-header { display: none; }
+.care-only :is(#calculator-hero,#county-info,#person-panel,#add-person,#undo-person-toast,#workplace-bar,
+  #shop-different-plan,#year-note,#offlineTools,#how-link,#reset,#hh-total-bar,#selected-plan-info,
+  #choose,#plan-year-estimate,[data-drug-rules],[data-open-plan],[data-track-care],#market-plan-controls > .year-row,
+  #market-plan-controls > .year-row + .inputs,#market-plan-controls > #year-note + .inputs,.tab-close),
+.care-only #market-plan-controls > .inputs:has(#plan),
+.care-only .workspace-notice,
+.care-only .have-plan-summary > strong,
+.care-only a[href*="apple-health/?county="], .care-only footer, .care-only .plan-overview-card a[target="_blank"],
+.needs-coverage :is(#workspace,#people-tabs-bar,#care-header) { display: none !important; }
+.care-only #care-header {
+  display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: space-between;
+  align-items: center; margin-bottom: 10px; color: var(--brand); font-size: .95rem;
+}
+.care-only #track-household { display: block; margin: 0; white-space: nowrap; }
+.care-only .modes { width: 100%; display: grid; grid-template-columns: 1fr 1.4fr 1fr; }
+.care-only .modes button { justify-content: center; padding-inline: 4px; }
+.care-only .person-tab-wrap { padding-right: 0; }
+.care-only #my-plan > div:first-child { order: 2; }
+.care-only #my-plan > div:last-child { order: 1; }
+.care-only #coverage-required a { display: inline-block; margin: 12px; }
+.care-only #calculator { margin-top: 14px; }

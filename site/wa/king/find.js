@@ -16,6 +16,12 @@ export function createFinder({load,esc,usd,usd0,zips,miles,community,pharmacies,
   function rowsFor(data, overrides, prices) {
     const {plan,year} = context;
     const approximate = code => (overrides[code] ?? zips[code])?.slice().reverse();
+    if (kind === "clinics" && context.directoryOnly) {
+      return context.clinics.flatMap(c => Object.entries(c.z || {}).map(([code,city]) => ({
+        name:c.n, address:city + " · ZIP area " + code, point:approximate(code),
+        details:phone(c.p) + clinicEvidence(community,c)
+      })));
+    }
     if (kind === "clinics") return prices.flatMap(({clinic:c,owe,fee,rate,referral}) =>
       Object.entries(c.z || {}).map(([code,city]) => ({
         name:c.n, address:`${city} · ${overrides[code] ? "City" : "ZIP"} area ${code}`, point:approximate(code), owe, price:rate.price,
@@ -31,7 +37,10 @@ export function createFinder({load,esc,usd,usd0,zips,miles,community,pharmacies,
       const address = [s.street || s.address,s.city,"WA " + s.zip].join(", ");
       const location = data?.[kind]?.[id] || s.point;
       let summary, action, priority = 0;
-      if (kind === "pharmacies") {
+      if (kind === "pharmacies" && context.directoryOnly) {
+        summary = "Confirm coverage with the pharmacy";
+        action = "";
+      } else if (kind === "pharmacies") {
         priority = listed(pharmacies,s,plan,year) ? 0 : finderMatch(s,plan.carrier) ? 1 : 2;
         summary = ["Listed for plan","Finder match · verify plan","Network data not available for this state at this pharmacy"][priority];
         action = storeStatus(s,plan,year);
@@ -71,10 +80,10 @@ export function createFinder({load,esc,usd,usd0,zips,miles,community,pharmacies,
     const first = selected?.group ?? area?.anchor;
     const order = first ? [first,...groups.filter(g=>g!==first)] : groups;
     const width = pins.clientWidth, height = pins.clientHeight;
-    const cost = kind === "clinics";
+    const cost = kind === "clinics" && !context.directoryOnly;
     for (const g of order) {
       const {x,y} = map.project(g.point);
-      const label = cost ? usd0(g.row.owe) : {centers:"+",pharmacies:"Rx",hospitals:"H"}[kind];
+      const label = cost ? usd0(g.row.owe) : {clinics:"+",centers:"+",pharmacies:"Rx",hospitals:"H"}[kind];
       const w = cost ? label.length*8+24 : 42;
       if (x<w/2 || y<23 || x>width-w/2 || y>height-16 || (x>width-50 && y<95) || (x<120 && y<54)) continue;
       const nearby = clusters.find(p=>Math.abs(p.x-x)<(w+p.w)/2+6 && Math.abs(p.y-y)<40);
@@ -117,7 +126,7 @@ export function createFinder({load,esc,usd,usd0,zips,miles,community,pharmacies,
       r.distance = from && r.point ? miles(from,[r.point[1],r.point[0]]) : null;
       return !(kind==="pharmacies" && network.checked && r.priority===2) && (!radius.value || (r.distance!=null && r.distance<=Number(radius.value))) &&
         words.every(word => (r.name+" "+r.address).toLowerCase().includes(word));
-    }).sort((a,b) => (kind==="clinics" ? a.owe-b.owe || a.price-b.price : (a.priority??0)-(b.priority??0)) ||
+    }).sort((a,b) => (kind==="clinics" && !context.directoryOnly ? a.owe-b.owe || a.price-b.price : (a.priority??0)-(b.priority??0)) ||
         (a.distance??Infinity)-(b.distance??Infinity) || a.name.localeCompare(b.name));
     const grouped = new Map();
     results.forEach((row,index) => {
@@ -131,7 +140,7 @@ export function createFinder({load,esc,usd,usd0,zips,miles,community,pharmacies,
     groups = [...grouped.values()];
     const min = results[0]?.owe ?? 0, range = (results.at(-1)?.owe ?? 0)-min;
     for (const g of groups) g.color = g.row.owe>min+range*2/3 ? "high" : g.row.owe>min+range/3 ? "mid" : "";
-    $("map-key").innerHTML = !results.length ? "" : (kind==="clinics" ?
+    $("map-key").innerHTML = !results.length ? "" : (kind==="clinics" && !context.directoryOnly ?
       `Lowest estimated share per pin · <b>${usd0(min)}</b>${range ? ` to <b>${usd0(min+range)}</b>` : ""}. ` : "Numbers group nearby places. ") + "Select a pin to see matches.";
     renderList();
     list.scrollTop = 0;
@@ -142,10 +151,13 @@ export function createFinder({load,esc,usd,usd0,zips,miles,community,pharmacies,
   async function update() {
     const request = ++version;
     const {directory,yearNote,prices} = context;
-    const clinics = kind==="clinics", usesPlan = clinics || kind==="pharmacies";
+    const clinics = kind==="clinics" && !context.directoryOnly;
+    const usesPlan = clinics || (kind==="pharmacies" && !context.directoryOnly);
+    $("place-types").querySelector('[data-kind="clinics"]').textContent = context.directoryOnly ? "Clinics" : "Clinic prices";
     for (const button of $("place-types").children) button.setAttribute("aria-pressed",String(button.dataset.kind===kind));
-    for (const id of ["map-year","map-plan"]) $(id).parentElement.hidden = !usesPlan;
-    network.parentElement.hidden = kind!=="pharmacies";
+    for (const id of ["map-year","map-plan"]) $(id).parentElement.hidden = context.locked || !usesPlan;
+    network.parentElement.hidden = context.directoryOnly || kind!=="pharmacies";
+    if (context.directoryOnly) network.checked = false;
     $("map-care").parentElement.hidden = !clinics;
     if ($("map-code")) $("map-code").parentElement.hidden = !clinics;
     const notes = {
@@ -154,8 +166,12 @@ export function createFinder({load,esc,usd,usd0,zips,miles,community,pharmacies,
       hospitals:"All local hospitals in our quality data. Select one to check ratings, fees and financial assistance.",
       centers:"Community clinics may offer lower fees based on income. Call to confirm services and eligibility."
     };
+    if (context.directoryOnly) {
+      notes.clinics = "Pins show billing groups by area. Confirm the location before visiting.";
+      notes.pharmacies = "Confirm services directly with the pharmacy.";
+    }
     $("map-note").innerHTML = (usesPlan && yearNote ? esc(yearNote)+" " : "") + notes[kind] + (clinics && context.service.id==="combined_scopes" ? " "+esc(context.service.note) : "") +
-      (usesPlan ? " Plan changes also update Estimate care costs. "+link(directory,"Provider directory") : " These locations aren’t filtered by insurance.");
+      (usesPlan ? (context.locked ? "" : " Plan changes also update Estimate care costs. "+link(directory,"Provider directory")) : " These locations aren’t filtered by insurance.");
     $("map-count").textContent = "Finding places…";
     all = results = groups = [];
     area = selected = null;

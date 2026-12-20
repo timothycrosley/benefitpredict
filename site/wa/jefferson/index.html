@@ -6,9 +6,12 @@
     <link rel="canonical" href="https://benefitpredict.org/wa/jefferson/" />
     <title>Jefferson County health plans and care costs · BenefitPredict</title>
     <meta name="description" content="Compare Jefferson County marketplace plans, estimate your share of care and explore clinic prices. Free, open source and calculated in your browser." />
+    <link rel="manifest" href="./household.webmanifest" />
+    <link rel="apple-touch-icon" href="/offline/icon-192.png" />
+    <meta name="theme-color" content="#09504c" />
     <link rel="icon" href="../king/mark.svg" />
     <link rel="stylesheet" href="../king/styles.css?v=20261220q" />
-    <link rel="stylesheet" href="../king/family.css?v=20261220r" />
+    <link rel="stylesheet" href="../king/family.css?v=20261220y" />
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://benefitpredict.org/wa/jefferson/">
     <meta property="og:title" content="BenefitPredict · Jefferson County, WA">
@@ -153,7 +156,10 @@
           <section class="panel" aria-label="Your selected plan">
             <div id="selected-plan-banner" class="selected-banner">
               <div id="selected-plan-info"></div>
-              <button type="button" class="btn secondary" id="shop-different-plan">Shop for a different plan</button>
+              <div class="plan-actions">
+                <button type="button" class="btn secondary" id="shop-different-plan">Shop for a different plan</button>
+                <button type="button" class="btn secondary" id="household-offline">Save for offline use</button>
+              </div>
             </div>
             <p id="enrollment-warning" class="note" hidden></p>
             <div id="uninsured-panel" class="uninsured-panel" hidden>
@@ -219,7 +225,7 @@
                 <p class="hint" id="met-hint">On some plans, flat copays count toward the yearly limit but not the deductible. If your insurer's site shows a lower deductible amount, enter it here.</p></div>
               </details>
               <details id="offlineTools">
-                <summary>Use this plan offline</summary>
+                <summary>Single-plan backup</summary>
                 <p class="small">Save this plan, year and area for offline estimates. Includes public prices and the selected benefit variant, which may reflect savings or family coverage. Excludes spending, searches, income and ages. Anyone with the file or access to this browser can see the plan and area.</p>
                 <p class="small">Save on this device, then open the offline app to add it to your home screen. Download a file for a backup or another device. Refresh the snapshot by exporting again.</p>
                 <button type="button" class="btn" data-offline="save">Save on this device</button>
@@ -402,6 +408,6 @@
       <form method="dialog"><h2 id="modal-title"></h2><button aria-label="Close">×</button></form>
       <div id="modal-content"></div>
     </dialog>
-    <script type="module" src="../king/app.js?v=20261220s"></script>
+    <script type="module" src="../king/app.js?v=20261220y"></script>
   </body>
 </html>

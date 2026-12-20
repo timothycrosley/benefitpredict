@@ -30,8 +30,8 @@ function displayPlan(snapshot) {
   $('grid').hidden = !data;
   $('remove').hidden = $('plans').disabled = !data;
   if (!data) {
-    $('identity').textContent = 'No plan saved yet';
-    $('manage').open = true;
+    $('identity').textContent = $('counties').hidden ? 'No plan saved yet' : 'Your household downloads are ready';
+    $('manage').open = $('counties').hidden;
     return;
   }
   $('identity').textContent = data.title + ' · ' + data.area + ' · ' + data.year +
@@ -233,6 +233,28 @@ async function listPlans(key) {
   }
   await openSaved();
 }
+async function listCounties() {
+  const root = $('counties');
+  const links = root.querySelector('nav');
+  links.replaceChildren();
+  if (await caches.has('bp-wa-downloads')) {
+    const index = await caches.open('bp-wa-downloads');
+    for (const request of await index.keys()) {
+      const url = new URL(request.url);
+      const slug = /^\/wa\/([a-z]+(?:-[a-z]+)*)\/$/.exec(url.pathname)?.[1];
+      if (url.origin !== location.origin || !slug) continue;
+      const entry = await (await index.match(request))?.json();
+      if (!entry || !await caches.has(entry.cache)) continue;
+      const link = document.createElement('a');
+      link.href = url.pathname + '#household';
+      const county = slug.split('-').map(word => word[0].toUpperCase() + word.slice(1)).join(' ');
+      link.textContent = county + ' County, WA · Saved ' + date(entry.saved) + ' →';
+      links.append(link);
+    }
+  }
+  root.hidden = !links.childElementCount;
+}
+
 const embedded = $('snapshot').textContent;
 if (embedded) {
   $('message').textContent = 'Offline file · Estimates use the saved data below.';
@@ -245,6 +267,8 @@ if (embedded) {
   });
   try {
     cache = await prepare();
+    await listCounties();
+    window.addEventListener('pageshow', event => { if (event.persisted) listCounties(); });
     $('library').hidden = false;
     await listPlans(decodeURIComponent(location.hash.slice(1)));
     $('message').textContent = 'Ready offline on this device. Keep your downloaded file as a backup.';

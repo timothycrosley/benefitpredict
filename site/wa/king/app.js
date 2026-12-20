@@ -21,6 +21,8 @@ import { activePerson, activePregnancies, cleanPeople, createPerson, hasSelected
 import { fetchWorkplaceRate, findWorkplacePlans, renderWorkplaceEob, renderWorkplaceWhere } from "./ratecommons.js?v=20261220e";
 import { billSplitBar, checklistProgressBar, costCompositionBar, fplThermometer, spendingJourney } from "./visuals.js?v=20261218af";
 import { openGuidedWizard } from "./wizard.js?v=20261219k";
+import { householdOffline } from "./household-offline.js?v=20261220y";
+import { cancelInstall, receiveInstall } from "./household-transfer.js?v=20261220y";
 import { waJson } from "../data-base.js?v=1e1b98af6e";
 
 const county = document.body.dataset.county || "King";
@@ -163,6 +165,7 @@ function savingAllowed() {
 }
 function clearSavedHouseholds() {
   try {
+    cancelInstall();
     const keys = [];
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
@@ -171,6 +174,93 @@ function clearSavedHouseholds() {
     for (const k of keys) localStorage.removeItem(k);
   } catch { /* storage unavailable */ }
 }
+// RateCommons prices are requested individually by the user. Keep them
+// separate from shareable inputs and only persist with both saving choices.
+const rateStore = STORE.replace(".v2", ".workplace.v2");
+const requestedRates = new Map();
+const remembering = () => remember && !temporaryLink && savingAllowed();
+function saveRates() {
+  if (!remembering()) return;
+  try {
+    const previous = JSON.parse(localStorage.getItem(rateStore) || "[]");
+    const rates = new Map([...previous, ...requestedRates]);
+    const selected = localStorage.getItem(downloadStore);
+    const plans = state.people.filter(p => (!selected || p.id === selected) && p.coverage === "workplace").map(p => p.workplace);
+    const saved = [...rates].filter(([key]) => {
+      const [, payer, network] = JSON.parse(key);
+      return plans.some(wp => wp?.payer === payer && wp.networkQuery === network);
+    });
+    if (saved.length) localStorage.setItem(rateStore, JSON.stringify(saved.slice(-500)));
+    else localStorage.removeItem(rateStore);
+  } catch { return false; }
+}
+function previousRate(key) {
+  if (!remembering()) return null;
+  try { return new Map(JSON.parse(localStorage.getItem(rateStore) || "[]")).get(key); }
+  catch { return null; }
+}
+// A person ID is local to the saved household and never part of the app URL.
+const downloadStore = STORE.replace(".v2", ".download.v2");
+const careShortcut = location.search === "?care";
+const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+let installPayload = location.hash.startsWith('#install=') ? location.hash.slice(9) : '';
+let imported = false;
+if (installPayload) history.replaceState(null, '', location.pathname + location.search);
+const launchedApp = careShortcut || standalone || location.hash === "#household";
+let careOnly = Boolean(launchedApp || !navigator.onLine || document.querySelector('meta[name="offline-copy"]'));
+let singleId = null;
+function coverageReady(person) {
+  if (!person) return false;
+  if (person.coverage === "none") return true;
+  if (person.coverage === "workplace") return !!person.workplace?.payer;
+  const selected = person.selectedPlan;
+  if (selected?.kind === "apple") return !!applePlan(appleHealth, county, selected.id);
+  return selected?.kind === "market" && !!planById(selected.id, selected.year);
+}
+function downloadChoices() {
+  const members = state.people.map((p, i) => ({
+    id: p.id, name: personLabel(p, i), ready: coverageReady(p),
+    plan: coverageReady(p) ? activePlanTitle(p) : p.coverage === "workplace" ? "Choose a workplace plan" : "Choose a plan",
+  }));
+  const available = careOnly && singleId ? members.filter(p => p.id === singleId) : members;
+  return {members:available, active:available.find(p => p.id === state.activePersonId), careOnly};
+}
+function openCoverage(id) {
+  if (careOnly) return;
+  $("modal").close();
+  if (currentPerson().id !== id) {
+    const tab = [...document.querySelectorAll(".person-tab")].find(el => el.dataset.person === id);
+    tab?.click();
+  }
+  state.mode = "have";
+  drawMode();
+  const target = currentPerson().coverage === "workplace" ? $("rc-query") : $("quick-plan");
+  target?.focus();
+  target?.scrollIntoView({block:"center"});
+}
+function activateCareView() {
+  document.body.classList.toggle("care-only", careOnly);
+  singleId = null;
+  if (!careOnly) return;
+  try { singleId = localStorage.getItem(downloadStore); } catch { /* Storage is optional. */ }
+  const person = state.people.find(p => p.id === singleId);
+  if (person && person !== currentPerson()) {
+    saveActivePersonCare();
+    state.activePersonId = person.id;
+    loadActivePersonCare();
+  }
+  if (state.mode === "choose") state.mode = "have";
+  applyActivePersonPlan();
+}
+function careReady() {
+  return remembering() && (singleId ? currentPerson().id === singleId && coverageReady(currentPerson())
+    : state.people.every(coverageReady));
+}
+const {hasDownload, firstLaunch} = householdOffline({
+  downloadStore, downloadChoices, openCoverage, persist:storeDetails,
+  slug: countySlug, county, modal, remembering, saveRates, store: STORE,
+  clearRates() { requestedRates.clear(); localStorage.removeItem(rateStore); },
+});
 function storeDetails() {
   saveActivePersonCare();
   const pregs = activePregnancies(state.people);
@@ -690,7 +780,7 @@ function updatePersonSectionHeaders() {
   const person = currentPerson();
   const idx = state.people.findIndex((p) => p.id === person.id);
   const label = personLabel(person, idx);
-  const multi = state.people.length > 1;
+  const multi = state.people.length > 1 && !(careOnly && singleId);
   $("care-title").textContent = multi ? `${label}’s expected care in 2027` : "Expected care in 2027";
   $("keep-title").textContent = multi ? `${label}’s doctors` : "Keep your doctors";
 }
@@ -871,6 +961,7 @@ function applyActivePersonPlan() {
 }
 
 function sharedMarketplaceMembers(planId) {
+  if (careOnly && singleId) return [currentPerson()];
   const active = currentPerson();
   if (!active || active.coverage !== "market" || personAppleEligible(active)) return [active].filter(Boolean);
   const market = state.people.filter(p => p.coverage === "market" && !personAppleEligible(p));
@@ -918,7 +1009,7 @@ function drawPeopleBar() {
   const idx = state.people.findIndex(p => p.id === person.id);
   const tabs = $("people-tabs");
   if (!tabs) return;
-  const multi = state.people.length > 1;
+  const multi = state.people.length > 1 && !(careOnly && singleId);
   if (multi || person.age !== 40 || person.name) $("demo").hidden = true;
   const bar = $("people-tabs-bar");
   const add = $("add-person");
@@ -933,7 +1024,7 @@ function drawPeopleBar() {
     const pregTag = p.age >= 19 && p.pregnant !== "none"
       ? `<span class="p-badge">${p.pregnant === "now" ? "Pregnant" : "Postpartum"}</span>`
       : "";
-    const closeBtn = selectedTab
+    const closeBtn = selectedTab && !careOnly
       ? `<button type="button" class="tab-close" data-tab-remove="${esc(p.id)}" aria-label="Remove ${esc(personLabel(p, i))}" title="Remove ${esc(personLabel(p, i))}">×</button>`
       : "";
     return `<div class="person-tab-wrap has-close">
@@ -988,7 +1079,7 @@ function drawPeopleBar() {
   const searchBar = $("workplace-bar");
   const searchHost = state.mode === "have" ? $("workplace-estimate-search") : $("plan-overview-details");
   if (searchBar.parentElement !== searchHost) searchHost.prepend(searchBar);
-  searchBar.hidden = !isWp;
+  searchBar.hidden = careOnly || !isWp;
   if (isWp) {
     if (person.workplace) {
       $("rc-selected").hidden = false;
@@ -1063,6 +1154,7 @@ function drawPeopleBar() {
 let dockCollapsed = false;
 
 function drawHouseholdTotal() {
+  if (careOnly) return;
   const bar = $("hh-total-bar");
   if (!bar || !book?.plans?.length || !items?.size) return;
   saveActivePersonCare();
@@ -1263,7 +1355,12 @@ function drawModeTabs() {
   if (!modesEl) return;
   const person = currentPerson();
   const title = activePlanTitle(person);
-  if (hasSelectedCoverage(person) && title && state.mode !== "choose") {
+  if (careOnly) {
+    modesEl.innerHTML = `
+      <button type="button" data-mode="plan">${person.coverage === "none" ? "Self-pay" : "Benefits"}</button>
+      <button type="button" data-mode="have">Estimate costs</button>
+      <button type="button" data-mode="find">Find care</button>`;
+  } else if (hasSelectedCoverage(person) && title && state.mode !== "choose") {
     modesEl.innerHTML = `
       <button type="button" data-mode="plan" class="plan-selected-tab"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h7v16H3zM14 4h7v16h-7zM6 9h1m10 0h1M6 13h1m10 0h1"/></svg><span>${esc(title)}</span></button>
       <button type="button" data-mode="have"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v19l-4-2-3 2-3-2-4 2zM9 8h6m-6 4h6m-6 4h3"/></svg><span>Estimate <span class="wide-label">care </span>costs</span></button>
@@ -1288,7 +1385,7 @@ function drawSelectedBanner(person) {
   $("shop-different-plan").textContent = person.coverage === "none" ? "Shop for a plan" : "Shop for a different plan";
   const warn = $("enrollment-warning");
   if (!warn) return;
-  if (person.coverage === "market" && person.selectedPlan && !person.selectedPlan.enrolled) {
+  if (!careOnly && person.coverage === "market" && person.selectedPlan && !person.selectedPlan.enrolled) {
     const hpf = '<a href="https://www.wahealthplanfinder.org/us/en/home-page.html" target="_blank" rel="noopener noreferrer">Washington Healthplanfinder ↗</a>';
     const dismiss = ' <button type="button" class="link" id="mark-enrolled" style="min-height:auto;padding:0 0 0 8px">I already enrolled</button>';
     if (person.selectedPlan.kind === "apple") {
@@ -1329,6 +1426,111 @@ function estimateChecklistCost(person, itemId, count = 1) {
     hospital: state.family.hospital,
   });
   return Math.round(run.owe * 100) / 100;
+}
+
+// Use the same visit list and annual totals as the plan and estimate views.
+function trackedProgress(person) {
+  return person.coverage === "market" ? mine() : personProgressForYear(person, checklistYear(person));
+}
+function setTrackedProgress(person, values) {
+  if (person.coverage === "market" && !ui.apple) {
+    setMine(values);
+    $("paid").value = mine().paid || "";
+    $("met").value = mine().met ?? "";
+    $("met-field").open = mine().met != null;
+  } else if (person.coverage === "workplace") {
+    const year = checklistYear(person);
+    person.progressByYear[year] = { ...trackedProgress(person), ...values };
+    person.progress = person.progressByYear[year];
+  }
+}
+function adjustTrackedPaid(person, delta) {
+  if (!delta || (person.coverage !== "workplace" && (person.coverage !== "market" || ui.apple))) return;
+  const current = trackedProgress(person);
+  const paid = Math.max(0, Math.round((current.paid + delta) * 100) / 100);
+  setTrackedProgress(person, {paid, met: current.met == null ? null : Math.min(current.met, paid)});
+  if (person.coverage === "market") drawStanding(myPlan().design);
+}
+function trackCare() {
+  const person = currentPerson();
+  const name = personLabel(person, state.people.indexOf(person));
+  const market = person.coverage === "market" && !ui.apple;
+  const insured = market || person.coverage === "workplace";
+  const design = market ? myPlan().design : person.workplaceBenefits;
+  const label = activePlanTitle(person) || (market ? planLabel(myPlan().plan) : "Care");
+  modal("Track care", `<div id="care-tracker">
+    <p><strong>${esc(name)} · ${checklistYear(person)}</strong><br>${esc(label)}</p>
+    ${!remembering() ? '<p class="note">Changes are for this session only. Enable saving in Privacy to keep them.</p>' : ""}
+    ${insured ? `<div class="tracker-fields">
+      <label>Out-of-pocket paid ($)<input id="track-paid" type="number" min="0" max="99999" step="0.01" inputmode="decimal"></label>
+      <label>Deductible met ($)<input id="track-met" type="number" min="0" max="99999" step="0.01" inputmode="decimal" placeholder="Estimated"></label>
+    </div>
+    <p class="hint">Use year-to-date totals from your insurer, excluding premiums. Log visits first to avoid counting payments twice. Leave deductible met blank to estimate it.</p>
+    <p id="track-summary" role="status"></p>` : ""}
+  </div>`);
+  const tracker = $("care-tracker");
+  const list = $("plan-care-checklist");
+  const anchor = document.createComment("care checklist");
+  list.before(anchor);
+  tracker.append(list);
+  drawPlanChecklist(person);
+  function totals(syncFields = true) {
+    if (!insured) return;
+    const progress = trackedProgress(person);
+    const paid = $("track-paid"), met = $("track-met");
+    if (syncFields) {
+      paid.value = progress.paid || "";
+      met.value = progress.met ?? "";
+    }
+    const deductible = Number(design?.deductible);
+    const limit = Number(design?.oop_max ?? design?.oopMax);
+    const applied = progress.met ?? Math.max(0, progress.paid - (progress.rxDeductible || 0));
+    const lines = [];
+    if (deductible > 0) lines.push((progress.met == null ? "Estimated deductible left " : "Deductible left ") + usd(Math.max(0, deductible - applied)));
+    if (limit > 0) lines.push("Out-of-pocket limit left " + usd(Math.max(0, limit - progress.paid)));
+    if (market) {
+      const {count, family, totals} = activeFamilyStanding(myPlan().plan, design);
+      if (count > 1) {
+        lines.push("Family deductible left " + usd(family.deductible - totals.deductible));
+        lines.push("Family limit left " + usd(family.oop - totals.oop));
+      }
+    }
+    $("track-summary").textContent = lines.join("\n");
+  }
+  totals();
+  if (insured) {
+    const paid = $("track-paid"), met = $("track-met");
+    function update() {
+      const amount = Number(paid.value);
+      const applied = met.value === "" ? null : Number(met.value);
+      if (!paid.validity.valid || !met.validity.valid || (applied || 0) + (trackedProgress(person).rxDeductible || 0) > amount + .0001) {
+        $("track-summary").textContent = "Not saved. Check your amounts. Deductibles met cannot exceed your total paid.";
+        return;
+      }
+      setTrackedProgress(person, {paid:amount, met:applied});
+      save();
+      totals(false);
+    }
+    paid.oninput = met.oninput = update;
+    for (const event of ["input", "change", "click"]) {
+      list.addEventListener(event, totals);
+    }
+  }
+  $("modal").addEventListener("close", () => {
+    for (const event of ["input", "change", "click"]) list.removeEventListener(event, totals);
+    anchor.replaceWith(list);
+    tracker.remove();
+    drawMode();
+  }, {once:true});
+}
+
+function careProgress(person) {
+  const year = checklistYear(person);
+  const entries = Object.entries(person.care || {}).filter(([id, qty]) => items.has(id) && qty > 0);
+  const totalVisits = entries.reduce((s, [, q]) => s + q, 0);
+  const totalDone = entries.reduce((s, [id, q]) => s + Math.min(q, completedCount(person, id, year)), 0);
+  const bar = checklistProgressBar({done: totalDone, total: totalVisits, paid: completedPaidTotal(person, year), usd0: usd});
+  return {totalVisits, totalDone, bar};
 }
 
 function drawPlanChecklist(person) {
@@ -1398,11 +1600,9 @@ function drawPlanChecklist(person) {
     </li>`;
   }).join("");
 
-  const totalVisits = entries.reduce((s, [, q]) => s + q, 0);
-  const totalDone = entries.reduce((s, [id, q]) => s + Math.min(q, completedCount(person, id, yr)), 0);
-  const totalRecPaid = completedPaidTotal(person, yr);
+  const {totalVisits, totalDone, bar} = careProgress(person);
   const prevQuery = $("checklist-add-q")?.value || "";
-  const workplace = person.coverage === "workplace";
+  const workplace = person.coverage === "workplace" && !$("care-tracker");
   const disclosure = $("workplace-checklist");
   const title = `${label}’s ${yr} care checklist`;
   disclosure.hidden = !workplace;
@@ -1413,8 +1613,8 @@ function drawPlanChecklist(person) {
     disclosure.after(root);
   }
   root.innerHTML = `${workplace ? "" : `<h3>${esc(title)}</h3>`}
-    <p class="hint">Check off each visit or fill as you get it and adjust what you paid—it moves into “You’ve paid this year” and drops out of remaining estimates.</p>
-    ${checklistProgressBar({ done: totalDone, total: totalVisits, paid: totalRecPaid, usd0 })}
+    <p class="hint">Check off each visit or fill and replace the suggested amount with what you paid. Completed visits drop out of remaining estimates.</p>
+    <div id="care-progress">${bar}</div>
     ${entries.length ? `<ul class="checklist-items">${rowsHtml}</ul>` : '<p class="small muted" style="margin:10px 0">No expected care listed yet. Search below to add services or medicines.</p>'}
     <div class="checklist-add-wrap">
       <label for="checklist-add-q">Add expected care or medicine</label>
@@ -1446,6 +1646,7 @@ function drawChecklistSearch(query) {
 }
 
 function drawPlanYearEstimate(person) {
+  if (careOnly) { $("plan-year-estimate").hidden = true; return; }
   const box = $("plan-year-estimate");
   if (!box || !book?.plans?.length || !items?.size) return;
 
@@ -1685,7 +1886,7 @@ function drawHavePlanSummary(person) {
   } else {
     sub = "Self-pay / hospital cash prices";
   }
-  const canSwitchPlan = person.coverage === "market";
+  const canSwitchPlan = !careOnly && person.coverage === "market";
   const headHtml = canSwitchPlan
     ? `<div class="have-plan-picker">
         <select id="quick-plan" class="have-plan-select" aria-label="Switch plan for estimate">${$("plan").innerHTML}</select>
@@ -1693,7 +1894,9 @@ function drawHavePlanSummary(person) {
     : `<strong>${esc(title)}</strong>`;
   box.innerHTML = `${headHtml}
     <div class="have-plan-foot">
+      <button type="button" class="link" data-track-care>Track care</button>
       <span class="small muted">${esc(sub)}</span>
+      ${canSwitchPlan && !selected ? '<button type="button" class="link" data-confirm-plan>Use this plan</button>' : ""}
       <button type="button" class="link" data-open-plan>${selected ? "Plan overview &amp; spending →" : "Shop for plans →"}</button>
     </div>`;
   if (canSwitchPlan && $("quick-plan")) {
@@ -1776,12 +1979,23 @@ async function drawWorkplaceHave(token, person) {
   const wp = person.workplace;
   const cashHtml = code ? cashComparison({ hospitalRates, extraCash: cashPrices, countySlug, code, owe: NaN }) : "";
   if (!wp || !code) {
-    $("eob").innerHTML = renderWorkplaceEob({ plan: wp, item: ui.codeLookup ? null : it, code, rateState: null, benefits: b, progress: person.progress, E, usd, usd0, cashHtml });
+    $("eob").innerHTML = renderWorkplaceEob({ plan: wp, item: ui.codeLookup ? null : it, code, rateState: null, benefits: b, progress: trackedProgress(person), E, usd, usd0, cashHtml });
     $("where").innerHTML = renderWorkplaceWhere({ plan: wp, code });
     return;
   }
 
-  const key = `${wp.payer}:${wp.networkQuery}:${code}`;
+  const key = JSON.stringify([state.year, wp.payer, wp.networkQuery, code]);
+  if (careOnly || !navigator.onLine) {
+    const saved = previousRate(key);
+    const rate = saved?.rate;
+    const rateState = {loading: false, rate, error: rate ? "" : "Look up this price in the online calculator before using it here."};
+    const comparison = rate ? cashComparison({ hospitalRates, extraCash: cashPrices, countySlug, code, owe: rate.median }) : cashHtml;
+    $("eob").innerHTML = (rate ? `<p class="small">Offline workplace price saved ${new Date(saved.date).toLocaleDateString()}</p>` : "") +
+      renderWorkplaceEob({plan:wp, item:ui.codeLookup ? null : it, code, rateState, benefits:b, progress:trackedProgress(person), E, usd, usd0, cashHtml:comparison});
+    $("eob").querySelector("[data-rc-retry]")?.remove();
+    $("where").innerHTML = renderWorkplaceWhere({ plan: wp, code });
+    return;
+  }
   if (!ui.rcRate || ui.rcRate.key !== key) {
     const svcName = ui.codeLookup ? `Code ${code}` : it.name;
     $("eob").innerHTML = `<article class="eob">
@@ -1794,18 +2008,25 @@ async function drawWorkplaceHave(token, person) {
     $("where").innerHTML = renderWorkplaceWhere({ plan: wp, code });
     $("rc-fetch-rate")?.addEventListener("click", async () => {
       ui.rcRate = { key, loading: true, rate: null, error: "" };
-      $("eob").innerHTML = renderWorkplaceEob({ plan: wp, item: ui.codeLookup ? null : it, code, rateState: ui.rcRate, benefits: b, progress: person.progress, E, usd, usd0, cashHtml });
+      $("eob").innerHTML = renderWorkplaceEob({ plan: wp, item: ui.codeLookup ? null : it, code, rateState: ui.rcRate, benefits: b, progress: trackedProgress(person), E, usd, usd0, cashHtml });
       const res = await fetchWorkplaceRate(code, { payer: wp.payer, network: wp.networkQuery, state: "WA" });
       if (token !== drawToken) return;
       ui.rcRate = { key, loading: false, rate: res.rate, error: res.error };
+      if (res.rate && remembering()) {
+        requestedRates.set(key, {date: Date.now(), rate: res.rate});
+        if (hasDownload() && saveRates() === false) {
+          $("household-offline").textContent = "Offline !";
+          $("household-offline").title = "Workplace price could not be saved. Check browser storage.";
+        }
+      }
       const rateCashHtml = ui.rcRate.rate ? cashComparison({ hospitalRates, extraCash: cashPrices, countySlug, code, owe: ui.rcRate.rate.median }) : cashHtml;
-      $("eob").innerHTML = renderWorkplaceEob({ plan: wp, item: ui.codeLookup ? null : it, code, rateState: ui.rcRate, benefits: b, progress: person.progress, E, usd, usd0, cashHtml: rateCashHtml });
+      $("eob").innerHTML = renderWorkplaceEob({ plan: wp, item: ui.codeLookup ? null : it, code, rateState: ui.rcRate, benefits: b, progress: trackedProgress(person), E, usd, usd0, cashHtml: rateCashHtml });
       $("where").innerHTML = renderWorkplaceWhere({ plan: wp, code });
     });
     return;
   }
   const rateCashHtml = ui.rcRate.rate ? cashComparison({ hospitalRates, extraCash: cashPrices, countySlug, code, owe: ui.rcRate.rate.median }) : cashHtml;
-  $("eob").innerHTML = renderWorkplaceEob({ plan: wp, item: ui.codeLookup ? null : it, code, rateState: ui.rcRate, benefits: b, progress: person.progress, E, usd, usd0, cashHtml: rateCashHtml });
+  $("eob").innerHTML = renderWorkplaceEob({ plan: wp, item: ui.codeLookup ? null : it, code, rateState: ui.rcRate, benefits: b, progress: trackedProgress(person), E, usd, usd0, cashHtml: rateCashHtml });
   $("where").innerHTML = renderWorkplaceWhere({ plan: wp, code });
 }
 
@@ -2104,6 +2325,7 @@ function drawEob(it, plan, design, chosen, visits = new Map()) {
 
 /** The year-end question: is this cheaper now, or after the deductible starts over? */
 function nextYear(it, owe, inPerson = false) {
+  if (careOnly) return "";
   if (state.year !== 2026) return "";
   const reset = "Your deductible and out-of-pocket limit start over on January 1, 2027.";
   if (!state.mine[2027]) return `<p class="small">${reset} <button type="button" class="link" data-year="2027">Select a 2027 plan</button> to compare.</p>`;
@@ -2752,6 +2974,7 @@ function changeTravel(next) {
 }
 
 function drawChoose() {
+  if (careOnly) return;
   $("reward-settings").hidden = !state.rewards;
   $("caps").hidden = !state.customRewards;
   $("hsa-result").textContent = "";
@@ -3322,6 +3545,21 @@ function resetCareSearch() {
 let findView, findToken = 0;
 async function drawFind() {
   const token = ++findToken;
+  // The public map has commercial schedules, even when a different kind
+  // of coverage is active. Never imply those prices belong to that person.
+  let mapCoverage = $("map-coverage");
+  if (!mapCoverage) {
+    mapCoverage = document.createElement("p");
+    mapCoverage.id = "map-coverage";
+    mapCoverage.className = "note";
+    $("find").prepend(mapCoverage);
+  }
+  const coverage = currentPerson().coverage;
+  mapCoverage.hidden = coverage === "market" && !ui.apple;
+  if (!mapCoverage.hidden) {
+    const kind = coverage === "workplace" ? "workplace rates" : coverage === "none" ? "self-pay prices" : "Apple Health benefits";
+    mapCoverage.textContent = "Map prices and network matches use the commercial plan shown below. Open Estimate costs for " + kind + ".";
+  }
   const { plan, design: baseDesign } = myPlan();
   const st = activeFamilyStanding(plan, baseDesign);
   const design = st.effectiveDesign;
@@ -3329,6 +3567,7 @@ async function drawFind() {
   const services = care.services.filter(s => s.clinics).sort((a,b) => a.name.localeCompare(b.name));
   const service = current.clinics ? current : [items.get("mri_knee"), items.get("pcp"), ...services]
     .find(s => s.clinics && s.price[net(plan)]?.n) || services[0];
+  if (careOnly && !mapCoverage.hidden) mapCoverage.textContent = "Browse nearby locations. Plan-specific network matches and clinic prices are unavailable for this coverage.";
   $("map-year").value = state.year;
   $("map-plan").innerHTML = $("plan").innerHTML;
   $("map-plan").querySelector("[data-apple]")?.remove(); // the map compares commercial prices only
@@ -3339,7 +3578,7 @@ async function drawFind() {
   $("map-code").value = ui.mapCode;
   save();
   try {
-    const { createFinder } = await import("./find.js?v=5fc773ecf7");
+    const { createFinder } = await import("./find.js?v=20261220v");
     if (token !== findToken || state.mode !== "find") return;
     findView ??= createFinder({ load, esc, usd, usd0, zips, miles:E.miles, community, pharmacies, storeKey,
       storeStatus, listed, finderMatch, clinicEvidence, estimate(id, name) {
@@ -3372,7 +3611,7 @@ async function drawFind() {
     const cityZip = new Map();
     for (const c of clinics) for (const [z, city] of Object.entries(c.z || {})) if (city && !cityZip.has(city.toLowerCase()) && zips[z]) cityZip.set(city.toLowerCase(), z);
     const fallbackZip = Object.keys(zips)[0] || "";
-    findView({ plan, year, service: activeService, current: mapCode ? activeService : current, openClinics:ui.openClinics, directory:carrier(plan.carrier).find, yearNote:$("year-note").textContent,
+    findView({ plan, year, clinics, locked:careOnly, directoryOnly:careOnly && !mapCoverage.hidden, service: activeService, current: mapCode ? activeService : current, openClinics:ui.openClinics, directory:carrier(plan.carrier).find, yearNote:$("year-note").textContent,
       async prices() {
         const {paid, met} = mine();
         if (met > paid || !$("paid").validity.valid || !$("met").validity.valid ||
@@ -3412,10 +3651,20 @@ async function drawFind() {
 }
 
 function drawMode() {
-  if (state.mode === "plan" && !hasSelectedCoverage(currentPerson())) state.mode = "choose";
+  const blocked = careOnly && !careReady();
+  document.body.classList.toggle("needs-coverage", blocked);
+  $("coverage-required").hidden = !blocked;
+  $("coverage-required").querySelector("a").hidden = !navigator.onLine;
+  if (blocked) return;
+  if (careOnly && state.mode === "choose") state.mode = "have";
+  if (!careOnly && state.mode === "plan" && !hasSelectedCoverage(currentPerson())) state.mode = "choose";
+  if (careOnly) {
+    const person = currentPerson();
+    $("care-person").textContent = personLabel(person, state.people.indexOf(person)) + " · " + activePlanTitle(person);
+  }
   const notice = document.querySelector(".workspace-notice");
   const banner = $("selected-plan-banner");
-  const besideTabs = state.mode === "plan" && ["workplace", "none"].includes(currentPerson().coverage);
+  const besideTabs = !careOnly && state.mode === "plan" && ["workplace", "none"].includes(currentPerson().coverage);
   notice.hidden = besideTabs;
   if (besideTabs) notice.after(banner);
   else $("enrollment-warning").before(banner);
@@ -3439,7 +3688,7 @@ function fillInputs() {
   const { plans } = books[state.year];
   for (const b of document.querySelectorAll("#year [data-year]")) b.setAttribute("aria-pressed", String(Number(b.dataset.year) === state.year));
   const person = currentPerson();
-  const isAppleElig = personAppleEligible(person);
+  const isAppleElig = careOnly ? person.selectedPlan?.kind === "apple" : personAppleEligible(person);
   const marketOpts = meta.carriers.filter((c) => plans.some((p) => p.carrier === c.id)).map((c) => `<optgroup label="${esc(c.full)}">${plans.filter((p) => p.carrier === c.id).sort((a, b) => a.name.localeCompare(b.name)).map((p) => `<option value="${p.id}">${esc(c.name)} ${esc(p.name)}${p.offExchange ? " (Off-exchange)" : ""}</option>`).join("")}</optgroup>`).join("");
   const ahOpts = appleOptions(appleHealth, county);
   $("plan").innerHTML = isAppleElig && ahOpts ? ahOpts : marketOpts;
@@ -3465,6 +3714,23 @@ function fillInputs() {
 }
 
 function wire() {
+  $("person-panel").insertAdjacentHTML("afterend", `
+    <section id="coverage-required" class="panel" hidden>
+      <h2>Set up offline care</h2>
+      <p>Choose coverage for the people you want to save in the online calculator, or restore your saved file here.</p>
+      <button class="btn" id="restore-coverage">Open offline setup</button>
+      <a href="./" target="_blank" rel="noopener">Open online calculator ↗</a>
+    </section>
+    <div id="care-header"><strong id="care-person"></strong></div>`);
+  if (careShortcut) document.title = "BenefitPredict · " + county + " County";
+  $("restore-coverage").onclick = () => $("household-offline").click();
+  const track = document.createElement("button");
+  track.id = "track-household";
+  track.type = "button";
+  track.className = "link";
+  track.textContent = "Track care →";
+  $("care-header").append(track);
+  track.onclick = trackCare;
   const drawActivePlanOrHave = () => {
     if (state.mode === "plan") drawPlan();
     else if (state.mode === "have") drawHave();
@@ -3533,7 +3799,7 @@ function wire() {
     }
     if (event.target.closest("[data-appeal]")) showAppeals();
     const rules = event.target.closest("[data-drug-rules]");
-    if (rules) showDrugRules(rules.dataset.drugRules);
+    if (rules && !careOnly) showDrugRules(rules.dataset.drugRules);
     const button = event.target.closest("[data-guide]");
     if (button) showGuide(button.dataset.guide, button.dataset.forPlan, button.dataset.topic);
   });
@@ -3604,6 +3870,13 @@ function wire() {
       }
       return;
     }
+    const year = Number(e.target.closest("[data-year]")?.dataset.year);
+    if (!year || year === state.year) return;
+    changeYear(year);
+    drawActivePlanOrHave();
+    if (!$("year").contains(document.activeElement)) $("plan").focus();
+  });
+  $("plan-care-checklist").addEventListener("click", (e) => {
     const clAddBtn = e.target.closest("[data-cl-add]");
     if (clAddBtn) {
       const id = clAddBtn.dataset.clAdd;
@@ -3630,10 +3903,7 @@ function wire() {
         const comp = personCompletedMap(person, checklistYear(person));
         const prevItems = comp[id]?.items || [];
         const prevPaid = prevItems.reduce((a, x) => a + (Number(x?.paid) || 0), 0);
-        if (prevPaid > 0 && person.coverage === "market" && !ui.apple) {
-          setMine({ paid: Math.max(0, Math.round(((mine().paid || 0) - prevPaid) * 100) / 100) });
-          $("paid").value = mine().paid || "";
-        }
+        adjustTrackedPaid(person, -prevPaid);
         delete state.care[id];
         delete comp[id];
       } else {
@@ -3643,10 +3913,7 @@ function wire() {
         if (Array.isArray(curItems) && curItems.length > state.care[id]) {
           const removed = curItems.splice(state.care[id]);
           const removedPaid = removed.reduce((a, x) => a + (Number(x?.paid) || 0), 0);
-          if (removedPaid > 0 && person.coverage === "market" && !ui.apple) {
-            setMine({ paid: Math.max(0, Math.round(((mine().paid || 0) - removedPaid) * 100) / 100) });
-            $("paid").value = mine().paid || "";
-          }
+          adjustTrackedPaid(person, -removedPaid);
           if (!curItems.length) delete comp[id];
         }
       }
@@ -3655,11 +3922,6 @@ function wire() {
       drawHouseholdTotal();
       return;
     }
-    const year = Number(e.target.closest("[data-year]")?.dataset.year);
-    if (!year || year === state.year) return;
-    changeYear(year);
-    drawActivePlanOrHave();
-    if (!$("year").contains(document.activeElement)) $("plan").focus();
   });
   $("plan-care-checklist").addEventListener("change", (e) => {
     const person = currentPerson();
@@ -3672,11 +3934,7 @@ function wire() {
       const estPaid = estimateChecklistCost(person, checkId, 1);
       list.push({ paid: estPaid });
       comp[checkId] = { items: list };
-      if (estPaid > 0 && person.coverage === "market" && !ui.apple) {
-        setMine({ paid: Math.round(((mine().paid || 0) + estPaid) * 100) / 100 });
-        $("paid").value = mine().paid || "";
-        drawStanding(myPlan().design);
-      }
+      adjustTrackedPaid(person, estPaid);
       drawPlanChecklist(person);
       drawPlanYearEstimate(person);
       drawHouseholdTotal();
@@ -3689,10 +3947,7 @@ function wire() {
       const prevPaid = Number(removed?.paid) || 0;
       if (list.length) comp[checkId] = { items: list };
       else delete comp[checkId];
-      if (prevPaid > 0 && person.coverage === "market" && !ui.apple) {
-        setMine({ paid: Math.max(0, Math.round(((mine().paid || 0) - prevPaid) * 100) / 100) });
-        $("paid").value = mine().paid || "";
-      }
+      adjustTrackedPaid(person, -prevPaid);
       drawPlan();
       drawHouseholdTotal();
     }
@@ -3712,11 +3967,8 @@ function wire() {
     const next = Math.max(0, Number(e.target.value) || 0);
     list[slotIdx].paid = next;
     const delta = next - prev;
-    if (delta !== 0 && person.coverage === "market" && !ui.apple) {
-      setMine({ paid: Math.max(0, Math.round(((mine().paid || 0) + delta) * 100) / 100) });
-      $("paid").value = mine().paid || "";
-      drawStanding(myPlan().design);
-    }
+    adjustTrackedPaid(person, delta);
+    $("care-progress").innerHTML = careProgress(person).bar;
     drawPlanYearEstimate(person);
     drawHouseholdTotal();
     save();
@@ -3727,6 +3979,15 @@ function wire() {
     scrollTo({ top: 0, behavior: "smooth" });
   });
   $("have-plan-summary").addEventListener("click", (e) => {
+    if (e.target.closest("[data-track-care]")) return trackCare();
+    if (!careOnly && e.target.closest("[data-confirm-plan]")) {
+      const person = currentPerson();
+      person.selectedPlan = ui.apple ? {kind:"apple", id:ui.apple}
+        : {kind:"market", id:mine().plan, year:state.year, csr:mine().csr || ""};
+      drawMode();
+      save();
+      return;
+    }
     if (!e.target.closest("[data-open-plan]")) return;
     state.mode = hasSelectedCoverage(currentPerson()) ? "plan" : "choose";
     drawMode();
@@ -4065,6 +4326,11 @@ function wire() {
   });
   async function runWorkplaceSearch() {
     const q = $("rc-query").value.trim();
+    if (!navigator.onLine) {
+      ui.rcSearch = {loading:false, results:[], error:"Connect to the internet to search for a new workplace plan.", query:q};
+      drawPeopleBar();
+      return;
+    }
     if (q.length < 2) {
       ui.rcSearch = { loading: false, results: [], error: "Enter at least 2 characters to search RateCommons.", query: q };
       drawPeopleBar();
@@ -4394,10 +4660,23 @@ try {
   for (const it of care.drugs) {
     if (it.twin && identity?.drugs?.[it.id]?.equivalent === it.twin) it.twinItem = items.get(it.twin);
   }
-  const fromLink = /^#%7b/i.test(location.hash);
+  const fromLink = !careOnly && /^#%7b/i.test(location.hash);
   temporaryLink = fromLink;
   let raw = null;
   remember = savingAllowed();
+  if (standalone && remember) {
+    try {
+      imported = sessionStorage.getItem(STORE + '.imported') === '1';
+      sessionStorage.removeItem(STORE + '.imported');
+    } catch { /* Household storage may be unavailable. */ }
+  }
+  if (installPayload && standalone && careShortcut && remember) {
+    try {
+      imported = await receiveInstall(installPayload, {store:STORE, downloadStore, remembering});
+    } catch { /* An expired or unsupported handoff opens file import. */ }
+    remember = savingAllowed();
+  }
+  installPayload = '';
   if (fromLink) {
     try { raw = JSON.parse(decodeURIComponent(location.hash.slice(1))); } catch { /* use defaults */ }
     history.replaceState(null, "", location.pathname);
@@ -4423,9 +4702,24 @@ try {
   ui.group.have = items.get(state.item).group;
   $("status").hidden = true;
   applyActivePersonPlan();
+  activateCareView();
+  if (careOnly) state.mode = "have";
   fillInputs(); drawPicker("have"); drawPicker("choose"); drawAbout(); wire(); drawMode();
+  firstLaunch(careReady(), imported);
+  if (document.body.classList.contains("household-app") && raw && localSave) $("toggle-hero").click();
   window.addEventListener("storage", e => {
     if (e.key === OPT_OUT || e.key === null) remember = savingAllowed();
+    if (!remember || e.key === null || (e.key === rateStore && !e.newValue)) requestedRates.clear();
+  });
+  for (const event of ["online", "offline"]) window.addEventListener(event, () => {
+    const next = Boolean(launchedApp || !navigator.onLine);
+    if (careOnly !== next) {
+      if ($("modal").open) $("modal").close();
+      careOnly = next;
+      activateCareView();
+      fillInputs();
+      drawMode();
+    } else if (state.mode === "have" && currentPerson().coverage === "workplace") drawHave();
   });
   window.addEventListener("hashchange", showPage);
   showPage();
@@ -4527,7 +4821,7 @@ function privacySettings() {
     ${temporaryLink ? '<p class="note">You’re viewing a shared link. Your own saved details were left untouched. Check the box below if you want to save this comparison instead.</p>' : ""}
     <label class="check"><input type="checkbox" id="remember" ${savingNow ? "checked" : ""}> Remember my details on this device</label>
     <p class="small">Saved on this device by default so your entries stay if you refresh. Includes ages, income, pregnancy selection, Apple Health choice, selected examples, care assignments, timing, reward settings, care, providers, pharmacies, travel states, ZIP code and spending. Turn this off on shared devices to remove saved details across all Washington counties and stop saving. The federal tax credit eligibility answer is never saved.</p>
-    <p class="small">Offline plans are separate. Manage them in the <a href="/offline/">offline app</a>. Delete downloaded files separately.</p>
+    <p class="small">Manage offline access on your plan overview to update county data. Automatic Home Screen setup places an encrypted copy of the selected details in the app’s launch link. It may persist or sync. A separate key cookie expires after 10 minutes. Safari and an installed app can keep separate copies of your details. Remove them in each one. Removing saved details also clears saved workplace prices. Single-plan exports are separate. Manage them in the <a href="/offline/">offline app</a>. Delete downloaded files separately.</p>
     <button class="link" id="forget">Remove saved details</button>
     <p role="status" id="saved"></p><a href="./terms.html">Terms of use</a>`);
   $("forget").onclick = () => {
@@ -4542,11 +4836,13 @@ function privacySettings() {
         temporaryLink = false;
         storeDetails();
       } else {
+        requestedRates.clear();
         clearSavedHouseholds();
         localStorage.setItem(OPT_OUT, "1");
         remember = false;
         temporaryLink = false;
       }
+      if (careOnly) drawMode();
       $("saved").textContent = remember ? "Saving enabled." : "Saved details removed across all counties. Saving disabled on this device.";
     } catch {
       e.target.checked = remember;
@@ -4802,6 +5098,7 @@ function wireComparison(plans) {
 }
 
 function comparePlans(plans = ranked.filter(r => selected.has(r.plan.id)), renew = false) {
+  if (careOnly) return;
   const row = (label, value) => `<tr><th scope="row">${label}</th>${plans.map(r => `<td>${value(r)}</td>`).join("")}</tr>`;
   modal("Compare 2027 plans", `<div class="launch"><label class="check"><input type="checkbox" id="differences"> Only differences</label><button class="link" id="print">Print or save PDF</button></div>
     ${scenarioTools(plans,renew)}

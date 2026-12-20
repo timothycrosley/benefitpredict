@@ -35,6 +35,7 @@ header p { color:#d2f3ed }
 #matches button:focus-visible { outline-offset:-3px }
 #install { margin-block:14px }
 #install button { width:auto; padding-inline:16px }
+#counties a { display:block; font-weight:650; padding:12px 0 }
 #library { margin-bottom:0 }
 #remove { font-size:14px; width:auto }
 @media(min-width:760px){#grid { display:grid; grid-template-columns:minmax(0,42fr) minmax(0,58fr); align-items:start; gap:18px }}
@@ -44,6 +45,11 @@ header p { color:#d2f3ed }
 <header><div><b>BenefitPredict</b> · Offline estimator<h1>What could care cost?</h1><p id="identity"></p></div></header>
 <main>
 <p id="message" role="status">Opening your saved plan…</p>
+<section id="counties" hidden>
+<h2>Household estimates and care maps</h2>
+<p>Choose a downloaded county. Open Benefits and choose Manage offline access to update or remove the download.</p>
+<nav aria-label="Downloaded counties"></nav>
+</section>
 <section id="library" hidden>
 <label for="plans">Saved plans on this device</label><select id="plans"></select>
 <details id="manage"><summary>Install, import or remove a plan</summary>

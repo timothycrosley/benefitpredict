@@ -1,4 +1,5 @@
 """Write stable static county routes. Keep King’s full calculator separate from the national directory."""
+import json
 from pathlib import Path
 
 from benefitpredict.regions.wa.state_filings import COUNTIES
@@ -74,8 +75,30 @@ def quote_page(county=""):
 '''
 
 
+def household_manifest(county):
+    # These URLs resolve relative to each county, even when installed from a shared link.
+    return json.dumps({
+        "name": f"BenefitPredict · {county} County",
+        "short_name": "BenefitPredict",
+        "id": "./",
+        "scope": "./",
+        "start_url": "./?care",
+        "display": "standalone",
+        "theme_color": "#09504c",
+        "background_color": "#f5f8f6",
+        "icons": [
+            {"src": f"/offline/icon-{size}.png", "sizes": f"{size}x{size}", "type": "image/png"}
+            for size in (192, 512)
+        ],
+    }, indent=2, ensure_ascii=False) + "\n"
+
+
 def generate():
     (ROOT / "index.html").write_text(page())
+    for name in COUNTIES:
+        folder = ROOT / slug(name)
+        folder.mkdir(exist_ok=True)
+        (folder / "household.webmanifest").write_text(household_manifest(name))
     for name in sorted(COUNTIES.keys() - {"King"}):
         directory = ROOT / slug(name)
         directory.mkdir(exist_ok=True)
