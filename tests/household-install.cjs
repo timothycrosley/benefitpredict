@@ -7,8 +7,9 @@ const url = (process.env.TEST_ORIGIN || 'http://127.0.0.1:8123') + '/wa/king/';
   try {
     const requests = [];
     async function open(standalone, launch=url, cookies=[]) {
-      const page = await browser.newPage({viewport:{width:390,height:810},
+      const context = await browser.newContext({viewport:{width:390,height:810},
         userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Version/26.0 Mobile/15E148 Safari/604.1'});
+      const page = await context.newPage();
       await page.context().addCookies(cookies);
       page.context().on('request', request => {
         if (request.url().startsWith("http")) requests.push(request.allHeaders().then(h=>request.url()+JSON.stringify(h)));
@@ -46,20 +47,37 @@ const url = (process.env.TEST_ORIGIN || 'http://127.0.0.1:8123') + '/wa/king/';
     assert.ok(await page.isDisabled('[data-save=all]'));
     assert.match(await page.innerText('[data-missing]'), /Morgan/);
     assert.ok(await page.isChecked('[data-auto]'));
+    await page.uncheck('[data-auto]');
+    assert.ok(await page.isVisible('[data-backup]'));
+    await page.check('[data-auto]');
+    assert.ok(await page.isHidden('[data-backup]'));
     await page.click('[data-save=one]');
-    await page.waitForSelector('#county-download:has-text("Ready offline")',{timeout:120000});
-    assert.ok(await page.isVisible('[data-stop]'),await page.innerText('[data-next]'));
+    await page.waitForURL(url+'setup.html',{timeout:120000});
+    await page.waitForSelector('[data-stop]');
+    assert.equal(await page.locator('link[rel=manifest]').count(),1);
+    assert.doesNotMatch(await page.innerText('body'),/import|export|encrypted file|app only|Morgan|Avery/i);
+    assert.match(await page.innerText('#setup-steps'),/BP Care/);
     const cdp = await page.context().newCDPSession(page);
     const generated = await cdp.send('Page.getAppManifest');
     const launch = generated.manifest.startUrl;
     assert.ok(launch.startsWith(url+'?care#install=v1.'));
+    assert.equal(generated.manifest.name,'BP Care');
     const cookies = await page.context().cookies();
+    const visit = await page.context().newPage();
+    await visit.goto(url+'setup.html');
+    await visit.waitForSelector('#setup-status:has-text("isn’t active")');
+    assert.equal(await visit.locator('link[rel=manifest]').count(),0);
+    await visit.close();
     assert.ok(cookies.length && cookies.every(c=>c.path.startsWith('/wa/transfer-worker.js/')));
     assert.equal(cookies.length,1);
     assert.equal(cookies[0].value.length,43);
     assert.ok(!launch.includes(cookies[0].value));
     const damaged = await open(true, launch, cookies.map(c => ({...c,value:(c.value[0]==='A'?'B':'A')+c.value.slice(1)})));
     assert.ok(await damaged.isVisible('[data-import] [data-file]'));
+    assert.match(await damaged.innerText('#coverage-required'),/could not unlock/);
+    const lost = await open(true,launch);
+    assert.match(await lost.innerText('#coverage-required'),/temporary key was missing/);
+    await lost.close();
     assert.equal((await damaged.context().cookies()).length,0);
     await damaged.close();
     const copied = await open(true, launch, cookies);
@@ -90,6 +108,7 @@ const url = (process.env.TEST_ORIGIN || 'http://127.0.0.1:8123') + '/wa/king/';
     await copied.click('#track-household');
     assert.equal(await copied.inputValue('#track-met'),'70');
     await page.click('[data-stop]');
+    assert.equal(await page.locator('link[rel=manifest]').count(),0);
     assert.equal((await page.context().cookies()).length,0);
     const outbound = [];
     await page.context().route('**/*', route => {

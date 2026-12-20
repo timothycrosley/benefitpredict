@@ -100,8 +100,9 @@ def install_pages():
         (folder / "household.webmanifest").write_text(household_manifest(name))
         (folder / "app-only.webmanifest").write_text(household_manifest(name, app_only=True))
         if name != "King":
-            template = (ROOT / "king/install.html").read_text()
-            (folder / "install.html").write_text(template.replace("King County", f"{name} County"))
+            for filename in ("install.html", "setup.html"):
+                template = (ROOT / "king" / filename).read_text()
+                (folder / filename).write_text(template.replace("King County", f"{name} County"))
 
 
 def generate():

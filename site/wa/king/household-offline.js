@@ -1,4 +1,4 @@
-import { transferControls, cancelInstall, prepareInstall } from './household-transfer.js?v=20261220z';
+import { transferControls, cancelInstall } from './household-transfer.js?v=20261220aa';
 
 import { coverageChanges, snapshot } from './coverage-changes.js?v=20261220z';
 import { installGuide } from './install-guide.js?v=20261220z';
@@ -251,13 +251,19 @@ export function householdOffline({slug, county, modal, remembering, clearRates, 
     root.querySelector('[data-cancel]').hidden = !controller;
     if (!entry) root.querySelector('[data-again]')?.remove();
     const auto = root.querySelector('[data-auto]');
-    if (auto) auto.disabled = !!controller || root.querySelector('[data-prepare]').disabled;
+    if (auto) {
+      root.querySelector('[data-method]').hidden = !!controller;
+      auto.disabled = !!controller;
+      root.querySelector('[data-prepare]').hidden = !auto.checked;
+      root.querySelector('[data-manual]').hidden = auto.checked;
+      root.querySelector('[data-disclaimer]').hidden = !auto.checked;
+    }
     root.querySelector('[data-options]').hidden = !!controller || !!root.querySelector('[data-again]') || (!!entry && (careOnly || (ready && members.length === 1)));
     all.hidden = members.length <= 1;
     one.querySelector('span').textContent = all.hidden ? (entry ? 'Update download' : 'Save for offline use') : 'Just this person';
     one.classList.toggle('secondary', !all.hidden);
-    root.querySelector('[data-install]').hidden = !prompt;
-    root.querySelector('[data-help]').hidden = !!prompt;
+    root.querySelector('[data-install]').hidden = !prompt || !!auto;
+    root.querySelector('[data-help]').hidden = !!prompt && !auto;
     root.querySelector('[data-delete]').hidden = !!controller || !entry;
   }
   async function check() {
@@ -279,10 +285,10 @@ export function householdOffline({slug, county, modal, remembering, clearRates, 
     if (!supported) return modal('Offline access', '<p>Open this calculator over HTTPS in a browser with offline storage enabled.</p>');
     modal('Download for offline use', `
       <div id="county-download">
-        <p>Save estimates, benefits and the ${county} County care map. A new download replaces the previous one for this county.</p>
+        <p>Save benefits, estimates and the ${county} County care map${slug === 'king' ? ' (about 40 MB)' : ''}. A new download replaces this county’s previous copy.</p>
         ${appleSetup && remembering() ? `<div data-method>
           <label class="check"><input type="checkbox" data-auto checked> Set up the Home Screen app automatically</label>
-          <p class="small">Experimental. The app’s launch link contains an encrypted copy of your selected details. It may persist or sync across devices. A separate key cookie expires after 10 minutes. Use a trusted device and don’t share the link. Uncheck to transfer by file instead.</p>
+          <p class="small" data-disclaimer>Experimental. The encrypted setup link may persist or sync across devices. Its separate key cookie expires in 10 minutes. Use a trusted device and keep the link private.</p>
         </div>` : ''}
         ${!installed && !appleSetup ? '<p class="small">On a shared device, anyone using this browser profile may see your plans and spending. An installed app may share this browser’s saved details or ask for an encrypted file.</p>' : ''}
         <div data-info></div>
@@ -293,19 +299,17 @@ export function householdOffline({slug, county, modal, remembering, clearRates, 
           <button class="btn" data-save="all">Whole household<small></small></button>
           <div data-missing></div>
         </div>
-        ${!installed ? '<div data-empty><a class="link" href="./install.html">Install app only →</a><p class="small">Skip household transfer and the offline download. Import an encrypted file later.</p></div>' : ''}
+        ${!installed ? '<div data-empty><a class="link" href="./install.html">Install app only, without my data →</a></div>' : ''}
         <button class="btn secondary" data-cancel hidden>Cancel download</button>
-        <p class="small">${remembering() ? 'Includes public county files' + (slug === 'king' ? ' (about 40 MB)' : '') + '. Look up workplace prices before going offline.' : 'Turn on Remember my details in Privacy to save your selected coverage.'}</p>
+        ${!remembering() ? '<p>Turn on Remember my details in Privacy to save your selected coverage.</p>' :
+          downloadChoices().members.some(p=>p.workplace) ? '<p class="small">Look up workplace prices before going offline.</p>' : ''}
         <p role="status"></p>
         <div data-launch hidden>
           <button class="btn" data-install hidden>Add to Home Screen</button>
           <div data-help>
-            ${guide.html}
-            ${appleSetup ? `<div data-apple>
-              <p data-next>Open the new icon while online. If prompted, import your encrypted file.</p>
-              <button class="link" data-prepare>Prepare automatic setup</button>
-              <button class="link" data-stop hidden>Cancel automatic setup</button>
-            </div>` : '<p class="small">Open the app online the first time. Import your file if prompted.</p>'}
+            ${appleSetup && remembering() ? `<button class="btn" data-prepare>Prepare automatic setup</button>
+              <div data-manual hidden><p data-next></p>${guide.html}</div>` :
+              guide.html + '<p class="small">Open the app online the first time. Import your file if prompted.</p>'}
             <a class="link" data-open-care href="./?care">Open saved care in this browser</a>
           </div>
         </div>
@@ -319,48 +323,35 @@ export function householdOffline({slug, county, modal, remembering, clearRates, 
         </details>` : ''}
 
         <button class="link" data-delete hidden>Remove download</button>
-        <p class="small">Use this same browser and profile to reopen saved care. Update your download when prices change.</p>
+
       </div>`);
     refresh();
     const dialog = panel();
     dialog.querySelector('[data-empty] a')?.addEventListener('click', cancelInstall);
     const auto = dialog.querySelector('[data-auto]');
-    const next = dialog.querySelector('[data-next]');
-    const prepare = dialog.querySelector('[data-prepare]');
-    const stop = dialog.querySelector('[data-stop]');
-    function manual(reason) {
-      if (!next) return;
-      next.textContent = reason;
-      prepare.hidden = false;
-      stop.hidden = true;
-      const details = dialog.querySelector('[data-transfer]');
-      if (details) details.open = true;
-    }
-    async function setup() {
+    function setup() {
       if (!auto || !remembering() || !entry) return;
-      prepare.disabled = true;
-      auto.disabled = true;
-      next.textContent = 'Preparing automatic setup…';
       try {
-        await prepareInstall(options, () => manual('Automatic setup expired. Prepare again or import a file.'));
-        next.textContent = 'Open the new icon within 10 minutes while online. The app will restore your details and download the public county files again.';
-        prepare.hidden = true;
-        stop.hidden = false;
-      } catch {
-        manual('Automatic setup is unavailable. Export your file and save the key before installing.');
-      } finally { prepare.disabled = false; auto.disabled = false; }
+        sessionStorage.setItem(store + '.prepare', String(Date.now()));
+        location.assign('./setup.html');
+      } catch { manual('Automatic setup needs session storage. Use an encrypted file instead.'); }
+    }
+    function manual(reason) {
+      auto.checked = false;
+      cancelInstall();
+      dialog.querySelector('[data-next]').textContent = reason;
+      dialog.querySelector('[data-transfer]').open = true;
+      refresh();
     }
     if (auto) {
-      if (document.querySelector('link[rel=manifest]').href.startsWith('blob:')) {
-        prepare.hidden = true;
-        stop.hidden = false;
-        next.textContent = 'Open the icon within 10 minutes of preparing setup. If it expires, import your file.';
-      }
-      prepare.onclick = () => { auto.checked = true; setup(); };
-      stop.onclick = () => { cancelInstall(); auto.checked = false; manual('Export a file and save the key before installing.'); };
+      dialog.querySelector('[data-method]').after(dialog.querySelector('[data-launch]'));
+      dialog.querySelector('[data-prepare]').onclick = setup;
       auto.onchange = () => {
-        if (!auto.checked) stop.click();
-        else if (entry) setup();
+        if (!auto.checked) manual('Export your file and save its key before installing.');
+        else {
+          dialog.querySelector('[data-transfer]').open = false;
+          refresh();
+        }
       };
     }
     const transfer = panel().querySelector('[data-transfer]');
@@ -414,10 +405,16 @@ export function householdOffline({slug, county, modal, remembering, clearRates, 
         if (single) localStorage.setItem(downloadStore, active.id);
         else localStorage.removeItem(downloadStore);
         const ratesSaved = saveRates();
+        const alert = report?.changes.length;
         showReport();
-        if (auto?.checked) await setup();
-        else if (auto) manual('Export a file and save the key before installing.');
         message = 'Ready offline on this device.';
+        if (auto?.checked) {
+          // Keep any coverage changes visible until the user chooses to proceed.
+          if (!alert && ratesSaved !== false) setup();
+          if (ratesSaved === false) message += ' Workplace prices could not be saved. Check browser storage.';
+          return;
+        }
+        if (auto) manual('Export a file and save the key before installing.');
         const dialog = panel();
         if (dialog && document.getElementById('modal').open) {
           const again = document.createElement('button');
@@ -425,9 +422,7 @@ export function householdOffline({slug, county, modal, remembering, clearRates, 
           again.dataset.again = '';
           again.textContent = 'Change download';
           again.hidden = members.length === 1;
-          const method = dialog.querySelector('[data-method]');
-          if (method) method.hidden = true;
-          again.onclick = () => { if (method) method.hidden = false; again.remove(); message = ''; refresh(); };
+          again.onclick = () => { again.remove(); message = ''; refresh(); };
           dialog.querySelector('[data-launch]').after(again);
           document.getElementById('modal').scrollTop = 0;
         }
@@ -456,12 +451,15 @@ export function householdOffline({slug, county, modal, remembering, clearRates, 
       } catch { message = 'Could not remove this download. Try again.'; refresh(); }
     };
   };
-  async function firstLaunch(ready, imported) {
+  async function firstLaunch(ready, imported, issue) {
     if ((!installed && location.search !== '?care=import') || !remembering()) return;
     if (!ready) {
       const section = document.getElementById('coverage-required');
       section.querySelector('h2').textContent = 'Import your household';
-      section.querySelector('p').textContent = 'Automatic setup didn’t finish. In your original browser, open the plan overview, choose Manage offline access, then export an encrypted file. Select it here and enter its separate key.';
+      section.querySelector('p').textContent = (issue || 'Your saved plan could not be opened.') +
+        (guide.apple ? ' In Safari, choose Manage offline access to prepare a new icon or export a file.' :
+          ' Export an encrypted file from your plan overview in the original browser.') +
+        ' To import, select the file and enter its separate key below.';
       if (location.search === '?care=import') section.querySelector('p').textContent = 'You installed the app without a household. Choose your encrypted file and enter the key from your original browser. The app downloads public county data after import.';
       section.querySelector('#restore-coverage').hidden = true;
       section.querySelector('#restore-coverage').insertAdjacentHTML('beforebegin',

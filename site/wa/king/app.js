@@ -21,8 +21,8 @@ import { activePerson, activePregnancies, cleanPeople, createPerson, hasSelected
 import { fetchWorkplaceRate, findWorkplacePlans, renderWorkplaceEob, renderWorkplaceWhere } from "./ratecommons.js?v=20261220e";
 import { billSplitBar, checklistProgressBar, costCompositionBar, fplThermometer, spendingJourney } from "./visuals.js?v=20261218af";
 import { openGuidedWizard } from "./wizard.js?v=20261219k";
-import { householdOffline } from "./household-offline.js?v=20261220z";
-import { cancelInstall, receiveInstall } from "./household-transfer.js?v=20261220z";
+import { householdOffline } from "./household-offline.js?v=20261220aa";
+import { cancelInstall, receiveInstall } from "./household-transfer.js?v=20261220aa";
 import { waJson } from "../data-base.js?v=1e1b98af6e";
 
 const county = document.body.dataset.county || "King";
@@ -207,6 +207,7 @@ const careShortcut = appOnly || location.search === "?care";
 const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
 let installPayload = location.hash.startsWith('#install=') ? location.hash.slice(9) : '';
 let imported = false;
+let installIssue = 'The app opened without a personalized setup link.';
 if (installPayload) history.replaceState(null, '', location.pathname + location.search);
 const launchedApp = careShortcut || standalone || location.hash === "#household";
 let careOnly = Boolean(launchedApp || !navigator.onLine || document.querySelector('meta[name="offline-copy"]'));
@@ -221,7 +222,7 @@ function coverageReady(person) {
 }
 function downloadChoices() {
   const members = state.people.map((p, i) => ({
-    id: p.id, name: personLabel(p, i), ready: coverageReady(p),
+    id: p.id, name: personLabel(p, i), ready: coverageReady(p), workplace: p.coverage === "workplace",
     plan: coverageReady(p) ? activePlanTitle(p) : p.coverage === "workplace" ? "Choose a workplace plan" : "Choose a plan",
   }));
   const available = careOnly && singleId ? members.filter(p => p.id === singleId) : members;
@@ -4674,7 +4675,7 @@ try {
   }
   if (installPayload && standalone && careShortcut && !appOnly && remember) {
     try {
-      imported = await receiveInstall(installPayload, {store:STORE, downloadStore, remembering});
+      imported = await receiveInstall(installPayload, {store:STORE, downloadStore, remembering}, reason => { installIssue = reason; });
     } catch { /* An expired or unsupported handoff opens file import. */ }
     remember = savingAllowed();
   }
@@ -4707,7 +4708,7 @@ try {
   activateCareView();
   if (careOnly) state.mode = "have";
   fillInputs(); drawPicker("have"); drawPicker("choose"); drawAbout(); wire(); drawMode();
-  firstLaunch(careReady(), imported);
+  firstLaunch(careReady(), imported, installIssue);
   if (document.body.classList.contains("household-app") && raw && localSave) $("toggle-hero").click();
   window.addEventListener("storage", e => {
     if (e.key === OPT_OUT || e.key === null) remember = savingAllowed();

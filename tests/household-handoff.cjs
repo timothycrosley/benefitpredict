@@ -8,7 +8,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     const store = 'benefitpredict.wa.example.v2';
     async function profile() {
       const page = await browser.newPage();
-      await page.route('**/wa/king/', route=>route.fulfill({contentType:'text/html', body:'<link rel="manifest" href="./household.webmanifest">'}));
+      await page.route('**/wa/king/', route=>route.fulfill({contentType:'text/html', body:'<title>Setup</title>'}));
       await page.goto(origin+'/wa/king/');
       await page.evaluate(async store=>{
         window.options = {store, downloadStore:store+'.download', remembering:()=>!localStorage.getItem('benefitpredict.no_remember')};

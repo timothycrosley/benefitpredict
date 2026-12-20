@@ -104,6 +104,23 @@ async function readKey(id) {
   const registration = await navigator.serviceWorker.register(workerURL, {scope:prefix});
   const worker = registration.active || registration.installing || registration.waiting;
   if (!worker) throw Error();
+  // The county worker controls the document, so navigator.serviceWorker.ready
+  // would wait for the wrong registration on first launch.
+  if (worker.state !== 'activated') await new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => finish(false), 10000);
+    function finish(ok) {
+      clearTimeout(timeout);
+      worker.removeEventListener('statechange', check);
+      if (ok) resolve();
+      else reject(Error());
+    }
+    function check() {
+      if (worker.state === 'activated') finish(true);
+      if (worker.state === 'redundant') finish(false);
+    }
+    worker.addEventListener('statechange', check);
+    check();
+  });
   return new Promise((resolve, reject) => {
     const {port1,port2} = new MessageChannel();
     const timeout = setTimeout(() => { port1.close(); reject(Error()); }, 6000);
@@ -121,7 +138,7 @@ let objectURL, expiry;
 export function cancelInstall() {
   clearTimeout(expiry);
   if (objectURL) {
-    document.querySelector('link[rel=manifest]').href = './household.webmanifest';
+    document.querySelector('link[data-personalized]')?.remove();
     URL.revokeObjectURL(objectURL);
     objectURL = null;
   }
@@ -147,7 +164,9 @@ export async function prepareInstall({store,downloadStore,remembering}, onExpire
   const response = await fetch(new URL('household.webmanifest', scope));
   if (!response.ok) throw Error();
   const manifest = await response.json();
-  manifest.scope = manifest.id = scope.href;
+  manifest.scope = scope.href;
+  manifest.id = scope.href + '?care';
+  manifest.name = manifest.short_name = 'BP Care';
   manifest.start_url = scope.href + '?care#install=v1.' + b64(sealed);
   for (const icon of manifest.icons) icon.src = new URL(icon.src, scope).href;
   if (!remembering()) throw Error();
@@ -157,7 +176,12 @@ export async function prepareInstall({store,downloadStore,remembering}, onExpire
     setKey(id, secret);
     if (await readKey(id) !== secret || !remembering() || localStorage.getItem(marker) !== id || Date.now() >= expires) throw Error();
     objectURL = URL.createObjectURL(new Blob([JSON.stringify(manifest)],{type:'application/manifest+json'}));
-    document.querySelector('link[rel=manifest]').href = objectURL;
+    // This is the only manifest on the dedicated setup page.
+    const link = document.createElement('link');
+    link.rel = 'manifest';
+    link.href = objectURL;
+    link.dataset.personalized = '';
+    document.head.append(link);
     expiry = setTimeout(() => {
       if (localStorage.getItem(marker) === id) cancelInstall();
       onExpire();
@@ -169,22 +193,32 @@ export async function prepareInstall({store,downloadStore,remembering}, onExpire
   }
 }
 
-export async function receiveInstall(payload, {store,downloadStore,remembering}) {
+export async function receiveInstall(payload, {store,downloadStore,remembering}, explain = () => {}) {
+  explain('The app already has saved details or saving is disabled.');
   if (!remembering() || localStorage.getItem(store) !== null || !payload.startsWith('v1.')) return false;
+  explain('The encrypted setup link arrived incomplete.');
   const encoded = payload.slice(3);
   if (encoded.length > maxEncoded || !/^[\w-]+$/.test(encoded)) return false;
   const bytes = un64(encoded);
   if (bytes.length < 29 || b64(bytes) !== encoded) return false;
   const id = await cookieId(bytes);
   let secret;
+  explain('The app could not access the temporary key cookie.');
   try {
     secret = await readKey(id);
   } finally { erase(id); }
-  if (!/^[\w-]{43}$/.test(secret)) return false;
+  if (!/^[\w-]{43}$/.test(secret)) {
+    explain('The setup link arrived, but the temporary key was missing, expired or already used.');
+    return false;
+  }
+  explain('The temporary key could not unlock this setup link.');
   const key = await crypto.subtle.importKey('raw',un64(secret),'AES-GCM',false,['decrypt']);
   const plain = await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12),additionalData:aad(store)},key,bytes.slice(12));
   const {expires,household} = await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+  explain('The setup link expired or saving is unavailable.');
   if (!Number.isSafeInteger(expires) || expires <= Date.now() || !remembering() || localStorage.getItem(store) !== null) return false;
+  explain('The app could not save the household on this device.');
   writeHousehold(store, downloadStore, household);
+  explain('');
   return true;
 }
