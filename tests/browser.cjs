@@ -157,6 +157,31 @@ async function checkCounties(browser) {
   await page.close();
 }
 
+async function checkHouseholdSelection(browser, width) {
+  const page = await browser.newPage({viewport:{width,height:900}});
+  try {
+    await page.goto(origin+"/wa/king/");
+    await page.waitForSelector(".best h2");
+    await page.fill("#person-age","34");
+    await page.click("#add-person");
+    const primary = page.locator(".best .select-actions button").first();
+    const people = () => page.evaluate(() => JSON.parse(localStorage.getItem("benefitpredict.wa.king.v2")).people);
+    assert.match(await primary.innerText(), /Select for all \(2\)/);
+    await page.locator(".plan-row-select[data-use-all]").first().click();
+    const [first, second] = await people();
+    assert.equal(first.selectedPlan.id, second.selectedPlan.id);
+    await page.click("#shop-different-plan");
+    await page.click(".best .select-actions [data-use]");
+    await page.click("#shop-different-plan");
+    assert.match(await primary.innerText(), /Select for Person 2/);
+    assert.ok(await page.locator(".plan-row-select[data-use]").first().isVisible());
+    await page.click(".best .select-actions [data-use-all]");
+    await page.click("#shop-different-plan");
+    await page.click(".plan-row-select[data-use-uninsured=all]");
+    assert.ok((await people()).every(p => p.coverage === "none"));
+  } finally { await page.close(); }
+}
+
 async function exercise(browser, width, colorScheme) {
   const page = await browser.newPage({viewport:{width,height:820},colorScheme,reducedMotion:"reduce"});
   page.setDefaultTimeout(6000);
@@ -512,6 +537,7 @@ async function exercise(browser, width, colorScheme) {
       await home.close();
     }
     await checkCounties(browser);
+    for (const width of [1280, 390]) await checkHouseholdSelection(browser, width);
     await exercise(browser,1280,"light");
     await exercise(browser,375,"dark");
     const page = await browser.newPage();

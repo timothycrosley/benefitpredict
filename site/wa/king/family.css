@@ -2575,3 +2575,53 @@ dialog#modal:has(.wiz) > form {
     top: 26px;
   }
 }
+
+.mode-toolbar > .selected-banner {
+  flex: 1 1 360px;
+  margin: 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 5px 4px 12px;
+  border-radius: 9px;
+  gap: 8px;
+  flex-wrap: nowrap;
+  font-size: 14px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.mode-toolbar > .selected-banner .btn {
+  min-height: 36px;
+  padding: 4px 10px;
+  font-size: 14px;
+  line-height: 1.2;
+  border-radius: 6px;
+}
+@media (max-width: 620px) {
+  .mode-toolbar > .selected-banner,
+  .mode-toolbar > .selected-banner .btn {
+    font-size: 13px;
+  }
+  .mode-toolbar > .selected-banner .btn {
+    max-width: 44%;
+    padding: 1px 6px;
+  }
+}
+.plan-wrap:not(.is-best) > .plan-row-select.for-person {
+  display: block;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.plan-wrap:has(> .for-person) .plan > summary {
+  grid-template-columns: minmax(0, 1fr) 82px 82px 154px;
+}
+@media (max-width: 1150px) {
+  .plan-wrap:has(> .for-person) .plan > summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-top: 54px;
+  }
+  .plan-wrap:has(> .for-person) .plan > summary > div:first-child {
+    grid-column: 1 / -1;
+    padding-right: 0;
+  }
+}
