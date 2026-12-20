@@ -71,6 +71,18 @@ const url = (process.env.TEST_ORIGIN || 'http://127.0.0.1:8123') + '/wa/king/';
     await copied.fill('#track-met','70');
     await copied.keyboard.press('Escape');
     await copied.waitForSelector('#install-progress:has-text("ready offline")',{timeout:120000});
+    for (const width of [390, 960, 1280]) {
+      await copied.setViewportSize({width,height:810});
+      const bounds = () => copied.locator('.modes button').evaluateAll(buttons => buttons.map(button => {
+        const {x,y,width,height} = button.getBoundingClientRect();
+        return [x,y,width,height];
+      }));
+      const expected = await bounds();
+      for (const mode of ['plan','find','have']) {
+        await copied.click('[data-mode=' + mode + ']');
+        assert.deepEqual(await bounds(),expected,mode + ' moved the care tabs at ' + width);
+      }
+    }
     await copied.context().addCookies(cookies);
     await copied.context().setOffline(true);
     await copied.goto('about:blank');

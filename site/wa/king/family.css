@@ -2889,10 +2889,22 @@ dialog#modal:has(.wiz) > form {
   align-items: center; margin-bottom: 10px; color: var(--brand); font-size: .95rem;
 }
 .care-only #track-household { display: block; margin: 0; white-space: nowrap; }
-.care-only .modes { width: 100%; display: grid; grid-template-columns: 1fr 1.4fr 1fr; }
+/* Keep the responsive toolbar width from .modes even when Benefits spans both columns. */
+html:has(body.care-only) { scrollbar-gutter: stable; }
+.care-only .modes { display: grid; grid-template-columns: 1fr 1.4fr 1fr; }
 .care-only .modes button { justify-content: center; padding-inline: 4px; }
 .care-only .person-tab-wrap { padding-right: 0; }
 .care-only #my-plan > div:first-child { order: 2; }
 .care-only #my-plan > div:last-child { order: 1; }
 .care-only #coverage-required a { display: inline-block; margin: 12px; }
 .care-only #calculator { margin-top: 14px; }
+
+@media (max-width: 900px) { .care-only .modes { width:100%; } }
+#county-download [data-empty] { border-block: 1px solid var(--line); padding: 10px 0; }
+#county-download [data-empty] p { margin: 4px 0 0; }
+#county-download ol { margin: 6px 0; padding-left: 20px; }
+#county-download li { margin-bottom: 5px; }
+
+.update-report { background:var(--tint); padding:14px; margin-bottom:14px; border-radius:10px; overflow-wrap:anywhere; }
+.update-report ul { padding-left:20px; }
+#county-download [data-update] { width:100%; }

@@ -21,8 +21,8 @@ import { activePerson, activePregnancies, cleanPeople, createPerson, hasSelected
 import { fetchWorkplaceRate, findWorkplacePlans, renderWorkplaceEob, renderWorkplaceWhere } from "./ratecommons.js?v=20261220e";
 import { billSplitBar, checklistProgressBar, costCompositionBar, fplThermometer, spendingJourney } from "./visuals.js?v=20261218af";
 import { openGuidedWizard } from "./wizard.js?v=20261219k";
-import { householdOffline } from "./household-offline.js?v=20261220y";
-import { cancelInstall, receiveInstall } from "./household-transfer.js?v=20261220y";
+import { householdOffline } from "./household-offline.js?v=20261220z";
+import { cancelInstall, receiveInstall } from "./household-transfer.js?v=20261220z";
 import { waJson } from "../data-base.js?v=1e1b98af6e";
 
 const county = document.body.dataset.county || "King";
@@ -37,11 +37,12 @@ const usd0 = (n) => n.toLocaleString("en-US", { style: "currency", currency: "US
 const plural = (n, word) => `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : "s"}`;
 
 const ambetterSource = "https://www.ambetterhealth.com/en/wa/json-file-directory/";
-const STORE = `benefitpredict.wa.${county.toLowerCase().replaceAll(" ", "-")}.v2`;
+const appOnly = location.search === "?care=import";
+const STORE = `benefitpredict.wa.${countySlug}${appOnly ? ".app" : ""}.v2`;
 const OPT_OUT = "benefitpredict.no_remember";
 // Only the original King County calculator may inherit the old opt-in settings.
 try {
-  const previous = isKing ? localStorage.getItem("benefitpredict.v2") : null;
+  const previous = isKing && !appOnly ? localStorage.getItem("benefitpredict.v2") : null;
   if (previous !== null) {
     if (localStorage.getItem(STORE) === null) localStorage.setItem(STORE, previous);
     localStorage.removeItem("benefitpredict.v2");
@@ -165,6 +166,7 @@ function savingAllowed() {
 }
 function clearSavedHouseholds() {
   try {
+    document.querySelector('.update-report')?.remove();
     cancelInstall();
     const keys = [];
     for (let i = 0; i < localStorage.length; i++) {
@@ -201,7 +203,7 @@ function previousRate(key) {
 }
 // A person ID is local to the saved household and never part of the app URL.
 const downloadStore = STORE.replace(".v2", ".download.v2");
-const careShortcut = location.search === "?care";
+const careShortcut = appOnly || location.search === "?care";
 const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
 let installPayload = location.hash.startsWith('#install=') ? location.hash.slice(9) : '';
 let imported = false;
@@ -4664,13 +4666,13 @@ try {
   temporaryLink = fromLink;
   let raw = null;
   remember = savingAllowed();
-  if (standalone && remember) {
+  if ((standalone || appOnly) && remember) {
     try {
       imported = sessionStorage.getItem(STORE + '.imported') === '1';
       sessionStorage.removeItem(STORE + '.imported');
     } catch { /* Household storage may be unavailable. */ }
   }
-  if (installPayload && standalone && careShortcut && remember) {
+  if (installPayload && standalone && careShortcut && !appOnly && remember) {
     try {
       imported = await receiveInstall(installPayload, {store:STORE, downloadStore, remembering});
     } catch { /* An expired or unsupported handoff opens file import. */ }

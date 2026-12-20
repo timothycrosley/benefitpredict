@@ -1,4 +1,7 @@
-import { transferControls, cancelInstall, prepareInstall } from './household-transfer.js?v=20261220y';
+import { transferControls, cancelInstall, prepareInstall } from './household-transfer.js?v=20261220z';
+
+import { coverageChanges, snapshot } from './coverage-changes.js?v=20261220z';
+import { installGuide } from './install-guide.js?v=20261220z';
 
 const importFields = `
   <label>Household file<input type="file" accept=".bp" data-file></label>
@@ -17,7 +20,7 @@ const publicFile = (release, path) => local
   ? new URL('/releases/' + release.version + '/WA/' + path, location.origin).href
   : release.base + path;
 
-function dataFiles(slug) {
+function dataFiles(slug, siteRelease, codeRelease) {
   const names = ['areas', 'area-leads', 'clinic-locations', 'clinic-prices', 'clinics',
     'community', 'complaints', 'doctors', 'hospital-prices', 'locations', 'marketplace',
     'meps', 'meta', 'pharmacies', 'pharmacy-finders', 'plans', 'practices', 'rx-identity',
@@ -28,11 +31,22 @@ function dataFiles(slug) {
   // Download every part. No plan, provider, ZIP or billing choice is sent.
   const lookup = ['index', slug + '/plans'];
   for (const letter of 'abcdefghijklmnop') lookup.push(slug + '/part-' + letter, 'cash/part-' + letter);
-  return [...files.map(path => publicFile(WA_DATA, path)),
-    ...lookup.map(path => publicFile(RELEASE, path + '.json.gz'))];
+  return [...files.map(path => publicFile(siteRelease, path)),
+    ...lookup.map(path => publicFile(codeRelease, path + '.json.gz'))];
 }
 
-async function download(slug, progress, signal) {
+async function download(slug, progress, signal, compare) {
+  // An installed app may have pinned an older version of these modules.
+  // Fetch the new public release pointers before assembling a replacement.
+  const stamp = Date.now();
+  let siteRelease = WA_DATA, codeRelease = RELEASE;
+  if (compare) {
+    const [site, codes] = await Promise.all([
+      import('../data-base.js?refresh=' + stamp), import('./code-lookup.js?refresh=' + stamp)
+    ]);
+    siteRelease = site.WA_DATA;
+    codeRelease = codes.RELEASE;
+  }
   const {prepare} = await import('/offline/storage.js');
   await prepare();
   const registration = await navigator.serviceWorker.register('/wa/household-sw.js', {scope});
@@ -50,14 +64,15 @@ async function download(slug, progress, signal) {
   const name = 'bp-wa-' + slug + '-' + crypto.randomUUID();
   const cache = await caches.open(name);
   let bytes = 0, completed = 0;
-  const queue = new Set([scope, new URL('household.webmanifest', scope).href,
+  const queue = new Set([scope, new URL('household.webmanifest', scope).href, new URL('app-only.webmanifest', scope).href,
     new URL('/offline/icon-192.png', scope).href, new URL('/offline/icon-512.png', scope).href,
-    ...dataFiles(slug)]);
+    ...dataFiles(slug,siteRelease,codeRelease)]);
   for (const asset of ['mark.svg', 'sound.svg', 'map/vendor/maplibre-gl.css',
     'map/vendor/maplibre-gl.js', 'map/vendor/pmtiles.js']) queue.add(new URL(asset, base).href);
 
   async function save(url) {
-    let response = await fetch(url, {cache:'no-store', signal});
+    const source = url === scope ? scope + '?download=' + stamp : url;
+    let response = await fetch(source, {cache:'no-store', signal});
     if (!response.ok && local && new URL(url).pathname.startsWith('/releases/')) {
       url = 'https://data.benefitpredict.org' + new URL(url).pathname;
       response = await fetch(url, {cache:'no-store', signal});
@@ -69,7 +84,7 @@ async function download(slug, progress, signal) {
     if (url === scope) {
       const html = await blob.text();
       const doc = new DOMParser().parseFromString(html, 'text/html');
-      if (!doc.querySelector('#have') || !doc.querySelector('#find')) throw Error('Wrong page');
+      if (!doc.querySelector('#household-offline') || !doc.querySelector('#have') || !doc.querySelector('#find')) throw Error('Wrong page');
       // Network fallback can happen even when navigator.onLine is true.
       // Only the cached page should start in the saved care view.
       const headers = new Headers(response.headers);
@@ -85,7 +100,7 @@ async function download(slug, progress, signal) {
       const source = await blob.text();
       for (const match of source.matchAll(/(?:from\s+|import\(\s*)["'](\.{1,2}\/[^"']+\.js(?:\?[^"']*)?)["']/g)) {
         const asset = new URL(match[1], url);
-        if (asset.origin === location.origin) queue.add(asset.href);
+        if (asset.origin === location.origin && asset.search !== '?refresh=') queue.add(asset.href);
       }
     } else if (path.endsWith('.json')) JSON.parse(await blob.text());
     else if (path.endsWith('.gz')) {
@@ -109,8 +124,15 @@ async function download(slug, progress, signal) {
       if (failure) throw failure.reason;
     }
     signal.throwIfAborted();
-    const entry = {cache: name, bytes, saved: Date.now(), release: WA_DATA.version};
+    const entry = {cache: name, bytes, saved: Date.now(), release: siteRelease.version, updater: true};
     const previous = await (await index.match(scope))?.json();
+    if (compare && previous) {
+      if (!await caches.has(previous.cache)) throw Error('Missing previous download');
+      const before = await snapshot(await caches.open(previous.cache),slug);
+      const after = await snapshot(cache,slug);
+      compare(before,after);
+    }
+    signal.throwIfAborted();
     await index.put(scope, Response.json(entry));
     // Once committed, cleanup failure must never remove the new download.
     if (previous) await caches.delete(previous.cache).catch(() => {});
@@ -123,9 +145,9 @@ async function download(slug, progress, signal) {
 
 export function householdOffline({slug, county, modal, remembering, clearRates, saveRates, store, downloadStore, downloadChoices, openCoverage, persist}) {
   const button = document.getElementById('household-offline');
-  const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const guide = installGuide();
   let installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  const appleSetup = apple && !installed;
+  const appleSetup = guide.apple && !installed;
   const options = {store, remembering, downloadStore};
   let prompt;
   window.addEventListener('beforeinstallprompt', event => {
@@ -138,12 +160,60 @@ export function householdOffline({slug, county, modal, remembering, clearRates, 
   const mb = bytes => (bytes / 1e6).toFixed(1) + ' MB';
   const supported = 'serviceWorker' in navigator && 'caches' in window && window.isSecureContext;
   const panel = () => document.getElementById('county-download');
+  function compareFor(singleId) {
+    return (before,after) => {
+      if (!remembering()) throw Error('Saving disabled');
+      const people = JSON.parse(localStorage.getItem(store))?.people;
+      if (!people?.length) throw Error('Household unavailable');
+      report = coverageChanges(before,after,people,county,singleId);
+    };
+  }
+  let report;
+  function showReport() {
+    if (!report || !remembering()) return;
+    const {changes,checked} = report;
+    report = null;
+    const notice = document.createElement('section');
+    notice.className = 'update-report';
+    notice.setAttribute('role','status');
+    const heading = document.createElement('strong');
+    heading.textContent = changes.length ? 'Review changes to your saved care' : 'Offline data updated';
+    notice.append(heading);
+    const list = document.createElement('ul');
+    for (const change of changes) {
+      const item = document.createElement('li');
+      const text = change.kind === 'medicine' ? 'no longer listed on the drug benefit' :
+        change.kind === 'pharmacy' ? 'no longer listed for this plan' : 'no longer shown as a direct network match';
+      item.textContent = change.personPlan + ' · ' + change.name + ' — ' + text;
+      list.append(item);
+    }
+    if (changes.length) notice.append(list);
+    const detail = document.createElement('p');
+    detail.textContent = changes.length ? 'Listings can be incomplete. Confirm with your insurer before changing care.' :
+      checked ? 'No lost listings found among the saved items we could compare.' :
+      'There were no previously listed medicines or network matches we could compare for this download.';
+    const apply = document.createElement('button');
+    apply.className = 'btn';
+    apply.textContent = 'Open updated data';
+    apply.onclick = () => location.reload();
+    notice.append(detail,apply);
+    document.querySelector('.update-report')?.remove();
+    const root = panel();
+    const dialog = document.getElementById('modal');
+    if (root && dialog.open) {
+      root.prepend(notice);
+      dialog.scrollTop = 0;
+      dialog.addEventListener('close', () => {
+        if (remembering() && notice.isConnected) document.getElementById('workspace').before(notice);
+      }, {once:true});
+    } else document.getElementById('workspace').before(notice);
+  }
   function refresh() {
     button.textContent = entry ? 'Manage offline access' : 'Save for offline use';
     const root = panel();
     if (!root) return;
-    root.querySelector('[role=status]').textContent = message ||
-      (!navigator.onLine && !entry ? 'Connect to the internet to download this county.' : '');
+    root.querySelector('p[role=status]').textContent = message ||
+      (!navigator.onLine ? 'Connect to the internet to download or update county data.' : '');
     root.querySelector('[data-info]').textContent = entry
       ? 'Saved ' + new Date(entry.saved).toLocaleDateString() + ' · ' + mb(entry.bytes) +
         (entry.release !== WA_DATA.version ? ' · Update available' : '') : '';
@@ -157,6 +227,10 @@ export function householdOffline({slug, county, modal, remembering, clearRates, 
     const one = root.querySelector('[data-save=one]');
     const all = root.querySelector('[data-save=all]');
     const unavailable = !remembering() || !navigator.onLine || !!controller;
+    const update = root.querySelector('[data-update]');
+    update.hidden = !entry || !ready || !!controller || !!root.querySelector('[data-again]');
+    update.disabled = unavailable;
+    root.querySelector('[data-update-help]').hidden = update.hidden;
     one.disabled = unavailable || !active?.ready;
     all.disabled = unavailable || !!missing.length;
     one.querySelector('small').textContent = active ? active.name + ' · ' + active.plan : 'Select a person';
@@ -173,11 +247,12 @@ export function householdOffline({slug, county, modal, remembering, clearRates, 
         pending.append(item);
       }
     }
+    root.querySelector('[data-empty]')?.toggleAttribute('hidden', !!controller);
     root.querySelector('[data-cancel]').hidden = !controller;
     if (!entry) root.querySelector('[data-again]')?.remove();
     const auto = root.querySelector('[data-auto]');
     if (auto) auto.disabled = !!controller || root.querySelector('[data-prepare]').disabled;
-    root.querySelector('[data-options]').hidden = !!controller || !!root.querySelector('[data-again]');
+    root.querySelector('[data-options]').hidden = !!controller || !!root.querySelector('[data-again]') || (!!entry && (careOnly || (ready && members.length === 1)));
     all.hidden = members.length <= 1;
     one.querySelector('span').textContent = all.hidden ? (entry ? 'Update download' : 'Save for offline use') : 'Just this person';
     one.classList.toggle('secondary', !all.hidden);
@@ -209,24 +284,28 @@ export function householdOffline({slug, county, modal, remembering, clearRates, 
           <label class="check"><input type="checkbox" data-auto checked> Set up the Home Screen app automatically</label>
           <p class="small">Experimental. The app’s launch link contains an encrypted copy of your selected details. It may persist or sync across devices. A separate key cookie expires after 10 minutes. Use a trusted device and don’t share the link. Uncheck to transfer by file instead.</p>
         </div>` : ''}
+        ${!installed && !appleSetup ? '<p class="small">On a shared device, anyone using this browser profile may see your plans and spending. An installed app may share this browser’s saved details or ask for an encrypted file.</p>' : ''}
+        <div data-info></div>
+        <button class="btn" data-update hidden>Update offline data</button>
+        <p class="small" data-update-help hidden>Checks for saved medicines and network providers that were listed before but no longer appear. Only items with comparable plan data can be checked.</p>
         <div data-options>
           <button class="btn secondary" data-save="one"><span></span><small></small></button>
           <button class="btn" data-save="all">Whole household<small></small></button>
           <div data-missing></div>
         </div>
+        ${!installed ? '<div data-empty><a class="link" href="./install.html">Install app only →</a><p class="small">Skip household transfer and the offline download. Import an encrypted file later.</p></div>' : ''}
         <button class="btn secondary" data-cancel hidden>Cancel download</button>
         <p class="small">${remembering() ? 'Includes public county files' + (slug === 'king' ? ' (about 40 MB)' : '') + '. Look up workplace prices before going offline.' : 'Turn on Remember my details in Privacy to save your selected coverage.'}</p>
-        <p data-info></p><p role="status"></p>
+        <p role="status"></p>
         <div data-launch hidden>
           <button class="btn" data-install hidden>Add to Home Screen</button>
           <div data-help>
+            ${guide.html}
             ${appleSetup ? `<div data-apple>
-              <strong>Add to Home Screen</strong>
-              <p>In Safari, tap <b>Share → Add to Home Screen</b>. Leave <b>Open as Web App</b> on and tap <b>Add</b>.</p>
               <p data-next>Open the new icon while online. If prompted, import your encrypted file.</p>
               <button class="link" data-prepare>Prepare automatic setup</button>
               <button class="link" data-stop hidden>Cancel automatic setup</button>
-            </div>` : '<p class="small">Use your browser’s Install app or Add to Home screen option, or bookmark saved care.</p>'}
+            </div>` : '<p class="small">Open the app online the first time. Import your file if prompted.</p>'}
             <a class="link" data-open-care href="./?care">Open saved care in this browser</a>
           </div>
         </div>
@@ -244,6 +323,7 @@ export function householdOffline({slug, county, modal, remembering, clearRates, 
       </div>`);
     refresh();
     const dialog = panel();
+    dialog.querySelector('[data-empty] a')?.addEventListener('click', cancelInstall);
     const auto = dialog.querySelector('[data-auto]');
     const next = dialog.querySelector('[data-next]');
     const prepare = dialog.querySelector('[data-prepare]');
@@ -295,12 +375,33 @@ export function householdOffline({slug, county, modal, remembering, clearRates, 
       try { await event.prompt(); } finally { refresh(); }
     };
     panel().querySelector('[data-cancel]').onclick = () => controller?.abort();
+    panel().querySelector('[data-update]').onclick = async () => {
+      if (controller || !remembering() || !entry) return;
+      controller = new AbortController();
+      report = null;
+      message = 'Checking for current county data…';
+      refresh();
+      try {
+        persist();
+        const singleId = localStorage.getItem(downloadStore);
+        entry = await download(slug, (_,bytes) => {
+          message = 'Updating offline data · ' + mb(bytes);
+          refresh();
+        },controller.signal,compareFor(singleId));
+        message = '';
+        showReport();
+      } catch {
+        report = null;
+        message = (controller.signal.aborted ? 'Update canceled.' : 'Could not finish the update.') + ' Your previous download is still available.';
+      } finally { controller = null; refresh(); }
+    };
     for (const choice of panel().querySelectorAll('[data-save]')) choice.onclick = async () => {
       if (controller || !remembering()) return;
       const {active, members} = downloadChoices();
       const single = choice.dataset.save === 'one';
       if (!active?.ready || (!single && members.some(person => !person.ready))) return refresh();
       controller = new AbortController();
+      report = null;
       message = 'Preparing download…';
       refresh();
       try {
@@ -308,11 +409,12 @@ export function householdOffline({slug, county, modal, remembering, clearRates, 
         entry = await download(slug, (count, bytes) => {
           message = 'Saving ' + count + ' files · ' + mb(bytes);
           refresh();
-        }, controller.signal);
+        }, controller.signal, entry ? compareFor(single ? active.id : null) : undefined);
         if (!remembering()) throw Error('Saving disabled');
         if (single) localStorage.setItem(downloadStore, active.id);
         else localStorage.removeItem(downloadStore);
         const ratesSaved = saveRates();
+        showReport();
         if (auto?.checked) await setup();
         else if (auto) manual('Export a file and save the key before installing.');
         message = 'Ready offline on this device.';
@@ -322,6 +424,7 @@ export function householdOffline({slug, county, modal, remembering, clearRates, 
           again.className = 'link';
           again.dataset.again = '';
           again.textContent = 'Change download';
+          again.hidden = members.length === 1;
           const method = dialog.querySelector('[data-method]');
           if (method) method.hidden = true;
           again.onclick = () => { if (method) method.hidden = false; again.remove(); message = ''; refresh(); };
@@ -342,6 +445,7 @@ export function householdOffline({slug, county, modal, remembering, clearRates, 
         await index.delete(scope);
         await caches.delete(entry.cache);
         entry = null;
+        document.querySelector('.update-report')?.remove();
         cancelInstall();
         localStorage.removeItem(downloadStore);
         clearRates();
@@ -353,11 +457,12 @@ export function householdOffline({slug, county, modal, remembering, clearRates, 
     };
   };
   async function firstLaunch(ready, imported) {
-    if (!installed || !remembering()) return;
+    if ((!installed && location.search !== '?care=import') || !remembering()) return;
     if (!ready) {
       const section = document.getElementById('coverage-required');
       section.querySelector('h2').textContent = 'Import your household';
       section.querySelector('p').textContent = 'Automatic setup didn’t finish. In your original browser, open the plan overview, choose Manage offline access, then export an encrypted file. Select it here and enter its separate key.';
+      if (location.search === '?care=import') section.querySelector('p').textContent = 'You installed the app without a household. Choose your encrypted file and enter the key from your original browser. The app downloads public county data after import.';
       section.querySelector('#restore-coverage').hidden = true;
       section.querySelector('#restore-coverage').insertAdjacentHTML('beforebegin',
         '<div data-import>' + importFields + '</div>');

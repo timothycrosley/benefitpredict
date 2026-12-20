@@ -35,7 +35,7 @@ export function transferControls(root, {store, remembering, downloadStore}) {
   const save = root.querySelector('[data-backup]');
   const field = root.querySelector('[data-secret]');
   const file = root.querySelector('[type=file]');
-  const additionalData = encoder.encode('BenefitPredict household v1/' + store);
+  const additionalData = encoder.encode('BenefitPredict household v1/' + store.replace(/\.app\.v2$/, '.v2'));
   if (save) save.onclick = async () => {
     if (!remembering()) return;
     try {
@@ -72,9 +72,9 @@ export function transferControls(root, {store, remembering, downloadStore}) {
       if (!remembering()) return;
       if (localStorage.getItem(store) && !confirm('Replace the household and spending saved in this county with your file?')) return;
       writeHousehold(store, downloadStore, household);
-      if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) {
+      if (location.search === '?care=import' || navigator.standalone || matchMedia('(display-mode: standalone)').matches) {
         try { sessionStorage.setItem(store + '.imported','1'); } catch { /* Manual save remains available. */ }
-        history.replaceState(null, '', './?care');
+        history.replaceState(null, '', location.search === '?care=import' ? './?care=import' : './?care');
         location.reload();
       } else location.replace(new URL('./', location.href).href);
     } catch { status.textContent = 'Could not restore. Check the key, county, file and available storage.'; }

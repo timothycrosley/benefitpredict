@@ -9,7 +9,7 @@ async function respond(request, url, clientId) {
   const index = await caches.open('bp-wa-downloads');
   const entry = await index.match(scope);
   if (!entry) return fetch(request);
-  const {cache} = await entry.json();
+  const {cache,updater} = await entry.json();
   const files = await caches.open(cache);
   const key = url.pathname === indexPage ? scope : request;
   const saved = await files.match(key, {ignoreSearch: request.mode === 'navigate'});
@@ -17,9 +17,9 @@ async function respond(request, url, clientId) {
   // requests. Use the complete local release even while connected.
   const navigation = request.mode === 'navigate';
   const client = !navigation && clientId ? await self.clients.get(clientId) : null;
-  const care = navigation ? url.search === '?care' : client && new URL(client.url).search === '?care';
-  if (care && saved) return saved;
-  if (care && url.pathname.startsWith('/releases/')) return Response.error();
+  const care = navigation ? url.searchParams.has('care') : client && new URL(client.url).searchParams.has('care');
+  if (care && saved && (updater || !self.navigator.onLine)) return saved;
+  if (care && updater && url.pathname.startsWith('/releases/')) return Response.error();
   if (!saved) return fetch(request);
   // Release paths are immutable. Check for app updates when connected.
   if (url.pathname.startsWith('/releases/') || !self.navigator.onLine) return saved;

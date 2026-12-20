@@ -75,14 +75,14 @@ def quote_page(county=""):
 '''
 
 
-def household_manifest(county):
+def household_manifest(county, *, app_only=False):
     # These URLs resolve relative to each county, even when installed from a shared link.
     return json.dumps({
         "name": f"BenefitPredict · {county} County",
         "short_name": "BenefitPredict",
-        "id": "./",
+        "id": "./?care=import" if app_only else "./",
         "scope": "./",
-        "start_url": "./?care",
+        "start_url": "./?care=import" if app_only else "./?care",
         "display": "standalone",
         "theme_color": "#09504c",
         "background_color": "#f5f8f6",
@@ -93,12 +93,20 @@ def household_manifest(county):
     }, indent=2, ensure_ascii=False) + "\n"
 
 
-def generate():
-    (ROOT / "index.html").write_text(page())
+def install_pages():
     for name in COUNTIES:
         folder = ROOT / slug(name)
         folder.mkdir(exist_ok=True)
         (folder / "household.webmanifest").write_text(household_manifest(name))
+        (folder / "app-only.webmanifest").write_text(household_manifest(name, app_only=True))
+        if name != "King":
+            template = (ROOT / "king/install.html").read_text()
+            (folder / "install.html").write_text(template.replace("King County", f"{name} County"))
+
+
+def generate():
+    (ROOT / "index.html").write_text(page())
+    install_pages()
     for name in sorted(COUNTIES.keys() - {"King"}):
         directory = ROOT / slug(name)
         directory.mkdir(exist_ok=True)

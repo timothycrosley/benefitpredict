@@ -1,0 +1,59 @@
+const assert = require('node:assert/strict');
+const {chromium} = require('playwright');
+const url = (process.env.TEST_ORIGIN || 'http://127.0.0.1:8123') + '/wa/king/';
+(async () => {
+  const browser = await chromium.launch({executablePath:process.env.CHROME_BIN});
+  try {
+    const context = await browser.newContext({viewport:{width:390,height:850}});
+    const page = await context.newPage();
+    page.setDefaultTimeout(12000);
+    await page.goto(url);
+    await page.click('[data-mode=have]');
+    await page.click('[data-confirm-plan]');
+    await page.click('[data-mode=plan]');
+    await page.click('#household-offline');
+    await page.click('[data-save=one]');
+    await page.waitForSelector('#county-download:has-text("Ready offline")',{timeout:120000});
+    // Change only the previous download in an isolated, temporary profile.
+    const names = await page.evaluate(async url=>{
+      const key='benefitpredict.wa.king.v2';
+      const state=JSON.parse(localStorage.getItem(key));
+      const person=state.people[0];
+      const entry=await (await (await caches.open('bp-wa-downloads')).match(url)).json();
+      const cache=await caches.open(entry.cache);
+      const files=await cache.keys();
+      const path=n=>files.find(r=>r.url.endsWith('/king/data/'+n+'.json'));
+      const read=async n=>(await cache.match(path(n))).json();
+      const plan=(await read('plans'))[person.selectedPlan.year].plans.find(p=>p.id===person.selectedPlan.id);
+      const drugs=await read('services');
+      const med=drugs.drugs.find(d=>d.on?.[plan.drugs]==='-');
+      med.on[plan.drugs]='1';
+      state.care=person.care={[med.id]:1};
+      await cache.put(path('services'),Response.json(drugs));
+      const docs=await read('doctors');
+      const bit=1<<(await read('meta')).carriers.findIndex(c=>c.id===(plan.net||plan.carrier));
+      const doc=docs.doctors.find(d=>!(d[3]&bit));
+      doc[3]|=bit;
+      state.keep=person.keep=[{npi:doc[0],name:doc[1]}];
+      await cache.put(path('doctors'),Response.json(docs));
+      localStorage.setItem(key,JSON.stringify(state));
+      return [med.name,doc[1]];
+    },url);
+    await page.goto(url+'?care');
+    await page.click('[data-mode=plan]');
+    await page.click('#household-offline');
+    await page.click('[data-update]');
+    await page.waitForSelector('.update-report, #county-download:has-text("Could not finish")',{timeout:120000});
+    assert.equal(await page.locator('.update-report li').count(),2,await page.innerText('#county-download'));
+    for (const name of names) assert.ok((await page.innerText('.update-report')).includes(name));
+    await page.click('.update-report button');
+    await page.waitForSelector('#eob .owe strong');
+    await page.click('[data-mode=plan]');
+    await page.click('#household-offline');
+    await page.click('[data-update]');
+    await page.waitForSelector('.update-report',{timeout:120000});
+    assert.equal(await page.locator('.update-report li').count(),0);
+    assert.match(await page.innerText('.update-report'),/no previously listed/i);
+    console.log('Update reports two prior matches once and reloads without repeated alerts.');
+  } finally {await browser.close();}
+})();
