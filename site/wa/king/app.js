@@ -3166,6 +3166,11 @@ function storeStatus(s, plan, year) {
 function helpLine(help, skip = []) {
   if (help.medicareCheck) return "";
   if (help.fpl === null) return ui.pregnant ? `<p class="note">Add your income above. People who are pregnant, or were in the past 12 months, can get free Apple Health at higher incomes than other adults.</p>` : "";
+  // The Apple Health group already explains who is outside this comparison.
+  if (help.pregnant && !help.nobodyLeft) {
+    const adults = marketplacePeople(state.people).filter(p => p.age >= 19 && p.pregnant !== "none");
+    if (adults.length === help.pregnantCount && adults.every(p => personAppleEligible(p))) return adultHelp(help);
+  }
   const ended = ui.pregnancyEnded;
   const link = `<a href="https://www.hca.wa.gov/free-or-low-cost-health-care/i-need-medical-dental-or-vision-care/${ended ? "after-pregnancy-coverage" : "pregnant-individuals"}">${ended ? "After-Pregnancy Coverage" : "Apple Health for pregnant individuals"}</a>`;
   const who = ended ? "The adult who was recently pregnant" : "The pregnant adult";

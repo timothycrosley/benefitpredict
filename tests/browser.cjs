@@ -377,6 +377,14 @@ async function exercise(browser, width, colorScheme) {
   }
   await page.check("#person-pregnant");
   await page.selectOption("#person-pregnant-when","ended");
+  await page.fill("#income","40000");
+  await page.locator("#people-tabs .group-apple .person-tab").waitFor();
+  await page.locator("#people-tabs .people-group:not(.group-apple) .person-tab").click();
+  await page.waitForSelector("#plans .plan-wrap");
+  assert.doesNotMatch(await page.innerText("#plans"), /recently pregnant|These prices leave them out/);
+  await page.locator("#people-tabs .group-apple .person-tab").click();
+  await page.fill("#income","83050");
+  assert.match(await page.innerText("#plans"), /exceeds the screening threshold for After-Pregnancy Coverage/);
   await page.check("#rewards");
   await page.selectOption("#reward-mode","custom");
   await page.fill("[data-cap=regence]","35");
