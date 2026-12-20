@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; manifest-src blob: data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#09504c">
+  <link rel="apple-touch-icon" href="/offline/icon-192.png">
+  <link rel="icon" href="/offline/icon-192.png">
+  <title>BenefitPredict · Installation test</title>
+  <style>
+    * { box-sizing:border-box }
+    body { margin:0; color:#203c39; background:#f5f8f6; font:1rem/1.5 system-ui,sans-serif }
+    main { max-width:34rem; margin:4vh auto; padding:1.25rem }
+    header { display:flex; align-items:center; gap:.65rem; font-weight:700; color:#09504c }
+    img { border-radius:10px }
+    h1 { font-size:1.65rem; line-height:1.2; letter-spacing:-.035em }
+    article { background:white; padding:1rem 1.2rem; border:1px solid #d4e3df; border-radius:16px; margin:1rem 0 }
+    h2 { margin:0; color:#09504c; font-size:1.2rem }
+    p:last-child { margin-bottom:0 }
+    ol { padding-left:1.3rem } li { margin:.5rem 0 }
+    small, footer { color:#506862; font-size:.88rem }
+    a { color:#09504c; font-weight:600; display:inline-block; padding:.5rem .4rem }
+    a[aria-current] { background:#d6eee5; text-decoration:none; border-radius:8px }
+    [hidden] { display:none }
+  </style>
+</head>
+<body>
+<main>
+  <header><img width="38" height="38" src="/offline/icon-192.png" alt="">BenefitPredict</header>
+  <h1>Home Screen installation test</h1>
+  <article role="status">
+    <h2 id="result">Checking this browser…</h2>
+    <p id="detail"></p>
+    <small id="context"></small>
+  </article>
+  <section id="steps" hidden>
+    <ol>
+      <li>In Safari, tap <b>Share → Add to Home Screen</b>.</li>
+      <li>Leave <b>Open as Web App</b> on if shown. Tap <b>Add</b>.</li>
+      <li>Open the new icon while online. Compare the test number with the one above.</li>
+    </ol>
+    <nav aria-label="Sample size">Sample size <a href="?size=512">512 B</a> <a href="?size=4096">4 KB</a> <a href="?size=16384">16 KB</a></nav>
+    <p><a id="alternate"></a></p>
+  </section>
+  <footer>This test uses a fictional household. It never reads your saved plans, care history or spending. Results stay on this screen. Remove the test icon when finished.</footer>
+</main>
+<script src="./test.js"></script>
+</body>
+</html>
