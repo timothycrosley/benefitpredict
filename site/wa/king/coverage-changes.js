@@ -1,9 +1,12 @@
+import {cashChanges} from './cash-care.js?v=20261220ai';
 // Read both directories from completed county caches. Never compare current
 // selections against saved membership bits or infer coverage from a rate.
 import { applePlan } from './apple-plan.js?v=20261218bk';
 import { coverage } from './engine.js?v=20261218bb';
 import { listed, storeKey } from './pharmacies.js?v=2eb709a13c';
 import { personLabel } from './people.js?v=20261218bn';
+
+import {cachedCodes,compareWatches} from './saved-care.js?v=20261220af';
 
 export async function snapshot(cache,slug) {
   const requests = await cache.keys();
@@ -19,6 +22,9 @@ export async function snapshot(cache,slug) {
   result.extra = await read('data/off-exchange');
   result.apple = await read('apple-health/pdl');
   result.applePlans = await read('apple-health/plans');
+  let prices;
+  result.clinicPrices = () => prices ??= read(slug+'/data/clinic-prices');
+  result.codes = cachedCodes(cache,requests);
   return result;
 }
 
@@ -59,6 +65,7 @@ export function coverageChanges(before,after,people,county,singleId) {
     if (!apple && (!old || !next || old.plan.carrier!==next.plan.carrier)) continue;
     if (apple && (!applePlan(before.applePlans,county,selected.id) || !applePlan(after.applePlans,county,selected.id))) continue;
     const personPlan = personLabel(person,i)+' · '+(apple ? 'Apple Health' : selected.year+' '+next.plan.name);
+    changes.push(...cashChanges(person,before,after,old?.plan,next?.plan,personPlan));
     for (const [id,qty] of Object.entries(person.care || {})) {
       if (!(qty>0)) continue;
       const prevItem = before.services.drugs.find(d=>d.id===id);
@@ -91,4 +98,19 @@ export function coverageChanges(before,after,people,county,singleId) {
     }
   }
   return {changes,checked};
+}
+
+export async function reviewDownload(before,after,people,county,singleId) {
+  const report = coverageChanges(before,after,people,county,singleId);
+  report.prices = [];
+  for (const [i,person] of people.entries()) {
+    if ((singleId && person.id!==singleId) || !person.savedCare?.length) continue;
+    const selected=person.selectedPlan;
+    if (person.coverage!=='market' || selected?.kind!=='market') continue;
+    const old=directory(before,selected,county), next=directory(after,selected,county);
+    if (!old || !next || old.plan.carrier!==next.plan.carrier) continue;
+    const personPlan=personLabel(person,i)+' · '+selected.year+' '+next.plan.name;
+    await compareWatches(before,after,old.plan,next.plan,person,county,personPlan,report);
+  }
+  return report;
 }

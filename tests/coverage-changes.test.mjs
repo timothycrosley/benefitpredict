@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {coverageChanges} from '../site/wa/king/coverage-changes.js';
 import {installGuide} from '../site/wa/king/install-guide.js';
 
-const drug = (id,status) => ({id,name:id,on:{'ambetter@2027':status}});
+const drug = (id,status) => ({id,group:'rx',name:id,on:{'ambetter@2027':status}});
 const person = {id:'a',name:'Avery',coverage:'market',selectedPlan:{kind:'market',year:2027,id:'a1'},
   care:{tier:1,free:1,other:1,unknown:1,medical:1,missing:1,out:1,unchanged:1},
   keep:[{npi:'123',in:0},{npi:'456',in:1},{clinic:'Old'},{clinic:'Missing'},{pharmacy:'Pharm|Main|98102'}]};
@@ -54,4 +54,58 @@ test('mobile instructions include iPad desktop mode and Android browser fallback
   assert.match(installGuide({userAgent:'iPhone Safari'}).html,/Open as Web App/);
   assert.match(installGuide({userAgent:'Android Chrome'}).html,/Add to Home screen/);
   assert.match(installGuide({userAgent:'Android Firefox'}).html,/Firefox/);
+});
+
+test('cash alerts require confirmed transitions on this person and plan, even without annual quantities',()=>{
+  const after=structuredClone(data);
+  const cashCare=['tier','free','other','unknown','medical','missing','out','unchanged']
+    .map(item=>({kind:'market',plan:'a1',year:2027,item}));
+  const member={...person,care:{},keep:[],cashCare};
+  after.services.drugs=['0','1','1','2','1','?','2p','1'].map((s,i)=>drug(cashCare[i].item,s));
+  const check=p=>coverageChanges(data,after,[p],'King').changes.map(c=>[c.name,c.kind,c.approval]);
+  assert.deepEqual(check(member),[['tier','approval-removed',undefined],['out','now-covered',true]]);
+  for (const override of [{plan:'x'},{year:2026},{kind:'apple'}]) {
+    assert.deepEqual(check({...member,cashCare:cashCare.map(c=>({...c,...override}))}),[]);
+  }
+  after.services.drugs[0]=drug('tier','?');
+  after.services.drugs[6]=drug('out','m');
+  assert.deepEqual(check(member),[]);
+});
+
+test('Apple Health cash alerts respect explicit medical and pharmacy rules',()=>{
+  const before=structuredClone(data);
+  before.services.drugs.forEach(d=>d.group='rx');
+  before.services.services=[{id:'mri_back',name:'MRI',group:'imaging'}];
+  before.applePlans.priorAuth={imaging:{cc:{status:'required'}}};
+  before.apple.curated.other=['n'];
+  const after=structuredClone(before);
+  const member={...person,care:{},selectedPlan:{kind:'apple',id:'cc'},
+    cashCare:['free','other','mri_back'].map(item=>({kind:'apple',plan:'cc',item}))};
+  const changes=()=>coverageChanges(before,after,[member],'King').changes.map(c=>[c.name,c.kind]);
+  after.apple.curated.free=['c'];
+  after.apple.curated.other=['c'];
+  after.applePlans.priorAuth.imaging.cc.status='not-required';
+  assert.deepEqual(changes(),[['free','approval-removed'],['other','now-covered'],['MRI','approval-removed']]);
+  after.apple.curated.free=['v'];
+  after.apple.curated.other=['d'];
+  after.applePlans.priorAuth.imaging.cc.status='not-listed';
+  assert.deepEqual(changes(),[]);
+});
+
+test('a planned unlisted medicine gains coverage even without a separate cash choice',()=>{
+  const after=structuredClone(data);
+  after.services.drugs[6]=drug('out','0');
+  after.services.drugs[0]=drug('tier','1');
+  assert.deepEqual(compare(after),['out']);
+  assert.deepEqual(compare(after,[{...person,care:{out:0}}]),[]);
+});
+
+test('cash choices restore only the plan and item fields, once',async()=>{
+  const {cleanCashCare,cashRule}=await import('../site/wa/king/cash-care.js');
+  const choice={kind:'market',year:2026,plan:'chpw',item:'pt'};
+  assert.deepEqual(cleanCashCare([{...choice,unknown:true},null,choice,{...choice,year:0}]),[choice]);
+  const plan={carrier:'chpw',name:'Cascade Select Bronze'};
+  assert.equal(cashRule(choice,{id:'pt'},plan),'after-12');
+  assert.equal(cashRule(choice,{id:'sleep_lab'},plan),'required');
+  assert.equal(cashRule({...choice,year:2027},{id:'sleep_lab'},plan),null);
 });

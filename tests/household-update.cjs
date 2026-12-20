@@ -65,18 +65,42 @@ const url = (process.env.TEST_ORIGIN || 'http://127.0.0.1:8123') + '/wa/king/';
     assert.ok(await page.isHidden('[data-delete]'));
     await context.setOffline(false);
     await page.waitForSelector('[data-update]:enabled');
+    const cacheName=()=>page.evaluate(async url=>(await (await (await caches.open('bp-wa-downloads')).match(url)).json()).cache,url);
+    const previous=await cacheName();
+    // Fail the replacement HTML request once, before the service worker.
+    await page.evaluate(()=>{
+      const fetch=window.fetch;
+      window.fetch=function(input,options) {
+        if (String(input).includes('?download=')) {
+          window.fetch=fetch;
+          return Promise.reject(new TypeError('Simulated download interruption'));
+        }
+        return fetch(input,options);
+      };
+    });
     await page.click('[data-update]');
-    await page.waitForSelector('.update-report, #county-download:has-text("Could not finish")',{timeout:120000});
-    assert.equal(await page.locator('.update-report li').count(),2,await page.innerText('#county-download'));
+    await page.waitForSelector('[data-update]:has-text("Retry update")');
+    assert.equal(await cacheName(),previous);
+    assert.match(await page.innerText('#county-download'),/previous download is still available/);
+    await Promise.all([page.waitForEvent('load',{timeout:120000}),page.click('[data-update]')]);
+    await page.waitForSelector('.update-report');
+    assert.notEqual(await cacheName(),previous);
+    assert.equal(await page.locator('.update-report li').count(),2);
+    assert.equal(await page.innerText('.update-report button'),'Dismiss');
     for (const name of names) assert.ok((await page.innerText('.update-report')).includes(name));
     await page.click('.update-report button');
     await page.waitForSelector('#eob .owe strong');
     await page.click('[data-mode=plan]');
     await page.click('#household-offline');
-    await page.click('[data-update]');
-    await page.waitForSelector('.update-report',{timeout:120000});
+    await Promise.all([page.waitForEvent('load',{timeout:120000}),page.click('[data-update]')]);
+    await page.waitForSelector('.update-success');
+    assert.ok(await page.isVisible('#my-plan'));
     assert.equal(await page.locator('.update-report li').count(),0);
-    assert.match(await page.innerText('.update-report'),/no previously listed/i);
+    assert.match(await page.innerText('.update-report'),/Updated successfully/);
+    await page.waitForSelector('.update-report',{state:'detached'});
+    await page.reload();
+    await page.waitForSelector('#eob .owe strong');
+    assert.equal(await page.locator('.update-report').count(),0);
     console.log('Update reports two prior matches once and reloads without repeated alerts.');
   } finally {await browser.close();}
 })();

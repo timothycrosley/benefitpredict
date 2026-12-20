@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const mobile = matchMedia("(max-width: 760px)");
 const categories = {clinics:"Clinic prices", hospitals:"Hospitals", centers:"Community clinics", pharmacies:"Pharmacies"};
 
-export function createFinder({load,esc,usd,usd0,zips,miles,community,pharmacies,storeKey,storeStatus,listed,finderMatch,clinicEvidence,estimate}) {
+export function createFinder({load,esc,usd,usd0,zips,miles,community,pharmacies,storeKey,storeStatus,listed,finderMatch,clinicEvidence,offerSave,estimate}) {
   let map, context, kind, version = 0, all = [], results = [], groups = [], area = null, selected = null;
   const list = $("map-list"), pins = $("map-pins"), root = $("find");
   const locations = Promise.all([load("locations").catch(()=>null),load("clinic-locations").catch(()=>({}))]);
@@ -22,9 +22,9 @@ export function createFinder({load,esc,usd,usd0,zips,miles,community,pharmacies,
         details:phone(c.p) + clinicEvidence(community,c)
       })));
     }
-    if (kind === "clinics") return prices.flatMap(({clinic:c,owe,fee,rate,referral}) =>
+    if (kind === "clinics") return prices.flatMap(({clinic:c,owe,fee,rate,referral,watch}) =>
       Object.entries(c.z || {}).map(([code,city]) => ({
-        name:c.n, address:`${city} · ${overrides[code] ? "City" : "ZIP"} area ${code}`, point:approximate(code), owe, price:rate.price,
+        name:c.n, address:`${city} · ${overrides[code] ? "City" : "ZIP"} area ${code}`, point:approximate(code), owe, price:rate.price, watch,
         summary:[c.h && "Hospital system",fee && "Includes estimated facility fee",rate.est && "Limited pricing data",referral && "Check referral"].filter(Boolean).join(" · "),
         details:`<p>Estimated share <b>${usd(owe)}</b> · Base price ${usd(rate.price)}${fee ? " + estimated fee " + usd(fee) : ""}</p>
           ${phone(c.p)} ${clinicEvidence(community,c)}
@@ -113,6 +113,7 @@ export function createFinder({load,esc,usd,usd0,zips,miles,community,pharmacies,
         ${r.summary ? `<span>${esc(r.summary)}</span>` : ""}
       </button>${selected===r ? `<div class="place-detail">${r.details}</div>` : ""}
     </div>`).join("") + (rows.length>limit ? '<button class="link" data-more>Show more places</button>' : "");
+    if (selected?.owe!=null) offerSave(list.querySelector(".place-detail"),selected.watch);
     if (!rows.length) list.textContent = ["pharmacies","clinics"].includes(kind) ? "Network data not available for this state with these filters. Participation is unknown." : !all.length ? "No local listings available here. Check the insurer’s directory." :
       radius.value && !zips[zip.value] ? "Enter a local ZIP or choose Any distance." : "No matches. Try another name or a wider distance.";
   }
@@ -219,7 +220,7 @@ export function createFinder({load,esc,usd,usd0,zips,miles,community,pharmacies,
   list.onclick = e => {
     const button = e.target.closest("button");
     if (!button) return;
-    if (button.hasAttribute("data-estimate")) return estimate(context.service.id,selected.name);
+    if (button.hasAttribute("data-estimate")) return estimate(context.service.id,selected.name,selected.watch);
     if (button.hasAttribute("data-more")) {
       limit += 40;
       renderList();

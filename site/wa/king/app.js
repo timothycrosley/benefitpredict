@@ -1,3 +1,4 @@
+import {cashFor,cashRule,cleanCashCare} from "./cash-care.js?v=20261220ai";
 import { cleanFamily, distribute, enrollmentDate, familyNote, familyOptions, familyStanding, familySummary, renderFamily, renderProgress, wireFamily } from "./family.js?v=20261218m";
 import { qualitySummary, qualityPanel as cmsQualityPanel, coverageExamples, memberSurveySummary } from "./marketplace.js?v=20261218bc";
 import { cashComparison, collectLocalCash, hospitalPrices, networkReports } from "./hospital-prices.js?v=20261218a";
@@ -9,7 +10,7 @@ import { appealRoute, appealDocument, appealIssues, appealLetter, documentAccess
 import { regencePage } from "./regence.js?v=c4bdce58c7";
 import { regenceLocation, finderMatch, listed, localStores, searchStores, storeKey, storeLabel } from "./pharmacies.js?v=2eb709a13c";
 import { breastBenefit, directory, isCascadeSelect, pharmacyLeads, pharmacyRoutes, planHighlights, regenceVideoBenefit } from "./coverage.js?v=dc51857fbe";
-import { authorizationGuide } from "./authorizations.js?v=36924f198a";
+import { authorizationGuide } from "./authorizations.js?v=20261220ah";
 import { currentDoctors } from "./providers.js";
 import { rewardProgram } from "./rewards.js";
 import { privateComparison, evidence, matches, hsaEstimate, reconcile, crossing } from "./insights.js?v=3570096792";
@@ -21,8 +22,9 @@ import { activePerson, activePregnancies, cleanPeople, createPerson, hasSelected
 import { fetchWorkplaceRate, findWorkplacePlans, renderWorkplaceEob, renderWorkplaceWhere } from "./ratecommons.js?v=20261220e";
 import { billSplitBar, checklistProgressBar, costCompositionBar, fplThermometer, spendingJourney } from "./visuals.js?v=20261218af";
 import { openGuidedWizard } from "./wizard.js?v=20261219k";
-import { householdOffline } from "./household-offline.js?v=20261220ad";
-import { cancelInstall, receiveInstall } from "./household-transfer.js?v=20261220ad";
+import {cleanWatches,watchKey,clinicWatch,codeWatch,rateMoney,increased,changeText} from "./saved-care.js?v=20261220af";
+import { householdOffline } from "./household-offline.js?v=20261220ak";
+import { cancelInstall, receiveInstall } from "./household-transfer.js?v=20261220ak";
 import { waJson } from "../data-base.js?v=1e1b98af6e";
 
 const county = document.body.dataset.county || "King";
@@ -166,7 +168,16 @@ function savingAllowed() {
 }
 function clearSavedHouseholds() {
   try {
+    for (const key of Object.keys(sessionStorage)) {
+      if (/^benefitpredict\.wa\..+\.v2\.update$/.test(key)) sessionStorage.removeItem(key);
+    }
+  } catch { /* Session storage may be unavailable. */ }
+  try {
     document.querySelector('.update-report')?.remove();
+    for (const p of state.people) { p.savedCare = []; p.cashCare = []; }
+    document.querySelectorAll('[data-save-care]').forEach(b=>b.remove());
+    $('saved-care')?.replaceChildren();
+    $('pay-cash')?.closest("label")?.remove();
     cancelInstall();
     const keys = [];
     for (let i = 0; i < localStorage.length; i++) {
@@ -259,9 +270,16 @@ function careReady() {
   return remembering() && (singleId ? currentPerson().id === singleId && coverageReady(currentPerson())
     : state.people.every(coverageReady));
 }
-const {hasDownload, firstLaunch} = householdOffline({
+const {hasDownload, firstLaunch, resumeUpdate} = householdOffline({
   downloadStore, downloadChoices, openCoverage, persist:storeDetails,
   slug: countySlug, county, modal, remembering, saveRates, store: STORE,
+  updatePrices(prices) {
+    for (const {person,key,price,previous} of prices) {
+      const watch = state.people.find(p=>p.id===person)?.savedCare?.find(w=>watchKey(w)===key);
+      if (watch) Object.assign(watch,{price,previous});
+    }
+    if (state.mode==="plan") reviewSavedCare(currentPerson());
+  },
   clearRates() { requestedRates.clear(); localStorage.removeItem(rateStore); },
 });
 function storeDetails() {
@@ -337,6 +355,8 @@ function restore(raw, localSave = false) {
     next.family.assigned = {};
   }
   next.people.forEach((p, idx) => {
+    p.cashCare = localSave ? cleanCashCare(raw.people?.[idx]?.cashCare) : [];
+    p.savedCare = localSave ? cleanWatches(raw.people?.[idx]?.savedCare) : [];
     const rawCare = p.care ?? (idx === 0 ? next.care : {});
     p.care = Object.fromEntries(Object.entries(rawCare || {}).filter(([id, n]) => items.has(id) && Number.isFinite(n) && n >= 1).map(([id, n]) => [id, Math.min(365, Math.round(n))]));
     const rawKeep = p.keep ?? (idx === 0 ? next.keep : []);
@@ -736,7 +756,7 @@ async function addCodeToExpectedCare(code, root) {
 }
 
 let codeToken = 0;
-function startCodeLookup(code, pid = null) {
+function startCodeLookup(code, pid = null, watch = null) {
   const token = ++codeToken;
   const { plan } = myPlan();
   const key = `${county}:${plan.id}:${state.year}:${code}`;
@@ -751,7 +771,20 @@ function startCodeLookup(code, pid = null) {
     codeReader.lookup(county, plan.id, state.year, code),
     codeReader.lookupCash(code),
   ]).then(
-    ([result, r2Cash]) => { if (token !== codeToken || !ui.codeLookup) return; ui.codeLookup.loading = false; ui.codeLookup.result = result; ui.codeLookup.r2Cash = r2Cash; drawHave(); },
+    ([result, r2Cash]) => {
+      if (token !== codeToken || !ui.codeLookup) return;
+      ui.codeLookup.loading = false;
+      ui.codeLookup.result = result;
+      // The same provider may have separate professional and facility rows.
+      // Use a per-result selection index, never a saved provider number.
+      if (result.found) {
+        result.rows = result.rows.map((row,pid)=>({...row,pid}));
+        if (watch) ui.codeLookup.pid = result.rows.find(row=>{
+          const candidate=codeWatch(plan,state.year,code,row);
+          return candidate && watchKey(candidate)===watchKey(watch);
+        })?.pid ?? null;
+      }
+      ui.codeLookup.r2Cash = r2Cash; drawHave(); },
     err => { if (token !== codeToken || !ui.codeLookup) return; ui.codeLookup.loading = false; ui.codeLookup.error = String(err); drawHave(); },
   );
 }
@@ -1554,6 +1587,8 @@ function drawPlanChecklist(person) {
     const doneItems = Array.isArray(completed[id]?.items) ? completed[id].items : [];
     const doneCount = doneItems.length;
     const allDone = doneCount >= qty;
+    const findClinics = !careOnly && !$("care-tracker") && !allDone && it.clinics && watchPlan()
+      ? `<button type="button" class="link small" data-find-clinics="${esc(id)}" aria-label="Find clinics for ${esc(it.name)}">Find clinics →</button>` : "";
 
     if (qty === 1) {
       const isDone = doneCount >= 1;
@@ -1570,6 +1605,7 @@ function drawPlanChecklist(person) {
             <button type="button" data-cl-step="1" data-cl-id="${esc(id)}" aria-label="Add one ${esc(it.name)}">+</button>
           </div>
         </div>
+        ${findClinics}
         ${isDone ? `<div class="checklist-paid-row">
           <label>Amount paid ($) <input type="number" min="0" step="any" inputmode="decimal" data-check-paid="${esc(id)}" data-check-idx="0" value="${paidVal}" placeholder="0" /></label>
         </div>` : ""}
@@ -1599,6 +1635,7 @@ function drawPlanChecklist(person) {
           <button type="button" data-cl-step="1" data-cl-id="${esc(id)}" aria-label="Add one ${esc(it.name)}">+</button>
         </div>
       </div>
+      ${findClinics}
       <div class="checklist-sublist">${subRows}</div>
     </li>`;
   }).join("");
@@ -1756,8 +1793,225 @@ function drawPlanYearEstimate(person) {
     </details>` : '<p class="small muted" style="margin-top:8px">All expected care on the checklist is completed.</p>'}`;
 }
 
+// Saved prices are distinct from annual care quantities and completed visits.
+function watchPlan() {
+  const person = currentPerson();
+  const plan = person.selectedPlan;
+  return remembering() && person.coverage === "market" && !ui.apple &&
+    plan?.kind === "market" && plan.id === myPlan().plan.id && plan.year === state.year;
+}
+
+function changeSavedCare(person, next, control) {
+  if (person !== currentPerson() || !watchPlan()) return false;
+  const prior = person.savedCare;
+  person.savedCare = next;
+  try { storeDetails(); return true; }
+  catch {
+    person.savedCare = prior;
+    control.textContent = "Couldn’t save. Check device storage.";
+    return false;
+  }
+}
+
+function confirmEstimatePlan(person) {
+  person.selectedPlan = ui.apple ? {kind:"apple", id:ui.apple}
+    : {kind:"market", id:mine().plan, year:state.year, csr:mine().csr || ""};
+}
+
+function offerSave(root, watch) {
+  const person = currentPerson();
+  if (!root || !remembering() || person.coverage!=="market" || ui.apple || (careOnly && !watchPlan())) return;
+  if (!watch) {
+    const note = document.createElement("small");
+    note.textContent = "Price tracking needs a direct negotiated rate.";
+    root.append(note);
+    return;
+  }
+  const key = watchKey(watch);
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "link save-care";
+  button.dataset.saveCare = "";
+  const saved = () => person.savedCare?.some(w => watchKey(w) === key);
+  const label = () => {
+    const select = person.selectedPlan ? "Switch to this plan" : "Use this plan";
+    button.textContent = !watchPlan() ? select + (saved() ? " & view saved care" : " & save care")
+      : saved() ? (careOnly ? "✓ Saved · View in Benefits" : "✓ Saved · View in plan") : "＋ Save care";
+    button.setAttribute("aria-label",button.textContent+" · "+watch.label+" · "+watch.provider);
+  };
+  label();
+  button.onclick = () => {
+    if (person !== currentPerson() || !remembering() || person.coverage!=="market" || ui.apple ||
+        watch.plan!==myPlan().plan.id || watch.year!==state.year) return;
+    const priorPlan = person.selectedPlan;
+    const select = !watchPlan();
+    if (select) {
+      if (careOnly) return;
+      confirmEstimatePlan(person);
+    }
+    if (saved()) {
+      state.mode = "plan";
+      drawMode();
+      $("saved-care").open = true;
+      $("saved-care").scrollIntoView({block:"nearest"});
+      $("saved-care").querySelector("summary").focus({preventScroll:true});
+    } else if (changeSavedCare(person,[...(person.savedCare || []),watch],button)) {
+      if (select) {
+        drawPeopleBar();
+        drawModeTabs();
+        if (state.mode==="have") drawHavePlanSummary(person);
+      }
+      label();
+    } else if (select) person.selectedPlan = priorPlan;
+  };
+  root.append(button);
+}
+
+function setCashCare(person, next) {
+  if (person !== currentPerson()) return false;
+  const prior = person.cashCare;
+  person.cashCare = next;
+  if (!remembering()) return true;
+  try { storeDetails(); return true; }
+  catch {
+    person.cashCare = prior;
+    modal("Couldn’t save cash choice", "<p>Check available storage and try again.</p>");
+    return false;
+  }
+}
+
+async function offerCash(it, plan, token) {
+  const person = currentPerson();
+  // The website can estimate a different plan before the user confirms it.
+  const selected = ui.apple ? {kind:"apple",id:ui.apple} : {kind:"market",id:plan.id,year:state.year};
+  const saved = cashFor(person,selected).find(c=>c.item===it.id);
+  const rule = cashRule(selected,it,plan,appleHealth,pdl);
+  if (!saved && !["required","after-12","out"].includes(rule)) return;
+
+  if (saved) {
+    const rx = it.group==="rx";
+    const code = !rx && it.codes?.length===1 && /^[A-Z0-9]{5}$/.test(it.codes[0]) ? it.codes[0] : "";
+    const shard = code ? await codeReader.lookupCash(code) : null;
+    if (token !== drawToken || person !== currentPerson()) return;
+    const entries = code ? collectLocalCash(hospitalRates,cashPrices,countySlug,code,shard) : [];
+    const retail = rx && !it.cash && Number.isFinite(it.price) && it.price>0;
+    const price = entries.length ? entries[0].min/100 : retail ? it.price : it.cash;
+    const amount = Number.isFinite(price) && price>0;
+    const label = entries.length ? "Facility cash from" : retail ? "Estimated 30-day fill" : rx ? "Cash per 30-day fill" : "Cash estimate";
+    const detail = !amount ? "No published cash price on file. Ask for a self-pay quote."
+      : entries.length ? "Lowest published facility fee at " + esc(entries[0].name) + ". Ask for a total including clinician and other fees."
+      : retail ? "No published cash quote. This estimate uses the national average pharmacy cost plus a dispensing fee. Ask your pharmacy for its cash price."
+      : rx ? "Cost Plus Drugs, including shipping." : "Confirm the full price with the provider.";
+    $("eob").innerHTML = `<article class="eob">
+      <header><div><h2>${esc(it.name)}</h2><p>Paying without insurance</p></div></header>
+      ${amount ? `<p class="owe"><span>${label}</span><strong>${usd(price)}</strong></p>` : ""}
+      <p>${detail}</p>
+      <p class="small">This estimate adds nothing to your deductible or out-of-pocket limit.${ui.apple ? " Check with Apple Health before agreeing to pay." : ""}</p>
+    </article>`;
+    $("where").innerHTML = entries.length ? `<div class="panel">${cashTable(entries,code)}</div>` : "";
+  }
+  const reason = {out:"Not listed as covered",required:"Prior authorization required",
+    "after-12":"Approval after 12 physical therapy visits this year",covered:"Listed as covered",
+    "no-pa":"No prior authorization required"}[rule] || "Check current coverage";
+  const status = !remembering() ? "This session only" : saved ? "Saved for this plan" : "Check to save for this plan";
+  const header = $("eob").querySelector("article header");
+  header.insertAdjacentHTML("afterend", `<label class="cash-choice">
+    <input type="checkbox" id="pay-cash" ${saved ? "checked" : ""}>
+    <span>I plan to pay cash without using insurance<small>${reason} · ${status}</small></span></label>`);
+  $("pay-cash").onchange = async e => {
+    const next = saved ? person.cashCare.filter(c=>c!==saved) :
+      [...(person.cashCare || []),{kind:selected.kind,plan:selected.id,year:selected.year ?? null,item:it.id}];
+    if (!setCashCare(person,next)) { e.target.checked = Boolean(saved); return; }
+    await drawHave();
+    ($("pay-cash") || $("eob")).focus({preventScroll:true});
+  };
+}
+
+function appendCashCare(section, person, saved) {
+  const row = document.createElement("div");
+  const it = items.get(saved.item);
+  row.className = "saved-rate";
+  row.innerHTML = `<div><strong>${esc(it?.name || saved.item)}</strong><span>Paying cash</span></div>
+    <div class="saved-actions">${it ? '<button class="link" data-review-cash>Review estimate</button>' : ""}
+    <button class="link" data-remove-cash>Remove cash choice</button></div>`;
+  if (it) row.querySelector("[data-review-cash]").onclick = () => {
+    ui.codeLookup = null;
+    state.item = it.id;
+    state.clinic = null;
+    state.mode = "have";
+    resetCareSearch();
+    drawMode();
+    document.querySelector(".modes").scrollIntoView({block:"start"});
+  };
+  row.querySelector("[data-remove-cash]").onclick = () => {
+    if (setCashCare(person,person.cashCare.filter(c=>c!==saved))) reviewSavedCare(person);
+  };
+  section.append(row);
+}
+
+function openCareLocation(mode, w) {
+  ui.mapCode = w.type==="code" ? w.service : "";
+  ui.codeLookup = null;
+  ui.miles = "";
+  state.clinic = null;
+  if (w.type==="clinic") {
+    if (!items.has(w.service)) {
+      modal("Care unavailable","<p>This service isn’t in the current download.</p>");
+      return;
+    }
+    state.item = w.service;
+    if (mode==="have") state.clinic = w.provider;
+    resetCareSearch();
+  }
+  ui.openClinics = mode==="find";
+  state.mode = mode;
+  drawMode();
+  if (mode==="have" && w.type==="code") startCodeLookup(w.service,null,w);
+  document.querySelector(".modes").scrollIntoView({block:"start"});
+}
+
+function reviewSavedCare(person) {
+  const section = $("saved-care");
+  const rates = watchPlan();
+  const cash = remembering() && (rates || ui.apple===person.selectedPlan?.id) ? cashFor(person) : [];
+  section.hidden = !rates && !cash.length;
+  section.replaceChildren();
+  if (section.hidden) return;
+  const list = (rates && person.savedCare || []).filter(w=>w.plan===person.selectedPlan.id && w.year===state.year);
+  section.innerHTML = `<summary>Saved care (${list.length + cash.length})</summary>
+    <p class="small muted">${list.length ? "We track billing group prices before your benefits or extra fees. Updates flag missing rates and increases over 20%." : "Choose a provider in Find care or Estimate costs, then tap Save care to track its base price."}</p>`;
+  if (!rates) section.querySelector("p").remove();
+  for (const c of cash) appendCashCare(section,person,c);
+  for (const w of list) {
+    const row = document.createElement("div");
+    row.className = "saved-rate";
+    const delta = w.previous && w.price && w.price!==w.previous ? changeText(w.previous,w.price) : "";
+    row.innerHTML = `<div><strong>${esc(w.label)}</strong><span>${esc(w.provider)}</span></div>
+      <div class="saved-amount"><strong>${w.price ? rateMoney(w.price) : "Unavailable"}</strong>
+      ${delta ? `<span class="${increased(w.previous,w.price) ? "rate-rise" : ""}">${delta} from ${rateMoney(w.previous)}</span>` :
+        w.previous && !w.price ? `<span>Was ${rateMoney(w.previous)}</span>` : ""}
+      ${w.type==="code" && w.price ? "<span>Lowest listed</span>" : ""}</div>
+      <div class="saved-actions">
+        ${w.price ? '<button type="button" class="link" data-reestimate>Estimate</button>' : ""}
+        <button type="button" class="link" data-alternatives>Compare nearby</button>
+        <button type="button" class="link" data-unwatch aria-label="Remove ${esc(w.label)} at ${esc(w.provider)}" title="Remove saved care"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg></button>
+      </div>`;
+    row.querySelector("[data-unwatch]").onclick = e => {
+      if (changeSavedCare(person,person.savedCare.filter(x=>x!==w),e.currentTarget)) {
+        reviewSavedCare(person);
+        section.querySelector("summary").focus({preventScroll:true});
+      }
+    };
+    const estimate = row.querySelector("[data-reestimate]");
+    if (estimate) estimate.onclick = () => openCareLocation("have",w);
+    row.querySelector("[data-alternatives]").onclick = () => openCareLocation("find",w);
+    section.append(row);
+  }
+}
+
 function drawPlan() {
   const person = currentPerson();
+  reviewSavedCare(person);
   drawSelectedBanner(person);
   drawPlanChecklist(person);
   drawPlanYearEstimate(person);
@@ -1907,6 +2161,14 @@ function drawHavePlanSummary(person) {
   }
 }
 
+function cashTable(cashEntries,code) {
+  const rows = cashEntries.map(e => {
+    const price = e.min === e.max ? usd(e.min / 100) : `${usd(e.min / 100)}–${usd(e.max / 100)}`;
+    return `<tr><th scope="row">${esc(e.name)}</th><td>${price}</td></tr>`;
+  }).join("");
+  return `<table class="lines"><caption>Published hospital facility cash prices (code ${esc(code)})</caption><tbody>${rows}</tbody></table>`;
+}
+
 function drawUninsuredHave(token, person) {
   const it = item(state.item);
   const code = ui.codeLookup?.code || it.codes?.[0] || "";
@@ -1957,13 +2219,10 @@ function drawUninsuredHave(token, person) {
     </article>`;
   }
 
-  const rows = cashEntries.map(e => {
-    const price = e.min === e.max ? usd(e.min / 100) : `${usd(e.min / 100)}–${usd(e.max / 100)}`;
-    return `<tr><th scope="row">${esc(e.name)}</th><td>${price}</td></tr>`;
-  }).join("");
+  const rows = cashEntries.length ? cashTable(cashEntries,code) : "";
   $("where").innerHTML = `<div class="panel">
     <h2>Self-pay options in ${esc(localLabel)}</h2>
-    ${rows ? `<table class="lines"><caption>Published hospital facility cash prices (code ${esc(code)})</caption><tbody>${rows}</tbody></table>` : "<p class=\"small\">No local hospital cash rows matched this service. Try searching a specific CPT code or checking community clinics.</p>"}
+    ${rows || "<p class=\"small\">No local hospital cash rows matched this service. Try searching a specific CPT code or checking community clinics.</p>"}
     <p class="small" style="margin-top:12px">Need affordable primary care? Switch to <strong>Find care → Community clinics</strong> for sliding-scale clinics in ${esc(localLabel)}.</p>
   </div>`;
 }
@@ -2047,6 +2306,7 @@ function drawAppleHave(token) {
   const fullPrice = it.group === "rx" && Number.isFinite(it.price) ? Math.min(it.price, it.cash ?? it.price) : null;
   $("eob").innerHTML = appleEstimate(appleHealth, county, ui.apple, it, { pdl, pdlState, fullPrice });
   $("where").innerHTML = appleWhere(appleHealth, county, ui.apple);
+  return offerCash(it,null,token);
 }
 
 async function drawHave() {
@@ -2086,6 +2346,11 @@ async function drawHave() {
     const active = document.activeElement?.id;
     const caret = document.activeElement?.selectionStart;
     $("where").innerHTML = renderCodeClinics({ code: ui.codeLookup.code, state: ui.codeLookup, localLabel, usd });
+    const selected = ui.codeLookup.result?.rows?.find(row=>row.pid===ui.codeLookup.pid);
+    if (selected) {
+      const target = $("where").querySelector('[data-code-pid][aria-pressed="true"]')?.parentElement || $("eob").querySelector(".eob");
+      offerSave(target,codeWatch(plan,state.year,ui.codeLookup.code,selected));
+    }
     if (active === "code-clinic-q") { $("code-clinic-q").focus(); $("code-clinic-q").setSelectionRange(caret, caret); }
     return;
   }
@@ -2103,7 +2368,12 @@ async function drawHave() {
   if (token !== drawToken) return;
   drawEob(it, plan, design, chosen, visits);
   if (it.group === "rx") drawPharmacy(it, plan, design);
-  else drawClinics(it, plan, design, prices, failed, visits);
+  else {
+    drawClinics(it, plan, design, prices, failed, visits);
+    if (chosen) offerSave($("where").querySelector('[aria-pressed="true"] + .clinic-feedback') || $("eob").querySelector(".eob"),
+      clinicWatch(plan,state.year,it,state.clinic,chosen));
+  }
+  return offerCash(it,plan,token);
 }
 
 /** Show unified Deductible -> OOP Max spending journey for individual and shared family. */
@@ -3581,17 +3851,18 @@ async function drawFind() {
   $("map-code").value = ui.mapCode;
   save();
   try {
-    const { createFinder } = await import("./find.js?v=20261220v");
+    const { createFinder } = await import("./find.js?v=20261220af");
     if (token !== findToken || state.mode !== "find") return;
     findView ??= createFinder({ load, esc, usd, usd0, zips, miles:E.miles, community, pharmacies, storeKey,
-      storeStatus, listed, finderMatch, clinicEvidence, estimate(id, name) {
+      storeStatus, listed, finderMatch, clinicEvidence, offerSave, estimate(id, name, watch) {
         ui.apple = "";
         $("plan").value = myPlan().plan.id;
         const mapCode = parseMapCode(ui.mapCode);
         if (mapCode) {
           state.mode = "have";
           drawMode();
-          startCodeLookup(mapCode, null);
+          ui.codeLookup = null;
+          startCodeLookup(mapCode, null, watch);
           $("eob").tabIndex = -1;
           $("eob").focus();
           $("eob").scrollIntoView({block:"start"});
@@ -3631,7 +3902,7 @@ async function drawFind() {
             const z = known?.z && Object.keys(known.z).length ? known.z : { [cityZip.get(city.toLowerCase()) || fallbackZip]: city || county };
             const clinic = known ? { ...known, z } : { n: row.name, c: city, z, p: "", h: false };
             const owe = E.claim(design, E.newYear(design, mine()), rowKey, row.minPrice).owe;
-            return { clinic, owe, fee: 0, rate: { price: row.minPrice }, referral: row.referral };
+            return { clinic, owe, fee: 0, rate: { price: row.minPrice }, referral: row.referral, watch:codeWatch(plan,year,mapCode,row) };
           });
         }
         const table = await clinicPrices(service.id);
@@ -3642,7 +3913,7 @@ async function drawFind() {
           if (!rate.price || rate.blueCard || clinic.ships) return [];
           const fee = clinic.h && service.hospital ? service.hospital.typical : 0;
           const owe = predict(service, rate.price, plan, design, mine(), fee, { visit: visits.get(row[0]) || 0 }).owe;
-          return [{ clinic, owe, fee, rate, referral: covers(clinic.in, net(plan)) === "referral" }];
+          return [{ clinic, owe, fee, rate, watch:clinicWatch(plan,year,service,clinic.n,rate), referral: covers(clinic.in, net(plan)) === "referral" }];
         });
       }
     });
@@ -3725,6 +3996,7 @@ function wire() {
       <a href="./" target="_blank" rel="noopener">Open online calculator ↗</a>
     </section>
     <div id="care-header"><strong id="care-person"></strong></div>`);
+  $("my-benefits").insertAdjacentHTML("beforebegin", '<details id="saved-care" hidden></details>');
   if (careShortcut) document.title = "BenefitPredict · " + county + " County";
   $("restore-coverage").onclick = () => $("household-offline").click();
   const track = document.createElement("button");
@@ -3880,6 +4152,11 @@ function wire() {
     if (!$("year").contains(document.activeElement)) $("plan").focus();
   });
   $("plan-care-checklist").addEventListener("click", (e) => {
+    const service = e.target.closest("[data-find-clinics]")?.dataset.findClinics;
+    if (service) {
+      openCareLocation("find", {type:"clinic",service});
+      return;
+    }
     const clAddBtn = e.target.closest("[data-cl-add]");
     if (clAddBtn) {
       const id = clAddBtn.dataset.clAdd;
@@ -3984,9 +4261,7 @@ function wire() {
   $("have-plan-summary").addEventListener("click", (e) => {
     if (e.target.closest("[data-track-care]")) return trackCare();
     if (!careOnly && e.target.closest("[data-confirm-plan]")) {
-      const person = currentPerson();
-      person.selectedPlan = ui.apple ? {kind:"apple", id:ui.apple}
-        : {kind:"market", id:mine().plan, year:state.year, csr:mine().csr || ""};
+      confirmEstimatePlan(currentPerson());
       drawMode();
       save();
       return;
@@ -4014,6 +4289,7 @@ function wire() {
     drawFind();
   };
   $("map-care").onchange = e => {
+    ui.codeLookup = null;
     ui.mapCode = "";
     $("map-code").value = "";
     state.item = e.target.value;
@@ -4706,7 +4982,8 @@ try {
   $("status").hidden = true;
   applyActivePersonPlan();
   activateCareView();
-  if (careOnly) state.mode = "have";
+  const updated = await resumeUpdate();
+  if (careOnly && !updated) state.mode = "have";
   fillInputs(); drawPicker("have"); drawPicker("choose"); drawAbout(); wire(); drawMode();
   firstLaunch(careReady(), imported, installIssue);
   if (document.body.classList.contains("household-app") && raw && localSave) $("toggle-hero").click();
@@ -4823,7 +5100,7 @@ function privacySettings() {
     <p>Map searches and distance calculations stay in your browser. Selecting Directions opens Google Maps with the facility address.</p>
     ${temporaryLink ? '<p class="note">You’re viewing a shared link. Your own saved details were left untouched. Check the box below if you want to save this comparison instead.</p>' : ""}
     <label class="check"><input type="checkbox" id="remember" ${savingNow ? "checked" : ""}> Remember my details on this device</label>
-    <p class="small">Saved on this device by default so your entries stay if you refresh. Includes ages, income, pregnancy selection, Apple Health choice, selected examples, care assignments, timing, reward settings, care, providers, pharmacies, travel states, ZIP code and spending. Turn this off on shared devices to remove saved details across all Washington counties and stop saving. The federal tax credit eligibility answer is never saved.</p>
+    <p class="small">Saved on this device by default so your entries stay if you refresh. Includes ages, income, pregnancy selection, Apple Health choice, selected examples, care assignments, timing, reward settings, care, saved provider prices, providers, pharmacies, travel states, ZIP code and spending. Turn this off on shared devices to remove saved details across all Washington counties and stop saving. The federal tax credit eligibility answer is never saved.</p>
     <p class="small">Manage offline access on your plan overview to update county data. Automatic Home Screen setup places an encrypted copy of the selected details in the app’s launch link. It may persist or sync. A separate key cookie expires after 10 minutes. Safari and an installed app can keep separate copies of your details. Remove them in each one. Removing saved details also clears saved workplace prices. Single-plan exports are separate. Manage them in the <a href="/offline/">offline app</a>. Delete downloaded files separately.</p>
     <button class="link" id="forget">Remove saved details</button>
     <p role="status" id="saved"></p><a href="./terms.html">Terms of use</a>`);
@@ -4845,7 +5122,7 @@ function privacySettings() {
         remember = false;
         temporaryLink = false;
       }
-      if (careOnly) drawMode();
+      if (careOnly || state.mode!=="choose") drawMode();
       $("saved").textContent = remember ? "Saving enabled." : "Saved details removed across all counties. Saving disabled on this device.";
     } catch {
       e.target.checked = remember;

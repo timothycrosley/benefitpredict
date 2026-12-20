@@ -19,12 +19,19 @@ const routes = {
 
 const chpwList = "https://individualandfamily.chpw.org/wp-content/uploads/cascade-select/content/provider/prior-authorization/2026/Prior-Authorization-List-and-Utilization-Guidelines-Medical-Surgical.pdf";
 
-function chpwRule(plan, year, item) {
+export function chpwApproval(plan, year, item) {
   if (Number(year) !== 2026 || !item || !plan.name || !isCascadeSelect(plan)) return "";
   const mri = item.id?.startsWith("mri_");
   const therapy = ["pt", "pt_new"].includes(item.id);
   if (!mri && !therapy && !["sleep_home", "sleep_lab", "cpap_machine", "bipap"].includes(item.id)) return "";
-  return `<p class="note"><strong>${therapy
+  return therapy ? "after-12" : "required";
+}
+
+function chpwRule(plan, year, item) {
+  const rule = chpwApproval(plan, year, item);
+  if (!rule) return "";
+  const mri = item.id.startsWith("mri_");
+  return `<p class="note"><strong>${rule === "after-12"
     ? "CHPW lists preapproval after the first 12 physical therapy visits in a calendar year."
     : "CHPW lists this type of care for preapproval."}</strong>
     Check the exact code and date against the

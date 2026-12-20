@@ -4,10 +4,9 @@ const b64 = bytes => btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').re
 const un64 = text => Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0));
 const omitPrivateAnswer = (name, value) => name === 'noFederal' ? undefined : value;
 
-function selectedHousehold(store, downloadStore) {
+function selectedHousehold(store, downloadStore, selected = localStorage.getItem(downloadStore)) {
   const household = JSON.parse(localStorage.getItem(store));
   if (!household?.people?.length) throw Error();
-  const selected = localStorage.getItem(downloadStore);
   if (!selected) return household;
   const person = household.people.find(p => p.id === selected);
   if (!person) throw Error();
@@ -147,9 +146,9 @@ export function cancelInstall() {
   localStorage.removeItem(marker);
 }
 
-export async function prepareInstall({store,downloadStore,remembering}, onExpire) {
-  cancelInstall();
-  const household = selectedHousehold(store, downloadStore);
+export async function sealInstall({store,downloadStore,remembering}, selected) {
+  if (!remembering()) throw Error();
+  const household = selectedHousehold(store, downloadStore, selected);
   const expires = Date.now() + lifetime*1000;
   const json = JSON.stringify({expires,household}, omitPrivateAnswer);
   const compressed = await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
@@ -159,7 +158,21 @@ export async function prepareInstall({store,downloadStore,remembering}, onExpire
   const cipher = await crypto.subtle.encrypt({name:'AES-GCM', iv, additionalData:aad(store)},key,compressed);
   if (iv.length + cipher.byteLength > maxBytes || !remembering()) throw Error();
   const sealed = new Uint8Array([...iv, ...new Uint8Array(cipher)]);
-  const id = await cookieId(sealed);
+  return {encoded:b64(sealed),secret:b64(raw),expires,id:await cookieId(sealed)};
+}
+
+export async function prepareInstall(options, onExpire) {
+  return prepareManifest(await sealInstall(options), options.remembering, onExpire);
+}
+
+// Both setup paths install the same encrypted fragment. Only the standalone
+// app can restore it. The QR receiver never opens the household in the browser.
+export async function prepareManifest({encoded,secret,expires,id}, remembering, onExpire) {
+  if (!remembering() || !Number.isSafeInteger(expires) || expires<=Date.now() ||
+      expires>Date.now()+lifetime*1000+60000 || !/^[\w-]{43}$/.test(secret) ||
+      !encoded || encoded.length>maxEncoded || !/^[\w-]+$/.test(encoded) ||
+      await cookieId(un64(encoded))!==id) throw Error();
+  cancelInstall();
   const scope = new URL('./', location.href);
   const response = await fetch(new URL('household.webmanifest', scope));
   if (!response.ok) throw Error();
@@ -167,12 +180,11 @@ export async function prepareInstall({store,downloadStore,remembering}, onExpire
   manifest.scope = scope.href;
   manifest.id = scope.href + '?care';
   manifest.name = manifest.short_name = 'BenefitPredict';
-  manifest.start_url = scope.href + '?care#install=v1.' + b64(sealed);
+  manifest.start_url = scope.href + '?care#install=v1.' + encoded;
   for (const icon of manifest.icons) icon.src = new URL(icon.src, scope).href;
   if (!remembering()) throw Error();
   try {
     localStorage.setItem(marker,id);
-    const secret = b64(raw);
     setKey(id, secret);
     if (await readKey(id) !== secret || !remembering() || localStorage.getItem(marker) !== id || Date.now() >= expires) throw Error();
     objectURL = URL.createObjectURL(new Blob([JSON.stringify(manifest)],{type:'application/manifest+json'}));

@@ -2916,3 +2916,28 @@ html:has(body.care-only) { scrollbar-gutter: stable; }
 .update-report ul { padding-left:20px; }
 #county-download [data-info] { white-space: pre-line; }
 #county-download [data-update] { width:100%; }
+
+/* Saved provider prices in the household app. */
+#saved-care { margin: 12px 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
+#saved-care summary { font-weight: 700; color: var(--brand); }
+#saved-care p { margin: 8px 0 0; }
+.saved-rate { display: grid; grid-template-columns: minmax(0,1fr) fit-content(44%); gap: 4px 12px; border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; overflow-wrap: anywhere; }
+.saved-rate span { display: block; font-size: 14px; color: var(--muted); }
+.saved-amount { text-align: right; font-variant-numeric: tabular-nums; }
+.saved-amount .rate-rise { color: var(--warn); font-weight: 700; }
+.saved-actions { grid-column: 1/-1; display: flex; gap: 0 14px; flex-wrap: wrap; }
+.saved-actions button, button.save-care { min-height: 40px; font-size: 14px; }
+.saved-actions [data-unwatch] { margin-left: auto; min-width: 40px; color: var(--muted); }
+.saved-amount strong { white-space: nowrap; }
+@media (max-width: 360px) { .saved-actions { column-gap: 8px; } .saved-actions button { font-size: 13px; } }
+
+.update-report .link { min-height: 40px; }
+.update-report.update-success { padding: 10px 14px; color: var(--brand); }
+.cash-choice { display: flex; align-items: flex-start; gap: 10px; padding: 12px 0; cursor: pointer; font-weight: 600; }
+.cash-choice input { flex: none; width: 20px; height: 20px; margin: 2px 0; accent-color: var(--brand); }
+.cash-choice small { display: block; font-weight: 400; color: var(--muted); }
+#qr-send { text-align: center; }
+#qr-send canvas { width: min(100%, 390px, 48vh); height: auto; image-rendering: pixelated; border-radius: 8px; }
+#qr-send p { margin: 8px auto 14px; max-width: 48ch; }
+#qr-send [data-count] { font-variant-numeric: tabular-nums; font-weight: bold; }
+#qr-send button { margin: 4px 8px; min-height: 40px; }

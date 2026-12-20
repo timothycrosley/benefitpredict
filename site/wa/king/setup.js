@@ -1,4 +1,4 @@
-import { prepareInstall, cancelInstall } from './household-transfer.js?v=20261220ad';
+import { prepareInstall, prepareManifest, cancelInstall } from './household-transfer.js?v=20261220ak';
 import { installGuide } from './install-guide.js?v=20261220z';
 
 const slug = new URL('./', location.href).pathname.split('/').at(-2);
@@ -15,6 +15,19 @@ function end(message) {
   status.hidden = false;
 }
 async function start() {
+  if (location.search==='?scan') {
+    if (!remembering()) return end('Turn on saving in Privacy before scanning.');
+    const {scanSetup} = await import('./qr-scan.js?v=20261220ak');
+    scanSetup(slug,status,remembering,async data=>{
+      try {
+        await prepareManifest(data,remembering,expired);
+        ready();
+      } catch {
+        end('Setup failed or expired. Restart from your computer or use an encrypted file.');
+      }
+    });
+    return;
+  }
   // Only a click in this tab may initiate an installation. A copied page
   // address or a restored history entry must never generate another key.
   const requested = Number(sessionStorage.getItem(ticket));
@@ -23,14 +36,21 @@ async function start() {
     end('Setup isn’t active. Return to your plan and choose Manage offline access to start again.');
     return;
   }
-  await prepareInstall({store, downloadStore:store.replace('.v2','.download.v2'), remembering}, () =>
-    end('Setup expired. Return to Manage offline access to prepare a new icon.'));
+  await prepareInstall({store, downloadStore:store.replace('.v2','.download.v2'), remembering}, expired);
+  ready();
+}
+
+function expired() {
+  end('Setup expired. Start again from your plan.');
+}
+function ready() {
   status.hidden = true;
+  if (location.search==='?scan') document.querySelector('h1').textContent = 'Finish setup';
   steps.querySelector('div').innerHTML = installGuide().html;
   steps.hidden = stop.hidden = false;
   stop.onclick = () => {
     cancelInstall();
-    end('Automatic setup canceled. Your offline download is still available in this browser.');
+    end('Automatic setup canceled.');
   };
   window.addEventListener('storage', event => {
     if (!remembering() || event.key === null || (event.key === store && !event.newValue)) {
