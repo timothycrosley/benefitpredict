@@ -88,6 +88,7 @@ async function checkCounties(browser) {
     assert.ok(bytes < 1800000, url+" loaded "+bytes+" bytes of initial JSON");
     const modules = downloads.filter(path=>path.split("?")[0].endsWith(".js")).map(path=>path.split("?")[0]);
     assert.equal(new Set(modules).size,modules.length,"Duplicate JS on "+url);
+    await page.click('.best details.best-details > summary');
     await page.click('.best .plan-guides-bar [data-guide="pharmacy"]');
     await page.waitForSelector("#guide-count");
     assert.doesNotMatch(await page.innerText("#modal-content"),/undefined|Invalid Date|NaN/);
@@ -194,10 +195,16 @@ async function exercise(browser, width, colorScheme) {
   await page.check("#hsaOnly");
   assert.equal(await page.locator("details.plan").count(),3);
   assert.match(await page.innerText(".best h2"),/Regence/);
-  for (const row of await page.locator("details.plan > summary").allInnerTexts()) {
+  assert.match(await page.innerText(".best .best-meta"),/HSA-eligible/);
+  const bestName = await page.innerText(".best h2");
+  for (const row of await page.locator(".plan-wrap:not(.is-best) details.plan > summary").allInnerTexts()) {
     assert.match(row,/Regence/);
     assert.match(row,/HSA-eligible/);
+    assert.ok(!row.includes(bestName), "Top plan should not be duplicated in the list below");
   }
+  const controlsBox = await page.locator(".plan-controls").boundingBox();
+  const bestBox = await page.locator(".panel.best").boundingBox();
+  assert.ok(controlsBox.y + controlsBox.height <= bestBox.y + 4, "Plan filter bar should sit above the top plan");
   await page.selectOption("#metal","Silver");
   await page.waitForSelector("#clear-company-hsa");
   assert.equal(await page.locator(".best").count(),0);
@@ -214,6 +221,7 @@ async function exercise(browser, width, colorScheme) {
     await page.click("#shop-different-plan");
   }
   await page.selectOption("#metal","");
+  await page.click('.best details.best-details > summary');
   await page.click('.best .plan-guides-bar [data-guide="pharmacy"]');
   await page.selectOption("#guide-year","2027");
   await page.selectOption("#guide-plan","87718WA2170004");
@@ -231,6 +239,7 @@ async function exercise(browser, width, colorScheme) {
   assert.match(await regence.innerText(), /Listed in Regence’s pharmacy finder/);
   assert.match(await regence.innerText(), /WALGREENS #0*4157/);
   await page.click("#keep .kept button");
+  await page.click('.best details.best-details > summary');
   await page.click("[data-experience]");
   await page.waitForSelector("#modal-content details[open]");
   await audit(page,"Member experience");
@@ -254,7 +263,10 @@ async function exercise(browser, width, colorScheme) {
   assert.equal(await page.inputValue("#previous-payment"),"240");
   assert.match(await page.textContent("#renewal-cost"),/After aid/);
   await page.keyboard.press("Escape");
+  await page.click("#hh-more > summary");
   await page.fill("#size","2");
+  assert.match(await page.innerText("#hh-summary"), /tax size 2/);
+  await page.click("#hh-more > summary");
   await page.fill("#person-age","34");
   await page.click("#add-person");
   await page.fill("#person-age","36");

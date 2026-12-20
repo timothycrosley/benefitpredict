@@ -8,7 +8,7 @@
     <meta name="description" content="Compare Pacific County marketplace plans, estimate your share of care and explore clinic prices. Free, open source and calculated in your browser." />
     <link rel="icon" href="../king/mark.svg" />
     <link rel="stylesheet" href="../king/styles.css?v=bf31dd30a1" />
-    <link rel="stylesheet" href="../king/family.css?v=20261219b" />
+    <link rel="stylesheet" href="../king/family.css?v=20261219d" />
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://benefitpredict.org/wa/pacific/">
     <meta property="og:title" content="BenefitPredict · Pacific County, WA">
@@ -36,18 +36,13 @@
           <button type="button" id="toggle-hero" class="hero-toggle" aria-expanded="true" aria-controls="household-bar">Collapse banner ▴</button>
         </div>
         <h1 id="calculator-title" tabindex="-1">What could care cost?</h1>
-        <p>Compare marketplace plans, estimate care costs and find local providers.</p>
+        <p class="hero-sub">Compare marketplace plans, estimate care costs and find local providers. <span class="hero-notice">Estimates only — confirm prices and coverage with your insurer and provider. <a href="./terms.html">Terms</a></span></p>
         <section id="household-bar" class="household-bar" aria-label="Household income">
           <div class="hh-income-row">
             <div class="hh-field hh-income-field">
               <label for="income">2027 household income (MAGI)</label>
               <div class="money"><input id="income" type="number" min="0" step="any" inputmode="decimal" placeholder="Optional" aria-describedby="income-hint" /></div>
               <p class="hint" id="income-hint">Expected annual <a target="_blank" rel="noopener noreferrer" href="https://www.healthcare.gov/income-and-household-information/how-to-report/">modified adjusted gross income</a>. Applies to everyone.</p>
-            </div>
-            <div class="hh-field hh-size-field">
-              <label for="size">Tax household size</label>
-              <input id="size" type="number" min="1" max="12" inputmode="numeric" aria-describedby="size-hint" />
-              <p class="hint" id="size-hint">People on your tax return</p>
             </div>
             <div class="hh-summary-col">
               <div id="hh-summary" class="hh-summary small" aria-live="polite"></div>
@@ -56,14 +51,19 @@
           </div>
           <input id="ages" type="hidden" />
           <p class="note" id="input-error" role="alert" hidden></p>
-          <div id="medicare" class="note" hidden>Someone is 65 or older. Remove anyone on <a href="https://www.healthcare.gov/medicare/" target="_blank" rel="noopener noreferrer">Medicare</a> or switch their coverage below. Keep tax household members in Tax household size. We hold back savings until you confirm.
+          <div id="medicare" class="note" hidden>Someone is 65 or older. Remove anyone on <a href="https://www.healthcare.gov/medicare/" target="_blank" rel="noopener noreferrer">Medicare</a> or switch their coverage below. Keep tax household members in <button type="button" class="link inline-link" id="open-tax-size">Tax household size</button> under Less common situations. We hold back savings until you confirm.
             <label class="check"><input id="medicare-clear" type="checkbox"> Nobody shopping for marketplace coverage has Medicare or qualifies for premium-free Part A</label>
           </div>
           <p id="partial-year" class="note" hidden>Partial year selected. Check the number of visits and prescription fills below.</p>
           <div class="hh-bar-foot">
             <details id="hh-more" class="hh-less-common">
-              <summary>Less common situations <span class="muted small">(partial year, job offer, tax credit rules)</span></summary>
+              <summary>Less common situations <span class="muted small">(tax household size, partial year, job offer, tax credit rules)</span> <span id="hh-more-badge" class="filter-badge" hidden></span></summary>
               <div class="hh-more-grid">
+                <div id="tax-size-box" class="hh-more-box">
+                  <label for="size"><strong>Different tax household size?</strong> People on your tax return</label>
+                  <input id="size" type="number" min="1" max="12" inputmode="numeric" placeholder="Auto (1)" aria-describedby="size-hint" />
+                  <p class="hint" id="size-hint">Leave blank to match the people added below. Only raise this if someone on your tax return isn’t listed (for example, a spouse on Medicare).</p>
+                </div>
                 <div id="coverage-period" class="hh-more-box">
                   <label for="months"><strong>Starting after January?</strong> Coverage starts in 2027</label>
                   <select id="months"></select>
@@ -138,15 +138,16 @@
           <ul id="rc-results" class="wp-results" hidden></ul>
         </div>
       </div>
-      <div class="mode-toolbar">
-        <div class="modes" role="group" aria-label="What do you need?">
-          <button type="button" data-mode="choose"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h7v16H3zM14 4h7v16h-7zM6 9h1m10 0h1M6 13h1m10 0h1"/></svg><span>Shop for plans</span></button>
-          <button type="button" data-mode="have"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v19l-4-2-3 2-3-2-4 2zM9 8h6m-6 4h6m-6 4h3"/></svg><span>Estimate <span class="wide-label">care </span>costs</span></button>
-          <button type="button" data-mode="find"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>Find care</button>
+      <div id="workspace" class="workspace">
+        <div class="mode-toolbar">
+          <div class="modes" role="group" aria-label="What do you need?">
+            <button type="button" data-mode="choose"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h7v16H3zM14 4h7v16h-7zM6 9h1m10 0h1M6 13h1m10 0h1"/></svg><span>Shop for plans</span></button>
+            <button type="button" data-mode="have"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v19l-4-2-3 2-3-2-4 2zM9 8h6m-6 4h6m-6 4h3"/></svg><span>Estimate <span class="wide-label">care </span>costs</span></button>
+            <button type="button" data-mode="find"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>Find care</button>
+          </div>
+          <aside class="notice workspace-notice"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 1 0 0 20M12 11v5m0-9v.5"/></svg><span>Estimates only. Confirm prices and coverage with your insurer and provider. <a href="./terms.html">Terms</a></span></aside>
         </div>
-        <aside class="notice"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 1 0 0 20M12 11v5m0-9v.5"/></svg><span>Estimates only. Confirm prices and coverage with your insurer and provider. <a href="./terms.html">Terms</a></span></aside>
-      </div>
-      <div class="resources" hidden>
+        <div class="resources" hidden>
         <nav aria-label="Coverage guides" id="guides" hidden>
           <button type="button" data-guide="highlights"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 2 3 6.5 7 1-5 5 1.2 7-6.2-3.4-6.2 3.4 1.2-7-5-5 7-1Z"/></svg>Plan highlights</button>
           <button type="button" data-guide="areas"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 22S4 14 4 10a8 8 0 1 1 16 0c0 4-8 12-8 12ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg>Care locations</button>
@@ -267,7 +268,7 @@
 
       <!-- I'm choosing a plan -->
       <nav id="steps" aria-label="Jump to comparison step" hidden>
-        <a href="#care-h">Care</a><a href="#keep-h">Network</a><a href="#plans">Plans</a><a href="#filters">Filters</a>
+        <a href="#care-h">Care</a><a href="#keep-h">Network</a><a href="#plans">Plans</a>
       </nav>
       <div id="choose" class="split choose" hidden>
         <div>
@@ -368,6 +369,7 @@
         </div>
         <p class="small muted" id="map-source"></p>
       </section>
+      </div>
       <a id="peek" class="peek" href="#plans" hidden></a>
       <section id="hh-total-full" class="panel hh-total-full" aria-label="Whole-household 2027 estimate" aria-live="polite" hidden></section>
     </main>
@@ -399,6 +401,6 @@
       <form method="dialog"><h2 id="modal-title"></h2><button aria-label="Close">×</button></form>
       <div id="modal-content"></div>
     </dialog>
-    <script type="module" src="../king/app.js?v=20261219c"></script>
+    <script type="module" src="../king/app.js?v=20261219d"></script>
   </body>
 </html>

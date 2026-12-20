@@ -94,19 +94,21 @@ export function openGuidedWizard({ state, items, modal, onUpdate, onFinish }) {
       return `<li><b>${esc(personLabel(p, i))}</b> (age ${p.age}) → <span class="tag">${esc(badge)}</span></li>`;
     }).join("");
 
+    const customSize = baseSize > state.people.length;
     return `
       <p class="small muted">Household income determines Apple Health eligibility, federal tax credits, and Washington Cascade Care Savings for everyone.</p>
-      <div class="inputs">
-        <div class="field">
-          <label for="wiz-income">2027 household income (MAGI)</label>
-          <div class="money"><input id="wiz-income" type="number" min="0" step="any" inputmode="decimal" value="${esc(state.income)}" placeholder="Optional (leave blank for full prices)" /></div>
-        </div>
-        <div class="field">
-          <label for="wiz-size">Tax household size</label>
-          <input id="wiz-size" type="number" min="${state.people.length}" max="12" inputmode="numeric" value="${baseSize}" />
-          <p class="hint">Everyone on your tax return</p>
-        </div>
+      <div class="field">
+        <label for="wiz-income">2027 household income (MAGI)</label>
+        <div class="money"><input id="wiz-income" type="number" min="0" step="any" inputmode="decimal" value="${esc(state.income)}" placeholder="Optional (leave blank for full prices)" /></div>
       </div>
+      <details class="wiz-tax-size"${customSize ? " open" : ""} style="margin-top:10px">
+        <summary class="small">More people on your tax return than listed above? <span class="muted">(currently ${baseSize})</span></summary>
+        <div class="field" style="margin-top:8px">
+          <label for="wiz-size">Tax household size</label>
+          <input id="wiz-size" type="number" min="${state.people.length}" max="12" inputmode="numeric" value="${customSize ? baseSize : ""}" placeholder="Auto (${state.people.length})" />
+          <p class="hint">Leave blank to match the ${state.people.length} ${state.people.length === 1 ? "person" : "people"} listed in Step 1.</p>
+        </div>
+      </details>
       <div id="wiz-fpl-live" style="margin-top:14px">
         ${fpl != null ? fplThermometer({ fpl, hasKids, hasPregnant }) : '<p class="small muted">Enter an annual income above to see your eligibility gauge, or leave blank to compare full prices.</p>'}
       </div>
@@ -322,7 +324,10 @@ export function openGuidedWizard({ state, items, modal, onUpdate, onFinish }) {
     };
     const sizeEl = root.querySelector("#wiz-size");
     if (sizeEl) sizeEl.oninput = (e) => {
-      state.size = Math.min(12, Math.max(state.people.length, Number(e.target.value) || state.people.length));
+      const raw = e.target.value.trim();
+      state.size = raw === "" ? state.people.length : Math.min(12, Math.max(state.people.length, Number(raw) || state.people.length));
+      const note = root.querySelector(".wiz-tax-size summary span");
+      if (note) note.textContent = `(currently ${state.size})`;
       onUpdate();
       if (incEl) incEl.dispatchEvent(new Event("input"));
     };
