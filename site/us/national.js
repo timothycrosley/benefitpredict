@@ -319,6 +319,8 @@ function resetLocation() {
   $('standardDesigns').open = false;
   $('standardDesigns').hidden = true;
   $('standardDesigns').querySelector('div').replaceChildren();
+  showHistorical2026 = false;
+  $('historicalGate').hidden = true;
   benefitQuery.value = '';
   $('prevention').open = $('filing').open = false;
   premiumQuotes.clear();
@@ -1234,8 +1236,29 @@ function hide(message) {
   $('findPharmacy').hidden = true;
   $('saveLocal').disabled = true;
   $('workspace').hidden = true;
+  $('historicalGate').hidden = true;
   $('status').textContent = message;
   $('cards').replaceChildren();
+}
+
+let showHistorical2026 = false;
+function is2027EstimateFirst() {
+  return (
+    yearNow === 2026 &&
+    !archive &&
+    !hasSupplement(state.value) &&
+    (!$('currentPremiums').hidden || !$('standardDesigns').hidden)
+  );
+}
+function syncHistoricalGate() {
+  const gated = is2027EstimateFirst();
+  $('historicalGate').hidden = !gated;
+  if (!gated) return false;
+  $('toggleHistorical').textContent = showHistorical2026
+    ? 'Hide 2026 plans'
+    : 'Show 2026 plans (last year, for reference)';
+  $('toggleHistorical').setAttribute('aria-expanded', String(showHistorical2026));
+  return !showHistorical2026;
 }
 
 let rareBenefits = new Set();
@@ -1583,8 +1606,10 @@ function render() {
   }
   priced = local;
   $('saveLocal').disabled = (!local.length && !noShoppers) || restoring || error;
-  $('workspace').hidden = false;
-  $('findPharmacy').hidden = false;
+  if (selected.size || restoring) showHistorical2026 = true;
+  const hideFor2027First = syncHistoricalGate();
+  $('workspace').hidden = hideFor2027First;
+  $('findPharmacy').hidden = hideFor2027First;
   $('modes').querySelector('.modeFull').textContent = 'Compare ' + yearNow + ' plans';
   $('expectedTitle').textContent = 'Expected care in ' + yearNow;
   $('scenarioChoices').hidden = $('presets').hidden;
@@ -3220,7 +3245,7 @@ async function load(file) {
   return response.json();
 }
 
-$('currentPremiums').ontoggle = () => {
+function loadCurrentPremiums() {
   const panel = $('currentPremiums');
   const target = panel.querySelector('div');
   if (!panel.open || panel.hidden || target.querySelector('input')) return;
@@ -3233,9 +3258,10 @@ $('currentPremiums').ontoggle = () => {
     .catch(() => {
       slot.textContent = 'Unable to load 2027 premiums. Close and reopen to retry.';
     });
-};
+}
+$('currentPremiums').ontoggle = loadCurrentPremiums;
 
-$('standardDesigns').ontoggle = () => {
+function loadStandardDesigns() {
   const panel = $('standardDesigns');
   const target = panel.querySelector('div');
   if (!panel.open || panel.hidden || target.querySelector('select, ul')) return;
@@ -3249,6 +3275,15 @@ $('standardDesigns').ontoggle = () => {
     .catch(() => {
       slot.textContent = 'Unable to load 2027 information. Close and reopen to retry.';
     });
+}
+$('standardDesigns').ontoggle = loadStandardDesigns;
+
+$('toggleHistorical').onclick = () => {
+  showHistorical2026 = !showHistorical2026;
+  const hideFor2027First = syncHistoricalGate();
+  $('workspace').hidden = hideFor2027First;
+  $('findPharmacy').hidden = hideFor2027First;
+  if (!hideFor2027First) $('workspace').scrollIntoView({ block: 'nearest' });
 };
 
 $('privacyLink').onclick = () => {
@@ -3443,6 +3478,15 @@ async function selectCounty(postal = '') {
             : state.value === 'MN'
               ? '2027 Minnesota · Insurers and Silver premiums in ' + counties[id][0]
               : '2027 Connecticut · Compare standard care costs and county premium examples';
+  if (!archive && !hasSupplement(state.value) && states[state.value][1] === 2026) {
+    if (!$('standardDesigns').hidden) {
+      $('standardDesigns').open = true;
+      loadStandardDesigns();
+    } else if (!$('currentPremiums').hidden) {
+      $('currentPremiums').open = true;
+      loadCurrentPremiums();
+    }
+  }
   const [name, region, file] = counties[id];
   try {
     const catalog = load(currentSupplement() ? state.value + '27/' + id : state.value + '/' + file);
@@ -3523,7 +3567,13 @@ async function selectCounty(postal = '') {
       homeZips.start(id, plans, area);
       if (!zip.value) focusLocation(zip);
     }
-    document.title = name + ', ' + state.value + ' · ' + data.year + ' plans · BenefitPredict';
+    document.title =
+      name +
+      ', ' +
+      state.value +
+      ' · ' +
+      (is2027EstimateFirst() ? '2027 estimates & 2026 reference plans' : data.year + ' plans') +
+      ' · BenefitPredict';
     resetFilters();
     $('presets').hidden = !plans.some((p) => Object.keys(p.benefits).length);
     $('presets').open = false;

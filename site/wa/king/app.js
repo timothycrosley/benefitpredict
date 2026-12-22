@@ -31,6 +31,7 @@ import {cleanWatches,watchKey,clinicWatch,codeWatch,rateMoney,increased,changeTe
 import { householdOffline } from "./household-offline.js?v=1cb33babf6";
 import { cancelInstall, receiveInstall } from "./household-transfer.js?v=7ae840799b";
 import { waJson } from "../data-base.js?v=6d6d09de78";
+import { cleanCodeGroupLabel, looksLikeCodeQuery, searchServices } from "./care-search.js";
 
 const county = document.body.dataset.county || "King";
 const countySlug = county.toLowerCase().replaceAll(" ", "-");
@@ -97,7 +98,7 @@ let state = {
   family: cleanFamily(null, {}), people: [createPerson({ id: "p1", age: 40 }, 0)], activePersonId: "p1", ages: "40", income: "", size: 1, care: { ...quick["Mostly healthy"] }, keep: [], travel: [], listedOnly: false, includeFinders: false, sort: "total", metal: "", market: "", insurer: "", hsaOnly: false, level: "mid",
 };
 // Session controls. Only the pregnancy selection can be saved locally.
-const ui = { group: { have: "", choose: "" }, query: { have: "", choose: "" }, clinicQuery: "", miles: "", moreClinics: 0, morePlans: false, keepQuery: "", keepAll: true, noFederal: false, pregnant: false, pregnantAge: null, pregnancyEnded: false, apple: "", chooseGroup: "", travelOpen: false, filtersOpen: false, codeLookup: null, mapCode: "", rcSearch: { loading: false, results: [], error: "", query: "" }, rcRate: null };
+const ui = { group: { have: "", choose: "" }, query: { have: "", choose: "" }, clinicQuery: "", miles: "", moreClinics: 0, morePlans: false, keepQuery: "", keepAll: true, noFederal: false, pregnant: false, pregnantAge: null, pregnancyEnded: false, apple: "", chooseGroup: "", travelOpen: false, filtersOpen: false, codeLookup: null, mapCode: "", rcSearch: { loading: false, results: [], error: "", query: "" }, rcRate: null, rankedTop: null, userPickedPlan: false };
 const codeReader = createCodeReader({ local: ["localhost", "127.0.0.1"].includes(location.hostname) });
 let curatedCodes = new Set();
 const parseMapCode = text => parseCodeQuery(String(text || "").split("·")[0]);
@@ -574,31 +575,8 @@ function drawPicker(where) {
   drawOptions(where);
 }
 
-// Keep the strength and unit together, including decimal doses like 2.5 mg.
-function searchText(text) {
-  return text.toLowerCase().replace(/(\d+(?:\.\d+)?)\s*(mcg|mg|ml|g)\b/g,
-    (_, dose, unit) => dose.replace(".", "point") + unit);
-}
-
 function search(query, group) {
-  const words = searchText(query).split(/[^a-z0-9]+/).filter(Boolean);
-  return [...items.values()]
-    .filter((it) => (words.length ? true : !group || it.group === group))
-    .map((it) => {
-      const name = searchText(it.name);
-      const rest = searchText(`${it.words || ""} ${(it.codes || []).join(" ")} ${care.groups[it.group]}`);
-      let score = 0;
-      for (const w of words) {
-        const at = new RegExp(`(^|[^a-z0-9])${w}`);
-        const points = at.test(name) ? 3 : at.test(rest) ? 1 : 0;
-        if (!points) return null;
-        score += points;
-      }
-      return { it, score };
-    })
-    .filter(Boolean)
-    .sort((a, b) => b.score - a.score)
-    .map(({ it }) => it);
+  return searchServices(query, group, items.values(), care.groups);
 }
 
 function drawOptions(where) {
@@ -636,14 +614,17 @@ function drawOptions(where) {
   const canCode = !(where === "have" && (ui.apple || isMedicare(currentPerson())));
   if (canCode && query.length >= 2) {
     const exactCode = parseCodeQuery(query);
-    const r2Matches = searchIndex(codeReader.getIndex(), query, { limit: 12, excludeCodes: curatedCodes });
+    const showCodeRows = Boolean(exactCode || looksLikeCodeQuery(query) || !found.length);
+    const r2Matches = showCodeRows ? searchIndex(codeReader.getIndex(), query, { limit: 12, excludeCodes: curatedCodes }) : [];
     if (r2Matches.length) {
       if (!found.length) list.innerHTML = "";
       list.insertAdjacentHTML("beforeend", r2Matches.map(m => {
         const cid = "code:" + m.code;
         const pressed = where === "have" ? ui.codeLookup?.code === m.code : Boolean(state.care[cid]);
         const mark = where === "choose" ? `<span class="mark">${state.care[cid] ? `✓ ${state.care[cid]}` : "+ Add"}</span>` : "";
-        return `<li><button type="button" data-r2-code="${esc(m.code)}" aria-pressed="${pressed}"><span>${esc(m.name)} <small class="muted">${esc(m.code)}</small></span>${mark}</button></li>`;
+        const label = cleanCodeGroupLabel(m.name);
+        const text = label ? `${esc(label)} <small class="muted">· Billing code ${esc(m.code)}</small>` : `Billing code ${esc(m.code)}`;
+        return `<li><button type="button" data-r2-code="${esc(m.code)}" aria-pressed="${pressed}"><span>${text}</span>${mark}</button></li>`;
       }).join(""));
     } else if (exactCode && !curatedCodes.has(exactCode)) {
       if (!found.length) list.innerHTML = "";
@@ -1866,14 +1847,23 @@ function drawPlanYearEstimate(person) {
   const scale = { min: scaleMin, max: scaleMax, span: Math.max(1, scaleMax - scaleMin) };
   const whoLabel = members.length > 1 ? ` (${members.map(m => personLabel(m, state.people.findIndex(x => x.id === m.id))).join(" & ")})` : "";
 
+  const creditTypes = [];
+  const creditNotes = [];
+  if (row.savings.credit) {
+    creditTypes.push("tax credit");
+    creditNotes.push(`${usd(row.savings.credit)}/mo federal tax credit (${usd(row.savings.credit * row.months)} total)`);
+  }
+  if (row.savings.state) {
+    creditTypes.push("Cascade Care Savings");
+    creditNotes.push(`${usd(row.savings.state)}/mo Cascade Care Savings (${usd(row.savings.state * row.months)} total)`);
+  }
+  const afterLabel = creditTypes.length ? ` after ${creditTypes.join(" & ")}` : "";
   box.hidden = false;
   box.innerHTML = `<h2>Estimated 2027 cost · ${esc(planLabel(plan))}${esc(whoLabel)}</h2>
     ${rangeBar({ best: leastTotal, expected: estTotal, worst: mostTotal }, scale, { showLabels: true })}
     ${costCompositionBar({ premium: row.premium, paid: paidSoFar, remaining: remEst, reward: row.reward, usd0 })}
     <table class="lines" style="margin-top:12px"><tbody>
-      <tr><th scope="row">Plan premiums (${usd(row.monthly)}/mo × ${row.months} mo)</th><td>${usd(row.premium)}</td></tr>
-      ${row.savings.credit ? `<tr class="sub"><th scope="row">Includes federal tax credit</th><td>−${usd(row.savings.credit * row.months)}</td></tr>` : ""}
-      ${row.savings.state ? `<tr class="sub"><th scope="row">Includes Cascade Care Savings</th><td>−${usd(row.savings.state * row.months)}</td></tr>` : ""}
+      <tr><th scope="row">Plan premiums (${usd(row.monthly)}/mo${afterLabel} × ${row.months} mo)${creditNotes.length ? `<br><span class="muted small">Includes ${creditNotes.join(" · ")}</span>` : ""}</th><td>${usd(row.premium)}</td></tr>
       <tr><th scope="row">Care already paid this year</th><td>${usd(paidSoFar)}</td></tr>
       <tr><th scope="row">Estimated remaining care (${remBasket.reduce((s, b) => s + b.qty, 0)} remaining)</th><td>${usd(remEst)}</td></tr>
       ${row.reward ? `<tr><th scope="row">Estimated plan rewards</th><td>−${usd(row.reward)}</td></tr>` : ""}
@@ -3560,9 +3550,10 @@ function drawChoose() {
   if (!rows.length) { root.innerHTML = `${head}<div class="panel"><h2>No plans match</h2><p>${state.insurer || state.hsaOnly || state.market ? "Try another insurer, market, level or HSA setting." : state.travel.length ? "We couldn’t verify routine care in every selected state with these filters. Other plans may offer care there. Remove a state or check the insurer’s directory." : state.listedOnly ? "Network data not available for this state across all selected pharmacies and filters. Turn off the pharmacy filter to include unverified plans." : "Change the level to see more plans."}</p>${state.insurer || state.hsaOnly || state.market ? '<button class="link" type="button" id="clear-company-hsa">Clear insurer, market and HSA filters</button>' : ""}</div>`; return; }
 
   const best = rows[0];
+  ui.rankedTop = { id: best.plan.id, year: 2027, csr: best.plan.csr === "standard" ? (best.help.csr || "") : "" };
   const eligible = rows.find(r => r.plan.hsa);
   $("hsa-result").textContent = best.months < 12 ? "Only available for a full year." : eligible ? hsaText(eligible) && planLabel(eligible.plan) + " · " + hsaText(eligible) : "No HSA plans in these results.";
-  const reason = { total: "Lowest estimated cost for the care you entered", fit: "Most matches", best: state.rewards ? "Lowest net annual cost before care (least)" : "Lowest annual premium (least)", worst: "Lowest maximum cost", monthly: "Lowest monthly premium" }[state.sort];
+  const reason = { total: "Lowest estimated cost among plans", fit: "Most matches", best: state.rewards ? "Lowest net annual cost among plans (least)" : "Lowest annual premium among plans (least)", worst: "Lowest maximum cost among plans", monthly: "Lowest monthly premium among plans" }[state.sort];
   const key = ["monthly","fit"].includes(state.sort) ? "total" : state.sort;
   const annual = state.sort === "best" ? planLeast(best) : best[key];
   const gross = state.sort === "best" ? best.premium : best.gross[key];
@@ -3610,18 +3601,12 @@ function drawChoose() {
     return `<button type="button" class="plan-row-select${multiMarket ? " for-person" : ""}" ${target} aria-label="${esc(label)} · ${esc(name)}" title="${esc(label)}">${esc(label)}</button>`;
   };
   const listHtml = shown.map(r => planRow(r, scale, selectButtons, selectRow));
-  if (showUninsured) {
-    listHtml.push(uninsuredRow(uninsured, scale, selectRow, selectButtons));
-    // Keep uninsured placed in expected-cost order when sorting by total/best/monthly, or at bottom for worst/fit.
-    if (["total", "best", "monthly"].includes(state.sort)) {
-      const uninsuredVal = state.sort === "monthly" || state.sort === "best" ? 0 : uninsured.expected;
-      const insertAt = shown.findIndex(r => r[state.sort] > uninsuredVal);
-      if (insertAt >= 0) {
-        listHtml.pop();
-        listHtml.splice(insertAt, 0, uninsuredRow(uninsured, scale, selectRow, selectButtons));
-      }
-    }
-  }
+  const uninsuredSection = showUninsured
+    ? `<div class="uninsured-reference" aria-label="Uninsured reference">
+        <p class="uninsured-ref-note small"><strong>For reference only · Not a health plan</strong> — Going uninsured has no cap on medical costs. A single emergency or hospital stay can cost tens of thousands of dollars.</p>
+        ${uninsuredRow(uninsured, scale, selectRow, selectButtons)}
+      </div>`
+    : "";
   const bestSv = memberSurveySummary(marketplace, best.plan, 2027);
   const bestTags = [best.plan.metal, best.plan.hsa && "HSA-eligible", best.plan.offExchange && "Off-exchange"].filter(Boolean).join(" · ");
   const bestCard = `<div class="plan-wrap is-best">
@@ -3678,6 +3663,7 @@ function drawChoose() {
   root.innerHTML = `${groupBar}${head}${scaleKey}${bestCard}
     ${listHtml.join("")}
     ${rows.length > shownTotal ? `<button type="button" class="link" data-all>Show all ${plural(rows.length, "plan")}</button>` : ""}
+    ${uninsuredSection}
     <p class="small muted">Least is annual premiums (after any rewards) if you need no paid care. Estimated adds your selected care. Most adds the modeled household out-of-pocket limit and estimated uncovered costs to premiums. Uninsured has no out-of-pocket limit (unbounded). Additional noncovered or out-of-network bills can exceed insured limits. Estimates only — confirm prices and coverage with your insurer and provider. <a href="./terms.html">Terms</a></p>
     ${help.medicareCheck || help.medicaid || help.nobodyLeft ? "" : `<div class="panel" style="margin-top:16px"><p>Ready to enroll? Marketplace plans sign up on <a href="https://www.wahealthplanfinder.org">Washington Healthplanfinder</a>; off-exchange plans enroll directly with the insurer.</p></div>`}`;
   updateSelection();
@@ -4014,18 +4000,26 @@ async function drawFind() {
   $("map-count").textContent = "Finding places…";
   // The public map has commercial schedules, even when a different kind
   // of coverage is active. Never imply those prices belong to that person.
+  let mapHeading = $("map-heading");
+  if (!mapHeading) {
+    mapHeading = document.createElement("h2");
+    mapHeading.id = "map-heading";
+    mapHeading.className = "map-heading";
+    $("find").prepend(mapHeading);
+  }
   let mapCoverage = $("map-coverage");
   if (!mapCoverage) {
     mapCoverage = document.createElement("p");
     mapCoverage.id = "map-coverage";
     mapCoverage.className = "note";
-    $("find").prepend(mapCoverage);
+    mapHeading.after(mapCoverage);
   }
   const person = currentPerson();
   const apple = personAppleEligible(person);
   const direct=person.coverage==="workplace" || person.coverage==="none";
   if (isMedicare(person) || apple || direct) {
     const coverage=apple ? "appleMember" : person.coverage;
+    mapHeading.textContent = `Find care · ${activePlanTitle(person)}`;
     mapCoverage.hidden=false;
     if(apple) mapCoverage.innerHTML='<a href="../apple-health/">Apple Health directories</a> · Confirm participation with your plan.';
     else if(isMedicare(person)) mapCoverage.innerHTML=medicareDirectory;
@@ -4062,6 +4056,7 @@ async function drawFind() {
   }
   mapCoverage.hidden = true;
   const { plan, design: baseDesign } = myPlan();
+  mapHeading.textContent = `Find care · ${state.year} ${planLabel(plan)}`;
   const st = activeFamilyStanding(plan, baseDesign);
   const design = st.effectiveDesign;
   const current = items.get(state.item);
@@ -4395,7 +4390,14 @@ function wire() {
   };
   document.querySelector(".modes").addEventListener("click", (e) => {
     const mode = e.target.closest("[data-mode]")?.dataset.mode;
-    if (mode) { state.mode = mode; drawMode(); }
+    if (!mode) return;
+    if (mode === "find" && state.mode === "choose" && ui.rankedTop && !ui.userPickedPlan && !currentPerson().selectedPlan && currentPerson().coverage === "market" && !ui.apple) {
+      state.year = ui.rankedTop.year;
+      setMine({ plan: ui.rankedTop.id, csr: ui.rankedTop.csr, firstVisits: [], visits: {}, rxDeductible: 0 }, ui.rankedTop.year);
+      fillInputs();
+    }
+    state.mode = mode;
+    drawMode();
   });
   function changePlan(id) {
     ui.apple = "";
@@ -4408,6 +4410,7 @@ function wire() {
     }
   }
   $("plan").addEventListener("change", e => {
+    ui.userPickedPlan = true;
     ui.apple = appleId(e.target.value);
     const person = currentPerson();
     if (!ui.apple) {
@@ -4596,8 +4599,9 @@ function wire() {
     } else $("year-note").textContent = "";
     fillInputs();
   }
-  $("map-year").onchange = e => { changeYear(Number(e.target.value)); drawFind(); };
+  $("map-year").onchange = e => { ui.userPickedPlan = true; changeYear(Number(e.target.value)); drawFind(); };
   $("map-plan").onchange = e => {
+    ui.userPickedPlan = true;
     changePlan(e.target.value);
     drawFind();
   };
@@ -4614,7 +4618,10 @@ function wire() {
     const dl = $("map-code-list");
     if (!dl) return;
     const matches = searchIndex(codeReader.getIndex(), val, { limit: 15 });
-    dl.innerHTML = matches.map(m => `<option value="${esc(m.code)} · ${esc(m.name)}"></option>`).join("");
+    dl.innerHTML = matches.map(m => {
+      const label = cleanCodeGroupLabel(m.name);
+      return `<option value="${esc(m.code)}${label ? ` · ${esc(label)}` : ""}"></option>`;
+    }).join("");
   }
   $("map-code").oninput = e => {
     ui.mapCode = e.target.value;

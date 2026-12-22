@@ -754,3 +754,6 @@ dialog:has(.community) { width: min(94%, 640px); }
 .apple-list li { margin: 4px 0; }
 .best a.estimate-plan { display: inline-block; text-decoration: none; color: #093e39; }
 .best .cite { color: inherit; opacity: .85; }
+.uninsured-reference { margin-top: 20px; padding-top: 14px; border-top: 1px dashed var(--line); }
+.uninsured-ref-note { margin: 0 0 10px; color: var(--muted); }
+.map-heading { margin: 0 0 10px; font-size: 1.05rem; }
