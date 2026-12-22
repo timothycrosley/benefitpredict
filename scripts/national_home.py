@@ -14,7 +14,7 @@ def description(code, year, plans, drugs, stores, doctors):
     if code == "WA":
         return "2027 plans, premiums and clinic prices · Washington calculator"
     if year == 2026:
-        return "2027 county estimates · 2026 plan comparison"
+        return "2027 estimates · 2026 plans for reference"
     if code == "CO":
         return f"2027 · {plans} plans · County estimates and personal quotes"
     if code == "DC":
@@ -90,7 +90,11 @@ def tiles(report):
             row = rows.pop(code)
             plans = number(row[9])
             band = 1 if plans < 50 else 2 if plans < 100 else 3 if plans < 200 else 4
-            label = f"{escape(row[0])} · {row[9]} plans · {row[7]}"
+            label = (
+                f"{escape(row[0])} · 2027 estimates · {row[9]} plans (2026 reference)"
+                if row[7] == "2026"
+                else f"{escape(row[0])} · {row[9]} plans · {row[7]}"
+            )
             links.append(
                 f'            <a href="{target(code)}" class="band{band}" '
                 f'style="grid-area:{y}/{x}" aria-label="{label}">{code}</a>'

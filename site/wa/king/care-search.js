@@ -39,11 +39,14 @@ export function editDistance(a, b, max = 2) {
   return prev[lb];
 }
 
+const ALPHA_WORD = /^[a-z]+$/;
+
+/** Fuzzy match restricted to purely alphabetic words (never billing codes or numeric doses). */
 export function fuzzyTokenMatch(queryWord, targetTokens) {
-  if (queryWord.length < 4) return false;
+  if (queryWord.length < 4 || !ALPHA_WORD.test(queryWord)) return false;
   const maxDist = queryWord.length >= 7 ? 2 : 1;
   for (const tok of targetTokens) {
-    if (tok.length < 4) continue;
+    if (tok.length < 4 || !ALPHA_WORD.test(tok)) continue;
     if (Math.abs(tok.length - queryWord.length) > maxDist) continue;
     // Require matching first letter or adjacent transposition of first two letters to avoid noisy hits.
     const sameStart =
@@ -77,22 +80,36 @@ const SYMPTOM_SYNONYMS = [
   { phrases: ["sick visit", "flu", "sore throat", "ear infection", "uti", "fever"], ids: ["urgent", "virtual", "pcp", "urine"] },
 ];
 
+function phraseMatchesTokens(qWords, phrase) {
+  const pWords = phrase.split(" ");
+  if (pWords.length === 1) {
+    const pw = pWords[0];
+    return qWords.some((qw) => qw === pw || (pw.length >= 5 && fuzzyTokenMatch(qw, [pw])));
+  }
+  if (qWords.length < pWords.length) return false;
+  for (let i = 0; i <= qWords.length - pWords.length; i++) {
+    let ok = true;
+    for (let j = 0; j < pWords.length; j++) {
+      const qw = qWords[i + j];
+      const pw = pWords[j];
+      if (qw !== pw && !(pw.length >= 4 && fuzzyTokenMatch(qw, [pw]))) {
+        ok = false;
+        break;
+      }
+    }
+    if (ok) return true;
+  }
+  return false;
+}
+
 export function synonymIdsForQuery(query) {
   const norm = searchText(query).trim();
-  if (norm.length < 2) return new Set();
   const qWords = norm.split(/[^a-z0-9]+/).filter(Boolean);
+  if (!qWords.length) return new Set();
   const hits = new Set();
   for (const entry of SYMPTOM_SYNONYMS) {
-    for (const phrase of entry.phrases) {
-      if (norm === phrase || norm.includes(phrase) || (norm.length >= 4 && phrase.startsWith(norm))) {
-        for (const id of entry.ids) hits.add(id);
-        break;
-      }
-      const pWords = phrase.split(" ");
-      if (qWords.length === pWords.length && qWords.every((w, i) => w === pWords[i] || fuzzyTokenMatch(w, [pWords[i]]))) {
-        for (const id of entry.ids) hits.add(id);
-        break;
-      }
+    if (entry.phrases.some((phrase) => phraseMatchesTokens(qWords, phrase))) {
+      for (const id of entry.ids) hits.add(id);
     }
   }
   return hits;
@@ -100,38 +117,42 @@ export function synonymIdsForQuery(query) {
 
 export function searchServices(query, group, itemList, groupNames = {}) {
   const words = searchText(query).split(/[^a-z0-9]+/).filter(Boolean);
-  const synIds = words.length ? synonymIdsForQuery(query) : new Set();
-  return [...itemList]
-    .filter((it) => (words.length ? true : !group || it.group === group))
-    .map((it) => {
-      if (!words.length) return { it, score: 1 };
-      const name = searchText(it.name);
-      const rest = searchText(`${it.words || ""} ${(it.codes || []).join(" ")} ${groupNames[it.group] || ""}`);
-      const nameTokens = name.split(/[^a-z0-9]+/).filter(Boolean);
-      const restTokens = rest.split(/[^a-z0-9]+/).filter(Boolean);
-      let score = 0;
-      let matchedAll = true;
-      for (const w of words) {
-        const at = new RegExp(`(^|[^a-z0-9])${w}`);
-        if (at.test(name)) score += 3;
-        else if (at.test(rest)) score += 1;
-        else if (fuzzyTokenMatch(w, nameTokens)) score += 2;
-        else if (fuzzyTokenMatch(w, restTokens)) score += 0.7;
-        else {
-          matchedAll = false;
-          break;
-        }
+  const items = [...itemList];
+  if (!words.length) {
+    return items.filter((it) => !group || it.group === group);
+  }
+  const direct = [];
+  for (const it of items) {
+    const name = searchText(it.name);
+    const rest = searchText(`${it.words || ""} ${(it.codes || []).join(" ")} ${groupNames[it.group] || ""}`);
+    const nameTokens = name.split(/[^a-z0-9]+/).filter(Boolean);
+    const restTokens = rest.split(/[^a-z0-9]+/).filter(Boolean);
+    let score = 0;
+    let matchedAll = true;
+    for (const w of words) {
+      const at = new RegExp(`(^|[^a-z0-9])${w}`);
+      if (at.test(name)) score += 3;
+      else if (at.test(rest)) score += 1;
+      else if (fuzzyTokenMatch(w, nameTokens)) score += 2;
+      else if (fuzzyTokenMatch(w, restTokens)) score += 0.7;
+      else {
+        matchedAll = false;
+        break;
       }
-      if (!matchedAll) {
-        if (synIds.has(it.id)) return { it, score: 1.5 };
-        return null;
+    }
+    if (matchedAll) direct.push({ it, score: score + 10 });
+  }
+
+  const synIds = synonymIdsForQuery(query);
+  if (synIds.size) {
+    const directIds = new Set(direct.map(({ it }) => it.id));
+    for (const it of items) {
+      if (synIds.has(it.id) && !directIds.has(it.id)) {
+        direct.push({ it, score: 1 });
       }
-      if (synIds.has(it.id)) score += 0.5;
-      return { it, score };
-    })
-    .filter(Boolean)
-    .sort((a, b) => b.score - a.score)
-    .map(({ it }) => it);
+    }
+  }
+  return direct.sort((a, b) => b.score - a.score).map(({ it }) => it);
 }
 
 /** True when a query looks like a billing code or code prefix (CPT/HCPCS/MS-DRG). */

@@ -1,4 +1,4 @@
-import { fuzzyTokenMatch, synonymIdsForQuery } from "./care-search.js";
+import { fuzzyTokenMatch, synonymIdsForQuery } from "./care-search.js?v=7e87ab2b55";
 
 // Built-in preventive immunizations merged into the service catalog if not already present.
 export const extraServices = [
@@ -161,15 +161,25 @@ export function installScenarios(data) {
 export function searchExamples(query, items, category = "") {
   const normalize = text => text.toLowerCase().replace(/['’]/g, "");
   const words = normalize(query).trim().split(/\s+/).filter(Boolean);
-  const synIds = words.length ? synonymIdsForQuery(query) : new Set();
-  return Object.entries(groups).filter(([name]) => !category || name === category).map(([group, entries]) => {
+  const direct = Object.entries(groups).filter(([name]) => !category || name === category).map(([group, entries]) => {
     const names = Object.keys(entries).filter(name => {
       const serviceIds = Object.keys({ ...entries[name], ...entries[alternate.get(name)] });
       if (!words.length) return true;
       const services = serviceIds.map(id => items.get(id).name);
       const text = normalize([group, name, aliases[name], searchTerms.get(name), ...services].join(" "));
       const tokens = text.split(/[^a-z0-9]+/).filter(Boolean);
-      if (words.every(word => text.includes(word) || fuzzyTokenMatch(word, tokens))) return true;
+      return words.every(word => text.includes(word) || fuzzyTokenMatch(word, tokens));
+    });
+    return [group, names];
+  }).filter(([, names]) => names.length);
+  if (direct.length || !words.length) return direct;
+  const synIds = synonymIdsForQuery(query);
+  synIds.delete("pcp");
+  synIds.delete("specialist");
+  if (!synIds.size) return [];
+  return Object.entries(groups).filter(([name]) => !category || name === category).map(([group, entries]) => {
+    const names = Object.keys(entries).filter(name => {
+      const serviceIds = Object.keys({ ...entries[name], ...entries[alternate.get(name)] });
       return serviceIds.some(id => synIds.has(id));
     });
     return [group, names];

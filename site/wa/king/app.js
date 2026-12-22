@@ -8,7 +8,7 @@ import { cleanFamily, distribute, enrollmentDate, familyNote, familyOptions, fam
 import { qualitySummary, qualityPanel as cmsQualityPanel, coverageExamples, memberSurveySummary } from "./marketplace.js?v=581d224a91";
 import { cashComparison, collectLocalCash, hospitalPrices, networkReports } from "./hospital-prices.js?v=008df52289";
 import { hospitalGuide, centerGuide, clinicEvidence, linkedHospital } from "./community.js?v=c8b983386b";
-import { installScenarios, surveyGroup, surveySamples, quick, groups, examples, extraServices, yearLabels, searchExamples, CareExamples, restoreExamples } from "./examples.js?v=d6b4fe02f3";
+import { installScenarios, surveyGroup, surveySamples, quick, groups, examples, extraServices, yearLabels, searchExamples, CareExamples, restoreExamples } from "./examples.js?v=6c0128f5f2";
 import { complaintGuide, complaintSummary } from "./complaints.js";
 import { areaInfo, areaResults, areaLeads, travelDestinations, matchesTravel, travelStates } from "./areas.js";
 import { appealRoute, appealDocument, appealIssues, appealLetter, documentAccess } from "./appeals.js?v=a15e787eab";
@@ -26,12 +26,12 @@ import { createCodeReader, guessBenefitRow, parseCodeQuery, renderCodeClinics, r
 import { activePerson, activePregnancies, cleanPeople, createPerson, hasSelectedCoverage, marketplacePeople, migrateLegacyHousehold, personCompletedForYear, personLabel, personProgressForYear } from "./people.js?v=380c04d244";
 import { fetchWorkplaceRate, findWorkplacePlans, renderWorkplaceEob, renderWorkplaceWhere } from "./ratecommons.js?v=fed8396d82";
 import { billSplitBar, checklistProgressBar, costCompositionBar, fplThermometer, spendingJourney } from "./visuals.js?v=6fa2d576a9";
-import { openGuidedWizard } from "./wizard.js?v=68713b31f9";
+import { openGuidedWizard } from "./wizard.js?v=1416a63cf4";
 import {cleanWatches,watchKey,clinicWatch,codeWatch,rateMoney,increased,changeText} from "./saved-care.js?v=24bcff818c";
 import { householdOffline } from "./household-offline.js?v=1cb33babf6";
 import { cancelInstall, receiveInstall } from "./household-transfer.js?v=7ae840799b";
 import { waJson } from "../data-base.js?v=6d6d09de78";
-import { cleanCodeGroupLabel, looksLikeCodeQuery, searchServices } from "./care-search.js";
+import { cleanCodeGroupLabel, looksLikeCodeQuery, searchServices } from "./care-search.js?v=7e87ab2b55";
 
 const county = document.body.dataset.county || "King";
 const countySlug = county.toLowerCase().replaceAll(" ", "-");
@@ -98,7 +98,7 @@ let state = {
   family: cleanFamily(null, {}), people: [createPerson({ id: "p1", age: 40 }, 0)], activePersonId: "p1", ages: "40", income: "", size: 1, care: { ...quick["Mostly healthy"] }, keep: [], travel: [], listedOnly: false, includeFinders: false, sort: "total", metal: "", market: "", insurer: "", hsaOnly: false, level: "mid",
 };
 // Session controls. Only the pregnancy selection can be saved locally.
-const ui = { group: { have: "", choose: "" }, query: { have: "", choose: "" }, clinicQuery: "", miles: "", moreClinics: 0, morePlans: false, keepQuery: "", keepAll: true, noFederal: false, pregnant: false, pregnantAge: null, pregnancyEnded: false, apple: "", chooseGroup: "", travelOpen: false, filtersOpen: false, codeLookup: null, mapCode: "", rcSearch: { loading: false, results: [], error: "", query: "" }, rcRate: null, rankedTop: null, userPickedPlan: false };
+const ui = { group: { have: "", choose: "" }, query: { have: "", choose: "" }, clinicQuery: "", miles: "", moreClinics: 0, morePlans: false, keepQuery: "", keepAll: true, noFederal: false, pregnant: false, pregnantAge: null, pregnancyEnded: false, apple: "", chooseGroup: "", travelOpen: false, filtersOpen: false, codeLookup: null, mapCode: "", rcSearch: { loading: false, results: [], error: "", query: "" }, rcRate: null, rankedTop: null, userPickedPlans: new Set() };
 const codeReader = createCodeReader({ local: ["localhost", "127.0.0.1"].includes(location.hostname) });
 let curatedCodes = new Set();
 const parseMapCode = text => parseCodeQuery(String(text || "").split("·")[0]);
@@ -3397,6 +3397,7 @@ function changeTravel(next) {
 }
 
 function drawChoose() {
+  ui.rankedTop = null;
   if (isMedicare(currentPerson())) return save();
   if (careOnly) return;
   $("reward-settings").hidden = !state.rewards;
@@ -3550,7 +3551,7 @@ function drawChoose() {
   if (!rows.length) { root.innerHTML = `${head}<div class="panel"><h2>No plans match</h2><p>${state.insurer || state.hsaOnly || state.market ? "Try another insurer, market, level or HSA setting." : state.travel.length ? "We couldn’t verify routine care in every selected state with these filters. Other plans may offer care there. Remove a state or check the insurer’s directory." : state.listedOnly ? "Network data not available for this state across all selected pharmacies and filters. Turn off the pharmacy filter to include unverified plans." : "Change the level to see more plans."}</p>${state.insurer || state.hsaOnly || state.market ? '<button class="link" type="button" id="clear-company-hsa">Clear insurer, market and HSA filters</button>' : ""}</div>`; return; }
 
   const best = rows[0];
-  ui.rankedTop = { id: best.plan.id, year: 2027, csr: best.plan.csr === "standard" ? (best.help.csr || "") : "" };
+  ui.rankedTop = { personId: active.id, id: best.plan.id, year: 2027, csr: best.plan.csr === "standard" ? (best.help.csr || "") : "" };
   const eligible = rows.find(r => r.plan.hsa);
   $("hsa-result").textContent = best.months < 12 ? "Only available for a full year." : eligible ? hsaText(eligible) && planLabel(eligible.plan) + " · " + hsaText(eligible) : "No HSA plans in these results.";
   const reason = { total: "Lowest estimated cost among plans", fit: "Most matches", best: state.rewards ? "Lowest net annual cost among plans (least)" : "Lowest annual premium among plans (least)", worst: "Lowest maximum cost among plans", monthly: "Lowest monthly premium among plans" }[state.sort];
@@ -4391,9 +4392,25 @@ function wire() {
   document.querySelector(".modes").addEventListener("click", (e) => {
     const mode = e.target.closest("[data-mode]")?.dataset.mode;
     if (!mode) return;
-    if (mode === "find" && state.mode === "choose" && ui.rankedTop && !ui.userPickedPlan && !currentPerson().selectedPlan && currentPerson().coverage === "market" && !ui.apple) {
-      state.year = ui.rankedTop.year;
-      setMine({ plan: ui.rankedTop.id, csr: ui.rankedTop.csr, firstVisits: [], visits: {}, rxDeductible: 0 }, ui.rankedTop.year);
+    const person = currentPerson();
+    if (
+      mode === "find" &&
+      state.mode === "choose" &&
+      ui.rankedTop &&
+      ui.rankedTop.personId === person.id &&
+      !ui.userPickedPlans.has(person.id) &&
+      !person.selectedPlan &&
+      person.coverage === "market" &&
+      !ui.apple
+    ) {
+      const targetYear = ui.rankedTop.year;
+      const existing = mine(targetYear);
+      state.year = targetYear;
+      if (existing.plan !== ui.rankedTop.id) {
+        setMine({ plan: ui.rankedTop.id, csr: ui.rankedTop.csr, firstVisits: [], visits: {}, rxDeductible: 0 }, targetYear);
+      } else if (existing.csr !== ui.rankedTop.csr) {
+        setMine({ csr: ui.rankedTop.csr }, targetYear);
+      }
       fillInputs();
     }
     state.mode = mode;
@@ -4410,7 +4427,7 @@ function wire() {
     }
   }
   $("plan").addEventListener("change", e => {
-    ui.userPickedPlan = true;
+    ui.userPickedPlans.add(currentPerson().id);
     ui.apple = appleId(e.target.value);
     const person = currentPerson();
     if (!ui.apple) {
@@ -4599,9 +4616,9 @@ function wire() {
     } else $("year-note").textContent = "";
     fillInputs();
   }
-  $("map-year").onchange = e => { ui.userPickedPlan = true; changeYear(Number(e.target.value)); drawFind(); };
+  $("map-year").onchange = e => { ui.userPickedPlans.add(currentPerson().id); changeYear(Number(e.target.value)); drawFind(); };
   $("map-plan").onchange = e => {
-    ui.userPickedPlan = true;
+    ui.userPickedPlans.add(currentPerson().id);
     changePlan(e.target.value);
     drawFind();
   };

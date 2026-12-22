@@ -21,7 +21,7 @@ def test_state_links_and_descriptions():
         url = f"./{code.lower()}/"
         assert f'<a href="{url}"><strong>{name}</strong><span>' in html
     assert "data unavailable" not in html.lower()
-    assert "2026 plan comparison" in html
+    assert "2026 plans for reference" in html
 
 
 def test_public_pages_are_estimators():

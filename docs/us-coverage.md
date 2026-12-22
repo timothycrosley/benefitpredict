@@ -20,10 +20,10 @@ Largest county counts show matched pharmacies and clinicians. Connecticut’s hi
 | Michigan | 497,064 | 4 | 3 | 2027 premiums · 143 of 143 drug lists · Doctor and pharmacy matches | Wayne County (484 / 7,955) | 95.5% | 2027 | 83 | 143 | 143 | 143 | 143 | 82 | 3,553 | 1,956 | 140,936 | 47,435 | 146 | 463 |
 | Ohio | 469,616 | 4 | 3 | 2027 premiums · 149 of 149 drug lists · Doctor and pharmacy matches | Franklin County (219 / 8,630) | 94.9% | 2027 | 88 | 149 | 149 | 149 | 149 | 88 | 2,771 | 1,834 | 116,943 | 47,873 | 188 | 652 |
 | Alabama | 455,776 | 4 | 3 | 2027 premiums · 60 of 60 drug lists · Doctor and pharmacy matches | Jefferson County (150 / 4,394) | 82.4% | 2027 | 67 | 60 | 60 | 60 | 60 | 47 | 1,652 | 1,025 | 38,342 | 16,469 | 96 | 218 |
-| Illinois | 448,568 | — | 3 | 2027 county estimates · 2026 plan comparison | Cook County (666 / 23,619) | 0.0% | 2026 | 102 | 285 | 264 | 0 | 231 | 102 | 2,769 | 1,705 | 154,263 | 45,554 | 190 | 522 |
-| Massachusetts | 403,624 | — | 3 | 2027 county estimates · 2026 plan comparison | Middlesex County (0 / 0) | 0.0% | 2026 | 14 | 48 | 0 | 0 | 0 | 14 | 1,394 | 0 | 92,614 | 0 | 81 | 260 |
+| Illinois | 448,568 | — | 3 | 2027 estimates · 2026 plans for reference | Cook County (666 / 23,619) | 0.0% | 2026 | 102 | 285 | 264 | 0 | 231 | 102 | 2,769 | 1,705 | 154,263 | 45,554 | 190 | 522 |
+| Massachusetts | 403,624 | — | 3 | 2027 estimates · 2026 plans for reference | Middlesex County (0 / 0) | 0.0% | 2026 | 14 | 48 | 0 | 0 | 0 | 14 | 1,394 | 0 | 92,614 | 0 | 81 | 260 |
 | Utah | 387,336 | 4 | 3 | 2027 premiums · 49 of 49 drug lists · Doctor and pharmacy matches | Salt Lake County (153 / 3,596) | 87.6% | 2027 | 29 | 49 | 49 | 49 | 49 | 16 | 681 | 345 | 23,463 | 9,421 | 48 | 60 |
-| Virginia | 370,086 | — | 2 | 2027 county estimates · 2026 plan comparison | Fairfax County (90 / 0) | 0.0% | 2026 | 133 | 83 | 18 | 0 | 0 | 39 | 1,886 | 420 | 89,935 | 0 | 96 | 227 |
+| Virginia | 370,086 | — | 2 | 2027 estimates · 2026 plans for reference | Fairfax County (90 / 0) | 0.0% | 2026 | 133 | 83 | 18 | 0 | 0 | 39 | 1,886 | 420 | 89,935 | 0 | 96 | 227 |
 | Missouri | 365,734 | 4 | 2 | 2027 premiums · 98 of 98 drug lists · Doctor and pharmacy matches | St. Louis County (182 / 3,651) | 98.1% | 2027 | 115 | 98 | 98 | 98 | 98 | 114 | 1,622 | 1,054 | 65,009 | 17,867 | 116 | 481 |
 | Arizona | 357,144 | 4 | 2 | 2027 premiums · 140 of 140 drug lists · Doctor and pharmacy matches | Maricopa County (700 / 20,546) | 88.2% | 2027 | 15 | 140 | 140 | 140 | 140 | 9 | 1,477 | 1,046 | 73,111 | 30,614 | 107 | 266 |
 | Mississippi | 313,392 | 4 | 2 | 2027 premiums · 43 of 43 drug lists · Doctor and pharmacy matches | Harrison County (50 / 719) | 100.0% | 2027 | 82 | 43 | 43 | 43 | 43 | 81 | 1,020 | 577 | 26,095 | 7,558 | 107 | 335 |
@@ -37,18 +37,18 @@ Largest county counts show matched pharmacies and clinicians. Connecticut’s hi
 | New York | 210,704 | 1 | 2 | 2027 household rates · County availability provisional | Kings County (0 / 0) | 68.7% | 2027 | 62 | 236 | 98 | 98 | 86 | 56 | 7,716 | 0 | 228,292 | 0 | 190 | 861 |
 | Kansas | 192,811 | 4 | 2 | 2027 premiums · 57 of 57 drug lists · Doctor and pharmacy matches | Johnson County (110 / 2,808) | 95.4% | 2027 | 105 | 57 | 57 | 57 | 57 | 92 | 795 | 541 | 35,397 | 15,798 | 138 | 174 |
 | Arkansas | 160,307 | 4 | 2 | 2027 premiums · 38 of 38 drug lists · Doctor and pharmacy matches | Pulaski County (89 / 2,955) | 99.9% | 2027 | 75 | 38 | 38 | 38 | 38 | 74 | 1,012 | 645 | 25,265 | 11,864 | 88 | 274 |
-| Connecticut | 156,745 | — | 2 | 2027 county estimates · 2026 plan comparison | — | 0.0% | 2026 | 8 | 22 | 0 | 0 | 0 | 8 | 948 | 0 | 43,280 | 9,021 | 29 | 452 |
-| Minnesota | 139,251 | — | 2 | 2027 county estimates · 2026 plan comparison | Hennepin County (0 / 0) | 0.0% | 2026 | 87 | 243 | 84 | 0 | 5 | 53 | 1,307 | 0 | 93,781 | 0 | 134 | 93 |
+| Connecticut | 156,745 | — | 2 | 2027 estimates · 2026 plans for reference | — | 0.0% | 2026 | 8 | 22 | 0 | 0 | 0 | 8 | 948 | 0 | 43,280 | 9,021 | 29 | 452 |
+| Minnesota | 139,251 | — | 2 | 2027 estimates · 2026 plans for reference | Hennepin County (0 / 0) | 0.0% | 2026 | 87 | 243 | 84 | 0 | 5 | 53 | 1,307 | 0 | 93,781 | 0 | 134 | 93 |
 | Nebraska | 128,492 | 4 | 2 | 2027 premiums · 127 of 127 drug lists · Doctor and pharmacy matches | Douglas County (95 / 3,294) | 99.3% | 2027 | 93 | 127 | 127 | 127 | 127 | 85 | 581 | 372 | 19,935 | 9,540 | 91 | 87 |
 | Iowa | 123,304 | 4 | 2 | 2027 premiums · 71 of 71 drug lists · Doctor and pharmacy matches | Polk County (81 / 1,595) | 97.6% | 2027 | 99 | 71 | 71 | 71 | 71 | 99 | 870 | 558 | 35,692 | 11,590 | 118 | 121 |
 | Idaho | 120,426 | 1 | 2 | 2027 · 143 plans · Estimated premiums from state rate examples | Ada County (0 / 1,370) | 99.1% | 2027 | 44 | 143 | 123 | 123 | 111 | 42 | 487 | 0 | 22,919 | 2,946 | 49 | 238 |
 | Oregon | 118,372 | 4 | 2 | 2027 · 39 plans · Estimated premiums from state rate examples | Multnomah County (78 / 4,167) | 100.0% | 2027 | 36 | 39 | 39 | 39 | 39 | 36 | 841 | 343 | 45,676 | 16,763 | 61 | 303 |
 | Nevada | 104,286 | 1 | 2 | 2027 premiums · 97 of 110 drug lists · Doctor and pharmacy matches | Clark County (313 / 2,417) | 100.0% | 2027 | 17 | 110 | 97 | 97 | 44 | 16 | 646 | 416 | 20,690 | 4,031 | 46 | 74 |
-| Kentucky | 89,028 | — | 2 | 2027 county estimates · 2026 plan comparison | Jefferson County (132 / 2,109) | 0.0% | 2026 | 120 | 85 | 78 | 0 | 16 | 119 | 1,509 | 855 | 49,929 | 8,063 | 101 | 640 |
-| New Mexico | 83,103 | — | 2 | 2027 county estimates · 2026 plan comparison | Bernalillo County (92 / 0) | 0.0% | 2026 | 33 | 25 | 8 | 0 | 6 | 33 | 410 | 246 | 17,681 | 0 | 44 | 245 |
+| Kentucky | 89,028 | — | 2 | 2027 estimates · 2026 plans for reference | Jefferson County (132 / 2,109) | 0.0% | 2026 | 120 | 85 | 78 | 0 | 16 | 119 | 1,509 | 855 | 49,929 | 8,063 | 101 | 640 |
+| New Mexico | 83,103 | — | 2 | 2027 estimates · 2026 plans for reference | Bernalillo County (92 / 0) | 0.0% | 2026 | 33 | 25 | 8 | 0 | 6 | 33 | 410 | 246 | 17,681 | 0 | 44 | 245 |
 | Montana | 73,255 | 4 | 2 | 2027 premiums · 73 of 73 drug lists · Doctor and pharmacy matches | Yellowstone County (24 / 1,509) | 99.8% | 2027 | 56 | 73 | 73 | 73 | 73 | 54 | 344 | 191 | 13,395 | 7,258 | 62 | 131 |
 | New Hampshire | 66,024 | 3 | 2 | 2027 premiums · 28 of 28 drug lists · Doctor and pharmacy matches | Hillsborough County (50 / 2,474) | 0.0% | 2027 | 10 | 28 | 28 | 28 | 28 | 10 | 321 | 191 | 16,220 | 7,350 | 26 | 72 |
-| Maine | 58,523 | — | 2 | 2027 county estimates · 2026 plan comparison | Cumberland County (0 / 1,189) | 0.0% | 2026 | 16 | 69 | 27 | 0 | 0 | 16 | 441 | 0 | 19,721 | 3,215 | 35 | 183 |
+| Maine | 58,523 | — | 2 | 2027 estimates · 2026 plans for reference | Cumberland County (0 / 1,189) | 0.0% | 2026 | 16 | 69 | 27 | 0 | 0 | 16 | 441 | 0 | 19,721 | 3,215 | 35 | 183 |
 | West Virginia | 55,879 | 3 | 2 | 2027 premiums · 20 of 20 drug lists · Doctor and pharmacy matches | Kanawha County (49 / 914) | 0.0% | 2027 | 55 | 20 | 20 | 20 | 20 | 53 | 705 | 394 | 20,188 | 7,042 | 55 | 531 |
 | South Dakota | 50,951 | 4 | 2 | 2027 premiums · 60 of 60 drug lists · Doctor and pharmacy matches | Minnehaha County (29 / 1,424) | 82.5% | 2027 | 66 | 60 | 60 | 60 | 60 | 57 | 230 | 154 | 13,890 | 5,184 | 60 | 40 |
 | Delaware | 44,663 | 3 | 2 | 2027 premiums · 29 of 29 drug lists · Doctor and pharmacy matches | New Castle County (58 / 1,969) | 0.0% | 2027 | 3 | 29 | 29 | 29 | 29 | 3 | 264 | 103 | 12,569 | 3,584 | 11 | 13 |

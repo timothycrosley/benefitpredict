@@ -1242,16 +1242,16 @@ function hide(message) {
 }
 
 let showHistorical2026 = false;
-function is2027EstimateFirst() {
+function is2027EstimateFirst(year = currentSupplement() ? 2027 : states[state.value]?.[1]) {
   return (
-    yearNow === 2026 &&
+    year === 2026 &&
     !archive &&
     !hasSupplement(state.value) &&
     (!$('currentPremiums').hidden || !$('standardDesigns').hidden)
   );
 }
-function syncHistoricalGate() {
-  const gated = is2027EstimateFirst();
+function syncHistoricalGate(year) {
+  const gated = is2027EstimateFirst(year);
   $('historicalGate').hidden = !gated;
   if (!gated) return false;
   $('toggleHistorical').textContent = showHistorical2026
@@ -1602,14 +1602,15 @@ function render() {
         choices.size +
         ' shared plans. Prices use the details on this device.'
       : 'None of the shared plans match this location. Showing local plans instead.';
+    if (selected.size) showHistorical2026 = true;
     shared = null;
   }
+  if (restoring) showHistorical2026 = true;
   priced = local;
-  $('saveLocal').disabled = (!local.length && !noShoppers) || restoring || error;
-  if (selected.size || restoring) showHistorical2026 = true;
-  const hideFor2027First = syncHistoricalGate();
+  const hideFor2027First = syncHistoricalGate(yearNow);
   $('workspace').hidden = hideFor2027First;
   $('findPharmacy').hidden = hideFor2027First;
+  $('saveLocal').disabled = hideFor2027First || (!local.length && !noShoppers) || restoring || error;
   $('modes').querySelector('.modeFull').textContent = 'Compare ' + yearNow + ' plans';
   $('expectedTitle').textContent = 'Expected care in ' + yearNow;
   $('scenarioChoices').hidden = $('presets').hidden;
@@ -3280,9 +3281,10 @@ $('standardDesigns').ontoggle = loadStandardDesigns;
 
 $('toggleHistorical').onclick = () => {
   showHistorical2026 = !showHistorical2026;
-  const hideFor2027First = syncHistoricalGate();
+  const hideFor2027First = syncHistoricalGate(yearNow);
   $('workspace').hidden = hideFor2027First;
   $('findPharmacy').hidden = hideFor2027First;
+  $('saveLocal').disabled = hideFor2027First || (!priced.length && !$('results').classList.contains('no-enrollees')) || restoring;
   if (!hideFor2027First) $('workspace').scrollIntoView({ block: 'nearest' });
 };
 
@@ -3572,7 +3574,7 @@ async function selectCounty(postal = '') {
       ', ' +
       state.value +
       ' · ' +
-      (is2027EstimateFirst() ? '2027 estimates & 2026 reference plans' : data.year + ' plans') +
+      (is2027EstimateFirst(data.year) ? '2027 estimates & 2026 reference plans' : data.year + ' plans') +
       ' · BenefitPredict';
     resetFilters();
     $('presets').hidden = !plans.some((p) => Object.keys(p.benefits).length);
@@ -3983,6 +3985,7 @@ $('eraseLocal').onclick = () => {
   }
 };
 $('saveLocal').onclick = () => {
+  if ($('workspace').hidden) return;
   try {
     const raw = JSON.stringify(
       snapshot(

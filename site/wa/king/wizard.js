@@ -7,7 +7,7 @@ import { applyAgeDefault, appleShopper, chooseForPerson, coverageHint, wizardCho
 import { createPerson, personLabel } from "./people.js?v=380c04d244";
 import { fplThermometer } from "./visuals.js?v=6fa2d576a9";
 import { povertyLine } from "./engine.js?v=571ea11757";
-import { quick } from "./examples.js?v=d6b4fe02f3";
+import { quick } from "./examples.js?v=6c0128f5f2";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
