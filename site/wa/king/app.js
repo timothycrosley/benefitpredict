@@ -3,7 +3,7 @@ import { guideChoices, guideYears, medicineMatches, drugRule } from '../../app/t
 import { programComparison, programSection } from '../../app/programs.js?v=fd42cf12e4';
 import { planSummary, planGuides, benefitDisclosure, benefitTable, comparisonRow, comparisonTable, bindComparison } from '../../app/secondary.js?v=b512baefb7';
 import { bindPrivacy, privacyControls } from '../../app/dialogs.js?v=ac3ac6de53';
-import { featuredPlan, rangeBar, planRange, comparisonScales, planControls, estimatePlan, planListing, claimHeader, claimLines, planShare, amountOwed, priorityOptions } from "../../app/plan-view.js?v=3d27946705";
+import { rankingOptions, featuredCosts, featuredPlan, rangeBar, planRange, comparisonScales, planControls, estimatePlan, planListing, claimHeader, claimLines, planShare, amountOwed, priorityOptions } from "../../app/plan-view.js?v=94edd4e059";
 import { savingAllowed, setRemember, writeHousehold, removeHouseholds, OPT_OUT } from "../../app/privacy.js?v=297f80c86f";
 import { cashExample, cashChoice, savedCash, chosenCash, cashControl, workplaceWithCash, uninsuredFallback, uninsuredSummary } from "./cash-alternatives.js?v=e2b537f584";
 import { isMedicare, loadMedicare, medicareQuote, medicareYear } from "../../medicare.js?v=82d0c44bb3";
@@ -318,7 +318,7 @@ function restore(raw, localSave = false) {
   if (!["low", "mid", "high"].includes(next.level)) next.level = "mid";
   next.byVideo = next.byVideo !== false;
   next.blueCard = next.blueCard === true;
-  if (!["total", "best", "worst", "monthly", "fit"].includes(next.sort)) next.sort = "total";
+  if (!rankingOptions({ fit: true }).some(([key]) => key === next.sort)) next.sort = "total";
   if (!["Bronze", "Silver", "Gold", "Catastrophic"].includes(next.metal)) next.metal = "";
   if (!["", "on", "off"].includes(next.market)) next.market = "";
   if (!book.plans.some(p => p.carrier === next.insurer)) next.insurer = "";
@@ -3509,7 +3509,8 @@ function drawChoose() {
     .map((r) => ({ ...r, missing: r.kept.filter((k) => k.how !== "direct").length }));
   const keepsAll = inLevel.filter((r) => !r.missing);
   const fewest = Math.min(...inLevel.map((r) => r.missing));
-  const sortVal = (r) => state.sort === "best" ? planLeast(r) : r[state.sort];
+  const sortVal = r => state.sort === "best" ? planLeast(r) :
+    state.sort === "ded" ? r.design.deductible : state.sort === "max" ? r.family.oop : r[state.sort];
   const rows = (!ui.keepAll ? inLevel : keepsAll.length ? keepsAll : inLevel.filter((r) => r.missing === fewest))
     .sort((a, b) => (state.sort === "fit" ? matches(b).count - matches(a).count : sortVal(a) - sortVal(b)) || a.total - b.total);
 
@@ -3531,7 +3532,7 @@ function drawChoose() {
   const filtersOpen = ui.filtersOpen || !rows.length;
   const head = notices + planControls({
     count: rows.length, sort: state.sort, activeFilterCount, filtersOpen,
-    options: [["total", "Estimated cost"], ["fit", "Most matches"], ["best", state.rewards ? "Lowest net annual cost" : "Lowest annual premium"], ["worst", "Lowest maximum"], ["monthly", "Monthly premium"]],
+    options: rankingOptions({ fit: true, rewards: state.rewards }),
     actions: `
           <button class="compare" id="compare" disabled hidden>Compare selected</button>
           ${rows.length > 1 ? `<button class="btn-outline" id="top-plans">Compare top ${Math.min(3, rows.length)}</button>` : ""}
@@ -3564,12 +3565,11 @@ function drawChoose() {
   ui.rankedTop = { personId: active.id, id: best.plan.id, year: 2027, csr: best.plan.csr === "standard" ? (best.help.csr || "") : "" };
   const eligible = rows.find(r => r.plan.hsa);
   $("hsa-result").textContent = best.months < 12 ? "Only available for a full year." : eligible ? hsaText(eligible) && planLabel(eligible.plan) + " · " + hsaText(eligible) : "No HSA plans in these results.";
-  const reason = { total: "Lowest estimated cost among plans", fit: "Most matches", best: state.rewards ? "Lowest net annual cost among plans (least)" : "Lowest annual premium among plans (least)", worst: "Lowest maximum cost among plans", monthly: "Lowest monthly premium among plans" }[state.sort];
-  const key = ["monthly","fit"].includes(state.sort) ? "total" : state.sort;
-  const annual = state.sort === "best" ? planLeast(best) : best[key];
-  const gross = state.sort === "best" ? best.premium : best.gross[key];
-  const careCost = state.sort === "best" ? 0 : gross - best.premium;
-  const scenario = { best: state.rewards ? "least (premiums minus rewards)" : "least (premiums only)", worst: state.rewards ? "most (after rewards)" : "most" }[state.sort] || (state.rewards ? "estimated (after rewards)" : "estimated");
+  const summary = featuredCosts({
+    sort: state.sort, range: shoppingRange(best), estimated: best.total, premium: best.premium,
+    care: best.care, maximum: best.gross.worst - best.premium, rewards: state.rewards,
+  });
+  const { reason } = summary;
   const family = familyNote(help);
   const shown = rows.filter((r, i) => i > 0 && (ui.morePlans || i < 8 || selected.has(r.plan.id)));
   const shownTotal = 1 + shown.length;
@@ -3626,6 +3626,7 @@ function drawChoose() {
   const bestCard = `<div class="plan-wrap is-best">
       <div class="panel best">
         ${featuredPlan({
+          ...summary, months: best.months,
           name: planLabel(best.plan), reason: (help.medicareCheck || help.medicaid || help.nobodyLeft
             ? "Illustrative estimate" : reason) + " · 2027" + (state.insurer || state.hsaOnly || state.market ? " · Filtered" : ""),
           compare: `<label class="best-compare"><input type="checkbox" data-select="${best.plan.id}" aria-label="Compare ${esc(planLabel(best.plan))}" ${selected.has(best.plan.id) ? "checked" : ""}><span>Compare</span></label>`,
@@ -3633,8 +3634,6 @@ function drawChoose() {
             <p>The selected sort and filters determine the order. Cost ranking leaves out network fit, plan quality and whether your drugs are covered. Estimates use available drug prices and benefit rules. “Most matches” counts recorded matches separately.</p>
           </details>`,
           meta: `${esc(bestTags)}${bestSv ? ` <span class="best-survey-pill" title="${esc(bestSv.detail)}">${bestSv.year} survey <strong>${bestSv.avg}/100</strong>${bestSv.star ? ` · ${bestSv.star}/5 ★` : ""}</span>` : ""}${best.kept.length ? ` · ${best.kept.length - best.missing}/${best.kept.length} providers` : ""}${best.help.csr && best.plan.csr === "standard" ? ` · Silver ${best.help.csr}` : ""}${best.savings.state > 0 ? " · State savings" : ""}`,
-          annual, months: best.months, scenario, premium: best.premium, care: careCost,
-          reward: Math.max(0, gross - annual),
         })}
         ${rangeBar(shoppingRange(best), scale)}
         ${caution(best)}

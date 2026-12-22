@@ -2,7 +2,7 @@ import { quantityControl, rewardSettings, careSummary } from '../app/care.js?v=a
 import { planSummary, planGuides, benefitDisclosure, benefitRows, comparisonRow, comparisonTable, bindComparison } from '../app/secondary.js?v=b512baefb7';
 import { offlineControls } from '../app/catalog-offline.js?v=7d7ed6a2cf';
 import { stateOptions, routeInput, countyRoute } from '../app/location.js?v=ca7a05b4ab';
-import { featuredPlan, comparisonRange, comparisonScales, planControls, estimatePlan, planListing, claimHeader, claimLines, planShare, amountOwed, priorityOptions } from "../app/plan-view.js?v=3d27946705";
+import { rankingOptions, featuredCosts, featuredPlan, comparisonRange, comparisonScales, planControls, estimatePlan, planListing, claimHeader, claimLines, planShare, amountOwed, priorityOptions } from "../app/plan-view.js?v=94edd4e059";
 import { billSplitBar, spendingJourney } from '../wa/king/visuals.js?v=6fa2d576a9';
 import { marketplaceRelease, countyCatalog, requestScope } from '../app/releases.js?v=f735d09798';
 import { priceSearch } from '../app/price-search.js?v=e5eb2f1a56';
@@ -62,8 +62,7 @@ const estimatePicker = app.estimatePicker($('priceLookup'), {
 const fields = $('filters');
 $('planTools').innerHTML = planControls({
   count: 0, sort: 'total', filters: '',
-  options: [['total', 'Estimated cost'], ['premium', 'Monthly premium'],
-    ['ded', 'Medical deductible'], ['max', 'Out-of-pocket limit']],
+  options: rankingOptions({ monthly: 'premium' }),
   actions: `<button class="btn-outline" id="compareThree" aria-describedby="compareBasis" hidden>Compare top 3</button>
     <span id="compareBasis" hidden>Compare the three lowest annual estimates matching your filters.</span>
     <button class="link" type="button" id="shareLocation">Share</button>`,
@@ -2207,7 +2206,20 @@ function render() {
         Object.entries(filters).every(([id, key]) => !$(id).value || $(id).value === p[key]),
   );
   updateHsa(matches, !invalidAge && !invalidAid);
-  matches.sort(sortBy($('sort').value));
+  const rewards = $('rewards').checked;
+  for (const row of matches) {
+    row.range = comparisonRange({
+      care: row.care,
+      premium: row.premium == null ? null : row.premium * 12 / 100,
+      expected: row.total == null ? null : row.total / 100, limit: row.max,
+      reward: rewards ? (row.reward?.potential || 0) : 0, premiumsOnly: scenario === -1,
+    });
+    row.best = row.range.careOnly ? null : row.range.best;
+    row.worst = row.range.careOnly ? null : row.range.worst;
+  }
+  const order = $('sort').value;
+  $('sort').querySelector('[value=best]').textContent = rewards && offers.size ? 'Lowest net annual cost' : 'Lowest annual premium';
+  matches.sort(sortBy(order));
   const activeFilters = [drugFilter, $('travel').value, $('includes').value, $('hsa').checked,
     $('cat').checked, ...Object.keys(filters).map(id => $(id).value)].filter(Boolean).length;
   const badge = $('toggle-filters').querySelector('.filter-badge');
@@ -2229,20 +2241,22 @@ function render() {
           : matches.some((row) => row.total == null)
             ? 'Only plans with a calculated annual total are ranked. Ranges and plans needing a quote are excluded from the ranking.'
             : '';
-  const ranked = matches.filter((row) => row.total != null).length;
-  const sorted = matches.slice().sort(sortBy('total'));
+  const sorted = matches.filter(row => row.total != null && row[order] != null);
+  const ranked = sorted.length;
   const best = sorted[0];
   comparePriorities(matches);
   compareColumns(matches, scenario);
-  $('compareThree').disabled = ranked < 3;
-  $('compareThree').hidden = selected.size > 0 || ranked < 3;
+  $('compareBasis').textContent = 'Compare the first priced plans for your selected priority and filters.';
+  $('compareThree').disabled = ranked < 2;
+  $('compareThree').textContent = 'Compare top ' + Math.min(3, ranked);
+  $('compareThree').hidden = selected.size > 0 || ranked < 2;
   $('compareThree').onclick = () => {
     selected = new Set(sorted.slice(0, 3).map(row => row.plan.id));
     onlySelected = true;
     render();
     openComparison();
   };
-  const withBenefits = sorted.find((row) => Object.keys(row.plan.benefits).length);
+  const withBenefits = matches.find((row) => Object.keys(row.plan.benefits).length);
   $('custom').disabled = !withBenefits;
   $('custom').onclick = () => openBill(withBenefits?.plan.id);
   $('leader').hidden = best?.total == null || onlySelected;
@@ -2250,15 +2264,6 @@ function render() {
     ($('leader').hidden ? '' : householdCosts
       ? (householdCosts.partial ? ' · Partial ' : ' · Household ') + amount(best.total / 100+householdCosts.extra) + '/yr'
       : ' · Est. ' + amount(best.total / 100) + '/yr');
-  const rewards = $('rewards').checked;
-  for (const row of matches) {
-    row.range = comparisonRange({
-      care: row.care,
-      premium: row.premium == null ? null : row.premium * 12 / 100,
-      expected: row.total == null ? null : row.total / 100, limit: row.max,
-      reward: rewards ? (row.reward?.potential || 0) : 0, premiumsOnly: scenario === -1,
-    });
-  }
   const scale = comparisonScales(matches.map(row => row.range));
   $('plan-scale').innerHTML = scale.legend(rewards && offers.size);
   if ($('leader').hidden) {
@@ -2267,18 +2272,16 @@ function render() {
   } else {
     const link = estimateAction(best.plan, true);
     const ranking = $('rankingInfo');
-    const reason = ranked < matches.length
-          ? (ranked === 1 ? 'Only available estimate' : 'Lowest available estimate') +
-              ' · ' +
-              ranked +
-              ' of ' +
-              matches.length +
-              ' plans priced'
-          : $('rewards').checked && matches.some((row) => row.reward?.credit)
-            ? 'Lowest annual estimate after rewards'
-            : scenario === -1
-              ? 'Lowest estimated annual premium'
-              : 'Lowest estimated cost for the care entered';
+    const summary = featuredCosts({
+      sort: order === 'premium' ? 'monthly' : order, range: best.range, estimated: best.total / 100,
+      premium: best.premium * 12 / 100, care: scenario === -1 ? null : best.care, maximum: best.max,
+      rewards: rewards && matches.some(row => row.reward?.credit),
+    });
+    const basis = order !== 'total' ? summary.reason :
+      ranked < matches.length ? (ranked === 1 ? 'Only available estimate' : 'Lowest available estimate') :
+      summary.reward ? 'Lowest annual estimate after rewards' :
+      scenario === -1 ? 'Lowest estimated annual premium' : summary.reason;
+    const reason = basis + (ranked < matches.length ? ' · ' + ranked + ' of ' + matches.length + ' plans priced' : '');
     const footnote = (best.plan.rateExamples || best.plan.quoteRequired
           ? premiumQuotes.has(best.plan.id)
             ? 'Your quote · '
@@ -2288,26 +2291,25 @@ function render() {
             : '') +
           monthly(best.premium) +
           ' monthly premium' +
-          (scenario === -1 ? ' · Care costs excluded' : ' · ' + amount(best.care) + ' for care') +
-          (best.reward?.credit
-            ? ' · Includes ' + monthly(best.reward.credit) + ' in estimated ' + best.reward.name + ' rewards'
+          (order === 'worst' ? ' · ' + amount(best.max) + ' covered-care limit' :
+            order === 'best' || scenario === -1 ? ' · Care costs excluded' : ' · ' + amount(best.care) + ' for care') +
+          (summary.reward
+            ? ' · Includes ' + cents.format(summary.reward) + ' in estimated ' + best.reward.name + ' rewards'
             : '') +
           ' · ' +
           yearNow;
-    const premium = best.premium / 100 * 12;
-    const reward = (best.reward?.credit || 0) / 100;
     const leader = $('leader');
     leader.classList.add('panel', 'best');
     leader.innerHTML = featuredPlan({
-      name: best.plan.name, reason: reason + ' · ' + yearNow,
-      annual: best.total / 100, scenario: scenario === -1 ? 'premiums only' : 'estimated',
-      premium, reward, care: scenario === -1 ? null : best.care,
+      ...summary, name: best.plan.name, reason: reason + ' · ' + yearNow,
     });
     const top = leader.querySelector('.best-top-bar');
     top.prepend(compareChoice(best.plan, 'best-compare'));
     top.append(ranking);
     leader.querySelector('.best-meta').textContent =
       [best.plan.issuer, best.plan.metal, best.plan.type, best.plan.hsa && 'HSA eligible'].filter(Boolean).join(' · ');
+    if (best.plan.rating) leader.querySelector('.best-meta').append(' ',
+      element('span', 'CMS group rating · ' + best.plan.rating + '/5', 'best-survey-pill'));
     leader.insertAdjacentHTML('beforeend', scale.bar(best.range));
     const actions = element('div', null, 'best-actions-bar');
     const select = element('div', null, 'select-actions');
@@ -2325,13 +2327,14 @@ function render() {
     breakdown.append(...facts.childNodes);
     breakdown.append(element('p', 'Annual premiums · ' + amount(best.premium * 12 / 100)));
     if (scenario !== -1) breakdown.append(element('p', 'Estimated care · ' + amount(best.care)));
-    if (best.reward?.credit) breakdown.append(element('p', 'Estimated rewards · −' + monthly(best.reward.credit)));
-    if (ranked > 1) {
-      const difference = (sorted[1].total - best.total) / 100;
-      breakdown.append(element('p', difference
-        ? cents.format(difference) + ' less per year than ' + sorted[1].plan.name + ' in this estimate.'
-        : 'Same estimated annual cost as ' + sorted[1].plan.name + '.'));
+    if (sorted.length > 1) {
+      const next = sorted[1];
+      const gap = best.total - next.total;
+      const difference = gap === 0 ? 'the same' : monthly(Math.abs(gap)) + (gap < 0 ? ' less' : ' more');
+      breakdown.append(element('p', 'Compared with ' + next.plan.name + ', the annual ' +
+        (scenario === -1 ? 'premium' : 'estimate') + ' is ' + difference + '.'));
     }
+    if (best.reward?.credit) breakdown.append(element('p', 'Estimated rewards · −' + monthly(best.reward.credit)));
     // Keep all per-plan actions, evidence and premium entry on the featured
     // plan without adding another selectable row to the ranked results.
     breakdown.append(card(best, scenario, scale, true));
@@ -3563,7 +3566,7 @@ function loadCurrentPremiums() {
   const code = state.value;
   const slot = element('div', 'Loading 2027 premiums…');
   target.replaceChildren(slot);
-  import('./benchmarks.mjs?v=bf54394c5b')
+  import('./benchmarks.mjs?v=8e690235ae')
     .then((m) => m.show(slot, code, fips, exchanges[code]))
     .catch(() => {
       slot.textContent = 'Unable to load 2027 premiums. Close and reopen to retry.';
@@ -3580,7 +3583,7 @@ function loadStandardDesigns() {
   const slot = element('div', 'Loading 2027 information…');
   target.replaceChildren(slot);
   const name = counties[fips][0];
-  import('./standards.js?v=70b803f454')
+  import('./standards.js?v=76506dc17f')
     .then((m) => m.show(slot, fips, name, code))
     .catch(() => {
       slot.textContent = 'Unable to load 2027 information. Close and reopen to retry.';

@@ -30,11 +30,11 @@ async function sameCalculator(browser) {
         await page.selectOption('#scenario', '-2');
         if (width < 900) await page.click('#care-h button');
         await checkPrices(page, { full: true });
-        const featured = await page.getAttribute('.best [data-compare-id]', 'data-compare-id');
-        assert.ok(featured);
         for (const sort of ['premium', 'total']) {
           await page.selectOption('#sort', sort);
           await checkPrices(page, { full: true });
+          const featured = await page.getAttribute('.best [data-compare-id]', 'data-compare-id');
+          assert.ok(featured);
           assert.equal(await page.locator('#cards [data-compare-id="' + featured + '"]').count(), 0);
           assert.ok(await page.locator('#leader .planInfo').count());
         }
@@ -148,6 +148,14 @@ async function careExamples(browser) {
       await page.click('.care-starters [data-clear]');
       await page.click('.care-starters [data-starter="Two primary care visits"]');
       await page.waitForSelector('#care-content .step');
+      for (const [sort, cls] of [['best','least'], ['worst','most'], ['total','est']]) {
+        await page.selectOption('#sort', sort);
+        const price = await page.innerText('.best .rl-' + cls + ' b');
+        assert.equal(await page.innerText('.best .annual-price'), price);
+        const prices = await page.locator('.plan-wrap:not(.plan-uninsured) .rl-' + cls + ' b').allInnerTexts();
+        const dollars = text => Number(text.replace(/[^0-9]/g, ''));
+        assert.ok(prices.length > 1 && prices.every(text => dollars(text) >= dollars(price)));
+      }
       const counts = page.locator('#care-content .step output');
       assert.deepEqual(await counts.allInnerTexts(), ['2']);
       const care = await page.innerText('.best .rl-est');

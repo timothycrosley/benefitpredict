@@ -7,6 +7,34 @@ const dollars = new Intl.NumberFormat("en-US", {
 const usd0 = value => Number.isFinite(value) ? dollars.format(value) : "Unavailable";
 const escapeText = value => String(value).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
+export function rankingOptions({ fit = false, rewards = false, monthly = 'monthly' } = {}) {
+  return [
+    ['total', 'Estimated cost'], ...(fit ? [['fit', 'Most matches']] : []),
+    ['best', rewards ? 'Lowest net annual cost' : 'Lowest annual premium'],
+    ['worst', 'Lowest maximum'], [monthly, 'Monthly premium'],
+    ['ded', 'Medical deductible'], ['max', 'Out-of-pocket limit'],
+  ];
+}
+
+// Sorting may emphasize an endpoint, but the center marker always stays
+// at the user's actual estimate. The ring must explain the emphasized total.
+export function featuredCosts({ sort, range, estimated, premium, care, maximum, rewards }) {
+  const reason = {
+    total: 'Lowest estimated cost among plans', fit: 'Most matches',
+    best: rewards ? 'Lowest net annual cost among plans (least)' : 'Lowest annual premium among plans (least)',
+    worst: 'Lowest maximum cost among plans', monthly: 'Lowest monthly premium among plans',
+    ded: 'Lowest medical deductible among plans', max: 'Lowest out-of-pocket limit among plans',
+  }[sort];
+  const endpoint = sort === 'worst' || sort === 'best';
+  const annual = endpoint ? range[sort] : estimated;
+  const shownCare = sort === 'best' ? 0 : sort === 'worst' ? maximum : care;
+  const scenario = sort === 'best' ? (rewards ? 'least (premiums minus rewards)' : 'least (premiums only)') :
+    sort === 'worst' ? (rewards ? 'most (after rewards)' : 'most') :
+    care == null ? 'premiums only' : rewards ? 'estimated (after rewards)' : 'estimated';
+  const reward = Math.max(0, Math.round((premium + (shownCare ?? 0) - annual) * 100) / 100);
+  return { annual, scenario, premium, reward, reason, care: shownCare };
+}
+
 export function featuredPlan({
   name, reason, compare = "", ranking = "", meta = "",
   annual, months = 12, scenario = "estimated", premium, care, reward,

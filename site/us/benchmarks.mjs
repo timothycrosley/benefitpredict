@@ -1,4 +1,4 @@
-import { planRange, drawQuoteRanges } from '../app/plan-view.js?v=3d27946705';
+import { planRange, drawQuoteRanges } from '../app/plan-view.js?v=94edd4e059';
 import { premiumFor, benchmarkSavings2027, povertyGuideline } from './compare.mjs';
 
 const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
@@ -231,7 +231,7 @@ export async function show(slot, code, fips, exchange) {
       if (!panel.open || content.querySelector('select')) return;
       content.textContent = 'Loading ' + issuer + ' plans…';
       try {
-        const mod = await import('./standards.js?v=70b803f454');
+        const mod = await import('./standards.js?v=76506dc17f');
         await mod.show(content, fips, null, code, { carriers: county.carriers, zip: get('carrierZip') });
       } catch {
         content.textContent = 'Unable to load ' + issuer + ' plans. Close and reopen to retry.';
