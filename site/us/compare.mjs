@@ -1,4 +1,4 @@
-import { povertyGuideline, premiumFor, benchmarkCredit } from '../app/engine.js';
+import { povertyGuideline, premiumFor, benchmarkCredit, costShare, annualTotal } from '../app/engine.js';
 export { povertyGuideline, premiumFor };
 import tierDocuments from './rx/tiers.mjs';
 
@@ -13,7 +13,7 @@ export const hasReferencePrices = (code) =>
 export function price(plan, area, age, scenario, tier = 0) {
   const premium = premiumFor(plan.rates[area], Array.isArray(age) ? age : [age], tier);
   const care = scenario === -1 ? 0 : plan.examples[scenario];
-  const total = premium == null || care == null ? null : premium * 12 + care * 100;
+  const total = annualTotal(premium, care);
   const max = plan.max.includes(null) ? null : plan.max.reduce((a, b) => a + b, 0);
   return { plan, premium, care, total, ded: plan.ded[0], max };
 }
@@ -145,7 +145,7 @@ export function applySavings(row, aid, scenario) {
     care,
     ded: plan.ded[0],
     max: plan.max.includes(null) ? null : plan.max.reduce((a, b) => a + b, 0),
-    total: premium == null || care == null ? null : premium * 12 + care * 100,
+    total: annualTotal(premium, care),
   };
 }
 
@@ -180,10 +180,11 @@ export function estimateVisit(rule, allowed, remaining, room) {
     rule.replace(/ Copay after deductible$/i, ' after deductible'),
   );
   if (!match || Number(match[3]) > 100) return null;
-  const deductible = match[4] ? Math.min(allowed, remaining, room) : 0;
-  const rest = allowed - deductible;
-  const cost = match[2] ? Math.min(rest, Number(match[2])) : (rest * Number(match[3] || 0)) / 100;
-  return { deductible, owe: Math.round(Math.min(room, deductible + cost) * 100) / 100 };
+  const split = costShare({
+    allowed, remaining, room, deductible: !!match[4],
+    copay: match[2] == null ? null : Number(match[2]), coins: Number(match[3] || 0) / 100,
+  });
+  return split && { deductible: split.deductible, owe: split.owe };
 }
 
 // Keep standard and reduced Silver schedules separate. A variant must

@@ -41,3 +41,30 @@ export function benchmarkCredit(benchmark, income, percent) {
   const share = expectedShare(percent);
   return share == null ? null : Math.max(0, Math.round(benchmark - income * share * 100 / 12));
 }
+
+// One billing event in dollars, after the adapter resolves first-visit,
+// pharmacy, statutory and other source-specific exceptions. Accumulators
+// remain with the policy so split and embedded limits stay independent.
+export function costShare({ allowed, remaining, room, deductible = false, copay, coins, days = 1 }) {
+  if (![allowed, remaining, room, days].every(v => Number.isFinite(v) && v >= 0) ||
+      (copay == null && (!Number.isFinite(coins) || coins < 0 || coins > 1)) ||
+      (copay != null && (!Number.isFinite(copay) || copay < 0))) return null;
+  const toward = deductible ? Math.min(remaining, room, allowed) : 0;
+  const rest = allowed - toward;
+  const share = copay != null ? Math.min(rest, copay * days) : rest * coins;
+  const charge = Math.min(share, room - toward);
+  return {
+    deductible: toward,
+    copay: copay == null ? 0 : charge,
+    coinsurance: copay == null ? charge : 0,
+    owe: Math.round((toward + charge + Number.EPSILON) * 100) / 100,
+    limited: (deductible && Math.min(remaining, allowed) > room) || charge < share,
+  };
+}
+
+export function annualTotal(monthlyCents, careDollars, months = 12) {
+  if (!Number.isSafeInteger(monthlyCents) || monthlyCents < 0 ||
+      !Number.isFinite(careDollars) || careDollars < 0 || !Number.isInteger(months) ||
+      months < 1 || months > 12) return null;
+  return monthlyCents * months + Math.round(careDollars * 100);
+}

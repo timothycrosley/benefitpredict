@@ -89,3 +89,23 @@ test('opt-out purges both household formats without touching unrelated keys', t 
   assert.deepEqual(Object.keys(localStorage), ['untouched', OPT_OUT]);
   assert.equal(writeHousehold('benefitpredict.wa.king.v2', {}), false);
 });
+
+test('both source schemas agree on copay, coinsurance, deductible and the payment ceiling', async () => {
+  const { estimateVisit } = await import('../site/us/compare.mjs');
+  const { claim, newYear } = await import('../site/wa/king/engine.js');
+  const { annualTotal } = await import('../site/app/engine.js');
+  for (const [rule, label] of [
+    [{ copay: 30 }, '$30'], [{ coins: .2, ded: true }, '20% after deductible'],
+    [{ copay: 15, ded: true }, '$15 after deductible'],
+  ]) {
+    for (const paid of [0, 80, 120, 190, 200]) {
+      const design = { rules: { visit: rule }, oop_max: 200, deductible: 100 };
+      const result = claim(design, newYear(design, { paid }), 'visit', 137.25);
+      const compare = estimateVisit(label, 137.25, Math.max(0, 100 - paid), 200 - paid);
+      assert.deepEqual(compare, { deductible: result.deductible, owe: result.owe });
+    }
+  }
+  assert.equal(annualTotal(null, 0), null);
+  assert.equal(annualTotal(0, null), null);
+  assert.equal(annualTotal(13000, 14.8, 6), 79480);
+});

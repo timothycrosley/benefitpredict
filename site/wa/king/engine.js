@@ -1,4 +1,4 @@
-import { povertyGuideline, premiumFor, expectedShare, benchmarkCredit } from "../../app/engine.js";
+import { povertyGuideline, premiumFor, expectedShare, benchmarkCredit, costShare, annualTotal } from "../../app/engine.js";
 export { expectedShare };
 import { annualReward, rewardProgram } from "./rewards.js";
 import { breastBenefit } from "./coverage.js?v=dc51857fbe";
@@ -80,17 +80,19 @@ export function claim(design, year, row, allowed, { days = 1, insulin = false, r
     return finish("insulin");
   }
 
-  let rest = allowed;
-  if (rule.ded) {
-    const target = usesRxDeductible ? design.rx_deductible : design.deductible;
-    const met = usesRxDeductible ? year.rxDeductible : year.deductible;
-    out.deductible = Math.min(rest, Math.max(0, target - met));
-    rest -= out.deductible;
-  }
-  if (rest > 0) {
-    if ("copay" in rule) out.copay = Math.min(rule.copay * days, rest);
-    else out.coinsurance = rest * rule.coins;
-  }
+  const target = usesRxDeductible ? design.rx_deductible : design.deductible;
+  const met = usesRxDeductible ? year.rxDeductible : year.deductible;
+  const split = costShare({
+    allowed, remaining: rule.ded ? Math.max(0, target - met) : 0,
+    room: Math.max(0, design.oop_max - year.oop), deductible: rule.ded,
+    copay: rule.copay, coins: rule.coins, days,
+  });
+  if (!split) throw new Error("Missing price or invalid benefit");
+  out.deductible = split.deductible;
+  out.copay = split.copay;
+  out.coinsurance = split.coinsurance;
+  if (split.limited) return finish("limit");
+  const rest = allowed - out.deductible;
   if (!rule.ded) return finish("copay" in rule ? "copay" : "coinsurance");
   if (!out.deductible) return finish("after");
   return finish(rest > 0 ? "split" : "deductible");
@@ -438,7 +440,7 @@ export function rankPlans({ plans, designs }, care, household, options = {}) {
       const reward = options.rewards === true ? Math.max(0, Math.min(annualReward(program, ages), options.rewardCaps?.[plan.carrier] ?? Infinity)) : 0;
       const gross = {
         best: cents(premium + Math.min(thrifty, run.owe)),
-        total: cents(premium + run.owe),
+        total: annualTotal(Math.round(monthly * 100), run.owe, months) / 100,
         worst: cents(premium + family.oop + run.uncovered),
       };
       const net = amount => cents(Math.max(0, amount - reward));

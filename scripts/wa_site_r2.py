@@ -114,7 +114,7 @@ def _refresh_version_hashes() -> None:
     """Keep ?v= cache-busting hashes in site/wa HTML/JS in sync after data-base.js changes."""
     for _ in range(6):
         changed = False
-        for path in sorted(SITE_WA.rglob("*")):
+        for path in sorted([*SITE_WA.rglob("*"), *(SITE_WA.parent / "app").glob("*.js")]):
             if path.suffix not in {".html", ".js"} or not path.is_file():
                 continue
             text = path.read_text(encoding="utf-8")

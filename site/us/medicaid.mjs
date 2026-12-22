@@ -152,6 +152,7 @@ function appendRule(value, auth, service, reviewed) {
 
 export function showMedicaid(panel, state, name, county, countyName, town = '') {
   const doc = documents[state];
+  panel.dataset.county = county || '';
   panel.replaceChildren();
   panel.hidden = !doc;
   if (!doc) return;

@@ -1,11 +1,10 @@
-import { mount, drawPeople } from "../../app/application.js";
 import { savingAllowed, setRemember, writeHousehold, removeHouseholds, OPT_OUT } from "../../app/privacy.js";
-import { cashExample, cashChoice, savedCash, chosenCash, cashControl, workplaceWithCash, uninsuredFallback, uninsuredSummary } from "./cash-alternatives.js?v=5da5814536";
+import { cashExample, cashChoice, savedCash, chosenCash, cashControl, workplaceWithCash, uninsuredFallback, uninsuredSummary } from "./cash-alternatives.js?v=db9477961d";
 import { isMedicare, loadMedicare, medicareQuote, medicareYear } from "../../medicare.js?v=82d0c44bb3";
-import { applyAgeDefault, appleShopper, chooseForPerson, coverageHint, drawCoveragePicker } from "./coverage-picker.js?v=261c13c391";
+import { applyAgeDefault, appleShopper, chooseForPerson, coverageHint, drawCoveragePicker } from "./coverage-picker.js?v=8a30f06f74";
 import { yearSummary, quoteText, showCashPrice } from "./program-estimate.js?v=7b031cd5dc";
-import { showMedicare } from "./medicare-panel.js?v=d0d2b0b8d9";
-import {cashFor,cashRule,cleanCashCare} from "./cash-care.js?v=545be656f4";
+import { showMedicare } from "./medicare-panel.js?v=5bd12569e5";
+import {cashFor,cashRule,cleanCashCare} from "./cash-care.js?v=18a1f07187";
 import { cleanFamily, distribute, enrollmentDate, familyNote, familyOptions, familyStanding, familySummary, renderFamily, renderProgress, wireFamily } from "./family.js?v=050f6d3559";
 import { qualitySummary, qualityPanel as cmsQualityPanel, coverageExamples, memberSurveySummary } from "./marketplace.js?v=581d224a91";
 import { cashComparison, collectLocalCash, hospitalPrices, networkReports } from "./hospital-prices.js?v=008df52289";
@@ -22,26 +21,27 @@ import { currentDoctors } from "./providers.js";
 import { rewardProgram } from "./rewards.js";
 import { privateComparison, evidence, matches, hsaEstimate, reconcile, crossing } from "./insights.js?v=3570096792";
 import { householdError, parseAges } from "./inputs.js?v=17dc044e63";
-import * as E from "./engine.js?v=2107239c52";
+import * as E from "./engine.js?v=e696fe12aa";
 import { appleCompareView, appleEstimate, appleId, appleOptions, applePanel, applePlan, appleValue, appleWhere, formatAges, groupSwitcher, kidsMonthlyPremium } from "./apple-plan.js?v=00d2fc8ec6";
 import { createCodeReader, getProcedureInfo, guessBenefitRow, isQuantityUnitCode, parseCodeQuery, renderCodeClinics, renderCodeEob, searchIndex } from "./code-lookup.js?v=cd3201b405";
-import { activePerson, activePregnancies, cleanPeople, createPerson, hasSelectedCoverage, marketplacePeople, migrateLegacyHousehold, personCompletedForYear, personLabel, personProgressForYear } from "./people.js?v=73019d446f";
+import { activePerson, activePregnancies, cleanPeople, createPerson, hasSelectedCoverage, marketplacePeople, migrateLegacyHousehold, personCompletedForYear, personLabel, personProgressForYear } from "./people.js?v=4a681fedb6";
 import { fetchWorkplaceRate, findWorkplacePlans, renderWorkplaceEob, renderWorkplaceWhere } from "./ratecommons.js?v=fed8396d82";
 import { billSplitBar, checklistProgressBar, costCompositionBar, fplThermometer, spendingJourney } from "./visuals.js?v=6fa2d576a9";
-import { openGuidedWizard } from "./wizard.js?v=30b4126391";
+import { openGuidedWizard } from "./wizard.js?v=f7f6c71784";
 import {cleanWatches,watchKey,clinicWatch,codeWatch,rateMoney,increased,changeText} from "./saved-care.js?v=9dd965b9ed";
-import { householdOffline } from "./household-offline.js?v=f4b118db83";
+import { householdOffline } from "./household-offline.js?v=4b29def649";
 import { cancelInstall, receiveInstall } from "./household-transfer.js?v=7ae840799b";
 import { waJson } from "../data-base.js?v=6d6d09de78";
 import { cleanCodeGroupLabel, looksLikeCodeQuery, scoreServices, searchServices } from "./care-search.js?v=a5c820fc0e";
 
-const county = document.body.dataset.county || "King";
+// Service books add provider, network and program panels to the shared workspace.
+export async function attach(app) {
+const county = app.launch.county;
 const countySlug = county.toLowerCase().replaceAll(" ", "-");
 const isKing = county === "King";
 const localLabel = county + " County";
 const pricingNote = !isKing ? "No local rate matched this network for these services. We apply the plan’s benefits to typical rates from other local insurers, or a statewide estimate if local prices are missing." : "This insurer has prices from fewer than three local clinics for each listed service. We estimate those prices using other insurers’ rates and apply this plan’s cost-sharing rules.";
 const $ = (id) => document.getElementById(id);
-const app = mount({ modes: document.querySelector(".modes") });
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const usd = (n) => n.toLocaleString("en-US", { style: "currency", currency: "USD" });
 const usd0 = (n) => n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
@@ -212,10 +212,9 @@ function previousRate(key) {
 const downloadStore = STORE.replace(".v2", ".download.v2");
 const careShortcut = appOnly || location.search === "?care";
 const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
-let installPayload = location.hash.startsWith('#install=') ? location.hash.slice(9) : '';
+let installPayload = app.launch.takeInstall();
 let imported = false;
 let installIssue = 'The app opened without a personalized setup link.';
-if (installPayload) history.replaceState(null, '', location.pathname + location.search);
 const launchedApp = careShortcut || standalone || location.hash === "#household";
 let careOnly = Boolean(launchedApp || !navigator.onLine || document.querySelector('meta[name="offline-copy"]'));
 let singleId = null;
@@ -1158,7 +1157,7 @@ function personGroupInfo(p) {
 
 function drawPeopleBar() {
   const person = currentPerson();
-  const multi = drawPeople(state, person, {
+  const multi = app.drawPeople(state, person, {
     careOnly, singleId, personGroupInfo, personLabel, coverage: drawCoveragePicker, coverageHint,
   });
 
@@ -4267,15 +4266,11 @@ function drawMode(place = null) {
   notice.hidden = besideTabs;
   if (besideTabs) notice.after(banner);
   else $("enrollment-warning").before(banner);
-  $("workspace")?.classList.toggle("is-choose", state.mode === "choose");
-  $("workspace")?.classList.toggle("is-have", state.mode === "have");
-  $("workspace")?.classList.toggle("is-find", state.mode === "find");
   if ($("place-types")) $("place-types").hidden = state.mode !== "find";
   if ($("guides")) $("guides").hidden = true;
   drawPeopleBar();
   drawModeTabs();
-  for (const mode of ["have", "choose", "find"]) $(mode).hidden = state.mode !== mode;
-  $("my-plan").hidden = state.mode !== "plan";
+  app.show(state.mode);
   if (special && state.mode !== "find") {
     $("my-plan").classList.add("program-coverage");
     return drawProgram(program, currentPerson(), place);
@@ -4438,9 +4433,7 @@ function wire() {
       location.reload();
     };
   };
-  document.querySelector(".modes").addEventListener("click", (e) => {
-    const mode = e.target.closest("[data-mode]")?.dataset.mode;
-    if (!mode) return;
+  app.navigate(mode => {
     const person = currentPerson();
     if (
       mode === "find" &&
@@ -6095,4 +6088,5 @@ function showDrugRules(id) {
   }
   year.onchange = medicine.onchange = render;
   render();
+}
 }

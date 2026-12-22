@@ -1,7 +1,7 @@
 import { medicareUrl } from "../../medicare.js?v=82d0c44bb3";
 import { transferControls, cancelInstall } from './household-transfer.js?v=7ae840799b';
 
-import { reviewDownload, snapshot } from './coverage-changes.js?v=fb253d945d';
+import { reviewDownload, snapshot } from './coverage-changes.js?v=a384fb4f05';
 import { rateMoney, changeText } from './saved-care.js?v=9dd965b9ed';
 import { installGuide } from './install-guide.js?v=fe98db4c06';
 
@@ -95,14 +95,16 @@ async function download(slug, progress, signal, compare) {
       response = new Response(html.replace('<head>', '<head><meta name="offline-copy" content="true">'), {headers});
       for (const el of doc.querySelectorAll('script[src],link[rel=stylesheet]')) {
         const asset = new URL(el.getAttribute('src') || el.getAttribute('href'), scope);
-        if (asset.href.startsWith(base.href)) queue.add(asset.href);
+        if (asset.href.startsWith(base.href) ||
+            (asset.origin === location.origin && asset.pathname === '/app/entry.js')) queue.add(asset.href);
       }
     } else if (path.endsWith('.js') && !path.includes('/vendor/')) {
       // Follow versioned static modules and lazy imports such as Find care.
       const source = await blob.text();
       for (const match of source.matchAll(/(?:from\s+|import\(\s*)["'](\.{1,2}\/[^"']+\.js(?:\?[^"']*)?)["']/g)) {
         const asset = new URL(match[1], url);
-        if (asset.origin === location.origin && asset.search !== '?refresh=') queue.add(asset.href);
+        if (asset.origin === location.origin && asset.search !== '?refresh=' &&
+            asset.pathname !== '/us/national.js') queue.add(asset.href);
       }
     } else if (path.endsWith('.json')) JSON.parse(await blob.text());
     else if (path.endsWith('.gz')) {

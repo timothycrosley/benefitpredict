@@ -33,9 +33,18 @@ checks and scheduling policy when resolving this.
    care workspace for all markets. Normalize releases behind shared loaders and
    calculation inputs. Keep source-specific rules and supplemental panels separate
    from navigation. Reuse published data, never fetch private staging in the client.
-2. **In progress.** Migrate Washington first, then pilot Texas, California, Florida
-   and Illinois. Check the reference layouts and both current and historical paths.
-3. **Pending.** Run all 51 markets through the same entry and retire superseded UI.
+2. **Pilots exercised.** King and Spokane desktop and mobile captures matched the
+   baselines byte for byte after the editor migration. The pilot included Texas,
+   California, Florida and Illinois. Local immutable files passed digest checks for
+   3,676 catalog selections and a sampled plan and provider price join in every
+   market outside Washington. Browser tests covered exact and inferred matches,
+   corrupt responses, legacy bookmarks and the historical gate. See the local
+   `build/shared-ui/pilot/release-audit.log` and `build/shared-ui/prices/shared.log`.
+3. **In progress.** All 51 markets enter through `site/app/entry.js`. The shared
+   workspace owns the mode switcher, person editor and keyboard routing. Service
+   books and marketplace catalogs register their source-specific panels with it.
+   Common rating, federal credit, deductible, copay, coinsurance and annual total
+   functions live in `site/app/engine.js`. Check installation and every market.
 4. **Pending.** Check regressions, accessibility, size, privacy and branch hygiene,
    then write a local release summary and pull request draft. Publication requires
    a separate decision.

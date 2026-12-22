@@ -1,7 +1,7 @@
+import { billSplitBar } from '../wa/king/visuals.js';
 import { marketplaceRelease, countyCatalog, requestScope } from '../app/releases.js';
 import { priceSearch } from '../app/price-search.js';
 import { guessBenefitRow } from '../wa/king/code-lookup.js';
-import { mount } from '../app/application.js';
 import { catalogHousehold } from '../app/catalog-household.js';
 import { savingAllowed } from '../app/privacy.js';
 import { showMedicaid } from './medicaid.mjs';
@@ -39,15 +39,14 @@ import {
   familyThresholds,
 } from './compare.mjs';
 
+// Catalog, formulary and supplemental benefit panels. The shared application
+// supplies the route, person editor, tabs and privacy boundary.
+export async function attach(app) {
 const $ = (id) => document.getElementById(id);
 const state = $('state'),
   county = $('county'),
   zip = $('zip'),
   age = $('age');
-const app = mount({
-  modes: $('modes'), host: $('member-editor'),
-  names: { choose: 'results', have: 'estimate', find: 'directory' },
-});
 app.tabs('results');
 const homeZips = zipPicker($);
 const release = marketplaceRelease();
@@ -294,14 +293,9 @@ for(const button of $('placeTypes').children) button.onclick=()=>{
   else mode('directory',null,false,{kind,query:''});
 };
 $('kind').addEventListener('change',()=>placeTab($('kind').value));
-const modeButtons = document.querySelectorAll('#modes button, #extraModes button');
 function mode(id, directoryPlan, fromBill = false, directorySearch) {
   active = id;
-  for (const btn of modeButtons) {
-    const chosen = btn.dataset.mode === id;
-    btn.setAttribute('aria-pressed', String(chosen));
-    $(btn.dataset.mode).hidden = !chosen;
-  }
+  app.show(id);
   if (id === 'estimate') {
     showRates(initialExample);
     initialExample = false;
@@ -354,7 +348,7 @@ function mode(id, directoryPlan, fromBill = false, directorySearch) {
         $('drugStatus').textContent = 'Drug lists unavailable. Please reload.';
       });
 }
-for (const btn of modeButtons) btn.onclick = () => mode(btn.dataset.mode);
+app.navigate(mode);
 $('findPharmacy').onclick = () => {
   mode('directory', null, false, { kind: 'Pharmacy', query: '' });
   $('modes').scrollIntoView({ block: 'start' });
@@ -2966,6 +2960,10 @@ function receipt(plan, item, result, met, paid) {
   const credit = result.parts.reduce((sum, part) => sum + part.deductible, 0);
   const output = $('bill');
   output.replaceChildren();
+  output.insertAdjacentHTML('beforeend', billSplitBar({
+    allowed: total, owe: result.owe, planPays: Math.max(0, total - result.owe),
+    usd: n => cents.format(n),
+  }));
   const quantity = item.qty > 1 ? ' (' + cents.format(item.allowed) + ' × ' + item.qty + ')' : '';
   for (const [label, value] of [
     ['Allowed price' + quantity, total],
@@ -3567,7 +3565,7 @@ window.addEventListener('popstate', event => {
 });
 
 async function selectCounty(postal = '') {
-  showMedicaid($('medicaidPlans'), state.value, states[state.value]?.[0], county.value, counties[county.value]?.[0]);
+  if (county.value || $('medicaidPlans').dataset.county) showMedicaid($('medicaidPlans'), state.value, states[state.value]?.[0], county.value, counties[county.value]?.[0]);
   const current = ++request;
   signal = navigation.start();
   plans = [];
@@ -4300,3 +4298,4 @@ try {
     }
   }
 } catch { /* Storage unavailable or comparison removed during navigation. */ }
+}

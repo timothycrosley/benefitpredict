@@ -1,5 +1,5 @@
 import { medicareQuote, medicareFields, money, esc } from "../../medicare.js?v=82d0c44bb3";
-import { cashControl, chosenCash } from "./cash-alternatives.js?v=5da5814536";
+import { cashControl, chosenCash } from "./cash-alternatives.js?v=db9477961d";
 import { quoteText, showCashPrice } from "./program-estimate.js?v=7b031cd5dc";
 
 export function showMedicare(root, person, data, item, persist, add, setCash) {

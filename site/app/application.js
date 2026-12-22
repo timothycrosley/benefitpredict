@@ -40,7 +40,7 @@ const personPanel = `      <div id="person-panel" class="person-config" role="ta
       </div>
 `;
 
-export function mount({ modes, names = {}, host }) {
+export function mount({ modes, names = {}, host, extra, launch }) {
   if (host) {
     host.insertAdjacentHTML('afterbegin', peopleTabs + personPanel);
   } else {
@@ -81,7 +81,46 @@ export function mount({ modes, names = {}, host }) {
       b.setAttribute("aria-pressed", String(b.dataset.mode === current));
     }
   }
-  return { tabs };
+  // Only the shell owns primary panel visibility, keyboard navigation and
+  // pressed state. Adapters can add local tools without adding a router.
+  const panels = new Map(['choose', 'have', 'find'].map(mode => {
+    const id = names[mode] || mode;
+    return [id, $(id)];
+  }));
+  if ($('my-plan')) panels.set('plan', $('my-plan'));
+  for (const button of extra?.querySelectorAll('[data-mode]') || [])
+    panels.set(button.dataset.mode, $(button.dataset.mode));
+
+  function show(id) {
+    if (!panels.has(id)) return;
+    for (const [mode, panel] of panels) panel.hidden = mode !== id;
+    for (const menu of [modes, extra]) {
+      for (const button of menu?.querySelectorAll('[data-mode]') || [])
+        button.setAttribute('aria-pressed', String(button.dataset.mode === id));
+    }
+    for (const name of ['choose', 'have', 'find'])
+      $('workspace').classList.toggle('is-' + name, (names[name] || name) === id);
+  }
+  function navigate(callback) {
+    for (const menu of [modes, extra]) {
+      if (!menu) continue;
+      menu.onclick = event => {
+        const id = event.target.closest('button[data-mode]')?.dataset.mode;
+        if (panels.has(id)) callback(id);
+      };
+      menu.onkeydown = event => {
+        const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+        if (!keys.includes(event.key)) return;
+        const buttons = [...menu.querySelectorAll('button[data-mode]:enabled')];
+        const i = buttons.indexOf(event.target);
+        if (i < 0) return;
+        event.preventDefault();
+        const next = [i - 1, i + 1, 0, buttons.length - 1][keys.indexOf(event.key)];
+        buttons[(next + buttons.length) % buttons.length].focus();
+      };
+    }
+  }
+  return { tabs, show, navigate, drawPeople, launch };
 }
 
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
