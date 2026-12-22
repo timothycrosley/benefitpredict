@@ -15,11 +15,18 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
       page.on('pageerror', (error) => failures.push([code, error.message]));
       try {
         await page.goto(origin + '/' + code.toLowerCase() + '/');
-        await page.waitForSelector('#countyDirectory a, #zip:visible, #workspace:visible');
+        await page.waitForSelector('#countyDirectory a, #zip:visible, #workspace:visible, #historicalGate:visible');
         if (await page.isVisible('#countyDirectory a'))
           await page.locator('#countyDirectory a').first().click();
-        await page.waitForSelector('#zip:visible, #workspace:visible');
-        if (await page.isVisible('#zip')) await page.locator('#zipList button').first().click();
+        await page.waitForSelector('#zip:visible, #workspace:visible, #historicalGate:visible');
+        if (await page.isVisible('#zip')) {
+          await page.locator('#zipList button').first().click();
+          await page.waitForSelector('#workspace:visible, #historicalGate:visible');
+        }
+        if (await page.isVisible('#historicalGate')) {
+          await page.waitForSelector('#standardDesigns[open], #currentPremiums[open]');
+          await page.click('#toggleHistorical');
+        }
         await page.waitForSelector('#results');
         for (const mode of ['results', 'estimate', 'directory', 'medicines', 'guide']) {
           await page.click('[data-mode="' + mode + '"]');
