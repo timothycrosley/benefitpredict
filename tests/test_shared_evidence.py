@@ -1,14 +1,49 @@
 """Keep published estimates independent from incomplete input files."""
 
 import gzip
+import hashlib
 import json
+import re
+from pathlib import Path
 from unittest.mock import patch
 
 import httpx
 import pytest
 
 from benefitpredict.warehouse import download_mrf
-from scripts import national_massachusetts as ma
+from scripts import national_massachusetts as ma, wa_pages
+
+
+def test_every_county_reaches_the_same_versioned_calculator():
+    site = Path(__file__).resolve().parents[1] / "site"
+    version = hashlib.sha256((site / "app/entry.js").read_bytes()).hexdigest()[:10]
+
+    def modules(page):
+        return re.findall(r'<script type="module" src="([^"]+)"', page)
+
+    catalog = (site / "us/index.html").read_text()
+    assert modules(catalog) == [f"../app/entry.js?v={version}"]
+    assert 'data-source="catalog"' in catalog
+    assert len(wa_pages.COUNTIES) == 39
+    for county in wa_pages.COUNTIES:
+        page = (site / "wa" / wa_pages.slug(county) / "index.html").read_text()
+        assert modules(page) == [f"../../app/entry.js?v={version}"], county
+
+    states = json.loads((site / "us/data/states.json").read_text())
+    assert len(states) == 51 and "WA" in states
+    for code in states.keys() - {"WA"}:
+        counties = json.loads((site / f"us/data/{code}.json").read_text())
+        found = []
+        for path in (site / code.lower()).glob("*/index.html"):
+            page = path.read_text()
+            county = re.search(r'data-county="(\d{5})"', page)
+            if not county:
+                continue
+            assert f'data-state="{code}"' in page and '<base href="/us/">' in page
+            assert modules(page) == ["./area.js"], path
+            assert path.stat().st_size < 2048, path
+            found.append(county[1])
+        assert sorted(found) == sorted(counties), code
 
 
 def test_benefits_stay_within_one_service_and_tier():
