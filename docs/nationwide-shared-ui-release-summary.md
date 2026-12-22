@@ -1,6 +1,6 @@
 # Nationwide calculator release review
 
-December 22, 2026 · Local branch `nationwide-shared-ui` · Base `2b5c81a3d`
+December 22, 2026 · `nationwide-shared-ui` · Original review base `2b5c81a3d`
 
 The calculator runs in all 50 states and DC. All 3,143 county and county-equivalent
 routes resolve to the same application entry. King and Harris use one layout
@@ -10,8 +10,10 @@ markets plus a second Washington county. **Current negotiated price coverage rem
 partial.** The [51-market tracker](nationwide-shared-ui.md) separates what the
 interface can do from the evidence available in each market.
 
-Review is local. No remote PR, push, merge, deployment, data publication, new
-ingestion or schedule change was made.
+The owner approved merging and deploying the website after local review.
+The release candidate includes the estimate marker styling from `ce81c2147`
+and the Washington search fix from `7e3af20c1`. No new ingestion, separate
+data publication or schedule change is part of this release.
 
 ## Draft pull request
 
@@ -20,8 +22,9 @@ ingestion or schedule change was made.
 The first visit now includes an editable, priced example wherever the
 calculator has usable benefit rules and price evidence. Featured and ordinary
 plans use the same annual cost display, including a scale, Least, Estimated
-and Most labels, and a breakdown of premium and care. Even very close
-prices have individually readable markers at their true dollar positions.
+and Most labels, and a breakdown of premium and care. The endpoint circles stay on the
+price scale. When an estimate falls within nine pixels of an endpoint, its
+vertical tick moves slightly for legibility. The dollar amounts are unchanged.
 Missing premiums, unpriced care and unknown limits are shown explicitly.
 
 The application shares household setup, navigation, example search and
@@ -37,8 +40,7 @@ Compare King and Spokane against Harris with two visits, change a quantity,
 sort by the maximum, and try a mixed household. In Denver add a monthly
 premium quote. In Hartford compare the current standard designs and then
 choose the historical plan list. Check the [market exceptions](nationwide-rendered-parity.md#how-to-interpret-the-gaps)
-and [test record](#verification). Keep the branch and draft local until
-the owner approves sharing them.
+and [test record](#verification).
 
 ## What is shared
 
@@ -125,6 +127,11 @@ from missing data. No browser access to private Hugging Face staging is needed.
 
 ## Visual review
 
+The [final Harris desktop capture](../build/shared-ui/unify/deploy-gate/tx-1366.png)
+and [King phone capture](../build/shared-ui/unify/deploy-gate/wa-390.png)
+show the final 4 × 18 pixel estimate tick. The larger review archive below
+predates the change from the round estimate marker.
+
 Open the [interactive review](../build/shared-ui/parity/index.html) locally.
 It contains 2,310 screenshots for 52 areas across 51 markets. King and Harris
 are selected initially. Use the reference menu to compare Spokane or any
@@ -189,12 +196,12 @@ and [after](../build/shared-ui/verified/metrics.jsonl).
 ## Verification
 
 All required checks passed locally. Results are in
-[`build/shared-ui/unify/nationwide-verified/`](../build/shared-ui/unify/nationwide-verified/). The browser server
+[`build/shared-ui/unify/deploy-gate/`](../build/shared-ui/unify/deploy-gate/). The browser server
 used the existing hydrated data with `python3 scripts/wa_site_r2.py serve --port 8123`.
 
 | Command | Result |
 | --- | --- |
-| `python3 scripts/check_pages.py` | Frozen snapshot intact. 981,246,448 bytes within the 1,068,000,000-byte project budget. |
+| `python3 scripts/check_pages.py` | Frozen snapshot intact. 981,247,142 bytes within the 1,068,000,000-byte project budget. |
 | `.venv/bin/python -B scripts/build_procedure_vocab.py --validate --require-scanner` | 284 concepts passed the full wording check. |
 | `node --test tests/*.test.mjs` | 466 passed, zero skipped. |
 | `uv run --with pytest pytest -q` | 435 passed, zero skipped. This workstation includes pre-existing local pipeline tests. `BP_STANDARD_READER` pointed to the existing binary for two optional fixture checks. A clean checkout has fewer tests. |
@@ -211,7 +218,7 @@ Additional local checks passed.
   They covered mixed households, state changes, request privacy, opt-out,
   installation across profiles, county restrictions, offline recovery, blocked
   guides, malformed responses, exact and inferred historical matches.
-- [Nine supplementary suites](../build/shared-ui/unify/nationwide-verified-extra/status) exercised
+- [Nine supplementary suites](../build/shared-ui/unify/deploy-gate-extra/status) exercised
   empty households, QR scanning, handoff, prices, offline use, installation,
   cash, updates and Medicare on a separate loopback server with local data.
 - [Catalog audit](../build/shared-ui/pilot/release-audit.log) and
@@ -221,7 +228,7 @@ Additional local checks passed.
 - The [route test](../tests/test_shared_evidence.py) checks the entry hash for
   Washington and the shared catalog template, FIPS coverage and a 2 KiB ceiling
   for county stubs. A local source-directory build under the ignored report
-  path previously projected 981,592,373 bytes after substituting the two generated files.
+  path projected 981,446,216 bytes after substituting the two generated files.
   CI rebuilds from tracked sources only. The project budget cannot guarantee
   acceptance by the hosting provider.
 
