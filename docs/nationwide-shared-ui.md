@@ -1,5 +1,9 @@
 # Nationwide application tracker
 
+For the latest review, see the [rendered feature matrix and exception register](nationwide-rendered-parity.md).
+It covers default and matched use in every market. This file records the
+migration and the underlying rate and public-program inventory.
+
 ## Baseline at 2b5c81a3d, December 22, 2026
 
 Local Chromium at 1366 × 900 and 390 × 844 captured King, Spokane, Harris, Los Angeles,
