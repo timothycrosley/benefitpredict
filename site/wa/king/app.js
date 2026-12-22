@@ -98,7 +98,7 @@ let state = {
   family: cleanFamily(null, {}), people: [createPerson({ id: "p1", age: 40 }, 0)], activePersonId: "p1", ages: "40", income: "", size: 1, care: { ...quick["Mostly healthy"] }, keep: [], travel: [], listedOnly: false, includeFinders: false, sort: "total", metal: "", market: "", insurer: "", hsaOnly: false, level: "mid",
 };
 // Session controls. Only the pregnancy selection can be saved locally.
-const ui = { group: { have: "", choose: "" }, query: { have: "", choose: "" }, clinicQuery: "", miles: "", moreClinics: 0, morePlans: false, keepQuery: "", keepAll: true, noFederal: false, pregnant: false, pregnantAge: null, pregnancyEnded: false, apple: "", chooseGroup: "", travelOpen: false, filtersOpen: false, codeLookup: null, mapCode: "", rcSearch: { loading: false, results: [], error: "", query: "" }, rcRate: null, rankedTop: null, userPickedPlans: new Map() };
+const ui = { group: { have: "", choose: "" }, query: { have: "", choose: "" }, clinicQuery: "", miles: "", moreClinics: 0, morePlans: false, keepQuery: "", keepAll: true, noFederal: false, pregnant: false, pregnantAge: null, pregnancyEnded: false, apple: "", chooseGroup: "", travelOpen: false, filtersOpen: false, codeLookup: null, mapCode: "", rcSearch: { loading: false, results: [], error: "", query: "" }, rcRate: null, rankedTop: null, userPickedPlans: new Map(), userPickedCare: false };
 const codeReader = createCodeReader({ local: ["localhost", "127.0.0.1"].includes(location.hostname) });
 let curatedCodes = new Set();
 const parseMapCode = text => parseCodeQuery(String(text || "").split("·")[0]);
@@ -4067,8 +4067,10 @@ async function drawFind() {
   const design = st.effectiveDesign;
   const current = items.get(state.item);
   const services = care.services.filter(s => s.clinics).sort((a,b) => a.name.localeCompare(b.name));
-  const service = current.clinics ? current : [items.get("mri_knee"), items.get("pcp"), ...services]
-    .find(s => s.clinics && s.price[net(plan)]?.n) || services[0];
+  const service = (current.clinics && (ui.userPickedCare || current.price[net(plan)]?.n))
+    ? current
+    : [items.get("mri_knee"), items.get("pcp"), ...services].find(s => s.clinics && s.price[net(plan)]?.n)
+      || (current.clinics ? current : services[0]);
 
   $("map-year").value = state.year;
   $("map-plan").innerHTML = $("plan").innerHTML;
@@ -4633,6 +4635,7 @@ function wire() {
     drawFind();
   };
   $("map-care").onchange = e => {
+    ui.userPickedCare = true;
     ui.codeLookup = null;
     ui.mapCode = "";
     $("map-code").value = "";
