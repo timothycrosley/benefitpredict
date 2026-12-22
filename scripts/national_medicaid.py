@@ -58,8 +58,11 @@ APPLE_HEALTH_TOPICS = {
 
 
 def catalog():
-    module = (SITE / "medicaid-data.mjs").read_text().strip()
-    return json.loads(module.removeprefix("export default ").removesuffix(";"))
+    documents = {}
+    for path in sorted((SITE / "medicaid").glob("*.mjs")):
+        module = path.read_text().strip()
+        documents[path.stem] = json.loads(module.removeprefix("export default ").removesuffix(";"))
+    return documents
 
 
 def authorization_sources(entry):

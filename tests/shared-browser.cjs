@@ -173,6 +173,34 @@ async function releases(browser) {
   await page.close();
 }
 
+async function guideFailure(browser) {
+  const page = await browser.newPage();
+  const errors = [], guides = [];
+  page.setDefaultTimeout(10000);
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('request', r => {
+    const url = new URL(r.url());
+    if (url.pathname.startsWith('/us/medicaid/')) guides.push(url.pathname);
+  });
+  await page.route('**/us/medicaid/TX.mjs*', route => route.abort());
+  await page.goto(origin + '/tx/harris/');
+  await page.waitForSelector('#leader h2');
+  await page.click('#medicaidPlans:not([aria-busy]) summary');
+  assert.match(await page.innerText('#medicaidPlans'), /guide is unavailable/);
+  assert.deepEqual(guides, ['/us/medicaid/TX.mjs']);
+  await page.selectOption('#state', 'WA');
+  await page.waitForURL(origin + '/wa/');
+  await page.waitForSelector('#state option[value="HI"]', {state: 'attached'});
+  await page.selectOption('#state', 'HI');
+  await page.waitForURL(origin + '/hi/');
+  await page.waitForSelector('#medicaidPlans:not([aria-busy]) summary');
+  assert.match(await page.textContent('#medicaidPlans'), /Hawaii/);
+  assert.deepEqual(guides, ['/us/medicaid/TX.mjs','/us/medicaid/HI.mjs']);
+  assert.deepEqual(errors, []);
+  await page.close();
+  console.log('Single-market guide loading, failure isolation and cross-market navigation passed');
+}
+
 async function offlineCounty(browser) {
   const context = await browser.newContext();
   const page = await context.newPage();
@@ -231,6 +259,7 @@ async function offlineCounty(browser) {
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
   try {
+    await guideFailure(browser);
     await offlineCounty(browser);
     await exercise(browser);
     await installation(browser);

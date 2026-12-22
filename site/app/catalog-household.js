@@ -132,6 +132,12 @@ export function catalogHousehold({ app, household, refresh, restore, customSize,
     },
   });
   $('other-household').onclick = () => {
+    if ($('workspace').hidden && !$('historicalGate').hidden) {
+      // A reference year requires a deliberate choice.
+      $('toggleHistorical').focus();
+      $('toggleHistorical').scrollIntoView({ block: 'center' });
+      return;
+    }
     showPlans();
     const field = $('sizeField').hidden ? $('coveredAges') : $('size');
     field.focus();

@@ -1,3 +1,4 @@
+import { guideURL } from './guides.js?v=a59285f344';
 import { countyWorker, modules, replaceCounty, saveQueue } from './offline.js?v=b466922e8a';
 import { marketplaceRelease, countyCatalog } from './releases.js?v=f735d09798';
 
@@ -20,7 +21,7 @@ async function download({ state, county, year, scope, signal, file, mirror, prog
   const base = new URL('/us/', location.origin);
   const url = path => new URL(path, base).href;
   const queue = new Set([scope, url('area.js'), url('index.html'), url('data/states.json'),
-    url('landscapes/' + state + '.svg'), url('/offline/icon-192.png'), url('/offline/icon-512.png')]);
+    guideURL(state), url('landscapes/' + state + '.svg'), url('/offline/icon-192.png'), url('/offline/icon-512.png')]);
   async function asset(link) {
     const response = await fetch(link, settings);
     const path = new URL(link).pathname;

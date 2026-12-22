@@ -1,4 +1,4 @@
-import documents from './medicaid-data.mjs?v=ed9e46ae32';
+import { guideURL } from '../app/guides.js?v=a59285f344';
 
 export function regionFor(doc, county) {
   return county && doc.regions?.find(region => region.counties.includes(county));
@@ -150,12 +150,35 @@ function appendRule(value, auth, service, reviewed) {
   }
 }
 
-export function showMedicaid(panel, state, name, county, countyName, town = '') {
-  const doc = documents[state];
+// A slow, missing or unreadable public program guide affects only this
+// disclosure. Never render a previous market's results after a switch.
+const currentGuide = new WeakMap();
+
+export async function showMedicaid(panel, state, name, county, countyName) {
+  const request = {};
+  currentGuide.set(panel, request);
   panel.dataset.county = county || '';
   panel.replaceChildren();
-  panel.hidden = !doc;
-  if (!doc) return;
+  const url = guideURL(state);
+  panel.hidden = !url;
+  panel.removeAttribute('aria-busy');
+  if (!url) return;
+  panel.setAttribute('aria-busy', 'true');
+  panel.append(node('summary', 'Loading Medicaid and CHIP in ' + name + '…'));
+  try {
+    const { default: doc } = await import(url);
+    if (currentGuide.get(panel) !== request) return;
+    render(panel, doc, name, county, countyName);
+  } catch {
+    if (currentGuide.get(panel) !== request) return;
+    panel.replaceChildren(node('summary', 'Medicaid and CHIP in ' + name),
+      node('p', 'The local guide is unavailable. Contact your state Medicaid or CHIP program to check eligibility and plan options.'));
+  }
+  panel.removeAttribute('aria-busy');
+}
+
+function render(panel, doc, name, county, countyName, town = '') {
+  panel.replaceChildren();
   const plans = plansFor(doc, county, town);
   const region = regionFor(doc, county);
   const filtered = county && (region || doc.plans?.some(p => p.counties || p.except));
@@ -169,7 +192,7 @@ export function showMedicaid(panel, state, name, county, countyName, town = '') 
     for (const place of Object.keys(doc.towns)) select.add(new Option(place, place));
     select.value = town;
     select.onchange = () => {
-      showMedicaid(panel, state, name, county, countyName, select.value);
+      render(panel, doc, name, county, countyName, select.value);
       panel.querySelector('select').focus({ preventScroll: true });
     };
     label.append(select);
