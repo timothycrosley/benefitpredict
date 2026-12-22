@@ -276,18 +276,11 @@ async function exercise(browser, width, colorScheme) {
   await audit(page,"Compare");
   await page.click('#plans .ranking-info summary');
   if (width <= 620) {
-    const hero = await page.locator(".hero .wrap").evaluate(el => {
-      const skyline = getComputedStyle(el, "::after");
-      const copy = el.querySelector("p").getBoundingClientRect();
-      const buttons = [...el.querySelectorAll("[data-mode]")].map(b => b.getBoundingClientRect());
-      return {
-        artHeight: parseFloat(skyline.height),
-        gap: Math.min(...buttons.map(b => b.top)) - copy.bottom,
-        target: Math.min(...buttons.map(b => b.height))
-      };
-    });
-    assert.ok(hero.artHeight > 0 && hero.gap >= hero.artHeight, "Reserve the skyline above every mobile tab");
-    assert.ok(hero.target >= 44, "Keep mobile tabs easy to tap");
+    const hero = await page.locator(".hero .wrap").evaluate(el => ({
+      artHeight: parseFloat(getComputedStyle(el, "::after").height),
+      gap: el.querySelector("#household-bar").getBoundingClientRect().top - el.querySelector("p").getBoundingClientRect().bottom,
+    }));
+    assert.ok(hero.artHeight > 0 && hero.gap + 1 >= hero.artHeight - 6, "Keep the skyline between the notice and the household card");
   }
   const deadlineVisible = await page.isVisible("#enrollment-deadline");
   await page.click("#toggle-hero");

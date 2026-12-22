@@ -12,7 +12,7 @@
     <meta name="theme-color" content="#09504c" />
     <link rel="icon" href="../king/mark.svg" />
     <link rel="stylesheet" href="../king/styles.css?v=20261220ab" />
-    <link rel="stylesheet" href="../king/family.css?v=282591e9af" />
+    <link rel="stylesheet" href="../king/family.css?v=23e7c8ac74" />
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://benefitpredict.org/wa/chelan/">
     <meta property="og:title" content="BenefitPredict · Chelan County, WA">
@@ -281,7 +281,7 @@
         <div>
           <section class="panel" aria-labelledby="care-h">
             <h2 id="care-h"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4v6a5 5 0 0 0 10 0V4M3 4h4m6 0h4M10 15a5 5 0 0 0 10 0v-3m2-2a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg><span id="care-title">Expected care in 2027</span> <span id="care-count" class="count"></span><span id="care-summary" class="editor-summary"></span></h2>
-            <p class="small muted">Choose examples, then adjust how many times you expect each service this year.</p>
+            <p class="small muted">Start from an example, then adjust the counts.</p>
             <div class="chips" id="starters" role="group" aria-label="Start from an example"></div>
             <div aria-live="polite" aria-atomic="true">
               <aside class="later small" id="pregnancy-reminder" hidden>
@@ -291,10 +291,18 @@
               </aside>
             </div>
             <button type="button" id="more-examples" aria-haspopup="dialog">More situations and conditions <span aria-hidden="true">→</span></button>
-            <p class="hint">Heart care, digestive issues, allergies and more</p>
             <div id="selected-examples" class="chips" hidden></div>
+            <label class="check" id="facility-choice" hidden><input type="checkbox" id="hospital-scenario"> Include hospital fees for eligible tests and procedures</label>
+            <p class="small later" id="assign-hint" hidden>Who needs each service? Choose a person or split repeated visits evenly. Any extra visits go to the first people listed.</p>
+            <p class="note" id="assignment-reset" hidden>Covered ages changed. Please review who uses each service.</p>
+            <ul id="cart" class="cart"></ul>
+            <p id="scope-note" class="small note" hidden></p>
+            <div id="choose-picker"></div>
+            <p class="small"><a href="./quotes.html">Compare plans using your own price quotes →</a></p>
+            <div class="care-options" role="group" aria-labelledby="care-options-h">
+            <h3 id="care-options-h">Estimate options</h3>
             <label class="check"><input id="video" type="checkbox" aria-describedby="video-hint" /> I'd use video visits when they cost less</label>
-            <p class="hint" id="video-hint">Uses lower video rates for eligible primary care, urgent care and mental health visits. Other specialist visits keep their usual rates.</p>
+            <p class="hint" id="video-hint">For eligible primary care, urgent care and mental health visits. Other specialist visits keep their usual rates.</p>
             <details id="rx-options"><summary>Prescription assumptions</summary>
               <label class="check"><input type="checkbox" id="swap"> Allow listed brand or generic alternatives</label>
               <label class="check"><input type="checkbox" id="denied"> Price restricted or uncertain prescriptions without coverage</label>
@@ -323,13 +331,7 @@
               <p class="hint">Includes employer funds in the $4,500 self-only or $9,000 family limit. Excludes catch-up contributions, partial-year adjustments and payroll tax effects. Check other coverage, Medicare and eligibility first. <a href="https://www.irs.gov/irb/2026-25_irb">2027 limits</a> · <a href="https://www.irs.gov/publications/p969">IRS eligibility</a></p>
               <p id="hsa-result" class="small" role="status"></p>
             </details>
-            <label class="check" id="facility-choice" hidden><input type="checkbox" id="hospital-scenario"> Include hospital fees for eligible tests and procedures</label>
-            <p class="small later" id="assign-hint" hidden>Who needs each service? Choose a person or split repeated visits evenly. Any extra visits go to the first people listed.</p>
-            <p class="note" id="assignment-reset" hidden>Covered ages changed. Please review who uses each service.</p>
-            <ul id="cart" class="cart"></ul>
-            <p id="scope-note" class="small note" hidden></p>
-            <div id="choose-picker"></div>
-            <p class="small"><a href="./quotes.html">Compare plans using your own price quotes →</a></p>
+            </div>
           </section>
           <section class="panel" aria-labelledby="keep-h">
             <h2 id="keep-h"><span><span id="keep-title">Keep your doctors</span><span class="keep-suffix">, clinics, and pharmacies</span></span><span id="keep-summary" class="editor-summary"></span></h2>
@@ -407,6 +409,6 @@
       <form method="dialog"><h2 id="modal-title"></h2><button aria-label="Close">×</button></form>
       <div id="modal-content"></div>
     </dialog>
-    <script type="module" src="../king/app.js?v=a1190405bf"></script>
+    <script type="module" src="../king/app.js?v=51cbe3cc0f"></script>
   </body>
 </html>

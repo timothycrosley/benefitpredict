@@ -100,6 +100,7 @@ const search = countySearch(nav, {
   placeholder: 'County, city or ZIP code',
   lookup,
 });
+document.getElementById('county-search')?.append(nav.previousElementSibling);
 nav.before(layout);
 layout.append(nav);
 if (!location.hash && document.activeElement === document.body) search.focus({preventScroll: true});

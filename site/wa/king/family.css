@@ -1,3 +1,7 @@
+/* Aligned figures in the interface face, so prices read as part of the text. */
+:root { --num: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+body { font-variant-numeric: tabular-nums; }
+
 #cart .assign { grid-column: 1 / -1; font-size: 14px; }
 #cart select.assign { min-height: 38px; margin: 0 0 6px; }
 #progress-fields label, #coverage-period, #medicare, #assign-hint, #assignment-reset { margin-top: 12px; }
@@ -11,7 +15,7 @@
   min-height: 30px;
   border: 1px solid rgb(16 61 57 / .24);
   border-radius: 999px;
-  background: rgb(255 255 255 / .56);
+  background: rgb(255 255 255 / .85);
   color: #103d39;
   font-size: 12px;
   font-weight: 650;
@@ -21,7 +25,18 @@
 }
 .hero-toggle:hover { background: rgb(255 255 255 / .9); border-color: var(--brand); color: var(--brand); }
 .top .wrap { min-height: 56px; }
-.hero .wrap { padding-block: 15px 10px; }
+.hero .wrap { display: grid; grid-template: repeat(4, auto) / minmax(0, 1fr); padding-block: 14px; }
+.hero .location { grid-row: 1; }
+.hero h1 { grid-row: 2; }
+.hero .hero-sub { grid-row: 3; max-width: none; }
+.hero .household-bar { grid-row: 4; }
+.hero .wrap::after {
+  grid-area: 1 / 1 / 4 / -1;
+  inset: -10px calc(50% - 50vw) 0 auto;
+  width: min(62%, 560px);
+  height: auto;
+  background: url(./sound.svg) right bottom / auto 100% no-repeat;
+}
 .hero h1 { font-size: clamp(36px, 4vw, 52px); margin: 5px 0; }
 .hero .hero-sub { margin-bottom: 12px; }
 .build-short { display: none; }
@@ -48,10 +63,13 @@
 .top #county-info #enrollment-deadline { min-height: 30px; margin: 0; }
 @media (min-width: 1160px) {
   .top .wrap { gap: 20px; }
+  .hero:not(.is-collapsed) .wrap { grid-template-columns: auto minmax(0, 1fr); }
+  .hero:not(.is-collapsed) .wrap > * { grid-column: 1 / -1; }
+  .hero:not(.is-collapsed) .wrap > .hero-sub { grid-column: 1; }
   .hero:not(.is-collapsed) .location:has(> .hero-toggle:only-child) {
-    position: absolute;
-    top: 16px;
-    right: 20px;
+    grid-area: 3 / 2;
+    place-self: end start;
+    margin: 0 0 9px 18px;
   }
 }
 @media (min-width: 1160px) and (max-width: 1259px) {
@@ -86,18 +104,13 @@
 
 /* Top household income & person tabs bar */
 .household-bar {
-  background: rgb(255 255 255 / .46);
-  backdrop-filter: blur(5px);
-  -webkit-backdrop-filter: blur(5px);
+  background: var(--panel);
   color: var(--ink);
-  border: 1px solid rgb(255 255 255 / .68);
-  border-radius: 14px;
-  padding: 10px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 16px;
   margin: 0;
   box-shadow: 0 2px 12px rgb(16 61 57 / .06);
-}
-.household-bar input {
-  background: rgb(255 255 255 / .88);
 }
 .household-bar p { max-width: none; margin: 4px 0 0; font-size: 13px; }
 .household-bar a { color: var(--brand); }
@@ -126,7 +139,7 @@
   font-size: 14px;
   min-width: 0;
 }
-.hh-summary:empty { display: none; }
+.hh-summary:empty, .hh-summary.solo-count { display: none; }
 .hh-bar-foot {
   display: flex;
   flex-wrap: wrap;
@@ -213,6 +226,10 @@
 .viz-fpl.is-compact .viz-fpl-pin { width: 12px; height: 12px; }
 .viz-fpl.is-compact .viz-fpl-tick em { font-size: 9.5px; top: 9px; }
 @media (min-width: 981px) {
+  /* With one person and no income yet, the whole card fits on a single line. */
+  .household-bar:has(.solo-count):not(:has(.hh-less-common[open])) { display: flex; align-items: end; gap: 12px 28px; }
+  .household-bar:has(.solo-count):not(:has(.hh-less-common[open])) .hh-income-row { flex: none; grid-template-columns: 280px auto; gap: 12px; }
+  .household-bar:has(.solo-count):not(:has(.hh-less-common[open])) .hh-bar-foot { flex: 1; flex-direction: column; gap: 3px; margin: 0; padding: 0 0 0 24px; border-top: 0; border-left: 1px solid var(--line); }
   .hh-income-row { align-items: end; }
   .hh-summary-col:has(.has-gauge) { margin-top: 0; align-items: end; flex-wrap: nowrap; }
   .hh-summary-col .person-wizard { flex-shrink: 0; }
@@ -866,21 +883,23 @@ body { padding-bottom: 24px; }
   border: 1.5px solid var(--panel);
   box-shadow: 0 0 0 1.5px var(--owe);
 }
-.range-legend {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-}
-.range-legend > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
 .plan > summary {
   grid-template-columns: minmax(0, 1fr) 88px 88px;
 }
+.plan .fig-lead { color: var(--ink); font-size: 21px; font-weight: 700; line-height: 1.2; letter-spacing: -.4px; }
+.plan .fig-lead small { letter-spacing: 0; margin-bottom: 1px; }
+.plan > summary .tag:not(.warn):not(.unlisted) { border-color: transparent; background: var(--bg); font-weight: 550; }
+.cost-range.has-ends {
+  display: grid;
+  grid-template-columns: 82px minmax(0, 1fr) 92px;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+.range-end { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.range-end small { font-size: 12px; }
+.range-end.range-most { text-align: right; }
+.range-end.is-sorted b { color: var(--brand); font-weight: 750; }
 @media (max-width: 900px) {
   .plan > summary { grid-template-columns: repeat(2, 1fr); }
 }
@@ -896,23 +915,14 @@ body { padding-bottom: 24px; }
 .best .range-labels b { color: #ffffff; }
 .plan-range-row {
   grid-column: 1 / -1;
-  margin-top: 6px;
 }
 .plan-uninsured .plan {
-  border-color: var(--owe);
-  border-style: dashed;
-}
-.plan-uninsured .plan > summary {
-  background: var(--owe-tint);
+  box-shadow: inset 4px 0 var(--owe);
 }
 .range-scale-key {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
-  margin: 4px 0 10px;
+  margin: 0 0 10px;
 }
 .person-preg-field {
   display: flex;
@@ -1680,8 +1690,10 @@ dialog#modal:has(.wiz) > form {
   .hh-summary-col { grid-column: auto; margin-top: 0; }
 }
 @media (max-width: 620px) {
-  .hero .wrap { padding-block: 10px 0; }
-  .hero .wrap::after { height: min(16vw, 78px); }
+  .top .wrap { min-height: 52px; }
+  .hero .wrap { display: flex; padding-block: 10px 12px; }
+  .hero .wrap::after { order: 1; width: 100vw; height: 52px; margin-top: -6px; }
+  .hero .household-bar { order: 2; }
   .hero .location { gap: 5px; letter-spacing: .8px; }
   .location .hero-toggle { order: -1; margin: 0; }
   .location .county { order: -2; margin-right: auto; }
@@ -1778,11 +1790,6 @@ dialog#modal:has(.wiz) > form {
     background: var(--panel);
     border-color: var(--brand);
     color: var(--brand);
-  }
-  .household-bar {
-    background: rgb(16 25 22 / .84);
-    border-color: rgb(255 255 255 / .18);
-    color: var(--ink);
   }
   .household-bar input,
   .hh-more-box select {
@@ -2372,8 +2379,10 @@ dialog#modal:has(.wiz) > form {
   margin-bottom: 8px;
 }
 .best-top-bar .eyebrow {
-  font-size: 11px;
-  letter-spacing: 1.2px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
 }
 .best-compare {
   display: inline-flex;
@@ -2595,6 +2604,10 @@ dialog#modal:has(.wiz) > form {
   color: var(--ink);
 }
 @media (max-width: 620px) {
+  .best-top-bar .eyebrow { order: -1; flex: 1 1 100%; }
+  .range-labels b { flex-basis: 100%; }
+  .cost-range.has-ends { grid-template: "track track" auto "least most" auto / 1fr 1fr; gap: 0; }
+  .has-ends .range-track { grid-area: track; }
   .best-price-col {
     width: 100%;
     justify-content: space-between;
@@ -2643,8 +2656,20 @@ dialog#modal:has(.wiz) > form {
   color: var(--on-brand);
 }
 .plan-wrap:not(.is-best) .plan > summary {
-  grid-template-columns: minmax(0, 1fr) 82px 82px 74px;
+  grid-template-columns: minmax(0, 1fr) 112px 80px 72px 72px;
+  gap: 6px 8px;
+  align-items: start;
 }
+.plan-wrap:not(.is-best) .plan > summary > div:first-child { grid-area: 1 / 1; }
+.plan-wrap:not(.is-best) .plan > summary > .fig { grid-row: 1; }
+.plan > summary > .plan-meta {
+  grid-area: 2 / 1 / 3 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+.plan > summary > .plan-meta > span { margin: 0; }
 .plan-wrap:not(.is-best) .plan > summary::after {
   top: 22px;
   right: 14px;
@@ -2654,10 +2679,12 @@ dialog#modal:has(.wiz) > form {
 }
 @media (min-width: 901px) and (max-width: 1050px), (max-width: 900px) {
   .plan-wrap:not(.is-best) .plan > summary {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: 1.3fr 1fr 1fr;
+    align-items: end;
   }
+  .plan-wrap:not(.is-best) .plan > summary > .fig { grid-row: auto; }
   .plan-wrap:not(.is-best) .plan > summary > div:first-child {
-    grid-column: 1 / -1;
+    grid-area: 1 / 1 / 2 / -1;
     padding-right: 80px;
   }
   .plan-wrap:not(.is-best) .plan > summary::after {
@@ -2705,17 +2732,19 @@ dialog#modal:has(.wiz) > form {
   text-overflow: ellipsis;
 }
 .plan-wrap:has(> .for-person) .plan > summary {
-  grid-template-columns: minmax(0, 1fr) 82px 82px 154px;
+  grid-template-columns: minmax(0, 1fr) 112px 80px 72px 154px;
 }
 @media (max-width: 1150px) {
   .plan-wrap:has(> .for-person) .plan > summary {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: 1.3fr 1fr 1fr;
+    align-items: end;
     padding-top: 54px;
   }
   .plan-wrap:has(> .for-person) .plan > summary > div:first-child {
-    grid-column: 1 / -1;
+    grid-area: 1 / 1 / 2 / -1;
     padding-right: 0;
   }
+  .plan-wrap:has(> .for-person) .plan > summary > .fig { grid-row: auto; }
 }
 
 /* Workplace search shares the overview card until a plan is linked. */
@@ -2751,6 +2780,13 @@ dialog#modal:has(.wiz) > form {
 }
 
 .editor-summary { display: none; }
+#starters { gap: 6px; }
+#starters .chip.big { padding-inline: 11px; font-size: 13.5px; }
+#cart { margin-top: 10px; }
+.care-options { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.care-options h3 { margin-bottom: 10px; }
+.care-options .check { margin-bottom: 2px; }
+.care-options .hint { margin: 0 0 12px 34px; }
 @media (max-width: 900px) {
   .people-tabs-bar.is-multi { position: static; }
   .hh-total-dock { display: none; }
@@ -2878,6 +2914,11 @@ dialog#modal:has(.wiz) > form {
 body:not(.care-only) #app-update, .needs-coverage #app-update { display: none; }
 .care-only .top #app-update svg { display: block; width: 16px; height: 16px; stroke-width: 2; }
 .care-only .top #app-update { gap: 4px; color: var(--brand); font-weight: 650; min-height: 44px; }
+@media (min-width: 351px) and (max-width: 380px) {
+  .top .wrap { gap: 12px; }
+  .top .brand { width: auto; margin-right: auto; font-size: 15px; }
+  .top .brand img { width: 22px; height: 22px; }
+}
 @media (max-width: 380px) {
   .care-only .top .brand { width: auto; }
   .care-only .top .wrap { gap: 10px; }

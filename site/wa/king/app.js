@@ -3532,7 +3532,7 @@ function drawChoose() {
         <div class="rank-actions">
           <button class="compare" id="compare" disabled hidden>Compare selected</button>
           ${rows.length > 1 ? `<button class="btn-outline" id="top-plans">Compare top ${Math.min(3, rows.length)}</button>` : ""}
-          ${rows.length ? `<button class="link" id="renew" title="Compare with 2026">2026</button>` : ""}
+          ${rows.length ? `<button class="link" id="renew" >Compare with 2026</button>` : ""}
           <button class="link" id="share">Share</button>
         </div>
       </div>
@@ -3582,7 +3582,7 @@ function drawChoose() {
     : "";
   const uninsured = estimateUninsured(basket, care.facility);
   const scale = costScale(rows, uninsured);
-  const scaleKey = `<div class="range-scale-key"><span>Scale: <b>${usd0(scale.min)}</b></span><span class="range-legend"><span><i class="rl-dot dot-best" aria-hidden="true"></i> ${state.rewards ? "Least (premiums − rewards)" : "Least (premiums)"}</span><span><i class="rl-dot dot-expected" aria-hidden="true"></i> ${state.rewards ? "Estimated (after rewards)" : "Estimated (+ care)"}</span><span><i class="rl-dot dot-worst" aria-hidden="true"></i> ${state.rewards ? "Most (after rewards)" : "Most (out-of-pocket max)"}</span></span><span><b>${usd0(scale.max)}</b></span></div>`;
+  const scaleKey = `<p class="range-scale-key">Every cost line runs from ${usd0(scale.min)} to ${usd0(scale.max)}. <span class="range-legend">The dot marks ${state.rewards ? "your estimate after rewards" : "your estimate, premiums plus care"}.</span></p>`;
   const activeIdx = state.people.findIndex(p => p.id === active.id);
   const activeName = personLabel(active, activeIdx);
   const multiMarket = marketMembers.length > 1;
@@ -3743,26 +3743,29 @@ function costScale(rows, uninsured) {
   return { min, max, span: Math.max(1, max - min) };
 }
 
-function rangeBar({ best, expected, worst, unbounded = false }, scale, { showLabels = true } = {}) {
+function rangeBar({ best, expected, worst, unbounded = false }, scale, { showLabels = true, ends = false } = {}) {
   if (!scale) return "";
   const pct = (v) => Math.max(0, Math.min(100, ((v - scale.min) / scale.span) * 100));
   const lo = pct(best);
   const mid = pct(expected);
   const hi = unbounded ? 100 : pct(worst);
   const width = Math.max(0.5, hi - lo);
-  return `<div class="cost-range" aria-label="Cost range: least ${usd0(best)}, estimated ${usd0(expected)}, most ${unbounded ? "unbounded" : usd0(worst)}">
+  const end = (cls, label, text, sort) => ends ? `<span class="range-end ${cls}${state.sort === sort ? " is-sorted" : ""}"><small>${label}</small> <b>${text}</b></span>` : "";
+  return `<div class="cost-range${ends ? " has-ends" : ""}" role="group" aria-label="Cost range: least ${usd0(best)}, estimated ${usd0(expected)}, most ${unbounded ? "unbounded" : usd0(worst)}">
+    ${end("range-least", "Least", usd0(best), "best")}
     <div class="range-track">
       <div class="range-rail">
         <div class="range-span${unbounded ? " unbounded" : ""}" style="left:${lo}%;width:${width}%"></div>
         <span class="range-dot dot-best" style="left:${lo}%" title="Least (premiums only): ${usd0(best)}"></span>
         <span class="range-dot ${unbounded ? "dot-unbounded" : "dot-expected"}" style="left:${mid}%" title="Estimated (premiums + your care): ${usd0(expected)}"></span>
-        ${unbounded ? '<span class="range-arrow" title="Most: Unbounded (no out-of-pocket limit)">→ ∞</span>' : `<span class="range-dot dot-worst" style="left:${hi}%" title="Most (out-of-pocket max): ${usd0(worst)}"></span>`}
+        ${unbounded ? '<span class="range-arrow" title="Most: no out-of-pocket limit" aria-hidden="true">→</span>' : `<span class="range-dot dot-worst" style="left:${hi}%" title="Most (out-of-pocket max): ${usd0(worst)}"></span>`}
       </div>
     </div>
-    ${showLabels ? `<div class="range-labels">
+    ${end("range-most", "Most", unbounded ? "No limit" : usd0(worst), "worst")}
+    ${showLabels && !ends ? `<div class="range-labels">
       <span class="rl-least"><i class="rl-dot dot-best" aria-hidden="true"></i> Least <b>${usd0(best)}</b></span>
       <span class="rl-est"><i class="rl-dot ${unbounded ? "dot-unbounded" : "dot-expected"}" aria-hidden="true"></i> Estimated <b>${usd0(expected)}</b></span>
-      <span class="rl-most">${unbounded ? '<span class="unbounded-label">→ ∞</span> Most <span class="unbounded-label">Unbounded</span>' : `<i class="rl-dot dot-worst" aria-hidden="true"></i> Most <b>${usd0(worst)}</b>`}</span>
+      <span class="rl-most">${unbounded ? 'Most <span class="unbounded-label">No limit</span>' : `<i class="rl-dot dot-worst" aria-hidden="true"></i> Most <b>${usd0(worst)}</b>`}</span>
     </div>` : ""}
   </div>`;
 }
@@ -3774,10 +3777,11 @@ function uninsuredRow(uninsured, scale, selectRow, selectButtons) {
     <span aria-hidden="true"></span>
     ${selectRow()}
     <details class="plan"><summary>
-      <div><b>No insurance (Uninsured · self-pay)</b><br /><span class="small muted">$0 monthly premium · <span class="tag warn">No out-of-pocket limit</span></span></div>
+      <div><b>No insurance (self-pay)</b></div><div class="plan-meta"><span class="small muted"><span class="tag warn">No out-of-pocket limit</span></span></div>
+      ${fig("Est. yearly cost", usd0(uninsured.expected), "fig-lead")}
       ${fig("Premium/mo", "$0", state.sort === "monthly" ? "total" : "")}
       ${fig("Your care", usd0(uninsured.expected) + (summary.hasFallback ? " est." : ""))}
-      <div class="plan-range-row">${rangeBar({ best: 0, expected: uninsured.expected, unbounded: true }, scale)}</div>
+      <div class="plan-range-row">${rangeBar({ best: 0, expected: uninsured.expected, unbounded: true }, scale, { ends: true })}</div>
     </summary><div class="body">
       <p class="note"><strong>Unbounded financial risk.</strong> Without insurance, there is no annual out-of-pocket cap. An unexpected ER visit, surgery, or hospitalization can easily exceed any insured plan's worst-case limit.</p>
       <p class="small">${esc(summary.explanation)} Washington hospitals offer income-based <a href="https://www.atg.wa.gov/charity-care" target="_blank" rel="noopener noreferrer">Charity Care</a>, and uninsured patients have the right to a written Good Faith Estimate.</p>
@@ -3844,9 +3848,9 @@ function planRow(r, scale, selectButtons, selectRow) {
     <input type="checkbox" data-select="${plan.id}" aria-label="Compare ${esc(planLabel(plan))}" ${selected.has(plan.id) ? "checked" : ""}>
     ${selectRow(plan)}
     <details class="plan"><summary>
-      <div><b>${esc(planLabel(plan))}</b><br /><span class="small muted">${esc(tags)}${sv ? ` <span class="tag" title="${esc(sv.detail)}">${sv.year} member survey · ${sv.avg}/100</span>` : ""}${plan.offExchange ? ' <span class="tag">Off-exchange</span>' : ""}${r.kept.length ? ` · ${r.kept.length - r.missing} of ${r.kept.length} provider matches · other matches unknown` : ""}${state.sort === "fit" ? ` · ${matches(r).count}/${matches(r).total} total matches` : ""}${r.help.csr && plan.csr === "unknown" ? ' <span class="tag warn">Silver savings missing</span>' : ""}${quality.borrowed.length && borrowedTotal >= 75 ? ` <span class="tag warn" title="${esc(pricingNote)}">Limited pricing data</span>` : ""}${quality.risk.length ? ' <span class="tag warn">Check drug coverage</span>' : ""}${r.savings.state > 0 ? ` <span class="tag">State savings</span>` : ""}${r.help.csr && plan.csr === "standard" ? ` <span class="tag">Silver ${r.help.csr}</span>` : ""}${r.videoSaves >= 1 ? ` <span class="tag">Video could save ${usd0(r.videoSaves)}</span>` : ""}${approvals.length ? ` <span class="tag warn">Preapproval required · ${approvals.length}</span>` : ""}${unlisted(run).length ? ` <span class="tag unlisted">${unlisted(run).length === 1 ? `${esc(unlisted(run)[0].item.name.split(" ")[0])} not on list` : `${unlisted(run).length} medicines not on list`}</span>` : ""}</span>${r.stores.length ? `<span class="benefit-label${r.listedCount < r.stores.length ? " pending" : ""}">${storeSummary(r)}</span>` : ""}${r.total < r.gross.total ? `<span class="benefit-label">${esc(r.program.name)} · −${usd0(r.gross.total - r.total)} estimated</span>` : highlights.length ? `<span class="benefit-label">${esc(highlights[0].label)}</span>` : ""}</div>
-      ${fig("Premium/mo", r.monthly, "monthly")}${fig("Your care", r.care)}
-      <div class="plan-range-row">${rangeBar({ best: planLeast(r), expected: r.total, worst: r.worst }, scale)}</div>
+      <div><b>${esc(planLabel(plan))}</b></div><div class="plan-meta"><span class="small muted">${esc(tags)}${sv ? ` <span class="tag" title="${esc(sv.detail)}">${sv.year} member survey · ${sv.avg}/100</span>` : ""}${plan.offExchange ? ' <span class="tag">Off-exchange</span>' : ""}${r.kept.length ? ` · ${r.kept.length - r.missing} of ${r.kept.length} provider matches · other matches unknown` : ""}${state.sort === "fit" ? ` · ${matches(r).count}/${matches(r).total} total matches` : ""}${r.help.csr && plan.csr === "unknown" ? ' <span class="tag warn">Silver savings missing</span>' : ""}${quality.borrowed.length && borrowedTotal >= 75 ? ` <span class="tag warn" title="${esc(pricingNote)}">Limited pricing data</span>` : ""}${quality.risk.length ? ' <span class="tag warn">Check drug coverage</span>' : ""}${r.savings.state > 0 ? ` <span class="tag">State savings</span>` : ""}${r.help.csr && plan.csr === "standard" ? ` <span class="tag">Silver ${r.help.csr}</span>` : ""}${r.videoSaves >= 1 ? ` <span class="tag">Video could save ${usd0(r.videoSaves)}</span>` : ""}${approvals.length ? ` <span class="tag warn">Preapproval required · ${approvals.length}</span>` : ""}${unlisted(run).length ? ` <span class="tag unlisted">${unlisted(run).length === 1 ? `${esc(unlisted(run)[0].item.name.split(" ")[0])} not on list` : `${unlisted(run).length} medicines not on list`}</span>` : ""}</span>${r.stores.length ? `<span class="benefit-label${r.listedCount < r.stores.length ? " pending" : ""}">${storeSummary(r)}</span>` : ""}${r.total < r.gross.total ? `<span class="benefit-label">${esc(r.program.name)} · −${usd0(r.gross.total - r.total)} estimated</span>` : highlights.length ? `<span class="benefit-label">${esc(highlights[0].label)}</span>` : ""}</div>
+      <div class="fig fig-lead"><small>${r.months === 12 ? "Est. yearly cost" : `Est. for ${r.months} mo`}</small>${usd0(r.total)}</div>${fig("Premium/mo", r.monthly, "monthly")}${fig("Your care", r.care)}
+      <div class="plan-range-row">${rangeBar({ best: planLeast(r), expected: r.total, worst: r.worst }, scale, { ends: true })}</div>
     </summary><div class="body">
       ${caution(r)}
       ${planBody(r, selectButtons, { includeSelect: true })}

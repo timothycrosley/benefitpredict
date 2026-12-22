@@ -32,16 +32,17 @@ def quote_page(county=""):
     if county:
         title = f"Compare quotes in {label}"
     content = '<p id="loading" role="status">Loading plan comparisons…</p>' if county else (
-        '<p>Choose your home county to compare Marketplace plans, explore Apple Health, or estimate care costs with Original Medicare, workplace coverage or self-pay. '
-        'Explore local clinic prices, maps and provider directories.</p>'
         '<nav class="directory" data-wa-counties aria-label="Washington counties">' +
         "".join(f'<a href="./{slug(c)}/">{c} <span aria-hidden="true">→</span></a>' for c in sorted(COUNTIES)) +
-        '</nav><p>On Apple Health (Medicaid)? <a href="./apple-health/">Compare Apple Health plans’ extra benefits '
-        'and prior authorization rules →</a></p>'
-        '<p>Want to ask an AI assistant? <a href="./ai/">Connect Claude, ChatGPT, or a private local LLM '
-        'to Washington plan and care cost data (MCP) →</a></p>')
-    directory_css = '' if county else '\n  <link rel="stylesheet" href="../counties.css">\n  <link rel="stylesheet" href="./directory.css">'
-    module = '  <script type="module" src="../county.js"></script>' if county else '  <script type="module" src="./directory.js?v=160746f3c5"></script>'
+        '</nav><div class="wa-more"><a href="./apple-health/"><strong>On Apple Health (Medicaid)?</strong> '
+        'Compare plans’ extra benefits and prior authorization rules <span aria-hidden="true">→</span></a>'
+        '<a href="./ai/"><strong>Want to ask an AI assistant?</strong> Connect Claude, ChatGPT, or a private local LLM '
+        'to Washington plan and care cost data (MCP) <span aria-hidden="true">→</span></a></div>')
+    intro = '' if county else (
+        '\n    <p class="banner-intro">Choose your home county to compare Marketplace plans, explore Apple Health, or estimate care costs '
+        'with Original Medicare, workplace coverage or self-pay.</p>\n    <div id="county-search"></div>')
+    directory_css = '' if county else '\n  <link rel="stylesheet" href="../counties.css">\n  <link rel="stylesheet" href="./directory.css?v=de4c88488c">'
+    module = '  <script type="module" src="../county.js"></script>' if county else '  <script type="module" src="./directory.js?v=9c03a65d53"></script>'
     return f'''<!doctype html>
 <html lang="en">
 <head>
@@ -60,7 +61,7 @@ def quote_page(county=""):
   </div></header>
   <div class="banner"><div class="wrap">
     <div class="eyebrow">Washington · Individual and family plans</div>
-    <h1>{title}</h1>
+    <h1>{title}</h1>{intro}
     <div id="dates"></div>
   </div></div>
   <main class="wrap" id="market">{content}</main>
