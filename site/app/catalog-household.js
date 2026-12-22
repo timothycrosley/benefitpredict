@@ -167,7 +167,7 @@ export function catalogHousehold({ app, household, refresh, restore, customSize,
     $('open-wizard').disabled = true;
     try {
       const [{ openGuidedWizard }, choices] = await Promise.all([
-        import('../wa/king/wizard.js?v=2350e3a3f8'), examples().catch(() => []),
+        import('../wa/king/wizard.js?v=9718612e57'), examples().catch(() => []),
       ]);
       if (scope !== key) return;
       const starters = {}, items = new Map(), descriptions = {};

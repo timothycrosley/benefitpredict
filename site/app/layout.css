@@ -380,3 +380,34 @@ dl.benefit-table dd { text-align: left; }
 @media print {
   #modal-content :is(#selection,#sharePanel) { display: none; }
 }
+
+/* Keep the scale endpoints intact on narrow screens. */
+.range-scale-key > span:first-child,
+.range-scale-key > span:last-child,
+.range-labels b { white-space: nowrap; }
+.range-labels b { overflow-wrap: normal; }
+.range-missing { display: block; color: var(--muted); }
+#care-content #rewardOption details,
+#care-content #hsaTool { margin-block: 12px; }
+#care-content .hint { overflow-wrap: anywhere; }
+#care-content #more-examples { color: var(--brand); background: var(--tint); }
+#basket > div { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 6px; }
+#basket > div > :not(span) { grid-column: 1 / -1; }
+#basket > div > button { width: fit-content; }
+#basket .step button { margin: 0; padding: 0; color: var(--ink); background: var(--panel); }
+#basket .step button:hover { background: var(--tint); }
+#basket .step button:disabled { opacity: .55; }
+@media (max-width: 490px) {
+  .range-scale-key { display: grid; grid-template-columns: auto auto; }
+  .range-scale-key > :last-child { text-align: right; }
+  .range-scale-key .range-legend { grid-row: 2; grid-column: 1 / -1; }
+  .range-labels { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .range-labels b { white-space: normal; }
+  #basket > div { grid-template-columns: minmax(0,1fr); }
+}
+
+.quote-range { margin-block: 14px; min-width: 0; }
+.range-note { color: var(--muted); margin-bottom: 8px; }
+.range-scale-key:has(+ .range-scale-key) { border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+.quote-range .range-labels { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.quote-range .range-labels b { white-space: normal; }

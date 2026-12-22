@@ -11,8 +11,7 @@ module.exports = async function checkPrices(page, { full = false } = {}) {
     };
     const errors = [];
     const check = (ok, message) => { if (!ok) errors.push(message); };
-    const key = document.querySelector('.shopping-results .range-scale-key');
-    const [min, max] = [...(key?.querySelectorAll('b') || [])].map(number);
+    const keys = document.querySelectorAll('.shopping-results .range-scale-key');
     const cards = [...document.querySelectorAll('.shopping-results .best, .shopping-results .plan-wrap:not(.is-best,.plan-uninsured)')].filter(visible);
     let complete = 0, count = 0;
     for (const card of cards) {
@@ -21,6 +20,8 @@ module.exports = async function checkPrices(page, { full = false } = {}) {
         check(visible(card.querySelector('.range-missing')), 'Missing price bar without an explanation');
         continue;
       }
+      const key = bar.querySelector('.range-note') ? keys[keys.length - 1] : keys[0];
+      const [min, max] = [...(key?.querySelectorAll('b') || [])].map(number);
       count++;
       check(visible(key) && max > min, 'Missing scale or collapsed bounds');
       const rail = bar.querySelector('.range-rail').getBoundingClientRect();

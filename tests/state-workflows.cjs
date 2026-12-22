@@ -79,7 +79,10 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
               if (['CT', 'MA', 'ME', 'VA'].includes(code)) {
                 assert.ok(prices.count && !prices.complete && await page.isHidden('#presets'));
                 assert.match(await page.innerText('.best .rl-est'), /Care excluded/);
-              } else if (code !== 'CO') {
+              } else if (code === 'CO') {
+                assert.ok(prices.complete && await page.isHidden('.best'));
+                assert.match(await page.locator('.range-note').first().innerText(), /Care costs only/);
+              } else {
                 assert.ok(prices.complete, code + ' missing care projection');
               }
             }

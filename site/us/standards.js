@@ -1,8 +1,17 @@
+import { comparisonRange, drawQuoteRanges } from '../app/plan-view.js?v=3d27946705';
 import { withSurgeryCenters } from './examples.mjs';
 import { priceCatalog, offerPrice } from './fill-price.mjs';
 import { premiumFor } from './compare.mjs';
 import { designCosts, sampleChoices } from './design-costs.mjs';
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+function designRange(output, plan, quote, costs, family = false) {
+  const premium = quote.validity.valid && quote.value !== '' ? 12 * Math.round(quote.valueAsNumber * 100) / 100 : null;
+  const limits = family ? plan.family?.max?.map(pair => pair?.[1]) : plan.max;
+  const limit = limits?.length && limits.every(Number.isFinite) ? limits.reduce((sum, value) => sum + value, 0) : null;
+  const expected = premium != null && costs ? premium + costs.owe : null;
+  return { output, range: comparisonRange({ premium, limit, care: costs?.owe, expected }) };
+}
+
 function quoteRanking() {
   const info = el('details', null, 'ranking-info');
   info.append(
@@ -204,7 +213,7 @@ function compareMassachusetts(plans) {
         count: count.validity.valid ? count.valueAsNumber : null,
       };
     });
-    const totals = [];
+    const totals = [], ranges = [];
     for (const { choice, quote, info, output } of cards) {
       const plan = plans.find((p) => p.id === choice.value);
       info.replaceChildren();
@@ -225,6 +234,7 @@ function compareMassachusetts(plans) {
         el('p', plan.sheet + ' · ' + plan.id, 'hint'),
       );
       const costs = designCosts(plan, lines);
+      ranges.push(designRange(output, plan, quote, costs));
       lines.forEach(({ service, count }, i) => {
         info.append(
           el(
@@ -249,6 +259,7 @@ function compareMassachusetts(plans) {
         totals.push(total);
       }
     }
+    drawQuoteRanges(results, ranges);
     const diff = totals[0] - totals[1];
     summary.textContent =
       totals.length < 2
@@ -1103,7 +1114,7 @@ export async function show(box, fips, county, state, serviceArea) {
           money.format(data.examples[type.value]) +
           '. Enter your actual monthly quote below.'
         : '';
-    const quoted = [];
+    const quoted = [], ranges = [];
     const ages = nm || va ? publishedAges() : null;
     const networks = va ? coveredNetworks() : null;
     for (const { plan, rule, care, annual, quote, thresholds, published } of cards) {
@@ -1252,12 +1263,14 @@ export async function show(box, fips, county, state, serviceArea) {
                 : '');
       }
       annual.textContent = '';
+      ranges.push(designRange(annual, plan, quote, costs, family));
       if (costs && quote.validity.valid && quote.value !== '') {
         const total = Math.round(costs.owe * 100) + 12 * Math.round(quote.valueAsNumber * 100);
         annual.textContent = 'With premiums · ' + money.format(total / 100) + '/year';
         quoted.push({ total, annual, name: plan.name });
       }
     }
+    drawQuoteRanges(results, ranges);
     if (ma) {
       summary.textContent = !type.value
         ? 'Select your ConnectorCare type above to see costs.'

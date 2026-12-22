@@ -1,8 +1,9 @@
+import { quantityControl, rewardSettings, careSummary } from '../../app/care.js?v=a386be7267';
 import { guideChoices, guideYears, medicineMatches, drugRule } from '../../app/tools.js?v=d30a0f4496';
 import { programComparison, programSection } from '../../app/programs.js?v=fd42cf12e4';
 import { planSummary, planGuides, benefitDisclosure, benefitTable, comparisonRow, comparisonTable, bindComparison } from '../../app/secondary.js?v=b512baefb7';
 import { bindPrivacy, privacyControls } from '../../app/dialogs.js?v=ac3ac6de53';
-import { featuredPlan, rangeBar, planRange, costScale, planControls, priceLegend, estimatePlan, planListing, claimHeader, claimLines, planShare, amountOwed, priorityOptions } from "../../app/plan-view.js?v=69eb06f26e";
+import { featuredPlan, rangeBar, planRange, comparisonScales, planControls, estimatePlan, planListing, claimHeader, claimLines, planShare, amountOwed, priorityOptions } from "../../app/plan-view.js?v=3d27946705";
 import { savingAllowed, setRemember, writeHousehold, removeHouseholds, OPT_OUT } from "../../app/privacy.js?v=297f80c86f";
 import { cashExample, cashChoice, savedCash, chosenCash, cashControl, workplaceWithCash, uninsuredFallback, uninsuredSummary } from "./cash-alternatives.js?v=e2b537f584";
 import { isMedicare, loadMedicare, medicareQuote, medicareYear } from "../../medicare.js?v=82d0c44bb3";
@@ -14,7 +15,7 @@ import { cleanFamily, distribute, enrollmentDate, familyNote, familyOptions, fam
 import { qualitySummary, qualityPanel as cmsQualityPanel, coverageExamples, memberSurveySummary } from "./marketplace.js?v=581d224a91";
 import { cashComparison, collectLocalCash, hospitalPrices, networkReports } from "./hospital-prices.js?v=008df52289";
 import { hospitalGuide, centerGuide, clinicEvidence, linkedHospital } from "./community.js?v=c8b983386b";
-import { installScenarios, surveyGroup, surveySamples, quick, groups, examples, extraServices, yearLabels, searchExamples, CareExamples, restoreExamples } from "./examples.js?v=7c77fde525";
+import { installScenarios, surveyGroup, surveySamples, quick, groups, examples, extraServices, yearLabels, searchExamples, CareExamples, restoreExamples } from "./examples.js?v=fa446468ee";
 import { complaintGuide, complaintSummary } from "./complaints.js";
 import { areaInfo, areaResults, areaLeads, travelDestinations, matchesTravel, travelStates } from "./areas.js";
 import { appealRoute, appealDocument, appealIssues, appealLetter, documentAccess } from "./appeals.js?v=a15e787eab";
@@ -32,7 +33,7 @@ import { createCodeReader, getProcedureInfo, guessBenefitRow, isQuantityUnitCode
 import { activePerson, activePregnancies, cleanPeople, createPerson, hasSelectedCoverage, marketplacePeople, migrateLegacyHousehold, personCompletedForYear, personLabel, personProgressForYear } from "./people.js?v=3ec325017c";
 import { fetchWorkplaceRate, findWorkplacePlans, renderWorkplaceEob, renderWorkplaceWhere } from "./ratecommons.js?v=fed8396d82";
 import { billSplitBar, checklistProgressBar, costCompositionBar, fplThermometer, spendingJourney } from "./visuals.js?v=6fa2d576a9";
-import { openGuidedWizard } from "./wizard.js?v=2350e3a3f8";
+import { openGuidedWizard } from "./wizard.js?v=9718612e57";
 import {cleanWatches,watchKey,clinicWatch,codeWatch,rateMoney,increased,changeText} from "./saved-care.js?v=9dd965b9ed";
 import { householdOffline } from "./household-offline.js?v=b314e203b2";
 import { cancelInstall, receiveInstall } from "./household-transfer.js?v=9d56303a08";
@@ -3134,8 +3135,7 @@ function drawCart() {
   const [first] = careExamples.active.keys();
   const scenario = careExamples.active.size > 1 ? plural(careExamples.active.size, "example")
     : first ? yearLabels.get(first) || first : "Custom care";
-  $("care-summary").textContent = list.length
-    ? `${scenario} · ${plural(list.length, "service")}` : "No services · Premiums only";
+  $("care-summary").textContent = careSummary(scenario, list.length);
   for (const b of $("starters").querySelectorAll("[data-starter]")) b.setAttribute("aria-pressed", String(careExamples.active.has(b.dataset.starter)));
   const more = [...careExamples.active.keys()].filter(name => !Object.hasOwn(quick, name));
   $("selected-examples").innerHTML = more.map(name => `<button type="button" class="chip" data-remove-example="${esc(name)}" aria-label="Remove ${esc(yearLabels.get(name) || name)}">${esc(yearLabels.get(name) || name)} ×</button>`).join("");
@@ -3145,7 +3145,7 @@ function drawCart() {
       const it = items.get(id);
       const unitMeta = [it.billingUnit, it.priceScope].filter(Boolean).join(" · ");
       const detail = [unitMeta, it.caution].filter(Boolean).join(" — ");
-      return `<li data-line="${id}"><span>${esc(it.name)}${detail ? `<br><small class="muted">${esc(detail)}</small>` : ""}${it.on ? `<br><button class="link small" type="button" data-drug-rules="${id}">Compare drug rules</button>` : ""}</span><span class="step"><button type="button" data-step="-1" data-id="${id}" aria-label="One fewer: ${esc(it.name)}">−</button><output aria-label="${esc(it.billingUnit ? `Units (${it.billingUnit})` : "Times a year")}">${qty}</output><button type="button" data-step="1" data-id="${id}" aria-label="One more: ${esc(it.name)}">+</button></span></li>`;
+      return `<li data-line="${id}"><span>${esc(it.name)}${detail ? `<br><small class="muted">${esc(detail)}</small>` : ""}${it.on ? `<br><button class="link small" type="button" data-drug-rules="${id}">Compare drug rules</button>` : ""}</span>${quantityControl({ id, name: it.name, count: qty, unit: it.billingUnit, maximum: 365 })}</li>`;
     }).join("")
     : `<li class="muted">No care added. Plans are ranked by premium alone.</li>`;
 }
@@ -3585,8 +3585,9 @@ function drawChoose() {
     ? `<p class="later small" style="margin:0 0 12px">Currently selected: <strong>${esc(activeSelectedTitle)}</strong> · <button type="button" class="link" data-back-to-plan>← Back to my plan overview</button></p>`
     : "";
   const uninsured = estimateUninsured(basket, care.facility);
-  const scale = costScale(rows.map(shoppingRange));
-  const scaleKey = priceLegend(scale, state.rewards);
+  const scales = comparisonScales(rows.map(shoppingRange));
+  const scaleKey = scales.legend(state.rewards);
+  const scale = scales.annual;
   const activeIdx = state.people.findIndex(p => p.id === active.id);
   const activeName = personLabel(active, activeIdx);
   const multiMarket = marketMembers.length > 1;
@@ -5432,11 +5433,7 @@ function configureOptions() {
     $(key).onchange = () => { state[key] = $(key).checked; drawChoose(); };
   }
   const programs = new Map(book.plans.map(p => [p.carrier, rewardProgram(p, 2027)]).filter(([,p]) => p));
-  $("caps").innerHTML = `<p class="hint">Enter household amounts for activities you expect to complete. Blank means $0. We cap each at the estimated eligible reward.</p>` +
-    [...programs].map(([id,p]) => `<label>${esc(carrier(id).name)} · <a href="${esc(p.source)}" target="_blank" rel="noreferrer">${esc(p.name)}</a> ($)<input type="number" min="0" data-cap="${id}" value="${state.caps[id] || ""}"></label>`).join("");
-  $("caps").oninput = e => { state.caps[e.target.dataset.cap] = Math.max(0,e.target.valueAsNumber || 0); drawChoose(); };
-  $("reward-mode").value = state.customRewards ? "custom" : "all";
-  $("reward-mode").onchange = () => { state.customRewards = $("reward-mode").value === "custom"; drawChoose(); };
+  rewardSettings(new Map([...programs].map(([id,p]) => [id, { ...p, issuer: carrier(id).name }])), state, drawChoose);
   $("hsa").oninput = () => drawChoose();
   app.bindProfiles([
     ["30", "Preventive only"], ["29", "Weekly therapy"], ["32, 34", "Having a baby"],

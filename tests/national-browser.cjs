@@ -226,6 +226,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await other.click('#publicGuide summary');
     await other.check('#pregnant');
     await other.fill('#babies', '2');
+    await other.click('#care-h button');
     await other.click('#hsaTool summary');
     await other.fill('#hsaDeposit', '1134.56');
     await other.click('[data-mode="estimate"]');

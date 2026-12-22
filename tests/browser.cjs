@@ -848,7 +848,7 @@ async function exercise(browser, width, colorScheme) {
       await home.goto(origin);
       await home.fill("#search","washington");
       await home.click('[data-code="WA"] a');
-      await home.waitForSelector('a[href="./king/"]');
+      await home.waitForSelector('.directory a[href="./king/"]');
       await home.waitForSelector("#countySearch:focus");
       assert.match(home.url(),/\/wa\/$/);
       await home.addScriptTag({path:axe});

@@ -1,3 +1,4 @@
+import { mountCare } from './care.js?v=a386be7267';
 import { mountTools } from './tools.js?v=d30a0f4496';
 import { mountDialog, planBackup } from './dialogs.js?v=ac3ac6de53';
 import { locationPicker } from './location.js?v=ca7a05b4ab';
@@ -309,6 +310,7 @@ export function mount({ names = {}, tools, launch, actions, directory, illustrat
   $('keep-h').innerHTML = `
     <span><span id="keep-title">Keep your doctors</span><span class="keep-suffix">, clinics, and pharmacies</span></span>
     <span id="keep-summary" class="editor-summary"></span>`;
+  mountCare();
   const openCare = editorPanel('care', $('care-h'), singleColumn);
   const openKeep = editorPanel('keep', $('keep-h'), singleColumn);
   const shopping = $(names.choose || 'choose');

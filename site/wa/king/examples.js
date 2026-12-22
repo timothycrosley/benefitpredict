@@ -34,6 +34,7 @@ export const extraServices = [
 export const quick = {
   "Mostly healthy": { physical: 1, flu_shot: 1, covid_shot: 1, pcp: 2, urgent: 1, specialist: 1, panel: 1 },
   "Preventive only": { physical: 1 },
+  "Two primary care visits": { pcp: 2 },
   "One regular prescription": { rx_generic: 12 },
   "Weekly therapy": { therapy: 45, pcp: 2, physical: 1 },
   "Knee injury": { specialist_new: 1, mri_knee: 1, pt_new: 1, pt: 12, injection: 1 },

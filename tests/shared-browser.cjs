@@ -138,6 +138,53 @@ async function sameCalculator(browser) {
 
 // Secondary tasks must work without a price mirror. Use real public routes
 // with different source schemas, including an editable county comparison.
+async function careExamples(browser) {
+  for (const route of ['/wa/king/', '/wa/spokane/', '/tx/harris/']) {
+    const page = await browser.newPage({ reducedMotion: 'reduce' });
+    page.setDefaultTimeout(8000);
+    try {
+      await page.goto(origin + route);
+      await page.waitForSelector('.best .cost-range');
+      await page.click('.care-starters [data-clear]');
+      await page.click('.care-starters [data-starter="Two primary care visits"]');
+      await page.waitForSelector('#care-content .step');
+      const counts = page.locator('#care-content .step output');
+      assert.deepEqual(await counts.allInnerTexts(), ['2']);
+      const care = await page.innerText('.best .rl-est');
+      await page.click('#care-content .step [data-step="1"]');
+      assert.deepEqual(await counts.allInnerTexts(), ['3']);
+      await page.click('#care-content .step [data-step="-1"]');
+      assert.equal(await page.innerText('.best .rl-est'), care);
+      await page.click('#more-examples');
+      await page.waitForSelector('#modal[open] #modal-content button');
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('#modal', { state: 'hidden' });
+      await page.check('#rewards');
+      await page.selectOption('#reward-mode', 'custom');
+      const cap = page.locator('#caps input').first();
+      await cap.fill('35');
+      await page.fill('#person-age', '42');
+      assert.equal(await cap.inputValue(), '35');
+      assert.ok(await page.isVisible('.best .range-dot.dot-expected'));
+      assert.deepEqual(await counts.allInnerTexts(), ['2']);
+      if (route.startsWith('/tx/')) {
+        const prices = await page.innerText('.best .range-labels');
+        await page.click('#saved summary');
+        await page.click('#saveLocal');
+        await page.reload();
+        await page.waitForSelector('#leader h2');
+        await page.click('#saved summary');
+        await page.click('#openLocal');
+        await page.waitForSelector('#saveStatus:has-text("reopened")');
+        assert.equal(await cap.inputValue(), '35');
+        assert.deepEqual(await counts.allInnerTexts(), ['2']);
+        assert.equal(await page.innerText('.best .range-labels'), prices);
+      }
+    } finally { await page.close(); }
+  }
+  console.log('Equivalent care quantities, reward settings and saved estimates passed');
+}
+
 async function secondaryTools(browser) {
   for (const [route, serviceBook] of [['/wa/king/', true], ['/tx/harris/', false]]) {
     for (const width of [1366, 390]) {
@@ -489,6 +536,7 @@ async function offlineCounty(browser) {
   const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
   try {
     await sameCalculator(browser);
+    await careExamples(browser);
     await secondaryTools(browser);
     await guideFailure(browser);
     await offlineCounty(browser);

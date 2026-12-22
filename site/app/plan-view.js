@@ -61,20 +61,21 @@ export function costScale(ranges) {
   return { min, max, span: max - min };
 }
 
-export function rangeBar({ best, expected, worst, unbounded = false, premiumsOnly = false, reason = '' }, scale, { showLabels = true } = {}) {
+export function rangeBar({ best, expected, worst, unbounded = false, premiumsOnly = false, reason = '', careOnly = false }, scale, { showLabels = true } = {}) {
   if (!Number.isFinite(best)) return '<span class="range-missing small">Annual range needs a premium quote.</span>';
   if (!scale || !(scale.span > 0)) return '';
   const pct = v => Math.max(0, Math.min(100, ((v - scale.min) / scale.span) * 100));
   const lo = pct(best);
   const mid = Number.isFinite(expected) ? pct(expected) : null;
   const hi = unbounded ? 100 : Number.isFinite(worst) ? pct(worst) : null;
+  const context = careOnly ? '<div class="range-note small">Care costs only · add a premium quote for annual totals</div>' : '';
   const estimate = mid == null ? (premiumsOnly ? 'Care excluded' : 'Care unavailable') : usd0(expected);
   const ceiling = unbounded ? 'Unbounded' : hi == null ? 'Limit unknown' : usd0(worst);
   const marker = (name, value, title) => value == null ? '' :
     `<span class="range-dot dot-${name}" style="left:${value}%" title="${title}"></span>`;
   const span = hi == null ? '' : `<div class="range-span${unbounded ? ' unbounded' : ''}" style="left:${lo}%;width:${Math.max(0, hi - lo)}%"></div>`;
-  return `<div class="cost-range" role="group" aria-label="Cost range: least ${usd0(best)}, estimated ${estimate}, most ${ceiling}">
-    <div class="range-track">
+  return `<div class="cost-range" role="group" aria-label="${careOnly ? 'Care costs only' : 'Cost range'}: least ${usd0(best)}, estimated ${estimate}, most ${ceiling}">
+    ${context}<div class="range-track">
       <div class="range-rail">
         ${span}
         ${marker('best', lo, 'Least: ' + usd0(best))}
@@ -88,6 +89,39 @@ export function rangeBar({ best, expected, worst, unbounded = false, premiumsOnl
       <span class="rl-most">${unbounded ? '<span class="unbounded-label">→ ∞</span> Most <span class="unbounded-label">Unbounded</span>' : `${hi == null ? '' : '<i class="rl-dot dot-worst" aria-hidden="true"></i>'} Most <b>${ceiling}</b>`}</span>
     </div>${reason ? `<small>${escapeText(reason)}</small>` : ''}` : ''}
   </div>`;
+}
+
+// Show a separate care-only axis when premiums are missing. Its baseline
+// describes a year with no paid visits, never an estimated premium.
+export function comparisonRange({ premium, care, limit, ...inputs }) {
+  if (!Number.isFinite(premium) && Number.isFinite(care) && !inputs.premiumsOnly) {
+    const valid = Number.isFinite(limit) && limit >= care;
+    return { best: 0, expected: care, worst: valid ? limit : null, careOnly: true };
+  }
+  return planRange({ premium, limit, ...inputs });
+}
+
+export function comparisonScales(ranges) {
+  const annual = costScale(ranges.filter(r => !r.careOnly));
+  const care = costScale(ranges.filter(r => r.careOnly));
+  return {
+    annual,
+    legend: rewards => priceLegend(annual, rewards) + (care ? priceLegend(care, false, true) : ''),
+    bar: range => rangeBar(range, range.careOnly ? care : annual),
+  };
+}
+
+// Rebuild the quote rows on one scale after every change. Inputs, source
+// citations and warnings stay in their original panels.
+export function drawQuoteRanges(container, rows) {
+  for (const old of container.querySelectorAll('.quote-range')) old.remove();
+  const scales = comparisonScales(rows.map(row => row.range));
+  for (const { output, range } of rows) {
+    const panel = document.createElement('div');
+    panel.className = 'quote-range';
+    panel.innerHTML = scales.bar(range);
+    output.after(panel);
+  }
 }
 
 // Slots accept markup built by the caller. The sort and count arguments
@@ -107,9 +141,9 @@ export function planControls({ count, sort, options, actions, filters, activeFil
   </section>`;
 }
 
-export function priceLegend(scale, rewards = false) {
+export function priceLegend(scale, rewards = false, careOnly = false) {
   if (!scale) return "";
-  return `<div class="range-scale-key"><span>Scale: <b>${usd0(scale.min)}</b></span><span class="range-legend"><span><i class="rl-dot dot-best" aria-hidden="true"></i> ${rewards ? "Least (premiums − rewards)" : "Least (premiums)"}</span><span><i class="rl-dot dot-expected" aria-hidden="true"></i> ${rewards ? "Estimated (after rewards)" : "Estimated (+ care)"}</span><span><i class="rl-dot dot-worst" aria-hidden="true"></i> ${rewards ? "Most (after rewards)" : "Most (out-of-pocket max)"}</span></span><span><b>${usd0(scale.max)}</b></span></div>`;
+  return `<div class="range-scale-key"><span>Scale: <b>${usd0(scale.min)}</b></span><span class="range-legend"><span><i class="rl-dot dot-best" aria-hidden="true"></i> ${careOnly ? "Least (no paid care)" : rewards ? "Least (premiums − rewards)" : "Least (premiums)"}</span><span><i class="rl-dot dot-expected" aria-hidden="true"></i> ${careOnly ? "Estimated care" : rewards ? "Estimated (after rewards)" : "Estimated (+ care)"}</span><span><i class="rl-dot dot-worst" aria-hidden="true"></i> ${rewards ? "Most (after rewards)" : "Most (out-of-pocket max)"}</span></span><span><b>${usd0(scale.max)}</b></span></div>`;
 }
 
 // Preserve the live selector and its event handlers across updates. Only
