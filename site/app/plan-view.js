@@ -36,28 +36,57 @@ export function featuredPlan({
         </div>`;
 }
 
-export function rangeBar({ best, expected, worst, unbounded = false }, scale, { showLabels = true } = {}) {
-  if (!scale || !Number.isFinite(best) || !Number.isFinite(expected) ||
-      (!unbounded && !Number.isFinite(worst)) || !(scale.span > 0)) return "";
-  const pct = (v) => Math.max(0, Math.min(100, ((v - scale.min) / scale.span) * 100));
+// All endpoints are annual dollars for the same covered people and period.
+// The caller supplies the net estimate and the applicable benefit limit.
+// Rewards cannot reduce costs below zero. A missing cap is never infinity.
+export function planRange({ premium, expected, limit, reward = 0, excluded = 0, premiumsOnly = false }) {
+  const net = amount => Math.max(0, Math.round((amount - reward) * 100) / 100);
+  const known = Number.isFinite(premium);
+  const best = known ? net(premium) : null;
+  const middle = known && !premiumsOnly && Number.isFinite(expected) ? expected : null;
+  const ceiling = known && Number.isFinite(limit) && Number.isFinite(excluded)
+    ? net(premium + limit + excluded) : null;
+  const outside = ceiling != null && middle != null && middle > ceiling;
+  return {
+    best, expected: middle, worst: outside ? null : ceiling, premiumsOnly,
+    reason: outside ? 'The estimate includes costs beyond the reported covered-care limit.' : '',
+  };
+}
+
+export function costScale(ranges) {
+  const values = ranges.flatMap(r => [r.best, r.expected, r.worst]).filter(Number.isFinite);
+  if (!values.length) return null;
+  const min = Math.min(0, ...values);
+  const max = Math.max(...values) + 1000;
+  return { min, max, span: max - min };
+}
+
+export function rangeBar({ best, expected, worst, unbounded = false, premiumsOnly = false, reason = '' }, scale, { showLabels = true } = {}) {
+  if (!Number.isFinite(best)) return '<span class="range-missing small">Annual range needs a premium quote.</span>';
+  if (!scale || !(scale.span > 0)) return '';
+  const pct = v => Math.max(0, Math.min(100, ((v - scale.min) / scale.span) * 100));
   const lo = pct(best);
-  const mid = pct(expected);
-  const hi = unbounded ? 100 : pct(worst);
-  const width = Math.max(0.5, hi - lo);
-  return `<div class="cost-range" aria-label="Cost range: least ${usd0(best)}, estimated ${usd0(expected)}, most ${unbounded ? "unbounded" : usd0(worst)}">
+  const mid = Number.isFinite(expected) ? pct(expected) : null;
+  const hi = unbounded ? 100 : Number.isFinite(worst) ? pct(worst) : null;
+  const estimate = mid == null ? (premiumsOnly ? 'Care excluded' : 'Care unavailable') : usd0(expected);
+  const ceiling = unbounded ? 'Unbounded' : hi == null ? 'Limit unknown' : usd0(worst);
+  const marker = (name, value, title) => value == null ? '' :
+    `<span class="range-dot dot-${name}" style="left:${value}%" title="${title}"></span>`;
+  const span = hi == null ? '' : `<div class="range-span${unbounded ? ' unbounded' : ''}" style="left:${lo}%;width:${Math.max(0, hi - lo)}%"></div>`;
+  return `<div class="cost-range" role="group" aria-label="Cost range: least ${usd0(best)}, estimated ${estimate}, most ${ceiling}">
     <div class="range-track">
       <div class="range-rail">
-        <div class="range-span${unbounded ? " unbounded" : ""}" style="left:${lo}%;width:${width}%"></div>
-        <span class="range-dot dot-best" style="left:${lo}%" title="Least (premiums only): ${usd0(best)}"></span>
-        <span class="range-dot ${unbounded ? "dot-unbounded" : "dot-expected"}" style="left:${mid}%" title="Estimated (premiums + your care): ${usd0(expected)}"></span>
-        ${unbounded ? '<span class="range-arrow" title="Most: Unbounded (no out-of-pocket limit)">→ ∞</span>' : `<span class="range-dot dot-worst" style="left:${hi}%" title="Most (out-of-pocket max): ${usd0(worst)}"></span>`}
+        ${span}
+        ${marker('best', lo, 'Least: ' + usd0(best))}
+        ${marker(unbounded ? 'unbounded' : 'expected', mid, 'Estimated: ' + estimate)}
+        ${unbounded ? '<span class="range-arrow" title="Most: Unbounded (no out-of-pocket limit)">→ ∞</span>' : marker('worst', hi, 'Most: ' + ceiling)}
       </div>
     </div>
     ${showLabels ? `<div class="range-labels">
       <span class="rl-least"><i class="rl-dot dot-best" aria-hidden="true"></i> Least <b>${usd0(best)}</b></span>
-      <span class="rl-est"><i class="rl-dot ${unbounded ? "dot-unbounded" : "dot-expected"}" aria-hidden="true"></i> Estimated <b>${usd0(expected)}</b></span>
-      <span class="rl-most">${unbounded ? '<span class="unbounded-label">→ ∞</span> Most <span class="unbounded-label">Unbounded</span>' : `<i class="rl-dot dot-worst" aria-hidden="true"></i> Most <b>${usd0(worst)}</b>`}</span>
-    </div>` : ""}
+      <span class="rl-est">${mid == null ? '' : `<i class="rl-dot ${unbounded ? 'dot-unbounded' : 'dot-expected'}" aria-hidden="true"></i>`} Estimated <b>${estimate}</b></span>
+      <span class="rl-most">${unbounded ? '<span class="unbounded-label">→ ∞</span> Most <span class="unbounded-label">Unbounded</span>' : `${hi == null ? '' : '<i class="rl-dot dot-worst" aria-hidden="true"></i>'} Most <b>${ceiling}</b>`}</span>
+    </div>${reason ? `<small>${escapeText(reason)}</small>` : ''}` : ''}
   </div>`;
 }
 
@@ -79,6 +108,7 @@ export function planControls({ count, sort, options, actions, filters, activeFil
 }
 
 export function priceLegend(scale, rewards = false) {
+  if (!scale) return "";
   return `<div class="range-scale-key"><span>Scale: <b>${usd0(scale.min)}</b></span><span class="range-legend"><span><i class="rl-dot dot-best" aria-hidden="true"></i> ${rewards ? "Least (premiums − rewards)" : "Least (premiums)"}</span><span><i class="rl-dot dot-expected" aria-hidden="true"></i> ${rewards ? "Estimated (after rewards)" : "Estimated (+ care)"}</span><span><i class="rl-dot dot-worst" aria-hidden="true"></i> ${rewards ? "Most (after rewards)" : "Most (out-of-pocket max)"}</span></span><span><b>${usd0(scale.max)}</b></span></div>`;
 }
 

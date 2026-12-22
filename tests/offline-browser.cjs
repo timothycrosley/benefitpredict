@@ -107,7 +107,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
       localOffices.push({file,clinic,price,evidence,owe,code});
       if (plan === '70285CA1250001') {
         await page.click('#addVisit');
-        await page.waitForSelector('#basket p');
+        await page.waitForSelector('#basket p:visible');
         assert.match(await page.innerText('#basket'), /Provider prices matched on [1-9]/);
         while (await page.isVisible('#more')) await page.click('#more');
         const cards = await page.textContent('#cards');

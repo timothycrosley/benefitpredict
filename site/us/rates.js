@@ -1,3 +1,4 @@
+import { exampleSources } from '../app/benchmarks.js?v=efbb05ebb3';
 import { distanceFilter, distanceLabel } from './distance.mjs?v=9678f6e1e2';
 import { groupRows } from './group-prices.mjs';
 import {
@@ -30,22 +31,7 @@ async function sources(fips, strict = false) {
     catalog = { ...index, ...withSurgeryCenters(index) };
   }
   if (cache?.id !== fips) {
-    const requests = [load('benchmarks/' + fips.slice(0, 2)).then((sample) => [{ sample }])];
-    if (catalog.counties.includes(fips))
-      requests.push(load(fips).then((d) => [{ ...d, carrier: 'Ambetter' }]));
-    if (catalog.sanford?.includes(fips))
-      requests.push(
-        load('sanford/' + fips).then((d) => [
-          { ...d, carrier: 'Sanford county benchmark', benchmarkOnly: true, related: d.prices },
-        ]),
-      );
-    if (catalog.kaiser?.includes(fips))
-      requests.push(
-        load('kaiser/' + fips).then((arr) => arr.map((d) => ({ ...d, carrier: 'Kaiser Permanente' }))),
-      );
-    if (catalog.networks?.includes(fips)) requests.push(load('networks/' + fips));
-    if (catalog.moda?.includes(fips))
-      requests.push(load('moda/' + fips).then((d) => [{ ...d, carrier: 'Moda Health' }]));
+    const requests = Array.from(exampleSources(catalog, fips), ([path, read]) => load(path).then(read));
     cache = { id: fips, request: Promise.allSettled(requests) };
   }
   const results = await cache.request;

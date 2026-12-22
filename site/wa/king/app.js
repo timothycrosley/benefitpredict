@@ -2,7 +2,7 @@ import { guideChoices, guideYears, medicineMatches, drugRule } from '../../app/t
 import { programComparison, programSection } from '../../app/programs.js?v=fd42cf12e4';
 import { planSummary, planGuides, benefitDisclosure, benefitTable, comparisonRow, comparisonTable, bindComparison } from '../../app/secondary.js?v=b512baefb7';
 import { bindPrivacy, privacyControls } from '../../app/dialogs.js?v=ac3ac6de53';
-import { featuredPlan, rangeBar, planControls, priceLegend, estimatePlan, planListing, claimHeader, claimLines, planShare, amountOwed, priorityOptions } from "../../app/plan-view.js?v=eb031ed45e";
+import { featuredPlan, rangeBar, planRange, costScale, planControls, priceLegend, estimatePlan, planListing, claimHeader, claimLines, planShare, amountOwed, priorityOptions } from "../../app/plan-view.js?v=69eb06f26e";
 import { savingAllowed, setRemember, writeHousehold, removeHouseholds, OPT_OUT } from "../../app/privacy.js?v=297f80c86f";
 import { cashExample, cashChoice, savedCash, chosenCash, cashControl, workplaceWithCash, uninsuredFallback, uninsuredSummary } from "./cash-alternatives.js?v=e2b537f584";
 import { isMedicare, loadMedicare, medicareQuote, medicareYear } from "../../medicare.js?v=82d0c44bb3";
@@ -91,11 +91,12 @@ function enrolling(now = new Date()) {
   return month >= 11 || (month === 1 && now.getDate() <= 15);
 }
 
+const initialCare = app.initialCare(Object.keys(quick));
 let comparison;
 let state = {
   customRewards: false, caps: {}, swap: false, denied: false,
   byVideo: true, rewards: false, blueCard: false,  mode: enrolling() ? "choose" : "have", year: new Date().getFullYear() < 2027 ? 2026 : 2027, mine: {}, zip: "", item: "mri_knee", clinic: null, tier: {},
-  family: cleanFamily(null, {}), people: [createPerson({ id: "p1", age: 40 }, 0)], activePersonId: "p1", ages: "40", income: "", size: 1, care: { ...quick["Mostly healthy"] }, keep: [], travel: [], listedOnly: false, includeFinders: false, sort: "total", metal: "", market: "", insurer: "", hsaOnly: false, level: "mid",
+  family: cleanFamily(null, {}), people: [createPerson({ id: "p1", age: 40 }, 0)], activePersonId: "p1", ages: "40", income: "", size: 1, care: { ...quick[initialCare] }, keep: [], travel: [], listedOnly: false, includeFinders: false, sort: "total", metal: "", market: "", insurer: "", hsaOnly: false, level: "mid",
 };
 // Session controls. Only the pregnancy selection can be saved locally.
 const ui = { group: { have: "", choose: "" }, query: { have: "", choose: "" }, clinicQuery: "", miles: "", moreClinics: 0, morePlans: false, keepQuery: "", keepAll: true, noFederal: false, pregnant: false, pregnantAge: null, pregnancyEnded: false, apple: "", chooseGroup: "", travelOpen: false, filtersOpen: false, codeLookup: null, mapCode: "", rcSearch: { loading: false, results: [], error: "", query: "" }, rcRate: null, rankedTop: null, userPickedPlans: new Map(), userPickedCare: false };
@@ -324,7 +325,7 @@ function restore(raw, localSave = false) {
   next.size = Math.min(12, Math.max(1, Number(next.size) || 1));
   next.care = Object.fromEntries(Object.entries(next.care || {}).filter(([id, n]) => items.has(id) && Number.isFinite(n) && n >= 1).map(([id, n]) => [id, Math.min(365, Math.round(n))]));
   // Preserve the prescription count in legacy example saves without implying a diagnosis.
-  if (JSON.stringify(next.care) === '{"physical":1,"pcp":2,"panel":1,"rx_sertraline":12}') next.care = { ...quick["Mostly healthy"], rx_generic:12 };
+  if (JSON.stringify(next.care) === '{"physical":1,"pcp":2,"panel":1,"rx_sertraline":12}') next.care = { ...quick[initialCare], rx_generic:12 };
   next.family = cleanFamily(localSave ? raw.family : null, next.care);
   next.tier = Object.fromEntries(Object.entries(next.tier || {}).filter(([id, t]) => items.has(id.split(":")[2]) && [1, 2, 3, 4].includes(t)));
   // Saved by name, not position: positions change whenever the data is rebuilt.
@@ -882,7 +883,7 @@ function saveActivePersonCare() {
 function loadActivePersonCare() {
   const person = currentPerson();
   if (!person) return;
-  if (!person.care) person.care = { ...quick["Mostly healthy"] };
+  if (!person.care) person.care = { ...quick[initialCare] };
   if (!Array.isArray(person.keep)) person.keep = [];
   state.care = { ...person.care };
   state.keep = person.keep.map((k) => ({ ...k }));
@@ -3584,7 +3585,7 @@ function drawChoose() {
     ? `<p class="later small" style="margin:0 0 12px">Currently selected: <strong>${esc(activeSelectedTitle)}</strong> · <button type="button" class="link" data-back-to-plan>← Back to my plan overview</button></p>`
     : "";
   const uninsured = estimateUninsured(basket, care.facility);
-  const scale = costScale(rows, uninsured);
+  const scale = costScale(rows.map(shoppingRange));
   const scaleKey = priceLegend(scale, state.rewards);
   const activeIdx = state.people.findIndex(p => p.id === active.id);
   const activeName = personLabel(active, activeIdx);
@@ -3634,7 +3635,7 @@ function drawChoose() {
           annual, months: best.months, scenario, premium: best.premium, care: careCost,
           reward: Math.max(0, gross - annual),
         })}
-        ${rangeBar({ best: planLeast(best), expected: best.total, worst: best.worst }, scale)}
+        ${rangeBar(shoppingRange(best), scale)}
         ${caution(best)}
         <div class="best-actions-bar">
           <div class="overview-foot">${usd(best.monthly)}/mo premium${best.stores.length ? ` · ${storeSummary(best)}` : ""}${appliedSavings(best)}${!help.nobodyLeft && (help.kids || help.pregnant) ? `<div>Estimate covers ${plural(help.ages.length, "person").replace("persons", "people")}.</div>` : ""}${limited ? `<div>Limited pricing data · ${limited}</div>` : ""}</div>
@@ -3715,17 +3716,15 @@ function estimateUninsured(basket) {
   return { best, expected:best, high:Math.round(high*100)/100, lines, partial, hasFallback, hasModeled };
 }
 
-function planLeast(r) {
-  return r.premium - (r.reward || 0);
+function shoppingRange(r) {
+  return planRange({
+    premium: r.premium, reward: r.reward, expected: r.total,
+    limit: r.family.oop, excluded: r.run.uncovered,
+  });
 }
 
-function costScale(rows, uninsured) {
-  const mins = rows.map(r => Math.min(planLeast(r), r.total));
-  if (uninsured) mins.push(0);
-  const min = Math.min(0, ...mins);
-  const worsts = rows.map(r => r.worst).filter(Number.isFinite);
-  const max = (worsts.length ? Math.max(...worsts) : 10000) + 1000;
-  return { min, max, span: Math.max(1, max - min) };
+function planLeast(r) {
+  return shoppingRange(r).best;
 }
 
 function uninsuredRow(uninsured, scale, selectRow, selectButtons) {
@@ -3807,7 +3806,7 @@ function planRow(r, scale, selectButtons, selectRow) {
     meta: `${esc(tags)}${sv ? ` <span class="tag" title="${esc(sv.detail)}">${sv.year} member survey · ${sv.avg}/100</span>` : ""}${plan.offExchange ? ' <span class="tag">Off-exchange</span>' : ""}${r.kept.length ? ` · ${r.kept.length - r.missing} of ${r.kept.length} provider matches · other matches unknown` : ""}${state.sort === "fit" ? ` · ${matches(r).count}/${matches(r).total} total matches` : ""}${r.help.csr && plan.csr === "unknown" ? ' <span class="tag warn">Silver savings missing</span>' : ""}${quality.borrowed.length && borrowedTotal >= 75 ? ` <span class="tag warn" title="${esc(pricingNote)}">Limited pricing data</span>` : ""}${quality.risk.length ? ' <span class="tag warn">Check drug coverage</span>' : ""}${r.savings.state > 0 ? ` <span class="tag">State savings</span>` : ""}${r.help.csr && plan.csr === "standard" ? ` <span class="tag">Silver ${r.help.csr}</span>` : ""}${r.videoSaves >= 1 ? ` <span class="tag">Video could save ${usd0(r.videoSaves)}</span>` : ""}${approvals.length ? ` <span class="tag warn">Preapproval required · ${approvals.length}</span>` : ""}${unlisted(run).length ? ` <span class="tag unlisted">${unlisted(run).length === 1 ? `${esc(unlisted(run)[0].item.name.split(" ")[0])} not on list` : `${unlisted(run).length} medicines not on list`}</span>` : ""}`,
     labels: `${r.stores.length ? `<span class="benefit-label${r.listedCount < r.stores.length ? " pending" : ""}">${storeSummary(r)}</span>` : ""}${r.total < r.gross.total ? `<span class="benefit-label">${esc(r.program.name)} · −${usd0(r.gross.total - r.total)} estimated</span>` : highlights.length ? `<span class="benefit-label">${esc(highlights[0].label)}</span>` : ""}`,
     monthly: r.monthly, care: r.care, sortMonthly: state.sort === "monthly",
-    range: rangeBar({ best: planLeast(r), expected: r.total, worst: r.worst }, scale),
+    range: rangeBar(shoppingRange(r), scale),
     body: caution(r) + planBody(r, selectButtons, { includeSelect: true }),
   });
 }
@@ -4833,7 +4832,7 @@ function wire() {
       if (state.people.length >= 12) return;
       saveActivePersonCare();
       const prevLen = state.people.length;
-      const next = createPerson({ id: `p${Date.now().toString(36)}${state.people.length}`, age: 35, care: { ...quick["Mostly healthy"] }, keep: [] }, state.people.length);
+      const next = createPerson({ id: `p${Date.now().toString(36)}${state.people.length}`, age: 35, care: { ...quick[initialCare] }, keep: [] }, state.people.length);
       state.people.push(next);
       state.activePersonId = next.id;
       loadActivePersonCare();

@@ -111,7 +111,7 @@ test('both source schemas agree on copay, coinsurance, deductible and the paymen
 });
 
 import { countyRoute, routeInput } from '../site/app/location.js';
-import { featuredPlan, rangeBar } from '../site/app/plan-view.js';
+import { featuredPlan, rangeBar, planRange, costScale } from '../site/app/plan-view.js';
 
 test('county links keep historical years and discard personal fragments', () => {
   assert.equal(countyRoute('WA','King County'), '/wa/king/');
@@ -128,5 +128,26 @@ test('shared plan card escapes plan names and distinguishes premiums from a full
   const html = featuredPlan({name: '<script>', reason: '<issuer>', annual: 1200, premium: 1200, care: null});
   assert.match(html, /Care excluded/);
   assert.doesNotMatch(html, /<script>|<issuer>|Care <b>\$0/);
-  assert.equal(rangeBar({best: 900, expected: null, worst: 1200}, {min: 0, span: 1200}), '');
+  const partial = rangeBar({ best: 900, expected: null, worst: 1200 }, { min: 0, span: 1200 });
+  assert.match(partial, /Care unavailable/);
+  assert.match(partial, /range-dot dot-worst/);
+  assert.doesNotMatch(partial, /range-dot dot-expected/);
+});
+
+test('annual endpoints use the same household period and rewards as the estimate', () => {
+  const costs = planRange({ premium: 6000, expected: 6850, limit: 8200, reward: 150, excluded: 25 });
+  assert.deepEqual([costs.best, costs.expected, costs.worst], [5850, 6850, 14075]);
+  const noLimit = planRange({ premium: 7800, expected: 8000, limit: null });
+  const scale = costScale([costs, noLimit]);
+  assert.equal(scale.max, 15075);
+  const bar = rangeBar(noLimit, scale);
+  assert.match(bar, /Limit unknown/);
+  assert.doesNotMatch(bar, /Unbounded|dot-worst|range-span/);
+  const only = planRange({ premium: 100, expected: 0, limit: 1000, reward: 110, premiumsOnly: true });
+  assert.deepEqual([only.best, only.expected, only.worst], [0, null, 990]);
+  assert.match(rangeBar(only, scale), /Care excluded/);
+  assert.equal(planRange({ premium: 100, expected: 1300, limit: 1000 }).worst, null);
+  const quote = planRange({ premium: null, expected: 0, limit: 200 });
+  assert.equal(costScale([quote]), null);
+  assert.doesNotMatch(rangeBar(quote, null), /range-dot|\$0/);
 });

@@ -1,5 +1,5 @@
 import { placeRow } from '../app/directory.js?v=3d8dafae8a';
-import { clinicCatalog } from './rates.js?v=caf37a1139';
+import { clinicCatalog } from './rates.js?v=ad99a74fe7';
 import { priceMap } from './price-map.js?v=55309c9652';
 import { distanceFilter, distanceLabel } from './distance.mjs?v=9678f6e1e2';
 

@@ -1,7 +1,7 @@
 import { planSummary, planGuides, benefitDisclosure, benefitRows, comparisonRow, comparisonTable, bindComparison } from '../app/secondary.js?v=b512baefb7';
-import { offlineControls } from '../app/catalog-offline.js?v=c9a01cb125';
+import { offlineControls } from '../app/catalog-offline.js?v=7d7ed6a2cf';
 import { stateOptions, routeInput, countyRoute } from '../app/location.js?v=ca7a05b4ab';
-import { featuredPlan, rangeBar, planControls, priceLegend, estimatePlan, planListing, claimHeader, claimLines, planShare, amountOwed, priorityOptions } from "../app/plan-view.js?v=eb031ed45e";
+import { featuredPlan, rangeBar, planRange, costScale, planControls, priceLegend, estimatePlan, planListing, claimHeader, claimLines, planShare, amountOwed, priorityOptions } from "../app/plan-view.js?v=69eb06f26e";
 import { billSplitBar, spendingJourney } from '../wa/king/visuals.js?v=6fa2d576a9';
 import { marketplaceRelease, countyCatalog, requestScope } from '../app/releases.js?v=f735d09798';
 import { priceSearch } from '../app/price-search.js?v=e5eb2f1a56';
@@ -170,6 +170,7 @@ const editor = catalogHousehold({
   },
 });
 let householdCosts = null;
+let careChoices;
 let priorEnrollees = null;
 let initialShopperAge;
 const filters = { company: 'issuer', metal: 'metal', type: 'type' };
@@ -330,7 +331,7 @@ function showClinicPrices() {
   $('clinicContents').hidden=true;
   $('clinicEstimate').onclick=()=>mode('estimate');
   $('clinicNotice').textContent='Looking up local prices…';
-  import('./clinic.js?v=3fdc02721c').then(async m=>{
+  import('./clinic.js?v=aa8ab02f43').then(async m=>{
     if(current!==request || active!=='directory' || placeKind!=='prices') return;
     await m.start({
       fips:county.value,zip:zip.value.trim(),year:yearNow,
@@ -554,7 +555,7 @@ function resetLocation() {
   $('pregnant').checked = $('publicGuide').open = false;
   $('publicResult').replaceChildren();
   videoData = travelData = null;
-  $('video').checked = false;
+  $('video').checked = true;
   $('rewards').checked = false;
   $('currentPremiums').open = false;
   $('currentPremiums').hidden = true;
@@ -1103,6 +1104,7 @@ function compareChoice(p, style = 'check') {
 function card(
   {
     plan: p,
+    range,
     premium,
     care,
     total,
@@ -1477,17 +1479,12 @@ function card(
   actions.append(find);
   article.append(actions);
   if (featured) return article;
-  const annualPremium = premium == null ? null : premium * 12 / 100;
-  const showRange = scenario !== -1 && total != null && care != null && max != null &&
-    care <= max && !reward?.credit && scale.span > 0;
   const row = element('template');
   row.innerHTML = planListing({
     name: p.name, meta: '', sortMonthly: $('sort').value === 'premium',
     monthly: premium == null ? null : premium / 100, care,
     annualOnly: scenario === -1, annual: total == null ? null : total / 100,
-    range: showRange ? rangeBar({
-      best: annualPremium, expected: total / 100, worst: annualPremium + max,
-    }, scale) : '',
+    range: rangeBar(range, scale),
   });
   const listing = row.content.firstElementChild;
   listing.querySelector('.small.muted').textContent = meta.join(' · ');
@@ -1872,7 +1869,7 @@ function render() {
   $('quickStatus').textContent = '';
   $('itemCount').hidden = scenario !== -2;
   $('itemCount').textContent = basket.length;
-  $('care-summary').textContent = $('scenario').selectedOptions[0]?.text || '';
+  $('care-summary').textContent = scenario === -2 ? basket.length + ' services' : $('scenario').selectedOptions[0]?.text || '';
   for (const button of $('quickCare').querySelectorAll('[data-starter]')) {
     const included = scenario === -2 && basket.some(item => item.example === button.dataset.starter);
     button.setAttribute('aria-pressed', String(included));
@@ -2070,7 +2067,7 @@ function render() {
     scenario === -2
       ? memberCount > 1
         ? 'Choose who needs each service. We apply each person’s costs in order against their own and the family’s limits, starting at zero. Check assignments if you change the order of ages. Missing limits can prevent an estimate.'
-        : 'Your quotes are applied in order for one person, starting at zero. Prices may vary between plans.'
+        : 'Illustrative costs for one person, starting at zero. Check the price source for each service or enter a quote.'
       : scenario < 0
         ? '12 months of premiums. Care costs are excluded.'
         : '12 months of premiums plus the plan’s standardized example for one person. Your actual costs may differ.';
@@ -2224,11 +2221,16 @@ function render() {
     ($('leader').hidden ? '' : householdCosts
       ? (householdCosts.partial ? ' · Partial ' : ' · Household ') + amount(best.total / 100+householdCosts.extra) + '/yr'
       : ' · Est. ' + amount(best.total / 100) + '/yr');
-  const bounds = matches.filter(row => row.total != null && row.max != null && !row.reward?.credit)
-    .map(row => row.premium * 12 / 100 + row.max);
-  const ceiling = Math.max(0, ...bounds);
-  const scale = { min: 0, max: ceiling, span: ceiling };
-  $('plan-scale').replaceChildren();
+  const rewards = $('rewards').checked;
+  for (const row of matches) {
+    row.range = planRange({
+      premium: row.premium == null ? null : row.premium * 12 / 100,
+      expected: row.total == null ? null : row.total / 100, limit: row.max,
+      reward: rewards ? (row.reward?.potential || 0) : 0, premiumsOnly: scenario === -1,
+    });
+  }
+  const scale = costScale(matches.map(row => row.range));
+  $('plan-scale').innerHTML = priceLegend(scale, rewards && offers.size);
   if ($('leader').hidden) {
     $('leader').before($('rankingInfo'));
     $('leader').replaceChildren();
@@ -2276,13 +2278,7 @@ function render() {
     top.append(ranking);
     leader.querySelector('.best-meta').textContent =
       [best.plan.issuer, best.plan.metal, best.plan.type, best.plan.hsa && 'HSA eligible'].filter(Boolean).join(' · ');
-    // Only show the range for actual covered-care estimates with a known
-    // ceiling and no conditional rewards that might change its endpoints.
-    if (scenario !== -1 && !reward && best.max != null && best.care <= best.max) {
-      const range = { best: premium, expected: best.total / 100, worst: premium + best.max };
-      $('plan-scale').innerHTML = priceLegend(scale);
-      leader.insertAdjacentHTML('beforeend', rangeBar(range, scale));
-    }
+    leader.insertAdjacentHTML('beforeend', rangeBar(best.range, scale));
     const actions = element('div', null, 'best-actions-bar');
     const select = element('div', null, 'select-actions');
     select.append(link);
@@ -2854,7 +2850,7 @@ async function offlineSnapshot() {
     Object.entries(p.benefits || {}).filter(([, rule]) => rule === 'Not covered')
   )} : p;
   if (hasReferences(region, p.issuer)) snapshot.hospitalPrices = await supplementalPrices(region, p.issuer);
-  const rates = await import('./rates.js?v=caf37a1139');
+  const rates = await import('./rates.js?v=ad99a74fe7');
   Object.assign(snapshot, await rates.offlinePrices(region, postal, pricedPlan));
   for (const item of snapshot.services) {
     item.note = [p.benefits[item.service], limitNote(p.limits?.[item.service]), serviceNote(item.service)]
@@ -2878,7 +2874,7 @@ function showRates(initial = false) {
   const fips = county.value;
   const p = priced.find((row) => row.plan.id === $('billPlan').value)?.plan;
   $('rates').hidden = $('priceLookup').hidden = true;
-  import('./rates.js?v=caf37a1139')
+  import('./rates.js?v=ad99a74fe7')
     .then((m) =>
       m.display(
         county.value,
@@ -3211,7 +3207,7 @@ function priceBill() {
     if (references.dataset.plan === identity) queueMicrotask(() => {
       if (offlineCheck === check) panelReady();
     });
-    else import('./rates.js?v=caf37a1139').then(m => m.referencePrices(fips, postal, p, priceOnly)).then(panel => {
+    else import('./rates.js?v=ad99a74fe7').then(m => m.referencePrices(fips, postal, p, priceOnly)).then(panel => {
       if (offlineCheck !== check) return;
       references.dataset.plan = identity;
       if (panel) references.replaceChildren(panel);
@@ -3470,7 +3466,7 @@ $('addVisit').onclick = async () => {
     button.disabled = true;
     button.textContent = 'Checking plan prices…';
     try {
-      const rates = await import('./rates.js?v=caf37a1139');
+      const rates = await import('./rates.js?v=ad99a74fe7');
       await rates.visitRates(county.value, plans, [item]);
     } catch {
       if (current === request) bill();
@@ -3707,6 +3703,16 @@ window.addEventListener('popstate', event => {
   } else selectState(event.state.county, event.state.archive, postal);
 });
 
+// A saved comparison is always reopened explicitly. Do not mix a demo
+// basket into that household while they decide whether to resume.
+function savedHere(id) {
+  if (!savingAllowed()) return false;
+  try {
+    const raw = localStorage.getItem(storageKey);
+    return !!raw && decode(raw).county === id;
+  } catch { return false; }
+}
+
 async function selectCounty(postal = '') {
   if (county.value || $('medicaidPlans').dataset.county) showMedicaid($('medicaidPlans'), state.value, states[state.value]?.[0], county.value, counties[county.value]?.[0]);
   const current = ++request;
@@ -3833,6 +3839,46 @@ async function selectCounty(postal = '') {
     }
     if ($('scenario').selectedOptions[0]?.disabled) $('scenario').value = '-1';
     if (currentSupplement()) for (const plan of plans) plan.directoryId = plan.id + '@27';
+    // One county lookup for the first example, wizard and service picker.
+    let pending;
+    careChoices = function () {
+      return pending ??= import('./rates.js?v=ad99a74fe7')
+        .then(async rates => ({ rates, choices: await rates.presets(id, data.plans, data.year) }))
+        .catch(error => {
+          pending = null;
+          throw error;
+        });
+    };
+    $('presets').hidden = !plans.some(p => Object.keys(p.benefits).length);
+    $('quickCare').replaceChildren();
+    $('quickCare').hidden = $('presets').hidden;
+    $('quickStatus').textContent = '';
+    const starters = ['Routine care', 'Two primary care visits', 'Weekly therapy', 'Knee injury with MRI',
+      'Sleep apnea evaluation with home test', 'New specialist and follow-up', 'Monthly therapy', 'Chest X-ray and office visit'];
+    let examples = $('presets').hidden ? [] : starters;
+    if (!$('presets').hidden) {
+      // Slow optional benchmarks must never strand the entire calculator.
+      // If they arrive late they are still available to the picker, without
+      // overwriting any selections the person has made in the meantime.
+      let timer;
+      const options = await Promise.race([
+        careChoices().catch(() => null),
+        new Promise(resolve => { timer = setTimeout(resolve, 4000, null); }),
+      ]);
+      clearTimeout(timer);
+      if (current !== request) return;
+      if (options) {
+        const available = options.choices.examples.map(([name]) => name);
+        examples = starters.filter(name => available.includes(name));
+        const name = app.initialCare(available);
+        if (name && !restoring && !exampleVisit && !shared && !savedHere(id) && !basket.length && $('scenario').value === '-1') {
+          const [, lines] = options.choices.examples.find(([label]) => label === name);
+          basket = lines.map(line => ({ ...line, example: name, member: 0 }));
+          $('scenario').querySelector('[value="-2"]').disabled = false;
+          $('scenario').value = '-2';
+        }
+      }
+    }
     $('zipField').hidden = typeof area === 'string' && !plans.some((p) => p.zips);
     if (!$('zipField').hidden && /^\d{5}$/.test(postal)) zip.value = postal;
     $('zipPicker').hidden = $('zipField').hidden;
@@ -3848,7 +3894,6 @@ async function selectCounty(postal = '') {
       (is2027EstimateFirst(data.year) ? '2027 estimates & 2026 reference plans' : data.year + ' plans') +
       ' · BenefitPredict';
     resetFilters();
-    $('presets').hidden = !plans.some((p) => Object.keys(p.benefits).length);
     $('presets').open = false;
     $('presetsList').replaceChildren();
     $('singleList').replaceChildren();
@@ -3858,20 +3903,6 @@ async function selectCounty(postal = '') {
     $('careCategory').options.length = 3;
     $('careMember').selectedIndex = 0;
     $('careQty').value = '1';
-    // Share the lazy county lookup with the full service picker.
-    let pending;
-    function careChoices() {
-      return pending ??= import('./rates.js?v=caf37a1139')
-        .then(async rates => ({ rates, choices: await rates.presets(id, data.plans, data.year) }))
-        .catch(error => {
-          pending = null;
-          throw error;
-        });
-    }
-    $('quickCare').replaceChildren();
-    $('quickCare').hidden = $('presets').hidden;
-    $('quickStatus').textContent = '';
-    const examples = ['Routine care', 'Weekly therapy', 'Knee injury with MRI', 'Sleep apnea evaluation with home test'];
     app.careStarters($('quickCare'), examples, async (label, button) => {
       const status = $('quickStatus');
       if (button.getAttribute('aria-pressed') === 'true') {
@@ -4300,7 +4331,7 @@ async function reopen(s) {
       ? import('./places.js?v=c4c0014d7a').then((m) => m.restoreListings(s.county, plans, s.providers))
       : new Map(),
     s.basket.some((i) => i.preset)
-      ? import('./rates.js?v=caf37a1139').then((m) => m.presets(s.county, plans, s.year, true))
+      ? import('./rates.js?v=ad99a74fe7').then((m) => m.presets(s.county, plans, s.year, true))
       : [],
     s.medicines.length
       ? import('./rx.js?v=73bf719356').then((m) => {
@@ -4360,7 +4391,7 @@ async function reopen(s) {
   );
   const visits = items.filter(item => item.siteQuote || item.rateCode);
   if (visits.length) {
-    const rates = await import('./rates.js?v=caf37a1139');
+    const rates = await import('./rates.js?v=ad99a74fe7');
     await rates.visitRates(s.county, plans, visits);
   }
   basket = items;

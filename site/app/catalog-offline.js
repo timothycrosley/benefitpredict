@@ -1,3 +1,5 @@
+import { exampleSources } from './benchmarks.js?v=efbb05ebb3';
+import videoMarkets from '../us/video/markets.mjs';
 import { guideURL } from './guides.js?v=a59285f344';
 import { countyWorker, modules, replaceCounty, saveQueue } from './offline.js?v=b466922e8a';
 import { marketplaceRelease, countyCatalog } from './releases.js?v=f735d09798';
@@ -22,6 +24,8 @@ async function download({ state, county, year, scope, signal, file, mirror, prog
   const url = path => new URL(path, base).href;
   const queue = new Set([scope, url('area.js'), url('index.html'), url('data/states.json'),
     guideURL(state), url('landscapes/' + state + '.svg'), url('/offline/icon-192.png'), url('/offline/icon-512.png')]);
+  queue.add(url('prices/index.json'));
+  if (videoMarkets.includes(state + year)) queue.add(url('video/' + state + year + '.json'));
   async function asset(link) {
     const response = await fetch(link, settings);
     const path = new URL(link).pathname;
@@ -44,6 +48,9 @@ async function download({ state, county, year, scope, signal, file, mirror, prog
       }
     } else if (path.endsWith('.json')) {
       const data = await response.clone().json();
+      if (path === '/us/prices/index.json') {
+        for (const key of exampleSources(data, county).keys()) queue.add(url('prices/' + key + '.json'));
+      }
       if (path.endsWith('/states.json') && !data[state]) throw Error();
       if (path.endsWith('/' + state + '.json') && !data[county]) throw Error();
       if (file && path === '/us/data/' + file + '.json' &&

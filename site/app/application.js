@@ -108,6 +108,13 @@ function editorPanel(id, heading, singleColumn) {
   };
 }
 
+// Use a routine year when one is supported. Never pick an illness, a pregnancy
+// or a specific medication simply because a release contains its costs.
+function initialCare(available) {
+  return ['Mostly healthy', 'Routine care', 'Two primary care visits']
+    .find(name => available.includes(name));
+}
+
 // Local examples vary by release. Keep their checkmarks, button labels,
 // ordering and clear action consistent even when prices load on demand.
 function careStarters(host, names, activate, clear) {
@@ -470,7 +477,7 @@ export function mount({ names = {}, tools, launch, actions, directory, illustrat
     ].filter(Boolean).join(' · ') || 'No providers or pharmacies selected';
   }
   return {
-    tabs, show, navigate, drawPeople, bindPeople, careStarters, keptSummary,
+    tabs, show, navigate, drawPeople, bindPeople, initialCare, careStarters, keptSummary,
     estimatePicker, enrollmentNotice, spendingHint,
     modal, present, compare, offline, guidelines, bindProfiles: bindProfiles.bind(null, modal), refreshLocation, launch, singleColumn, openCare, openKeep,
   };

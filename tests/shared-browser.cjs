@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
+const checkPrices = require('./price-bars.cjs');
 const mirror = process.env.BP_RELEASE_MIRROR;
 
 // Compare actual layout and behavior, independent of issuer prices,
@@ -19,11 +20,21 @@ async function sameCalculator(browser) {
       page.on('pageerror', error => errors.push(error.message));
       await page.goto(origin + route);
       await page.waitForSelector('.best .estimate-plan');
+      await checkPrices(page, { full: true });
       if (route.startsWith('/tx/')) {
+        if (width < 900) await page.click('#care-h button');
+        await page.selectOption('#scenario', '-1');
+        assert.ok(await page.isVisible('.best .dot-best'));
+        assert.ok(await page.isVisible('.best .dot-worst'));
+        assert.ok(!await page.isVisible('.best .range-dot.dot-expected'));
+        await page.selectOption('#scenario', '-2');
+        if (width < 900) await page.click('#care-h button');
+        await checkPrices(page, { full: true });
         const featured = await page.getAttribute('.best [data-compare-id]', 'data-compare-id');
         assert.ok(featured);
         for (const sort of ['premium', 'total']) {
           await page.selectOption('#sort', sort);
+          await checkPrices(page, { full: true });
           assert.equal(await page.locator('#cards [data-compare-id="' + featured + '"]').count(), 0);
           assert.ok(await page.locator('#leader .planInfo').count());
         }
@@ -31,6 +42,7 @@ async function sameCalculator(browser) {
       await page.waitForSelector('#areaSelectors #county:enabled');
       assert.equal(await page.inputValue('#state'), route.split('/')[1].toUpperCase());
       await page.waitForSelector('.shopping-results .plan-wrap:not(.is-best) > .plan > summary');
+      await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
       const positions = await page.evaluate(() => {
         const layout = {};
         for (const selector of ['.top', '#household-bar', '#person-panel', '#modes', '#care-h', '.plan-controls']) {
@@ -430,6 +442,8 @@ async function offlineCounty(browser) {
     await page.fill('#person-name', 'LocalOnly5');
     await page.fill('#income', '58321');
     const leader = await page.textContent('#leader h2');
+    const range = await page.innerText('#leader .range-labels');
+    assert.match(range, /Estimated.*\$/s);
     await page.click('#privacyLink');
     await page.click('#offline-area summary');
     await page.click('[data-save-area]');
@@ -457,6 +471,7 @@ async function offlineCounty(browser) {
     await page.reload();
     await page.waitForSelector('#leader h2');
     assert.equal(await page.textContent('#leader h2'), leader);
+    assert.equal(await page.innerText('#leader .range-labels'), range);
     assert.equal(await page.inputValue('#person-name'), 'LocalOnly5');
     await page.click('[data-mode=estimate]');
     await page.waitForSelector('#billPlan');

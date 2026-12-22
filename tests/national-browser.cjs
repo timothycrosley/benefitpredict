@@ -74,7 +74,12 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     assert.ok(await page.isHidden('#zipHelp'));
     await page.waitForSelector('article');
     assert.match(await page.textContent('#year'), /2027 marketplace/);
-    assert.ok(!urls.some((u) => u.includes('/us/prices/')));
+    // The initial example uses public county and state benchmarks. Detailed
+    // provider, map and group files still require an explicit lookup.
+    const benchmarks = urls.filter(u => u.includes('/us/prices/'));
+    assert.ok(benchmarks.length);
+    for (const u of benchmarks) assert.match(u, /\/us\/prices\/(?:index|benchmarks\/06|(?:kaiser\/|networks\/)?06037)\.json$/);
+    assert.equal(await page.inputValue('#scenario'), '-2');
     await page.click('#care-h .editor-toggle');
     await page.selectOption('#scenario', '0');
     await page.click('.ranking-info summary');
@@ -441,6 +446,9 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     assert.match(await page.textContent('#leader'), /after rewards/);
     await page.uncheck('#rewards');
     assert.equal(await page.textContent('#leader'), gross);
+    // Build this family comparison from one specific visit.
+    await page.click('#quickCare [data-clear]');
+    assert.equal(await page.inputValue('#scenario'), '-1');
     await page.click('#household summary');
     await page.fill('#coveredAges', '55, 37, 5, 2');
     assert.match(await page.textContent('#rewardSources'), /estimated \$1,000 for 2 adults/);
@@ -1190,6 +1198,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await mode('results');
     await page.selectOption('#state', 'MT');
     await chooseCounty('30069'); // No local schedule. Exercise nonlocal samples.
+    await page.click('#quickCare [data-clear]');
     await page.waitForSelector('#presets summary');
     await page.evaluate(() => (document.querySelector('#presets').open = true));
     await page.fill('#presetQuery', 'no-such-care');
@@ -1821,8 +1830,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     assert.match(await patientShare(), /40.00/);
     await page.click('#addVisit');
     await page.waitForSelector('#basket > div');
-    assert.equal(await page.isChecked('#video'), false);
-    await page.check('#video');
+    assert.equal(await page.isChecked('#video'), true);
     await openFilters();
     await page.selectOption('#company', 'Ambetter of Alabama');
     assert.match(await page.textContent('#cards'), /Video could save/);
@@ -1850,6 +1858,10 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.setViewportSize({ width: 360, height: 800 });
     await page.selectOption('#state', 'NC');
     await chooseCounty('37119');
+    // Compare six fills in isolation against the quoted tier range.
+    await mode('results');
+    if (await page.isHidden('#quickCare')) await page.click('#care-h button');
+    await page.click('#quickCare [data-clear]');
     await mode('medicines');
     await page.waitForSelector('#drug:enabled');
     await page.fill('#drug', 'pantoprazole 20mg');
@@ -2677,7 +2689,11 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     assert.ok(await primeDrug.locator('a[href$="2027-prime-4-tier-formulary.pdf#page=31"]').count());
     await audit();
     await page.selectOption('#state', 'ND');
-    assert.ok(!urls.some((url) => url.includes('/prices/sanford/')));
+    // Earlier counties may use Sanford benchmarks. Detailed groups still
+    // require a lookup and changing the state cannot fetch a new county.
+    for (const url of urls.filter(url => url.includes('/prices/sanford/'))) {
+      assert.match(url, /\/prices\/sanford\/(?!38)\d{5}\.json$/);
+    }
     await chooseCounty('38017');
     await mode('medicines');
     await page.waitForSelector('#drug:enabled');
@@ -2919,6 +2935,9 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.click('#toggle-filters');
     await page.selectOption('#sort', 'total');
     await page.click('#care-h .editor-toggle');
+    await page.waitForSelector('#quickCare button[aria-pressed=true]');
+    await page.click('#quickCare button:text("Routine care")');
+    assert.equal(await page.inputValue('#scenario'), '-1');
     await page.click('#quickCare button:text("Routine care")');
     await page.waitForSelector('#quickCare button[aria-pressed=true]');
     assert.equal(await page.innerText('#itemCount'), '3');

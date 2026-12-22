@@ -1,6 +1,7 @@
 // Walk the shared calculator on a real county route in all 51 markets.
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
+const checkPrices = require('./price-bars.cjs');
 const states = require('../site/us/data/states.json');
 const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
 
@@ -71,6 +72,17 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
             );
           for (const width of [360, 768, 1360]) {
             await page.setViewportSize({ width, height: 850 });
+            if (mode === modes[0]) {
+              const prices = await checkPrices(page);
+              if (await page.isVisible('.best')) assert.ok(prices.count, code + ' featured plan has no price bar');
+              // Four reference catalogs have premiums and limits but no visit rules.
+              if (['CT', 'MA', 'ME', 'VA'].includes(code)) {
+                assert.ok(prices.count && !prices.complete && await page.isHidden('#presets'));
+                assert.match(await page.innerText('.best .rl-est'), /Care excluded/);
+              } else if (code !== 'CO') {
+                assert.ok(prices.complete, code + ' missing care projection');
+              }
+            }
             const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
             assert.ok(overflow <= 1, mode + ' overflow ' + overflow + 'px at ' + width);
           }
