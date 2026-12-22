@@ -51,14 +51,20 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
         assert.ok(await buttons.first().evaluate(button => document.activeElement === button));
         const modes = await page.locator('.modes [data-mode], #extraModes [data-mode]')
           .evaluateAll(items => items.map(item => item.dataset.mode));
-        assert.deepEqual(modes, code === 'WA' ? ['choose', 'have', 'find'] :
-          ['results', 'estimate', 'directory', 'medicines', 'guide']);
+        assert.deepEqual(modes.slice(0, 3), code === 'WA' ? ['choose', 'have', 'find'] :
+          ['results', 'estimate', 'directory']);
+        assert.deepEqual(modes.slice(3), ['medicines', 'guide']);
+        assert.equal(await page.locator('#coverage-tools #publicGuide #publicIncome').count(), 1);
         for (const mode of modes) {
           await page.click('[data-mode="' + mode + '"]');
           await page.waitForSelector('#' + mode);
           // The selector is populated lazily when entering Estimate costs.
           if (mode === 'have' || mode === 'estimate')
             await page.waitForSelector('.estimate .have-plan-select');
+          if (mode === 'guide')
+            await page.waitForSelector('#guide .toolControls #guidePlan');
+          if (mode === 'medicines')
+            await page.waitForSelector('#medicines .toolControls #drug');
           if (mode === 'directory')
             await page.waitForFunction(() =>
               /Showing|No provider/.test(document.querySelector('#clinicNotice').textContent),

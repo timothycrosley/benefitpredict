@@ -1,4 +1,4 @@
-import { mount } from './application.js?v=8b5a53cb05';
+import { mount } from './application.js?v=b2db3fa996';
 
 // Every calculator URL starts here. Select capabilities from the source
 // schema on the public page, independent of state or carrier.
@@ -6,6 +6,11 @@ const source = document.body.dataset.source || 'service-book';
 const adapters = {
   'service-book': {
     directoryState: 'WA',
+    tools: {
+      pregnancyId: 'publicPregnant', programName: 'Apple Health (Medicaid and CHIP)',
+      drugExample: 'Try a name or strength',
+      drugNote: 'Check each drug list for preapproval, alternatives and quantity limits.',
+    },
     illustration: '/wa/king/sound.svg',
     directory: {
       plan: 'map-plan', care: 'map-care', code: 'map-code', query: 'map-query',
@@ -13,7 +18,7 @@ const adapters = {
       count: 'map-count', reset: 'map-reset', toggle: 'map-toggle', list: 'map-list',
     },
     actions: { about: '#about-h', privacy: 'privacy', reset: 'reset', updates: true },
-    load: () => import('../wa/king/app.js?v=2a7e981263'),
+    load: () => import('../wa/king/app.js?v=587ff4309e'),
   },
   catalog: {
     directory: {
@@ -21,9 +26,13 @@ const adapters = {
       count: 'clinicCount', reset: 'clinicReset', toggle: 'clinicToggle', list: 'clinicList',
     },
     actions: { privacy: 'privacyLink', reset: 'resetArea' },
-    extra: '#extraModes',
+    tools: {
+      pregnancyId: 'pregnant', programName: 'Medicaid and CHIP',
+      drugExample: 'Try pantoprazole 20 mg',
+      drugNote: 'You can show rules on plan cards or include priced fills in expected care. If a plan reports only a generic rate, we use it for preferred generics.',
+    },
     names: { choose: 'results', have: 'estimate', find: 'directory', careTitle: 'expectedTitle', careCount: 'itemCount', demo: 'householdDemo' },
-    load: () => import('../us/national.js?v=b423333c89'),
+    load: () => import('../us/national.js?v=e2b4a20081'),
   },
 };
 const adapter = adapters[source];
@@ -39,7 +48,7 @@ const launch = {
 };
 const app = mount({
   directoryState: adapter.directoryState, illustration: adapter.illustration,
-  extra: adapter.extra && document.querySelector(adapter.extra),
+  tools: adapter.tools,
   names: adapter.names, actions: adapter.actions, directory: adapter.directory, launch,
 });
 // Initial data and saved people must settle before accepting edits. Otherwise

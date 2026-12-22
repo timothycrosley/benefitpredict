@@ -1,4 +1,4 @@
-import { privacyControls, bindPrivacy, transferPanel } from './dialogs.js?v=42a82861aa';
+import { privacyControls, bindPrivacy, transferPanel } from './dialogs.js?v=9de8255827';
 import { householdTransfer } from './transfer.js?v=cc70317374';
 import { coverageLabels, coverageControl, coverageOrder, coverageLabel } from '../coverage-options.js?v=69ef0e95c4';
 import { povertyGuideline } from './engine.js?v=92a9f40a06';

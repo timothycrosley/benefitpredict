@@ -1,4 +1,4 @@
-import { planSummary, benefitRows, comparisonRow, comparisonTable, bindComparison } from '../app/secondary.js?v=df59a03535';
+import { planSummary, planGuides, benefitDisclosure, benefitRows, comparisonRow, comparisonTable, bindComparison } from '../app/secondary.js?v=f6489fe1f9';
 import { offlineControls } from '../app/catalog-offline.js?v=c9a01cb125';
 import { stateOptions, routeInput, countyRoute } from '../app/location.js?v=ca7a05b4ab';
 import { featuredPlan, rangeBar, planControls, priceLegend, estimatePlan, planListing, claimHeader, claimLines, planShare, amountOwed, priorityOptions } from "../app/plan-view.js?v=eb031ed45e";
@@ -6,13 +6,13 @@ import { billSplitBar, spendingJourney } from '../wa/king/visuals.js?v=6fa2d576a
 import { marketplaceRelease, countyCatalog, requestScope } from '../app/releases.js?v=f735d09798';
 import { priceSearch } from '../app/price-search.js?v=e5eb2f1a56';
 import { guessBenefitRow } from '../wa/king/code-lookup.js?v=cd3201b405';
-import { catalogHousehold } from '../app/catalog-household.js?v=f8f746257e';
+import { catalogHousehold } from '../app/catalog-household.js?v=defc892098';
 import { savingAllowed } from '../app/privacy.js?v=297f80c86f';
-import { showMedicaid } from './medicaid.mjs?v=3ccb12b485';
+import { showMedicaid } from './medicaid.mjs?v=fc51573613';
 import { householdPanel } from './household.js?v=1158673b84';
 import { zipPicker } from './zip-picker.mjs';
 import { countySearch } from '../counties.js';
-import { familyGuide } from './eligibility.mjs';
+import { guideChoices, guideYears } from '../app/tools.js?v=d30a0f4496';
 import { travelFile, travelTerms } from './travel.mjs';
 import { videoFile, videoVisits, annualComparison } from './video.mjs';
 import { withRewards } from './rewards.mjs';
@@ -420,18 +420,14 @@ function overview(row) {
     ],
   });
   if (plan.missingReduction) facts.append(element('p', 'Silver savings details are unverified.', 'note'));
-  const links = element('div', null, 'plan-guides-bar');
-  links.setAttribute('role', 'group');
-  links.setAttribute('aria-label', 'Plan guides');
-  const guide = element('button', 'Plan documents', 'chip');
-  guide.onclick = () => mode('guide', null, true);
-  links.append(guide);
+  facts.insertAdjacentHTML('beforeend', planGuides());
+  const links = facts.querySelector('.plan-guides-bar');
+  links.querySelector('[data-documents]').onclick = () => mode('guide', null, true);
   addPlanLinks(links, plan);
   for (const link of links.querySelectorAll('a')) link.classList.add('chip');
-  facts.append(links);
-  const benefits = element('dl', null, 'plan-benefits');
+  const benefits = element('dl');
   addBenefitRows(benefits, plan);
-  if (benefits.childElementCount) facts.append(element('h3', 'Plan benefits'), benefits);
+  if (benefits.childElementCount) facts.insertAdjacentHTML('beforeend', benefitDisclosure(benefits.outerHTML, true));
   else facts.append(element('p', 'Benefit amounts are unavailable. Confirm costs with the insurer.', 'small'));
   addServiceNotes(facts, plan);
 }
@@ -502,7 +498,7 @@ function mode(id, directoryPlan, fromBill = false, directorySearch) {
     $('drugStatus').textContent = 'Check your household details first.';
   }
   if (id === 'medicines')
-    import('./rx.js')
+    import('./rx.js?v=73bf719356')
       .then(async (m) => {
         rxModule = m;
         if (active !== id || !priced.length) return;
@@ -1544,39 +1540,8 @@ let rareBenefits = new Set();
 let memberCount = 1;
 let customSize = false;
 function updateFamilyGuide() {
-  const pregnant = $('pregnant').checked;
-  $('babiesField').hidden = !pregnant;
-  const result = $('publicResult');
-  result.replaceChildren();
-  const fields = ['publicIncome', 'publicSize', ...(pregnant ? ['babies'] : [])];
-  if (fields.some((id) => !$(id).validity.valid)) {
-    result.textContent = 'Check household size, income and the number of babies expected.';
-    return;
-  }
-  const size = Number($('publicSize').value || $('publicSize').placeholder);
-  const income = $('publicIncome').value === '' ? null : $('publicIncome').valueAsNumber;
-  const babies = pregnant ? Number($('babies').value || 1) : 0;
-  const rows = familyGuide(state.value, size, income, babies);
-  if (!rows.length) {
-    result.textContent = 'Enter a household size to see the guidelines.';
-    return;
-  }
-  const title = document.createElement('strong');
-  title.textContent = states[state.value][0] + ' · 2026 monthly guidelines';
-  result.append(title);
-  for (const row of rows) {
-    const p = document.createElement('p');
-    p.className = 'small';
-    p.textContent = row;
-    result.append(p);
-  }
+  app.guidelines(state.value, states[state.value]?.[0]);
 }
-$('openMedicaid').onclick = () => {
-  const panel = $('medicaidPlans');
-  panel.open = true;
-  panel.querySelector('summary').focus();
-  panel.scrollIntoView({ block: 'start' });
-};
 $('publicGuide').oninput = () => plans.length ? render() : updateFamilyGuide();
 $('checkFamily').onclick = () => {
   $('publicGuide').open = true;
@@ -2686,10 +2651,8 @@ function guideChoice() {
 function showGuide(fromBill = false) {
   const select = $('guidePlan');
   const previous = fromBill ? $('billPlan').value : select.value;
-  select.replaceChildren(...Array.from($('billPlan').options, (o) => new Option(o.text, o.value)));
-  select.value = previous;
-  if (!guideChoice()) select.value = $('billPlan').value;
-  renderGuide();
+  const id = priced.some(row => row.plan.id === previous) ? previous : $('billPlan').value;
+  guideYears([yearNow], yearNow, () => guideChoices($('billPlan').options, id, renderGuide));
 }
 function renderGuide() {
   const p = guideChoice();
@@ -2725,11 +2688,10 @@ function renderGuide() {
   } else if (Object.keys(p.benefits).length) {
     const rules = element('dl');
     addBenefitRows(rules, p);
-    const more = element('details');
-    more.append(element('summary', 'Check in-network costs and visit limits'), rules);
+    box.insertAdjacentHTML('beforeend', benefitDisclosure(rules.outerHTML));
+    const more = box.lastElementChild;
     addServiceNotes(more, p);
     if (p.includes?.length) more.append(element('p', 'Other benefits to check · ' + p.includes.join(' · ')));
-    box.append(more);
     if (introNote(p)) box.append(element('p', introNote(p)));
     box.append(
       element(
@@ -2799,7 +2761,6 @@ $('billPrevention').onclick = () => {
   summary.focus({ preventScroll: true });
   summary.scrollIntoView({ block: 'start' });
 };
-$('guidePlan').onchange = renderGuide;
 $('guideEstimate').onclick = () => openBill($('guidePlan').value);
 $('guideFind').onclick = () => {
   mode('directory', guideChoice());
@@ -4331,7 +4292,7 @@ async function reopen(s) {
       ? import('./rates.js?v=caf37a1139').then((m) => m.presets(s.county, plans, s.year, true))
       : [],
     s.medicines.length
-      ? import('./rx.js').then((m) => {
+      ? import('./rx.js?v=73bf719356').then((m) => {
           rxModule = m;
           return m.start(s.state, s.county, s.year, priced, pinMedicine);
         })

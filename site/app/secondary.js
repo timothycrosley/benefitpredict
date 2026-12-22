@@ -21,6 +21,19 @@ export function benefitTable(rows, className = '') {
   return `<dl class="benefit-table ${className}">${benefitRows(rows)}</dl>`;
 }
 
+export function benefitDisclosure(contents, open = false) {
+  return `<details class="plan-rule-list"${open ? ' open' : ''}>
+    <summary>Check in-network costs and visit limits</summary>${contents}
+  </details>`;
+}
+
+export function planGuides(actions = '') {
+  return `<div class="plan-guides-bar" role="group" aria-label="Plan guides">
+    <button type="button" class="chip" data-documents>Plan documents</button>
+    ${actions}
+  </div>`;
+}
+
 export function comparisonRow(label, cells, { markup = false } = {}) {
   const text = markup ? value => value : esc;
   return `<tr><th scope="row">${text(label)}</th>${cells.map(value => `<td>${text(value)}</td>`).join('')}</tr>`;

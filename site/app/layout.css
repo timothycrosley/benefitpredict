@@ -135,8 +135,6 @@ body:has(#member-editor[hidden]) #people-tabs-bar { display: none; }
 #clinicBrowser .map-header { flex-wrap: wrap; }
 
 #my-plan > *, #my-benefits { min-width: 0; overflow-wrap: anywhere; }
-#my-benefits .plan-benefits { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); }
-#my-benefits .plan-benefits dd { font-weight: 600; }
 #plan-spending > #offlineTools { margin-block: 14px; }
 
 .shopping-editor #county-tools { min-width: 0; overflow-wrap: anywhere; }
@@ -229,10 +227,16 @@ body:has(#member-editor[hidden]) #people-tabs-bar { display: none; }
   #have-more[open] { padding-bottom: 10px; }
 }
 
-.privacy-controls { margin: 16px 0; }
+.privacy-controls { margin: 0 0 16px; }
 .privacy-controls .check { font-size: 16px; font-weight: 650; }
 #modal-content > details { margin-block: 10px; }
-#modal-content > #saved > summary { margin-bottom: 10px; }
+#modal-content > #saved[open] { margin: 0; padding: 0; border: 0; }
+#modal-content > #saved[open] > summary { display: none; }
+#modal:has(.privacy-controls, #offlineTools, #transfer-household) { padding-top: 0; }
+#modal:has(.privacy-controls, #offlineTools, #transfer-household) > form {
+  position: sticky; top: 0; z-index: 3; background: var(--panel); padding-block: 10px; border-bottom: 1px solid var(--line);
+}
+#modal-content [data-transfer] input { display: block; width: 100%; margin-top: 5px; }
 #modal-content :is(#saved, #offline-area, #transfer-household, #offlineTools) {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -268,3 +272,103 @@ dl.benefit-table dd { font-weight: 400; font-variant-numeric: tabular-nums; }
   body:has(#sideBySide:not([hidden]) #compare-table):not(:has(dialog[open])) :is(header, footer, #member-editor, #calculator-hero, .mode-toolbar, .shopping-editor, #county-tools, #compareJumps, .shopping-results > :not(#sideBySide), #sideBySide .compare-actions) { display: none !important; }
   #sideBySide .comparison { max-height: none; overflow: visible; }
 }
+
+/* Secondary navigation and control/result columns are independent of the
+   catalog, handbook and service-book formats. */
+#workspace #extraModes {
+  display: flex; justify-content: center; align-items: center; gap: 6px 16px;
+  flex-wrap: wrap; order: 2; margin: 0; min-width: 0;
+}
+#workspace #extraModes button {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: transparent; color: var(--brand); border: 0;
+  min-height: 40px; padding: 4px; font: inherit; font-weight: 650; font-size: 14px;
+}
+#workspace #extraModes svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; }
+#workspace #extraModes button[aria-pressed=true] { box-shadow: inset 0 -2px currentColor; border-radius: 0; }
+#workspace #extraModes .modeShort { display: none; }
+#workspace.ambetter-only #extraModes, #workspace #extraModes[hidden], #county-tools[hidden] { display: none; }
+.toolSplit:not([hidden]) {
+  display: grid; grid-template-columns: minmax(290px, 35fr) minmax(0, 65fr);
+  align-items: start; gap: 18px;
+}
+.toolSplit > .panel, #county-tools, #coverage-tools, #medicaidPlans { min-width: 0; overflow-wrap: anywhere; }
+.toolSplit :is(select,input), #publicGuide input:not([type=checkbox]) { min-width: 0; max-width: 100%; }
+.toolSplit .toolControls label, #publicGuide > label:not(.check) { display: block; margin-top: 12px; }
+.toolSplit .toolControls .guideActions { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+#publicGuide > button, #medicaidPlans button { font: inherit; font-size: 14px; border: 1px solid var(--brand); border-radius: 8px; background: var(--panel); color: var(--brand); padding: 9px 12px; font-weight: 650; }
+#publicGuide #publicResult:not(:empty) { background: var(--tint); border-radius: 8px; padding: 12px; margin-block: 10px; }
+#medicaidPlans dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 0 1rem;
+}
+#medicaidPlans label:has(input[type=checkbox]) {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 2.75rem;
+}
+#medicaidPlans input[type=checkbox] {
+  width: 1.2rem;
+  height: 1.2rem;
+  flex: none;
+}
+#medicaidPlans dl div {
+  display: block;
+  overflow-wrap: anywhere;
+}
+#medicaidPlans dd {
+  margin: .3rem 0 0;
+  text-align: left;
+}
+#medicaidPlans dd small {
+  display: block;
+  color: var(--muted);
+}
+#medicaidPlans summary small {
+  font-weight: normal;
+  color: var(--muted);
+}
+
+#modal:has(.toolSplit) { width: min(94%, 920px); }
+#guideBenefits, #drugPlans { overflow-wrap: anywhere; }
+#guideBenefits > button.link { display: block; margin-top: 8px; }
+@media(max-width: 900px) {
+  .toolSplit:not([hidden]) { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  #workspace #extraModes { width: 100%; }
+  #workspace #extraModes button { font-size: 13px; }
+  #workspace #extraModes .modeFull { display: none; }
+  #workspace #extraModes .modeShort { display: inline; }
+}
+@media(max-width: 365px) {
+  #workspace #extraModes svg { display: none; }
+}
+
+#workspace:is(.is-choose,.is-find,.is-have) #extraModes { width: 100%; }
+#workspace #extraModes button:hover { text-decoration: underline; text-underline-offset: 3px; }
+#drugChoices:not(:empty) { display: grid; max-height: 46vh; overflow: auto; gap: 6px; padding: 3px; }
+#drugChoices button { background: var(--tint); color: var(--brand); border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; font: inherit; font-weight: 600; text-align: left; overflow-wrap: anywhere; }
+#drugPlans .drug-rule { border-top: 1px solid var(--line); padding: 12px 0; }
+#drugPlans .drug-rule > strong:first-child { font-size: 16px; }
+#drug-extras .guide-fields { display: block; }
+#guide { max-width: none; }
+#guide h3 { margin-top: 22px; }
+#guide p { line-height: 1.65; }
+#coverage-tools h2 { margin: 0 0 12px; }
+#coverage-tools > details { margin-block: 0; }
+#coverage-tools details summary { font-size: 14px; }
+
+#workspace .toolSplit .toolOutput, #modal-content .toolOutput { border-top: 6px solid var(--brand); }
+.toolSplit .toolControls :is(select, input), #publicGuide input:not([type=checkbox]) { margin-top: 5px; font-weight: 400; font-size: 16px; }
+.toolSplit .panel { margin-bottom: 0; }
+.toolSplit details, #publicGuide, #medicaidPlans details, .plan-rule-list { border-top: 1px solid var(--line); font-size: 14px; }
+.toolSplit summary, #publicGuide > summary, #medicaidPlans summary, .plan-rule-list > summary {
+  cursor: pointer; padding: 8px 0; font-weight: 650; color: var(--brand);
+}
+#rules-count:not(:empty) { display: block; }
+#publicGuide > button { margin-block: 8px; }
+#publicGuide .hint, #publicGuide .small { margin-block: 6px; }
+dl.benefit-table dd { text-align: left; }
+#my-benefits .plan-rule-list { margin-block: 12px; }
+.care-only [data-documents] { display: none; }

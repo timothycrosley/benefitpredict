@@ -1,5 +1,5 @@
-import levels from './eligibility-data.mjs';
-import { povertyGuideline } from './compare.mjs';
+import levels from './eligibility-data.mjs?v=017b28b130';
+import { povertyGuideline } from '../app/engine.js?v=92a9f40a06';
 
 export function familyGuide(state, size, income, babies) {
   if (

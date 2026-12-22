@@ -6,7 +6,7 @@ import { reviewDownload, snapshot } from './coverage-changes.js?v=b4a15c8aaa';
 import { rateMoney, changeText } from './saved-care.js?v=9dd965b9ed';
 import { installGuide } from './install-guide.js?v=fe98db4c06';
 
-import { importFields, transferPanel } from '../../app/dialogs.js?v=42a82861aa';
+import { importFields, transferPanel } from '../../app/dialogs.js?v=9de8255827';
 
 import { WA_DATA } from '../data-base.js?v=6d6d09de78';
 import { RELEASE } from './code-lookup.js?v=cd3201b405';

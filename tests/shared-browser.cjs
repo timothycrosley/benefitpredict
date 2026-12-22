@@ -124,6 +124,92 @@ async function sameCalculator(browser) {
   console.log('King and Harris shared layout, plan selection, spending and care passed');
 }
 
+// Secondary tasks must work without a price mirror. Use real public routes
+// with different source schemas, including an editable county comparison.
+async function secondaryTools(browser) {
+  for (const [route, serviceBook] of [['/wa/king/', true], ['/tx/harris/', false]]) {
+    for (const width of [1366, 390]) {
+      const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: 'reduce' });
+      page.setDefaultTimeout(10000);
+      const errors = [];
+      page.on('pageerror', e => errors.push(e.message));
+      const check = async view => {
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), route + view);
+        assert.deepEqual(await page.evaluate(() => {
+          const ids = [...document.querySelectorAll('[id]')].map(e => e.id).filter(Boolean);
+          return ids.filter((id, index) => ids.indexOf(id) !== index);
+        }), [], route + ' duplicate controls in ' + view);
+      };
+      try {
+        await page.goto(origin + route);
+        await page.waitForSelector('.best .estimate-plan');
+        const start = await page.innerText('.best h2');
+        await page.click('#publicGuide > summary');
+        await page.fill('#publicSize', '3');
+        await page.fill('#publicIncome', '3210');
+        await page.check('#publicGuide input[type=checkbox]');
+        await page.fill('#babies', '1');
+        assert.match(await page.innerText('#publicResult'), /Pregnancy · 4 people/);
+        assert.equal(await page.innerText('.best h2'), start);
+        await check('eligibility');
+        await page.waitForSelector('#medicaidPlans:not([aria-busy]) > summary');
+        await page.click('#openMedicaid');
+        assert.equal(await page.locator('#medicaidPlans').evaluate(el => el.open), true);
+        const choose = page.locator('#medicaidPlans summary').filter({ hasText: 'Choose plans to compare' });
+        await choose.click();
+        await page.locator('#medicaidPlans input[type=checkbox]').first().check();
+        assert.match(await choose.innerText(), /1 selected/);
+        await check('programs');
+        await page.click('#extraModes [data-mode=medicines]');
+        await page.waitForSelector('#drug:enabled');
+        await page.fill('#drug', serviceBook ? 'sertraline' : 'atorvastatin');
+        await page.locator('#drugChoices button').first().click();
+        await page.waitForSelector('#drugPlans .drug-rule');
+        await check('prescriptions');
+        if (serviceBook) {
+          await page.selectOption('#rules-year', '2026');
+          await page.waitForSelector('#rules-results .drug-rule');
+        }
+        const plan = await page.inputValue('#plan');
+        await page.click('#extraModes [data-mode=guide]');
+        await page.waitForSelector('#guidePlan option', { state: 'attached' });
+        await page.selectOption('#guidePlan', { index: 1 });
+        assert.equal(await page.inputValue('#plan'), plan);
+        await page.locator('#guideBenefits details > summary').first().click();
+        await page.waitForSelector('#guideBenefits .benefit-table');
+        await check('documents');
+        await page.locator('#modes button').first().click();
+        await page.click(serviceBook ? '#top-plans' : '#compareThree');
+        await page.waitForSelector('#compare-table');
+        assert.equal(await page.locator('#compare-table thead th').count(), 4);
+        await page.check('#differences');
+        assert.ok(await page.locator('#compare-table .different:visible').count());
+        await check('comparison');
+        if (serviceBook) await page.keyboard.press('Escape');
+        else await page.click('#clearSelection');
+        await page.locator('.best .estimate-plan').first().click();
+        await page.waitForSelector('#my-benefits .plan-key-stats');
+        await check('details');
+        await page.click('#household-offline');
+        await page.waitForSelector('#modal[open] #transfer-household');
+        await page.click('#modal [data-transfer] > summary');
+        await page.fill('#modal [data-unlock]', 'example');
+        await check('offline');
+        await page.keyboard.press('Escape');
+        await page.waitForSelector('#modal', { state: 'hidden' });
+        await page.click(serviceBook ? '#privacy' : '#privacyLink');
+        await page.waitForSelector('#modal[open] .privacy-controls');
+        if (!serviceBook) assert.equal(await page.inputValue('#transfer-household [data-unlock]'), '');
+        await check('privacy');
+        await page.keyboard.press('Escape');
+        await page.waitForSelector('#modal', { state: 'hidden' });
+        assert.deepEqual(errors, []);
+      } finally { await page.close(); }
+    }
+  }
+  console.log('Shared program, guide, drug, comparison, backup and privacy tasks passed');
+}
+
 async function exercise(browser) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   const errors = [], requests = [];
@@ -377,6 +463,7 @@ async function offlineCounty(browser) {
   const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
   try {
     await sameCalculator(browser);
+    await secondaryTools(browser);
     await guideFailure(browser);
     await offlineCounty(browser);
     await exercise(browser);

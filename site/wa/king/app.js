@@ -1,5 +1,7 @@
-import { planSummary, benefitTable, comparisonRow, comparisonTable, bindComparison } from '../../app/secondary.js?v=df59a03535';
-import { bindPrivacy, privacyControls } from '../../app/dialogs.js?v=42a82861aa';
+import { guideChoices, guideYears, medicineMatches, drugRule } from '../../app/tools.js?v=d30a0f4496';
+import { programComparison, programSection } from '../../app/programs.js?v=fd42cf12e4';
+import { planSummary, planGuides, benefitDisclosure, benefitTable, comparisonRow, comparisonTable, bindComparison } from '../../app/secondary.js?v=f6489fe1f9';
+import { bindPrivacy, privacyControls } from '../../app/dialogs.js?v=9de8255827';
 import { featuredPlan, rangeBar, planControls, priceLegend, estimatePlan, planListing, claimHeader, claimLines, planShare, amountOwed, priorityOptions } from "../../app/plan-view.js?v=eb031ed45e";
 import { savingAllowed, setRemember, writeHousehold, removeHouseholds, OPT_OUT } from "../../app/privacy.js?v=297f80c86f";
 import { cashExample, cashChoice, savedCash, chosenCash, cashControl, workplaceWithCash, uninsuredFallback, uninsuredSummary } from "./cash-alternatives.js?v=e2b537f584";
@@ -25,14 +27,14 @@ import { rewardProgram } from "./rewards.js";
 import { privateComparison, evidence, matches, hsaEstimate, reconcile, crossing } from "./insights.js?v=3570096792";
 import { householdError, parseAges } from "./inputs.js?v=17dc044e63";
 import * as E from "./engine.js?v=82503d48a6";
-import { appleCompareView, appleEstimate, appleId, appleOptions, applePanel, applePlan, appleValue, appleWhere, formatAges, groupSwitcher, kidsMonthlyPremium } from "./apple-plan.js?v=00d2fc8ec6";
+import { appleCompareView, appleEstimate, appleId, appleOptions, applePanel, applePlan, applePlans, appleValue, appleWhere, formatAges, groupSwitcher, kidsMonthlyPremium } from "./apple-plan.js?v=00d2fc8ec6";
 import { createCodeReader, getProcedureInfo, guessBenefitRow, isQuantityUnitCode, parseCodeQuery, renderCodeClinics, renderCodeEob, searchIndex } from "./code-lookup.js?v=cd3201b405";
 import { activePerson, activePregnancies, cleanPeople, createPerson, hasSelectedCoverage, marketplacePeople, migrateLegacyHousehold, personCompletedForYear, personLabel, personProgressForYear } from "./people.js?v=3ec325017c";
 import { fetchWorkplaceRate, findWorkplacePlans, renderWorkplaceEob, renderWorkplaceWhere } from "./ratecommons.js?v=fed8396d82";
 import { billSplitBar, checklistProgressBar, costCompositionBar, fplThermometer, spendingJourney } from "./visuals.js?v=6fa2d576a9";
 import { openGuidedWizard } from "./wizard.js?v=2350e3a3f8";
 import {cleanWatches,watchKey,clinicWatch,codeWatch,rateMoney,increased,changeText} from "./saved-care.js?v=9dd965b9ed";
-import { householdOffline } from "./household-offline.js?v=93f7446863";
+import { householdOffline } from "./household-offline.js?v=5219825727";
 import { cancelInstall, receiveInstall } from "./household-transfer.js?v=9d56303a08";
 import { waJson } from "../data-base.js?v=6d6d09de78";
 import { cleanCodeGroupLabel, looksLikeCodeQuery, scoreServices, searchServices } from "./care-search.js?v=a5c820fc0e";
@@ -1094,7 +1096,30 @@ function personGroupInfo(p) {
   return { key: "mkt:shopping", label: "Marketplace", cls: "group-market" };
 }
 
+function screenPrograms() {
+  $("publicSize").placeholder = String(Math.max(Number(state.size) || 1, state.people.length));
+  app.guidelines("WA", "Washington");
+}
+
+function programChoices() {
+  const panel = $("medicaidPlans");
+  const plans = applePlans(appleHealth, county);
+  panel.hidden = false;
+  panel.innerHTML = `<summary>Apple Health plans and benefits in ${esc(localLabel)}</summary>
+    <p>Check each plan’s service area and eligibility. <a href="../apple-health/">Apple Health directories</a></p>`;
+  if (!plans.length) {
+    panel.insertAdjacentHTML("beforeend", "<p>Local plan details are unavailable.</p>");
+    return;
+  }
+  programComparison(panel, plans, (results, selected) => {
+    results.replaceChildren(programSection(selected, `Plans and documents (${selected.length})`, (value, plan) => {
+      value.innerHTML = applePanel(appleHealth, county, plan.id);
+    }, true));
+  });
+}
+
 function drawPeopleBar() {
+  screenPrograms();
   const person = currentPerson();
   const multi = app.drawPeople(state, person, {
     careOnly, singleId, personGroupInfo, personLabel, coverage: drawCoveragePicker, coverageHint,
@@ -2196,14 +2221,15 @@ function drawPlan() {
         sv && [sv.year + " member survey", sv.avg + "/100", sv.detail],
       ],
     })}
-    <div class="plan-guides-bar" role="group" aria-label="Plan guides">
+    ${planGuides(`
       <button type="button" class="chip" data-guide="highlights" data-for-plan="${plan.id}">Plan highlights</button>
       <button type="button" class="chip" data-guide="areas" data-for-plan="${plan.id}">Care locations</button>
       <button type="button" class="chip" data-guide="pharmacy" data-for-plan="${plan.id}">Find pharmacies</button>
       ${carrier(plan.carrier)?.find ? `<a class="chip" href="${esc(carrier(plan.carrier).find)}" target="_blank" rel="noopener noreferrer">Provider directory ↗</a>` : ""}
       <button type="button" class="chip" data-guide="complaints" data-for-plan="${plan.id}">Complaints</button>
-    </div>
+    `)}
     ${highlights.length ? `<h3>Unique benefits &amp; highlights</h3>${benefitList(highlights)}` : ""}
+    ${planRules(design, true)}
     ${areaPreview(plan, state.year)}
     ${cmsQualityPanel(marketplace, plan, state.year)}
     ${coverageExamples(marketplace, plan, state.year, mine().csr)}
@@ -4131,6 +4157,8 @@ function drawProgram(program, person, place) {
 
 function drawMode(place = null) {
   const blocked = careOnly && !careReady();
+  $("county-tools").hidden = $("extraModes").hidden = careOnly || currentPerson().coverage === "unresolved";
+  $("medicines").hidden = $("guide").hidden = true;
   document.body.classList.toggle("needs-coverage", blocked);
   $("coverage-required").hidden = !blocked;
   $("coverage-required").querySelector("a").hidden = !navigator.onLine;
@@ -4333,7 +4361,36 @@ function wire() {
       location.reload();
     };
   };
+  $("my-benefits").addEventListener("click", event => {
+    if (event.target.closest("[data-documents]")) $("extraModes").querySelector("[data-mode=guide]").click();
+  });
+  $("publicGuide").oninput = screenPrograms;
+  programChoices();
+  $("guideEstimate").onclick = () => openDocumentPlan("have");
+  $("guideFind").onclick = () => openDocumentPlan("find");
+  function openDocumentPlan(mode) {
+    const id = $("guidePlan").value;
+    const year = Number($("documentYear").value);
+    if (year !== state.year && planById(id, year)) changeYear(year);
+    if (![...$("plan").options].some(option => option.value === id)) return;
+    if ($("plan").value !== id) {
+      $("plan").value = id;
+      $("plan").dispatchEvent(new Event("change"));
+    }
+    state.mode = mode;
+    drawMode();
+    $("modes").scrollIntoView({ block: "start" });
+  }
   app.navigate(mode => {
+    if (mode === "medicines" || mode === "guide") {
+      $("program-panel").hidden = true;
+      app.show(mode);
+      if (mode === "guide") showDocuments();
+      else showDrugRules(null, true);
+      $(mode === "guide" ? "guidePlan" : "drug").focus({ preventScroll: true });
+      $("modes").scrollIntoView({ block: "start" });
+      return;
+    }
     const person = currentPerson();
     if (
       mode === "find" &&
@@ -5332,15 +5389,15 @@ function showAppeals() {
 
 function privacySettings() {
   const savingNow = !temporaryLink && remember && savingAllowed();
-  modal("Your privacy", `<p>Washington marketplace, Apple Health, and hospital cash estimates run in this browser. Clinic prices download together, so the request doesn’t name the service. Its host can log file requests and IP addresses.</p>
-    <p>Optional workplace plan searches and rate lookups only contact <a href="https://www.ratecommons.org" target="_blank" rel="noopener noreferrer">RateCommons ↗</a> when you explicitly click Search plans or Look up rate on RateCommons. Nothing is sent automatically.</p>
-    <p>Map searches and distance calculations stay in your browser. Selecting Directions opens Google Maps with the facility address.</p>
-    ${temporaryLink ? '<p class="note">You’re viewing a shared link. Your own saved details were left untouched. Check the box below if you want to save this comparison instead.</p>' : ""}
-    ${privacyControls({
+  modal("Your privacy", `${privacyControls({
       checked: savingNow,
       description: "Saved on this device by default. Includes ages, income, pregnancy selection, Apple Health choice, selected examples, care assignments, timing, reward settings, care, saved provider prices, providers, pharmacies, travel states, ZIP code and spending.",
       additional: `<p class="small">Manage offline access on your plan overview to update county data. Automatic Home Screen setup places an encrypted copy of the selected details in the app’s launch link. It may persist or sync. A separate key cookie expires after 10 minutes. Safari and an installed app can keep separate copies of your details. Remove them in each one. Removing saved details also clears saved workplace prices. Single-plan exports are separate. Manage them in the <a href="/offline/">offline app</a>. Delete downloaded files separately.</p>`,
     })}
+<p>Washington marketplace, Apple Health, and hospital cash estimates run in this browser. Clinic prices download together, so the request doesn’t name the service. Its host can log file requests and IP addresses.</p>
+    <p>Optional workplace plan searches and rate lookups only contact <a href="https://www.ratecommons.org" target="_blank" rel="noopener noreferrer">RateCommons ↗</a> when you explicitly click Search plans or Look up rate on RateCommons. Nothing is sent automatically.</p>
+    <p>Map searches and distance calculations stay in your browser. Selecting Directions opens Google Maps with the facility address.</p>
+    ${temporaryLink ? '<p class="note">You’re viewing a shared link. Your own saved details were left untouched. Check the box below if you want to save this comparison instead.</p>' : ""}
     <p role="status" id="saved"></p><a href="./terms.html">Terms of use</a>`);
   bindPrivacy(e => {
     try {
@@ -5867,25 +5924,96 @@ function highlightPreview(plan, year) {
     <span>Plan highlights →</span></button>`;
 }
 
-function showDrugRules(id) {
+function planRules(design, open = false) {
+  const rows = Object.entries(ROW_NAMES).filter(([key]) => design.rules[key])
+    .map(([key, label]) => [label[0].toUpperCase() + label.slice(1), describeRule(design.rules[key])]);
+  return benefitDisclosure(`<p class="small">Base cost sharing for one person. Visit discounts, separate limits and other exceptions may apply. Check your plan documents.</p>
+    ${benefitTable(rows)}`, open);
+}
+
+function showDocuments() {
+  const market = currentPerson().coverage === "market" && !isMedicare(currentPerson());
+  // Looking at a document must never change a saved plan or reset spending.
+  $("guideEstimate").hidden = $("guideFind").hidden = !market;
+  const apple = Boolean(appleId($("plan").value));
+  const current = apple || state.mode !== "choose" ? state.year : 2027;
+  guideYears(apple ? [current] : [2027, 2026], current, year => {
+    const choices = apple ? $("plan").options : books[year].plans.map(plan => ({
+      text: planLabel(plan) + (plan.offExchange ? " (Off-exchange)" : ""), value: plan.id,
+    })).sort((a,b) => a.text.localeCompare(b.text));
+    guideChoices(choices, apple ? $("plan").value : mine(year).plan, () => render(year));
+  });
+  function render(year) {
+    const id = $("guidePlan").value;
+    const box = $("guideBenefits");
+    const apple = appleId(id);
+    if (apple) {
+      box.innerHTML = applePanel(appleHealth, county, apple);
+      return;
+    }
+    const plan = planById(id, year);
+    if (!plan) {
+      box.textContent = "Choose a plan to see benefit details.";
+      return;
+    }
+    const design = E.designFor(plan, books[year].designs, mine(year).csr);
+    const highlights = planHighlights(plan, year);
+    const source = plan.source || plan.summary || design.source;
+    box.innerHTML = `<p class="small">${market ? "" : "Marketplace documents · "}${esc(planLabel(plan))} · ${year}</p>
+      ${planRules(design)}
+      ${source ? `<p><a href="${esc(source)}" target="_blank" rel="noopener noreferrer">Official benefit summary ↗</a></p>` : ""}
+      ${highlights.length ? `<h3>Unique benefits &amp; highlights</h3>${benefitList(highlights)}` : ""}
+      ${cmsQualityPanel(marketplace, plan, year)}
+      ${coverageExamples(marketplace, plan, year, mine(year).csr)}
+      ${authorizationGuide(plan, year)}
+      <button class="link" data-guide="complaints" data-for-plan="${esc(plan.id)}">Complaints and preapprovals</button>
+      <button class="link" data-appeal>Billing and claim denials</button>`;
+  }
+}
+
+function showDrugRules(id, inline = false) {
   const current = state.mode === "have";
   const initial = id || (current ? state.item : Object.keys(state.care).find(key => items.get(key).on));
   const drugs = care.drugs.filter(d => d.on).sort((a, b) => a.name.localeCompare(b.name));
-  modal("Compare drug rules", `<div class="guide">
-    <div class="guide-fields">
+  const screen = $("medicines");
+  if (!inline) app.present("Compare drug rules", [screen], [], [screen]);
+  const search = $("drug");
+  search.disabled = false;
+  search.value = "";
+  $("drugChoices").replaceChildren();
+  $("drug-extras")?.remove();
+  $("drugChoices").insertAdjacentHTML("afterend", `<div id="drug-extras"><div class="guide-fields">
       <label>Year<select id="rules-year"><option>2026</option><option>2027</option></select></label>
-      <label>Medicine and strength<select id="rules-drug"><option value="">Choose a medicine</option>
-        ${drugs.map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join("")}</select></label>
+      <label>Medicine and strength<select id="rules-drug"></select></label>
     </div>
     <p class="small muted">Checks the selected medicine without substituting a brand or generic. Plans sharing a drug list appear together. A missing flag doesn’t guarantee coverage.</p>
-    <details><summary>Preapproval records</summary><p>Requirements vary by plan, medicine and dose. Records may include treatment history, authorization dates and refill limits.</p></details>
-    <div role="status" id="rules-count"></div>
-    <div id="rules-results"></div>
-    <p class="small"><a href="https://www.healthcare.gov/using-marketplace-coverage/prescription-medications/" target="_blank" rel="noopener noreferrer">How to request a drug exception or appeal ↗</a></p>
-  </div>`);
+    <details><summary>Preapproval records</summary><p>Requirements vary by plan, medicine and dose. Records may include treatment history, authorization dates and refill limits.</p></details></div>`);
+  $("drugStatus").innerHTML = '<span id="rules-count"></span>';
+  $("drugPlans").innerHTML = `<div id="rules-results"></div>
+    <p class="small"><a href="https://www.healthcare.gov/using-marketplace-coverage/prescription-medications/" target="_blank" rel="noopener noreferrer">How to request a drug exception or appeal ↗</a></p>`;
   const year = $("rules-year"), medicine = $("rules-drug");
   year.value = current ? state.year : 2027;
-  medicine.value = items.get(initial)?.on ? initial : "";
+  function filter(selected, limit = 12) {
+    const choices = $("drugChoices");
+    choices.replaceChildren();
+    const terms = search.value.trim().toLowerCase().split(/\s+/);
+    const matches = drugs.filter(d => terms.every(term => d.name.toLowerCase().includes(term)));
+    if (search.value.trim().length >= 2) {
+      medicineMatches(choices, matches.map(d => ({ label: d.name, value: d.id })), value => {
+        medicine.value = value;
+        search.value = items.get(value).name;
+        choices.replaceChildren();
+        render();
+      }, limit, next => filter(medicine.value, next));
+    }
+    medicine.replaceChildren(new Option("Choose a medicine", ""), ...matches.map(d => new Option(d.name, d.id)));
+    if (matches.some(d => d.id === selected)) medicine.value = selected;
+    else if (matches.length === 1) medicine.selectedIndex = 1;
+    render();
+    if (!medicine.value && search.value.trim()) $("rules-count").textContent = matches.length
+      ? `${matches.length} options. Choose the exact strength and form.` : "No match. Check the plan’s drug list.";
+  }
+  search.oninput = () => filter(medicine.value);
   function render() {
     const drug = items.get(medicine.value);
     const groups = drug ? E.formularyGroups(books[year.value].plans, drug) : [];
@@ -5896,15 +6024,15 @@ function showDrugRules(id) {
     const flagged = groups.filter(g => g.rule?.pa).length;
     const checked = groups.filter(g => g.rule).length;
     $("rules-count").textContent = drug ? `Preapproval flagged on ${flagged} of ${checked} drug lists${checked < groups.length ? " · " + (groups.length - checked) + " unverified" : ""}` : "";
-    $("rules-results").innerHTML = groups.map(group => {
+    $("rules-results").replaceChildren(...groups.map(group => {
       const { plans, rule } = group;
       const first = plans[0];
       const status = !rule || rule.unsure ? "Coverage unclear" : rule.out ? "Not on drug list"
         : rule.medical ? "Check medical benefits" : rule.other ? "Other strengths or forms only"
         : rule.tier === 0 ? "Preventive tier" : `Tier ${rule.tier}`;
-      return `<section class="drug-rule">
-        <h3>${esc(carrier(first.carrier).name)} ${includesCurrent(group) ? '<span class="tag">Your selected plan</span>' : ""}</h3>
-        <p class="small muted">${plans.map(p => esc(p.name)).join(" · ")}</p>
+      const row = drugRule(carrier(first.carrier).name, plans.map(p => p.name).join(" · "));
+      if (includesCurrent(group)) row.firstElementChild.insertAdjacentHTML("beforeend", ' <span class="tag">Your selected plan</span>');
+      row.insertAdjacentHTML("beforeend", `
         ${rule?.pa ? '<strong class="tag warn">Preapproval required</strong> ' : ""}
         ${rule?.out ? drugTag(status) : `<b>${status}</b>`}
         ${rule?.st ? "<p>Step therapy may require trying another medicine first.</p>" : ""}
@@ -5912,10 +6040,11 @@ function showDrugRules(id) {
         ${rule?.conditional ? `<p>${esc(rule.conditional)}. Confirm eligibility before filling.</p>` : ""}
         ${rule?.ageLimit ? "<p>Age restrictions apply. Check the list for the applicable ages.</p>" : ""}
         ${listLink(first, "Verify in drug list ↗")} <span class="small muted">${esc(care.listDates?.[first.drugs] || year.value)}</span>
-      </section>`;
-    }).join("");
+      `);
+      return row;
+    }));
   }
   year.onchange = medicine.onchange = render;
-  render();
+  filter(initial);
 }
 }

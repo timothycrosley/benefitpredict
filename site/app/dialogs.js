@@ -26,16 +26,19 @@ export function mountDialog() {
     dialog.scrollTop = 0;
     return content;
   }
-  function present(title, panels, expand = []) {
+  function present(title, panels, expand = [], reveal = []) {
     modal(title, '');
     const positions = panels.map(panel => {
       const marker = document.createComment('dialog panel');
       panel.before(marker);
       const wasOpen = panel.open;
+      const wasHidden = panel.hidden;
+      if (reveal.includes(panel)) panel.hidden = false;
       if (expand.includes(panel)) panel.open = true;
       content.append(panel);
       return () => {
         if (expand.includes(panel)) panel.open = wasOpen;
+        if (reveal.includes(panel)) panel.hidden = wasHidden;
         marker.replaceWith(panel);
       };
     });
@@ -55,8 +58,8 @@ export function privacyControls({ checked = false, description, additional = '' 
   return `<div class="privacy-controls">
     <label class="check"><input type="checkbox" id="remember" ${checked ? 'checked' : ''}> Remember my details on this device</label>
     <p class="small">${description} Turn this off to remove saved households and comparisons across counties and stop saving. Anyone using this browser profile could see saved entries. The federal eligibility answer is never saved.</p>
-    ${additional}
     <button class="link" id="forget" type="button">Remove saved details</button>
+    ${additional}
   </div>`;
 }
 

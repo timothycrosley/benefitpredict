@@ -117,7 +117,7 @@ def _refresh_version_hashes() -> None:
         *SITE_WA.rglob("*"), *(site / "app").glob("*.js"),
         *((site / "us" / file) for file in (
             "index.html", "national.js", "household.js", "clinic.js", "compare.mjs",
-            "price-map.js", "medicaid.mjs", "rates.js", "places.js", "distance.mjs",
+            "price-map.js", "medicaid.mjs", "eligibility.mjs", "rx.js", "rates.js", "places.js", "distance.mjs",
         )),
     ])
     for _ in range(16):

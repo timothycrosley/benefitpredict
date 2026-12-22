@@ -1,4 +1,5 @@
-import { mountDialog, planBackup } from './dialogs.js?v=42a82861aa';
+import { mountTools } from './tools.js?v=d30a0f4496';
+import { mountDialog, planBackup } from './dialogs.js?v=9de8255827';
 import { locationPicker } from './location.js?v=ca7a05b4ab';
 import { mountDirectory } from './directory.js?v=3d8dafae8a';
 
@@ -168,7 +169,7 @@ function spendingHint(prescriptions = false) {
 
 // The shell owns layout. Source documents provide location/eligibility controls,
 // notices and the panels that can be populated from their release.
-export function mount({ names = {}, extra, launch, actions, directory, illustration, directoryState }) {
+export function mount({ names = {}, tools, launch, actions, directory, illustration, directoryState }) {
   const slots = $('calculator-slots');
   const postal = $('zipPicker');
   const workspace = $('workspace');
@@ -223,6 +224,7 @@ export function mount({ names = {}, extra, launch, actions, directory, illustrat
       <nav id="modes" class="modes" aria-label="What do you need?"></nav>
       <aside class="notice workspace-notice"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 1 0 0 20M12 11v5m0-9v.5"/></svg><span>Estimates only. Confirm prices and coverage with your insurer and provider. <a href="/terms.html">Terms</a></span></aside>
     </div>`);
+  const { menu: extra, guidelines } = mountTools(workspace, tools);
   const modes = $('modes');
   const singleColumn = matchMedia('(max-width: 900px)');
   // Sources supply the available categories and matches. Keep typed matches
@@ -470,7 +472,7 @@ export function mount({ names = {}, extra, launch, actions, directory, illustrat
   return {
     tabs, show, navigate, drawPeople, bindPeople, careStarters, keptSummary,
     estimatePicker, enrollmentNotice, spendingHint,
-    modal, present, bindProfiles: bindProfiles.bind(null, modal), refreshLocation, launch, singleColumn, openCare, openKeep,
+    modal, present, guidelines, bindProfiles: bindProfiles.bind(null, modal), refreshLocation, launch, singleColumn, openCare, openKeep,
   };
 }
 
