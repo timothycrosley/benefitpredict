@@ -8,10 +8,10 @@
     <link rel="icon" href="../wa/king/mark.svg" />
     <link rel="stylesheet" href="../wa/king/styles.css?v=0290d92755" />
     <link rel="stylesheet" href="../wa/king/family.css?v=d9d6a23634" />
-    <link rel="stylesheet" href="./national.css?v=a1ce595eaf" />
+    <link rel="stylesheet" href="./national.css?v=768e782730" />
     <link rel="stylesheet" href="../counties.css?v=8238d5e495" />
-    <script type="module" src="../app/entry.js?v=091c5edd33"></script>
-    <link rel="stylesheet" href="../app/layout.css?v=dadd550100" />
+    <script type="module" src="../app/entry.js?v=761b5159cf"></script>
+    <link rel="stylesheet" href="../app/layout.css?v=52cb7a9c6c" />
   </head>
   <body data-source="catalog">
     <div id="calculator-slots" hidden>
@@ -210,15 +210,7 @@
                 </div>
                 <div id="localReferences" hidden></div>
                 <details hidden id="hospitalPrices"></details>
-                <details id="offlineTools">
-                  <summary>Use this plan offline</summary>
-                  <p class="small">Save this plan, year and area for offline use. Services without benefit details show allowed prices only. Includes matching provider prices where available, price examples and the selected benefit variant, which may reflect savings or family coverage. Excludes spending, searches, income and ages. Anyone with the file or access to this browser can see the plan and area.</p>
-                  <p class="small">Save on this device, then open the offline app to add it to your home screen. Download a file for a backup or another device. Refresh the snapshot by exporting again.</p>
-                  <button type="button" class="btn" data-offline="save">Save on this device</button>
-                  <button type="button" class="btn secondary" data-offline="download">Download HTML file</button>
-                  <p class="small" role="status" id="offlineStatus"></p>
-                  <a class="small" href="/offline/">Open offline app &amp; saved plans</a>
-                </details>
+                <details id="offlineTools" data-title="Use this plan offline" data-description="Save this plan, year and area for offline use. Services without benefit details show allowed prices only. Includes matching provider prices where available and price examples."></details>
               </section>
             </div>
             <div class="billResults">
@@ -916,9 +908,7 @@
             <button type="button" class="link" id="browseCounties" aria-expanded="false" aria-controls="countyPrompt" hidden>Browse counties</button>
           <details id="saved">
             <summary>Save or reopen</summary>
-            <label class="check"><input type="checkbox" id="remember"> Remember my details on this device</label>
-            <p class="small">Names, ages, income and coverage stay in this browser for this county. Switch off to remove saved households and comparisons across counties. Anyone using this browser profile could see saved entries.</p>
-            <button class="link" id="forget" type="button">Remove saved details</button>
+            <div id="privacy-controls"></div>
             <p class="small">
               Calculations run in this browser. You can save one comparison on this device, including household details, income and pregnancy details
               entered in the Medicaid guide, coverage, premiums, expected care, medicines, provider choices and selected plans.
@@ -938,18 +928,7 @@
               <button type="button" data-remove-area class="secondary" hidden>Remove offline area</button>
               <p role="status" class="small"></p>
             </details>
-            <details id="transfer-household" hidden>
-              <summary>Transfer household or add to Home Screen</summary>
-              <p>Save household details for this county only. Anyone with the file and key can read them. Store them separately. The file excludes estimates and bill details.</p>
-              <button type="button" data-backup>Export encrypted household</button>
-              <label hidden>Transfer key<input data-secret readonly autocomplete="off"></label>
-              <label>Household file<input type="file" data-file accept=".bp"></label>
-              <label>Transfer key<input type="password" data-unlock autocomplete="off"></label>
-              <button type="button" data-restore>Import household</button>
-              <p>Automatic setup puts an encrypted copy in the Home Screen launch link, which may persist or sync. A separate key expires after ten minutes. Open the app promptly on this device. Use an encrypted file if automatic setup fails. For offline estimates, also save a plan under Estimate costs.</p>
-              <button type="button" data-prepare>Prepare automatic setup</button>
-              <p class="hint" role="status"></p>
-            </details>
+            <div id="transfer-slot"></div>
             <p id="saveStatus" role="status"></p>
           </details>
           </div>

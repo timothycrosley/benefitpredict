@@ -1,3 +1,5 @@
+import { planSummary, benefitTable, comparisonRow, comparisonTable, bindComparison } from '../../app/secondary.js?v=df59a03535';
+import { bindPrivacy, privacyControls } from '../../app/dialogs.js?v=42a82861aa';
 import { featuredPlan, rangeBar, planControls, priceLegend, estimatePlan, planListing, claimHeader, claimLines, planShare, amountOwed, priorityOptions } from "../../app/plan-view.js?v=eb031ed45e";
 import { savingAllowed, setRemember, writeHousehold, removeHouseholds, OPT_OUT } from "../../app/privacy.js?v=297f80c86f";
 import { cashExample, cashChoice, savedCash, chosenCash, cashControl, workplaceWithCash, uninsuredFallback, uninsuredSummary } from "./cash-alternatives.js?v=e2b537f584";
@@ -30,7 +32,7 @@ import { fetchWorkplaceRate, findWorkplacePlans, renderWorkplaceEob, renderWorkp
 import { billSplitBar, checklistProgressBar, costCompositionBar, fplThermometer, spendingJourney } from "./visuals.js?v=6fa2d576a9";
 import { openGuidedWizard } from "./wizard.js?v=2350e3a3f8";
 import {cleanWatches,watchKey,clinicWatch,codeWatch,rateMoney,increased,changeText} from "./saved-care.js?v=9dd965b9ed";
-import { householdOffline } from "./household-offline.js?v=1ef305e3c5";
+import { householdOffline } from "./household-offline.js?v=93f7446863";
 import { cancelInstall, receiveInstall } from "./household-transfer.js?v=9d56303a08";
 import { waJson } from "../data-base.js?v=6d6d09de78";
 import { cleanCodeGroupLabel, looksLikeCodeQuery, scoreServices, searchServices } from "./care-search.js?v=a5c820fc0e";
@@ -2181,19 +2183,19 @@ function drawPlan() {
   const sv = memberSurveySummary(marketplace, plan, state.year);
   const ruleText = (r) => !r ? "Check plan" : ("copay" in r ? usd0(r.copay) : Math.round((r.coins || 0) * 100) + "%") + (r.ded ? " after ded." : "");
   $("my-benefits").innerHTML = `<div class="plan-overview-card">
-    <h2>${esc(planLabel(plan))} <span class="muted small">· ${state.year}</span></h2>
-    <p class="small muted">${esc(plan.metal)}${plan.hsa ? " · HSA-eligible" : ""}${plan.offExchange ? " · Off-exchange" : ""}${mine().csr ? ` · Silver ${mine().csr}` : ""}${st.count > 1 ? ` · Shared by ${st.count} people` : ""}</p>
-    <div class="plan-key-stats">
-      <div class="plan-stat"><small>Individual deductible</small><b>${usd0(design.deductible)}</b></div>
-      <div class="plan-stat"><small>Individual OOP limit</small><b>${usd0(design.oop_max)}</b></div>
-      ${st.count > 1 ? `<div class="plan-stat"><small>Family deductible${st.family.estimated ? " (est.)" : ""}</small><b>${usd0(st.family.deductible)}</b></div>
-      <div class="plan-stat"><small>Family OOP limit${st.family.estimated ? " (est.)" : ""}</small><b>${usd0(st.family.oop)}</b></div>` : ""}
-      <div class="plan-stat"><small>Primary care</small><b>${esc(ruleText(design.rules.pcp))}</b></div>
-      <div class="plan-stat"><small>Specialist</small><b>${esc(ruleText(design.rules.specialist))}</b></div>
-      <div class="plan-stat"><small>Generic Rx</small><b>${esc(ruleText(design.rules.rx1))}</b></div>
-      <div class="plan-stat"><small>Emergency room</small><b>${esc(ruleText(design.rules.er))}</b></div>
-      ${sv ? `<div class="plan-stat" title="${esc(sv.detail)}"><small>${sv.year} member survey</small><b>${sv.avg}/100</b></div>` : ""}
-    </div>
+    ${planSummary({
+      title: planLabel(plan), year: state.year,
+      description: [plan.metal, plan.hsa && "HSA-eligible", plan.offExchange && "Off-exchange",
+        mine().csr && "Silver " + mine().csr, st.count > 1 && `Shared by ${st.count} people`].filter(Boolean).join(" · "),
+      stats: [
+        ["Individual deductible", usd0(design.deductible)], ["Individual OOP limit", usd0(design.oop_max)],
+        st.count > 1 && ["Family deductible" + (st.family.estimated ? " (est.)" : ""), usd0(st.family.deductible)],
+        st.count > 1 && ["Family OOP limit" + (st.family.estimated ? " (est.)" : ""), usd0(st.family.oop)],
+        ["Primary care", ruleText(design.rules.pcp)], ["Specialist", ruleText(design.rules.specialist)],
+        ["Generic Rx", ruleText(design.rules.rx1)], ["Emergency room", ruleText(design.rules.er)],
+        sv && [sv.year + " member survey", sv.avg + "/100", sv.detail],
+      ],
+    })}
     <div class="plan-guides-bar" role="group" aria-label="Plan guides">
       <button type="button" class="chip" data-guide="highlights" data-for-plan="${plan.id}">Plan highlights</button>
       <button type="button" class="chip" data-guide="areas" data-for-plan="${plan.id}">Care locations</button>
@@ -5334,16 +5336,13 @@ function privacySettings() {
     <p>Optional workplace plan searches and rate lookups only contact <a href="https://www.ratecommons.org" target="_blank" rel="noopener noreferrer">RateCommons ↗</a> when you explicitly click Search plans or Look up rate on RateCommons. Nothing is sent automatically.</p>
     <p>Map searches and distance calculations stay in your browser. Selecting Directions opens Google Maps with the facility address.</p>
     ${temporaryLink ? '<p class="note">You’re viewing a shared link. Your own saved details were left untouched. Check the box below if you want to save this comparison instead.</p>' : ""}
-    <label class="check"><input type="checkbox" id="remember" ${savingNow ? "checked" : ""}> Remember my details on this device</label>
-    <p class="small">Saved on this device by default so your entries stay if you refresh. Includes ages, income, pregnancy selection, Apple Health choice, selected examples, care assignments, timing, reward settings, care, saved provider prices, providers, pharmacies, travel states, ZIP code and spending. Turn this off on shared devices to remove saved details across all counties and stop saving. The federal tax credit eligibility answer is never saved.</p>
-    <p class="small">Manage offline access on your plan overview to update county data. Automatic Home Screen setup places an encrypted copy of the selected details in the app’s launch link. It may persist or sync. A separate key cookie expires after 10 minutes. Safari and an installed app can keep separate copies of your details. Remove them in each one. Removing saved details also clears saved workplace prices. Single-plan exports are separate. Manage them in the <a href="/offline/">offline app</a>. Delete downloaded files separately.</p>
-    <button class="link" id="forget">Remove saved details</button>
+    ${privacyControls({
+      checked: savingNow,
+      description: "Saved on this device by default. Includes ages, income, pregnancy selection, Apple Health choice, selected examples, care assignments, timing, reward settings, care, saved provider prices, providers, pharmacies, travel states, ZIP code and spending.",
+      additional: `<p class="small">Manage offline access on your plan overview to update county data. Automatic Home Screen setup places an encrypted copy of the selected details in the app’s launch link. It may persist or sync. A separate key cookie expires after 10 minutes. Safari and an installed app can keep separate copies of your details. Remove them in each one. Removing saved details also clears saved workplace prices. Single-plan exports are separate. Manage them in the <a href="/offline/">offline app</a>. Delete downloaded files separately.</p>`,
+    })}
     <p role="status" id="saved"></p><a href="./terms.html">Terms of use</a>`);
-  $("forget").onclick = () => {
-    $("remember").checked = false;
-    $("remember").dispatchEvent(new Event("change"));
-  };
-  $("remember").onchange = e => {
+  bindPrivacy(e => {
     try {
       if (e.target.checked) {
         setRemember(true);
@@ -5363,7 +5362,7 @@ function privacySettings() {
       e.target.checked = remember;
       $("saved").textContent = "Browser storage is unavailable.";
     }
-  };
+  });
 }
 
 function comparisonOptions() {
@@ -5551,13 +5550,7 @@ function alternateTotal(r, extras, changes = {}) {
 }
 
 function wireComparison(plans) {
-  const table = $("compare-table");
-  for (const tr of table.tBodies[0].rows) {
-    const values = [...tr.querySelectorAll("td")].map(td => td.innerHTML);
-    tr.classList.toggle("different", new Set(values).size > 1);
-  }
-  $("differences").onchange = e => table.classList.toggle("differences", e.target.checked);
-  $("print").onclick = () => window.print();
+  bindComparison($("modal-content"));
   const {basket, help, options} = comparison;
   function renewal() {
     const p = planById($("previous").value,2026);
@@ -5615,13 +5608,13 @@ function wireComparison(plans) {
 
 function comparePlans(plans = ranked.filter(r => selected.has(r.plan.id)), renew = false) {
   if (careOnly) return;
-  const row = (label, value) => `<tr><th scope="row">${label}</th>${plans.map(r => `<td>${value(r)}</td>`).join("")}</tr>`;
-  modal("Compare 2027 plans", `<div class="launch"><label class="check"><input type="checkbox" id="differences"> Only differences</label><button class="link" id="print">Print or save PDF</button></div>
-    ${scenarioTools(plans,renew)}
+  const row = (label, value) => comparisonRow(label, plans.map(r => value(r)), { markup: true });
+  modal("Compare 2027 plans", comparisonTable({
+    titles: plans.map(r => planLabel(r.plan)),
+    context: `    ${scenarioTools(plans,renew)}
     <p class="small">${plans[0].months} months · ${state.rewards ? "Includes estimated rewards" : "Before rewards"}. Extra care scenarios add services for person 1.</p>
-    <div class="comparison" tabindex="0" role="region" aria-label="Plan differences"><table id="compare-table">
-    <thead><tr><th>Plan</th>${plans.map(r => `<th scope="col">${esc(planLabel(r.plan))}</th>`).join("")}</tr></thead>
-    <tbody>
+`,
+    rows: `
       ${state.rewards ? row("Before rewards", r => usd0(r.gross.total)) +
         row("Estimated rewards", r => r.total < r.gross.total ? `−${usd0(r.gross.total - r.total)} · ${esc(r.program.name)}` : "None counted") : ""}
       ${row(state.rewards ? "After rewards" : "Expected cost", r => usd0(r.total))}
@@ -5659,7 +5652,8 @@ function comparePlans(plans = ranked.filter(r => selected.has(r.plan.id)), renew
       ${plans[0].stores.map(s => row(esc(storeLabel(s)), r => storeStatus(s, r.plan, 2027))).join("")}
       ${row("Pharmacies", r => `<a href="${pharmacyRoutes[r.plan.carrier][0]}" target="_blank" rel="noopener noreferrer">Check network ↗</a>`)}
       ${row("Benefits", r => `<a href="${esc(r.plan.source || r.plan.summary || r.design.source)}">Summary</a>`)}
-    </tbody></table></div><p class="small">Check coverage and network details before enrolling.</p>
+`,
+  }) + `<p class="small">Check coverage and network details before enrolling.</p>
     <p class="small">Complaint counts cover businesses of different sizes and can span products. They don’t measure claim denial rates.</p>`);
   wireComparison(plans);
 }
@@ -5862,8 +5856,7 @@ function groupedBenefits(matches, compact = false) {
 }
 
 function benefitList(benefits) {
-  return `<ul class="benefit-list">${benefits.map(h => `<li><strong>${esc(h.label)}</strong>
-    <div>${esc(h.detail)} <a href="${esc(h.source)}" target="_blank" rel="noopener noreferrer">Source ↗</a></div></li>`).join("")}</ul>`;
+  return benefitTable(benefits.map(h => [h.label, h.detail, h.source]), "benefit-list");
 }
 
 function highlightPreview(plan, year) {

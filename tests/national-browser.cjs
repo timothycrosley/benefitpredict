@@ -2930,7 +2930,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.click('[data-mode="results"]');
     await page.click('#privacyLink');
     assert.ok(await page.isVisible('#saveLocal'));
-    await page.click('#saved summary');
+    await page.click('#modal [aria-label=Close]');
     await page.click('[data-jump="filters"]');
     assert.ok(await page.isVisible('#company'));
     await page.click('[data-jump="keepPanel"]');

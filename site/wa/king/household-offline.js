@@ -6,11 +6,7 @@ import { reviewDownload, snapshot } from './coverage-changes.js?v=b4a15c8aaa';
 import { rateMoney, changeText } from './saved-care.js?v=9dd965b9ed';
 import { installGuide } from './install-guide.js?v=fe98db4c06';
 
-const importFields = `
-  <label>Household file<input type="file" accept=".bp" data-file></label>
-  <label>Transfer key<input type="password" data-unlock autocomplete="off"></label>
-  <button class="btn secondary" data-restore>Import household</button>
-  <p class="small" role="status"></p>`;
+import { importFields, transferPanel } from '../../app/dialogs.js?v=42a82861aa';
 
 import { WA_DATA } from '../data-base.js?v=6d6d09de78';
 import { RELEASE } from './code-lookup.js?v=cd3201b405';
@@ -399,14 +395,9 @@ export function householdOffline({slug, county, modal, remembering, clearRates, 
             <a class="link" data-open-care href="./?care">Open saved care in this browser</a>
           </div>
         </div>
-        ${remembering() ? `<details data-transfer>
-          <summary>Import or export an encrypted file</summary>
-          <p class="small">Export from the browser where you saved your plan. Keep the file on this device. It includes saved household details, plans, care and spending. County downloads and workplace rate lookups stay separate.</p>
-          <button class="btn secondary" data-backup>Save encrypted file</button>
-          <label hidden>Transfer key · tap to select and copy<input readonly data-secret autocomplete="off"></label>
-          <p class="small">On first launch, the app asks for the file and key if automatic setup didn’t work. Delete the file when finished.</p>
-          ${importFields}
-        </details>` : ''}
+        ${remembering() ? transferPanel({
+          description: 'Export from the browser where you saved your plan. Keep the file on this device. It includes saved household details, plans, care and spending. County downloads and workplace rate lookups stay separate.',
+        }) : ''}
 
         <button class="link" data-delete hidden>Remove download</button>
 

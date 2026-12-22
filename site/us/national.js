@@ -1,3 +1,4 @@
+import { planSummary, benefitRows, comparisonRow, comparisonTable, bindComparison } from '../app/secondary.js?v=df59a03535';
 import { offlineControls } from '../app/catalog-offline.js?v=c9a01cb125';
 import { stateOptions, routeInput, countyRoute } from '../app/location.js?v=ca7a05b4ab';
 import { featuredPlan, rangeBar, planControls, priceLegend, estimatePlan, planListing, claimHeader, claimLines, planShare, amountOwed, priorityOptions } from "../app/plan-view.js?v=eb031ed45e";
@@ -5,7 +6,7 @@ import { billSplitBar, spendingJourney } from '../wa/king/visuals.js?v=6fa2d576a
 import { marketplaceRelease, countyCatalog, requestScope } from '../app/releases.js?v=f735d09798';
 import { priceSearch } from '../app/price-search.js?v=e5eb2f1a56';
 import { guessBenefitRow } from '../wa/king/code-lookup.js?v=cd3201b405';
-import { catalogHousehold } from '../app/catalog-household.js?v=31767a9c39';
+import { catalogHousehold } from '../app/catalog-household.js?v=f8f746257e';
 import { savingAllowed } from '../app/privacy.js?v=297f80c86f';
 import { showMedicaid } from './medicaid.mjs?v=3ccb12b485';
 import { householdPanel } from './household.js?v=1158673b84';
@@ -105,8 +106,8 @@ $('shop-different-plan').onclick = () => {
 };
 $('go-estimate-costs').onclick = () => openBill(chosenPlan);
 $('household-offline').onclick = () => {
-  $('offlineTools').open = true;
-  $('offlineTools').querySelector('summary').focus();
+  const plan = $('offlineTools');
+  app.present('Download for offline use', [plan, $('offline-area'), $('transfer-household')], [plan]);
 };
 const homeZips = zipPicker($);
 const offlineArea = offlineControls($('offline-area'));
@@ -407,19 +408,26 @@ function overview(row) {
   $('household-offline').hidden = $('offlineTools').hidden;
   const facts = $('my-benefits');
   const annual = Number($('scenario').value) === -1 ? 'Annual premium' : 'Annual estimate';
-  const metrics = element('dl', null, 'metrics');
-  metrics.append(
-    metric(annual, total == null ? 'Unavailable' : amount(total / 100)),
-    metric('Premium / month', premium == null ? 'Quote needed' : monthly(premium)),
-    metric(group ? 'Family medical deductible' : 'Medical deductible', amount(ded)),
-    metric(group ? 'Family out-of-pocket limit' : 'Out-of-pocket limit', amount(max)),
-  );
-  facts.replaceChildren(element('h2', plan.name),
-    element('p', [plan.issuer, plan.metal, plan.type, planIdLabel(plan)].filter(Boolean).join(' · '), 'small'),
-    metrics);
+  facts.classList.add('plan-overview-card');
+  facts.innerHTML = planSummary({
+    title: plan.name, year: yearNow,
+    description: [plan.issuer, plan.metal, plan.type, planIdLabel(plan)].filter(Boolean).join(' · '),
+    stats: [
+      [annual, total == null ? 'Unavailable' : amount(total / 100)],
+      ['Premium / month', premium == null ? 'Quote needed' : monthly(premium)],
+      [group ? 'Family medical deductible' : 'Medical deductible', amount(ded)],
+      [group ? 'Family out-of-pocket limit' : 'Medical out-of-pocket limit', amount(max)],
+    ],
+  });
   if (plan.missingReduction) facts.append(element('p', 'Silver savings details are unverified.', 'note'));
-  const links = element('div', null, 'chips');
+  const links = element('div', null, 'plan-guides-bar');
+  links.setAttribute('role', 'group');
+  links.setAttribute('aria-label', 'Plan guides');
+  const guide = element('button', 'Plan documents', 'chip');
+  guide.onclick = () => mode('guide', null, true);
+  links.append(guide);
   addPlanLinks(links, plan);
+  for (const link of links.querySelectorAll('a')) link.classList.add('chip');
   facts.append(links);
   const benefits = element('dl', null, 'plan-benefits');
   addBenefitRows(benefits, plan);
@@ -2400,21 +2408,9 @@ function compareColumns(rows, scenario) {
   box.hidden = !onlySelected || rows.length < 2;
   box.replaceChildren();
   if (box.hidden) return;
-  const table = element('table');
-  table.append(element('caption', 'Selected plans · ' + yearNow));
-  const head = table.createTHead().insertRow();
-  for (const title of ['Plan', ...rows.map(row => row.plan.name)]) {
-    const cell = element('th', title);
-    cell.scope = 'col';
-    head.append(cell);
-  }
-  const body = table.createTBody();
+  const lines = [];
   function line(label, format) {
-    const tr = body.insertRow();
-    const heading = element('th', label);
-    heading.scope = 'row';
-    tr.append(heading);
-    for (const row of rows) tr.insertCell().textContent = format(row);
+    lines.push(comparisonRow(label, rows.map(format)));
   }
   line('Annual estimate', r => r.total == null ? 'Incomplete' : amount(r.total / 100));
   line('Premium / month', r => r.premium == null ? 'Quote needed' : monthly(r.premium));
@@ -2424,7 +2420,13 @@ function compareColumns(rows, scenario) {
   line('Out-of-pocket limit', r => amount(r.max));
   line('Network', r => r.plan.network || 'Unknown');
   line('Plan type', r => [r.plan.metal, r.plan.type, r.plan.hsa && 'HSA eligible'].filter(Boolean).join(' · '));
-  box.append(table);
+  const benefits = new Set(rows.flatMap(r => Object.keys(r.plan.benefits || {})));
+  for (const service of benefits) line(service, ({ plan }) => plan.benefits?.[service] == null
+    ? 'Check plan' : [benefitLabel(plan, service, plan.benefits[service]), limitNote(plan.limits?.[service])].filter(Boolean).join(' · '));
+  box.innerHTML = comparisonTable({
+    titles: rows.map(row => row.plan.name), caption: 'Selected plans · ' + yearNow, rows: lines.join(''),
+  });
+  bindComparison(box);
   box.append(element('p', 'Scroll across for more plans. Details, price sources and coverage limits appear below.', 'hint'));
 }
 
@@ -2654,10 +2656,9 @@ function benefitLabel(p, name, value) {
   return 'Enhanced · ' + value + ' / Standard · ' + p.standardTier[name];
 }
 function addBenefitRows(benefits, p) {
-  for (const [name, value] of Object.entries(p.benefits))
-    benefits.append(
-      metric(name, [benefitLabel(p, name, value), limitNote(p.limits?.[name])].filter(Boolean).join(' · ')),
-    );
+  benefits.classList.add('benefit-table');
+  benefits.insertAdjacentHTML('beforeend', benefitRows(Object.entries(p.benefits).map(([name, value]) =>
+    [name, [benefitLabel(p, name, value), limitNote(p.limits?.[name])].filter(Boolean).join(' · ')])));
 }
 function addPlanLinks(details, p) {
   for (const [name, url] of Object.entries(p.links || {})) {
@@ -3601,9 +3602,8 @@ $('toggleHistorical').onclick = () => {
 };
 
 $('privacyLink').onclick = () => {
-  $('saved').open = true;
-  $('saved').querySelector('summary').focus();
-  $('saved').scrollIntoView({ block: 'nearest' });
+  const settings = $('saved');
+  app.present('Your privacy', [settings], [settings]);
 };
 // Use the existing county price lookup, only after a person requests it.
 for (const [label, query] of [

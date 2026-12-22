@@ -1,3 +1,4 @@
+import { mountDialog, planBackup } from './dialogs.js?v=42a82861aa';
 import { locationPicker } from './location.js?v=ca7a05b4ab';
 import { mountDirectory } from './directory.js?v=3d8dafae8a';
 
@@ -131,14 +132,7 @@ function careStarters(host, names, activate, clear) {
   host.replaceChildren(...buttons, reset);
 }
 
-function modal(title, html) {
-  $('modal-title').textContent = title;
-  $('modal-content').innerHTML = html;
-  $('modal').showModal();
-  $('modal').scrollTop = 0;
-}
-
-function bindProfiles(profiles, examplePath) {
+function bindProfiles(modal, profiles, examplePath) {
   $('profiles').onclick = () => {
     const links = profiles.map(([ages, name], index) => {
       const href = examplePath({ ages, name, index });
@@ -390,11 +384,9 @@ export function mount({ names = {}, extra, launch, actions, directory, illustrat
   // The offline updater also verifies this control in the original HTML.
   overview.querySelector('.plan-actions').append($('household-offline'));
   overview.insertAdjacentHTML('beforeend', `<p style="margin:16px 0 0"><button type="button" class="btn" id="go-estimate-costs">Estimate care costs on this plan →</button></p>`);
-  if (!$('modal')) {
-    document.body.insertAdjacentHTML('beforeend', `<dialog id="modal" aria-labelledby="modal-title">
-      <form method="dialog"><h2 id="modal-title"></h2><button aria-label="Close">×</button></form>
-      <div id="modal-content"></div></dialog>`);
-  }
+  const { modal, present } = mountDialog();
+  const backup = $('offlineTools').dataset;
+  planBackup({ title: backup.title, description: backup.description });
   $("toggle-hero")?.addEventListener("click", () => {
     const hero = $("calculator-hero");
     const btn = $("toggle-hero");
@@ -478,7 +470,7 @@ export function mount({ names = {}, extra, launch, actions, directory, illustrat
   return {
     tabs, show, navigate, drawPeople, bindPeople, careStarters, keptSummary,
     estimatePicker, enrollmentNotice, spendingHint,
-    modal, bindProfiles, refreshLocation, launch, singleColumn, openCare, openKeep,
+    modal, present, bindProfiles: bindProfiles.bind(null, modal), refreshLocation, launch, singleColumn, openCare, openKeep,
   };
 }
 

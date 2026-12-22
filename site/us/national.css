@@ -984,13 +984,6 @@ main:has(#workspace[hidden]) #extraModes { display:none; }
   .areaHeading { gap:4px 8px; }
   #findPharmacy { font-size:13px; }
 }
-#sideBySide { overflow-x:auto; margin:12px 0 24px; }
-#sideBySide table { width:100%; font-size:14px; text-align:left; background:var(--panel); border-collapse:collapse; }
-#sideBySide caption { text-align:left; font-weight:700; padding-bottom:8px; }
-#sideBySide th, #sideBySide td { padding:10px; min-width:150px; border-bottom:1px solid var(--line); }
-#sideBySide th { background:var(--tint); }
-#sideBySide th:first-child { position:sticky; left:0; min-width:104px; width:120px; }
-#sideBySide .hint { position:sticky; left:0; }
 #year.simpleYear > :is(strong,span) { display:none; }
 #year.simpleYear > a { margin-left:0; }
 @media (max-width:820px) {

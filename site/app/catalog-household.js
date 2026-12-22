@@ -1,3 +1,4 @@
+import { privacyControls, bindPrivacy, transferPanel } from './dialogs.js?v=42a82861aa';
 import { householdTransfer } from './transfer.js?v=cc70317374';
 import { coverageLabels, coverageControl, coverageOrder, coverageLabel } from '../coverage-options.js?v=69ef0e95c4';
 import { povertyGuideline } from './engine.js?v=92a9f40a06';
@@ -13,6 +14,12 @@ const label = (p, i) => p.name?.trim() || 'Person ' + (i + 1);
 // Edit the same people as the detailed coverage and benefits cards. Keep
 // ages and coverage assignments together when a person is removed.
 export function catalogHousehold({ app, household, refresh, restore, customSize, showPlans, examples, applyCare, savedControls }) {
+  $('privacy-controls').outerHTML = privacyControls({
+    description: 'Names, ages, income and coverage stay in this browser for this county.',
+  });
+  $('transfer-slot').outerHTML = transferPanel({
+    automatic: true, description: 'Save household details for this county only. The file excludes estimates and bill details.',
+  });
   const transfer = householdTransfer($('transfer-household'), app.launch);
   let active = 0, people = [], key, temporary, market, busy = false;
   const input = id => $(id).dispatchEvent(new Event('input', { bubbles: true }));
@@ -146,7 +153,7 @@ export function catalogHousehold({ app, household, refresh, restore, customSize,
   window.addEventListener('storage', e => {
     if (!e.key || e.key === OPT_OUT) privacy();
   });
-  $('remember').onchange = () => {
+  bindPrivacy(() => {
     try {
       setRemember($('remember').checked);
       temporary = !savingAllowed();
@@ -154,11 +161,7 @@ export function catalogHousehold({ app, household, refresh, restore, customSize,
       $('saveStatus').textContent = temporary ? 'Saved details removed across all counties.' : 'Saving enabled.';
     } catch { $('saveStatus').textContent = 'Browser storage is unavailable.'; }
     privacy();
-  };
-  $('forget').onclick = () => {
-    $('remember').checked = false;
-    $('remember').onchange();
-  };
+  });
   $('open-wizard').onclick = async () => {
     const scope = key;
     $('open-wizard').disabled = true;

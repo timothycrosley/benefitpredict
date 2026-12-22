@@ -228,3 +228,43 @@ body:has(#member-editor[hidden]) #people-tabs-bar { display: none; }
   #have-more[open] > summary::after { transform: rotate(225deg); margin-bottom: -4px; }
   #have-more[open] { padding-bottom: 10px; }
 }
+
+.privacy-controls { margin: 16px 0; }
+.privacy-controls .check { font-size: 16px; font-weight: 650; }
+#modal-content > details { margin-block: 10px; }
+#modal-content > #saved > summary { margin-bottom: 10px; }
+#modal-content :is(#saved, #offline-area, #transfer-household, #offlineTools) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#modal-content :is(#saved, #offline-area, #transfer-household, #offlineTools) button { margin: 5px 6px 5px 0; }
+#modal-content [data-transfer] label { display: block; margin-block: 8px; }
+#modal-content [data-transfer] input { max-width: 100%; }
+#modal-content #saved > button:not(.link), #modal-content [data-save-area],
+#modal-content [data-remove-area] {
+  font: inherit; font-weight: 600; padding: 9px 14px; background: var(--brand);
+  color: var(--on-brand); border: 1px solid var(--brand); border-radius: 9px;
+}
+#modal-content #saved > button.secondary, #modal-content [data-remove-area] {
+  background: var(--panel); color: var(--brand);
+}
+
+#sideBySide { margin: 12px 0 24px; min-width: 0; }
+.comparison caption { text-align: left; font-weight: 700; padding-bottom: 8px; }
+.compare-actions { display: flex; gap: 8px 18px; flex-wrap: wrap; align-items: center; }
+#compare-table :is(td, th) { overflow-wrap: anywhere; }
+.plan-overview-card .plan-guides-bar { flex-wrap: wrap; }
+.plan-overview-card .plan-guides-bar .chip { overflow-wrap: anywhere; white-space: normal; max-width: 100%; }
+dl.benefit-table { display: block; margin: 12px 0; padding: 0; }
+dl.benefit-table > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+dl.benefit-table :is(dt, dd) { color: var(--ink); font-size: 14px; overflow-wrap: anywhere; margin: 0; }
+dl.benefit-table dt { font-weight: 650; }
+dl.benefit-table dd { font-weight: 400; font-variant-numeric: tabular-nums; }
+.comparison dl.benefit-table > div { display: block; }
+@media (max-width: 600px) {
+  dl.benefit-table > div { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+}
+@media print {
+  body:has(#sideBySide:not([hidden]) #compare-table):not(:has(dialog[open])) :is(header, footer, #member-editor, #calculator-hero, .mode-toolbar, .shopping-editor, #county-tools, #compareJumps, .shopping-results > :not(#sideBySide), #sideBySide .compare-actions) { display: none !important; }
+  #sideBySide .comparison { max-height: none; overflow: visible; }
+}
