@@ -126,6 +126,66 @@ export function uninsuredFallback(it) {
   return null;
 }
 
+// Accurate aggregate disclosure for annual uninsured self-pay comparisons.
+export function uninsuredSummary(uninsured) {
+  const lines = uninsured?.lines || [];
+  let cashTotal = 0,
+    observedTotal = 0,
+    modeledTotal = 0;
+  let hasComponent = false,
+    hasDoseOnly = false;
+  for (const l of lines) {
+    if (l.component) hasComponent = true;
+    if (l.doseOnly) hasDoseOnly = true;
+    if (l.owe == null) continue;
+    if (l.fallback && l.modeled) modeledTotal += l.owe;
+    else if (l.fallback) observedTotal += l.owe;
+    else cashTotal += l.owe;
+  }
+  cashTotal = cents(cashTotal);
+  observedTotal = cents(observedTotal);
+  modeledTotal = cents(modeledTotal);
+  const benchmarkTotal = cents(observedTotal + modeledTotal);
+  const hasFallback = !!(uninsured?.hasFallback || benchmarkTotal > 0);
+  const hasModeled = !!(uninsured?.hasModeled || modeledTotal > 0);
+
+  let explanation;
+  if (hasModeled && observedTotal > 0) {
+    explanation =
+      "No published cash price was available for some of your care. This estimate includes local commercial insurer benchmarks (90th pct) and modeled Washington insurer rates. Actual self-pay charges may be higher or lower.";
+  } else if (hasModeled) {
+    explanation =
+      "No published cash price was available for some of your care. This estimate includes modeled Washington insurer rates (no local cash quote or local insurer claims on file). Actual self-pay charges may be higher or lower.";
+  } else if (hasFallback) {
+    explanation =
+      "No published cash price was available for some of your care. This estimate includes local commercial insurer benchmarks (90th pct). Actual self-pay charges may be higher or lower.";
+  } else if (hasDoseOnly || hasComponent) {
+    explanation =
+      "Self-pay estimates use published cash prices where available; hospital facility and vaccine dose prices may exclude clinician or administration fees.";
+  } else {
+    explanation = "Self-pay estimates use published cash prices for the care you entered.";
+  }
+
+  const parts = [];
+  if (observedTotal > 0) parts.push(`${money(observedTotal)} from local insurer benchmarks`);
+  if (modeledTotal > 0) parts.push(`${money(modeledTotal)} from modeled WA insurer estimates`);
+  const breakdown =
+    benchmarkTotal > 0
+      ? `${money(benchmarkTotal)} of this estimate comes from insurer benchmarks (${parts.join(" and ")}), not published cash prices. Confirm self-pay prices with your providers.`
+      : "";
+
+  return {
+    cashTotal,
+    observedTotal,
+    modeledTotal,
+    benchmarkTotal,
+    hasFallback,
+    hasModeled,
+    explanation,
+    breakdown,
+  };
+}
+
 export function cashChoice(person, it) {
   const { coverage, scenario: m = {} } = person;
   if (!isMedicare(person) && coverage !== "workplace") return null;

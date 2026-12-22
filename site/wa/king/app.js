@@ -1,4 +1,4 @@
-import { cashExample, cashChoice, savedCash, chosenCash, cashControl, workplaceWithCash, uninsuredFallback } from "./cash-alternatives.js?v=0fa45ed960";
+import { cashExample, cashChoice, savedCash, chosenCash, cashControl, workplaceWithCash, uninsuredFallback, uninsuredSummary } from "./cash-alternatives.js?v=afc87dd865";
 import { isMedicare, loadMedicare, medicareQuote, medicareYear } from "../../medicare.js?v=82d0c44bb3";
 import { applyAgeDefault, appleShopper, chooseForPerson, coverageHint, drawCoveragePicker } from "./coverage-picker.js?v=3259a606ac";
 import { yearSummary, quoteText, showCashPrice } from "./program-estimate.js?v=7b031cd5dc";
@@ -3769,18 +3769,20 @@ function rangeBar({ best, expected, worst, unbounded = false }, scale, { showLab
 
 function uninsuredRow(uninsured, scale, selectRow, selectButtons) {
   const fig = (label, text, cls = "") => `<div class="fig ${cls}"><small>${label}</small>${text}</div>`;
+  const summary = uninsuredSummary(uninsured);
   return `<div class="plan-wrap plan-uninsured">
     <span aria-hidden="true"></span>
     ${selectRow()}
     <details class="plan"><summary>
       <div><b>No insurance (Uninsured · self-pay)</b><br /><span class="small muted">$0 monthly premium · <span class="tag warn">No out-of-pocket limit</span></span></div>
       ${fig("Premium/mo", "$0", state.sort === "monthly" ? "total" : "")}
-      ${fig("Your care", usd0(uninsured.expected))}
+      ${fig("Your care", usd0(uninsured.expected) + (summary.hasFallback ? " est." : ""))}
       <div class="plan-range-row">${rangeBar({ best: 0, expected: uninsured.expected, unbounded: true }, scale)}</div>
     </summary><div class="body">
       <p class="note"><strong>Unbounded financial risk.</strong> Without insurance, there is no annual out-of-pocket cap. An unexpected ER visit, surgery, or hospitalization can easily exceed any insured plan's worst-case limit.</p>
-      <p class="small">Expected and best-case self-pay estimates use typical cash/local clinic prices for the care you entered. Washington hospitals offer income-based <a href="https://www.atg.wa.gov/charity-care" target="_blank" rel="noopener noreferrer">Charity Care</a>, and uninsured patients have the right to a written Good Faith Estimate.</p>
+      <p class="small">${esc(summary.explanation)} Washington hospitals offer income-based <a href="https://www.atg.wa.gov/charity-care" target="_blank" rel="noopener noreferrer">Charity Care</a>, and uninsured patients have the right to a written Good Faith Estimate.</p>
       ${uninsured.lines.length ? `<table class="lines"><caption>Estimated self-pay care</caption><tbody>${uninsured.lines.map(l => `<tr><th scope="row">${esc(l.item.name)} <span class="muted">×${l.qty}</span></th><td>${l.owe==null?"No cash quote":usd(l.owe)+(l.high>l.owe?"–"+usd(l.high):"")+(l.fallback?(l.modeled?" modeled WA est.":" est. insurer 90th pct"):"")+(l.doseOnly?" dose only":l.component?" facility only":"")}</td></tr>`).join("")}<tr class="total"><th scope="row">${uninsured.partial?"Partial":"Estimated"} self-pay total</th><td>${usd(uninsured.expected)}${uninsured.high>uninsured.expected?"–"+usd(uninsured.high):""}</td></tr></tbody></table>` : ""}
+      ${summary.breakdown ? `<p class="small muted">${esc(summary.breakdown)}</p>` : ""}
       ${selectButtons(null)}
     </div></details></div>`;
 }

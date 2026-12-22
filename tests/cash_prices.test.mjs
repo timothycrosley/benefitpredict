@@ -4,7 +4,7 @@ import fs from "node:fs";
 import test from "node:test";
 import { cashComparison, collectLocalCash } from "../site/wa/king/hospital-prices.js";
 import { cashPart, createCodeReader } from "../site/wa/king/code-lookup.js";
-import { cashExample, uninsuredFallback } from "../site/wa/king/cash-alternatives.js";
+import { cashExample, uninsuredFallback, uninsuredSummary } from "../site/wa/king/cash-alternatives.js";
 
 const sampleHospitalRates = {
   hospitals: {
@@ -234,4 +234,42 @@ test("uninsuredFallback distinguishes observed local 90th-pct insurer benchmarks
   // Drugs already have Cost Plus / NADAC fallback in cashExample; uninsuredFallback must return null for rx.
   assert.equal(uninsuredFallback({ id: "rx_test", group: "rx", price: 25 }), null);
   assert.equal(uninsuredFallback({ id: "none", group: "doctor" }), null);
+});
+
+test("uninsuredSummary discloses insurer benchmarks and modeled WA rates accurately in annual totals", () => {
+  const modeledOnly = uninsuredSummary({
+    hasFallback: true,
+    hasModeled: true,
+    lines: [{ item: { name: "STI screening" }, qty: 1, owe: 63.16, fallback: true, modeled: true }],
+  });
+  assert.equal(modeledOnly.modeledTotal, 63.16);
+  assert.equal(modeledOnly.observedTotal, 0);
+  assert.match(modeledOnly.explanation, /modeled Washington insurer rates/i);
+  assert.doesNotMatch(modeledOnly.explanation, /local clinic prices/i);
+  assert.match(modeledOnly.breakdown, /\$63\.16 of this estimate comes from insurer benchmarks/);
+
+  const mixed = uninsuredSummary({
+    hasFallback: true,
+    hasModeled: true,
+    lines: [
+      { item: { name: "Hospital MRI" }, qty: 1, owe: 320, component: true },
+      { item: { name: "Therapy" }, qty: 1, owe: 145, fallback: true, modeled: false },
+      { item: { name: "STI screening" }, qty: 1, owe: 63.16, fallback: true, modeled: true },
+    ],
+  });
+  assert.equal(mixed.cashTotal, 320);
+  assert.equal(mixed.observedTotal, 145);
+  assert.equal(mixed.modeledTotal, 63.16);
+  assert.equal(mixed.benchmarkTotal, 208.16);
+  assert.match(mixed.breakdown, /\$208\.16 of this estimate comes from insurer benchmarks/);
+  assert.match(mixed.breakdown, /\$145\.00 from local insurer benchmarks and \$63\.16 from modeled WA insurer estimates/);
+
+  const pureCash = uninsuredSummary({
+    hasFallback: false,
+    hasModeled: false,
+    lines: [{ item: { name: "Generic drug" }, qty: 1, owe: 12 }],
+  });
+  assert.equal(pureCash.benchmarkTotal, 0);
+  assert.equal(pureCash.breakdown, "");
+  assert.match(pureCash.explanation, /published cash prices/i);
 });

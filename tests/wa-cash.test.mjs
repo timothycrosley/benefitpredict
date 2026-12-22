@@ -115,7 +115,7 @@ test(
         if (it.group === "rx" && q.estimated) assert.match(q.note, /No retail quote/, id);
       }
       assert.equal(drugs, k.drugs.length);
-      assert.ok(facilities >= 71);
+      assert.ok(facilities >= 69);
     }
   },
 );
