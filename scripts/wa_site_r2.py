@@ -4,6 +4,7 @@ Commands:
   python3 scripts/wa_site_r2.py pack                  # Stage site/wa .json/.pmtiles into build/wa-site-r2/WA
   python3 scripts/wa_site_r2.py remove-bundled        # Remove staged .json/.pmtiles from site/wa (keeps data-release.json)
   python3 scripts/wa_site_r2.py upload [--upload]     # Dry-run or upload staged tree to R2 (requires owner approval)
+  python3 scripts/wa_site_r2.py stamp                 # Refresh ?v= hashes in site/wa after editing its JS or CSS
   python3 scripts/wa_site_r2.py hydrate               # Download/verify release from R2 into build/wa-site-r2/WA for tests/CI
 """
 
@@ -111,8 +112,11 @@ def _sync_data_base_js(version: str, base: str) -> None:
 
 
 def _refresh_version_hashes() -> None:
-    """Keep ?v= cache-busting hashes in site/wa HTML/JS in sync after data-base.js changes."""
-    for _ in range(6):
+    """Set each ?v= in site/wa HTML/JS to its target's hash, so importers agree on one URL per module.
+
+    Restamping a file changes its own hash, so repeat until its importers settle too.
+    """
+    for _ in range(100):
         changed = False
         for path in sorted(SITE_WA.rglob("*")):
             if path.suffix not in {".html", ".js"} or not path.is_file():
@@ -131,7 +135,8 @@ def _refresh_version_hashes() -> None:
                 path.write_text(updated, encoding="utf-8")
                 changed = True
         if not changed:
-            break
+            return
+    raise RuntimeError("?v= hashes in site/wa never settle: stamped modules import each other in a cycle")
 
 
 def remove_bundled() -> None:
@@ -335,6 +340,7 @@ def main() -> None:
     sub.add_parser("remove-bundled")
     p_up = sub.add_parser("upload")
     p_up.add_argument("--upload", action="store_true")
+    sub.add_parser("stamp")
     sub.add_parser("hydrate")
     p_srv = sub.add_parser("serve")
     p_srv.add_argument("--port", type=int, default=8123)
@@ -345,6 +351,8 @@ def main() -> None:
         remove_bundled()
     elif args.cmd == "upload":
         upload(do_upload=args.upload)
+    elif args.cmd == "stamp":
+        _refresh_version_hashes()
     elif args.cmd == "hydrate":
         hydrate()
     elif args.cmd == "serve":

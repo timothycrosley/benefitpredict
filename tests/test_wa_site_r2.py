@@ -68,3 +68,19 @@ def test_source_directory_runs_as_standalone_script():
         text=True,
     )
     assert res.returncode == 0, res.stderr
+
+
+def test_stamp_settles_dependency_chains_and_reports_cycles(tmp_path, monkeypatch):
+    monkeypatch.setattr(r2, "SITE_WA", tmp_path)
+    # a0 imports a1 imports a2 ...: files are visited importer first, one level settling per pass.
+    names = [f"a{n}.js" for n in range(10)]
+    for importer, target in zip(names, names[1:]):
+        (tmp_path / importer).write_text(f'import "./{target}?v=old";\n')
+    (tmp_path / names[-1]).write_text("export {};\n")
+    r2._refresh_version_hashes()
+    for importer, target in zip(names, names[1:]):
+        assert f'"./{target}?v={r2._sha256(tmp_path / target)[:10]}"' in (tmp_path / importer).read_text()
+
+    (tmp_path / names[-1]).write_text('import "./a0.js?v=old";\n')
+    with pytest.raises(RuntimeError, match="cycle"):
+        r2._refresh_version_hashes()
