@@ -32,7 +32,7 @@ def quote_page(county=""):
     if county:
         title = f"Compare quotes in {label}"
     content = '<p id="loading" role="status">Loading plan comparisons…</p>' if county else (
-        '<p>Choose your home county to compare marketplace or Medicare plans and estimate costs with workplace, military or other coverage. '
+        '<p>Choose your home county to compare Marketplace plans, explore Apple Health, or estimate care costs with Original Medicare, workplace coverage or self-pay. '
         'Explore local clinic prices, maps and provider directories.</p>'
         '<nav class="directory" data-wa-counties aria-label="Washington counties">' +
         "".join(f'<a href="./{slug(c)}/">{c} <span aria-hidden="true">→</span></a>' for c in sorted(COUNTIES)) +
