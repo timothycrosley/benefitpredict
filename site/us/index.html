@@ -7,9 +7,9 @@
     <title>Compare US marketplace plans · BenefitPredict</title>
     <link rel="icon" href="../wa/king/mark.svg" />
     <link rel="stylesheet" href="../wa/king/styles.css?v=4ce3a9f05b" />
-    <link rel="stylesheet" href="./national.css?v=70a2607d2e" />
+    <link rel="stylesheet" href="./national.css?v=993511b010" />
     <link rel="stylesheet" href="../counties.css?v=8238d5e495" />
-    <script type="module" src="./national.js?v=8ef4cad601"></script>
+    <script type="module" src="./national.js?v=5edafe186f"></script>
   </head>
   <body>
     <header class="top">
@@ -85,7 +85,7 @@
           <summary>Save or reopen</summary>
           <p class="small">
             Calculations run in this browser. You can save one comparison on this device, including household details, income and pregnancy details
-            entered in the Medicaid guide, expected care, medicines, provider choices and selected plans.
+            entered in the Medicaid guide, coverage, premiums, expected care, medicines, provider choices and selected plans.
             Anyone using this browser profile can reopen it. Avoid shared devices.
           </p>
           <p class="small">
@@ -539,7 +539,7 @@
                 </div>
                 <div class="inputs" id="householdInputs">
                   <div class="field" id="coveredField">
-                    <label for="coveredAges">Ages to cover</label>
+                    <label for="coveredAges">Household ages</label>
                     <input id="coveredAges" value="40" placeholder="40, 38, 6" autocomplete="off" aria-describedby="agesHint householdError" />
                     <p class="hint" id="agesHint">At coverage start, comma-separated</p>
                     <input type="hidden" id="ages" />
@@ -559,6 +559,7 @@
                     <p class="hint" id="incomeHint">Use expected annual <a target="_blank" rel="noopener" href="https://www.healthcare.gov/income-and-household-information/how-to-report/">modified adjusted gross income</a>. Leave blank for full prices.</p>
                   </div>
                 </div>
+                <div id="coverageMembers"></div>
                 <p class="note" id="householdError" role="alert" hidden></p>
                 <p class="hint" id="tierNote" hidden>Premiums use household tiers. Changing your age alone won’t change the premium.</p>
                 <label id="tierField" hidden

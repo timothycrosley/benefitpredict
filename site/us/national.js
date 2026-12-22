@@ -1,3 +1,4 @@
+import { householdPanel } from './household.js?v=48180ac077';
 import { zipPicker } from './zip-picker.mjs';
 import { countySearch } from '../counties.js';
 import { familyGuide } from './eligibility.mjs';
@@ -6,7 +7,7 @@ import { videoFile, videoVisits, annualComparison } from './video.mjs';
 import { withRewards } from './rewards.mjs';
 import approvalMarkets from './approvals/markets.mjs';
 import { hsaProjection, checkLine } from './checks.mjs';
-import { storageKey, snapshot, decode, restoreFields, shortlist, parseShortlist } from './saved.mjs?v=4';
+import { storageKey, snapshot, decode, restoreFields, shortlist, parseShortlist } from './saved.mjs?v=808a8902dd';
 import { showStateHelp } from './assistance.js';
 import {
   displayDrugTier,
@@ -37,6 +38,10 @@ const state = $('state'),
   zip = $('zip'),
   age = $('age');
 const homeZips = zipPicker($);
+const household = householdPanel($('coverageMembers'), render);
+let householdCosts = null;
+let priorEnrollees = null;
+let initialShopperAge;
 const filters = { company: 'issuer', metal: 'metal', type: 'type' };
 const states = {};
 const medicines = new Map();
@@ -503,7 +508,7 @@ function estimateAction(plan, featured = false) {
 function premiumEntry(p, premium) {
   const form = element('form');
   form.id = 'quote-' + p.id;
-  const example = p.rateExamples?.[age.valueAsNumber];
+  const example = p.rateExamples?.[initialShopperAge];
   if (memberCount === 1 && example) {
     const [low, high] = example;
     form.append(
@@ -512,7 +517,7 @@ function premiumEntry(p, premium) {
         'DC regulator’s rounded monthly example for Kaiser ' +
           p.metal +
           ' at age ' +
-          age.value +
+          initialShopperAge +
           ' · ' +
           amount(low) +
           (low === high ? '' : '–' + amount(high)) +
@@ -904,6 +909,7 @@ function card(
           : 'Premium / month',
       premium == null ? 'Quote needed' : monthly(premium),
     ),
+    ...(householdCosts && total!=null && !careRange ? [metric(householdCosts.partial?'Partial household year':'Household year',cents.format(total/100+householdCosts.extra))] : []),
     metric(group ? 'Family medical deductible' : 'Medical deductible', amount(ded)),
     metric(group ? 'Family out-of-pocket limit' : 'Out-of-pocket limit', amount(max)),
   );
@@ -1263,7 +1269,7 @@ function updateFamilyGuide() {
     result.append(p);
   }
 }
-$('publicGuide').oninput = updateFamilyGuide;
+$('publicGuide').oninput = () => plans.length ? render() : updateFamilyGuide();
 $('checkFamily').onclick = () => {
   $('publicGuide').open = true;
   $('pregnant').focus();
@@ -1296,8 +1302,9 @@ function render() {
   $('household').querySelector('summary').textContent = 'Marketplace savings';
   const vermont = state.value === 'VT' && !archive;
   $('household').hidden = !federal;
-  $('coveredField').hidden = !family;
-  $('adultField').hidden = family;
+  $('coveredField').hidden = false;
+  $('adultField').hidden = true;
+  age.min = '0';
   $('sizeField').hidden = $('incomeFields').hidden = !federal;
   $('householdDemo').hidden = !family || $('coveredAges').value !== '40' || !!$('income').value || customSize;
   $('profiles').hidden = !family || $('presets').hidden;
@@ -1305,12 +1312,40 @@ function render() {
   $('tierNote').hidden = family;
   if (vermont) $('household').querySelector('summary').textContent = 'Household savings';
   const others =
-    family && $('ages').value.trim()
+    $('ages').value.trim()
       ? $('ages')
           .value.split(',')
           .map((x) => (/^\s*\d{1,3}\s*$/.test(x) ? Number(x) : NaN))
       : [];
-  const ages = [age.valueAsNumber, ...others];
+  const everyone = [age.valueAsNumber, ...others];
+  const familySize = customSize && $('size').value ? +$('size').value : everyone.length;
+  const monthlyIncome = $('publicIncome');
+  const screeningIncome = monthlyIncome.value && monthlyIncome.validity.valid
+    ? monthlyIncome.valueAsNumber * 12
+    : federal ? $('income').value : '';
+  const screeningSize = $('publicSize').valueAsNumber || familySize;
+  const { shoppers, extra, partial } = household.draw(
+    everyone, state.value, postal, screeningIncome, familySize, screeningSize,
+  );
+  const ages = shoppers.map(p=>p.age);
+  initialShopperAge=ages[0];
+  const noShoppers = !ages.length;
+  const mixed=everyone.length!==ages.length;
+  if(mixed && yearNow!==2027) $('coverageMembers').insertAdjacentHTML("beforeend",'<p class="hint">2027 costs cannot be combined with an earlier Marketplace year.</p>');
+  householdCosts = mixed && yearNow===2027 ? {extra,partial} : null;
+  $('results').classList.toggle('no-enrollees',noShoppers);
+  // Preserve the original person's index when another member switches coverage.
+  const enrolled=shoppers.map(p=>p.i);
+  if (family && priorEnrollees && everyone.every(a=>Number.isInteger(a)&&a>=0&&a<=120) && !restoring) {
+    for (const item of basket) {
+      const original=item.householdIndex ?? priorEnrollees[item.member??0];
+      if(original==null) continue;
+      const next=enrolled.indexOf(original);
+      if(next===-1){item.householdIndex=original;item.member=999;}
+      else {item.member=next;delete item.householdIndex;}
+    }
+  }
+  if(everyone.every(a=>Number.isInteger(a)&&a>=0&&a<=120)) priorEnrollees=family?enrolled:null;
   const tier = family ? 0 : +$('tier').value;
   const extended = tier === 4 || tier === 7;
   $('dependentsField').hidden = !extended;
@@ -1320,9 +1355,10 @@ function render() {
       ? +$('dependents').value
       : 3
     : [0, 0, 1, 2, 3, 1, 2, 3][tier];
-  memberCount = family ? ages.length : adults + dependents;
+  memberCount = family ? ages.length : noShoppers ? 0 : adults + dependents;
+  const householdSize = family ? everyone.length : everyone.length-ages.length+Math.max(ages.length,memberCount);
   const members = family
-    ? ages.map((a, i) => 'Person ' + (i + 1) + ' · age ' + (Number.isInteger(a) ? a : '?'))
+    ? ages.map((a, i) => 'Person ' + (shoppers[i].i + 1) + ' · age ' + (Number.isInteger(a) ? a : '?'))
     : Array.from({ length: memberCount }, (_, i) =>
         i < adults ? 'Adult ' + (i + 1) : 'Dependent ' + (i - adults + 1),
       );
@@ -1332,11 +1368,11 @@ function render() {
   picker.replaceChildren(...members.map((name, i) => new Option(name, i)));
   picker.selectedIndex = selectedMember >= 0 && selectedMember < memberCount ? selectedMember : 0;
   const invalidAge =
-    !age.validity.valid ||
-    (extended && !$('dependents').validity.valid) || ages.some((n) => !Number.isInteger(n) || n > 120);
+    !age.validity.valid || (!family && memberCount < ages.length) ||
+    (extended && !$('dependents').validity.valid) || everyone.some((n) => !Number.isInteger(n) || n > 120);
   if (!customSize && !invalidAge && document.activeElement !== $('size'))
-    $('size').value = memberCount;
-  const size = $('size').value ? Number($('size').value) : memberCount;
+    $('size').value = householdSize;
+  const size = $('size').value ? Number($('size').value) : householdSize;
   const california = state.value === 'CA' && !archive;
   $('aidLabel').textContent =
     state.value === 'MD'
@@ -1349,19 +1385,20 @@ function render() {
             ? 'Estimate federal and Rhode Island savings'
             : 'Estimate federal savings';
   $('aid').closest('label').hidden = !federal;
-  const useAid = federal && $('aid').checked;
-  $('size').placeholder = invalidAge ? '' : String(memberCount);
+  const seniorShopper=ages.some(a=>a>=65);
+  const useAid = federal && $('aid').checked && !seniorShopper && !noShoppers;
+  $('size').placeholder = invalidAge ? '' : String(householdSize);
   const invalidSize = federal && !invalidAge &&
-    (!Number.isInteger(size) || size < memberCount || size > 99 || !$('size').validity.valid);
+    (!Number.isInteger(size) || size < householdSize || size > 99 || !$('size').validity.valid);
   const invalidIncome = useAid && (!$('income').value || !$('income').validity.valid);
   const invalidAid = invalidSize || invalidIncome;
   $('publicSize').placeholder = invalidAge
     ? ''
-    : String(useAid && Number.isInteger(size) && size >= memberCount && size <= 99 ? size : memberCount);
+    : String(Number.isInteger(size) && size >= householdSize && size <= 99 ? size : householdSize);
   $('babyGuide').hidden = scenario !== 0;
   updateFamilyGuide();
   let local =
-    invalidAge || invalidAid ? [] : localPlans(plans, area, postal, ages, scenario, +$('tier').value);
+    invalidAge || invalidAid || noShoppers ? [] : localPlans(plans, area, postal, ages, scenario, +$('tier').value);
   if (dc || colorado)
     local = local.map((row) => {
       const premium =
@@ -1384,12 +1421,14 @@ function render() {
       ? 'Enter a whole number of dependents from 3 to 99.'
       : invalidAge
         ? !age.validity.valid
-          ? family ? 'Enter an adult’s whole age from 18 to 120 first. Separate other ages with commas.' : 'Enter a whole age from 18 to 120.'
+          ? 'Enter a whole age from 0 to 120 first. Separate other ages with commas.'
+          : !family && memberCount < ages.length ? 'Choose a plan tier for everyone shopping for Marketplace coverage.'
           : 'Enter whole ages from 0 to 120, separated by commas.'
         : invalidAid
           ? invalidIncome
             ? 'Enter annual income of $0 or more to estimate savings.'
-            : 'Household size must be a whole number from ' + memberCount + ' to 99, including everyone enrolling.'
+            : 'Household size must be a whole number from ' + householdSize + ' to 99, including everyone in the household.'
+          : seniorShopper ? 'Full Marketplace prices shown. Eligibility for premium-free Part A can prevent savings.'
           : !useAid
             ? ''
             : !help
@@ -1543,7 +1582,7 @@ function render() {
     shared = null;
   }
   priced = local;
-  $('saveLocal').disabled = !local.length || restoring;
+  $('saveLocal').disabled = (!local.length && !noShoppers) || restoring || error;
   $('workspace').hidden = false;
   $('findPharmacy').hidden = false;
   $('modes').querySelector('.modeFull').textContent = 'Compare ' + yearNow + ' plans';
@@ -1627,6 +1666,7 @@ function render() {
       members.forEach((name, j) => pick.add(new Option(name, j)));
       pick.value = item.member >= memberCount ? '' : String(item.member ?? 0);
       pick.onchange = () => {
+        delete item.householdIndex;
         item.member = Number(pick.value);
         render();
         $('basket').children[i].querySelector('select')?.focus({ preventScroll: true });
@@ -1871,10 +1911,10 @@ function render() {
       Object.keys(filters).some((id) => $(id).value))
       ? ' · Active'
       : '');
-  $('planJump').hidden = error;
+  $('planJump').hidden = error || noShoppers;
   $('planTools').hidden = error;
   $('count').textContent = error ? 'Check your household details' : matches.length + (matches.length === 1 ? ' plan' : ' plans');
-  $('notice').textContent =
+  $('notice').textContent = noShoppers ? "No one is shopping for Marketplace coverage." :
     invalidAge || invalidAid
       ? ''
       : !local.length
@@ -1905,7 +1945,9 @@ function render() {
   $('custom').onclick = () => openBill(withBenefits?.plan.id);
   $('leader').hidden = best?.total == null || onlySelected;
   $('planJump').querySelector('span').textContent = $('count').textContent +
-    ($('leader').hidden ? '' : ' · Est. ' + amount(best.total / 100) + '/yr');
+    ($('leader').hidden ? '' : householdCosts
+      ? (householdCosts.partial ? ' · Partial ' : ' · Household ') + amount(best.total / 100+householdCosts.extra) + '/yr'
+      : ' · Est. ' + amount(best.total / 100) + '/yr');
   if (best?.total != null) {
     const link = estimateAction(best.plan, true);
     const ranking = $('rankingInfo');
@@ -3837,6 +3879,7 @@ try {
   await selectState(id, (shared?.year || Number(historyYear)) === 2026, postal);
   const profile = example && householdExamples[example[1]];
   if (profile && !$('workspace').hidden && !$('profiles').hidden) {
+    household.restore([]);
     $('coveredAges').value = profile[0];
     $('coveredAges').oninput();
     [...$('quickCare').children].find(button => button.dataset.example === profile[1])?.click();
@@ -3900,6 +3943,7 @@ $('saveLocal').onclick = () => {
           selected,
           onlySelected,
           customSize,
+          members: household.save(),
           basket,
           medicines,
           providers,
@@ -3931,13 +3975,15 @@ async function reopen(s) {
   if (county.value !== s.county || !plans.length) throw new Error();
   $('scenario').querySelector('[value="-2"]').disabled = !s.basket.length;
   restoreFields(s.inputs, $);
+  household.restore(s.members);
+  priorEnrollees=null;
   showCoveredAges();
   priced = [];
   // Resolve ZIP-specific plans and available filter options before fetching
   // any optional data. Don't show an interim premiums-only ranking.
   render();
   $('workspace').hidden = true;
-  if (!priced.length || yearNow !== s.year || (+$('scenario').value === -2 && !s.basket.length))
+  if ((!priced.length && !$('results').classList.contains('no-enrollees')) || yearNow !== s.year || (+$('scenario').value === -2 && !s.basket.length))
     throw new Error();
   const [matches, presets] = await Promise.all([
     s.providers.length
@@ -4020,6 +4066,8 @@ async function reopen(s) {
   readyToDisplay = true;
   render();
   restoreFields(s.inputs, $);
+  household.restore(s.members);
+  priorEnrollees=null;
   showCoveredAges();
   $('household').open = false;
   render();
@@ -4053,7 +4101,7 @@ $('openLocal').onclick = async () => {
   } finally {
     restoring = readyToDisplay = false;
     for (const node of controls) node.inert = false;
-    $('saveLocal').disabled = $('workspace').hidden || !priced.length;
+    $('saveLocal').disabled = $('workspace').hidden || (!priced.length && !$('results').classList.contains('no-enrollees'));
     $('openLocal').focus({ preventScroll: true });
   }
 };

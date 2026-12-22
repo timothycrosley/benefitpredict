@@ -128,11 +128,11 @@ export function workplaceDesign(benefits = {}) {
   const hasCoins = benefits.coinsurance !== "" && benefits.coinsurance != null && Number.isFinite(Number(benefits.coinsurance));
   const hasOop = benefits.oopMax !== "" && benefits.oopMax != null && Number.isFinite(Number(benefits.oopMax));
   const hasCopay = benefits.copay !== "" && benefits.copay != null && Number.isFinite(Number(benefits.copay));
-  if (!hasDed && !hasCoins && !hasOop && !hasCopay) return null;
+  if ((!hasCopay || Number(benefits.copay) < 0) && (!hasDed || !hasCoins)) return null;
 
   const deductible = hasDed ? Math.max(0, Number(benefits.deductible)) : 0;
-  const coins = hasCoins ? Math.min(100, Math.max(0, Number(benefits.coinsurance))) / 100 : 0.2;
-  const oop_max = hasOop ? Math.max(deductible, Number(benefits.oopMax)) : Math.max(deductible, 9200);
+  const coins = hasCoins ? Math.min(100, Math.max(0, Number(benefits.coinsurance))) / 100 : null;
+  const oop_max = hasOop ? Math.max(deductible, Number(benefits.oopMax)) : Infinity;
   const rule = hasCopay && Number(benefits.copay) >= 0
     ? { copay: Number(benefits.copay), ded: false }
     : { coins, ded: deductible > 0 };

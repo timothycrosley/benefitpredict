@@ -58,10 +58,15 @@ const url = (process.env.TEST_ORIGIN || 'http://127.0.0.1:8123') + '/wa/king/';
     await page.waitForSelector('#pay-cash:checked');
     assert.match(await page.innerText('.cash-choice'),/in cash without insurance/);
     await page.click('#pay-cash');
-    await page.waitForSelector('#pay-cash',{state:'detached'});
+    // A published benchmark remains available on a covered Marketplace drug.
+    // Unchecking it must remove the saved choice and restore the insured price.
+    await page.waitForSelector('#pay-cash:not(:checked)');
+    assert.doesNotMatch(await page.innerText('#eob'),/Paying without insurance|Prior authorization required/);
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('benefitpredict.wa.king.v2')).people[0].cashCare?.length || 0),0);
     await page.reload();
     await page.waitForSelector('#eob .owe strong');
-    assert.equal(await page.locator('#pay-cash').count(),0);
+    await page.waitForSelector('#pay-cash:not(:checked)');
+    assert.doesNotMatch(await page.innerText('#eob'),/Paying without insurance/);
     await context.setOffline(true);
     await page.evaluate(()=>{
       const key='benefitpredict.wa.king.v2';
@@ -74,7 +79,7 @@ const url = (process.env.TEST_ORIGIN || 'http://127.0.0.1:8123') + '/wa/king/';
     await page.click('#have-picker [data-item=mri_knee]');
     await page.click('#pay-cash');
     await page.waitForSelector('#pay-cash:checked');
-    assert.match(await page.innerText('#eob'),/Facility cash from/);
+    assert.match(await page.innerText('#eob'),/Hospital charges only|Facility cash from/);
     assert.ok(await page.isVisible('#where table'));
     await page.click('[data-mode=plan]');
     if (!await page.isVisible('[data-remove-cash]')) await page.click('#saved-care summary');

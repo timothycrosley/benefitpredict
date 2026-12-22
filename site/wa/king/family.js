@@ -78,8 +78,6 @@ export function renderFamily(state, ui, help, items, skip) {
     field("assignment-reset").hidden = false;
   }
   f.roster = roster;
-  field("medicare").hidden = !help.medicareCheck && !ui.medicareClear;
-  field("medicare-clear").checked = !!ui.medicareClear;
   field("employer").checked = !!ui.employer;
   field("months").value = f.months;
   field("partial-year").hidden = f.months === 12;
@@ -105,7 +103,7 @@ export function renderFamily(state, ui, help, items, skip) {
 }
 
 export function familyNote(help) {
-  if (help.medicareCheck) return '<p class="note"><b>Check Medicare eligibility first.</b> These are full prices. Review the age question in Your household before relying on this comparison.</p>';
+  if (help.medicareCheck) return '<p class="note">Full marketplace premiums shown. Medicare eligibility can affect savings.</p>';
   if (help.medicaid || help.nobodyLeft) return '<p class="note"><b>Check Apple Health first.</b> These marketplace estimates are for comparison. Review the eligibility notes below.</p>';
   if (help.ages.length < 2) return "";
   return '<p class="small">Assign care to each person in Expected care. We start with person 1 and estimate separate spending toward a shared family limit.</p>';
@@ -155,8 +153,6 @@ export function wireFamily(stateOf, ui, drawChoose, mine, setMine, drawHave) {
   field("months").onchange = e => { stateOf().family.months = Number(e.target.value); drawChoose(); };
   field("hospital-scenario").onchange = e => { stateOf().family.hospital = e.target.checked; drawChoose(); };
   field("employer").onchange = e => { ui.employer = e.target.checked; drawChoose(); };
-  field("medicare-clear").onchange = e => { ui.medicareClear = e.target.checked; drawChoose(); };
-  field("ages").addEventListener("input", () => { ui.medicareClear = false; });
   field("cart").addEventListener("change", e => {
     const id = e.target.dataset.assign;
     if (!id) return;

@@ -16,10 +16,15 @@ export function createFinder({load,esc,usd,usd0,zips,miles,community,pharmacies,
   function rowsFor(data, overrides, prices) {
     const {plan,year} = context;
     const approximate = code => (overrides[code] ?? zips[code])?.slice().reverse();
+    const providerOne = key => {
+      if (!context.providerOne) return {};
+      const matched = context.providerOne[kind].has(key);
+      return {priority:matched ? 0 : 1, summary:matched ? "Apple Health · ProviderOne match" : "ProviderOne match unconfirmed"};
+    };
     if (kind === "clinics" && context.directoryOnly) {
       return context.clinics.flatMap(c => Object.entries(c.z || {}).map(([code,city]) => ({
         name:c.n, address:city + " · ZIP area " + code, point:approximate(code),
-        details:phone(c.p) + clinicEvidence(community,c)
+        details:phone(c.p) + clinicEvidence(community,c), ...providerOne(c.n)
       })));
     }
     if (kind === "clinics") return prices.flatMap(({clinic:c,owe,fee,rate,referral,watch}) =>
@@ -39,6 +44,7 @@ export function createFinder({load,esc,usd,usd0,zips,miles,community,pharmacies,
       let summary, action, priority = 0;
       if (kind === "pharmacies" && context.directoryOnly) {
         summary = "Confirm coverage with the pharmacy";
+        if (context.providerOne) ({summary,priority} = providerOne(String(s.npi)));
         action = "";
       } else if (kind === "pharmacies") {
         priority = listed(pharmacies,s,plan,year) ? 0 : finderMatch(s,plan.carrier) ? 1 : 2;
@@ -103,7 +109,8 @@ export function createFinder({load,esc,usd,usd0,zips,miles,community,pharmacies,
   let limit;
   function renderList() {
     const rows = area ? area.rows : results;
-    $("map-count").textContent = `${rows.length.toLocaleString()} ${kind==="clinics" ? "clinic area matches" : categories[kind].toLowerCase()}${area ? " at this pin" : ""}`;
+    const label = kind === "clinics" ? "clinic area matches" : categories[kind].toLowerCase();
+    $("map-count").textContent = `${rows.length.toLocaleString()} ${label}${area ? " at this pin" : ""}`;
     $("map-reset").textContent = area || selected ? "All results" : "Clear filters";
     $("map-reset").hidden = !(area || selected || query.value || radius.value || (kind==="pharmacies" && network.checked));
     list.innerHTML = rows.slice(0,limit).map(r => `<div class="map-row">
@@ -111,10 +118,11 @@ export function createFinder({load,esc,usd,usd0,zips,miles,community,pharmacies,
         ${r.owe!=null ? `<b>${usd(r.owe)}</b>` : ""}<strong>${esc(r.name)}</strong>
         <span>${esc(r.address)}${r.distance!=null ? " · "+r.distance.toFixed(1)+" mi" : ""}</span>
         ${r.summary ? `<span>${esc(r.summary)}</span>` : ""}
-      </button>${selected===r ? `<div class="place-detail">${r.details}</div>` : ""}
+      </button>${selected===r ? `<div class="place-detail">${r.details}
+          ${context.estimatePlace ? '<button type="button" class="link" data-estimate-place>Estimate costs →</button>' : ""}</div>` : ""}
     </div>`).join("") + (rows.length>limit ? '<button class="link" data-more>Show more places</button>' : "");
     if (selected?.owe!=null) offerSave(list.querySelector(".place-detail"),selected.watch);
-    if (!rows.length) list.textContent = ["pharmacies","clinics"].includes(kind) ? "Network data not available for this state with these filters. Participation is unknown." : !all.length ? "No local listings available here. Check the insurer’s directory." :
+    if (!rows.length) list.textContent = !context.directoryOnly && ["pharmacies","clinics"].includes(kind) ? "Network data not available for this state with these filters. Participation is unknown." : !all.length ? "No local listings available here. Check the insurer’s directory." :
       radius.value && !zips[zip.value] ? "Enter a local ZIP or choose Any distance." : "No matches. Try another name or a wider distance.";
   }
 
@@ -126,7 +134,7 @@ export function createFinder({load,esc,usd,usd0,zips,miles,community,pharmacies,
     results = all.filter(r => {
       r.distance = from && r.point ? miles(from,[r.point[1],r.point[0]]) : null;
       return !(kind==="pharmacies" && network.checked && r.priority===2) && (!radius.value || (r.distance!=null && r.distance<=Number(radius.value))) &&
-        words.every(word => (r.name+" "+r.address).toLowerCase().includes(word));
+        words.every(word => (r.name+" "+r.address+" "+(r.search || "")).toLowerCase().includes(word));
     }).sort((a,b) => (kind==="clinics" && !context.directoryOnly ? a.owe-b.owe || a.price-b.price : (a.priority??0)-(b.priority??0)) ||
         (a.distance??Infinity)-(b.distance??Infinity) || a.name.localeCompare(b.name));
     const grouped = new Map();
@@ -155,6 +163,7 @@ export function createFinder({load,esc,usd,usd0,zips,miles,community,pharmacies,
     const clinics = kind==="clinics" && !context.directoryOnly;
     const usesPlan = clinics || (kind==="pharmacies" && !context.directoryOnly);
     $("place-types").querySelector('[data-kind="clinics"]').textContent = context.directoryOnly ? "Clinics" : "Clinic prices";
+    query.placeholder = "Name, city or ZIP";
     for (const button of $("place-types").children) button.setAttribute("aria-pressed",String(button.dataset.kind===kind));
     for (const id of ["map-year","map-plan"]) $(id).parentElement.hidden = context.locked || !usesPlan;
     network.parentElement.hidden = context.directoryOnly || kind!=="pharmacies";
@@ -173,6 +182,8 @@ export function createFinder({load,esc,usd,usd0,zips,miles,community,pharmacies,
     }
     $("map-note").innerHTML = (usesPlan && yearNote ? esc(yearNote)+" " : "") + notes[kind] + (clinics && context.service.id==="combined_scopes" ? " "+esc(context.service.note) : "") +
       (usesPlan ? (context.locked ? "" : " Plan changes also update Estimate care costs. "+link(directory,"Provider directory")) : " These locations aren’t filtered by insurance.");
+    if (context.providerOne && ["clinics","pharmacies"].includes(kind))
+      $("map-note").textContent += " HCA ProviderOne matches appear first ("+context.providerOne.checked+"). Verify your managed care network separately.";
     $("map-count").textContent = "Finding places…";
     all = results = groups = [];
     area = selected = null;
@@ -220,6 +231,7 @@ export function createFinder({load,esc,usd,usd0,zips,miles,community,pharmacies,
   list.onclick = e => {
     const button = e.target.closest("button");
     if (!button) return;
+    if (button.hasAttribute("data-estimate-place") && selected) return context.estimatePlace?.(selected.name, kind);
     if (button.hasAttribute("data-estimate")) return estimate(context.service.id,selected.name,selected.watch);
     if (button.hasAttribute("data-more")) {
       limit += 40;
@@ -248,7 +260,7 @@ export function createFinder({load,esc,usd,usd0,zips,miles,community,pharmacies,
     showList(false);
   });
   return next => {
-    if (!context || context.current!==next.current || next.openClinics) {
+    if (!context || context.current!==next.current || context.coverage!==next.coverage || context.label!==next.label || next.openClinics) {
       kind = next.current.group==="rx" && !next.openClinics ? "pharmacies" : "clinics";
       showList(false);
       query.value = "";

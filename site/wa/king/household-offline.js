@@ -1,6 +1,7 @@
+import { medicareUrl } from "../../medicare.js?v=82d0c44bb3";
 import { transferControls, cancelInstall } from './household-transfer.js?v=20261220ak';
 
-import { reviewDownload, snapshot } from './coverage-changes.js?v=20261220ai';
+import { reviewDownload, snapshot } from './coverage-changes.js?v=c8c397e8e6';
 import { rateMoney, changeText } from './saved-care.js?v=20261220af';
 import { installGuide } from './install-guide.js?v=20261220z';
 
@@ -67,7 +68,7 @@ async function download(slug, progress, signal, compare) {
   let bytes = 0, completed = 0;
   const queue = new Set([scope, new URL('household.webmanifest', scope).href, new URL('app-only.webmanifest', scope).href,
     new URL('/offline/icon-192.png', scope).href, new URL('/offline/icon-512.png', scope).href,
-    ...dataFiles(slug,siteRelease,codeRelease)]);
+    new URL(medicareUrl(location.hostname),location.origin).href, ...dataFiles(slug,siteRelease,codeRelease)]);
   for (const asset of ['mark.svg', 'sound.svg', 'map/vendor/maplibre-gl.css',
     'map/vendor/maplibre-gl.js', 'map/vendor/pmtiles.js']) queue.add(new URL(asset, base).href);
 

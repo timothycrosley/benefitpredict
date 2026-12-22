@@ -68,7 +68,7 @@ export function parseShortlist(hash) {
     : null;
 }
 
-export function snapshot({ state, county, year, selected, onlySelected, customSize, basket, medicines, providers }, get) {
+export function snapshot({ state, county, year, selected, onlySelected, customSize, members, basket, medicines, providers }, get) {
   const inputs = {};
   for (const key of fields) {
     if (key === 'dcSilver' && (!['DC', 'CO'].includes(state) || year !== 2027)) continue;
@@ -81,7 +81,7 @@ export function snapshot({ state, county, year, selected, onlySelected, customSi
       continue;
     // Leave automatic size unset so it continues to follow the ages on reopen.
     if (key === 'size' && customSize === false) continue;
-    if (key === 'ages' && ['NY', 'VT'].includes(state)) continue;
+    if (key === 'ages' && !members && ['NY', 'VT'].includes(state)) continue;
     inputs[key] = field.type === 'checkbox' ? field.checked : field.value;
   }
   return {
@@ -89,6 +89,7 @@ export function snapshot({ state, county, year, selected, onlySelected, customSi
     county,
     year,
     inputs,
+    ...(members ? { members } : {}),
     selected: [...selected],
     onlySelected,
     medicines: [...medicines.keys()],

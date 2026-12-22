@@ -34,7 +34,7 @@ export function cleanCashCare(raw) {
     if (!valid(c?.plan) || !valid(c.item)) continue;
     const {kind,plan,item} = c;
     const year = kind==='apple' ? null : c.year;
-    if (kind!=='apple' && !(kind==='market' && [2026,2027].includes(year))) continue;
+    if (kind!=='apple' && !(kind==='market' && [2026,2027].includes(year)) && !(kind==='wa' && year===2027)) continue;
     const key = JSON.stringify([kind,plan,year,item]);
     if (seen.has(key)) continue;
     seen.add(key);

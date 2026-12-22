@@ -1,8 +1,10 @@
+import { isMedicare } from "../../medicare.js?v=82d0c44bb3";
+import { applyAgeDefault, appleShopper, chooseForPerson, coverageHint, wizardChoices } from "./coverage-picker.js?v=94759ea049";
 /**
  * Optional 4-step Guided Setup Wizard for BenefitPredict WA.
  * Renders inside the existing #modal dialog and mutates live household state cleanly.
  */
-import { createPerson, isAppleHealthEligible, personLabel } from "./people.js?v=20261218bn";
+import { createPerson, personLabel } from "./people.js?v=a0e82980f0";
 import { fplThermometer } from "./visuals.js?v=20261218af";
 import { povertyLine } from "./engine.js?v=20261218bb";
 import { quick } from "./examples.js?v=20261218t";
@@ -66,19 +68,28 @@ export function openGuidedWizard({ state, items, modal, onUpdate, onFinish }) {
             <label>Age <input type="number" min="0" max="120" inputmode="numeric" data-wiz-field="age" value="${p.age}" /></label>
             <label>Coverage
               <select data-wiz-field="coverage">
-                <option value="market" ${p.coverage === "market" ? "selected" : ""}>Marketplace / Apple Health</option>
-                <option value="workplace" ${p.coverage === "workplace" ? "selected" : ""}>Workplace insurance</option>
-                <option value="none" ${p.coverage === "none" ? "selected" : ""}>Uninsured (self-pay)</option>
+                ${wizardChoices(p, state)}
               </select>
             </label>
           </div>
+          <small data-coverage-hint>${coverageHint(p)}</small>
           <div class="wiz-person-foot">
-            ${p.age >= 19 ? `<label class="check"><input type="checkbox" data-wiz-field="pregnant" ${p.pregnant !== "none" ? "checked" : ""} /> Pregnant or gave birth in past 12 mo</label>` : '<span class="small muted">Under 19: covered by Apple Health for Kids up to 317% FPL</span>'}
+            <label class="check" ${p.age < 19 ? "hidden" : ""}><input type="checkbox" data-wiz-field="pregnant" ${p.pregnant !== "none" ? "checked" : ""} /> Pregnant or gave birth in past 12 mo</label>
+            <span class="small muted" data-wiz-kids ${p.age >= 19 ? "hidden" : ""}>Under 19: check Apple Health for Kids eligibility.</span>
             ${state.people.length > 1 ? `<button type="button" class="link" data-wiz-remove="${esc(p.id)}">Remove</button>` : ""}
           </div>
         </div>`).join("")}
     </div>
     <p><button type="button" class="btn secondary" id="wiz-add-person" ${state.people.length >= 12 ? "disabled" : ""}>+ Add another person</button></p>`;
+
+  const eligibilityRows = () => state.people.map((p, i) => {
+      let badge = "Marketplace";
+      if (isMedicare(p)) badge = "Medicare";
+      else if (p.coverage === "workplace") badge = "Workplace plan";
+      else if (p.coverage === "none") badge = "Uninsured (self-pay)";
+      else if (appleShopper(p, state)) badge = "Check Apple Health eligibility";
+      return `<li><b>${esc(personLabel(p, i))}</b> (age ${p.age}) → <span class="tag">${esc(badge)}</span></li>`;
+    }).join("");
 
   const renderStep2 = () => {
     const baseSize = Math.max(Number(state.size) || 1, state.people.length);
@@ -86,14 +97,7 @@ export function openGuidedWizard({ state, items, modal, onUpdate, onFinish }) {
     const fpl = hasIncome ? (Number(state.income) / povertyLine(baseSize)) * 100 : null;
     const hasKids = state.people.some((p) => p.age < 19);
     const hasPregnant = state.people.some((p) => p.age >= 19 && p.pregnant !== "none");
-    const eligRows = state.people.map((p, i) => {
-      let badge = "Marketplace";
-      if (p.coverage === "workplace") badge = "Workplace plan";
-      else if (p.coverage === "none") badge = "Uninsured (self-pay)";
-      else if (isAppleHealthEligible(p, state.people, state.income, state.size)) badge = "Apple Health eligible";
-      return `<li><b>${esc(personLabel(p, i))}</b> (age ${p.age}) → <span class="tag">${esc(badge)}</span></li>`;
-    }).join("");
-
+    const eligRows = eligibilityRows();
     const customSize = baseSize > state.people.length;
     return `
       <p class="small muted">Household income determines Apple Health eligibility, federal tax credits, and Washington Cascade Care Savings for everyone.</p>
@@ -159,11 +163,11 @@ export function openGuidedWizard({ state, items, modal, onUpdate, onFinish }) {
       ? `$${Math.round(Number(state.income)).toLocaleString("en-US")}/yr (tax size ${baseSize})`
       : `Not entered (full prices · tax size ${baseSize})`;
     const summaryRows = state.people.map((p, i) => {
-      const cov = p.coverage === "workplace"
+      const cov = isMedicare(p) ? "Medicare" : p.coverage === "workplace"
         ? (p.workplace?.payerName || "Workplace plan")
         : p.coverage === "none"
           ? "Uninsured (self-pay)"
-          : isAppleHealthEligible(p, state.people, state.income, state.size)
+          : appleShopper(p, state)
             ? "Apple Health"
             : "Marketplace";
       const count = Object.keys(p.care || {}).length;
@@ -281,21 +285,28 @@ export function openGuidedWizard({ state, items, modal, onUpdate, onFinish }) {
         if (field === "age" && e.target.value !== "") {
           person.age = Math.max(0, Math.min(120, Math.floor(Number(e.target.value) || 0)));
           if (person.age < 19) person.pregnant = "none";
+          const pregnancy = card.querySelector("[data-wiz-field=pregnant]");
+          pregnancy.checked = person.pregnant !== "none";
+          pregnancy.closest("label").hidden = person.age < 19;
+          card.querySelector("[data-wiz-kids]").hidden = person.age >= 19;
+          applyAgeDefault(person);
+          card.querySelector("[data-wiz-field=coverage]").innerHTML = wizardChoices(person, state);
+          card.querySelector("[data-coverage-hint]").textContent = coverageHint(person);
           onUpdate();
         }
       });
       card.addEventListener("change", (e) => {
         const field = e.target.dataset.wizField;
         if (field === "coverage") {
-          person.coverage = e.target.value;
-          if (person.coverage !== "market") person.selectedPlan = null;
+          chooseForPerson(person, e.target.value);
+          e.target.innerHTML = wizardChoices(person, state);
+          card.querySelector("[data-coverage-hint]").textContent = coverageHint(person);
           onUpdate();
         }
         if (field === "pregnant") {
           person.pregnant = e.target.checked ? "now" : "none";
           onUpdate();
         }
-        if (field === "age") draw();
       });
     });
 
@@ -312,15 +323,7 @@ export function openGuidedWizard({ state, items, modal, onUpdate, onFinish }) {
       const hasPregnant = state.people.some((p) => p.age >= 19 && p.pregnant !== "none");
       if (live) live.innerHTML = fpl != null ? fplThermometer({ fpl, hasKids, hasPregnant }) : '<p class="small muted">Enter an annual income above to see your eligibility gauge, or leave blank to compare full prices.</p>';
       const eligUl = root.querySelector(".wiz-elig-preview ul");
-      if (eligUl) {
-        eligUl.innerHTML = state.people.map((p, i) => {
-          let badge = "Marketplace";
-          if (p.coverage === "workplace") badge = "Workplace plan";
-          else if (p.coverage === "none") badge = "Uninsured (self-pay)";
-          else if (isAppleHealthEligible(p, state.people, state.income, state.size)) badge = "Apple Health eligible";
-          return `<li><b>${esc(personLabel(p, i))}</b> (age ${p.age}) → <span class="tag">${esc(badge)}</span></li>`;
-        }).join("");
-      }
+      if (eligUl) eligUl.innerHTML = eligibilityRows();
     };
     const sizeEl = root.querySelector("#wiz-size");
     if (sizeEl) sizeEl.oninput = (e) => {

@@ -1380,3 +1380,17 @@ button.clinicRow:hover { background:var(--tint); }
 @media(max-width:380px) {
   #householdInputs { grid-template-columns:1fr; }
 }
+
+#coverageMembers [data-person] { border-top: 1px solid var(--line); padding: 12px 0; overflow-wrap: anywhere; }
+#coverageMembers .member-picker { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); margin:8px 0; gap:3px; }
+#coverageMembers .member-picker :is(button,select) { min-width:0; width:100%; margin:0; min-height:44px; padding:5px; white-space:normal; line-height:1.2; font-size:13px; text-align:center; border-radius:7px; border:1px solid var(--line); color:var(--ink); background-color:white; }
+#coverageMembers .member-picker [data-choice="medicare"][aria-pressed="false"] {
+  font-size: 12px;
+  padding-inline: 2px;
+  text-wrap: balance;
+}
+#coverageMembers .member-picker :is([aria-pressed=true],.chosen) { background-color:#096c60; color:white; }
+#coverageMembers :is(label,select,input) { display:block; width:100%; max-width:100%; min-width:0; }
+#coverageMembers .member-line { background:#eff7f5; padding:10px; margin:10px 0; border-radius:8px; }
+#coverageMembers .member-line input { display:inline-block; width:68px; }
+#results.no-enrollees :is(#planResults,#expectedPanel,#keepPanel,#filters,#compareJumps,#tierField,#household,#presets) {display:none}

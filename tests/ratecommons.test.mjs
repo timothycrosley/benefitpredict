@@ -68,6 +68,10 @@ test("fetchWorkplaceRate caches results and falls back to payer-wide WA distribu
 
 test("workplaceDesign and estimateWorkplaceCost compute deductible and coinsurance accurately", () => {
   assert.equal(workplaceDesign({}), null);
+  assert.equal(workplaceDesign({ deductible: 200 }), null);
+  assert.equal(workplaceDesign({ coinsurance: 20 }), null);
+  assert.equal(workplaceDesign({ oopMax: 2000 }), null);
+  assert.equal(workplaceDesign({ copay: 30 }).oop_max, Infinity);
   const est = estimateWorkplaceCost(
     500,
     { deductible: 1000, coinsurance: 20, oopMax: 5000 },

@@ -1,12 +1,13 @@
+import { isMedicare, cleanMedicare } from "../../medicare.js?v=82d0c44bb3";
 /**
- * Household people model: per-person age, coverage type (marketplace/workplace/uninsured),
+ * Household people model: per-person age, coverage type,
  * pregnancy status (adults 19+ only), and selected plan. Tested in tests/people.test.mjs.
  */
 import { parseAges } from "./inputs.js?v=17dc044e63";
 import { povertyLine } from "./engine.js?v=20261218bb";
-import { distribute } from "./family.js?v=20261218m";
+import { distribute } from "./family.js?v=050f6d3559";
 
-export const COVERAGE_TYPES = ["market", "workplace", "none"];
+export const COVERAGE_TYPES = ["market", "workplace", "none", "medicare"];
 
 /**
  * Whether a household member is likely eligible for WA Apple Health (Medicaid)
@@ -35,9 +36,17 @@ export function createPerson(overrides = {}, index = 0) {
   const age = overrides.age === "" || overrides.age == null
     ? (index === 0 ? 40 : 35)
     : Math.max(0, Math.min(120, Math.floor(Number(overrides.age) || 0)));
-  const coverage = COVERAGE_TYPES.includes(overrides.coverage) ? overrides.coverage : "market";
+  // Migrate the short-lived standalone Apple Health calculator into the
+  // original plan picker, including a member's existing managed care plan.
+  const legacyApple = overrides.coverage === "appleMember";
+  // Retired plans cannot be interpreted as requests for Marketplace enrollment.
+  const retired = ["advantage","dual","va","tricare","champva","tribal","other","unresolved"].includes(overrides.coverage);
+  const coverage = retired ? "unresolved" : COVERAGE_TYPES.includes(overrides.coverage) ? overrides.coverage : "market";
+  const coverageSource = legacyApple ? "apple" : overrides.coverageSource;
   const pregnant = age >= 19 && ["now", "ended"].includes(overrides.pregnant) ? overrides.pregnant : "none";
-  const selectedPlan = cleanSelectedPlan(overrides.selectedPlan);
+  const selectedPlan = cleanSelectedPlan(legacyApple
+    ? { kind: "apple", id: overrides.scenario?.apple, enrolled: true }
+    : overrides.selectedPlan);
   const progress = cleanProgress(overrides.progress);
   const fallbackYear = selectedPlan?.kind === "market" ? (selectedPlan.year === 2026 ? 2026 : 2027) : 2027;
   const progressByYear = cleanProgressByYear(overrides.progressByYear, progress, fallbackYear);
@@ -48,6 +57,8 @@ export function createPerson(overrides = {}, index = 0) {
     name: typeof overrides.name === "string" ? overrides.name.slice(0, 40) : "",
     age,
     coverage,
+    ...(["age", "manual", "apple"].includes(coverageSource) ? {coverageSource} : {}),
+    ...(isMedicare({coverage}) ? {scenario: cleanMedicare(overrides.scenario)} : {}),
     pregnant,
     selectedPlan,
     workplace: cleanWorkplace(overrides.workplace),
@@ -70,7 +81,7 @@ export function cleanCompleted(raw) {
     if (Array.isArray(v.items)) {
       const items = v.items
         .slice(0, 365)
-        .map((x) => ({ paid: Math.max(0, Math.min(99999, Number(x?.paid) || 0)) }));
+        .map((x) => ({ paid: x?.paid === "" ? "" : Math.max(0, Math.min(99999, Number(x?.paid) || 0)), ...(x?.cash===true ? {cash:true} : {}) }));
       if (items.length) out[id] = { items };
       continue;
     }
@@ -123,6 +134,7 @@ export function cleanWorkplaceBenefits(raw) {
     coinsurance: num(raw?.coinsurance, 100),
     oopMax: num(raw?.oopMax, 99999),
     copay: num(raw?.copay, 9999),
+    annual: num(raw?.annual, 99999999),
   };
 }
 
@@ -272,7 +284,7 @@ export function activePerson(people, activeId) {
 
 export function hasSelectedCoverage(person) {
   if (!person) return false;
-  if (person.coverage === "none" || person.coverage === "workplace") return true;
+  if (isMedicare(person) || person.coverage === "none" || person.coverage === "workplace") return true;
   return Boolean(person.selectedPlan);
 }
 
@@ -290,6 +302,7 @@ export function activePregnancies(people) {
 
 export function personStatusBadge(person) {
   if (!person) return "";
+  if (isMedicare(person)) return "Medicare";
   if (person.coverage === "none") return "No insurance";
   if (person.coverage === "workplace") return person.workplace?.payerName || "Workplace";
   if (person.selectedPlan?.kind === "apple") return "Apple Health";

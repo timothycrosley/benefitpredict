@@ -2941,3 +2941,89 @@ html:has(body.care-only) { scrollbar-gutter: stable; }
 #qr-send p { margin: 8px auto 14px; max-width: 48ch; }
 #qr-send [data-count] { font-variant-numeric: tabular-nums; font-weight: bold; }
 #qr-send button { margin: 4px 8px; min-height: 40px; }
+
+/* Per-person coverage outside the exchange. */
+#person-coverage {
+  display: grid;
+  /* Keep room for Apple Health and the native dropdown arrow in every state. */
+  grid-template-columns: minmax(0,1.2fr) minmax(0,1fr) minmax(118px,1.25fr);
+  width: 100%;
+}
+.person-fields .person-cov-field { width: 368px; max-width: 100%; min-width: 0; }
+#person-coverage button, #program {
+  min-width: 0;
+  font-size: 13px;
+  white-space: normal;
+  line-height: 1.15;
+  padding: 6px 4px;
+}
+#person-coverage [data-cov="medicare"][aria-pressed="false"] {
+  font-size: 12px;
+  padding-inline: 2px;
+  text-wrap: balance;
+}
+#program {
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  background-color: transparent;
+  color: var(--ink);
+  text-align: center;
+  text-overflow: ellipsis;
+  font-weight: 600;
+  cursor: pointer;
+}
+#program.chosen { background-color: var(--brand); color: var(--on-brand); }
+#program option { background: var(--panel); color: var(--ink); }
+#program:focus-visible { outline-offset: -3px; }
+#program-hint:not([hidden]) { display: block; max-width: 39ch; margin-top: 5px; }
+@media (max-width: 360px) {
+  #person-coverage { grid-template-columns: minmax(0,1.12fr) minmax(0,1fr) minmax(108px,1.25fr); }
+  #person-coverage button, #program { font-size: 12px; padding-inline: 2px; }
+}
+#workspace[hidden], #program-panel[hidden] { display: none; }
+.program-fields { display:grid; gap:16px; grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr)); }
+.program-fields > * { min-width:0; }
+.program-actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:18px; }
+#program-panel { min-width: 0; overflow-wrap: anywhere; }
+.program-coverage [data-price-item] { min-height: 0; padding-block: 2px; }
+.program-coverage .checklist-item > [data-price-item] { margin-left: 28px; align-self: flex-start; }
+@media (max-width: 900px) {
+  #my-plan.program-coverage > div:last-child { order: -1; }
+}
+#program-panel .program-fields label, #program-panel .eob label { font-size: .92rem; font-weight: 600; display: block; }
+#program-panel .program-fields :is(input, select), #program-panel .eob :is(input, select) { display: block; width: 100%; max-width: 100%; margin-top: 4px; text-overflow: ellipsis; }
+#program-panel .owe { flex-wrap: wrap; }
+#program-panel .eob details { margin-top: 1rem; }
+.program-year small { display: block; color: var(--muted); font-weight: 400; }
+.program-year th { overflow-wrap: anywhere; }
+.program-year .link { text-align: left; }
+.lines.program-year td { white-space: normal; overflow-wrap: anywhere; }
+.program-year th { min-width: 42%; }
+#program-panel .owe strong { overflow-wrap: anywhere; }
+.cash-option {
+  margin-block: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.cash-option:has(input:checked) { border-color: var(--brand); }
+.cash-option.compact { margin: 0 0 2px 28px; padding: 0; border: 0; }
+#program-panel .eob .cash-choice, .cash-option .cash-choice {
+  display: flex;
+  margin: 0;
+  padding: 4px 0;
+  align-items: flex-start;
+  line-height: 1.4;
+}
+#program-panel .eob .cash-choice input, .cash-option .cash-choice input {
+  width: 20px;
+  height: 20px;
+  margin: 1px 0 0;
+}
+.cash-option p.small { margin: 6px 0; }
+.cash-option.compact .cash-choice { font-size: .86rem; min-height: 36px; }
+.cash-option .cash-choice small { font-size: .82rem; }
