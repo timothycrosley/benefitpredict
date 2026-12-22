@@ -172,6 +172,8 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await mvpDownload.saveAs(mvpFile);
     await page.goto(origin + '/us/#VA/51059');
     await page.fill('#zip','22003');
+    await page.waitForSelector('#historicalGate:not([hidden])');
+    await page.click('#toggleHistorical');
     await page.click('[data-mode=estimate]');
     await page.selectOption('#billPlan','41921VA0020012');
     await page.click('#referencePrices summary');
