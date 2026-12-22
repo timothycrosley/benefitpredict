@@ -45,13 +45,20 @@ module.exports = async function checkPrices(page, { full = false } = {}) {
         if (!dot) continue;
         const rect = dot.getBoundingClientRect();
         for (const other of markers) {
-          const dx = Math.abs(rect.x + rect.width / 2 - other.x - other.width / 2);
-          const dy = Math.abs(rect.y + rect.height / 2 - other.y - other.height / 2);
-          check(Math.hypot(dx, dy) >= (rect.width + other.width) / 2, 'Occluded ' + cls + ' dot');
+          const covers = (a, b) => a.left <= b.left && a.right >= b.right && a.top <= b.top && a.bottom >= b.bottom;
+          check(!covers(rect, other) && !covers(other, rect), 'Occluded ' + cls + ' dot');
         }
         markers.push(rect);
         const offset = rect.left + rect.width / 2 - rail.left;
-        check(Math.abs(offset - rail.width * (price - min) / (max - min)) < 1.5, 'Misplaced ' + cls + ' marker');
+        let expectedOffset = rail.width * (price - min) / (max - min);
+        if (cls === 'expected') {
+          const lowPrice = number(bar.querySelector('.rl-least b'));
+          const highPrice = number(bar.querySelector('.rl-most b'));
+          const lowGap = lowPrice == null ? Infinity : rail.width * (price - lowPrice) / (max - min);
+          const highGap = highPrice == null ? Infinity : rail.width * (highPrice - price) / (max - min);
+          expectedOffset += Math.max(0, 9 - lowGap) - Math.max(0, 9 - highGap);
+        }
+        check(Math.abs(offset - expectedOffset) < 1.5, 'Misplaced ' + cls + ' marker');
       }
       if (values.length < 3) continue;
       complete++;

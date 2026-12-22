@@ -412,18 +412,45 @@ dl.benefit-table dd { text-align: left; }
 .quote-range .range-labels { grid-template-columns: repeat(3,minmax(0,1fr)); }
 .quote-range .range-labels b { white-space: normal; }
 
-/* Keep close values individually readable, including all three at $0. */
+/* Keep Least and Most anchored on the rail; show Estimated as a crisp vertical bar
+   and nudge it just clear of either endpoint circle when within 9px. */
 @supports (width: 1cqi) {
   .cost-range { container-type: inline-size; }
-  .cost-range .range-track {
-    --lift: clamp(0px, (16px - var(--low-gap)) * 7, 7px);
-    --drop: clamp(0px, (16px - var(--high-gap)) * 7, 7px);
-    --both: min(var(--lift), var(--drop));
-    height: calc(20px + 2 * (var(--lift) + var(--drop)));
+  .range-rail :is(.dot-expected, .dot-unbounded) {
+    --nudge-right: max(0px, 9px - var(--low-gap));
+    --nudge-left: max(0px, 9px - var(--high-gap));
+    margin-left: calc(var(--nudge-right) - var(--nudge-left));
   }
-  .range-rail .dot-best { top: calc(50% - var(--lift) - var(--both)); }
-  .range-rail :is(.dot-expected, .dot-unbounded) { top: calc(50% + var(--lift) - var(--drop)); }
-  .range-rail .dot-worst { top: calc(50% + var(--drop) + var(--both)); }
-  .range-rail .dot-best + .dot-worst { top: calc(50% + var(--lift)); }
 }
+.range-rail .range-dot.dot-expected,
+.range-rail .range-dot.dot-unbounded {
+  width: 4px;
+  height: 18px;
+  border-radius: 2px;
+  border: 0;
+  z-index: 4;
+}
+.range-rail .range-dot.dot-expected {
+  background: var(--ink);
+  box-shadow: 0 0 0 1.5px var(--panel);
+}
+.range-rail .range-dot.dot-unbounded {
+  background: var(--owe);
+  box-shadow: 0 0 0 1.5px var(--panel);
+}
+.best .range-rail .range-dot.dot-expected {
+  background: #ffffff;
+  box-shadow: 0 0 0 1.5px #0b504c;
+}
+.rl-dot.dot-expected,
+.rl-dot.dot-unbounded {
+  width: 4px;
+  height: 12px;
+  border-radius: 2px;
+  border: 0;
+  box-shadow: none;
+}
+.rl-dot.dot-expected { background: var(--ink); }
+.rl-dot.dot-unbounded { background: var(--owe); }
+.best .rl-dot.dot-expected { background: #ffffff; box-shadow: none; }
 .quote-legend { grid-column: 1 / -1; min-width: 0; }
