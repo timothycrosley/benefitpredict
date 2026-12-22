@@ -18,7 +18,7 @@ body:has(#member-editor[hidden]) #people-tabs-bar { display: none; }
 }
 #county-info { min-width: 0; }
 .top #areaSelectors.local select { color: var(--brand); }
-.top #builtDate { border: 0; color: var(--muted); padding: 0; font-size: 14px; font-weight: 500; }
+.top #builtDate { border: 0; color: var(--muted); padding: 0; font-weight: 500; }
 .top #locationLabel { display: none; }
 #county-info #zipField { text-transform:none; letter-spacing: normal; }
 .hero.is-collapsed #stateArt { display: none; }
@@ -192,7 +192,30 @@ body:has(#member-editor[hidden]) #people-tabs-bar { display: none; }
 }
 .top #county-info .build-label { display: none; }
 .top #county-info .build-short { display: inline; }
-.top #county-info #freshness { font-size: 14px; }
+/* The date and optional enrollment link can wrap under the 30px location
+   picker within the 56px header. Longer place names can still grow the row. */
+.top #county-info { gap: 0 8px; }
+.top #areaSelectors.local { column-gap: 4px; }
+.top #county-info #freshness, .top #builtDate { font-size: 13px; min-height: 24px; }
+.top #county-info #enrollment-deadline {
+  min-height: 24px; padding: 2px 6px; font-size: 12px; letter-spacing: -.02em;
+}
+@media (min-width: 1160px) {
+  .top .wrap { gap: 12px; }
+  .top .wrap > :is(button, a) { white-space: nowrap; }
+}
+@media (max-width: 820px) {
+  .location #areaSelectors.local { gap: 2px; }
+  .location #areaSelectors.local select { padding-inline: 0; }
+  .location #toggle-hero { padding-inline: 4px; }
+  .location :is(#freshness, #builtDate) {
+    border: none; padding: 4px 0; font-size: 12px; font-weight: 500;
+  }
+  .location a#freshness { text-decoration: underline; text-underline-offset: 3px; }
+  .location #enrollment-deadline { padding-inline: 4px; letter-spacing: -.02em; }
+  /* Size to the chosen sort so a three-digit count still leaves room for Filters. */
+  .plan-controls .inline-sort { field-sizing: content; }
+}
 
 .estimate .panel:has(> .estimate-picker[hidden]) { display: none; }
 #mark-enrolled { min-height: 32px; padding: 0 4px; }

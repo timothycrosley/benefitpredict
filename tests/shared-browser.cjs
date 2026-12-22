@@ -16,6 +16,8 @@ async function sameCalculator(browser) {
     for (const route of ['/wa/king/', '/tx/harris/']) {
       const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: 'reduce' });
       page.setDefaultTimeout(8000);
+      // Include the enrollment deadline in the layout comparison year-round.
+      await page.clock.setFixedTime(new Date('2026-12-12T20:00:00Z'));
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
       await page.goto(origin + route);
@@ -41,6 +43,7 @@ async function sameCalculator(browser) {
       }
       await page.waitForSelector('#areaSelectors #county:enabled');
       assert.equal(await page.inputValue('#state'), route.split('/')[1].toUpperCase());
+      if (route.startsWith('/wa/')) assert.ok(await page.isVisible('#enrollment-deadline'));
       await page.waitForSelector('.shopping-results .plan-wrap:not(.is-best) > .plan > summary');
       await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
       const positions = await page.evaluate(() => {
