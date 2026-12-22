@@ -28,6 +28,7 @@ module.exports = async function checkPrices(page, { full = false } = {}) {
       check(rail.width > 100 && rail.height > 0, 'Collapsed rail');
       let previous = -Infinity;
       const values = [];
+      const markers = [];
       for (const [cls, label] of [['best', 'least'], ['expected', 'est'], ['worst', 'most']]) {
         const text = bar.querySelector('.rl-' + label + ' b');
         const price = number(text);
@@ -43,6 +44,12 @@ module.exports = async function checkPrices(page, { full = false } = {}) {
         check(visible(dot), 'Invisible ' + cls + ' dot');
         if (!dot) continue;
         const rect = dot.getBoundingClientRect();
+        for (const other of markers) {
+          const dx = Math.abs(rect.x + rect.width / 2 - other.x - other.width / 2);
+          const dy = Math.abs(rect.y + rect.height / 2 - other.y - other.height / 2);
+          check(Math.hypot(dx, dy) >= (rect.width + other.width) / 2, 'Occluded ' + cls + ' dot');
+        }
+        markers.push(rect);
         const offset = rect.left + rect.width / 2 - rail.left;
         check(Math.abs(offset - rail.width * (price - min) / (max - min)) < 1.5, 'Misplaced ' + cls + ' marker');
       }

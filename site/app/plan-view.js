@@ -99,11 +99,15 @@ export function rangeBar({ best, expected, worst, unbounded = false, premiumsOnl
   const context = careOnly ? '<div class="range-note small">Care costs only · add a premium quote for annual totals</div>' : '';
   const estimate = mid == null ? (premiumsOnly ? 'Care excluded' : 'Care unavailable') : usd0(expected);
   const ceiling = unbounded ? 'Unbounded' : hi == null ? 'Limit unknown' : usd0(worst);
+  // Express gaps in units of the live track width. CSS can stack nearby
+  // markers on resize without shifting any marker along the price axis.
+  const gap = (a, b) => a == null || b == null ? '100cqi' : Math.abs(a - b) + 'cqi';
+  const gaps = `--low-gap:${gap(lo, mid ?? hi)};--high-gap:${gap(mid, hi)}`;
   const marker = (name, value, title) => value == null ? '' :
     `<span class="range-dot dot-${name}" style="left:${value}%" title="${title}"></span>`;
   const span = hi == null ? '' : `<div class="range-span${unbounded ? ' unbounded' : ''}" style="left:${lo}%;width:${Math.max(0, hi - lo)}%"></div>`;
   return `<div class="cost-range" role="group" aria-label="${careOnly ? 'Care costs only' : 'Cost range'}: least ${usd0(best)}, estimated ${estimate}, most ${ceiling}">
-    ${context}<div class="range-track">
+    ${context}<div class="range-track" style="${gaps}">
       <div class="range-rail">
         ${span}
         ${marker('best', lo, 'Least: ' + usd0(best))}

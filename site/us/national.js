@@ -2,7 +2,7 @@ import { quantityControl, rewardSettings, careSummary } from '../app/care.js?v=a
 import { planSummary, planGuides, benefitDisclosure, benefitRows, comparisonRow, comparisonTable, bindComparison } from '../app/secondary.js?v=b512baefb7';
 import { offlineControls } from '../app/catalog-offline.js?v=7d7ed6a2cf';
 import { stateOptions, routeInput, countyRoute } from '../app/location.js?v=ca7a05b4ab';
-import { rankingOptions, featuredCosts, featuredPlan, comparisonRange, comparisonScales, planControls, estimatePlan, planListing, claimHeader, claimLines, planShare, amountOwed, priorityOptions } from "../app/plan-view.js?v=94edd4e059";
+import { rankingOptions, featuredCosts, featuredPlan, comparisonRange, comparisonScales, planControls, estimatePlan, planListing, claimHeader, claimLines, planShare, amountOwed, priorityOptions } from "../app/plan-view.js?v=866f4af786";
 import { billSplitBar, spendingJourney } from '../wa/king/visuals.js?v=6fa2d576a9';
 import { marketplaceRelease, countyCatalog, requestScope } from '../app/releases.js?v=f735d09798';
 import { priceSearch } from '../app/price-search.js?v=e5eb2f1a56';
@@ -3573,7 +3573,7 @@ function loadCurrentPremiums() {
   const code = state.value;
   const slot = element('div', 'Loading 2027 premiums…');
   target.replaceChildren(slot);
-  import('./benchmarks.mjs?v=8e690235ae')
+  import('./benchmarks.mjs?v=94560238b8')
     .then((m) => m.show(slot, code, fips, exchanges[code]))
     .catch(() => {
       slot.textContent = 'Unable to load 2027 premiums. Close and reopen to retry.';
@@ -3590,7 +3590,7 @@ function loadStandardDesigns() {
   const slot = element('div', 'Loading 2027 information…');
   target.replaceChildren(slot);
   const name = counties[fips][0];
-  import('./standards.js?v=76506dc17f')
+  import('./standards.js?v=06257df0c0')
     .then((m) => m.show(slot, fips, name, code))
     .catch(() => {
       slot.textContent = 'Unable to load 2027 information. Close and reopen to retry.';

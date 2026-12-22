@@ -411,3 +411,18 @@ dl.benefit-table dd { text-align: left; }
 .range-scale-key:has(+ .range-scale-key) { border-bottom: 1px solid var(--line); padding-bottom: 6px; }
 .quote-range .range-labels { grid-template-columns: repeat(3,minmax(0,1fr)); }
 .quote-range .range-labels b { white-space: normal; }
+
+/* Keep close values individually readable, including all three at $0. */
+@supports (width: 1cqi) {
+  .cost-range { container-type: inline-size; }
+  .cost-range .range-track {
+    --lift: clamp(0px, (16px - var(--low-gap)) * 7, 7px);
+    --drop: clamp(0px, (16px - var(--high-gap)) * 7, 7px);
+    --both: min(var(--lift), var(--drop));
+    height: calc(20px + 2 * (var(--lift) + var(--drop)));
+  }
+  .range-rail .dot-best { top: calc(50% - var(--lift) - var(--both)); }
+  .range-rail :is(.dot-expected, .dot-unbounded) { top: calc(50% + var(--lift) - var(--drop)); }
+  .range-rail .dot-worst { top: calc(50% + var(--drop) + var(--both)); }
+  .range-rail .dot-best + .dot-worst { top: calc(50% + var(--lift)); }
+}
