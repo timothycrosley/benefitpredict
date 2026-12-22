@@ -6,7 +6,7 @@ import { reviewDownload, snapshot } from './coverage-changes.js?v=b4a15c8aaa';
 import { rateMoney, changeText } from './saved-care.js?v=9dd965b9ed';
 import { installGuide } from './install-guide.js?v=fe98db4c06';
 
-import { importFields, transferPanel } from '../../app/dialogs.js?v=9de8255827';
+import { importFields, transferPanel } from '../../app/dialogs.js?v=ac3ac6de53';
 
 import { WA_DATA } from '../data-base.js?v=6d6d09de78';
 import { RELEASE } from './code-lookup.js?v=cd3201b405';
@@ -123,7 +123,7 @@ async function download(slug, progress, signal, compare) {
   }
 }
 
-export function householdOffline({slug, county, modal, remembering, clearRates, saveRates, store, downloadStore, downloadChoices, openCoverage, persist, updatePrices}) {
+export function householdOffline({slug, county, modal, offline, remembering, clearRates, saveRates, store, downloadStore, downloadChoices, openCoverage, persist, updatePrices}) {
   const button = document.getElementById('household-offline');
   const shortcut = document.getElementById('app-update');
   const updateControls = `
@@ -365,7 +365,7 @@ export function householdOffline({slug, county, modal, remembering, clearRates, 
   };
   button.onclick = () => {
     if (!supported) return modal('Offline access', '<p>Open this calculator over HTTPS in a browser with offline storage enabled.</p>');
-    modal('Download for offline use', `
+    offline({ instructions: `
       <div id="county-download">
         <p>Save benefits, estimates and the ${county} County care map${slug === 'king' ? ' (about 40 MB)' : ''}. A new download replaces this county’s previous copy.</p>
         ${appleSetup && remembering() ? `<div data-method>
@@ -401,7 +401,7 @@ export function householdOffline({slug, county, modal, remembering, clearRates, 
 
         <button class="link" data-delete hidden>Remove download</button>
 
-      </div>`);
+      </div>` });
     refresh();
     const dialog = panel();
     dialog.querySelector('[data-phone]')?.addEventListener('click', async e=>{

@@ -1,7 +1,7 @@
 import { guideChoices, guideYears, medicineMatches, drugRule } from '../../app/tools.js?v=d30a0f4496';
 import { programComparison, programSection } from '../../app/programs.js?v=fd42cf12e4';
-import { planSummary, planGuides, benefitDisclosure, benefitTable, comparisonRow, comparisonTable, bindComparison } from '../../app/secondary.js?v=f6489fe1f9';
-import { bindPrivacy, privacyControls } from '../../app/dialogs.js?v=9de8255827';
+import { planSummary, planGuides, benefitDisclosure, benefitTable, comparisonRow, comparisonTable, bindComparison } from '../../app/secondary.js?v=b512baefb7';
+import { bindPrivacy, privacyControls } from '../../app/dialogs.js?v=ac3ac6de53';
 import { featuredPlan, rangeBar, planControls, priceLegend, estimatePlan, planListing, claimHeader, claimLines, planShare, amountOwed, priorityOptions } from "../../app/plan-view.js?v=eb031ed45e";
 import { savingAllowed, setRemember, writeHousehold, removeHouseholds, OPT_OUT } from "../../app/privacy.js?v=297f80c86f";
 import { cashExample, cashChoice, savedCash, chosenCash, cashControl, workplaceWithCash, uninsuredFallback, uninsuredSummary } from "./cash-alternatives.js?v=e2b537f584";
@@ -34,7 +34,7 @@ import { fetchWorkplaceRate, findWorkplacePlans, renderWorkplaceEob, renderWorkp
 import { billSplitBar, checklistProgressBar, costCompositionBar, fplThermometer, spendingJourney } from "./visuals.js?v=6fa2d576a9";
 import { openGuidedWizard } from "./wizard.js?v=2350e3a3f8";
 import {cleanWatches,watchKey,clinicWatch,codeWatch,rateMoney,increased,changeText} from "./saved-care.js?v=9dd965b9ed";
-import { householdOffline } from "./household-offline.js?v=5219825727";
+import { householdOffline } from "./household-offline.js?v=b314e203b2";
 import { cancelInstall, receiveInstall } from "./household-transfer.js?v=9d56303a08";
 import { waJson } from "../data-base.js?v=6d6d09de78";
 import { cleanCodeGroupLabel, looksLikeCodeQuery, scoreServices, searchServices } from "./care-search.js?v=a5c820fc0e";
@@ -264,7 +264,7 @@ function careReady() {
 }
 const {hasDownload, firstLaunch, resumeUpdate} = householdOffline({
   downloadStore, downloadChoices, openCoverage, persist:storeDetails,
-  slug: countySlug, county, modal, remembering, saveRates, store: STORE,
+  slug: countySlug, county, modal, offline: app.offline, remembering, saveRates, store: STORE,
   updatePrices(prices) {
     for (const {person,key,price,previous} of prices) {
       const watch = state.people.find(p=>p.id===person)?.savedCare?.find(w=>watchKey(w)===key);
@@ -5666,8 +5666,8 @@ function wireComparison(plans) {
 function comparePlans(plans = ranked.filter(r => selected.has(r.plan.id)), renew = false) {
   if (careOnly) return;
   const row = (label, value) => comparisonRow(label, plans.map(r => value(r)), { markup: true });
-  modal("Compare 2027 plans", comparisonTable({
-    titles: plans.map(r => planLabel(r.plan)),
+  app.compare(2027, { intro: comparisonTable({
+    year: 2027, titles: plans.map(r => planLabel(r.plan)),
     context: `    ${scenarioTools(plans,renew)}
     <p class="small">${plans[0].months} months · ${state.rewards ? "Includes estimated rewards" : "Before rewards"}. Extra care scenarios add services for person 1.</p>
 `,
@@ -5710,8 +5710,7 @@ function comparePlans(plans = ranked.filter(r => selected.has(r.plan.id)), renew
       ${row("Pharmacies", r => `<a href="${pharmacyRoutes[r.plan.carrier][0]}" target="_blank" rel="noopener noreferrer">Check network ↗</a>`)}
       ${row("Benefits", r => `<a href="${esc(r.plan.source || r.plan.summary || r.design.source)}">Summary</a>`)}
 `,
-  }) + `<p class="small">Check coverage and network details before enrolling.</p>
-    <p class="small">Complaint counts cover businesses of different sizes and can span products. They don’t measure claim denial rates.</p>`);
+  }) + `<p class="small">Complaint counts cover businesses of different sizes and can span products. They don’t measure claim denial rates.</p>` });
   wireComparison(plans);
 }
 
@@ -5976,7 +5975,7 @@ function showDrugRules(id, inline = false) {
   const initial = id || (current ? state.item : Object.keys(state.care).find(key => items.get(key).on));
   const drugs = care.drugs.filter(d => d.on).sort((a, b) => a.name.localeCompare(b.name));
   const screen = $("medicines");
-  if (!inline) app.present("Compare drug rules", [screen], [], [screen]);
+  if (!inline) app.present("Compare drug rules", [screen], { reveal: [screen] });
   const search = $("drug");
   search.disabled = false;
   search.value = "";

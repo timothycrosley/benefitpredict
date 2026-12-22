@@ -1,5 +1,5 @@
 import { mountTools } from './tools.js?v=d30a0f4496';
-import { mountDialog, planBackup } from './dialogs.js?v=9de8255827';
+import { mountDialog, planBackup } from './dialogs.js?v=ac3ac6de53';
 import { locationPicker } from './location.js?v=ca7a05b4ab';
 import { mountDirectory } from './directory.js?v=3d8dafae8a';
 
@@ -386,7 +386,7 @@ export function mount({ names = {}, tools, launch, actions, directory, illustrat
   // The offline updater also verifies this control in the original HTML.
   overview.querySelector('.plan-actions').append($('household-offline'));
   overview.insertAdjacentHTML('beforeend', `<p style="margin:16px 0 0"><button type="button" class="btn" id="go-estimate-costs">Estimate care costs on this plan →</button></p>`);
-  const { modal, present } = mountDialog();
+  const { modal, present, compare, offline } = mountDialog();
   const backup = $('offlineTools').dataset;
   planBackup({ title: backup.title, description: backup.description });
   $("toggle-hero")?.addEventListener("click", () => {
@@ -472,7 +472,7 @@ export function mount({ names = {}, tools, launch, actions, directory, illustrat
   return {
     tabs, show, navigate, drawPeople, bindPeople, careStarters, keptSummary,
     estimatePicker, enrollmentNotice, spendingHint,
-    modal, present, guidelines, bindProfiles: bindProfiles.bind(null, modal), refreshLocation, launch, singleColumn, openCare, openKeep,
+    modal, present, compare, offline, guidelines, bindProfiles: bindProfiles.bind(null, modal), refreshLocation, launch, singleColumn, openCare, openKeep,
   };
 }
 

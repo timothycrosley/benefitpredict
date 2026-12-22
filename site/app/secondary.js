@@ -39,7 +39,7 @@ export function comparisonRow(label, cells, { markup = false } = {}) {
   return `<tr><th scope="row">${text(label)}</th>${cells.map(value => `<td>${text(value)}</td>`).join('')}</tr>`;
 }
 
-export function comparisonTable({ titles, rows, context = '', caption = '' }) {
+export function comparisonTable({ year, titles, rows, context = '' }) {
   return `<div class="launch compare-actions">
     <label class="check"><input type="checkbox" id="differences"> Only differences</label>
     <button type="button" class="link" id="print">Print or save PDF</button>
@@ -47,11 +47,12 @@ export function comparisonTable({ titles, rows, context = '', caption = '' }) {
   ${context}
   <div class="comparison" tabindex="0" role="region" aria-label="Plan differences">
     <table id="compare-table">
-      ${caption ? `<caption>${esc(caption)}</caption>` : ''}
+      <caption>Selected plans · ${esc(year)}</caption>
       <thead><tr><th scope="col">Plan</th>${titles.map(title => `<th scope="col">${esc(title)}</th>`).join('')}</tr></thead>
       <tbody>${rows}</tbody>
     </table>
-  </div>`;
+  </div>
+  <p class="small">${titles.length > 1 ? 'Scroll across to see more plans. ' : ''}Check coverage and network details before enrolling.</p>`;
 }
 
 export function bindComparison(root) {

@@ -63,6 +63,7 @@ body:has(#member-editor[hidden]) #people-tabs-bar { display: none; }
 #leader .leaderFacts .body { color: var(--ink); }
 #workspace .shopping-results > #notice:empty { display: none; }
 #workspace .shopping-results > #leader { margin: 0 0 10px; }
+#modal-content :is(#copyPicks,#compare,#sharePicks,#clearSelection),
 #workspace .shopping-results :is(#more,#copyPicks,#compare,#sharePicks,#clearSelection) {
   border: 0; border-radius: 9px; background: var(--brand); color: var(--on-brand);
   padding: 10px 15px; font-weight: 650;
@@ -372,3 +373,10 @@ dl.benefit-table dd { font-weight: 400; font-variant-numeric: tabular-nums; }
 dl.benefit-table dd { text-align: left; }
 #my-benefits .plan-rule-list { margin-block: 12px; }
 .care-only [data-documents] { display: none; }
+
+#modal-content #selection { display: flex; flex-wrap: wrap; gap: 8px; }
+#modal-content #sideBySide { margin-bottom: 12px; }
+#modal:has(.comparison) > form { position: sticky; top: 0; z-index: 4; background: var(--panel); }
+@media print {
+  #modal-content :is(#selection,#sharePanel) { display: none; }
+}

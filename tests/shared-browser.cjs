@@ -180,18 +180,29 @@ async function secondaryTools(browser) {
         await check('documents');
         await page.locator('#modes button').first().click();
         await page.click(serviceBook ? '#top-plans' : '#compareThree');
-        await page.waitForSelector('#compare-table');
+        await page.waitForSelector('#modal[open] #compare-table');
         assert.equal(await page.locator('#compare-table thead th').count(), 4);
+        assert.equal(await page.textContent('#compare-table caption'), 'Selected plans · 2027');
+        assert.equal(await page.getByRole('rowheader', { name: 'Monthly premium', exact: true }).count(), 1);
         await page.check('#differences');
         assert.ok(await page.locator('#compare-table .different:visible').count());
         await check('comparison');
-        if (serviceBook) await page.keyboard.press('Escape');
-        else await page.click('#clearSelection');
+        if (!serviceBook) {
+          await page.click('#sharePicks');
+          assert.match(await page.inputValue('#picksUrl'), /TX/);
+        }
+        await page.keyboard.press('Escape');
+        await page.waitForSelector('#modal', { state: 'hidden' });
+        if (!serviceBook) {
+          await page.waitForSelector('.shopping-results #sideBySide table');
+          await page.click('#clearSelection');
+        }
         await page.locator('.best .estimate-plan').first().click();
         await page.waitForSelector('#my-benefits .plan-key-stats');
         await check('details');
         await page.click('#household-offline');
         await page.waitForSelector('#modal[open] #transfer-household');
+        await page.waitForSelector('#modal #offlineTools summary');
         await page.click('#modal [data-transfer] > summary');
         await page.fill('#modal [data-unlock]', 'example');
         await check('offline');

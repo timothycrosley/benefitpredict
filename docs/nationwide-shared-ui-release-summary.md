@@ -4,7 +4,8 @@ December 22, 2026 · Local branch `nationwide-shared-ui` · Base `2b5c81a3d`
 
 The calculator runs in all 50 states and DC. All 3,143 county and county-equivalent
 routes resolve to the same application entry. King and Harris use one layout
-for shopping, the selected plan, cost estimates and provider search. **Current negotiated price coverage remains
+for shopping, the selected plan, cost estimates, provider search and the
+secondary tools described below. **Current negotiated price coverage remains
 partial.** The [51-market tracker](nationwide-shared-ui.md) separates what the
 interface can do from the evidence available in each market.
 
@@ -33,10 +34,17 @@ Keep this change local until the owner approves sharing it.
 | --- | --- |
 | Application | [Entry](../site/app/entry.js) mounts [one workspace](../site/app/application.js). It owns the header, household editor, examples, keyboard navigation, mobile shortcuts and selected-plan controls. The directory, county and ZIP paths retain existing links and aliases. The 3,104 non-Washington stubs load a single catalog template. The 39 existing Washington pages keep their installation scopes and load the same versioned entry. |
 | Calculations | [Common functions](../site/app/engine.js) handle premium bands, poverty guidelines, benchmark credits, deductibles, copays, coinsurance and annual totals. Source rules resolve rating tiers, plan variants, exceptions and family accumulators. The [featured plan](../site/app/plan-view.js) distinguishes premium-only and care-inclusive estimates. Missing costs stay out of comparable totals. |
-| Source panels | The former standalone scripts [app.js](../site/wa/king/app.js) and [national.js](../site/us/national.js) now attach to that workspace. They still own the source-specific forms and calculation rules. The [plan views](../site/app/plan-view.js) render sorting, priorities, expandable rows, price ranges, the estimate selector and claim lines. The [directory](../site/app/directory.js) renders the common search fields, map controls and result rows. Both share [responsive layout rules](../site/app/layout.css). Service books supply Apple Health, workplace, clinic, cash and detailed bill views. Catalogs supply benefit tables, drug and document tools, state guides and historical controls. New common behaviors belong in `site/app/`. Preserve Washington's [AI guide](../site/wa/llms.txt) and [MCP setup](../site/wa/ai/) with their existing scope. |
+| Source panels | The former standalone scripts [app.js](../site/wa/king/app.js) and [national.js](../site/us/national.js) now attach to that workspace. They adapt the available evidence, source-specific inputs and calculation rules to shared components. The [plan views](../site/app/plan-view.js) render sorting, priorities, expandable rows, price ranges, the estimate selector and claim lines. The [directory](../site/app/directory.js) renders the common search fields, map controls and result rows. Both share [responsive layout rules](../site/app/layout.css). Service books supply Apple Health, workplace, clinic, cash and detailed bill views. Catalogs supply plan benefits, drug lists, documents, state guides and historical records. New common behaviors belong in `site/app/`. Preserve Washington's [AI guide](../site/wa/llms.txt) and [MCP setup](../site/wa/ai/) with their existing scope. |
+| Coverage and plan tools | [Programs](../site/app/programs.js) renders income screening, program choices and side-by-side comparisons. Apple Health and state Medicaid handbooks supply different evidence. [Tools](../site/app/tools.js) mounts the same prescription search, formulary results and document browser, with available years and insurer links supplied by each source. |
+| Details and dialogs | [Plan details](../site/app/secondary.js) supplies the summary, benefits, guide actions and comparison table with difference and print controls. [Dialogs](../site/app/dialogs.js) manages one native dialog for comparisons, privacy, transfer and offline use. Closing it restores the live controls and clears sensitive transfer fields. Shortlist sharing, Washington renewal scenarios, Medicare and hospital cash prices remain available where supported. |
 | Evidence | [Release loader](../site/app/releases.js) validates pinned catalog, index and price bytes, bounds decoded caches and rejects stale results. Lookup joins plan, year, service area, county, network and provider within one release. The shared procedure vocabulary supports code search. A price can be applied to a bill only by choice. |
 | Privacy | [Consent](../site/app/privacy.js) saves locally by default. Opting out clears saved households and comparisons across counties and retains the opt-out flag. Federal eligibility answers stay out of storage and shared links. An explicit install uses an encrypted fragment and a separate, restricted key for at most ten minutes. The standalone app checks the county and absence of a saved household. Key deletion and encrypted file import remain available. |
 | Offline | A saved county includes the calculator and selected catalog. A failed replacement retains the previous copy. Optional guides, maps, providers, price searches and updates may need connectivity. Saved plan files and household data have separate lifecycles. |
+
+A featured plan keeps its actions and appears once in the results. Filtering
+or reordering the list updates which plan is featured. Both bill views subtract
+a positive plan contribution with a leading minus sign (for example, `-$14.35`).
+Zero stays unsigned.
 
 The [state and county selectors](../site/app/location.js) use the public state
 list and each source's area names. Washington reads its county directory and
@@ -92,9 +100,11 @@ from missing data. No browser access to private Hugging Face staging is needed.
 ## Visual review
 
 Open the [King and Harris comparison](../build/shared-ui/unify/comparison/index.html)
-on the review workstation. It includes 20 local Chromium screenshots of the
-start page, plan shopping, selected plan, estimate and Find care at desktop
-and phone widths. The [desktop pair](../build/shared-ui/unify/comparison/home-pair.png)
+on the review workstation. It includes 52 local Chromium screenshots at desktop
+and phone widths. The 13 tasks cover the start page, shopping, selected plan,
+estimate, Find care, eligibility, public programs, benefits, prescriptions,
+documents, [comparison](../build/shared-ui/unify/comparison/compare-pair.png),
+privacy and offline transfer. The [desktop pair](../build/shared-ui/unify/comparison/home-pair.png)
 and [phone pair](../build/shared-ui/unify/comparison/shopping-pair.png) show
 where the default estimates differ. King starts with seven example services
 from its service book. Harris starts with premiums only. Add care before
@@ -109,8 +119,10 @@ spending. It checks mobile category browsing, visible search results after
 resizing, placement of the estimate and matching distance options.
 The [market workflows](../tests/state-workflows.cjs)
 check the shared controls and responsive behavior in one area per market.
-The panels for individual benefit rules, source documents and local coverage
-programs still use specialized forms. These checks do not cover every possible
+The King and Harris checks also exercise public programs, drug searches,
+document browsing without changing the selected plan, benefit details,
+comparison dialogs, privacy and transfer cleanup. Source-specific rules and
+documents determine which sections appear. These checks do not cover every
 household, plan and county combination.
 
 ### Earlier baseline captures
@@ -150,19 +162,20 @@ and [after](../build/shared-ui/verified/metrics.jsonl).
 ## Verification
 
 All required checks passed locally. Results are in
-[`build/shared-ui/unify/final-review/`](../build/shared-ui/unify/final-review/). The browser server
+[`build/shared-ui/unify/secondary-review/`](../build/shared-ui/unify/secondary-review/). The browser server
 used the existing hydrated data with `python3 scripts/wa_site_r2.py serve --port 8123`.
 
 | Command | Result |
 | --- | --- |
-| `python3 scripts/check_pages.py` | Frozen snapshot intact. 981,238,759 bytes within the 1,068,000,000-byte project budget. |
+| `python3 scripts/check_pages.py` | Frozen snapshot intact. 981,218,881 bytes within the 1,068,000,000-byte project budget. |
 | `.venv/bin/python -B scripts/build_procedure_vocab.py --validate --require-scanner` | 284 concepts passed the full wording check. |
 | `node --test tests/*.test.mjs` | 464 passed, zero skipped. |
 | `uv run --with pytest pytest -q` | 435 passed, zero skipped. This workstation includes pre-existing local pipeline tests. `BP_STANDARD_READER` pointed to the existing binary for two optional fixture checks. A clean checkout has fewer tests. |
 | `node tests/browser.cjs` | Passed. Washington desktop, phone, accessibility and recovery. |
 | `node tests/national-browser.cjs` | Passed. Comparison, historical paths, aliases, mixed coverage, location changes, guide loading and accessibility. |
-| `node tests/state-workflows.cjs` | Passed. All 51 markets, keyboard controls and every primary mode at 360, 768 and 1360 pixels. |
+| `node tests/state-workflows.cjs` | Passed. All 51 markets, keyboard controls, primary modes, income screening controls, prescriptions and plan documents at 360, 768 and 1360 pixels. |
 | `node tests/offline-browser.cjs` | Passed. Offline files, saved plans, reimport and calculation parity. |
+| `node tests/shared-browser.cjs` | Passed without a pricing mirror. The [browser workflow](../.github/workflows/browser.yml) now runs this suite in CI. |
 
 Additional local checks passed.
 
@@ -171,7 +184,7 @@ Additional local checks passed.
   They covered mixed households, state changes, request privacy, opt-out,
   installation across profiles, county restrictions, offline recovery, blocked
   guides, malformed responses, exact and inferred historical matches.
-- [Nine supplementary suites](../build/shared-ui/unify/final-review-extra/status) exercised
+- [Nine supplementary suites](../build/shared-ui/unify/secondary-review-extra/status) exercised
   empty households, QR scanning, handoff, prices, offline use, installation,
   cash, updates and Medicare on a separate loopback server with local data.
 - [Catalog audit](../build/shared-ui/pilot/release-audit.log) and

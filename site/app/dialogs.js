@@ -26,8 +26,8 @@ export function mountDialog() {
     dialog.scrollTop = 0;
     return content;
   }
-  function present(title, panels, expand = [], reveal = []) {
-    modal(title, '');
+  function present(title, panels, { expand = [], reveal = [], intro = '' } = {}) {
+    modal(title, intro);
     const positions = panels.map(panel => {
       const marker = document.createComment('dialog panel');
       panel.before(marker);
@@ -51,7 +51,19 @@ export function mountDialog() {
       for (const moveBack of positions) moveBack();
     };
   }
-  return { modal, present };
+  function compare(year, { intro, controls = [] }) {
+    present(`Compare ${year} plans`, controls, { intro });
+  }
+  function offline({ instructions = '', panels = [] } = {}) {
+    const plan = $('offlineTools');
+    // Some coverage types only support a household or county download.
+    const available = plan.getClientRects().length > 0;
+    present('Download for offline use', available ? [plan, ...panels] : panels, {
+      intro: instructions,
+      expand: available && !instructions ? [plan] : [],
+    });
+  }
+  return { modal, present, compare, offline };
 }
 
 export function privacyControls({ checked = false, description, additional = '' }) {

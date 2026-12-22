@@ -1,4 +1,4 @@
-import { planSummary, planGuides, benefitDisclosure, benefitRows, comparisonRow, comparisonTable, bindComparison } from '../app/secondary.js?v=f6489fe1f9';
+import { planSummary, planGuides, benefitDisclosure, benefitRows, comparisonRow, comparisonTable, bindComparison } from '../app/secondary.js?v=b512baefb7';
 import { offlineControls } from '../app/catalog-offline.js?v=c9a01cb125';
 import { stateOptions, routeInput, countyRoute } from '../app/location.js?v=ca7a05b4ab';
 import { featuredPlan, rangeBar, planControls, priceLegend, estimatePlan, planListing, claimHeader, claimLines, planShare, amountOwed, priorityOptions } from "../app/plan-view.js?v=eb031ed45e";
@@ -6,7 +6,7 @@ import { billSplitBar, spendingJourney } from '../wa/king/visuals.js?v=6fa2d576a
 import { marketplaceRelease, countyCatalog, requestScope } from '../app/releases.js?v=f735d09798';
 import { priceSearch } from '../app/price-search.js?v=e5eb2f1a56';
 import { guessBenefitRow } from '../wa/king/code-lookup.js?v=cd3201b405';
-import { catalogHousehold } from '../app/catalog-household.js?v=defc892098';
+import { catalogHousehold } from '../app/catalog-household.js?v=34ae9cbdd1';
 import { savingAllowed } from '../app/privacy.js?v=297f80c86f';
 import { showMedicaid } from './medicaid.mjs?v=fc51573613';
 import { householdPanel } from './household.js?v=1158673b84';
@@ -106,8 +106,7 @@ $('shop-different-plan').onclick = () => {
 };
 $('go-estimate-costs').onclick = () => openBill(chosenPlan);
 $('household-offline').onclick = () => {
-  const plan = $('offlineTools');
-  app.present('Download for offline use', [plan, $('offline-area'), $('transfer-household')], [plan]);
+  app.offline({ panels: [$('offline-area'), $('transfer-household')] });
 };
 const homeZips = zipPicker($);
 const offlineArea = offlineControls($('offline-area'));
@@ -2215,8 +2214,7 @@ function render() {
     selected = new Set(sorted.slice(0, 3).map(row => row.plan.id));
     onlySelected = true;
     render();
-    $('compare').focus({ preventScroll: true });
-    $('selection').scrollIntoView({ block: 'start' });
+    openComparison();
   };
   const withBenefits = sorted.find((row) => Object.keys(row.plan.benefits).length);
   $('custom').disabled = !withBenefits;
@@ -2378,7 +2376,7 @@ function compareColumns(rows, scenario) {
     lines.push(comparisonRow(label, rows.map(format)));
   }
   line('Annual estimate', r => r.total == null ? 'Incomplete' : amount(r.total / 100));
-  line('Premium / month', r => r.premium == null ? 'Quote needed' : monthly(r.premium));
+  line('Monthly premium', r => r.premium == null ? 'Quote needed' : monthly(r.premium));
   if (scenario !== -1) line('Care', r => r.care == null ? 'Incomplete' : cents.format(r.care));
   if (rows.some(r => r.reward?.credit)) line('Estimated rewards', r => monthly(r.reward?.credit || 0));
   line('Medical deductible', r => amount(r.ded));
@@ -2389,10 +2387,10 @@ function compareColumns(rows, scenario) {
   for (const service of benefits) line(service, ({ plan }) => plan.benefits?.[service] == null
     ? 'Check plan' : [benefitLabel(plan, service, plan.benefits[service]), limitNote(plan.limits?.[service])].filter(Boolean).join(' · '));
   box.innerHTML = comparisonTable({
-    titles: rows.map(row => row.plan.name), caption: 'Selected plans · ' + yearNow, rows: lines.join(''),
+    year: yearNow, titles: rows.map(row => row.plan.name), rows: lines.join(''),
   });
   bindComparison(box);
-  box.append(element('p', 'Scroll across for more plans. Details, price sources and coverage limits appear below.', 'hint'));
+  box.append(element('p', 'Open a plan in the results for details, price sources and coverage limits.', 'hint'));
 }
 
 function showSelections() {
@@ -2404,12 +2402,25 @@ function showSelections() {
   $('compareThree').hidden = selected.size > 0 || $('compareThree').disabled;
   $('compare').textContent = onlySelected ? 'Back to results' : 'Compare selected (' + selected.size + ')';
 }
+// Only an explicit comparison opens a dialog. Reopening a saved shortlist
+// keeps the inline view, with the same live table and sharing actions.
+function openComparison() {
+  if (!$('sideBySide').hidden) app.compare(yearNow, {
+    controls: [$('sideBySide'), $('selection'), $('sharePanel')],
+  });
+}
+function closeComparison() {
+  if ($('sideBySide').closest('dialog[open]')) $('modal').close();
+}
 $('compare').onclick = () => {
+  if (onlySelected) closeComparison();
   onlySelected = !onlySelected;
   limit = onlySelected ? selected.size : 12;
   render();
+  if (onlySelected) openComparison();
 };
 $('clearSelection').onclick = () => {
+  closeComparison();
   onlySelected = false;
   selected.clear();
   render();
@@ -3564,7 +3575,7 @@ $('toggleHistorical').onclick = () => {
 
 $('privacyLink').onclick = () => {
   const settings = $('saved');
-  app.present('Your privacy', [settings], [settings]);
+  app.present('Your privacy', [settings], { expand: [settings] });
 };
 // Use the existing county price lookup, only after a person requests it.
 for (const [label, query] of [
