@@ -176,7 +176,7 @@ SERVICES: list[Service] = [
     _s("pap", "Pap smear lab test", "women", "preventive", "lab", "88175", words="cervical cancer screening", preventive=True, per="test", pos=("81", "11")),
     # Skin & allergy
     _s("biopsy", "Skin biopsy", "skin", "surgery", "skin", "11102", words="mole cancer dermatologist", note="The lab that reads the sample bills separately.", visit="specialist"),
-    _s("freeze", "Wart or skin spot freeze", "skin", "surgery", "skin", "17000", words="cryotherapy liquid nitrogen actinic keratosis dermatologist", visit="specialist"),
+    _s("freeze", "Premalignant skin spot freeze", "skin", "surgery", "skin", "17000", words="cryotherapy liquid nitrogen actinic keratosis dermatologist", visit="specialist"),
     _s("mole", "Mole or cyst removal", "skin", "surgery", "skin", "11402", words="excision dermatologist", visit="specialist"),
     _s("allergy_test", "Allergy skin test (40 pricks)", "skin", "allergy", "allergy", "95004*40", words="pollen dust food environmental", per="test"),
     _s("allergy_shot", "Allergy shot", "skin", "allergy", "allergy", "95115", words="immunotherapy injection"),

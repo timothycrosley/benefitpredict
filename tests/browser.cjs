@@ -45,6 +45,193 @@ async function checkCareSearch(page, mode) {
   assert.ok(await categories.isVisible());
 }
 
+async function checkProcedureSearch(browser) {
+  const { gzipSync } = require("node:zlib");
+  const fixtureIndex = gzipSync(Buffer.from(JSON.stringify({
+    codes: {
+      "87880": "g_micro", "87651": "g_micro", "87070": "g_micro",
+      "87804": "g_micro", "90686": "g_vax", "87631": "g_micro",
+      "J0897": "g_drug", "73721": "g_img", "70551": "g_img", "70553": "g_img",
+      "71250": "g_img", "71260": "g_img", "A7035": "g_dme", "A7036": "g_dme", "E0601": "g_dme",
+      "45378": "g_proc", "17000": "g_legacy_wart", "17110": "g_proc",
+    },
+    groups: {
+      g_micro: { name: "Microbiology tests · E", part: "p1" },
+      g_vax: { name: "Immunization or injection · A", part: "p1" },
+      g_drug: { name: "Medication administered by a provider", part: "p1" },
+      g_img: { name: "Diagnostic imaging · A", part: "p1" },
+      g_dme: { name: "Home medical equipment", part: "p1" },
+      g_proc: { name: "Outpatient procedure · A", part: "p1" },
+      g_legacy_wart: { name: "Wart or skin spot freeze", part: "p1" },
+    },
+    networks: { regence: { date: "2026-12-01", link: "verified" } },
+  })));
+
+  const page = await browser.newPage({ viewport: { width: 1280, height: 820 }, reducedMotion: "reduce" });
+  page.setDefaultTimeout(6000);
+  try {
+    await page.route("**/releases/wa-*/WA/index.json.gz", r => r.fulfill({
+      status: 200,
+      contentType: "application/gzip",
+      body: fixtureIndex,
+    }));
+    await page.goto(origin + "/wa/king/");
+    await page.waitForSelector("#status", { state: "hidden" });
+
+    for (const [mode, inputSel, listSel] of [
+      ["have", "#have-q", "#have-picker .options"],
+      ["choose", "#choose-q", "#choose-picker .options"],
+    ]) {
+      await page.click(`[data-mode=${mode}]`);
+      await page.fill(inputSel, "strep");
+      await page.waitForSelector(`${listSel} [data-r2-code="87880"]`);
+      const strepItems = await page.locator(`${listSel} li button`).allInnerTexts();
+      assert.ok(strepItems.slice(0, 3).some(t => /87880/.test(t)), `${mode}: expected 87880 in top 3 for strep, got ${strepItems.slice(0, 4).join(" | ")}`);
+      assert.ok(strepItems.slice(0, 3).some(t => /87651/.test(t)), `${mode}: expected 87651 in top 3 for strep, got ${strepItems.slice(0, 4).join(" | ")}`);
+      assert.ok(!strepItems.some(t => /CPAP/i.test(t)), `${mode}: strep must not return CPAP equipment, got ${strepItems.join(" | ")}`);
+
+      await page.fill(inputSel, "flu");
+      await page.waitForSelector(`${listSel} [data-r2-code="87804"]`);
+      const fluItems = await page.locator(`${listSel} li button`).allInnerTexts();
+      const idx87804 = fluItems.findIndex(t => /87804/.test(t));
+      const idxFluox = fluItems.findIndex(t => /Fluoxetine/i.test(t));
+      assert.ok(idx87804 >= 0 && idx87804 < 5, `${mode}: expected Rapid flu swab test (87804) in top 5 for flu, got index ${idx87804}`);
+      assert.ok(idxFluox === -1 || idx87804 < idxFluox, `${mode}: 87804 must rank above Fluoxetine for flu`);
+
+      await page.fill(inputSel, "knee mri with contrast");
+      const contrastItems = await page.locator(`${listSel} li button`).allInnerTexts();
+      assert.ok(!contrastItems.some(t => /73721|without contrast/i.test(t)), `${mode}: knee mri with contrast must exclude without-contrast 73721`);
+
+      await page.fill(inputSel, "brain mri with and without contrast");
+      await page.waitForSelector(`${listSel} [data-r2-code="70553"]`);
+
+      // Exact code 45378 preserves independent billing lookup alongside curated Screening colonoscopy.
+      await page.fill(inputSel, "45378");
+      await page.waitForSelector(`${listSel} [data-r2-code="45378"]`);
+      const c45378First = await page.locator(`${listSel} li button`).first().innerText();
+      assert.match(c45378First, /45378/, `${mode}: exact code 45378 must surface independent lookup first, got ${c45378First}`);
+
+      // Exact code 17000 preserves Premalignant skin spot freeze first, and wart excludes 17000.
+      await page.fill(inputSel, "17000");
+      await page.waitForSelector(`${listSel} [data-r2-code="17000"]`);
+      const c17000First = await page.locator(`${listSel} li button`).first().innerText();
+      assert.match(c17000First, /Premalignant/i, `${mode}: exact code 17000 must surface premalignant freeze first, got ${c17000First}`);
+
+      await page.fill(inputSel, "wart");
+      await page.waitForSelector(`${listSel} [data-r2-code="17110"]`);
+      const wartItems = await page.locator(`${listSel} li button`).allInnerTexts();
+      assert.ok(!wartItems.some(t => /17000|Wart or skin spot freeze/i.test(t)), `${mode}: wart must not return 17000, got ${wartItems.join(" | ")}`);
+
+      // CPAP search inherits priority so CPAP machine ranks #1 ahead of accessories.
+      await page.fill(inputSel, "cpap");
+      const cpapFirst = await page.locator(`${listSel} li button`).first().innerText();
+      assert.match(cpapFirst, /CPAP machine/i, `${mode}: cpap must rank CPAP machine #1, got ${cpapFirst}`);
+
+      await page.fill(inputSel, "J0897");
+      if (mode === "choose") {
+        const disabledBtn = page.locator(`${listSel} li button[disabled]`).first();
+        assert.ok(await disabledBtn.isVisible(), "choose: J0897 must be disabled as Unit price only");
+        assert.match(await disabledBtn.innerText(), /Unit price only/);
+      } else {
+        assert.ok(await page.locator(`${listSel} [data-r2-code="J0897"]`).isVisible(), "have: J0897 must remain selectable for unit lookup");
+      }
+    }
+
+    // Repeated search after adding 87880 to expected care must NOT duplicate the billing code.
+    const fixturePlans = gzipSync(Buffer.from(JSON.stringify({
+      2027: { plans: [{ id: "PLAN1", network: "regence" }] },
+      providers: [["Seattle Clinic", "Seattle", 1]],
+      referrals: {},
+    })));
+    const fixturePart = gzipSync(Buffer.from(JSON.stringify({
+      "87880": [[0, "regence", "negotiated", "professional", "", [2500]]],
+    })));
+    await page.route("**/releases/wa-*/WA/king/plans.json.gz", r => r.fulfill({ status: 200, contentType: "application/gzip", body: fixturePlans }));
+    await page.route("**/releases/wa-*/WA/king/p1.json.gz", r => r.fulfill({ status: 200, contentType: "application/gzip", body: fixturePart }));
+    await page.click("[data-mode=choose]");
+    await page.fill("#choose-q", "87880");
+    await page.click('#choose-picker .options [data-r2-code="87880"]');
+    await page.waitForSelector('#cart [data-line="code:87880"]');
+    await page.fill("#choose-q", "flu");
+    await page.fill("#choose-q", "87880");
+    const repeat87880 = await page.locator("#choose-picker .options li button").allInnerTexts();
+    assert.equal(repeat87880.length, 1, `expected single 87880 row after adding to care, got ${repeat87880.join(" | ")}`);
+    assert.match(repeat87880[0], /✓ 1/);
+  } finally {
+    await page.close();
+  }
+
+  // Failed & delayed R2 index loads must preserve static vocabulary search and never regress to legacy labels or screening-only 45378.
+  const offlinePage = await browser.newPage({ viewport: { width: 1280, height: 820 }, reducedMotion: "reduce" });
+  offlinePage.setDefaultTimeout(6000);
+  try {
+    let releaseDelayed;
+    const delayedGate = new Promise(resolve => { releaseDelayed = resolve; });
+    await offlinePage.route("**/releases/wa-*/WA/index.json.gz", async r => {
+      await delayedGate;
+      await r.abort();
+    });
+    await offlinePage.goto(origin + "/wa/king/");
+    await offlinePage.waitForSelector("#status", { state: "hidden" });
+    await offlinePage.click("[data-mode=have]");
+
+    // While index is still delayed/loading, strep already returns 87880 & 87651 with loading indicator.
+    await offlinePage.fill("#have-q", "strep");
+    await offlinePage.waitForSelector('#have-picker .options [data-r2-code="87880"]');
+    const loadingText = await offlinePage.locator('#have-picker .options [data-r2-code="87880"]').innerText();
+    assert.match(loadingText, /Checking local prices/);
+
+    // Once index load fails, results remain searchable with clear unavailable-prices status.
+    releaseDelayed();
+    await offlinePage.waitForFunction(() => /Local prices unavailable/.test(document.querySelector("#have-picker .options")?.innerText || ""));
+
+    await offlinePage.fill("#have-q", "45378");
+    const offline45378First = await offlinePage.locator("#have-picker .options li button").first().innerText();
+    assert.match(offline45378First, /45378/, `offline 45378 must still show independent lookup first, got ${offline45378First}`);
+
+    await offlinePage.fill("#have-q", "wart");
+    const offlineWart = await offlinePage.locator("#have-picker .options li button").allInnerTexts();
+    assert.ok(offlineWart.some(t => /17110/.test(t)), `offline wart must still show 17110, got ${offlineWart.join(" | ")}`);
+    assert.ok(!offlineWart.some(t => /17000|Wart or skin spot freeze/i.test(t)), `offline wart must never show legacy 17000, got ${offlineWart.join(" | ")}`);
+
+    await offlinePage.fill("#have-q", "17000");
+    const offline17000 = await offlinePage.locator("#have-picker .options li button").allInnerTexts();
+    assert.ok(!offline17000.some(t => /Wart or skin spot freeze/i.test(t)), `offline 17000 must never show legacy wart label, got ${offline17000.join(" | ")}`);
+  } finally {
+    await offlinePage.close();
+  }
+
+  // Delayed-to-loaded transition when a known service (99406) has no published WA prices: must stay visible, never fall back to CPAP, and disable adding in Choose a plan.
+  const partialPage = await browser.newPage({ viewport: { width: 1280, height: 820 }, reducedMotion: "reduce" });
+  partialPage.setDefaultTimeout(6000);
+  try {
+    let releaseIndex;
+    const indexGate = new Promise(resolve => { releaseIndex = resolve; });
+    await partialPage.route("**/releases/wa-*/WA/index.json.gz", async r => {
+      await indexGate;
+      await r.fulfill({ status: 200, contentType: "application/gzip", body: fixtureIndex });
+    });
+    await partialPage.goto(origin + "/wa/king/");
+    await partialPage.waitForSelector("#status", { state: "hidden" });
+    await partialPage.click("[data-mode=choose]");
+    await partialPage.fill("#choose-q", "quit-smoking counseling");
+    await partialPage.waitForSelector('#choose-picker .options [data-r2-code="99406"]');
+    assert.match(await partialPage.locator('#choose-picker .options [data-r2-code="99406"]').innerText(), /Checking local prices/);
+
+    // Once the index finishes loading without 99406, 99406 stays #1 with "No published WA prices" and disabled "No WA prices" button.
+    releaseIndex();
+    await partialPage.waitForFunction(() => /No published WA prices/.test(document.querySelector("#choose-picker .options")?.innerText || ""));
+    const firstChoose = await partialPage.locator("#choose-picker .options li button").first().innerText();
+    assert.match(firstChoose, /Quit-smoking counseling/);
+    assert.match(firstChoose, /99406/);
+    assert.match(firstChoose, /No WA prices/);
+    assert.ok(await partialPage.locator("#choose-picker .options li button").first().isDisabled());
+    assert.doesNotMatch(firstChoose, /CPAP/i);
+  } finally {
+    await partialPage.close();
+  }
+}
+
 async function checkCounties(browser) {
   const page = await browser.newPage({viewport:{width:375,height:820}});
   page.setDefaultTimeout(7000);
@@ -704,6 +891,7 @@ async function exercise(browser, width, colorScheme) {
       await home.waitForURL(origin+"/");
       await home.close();
     }
+    await checkProcedureSearch(browser);
     await checkCounties(browser);
     for (const width of [1280, 390]) await checkHouseholdSelection(browser, width);
     for (const width of [1280, 390]) await checkPregnancyNotice(browser, width);

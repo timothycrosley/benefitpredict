@@ -1,5 +1,5 @@
 // Saved care belongs to one person. Never persist positional clinic or provider IDs.
-import {createCodeReader, parseCodeQuery} from './code-lookup.js?v=a866a37365';
+import {createCodeReader, getProcedureInfo, parseCodeQuery} from './code-lookup.js?v=24d37cd0e0';
 
 const cents = amount => Math.round(amount * 100);
 const valid = n => Number.isSafeInteger(n) && n > 0;
@@ -31,7 +31,12 @@ export function clinicWatch(plan,year,item,provider,rate) {
 }
 export function codeWatch(plan,year,code,row) {
   if (!row || row.basis!=='negotiated' || !valid(cents(row.minPrice))) return null;
-  return {type:'code',plan:plan.id,year,network:row.network,service:code,label:'Billing code '+code,
+  const info = getProcedureInfo(code);
+  const qualifiers = [info?.unit, info?.scope].filter(Boolean).join(', ');
+  const label = info
+    ? `${info.name}${qualifiers ? ` [${qualifiers}]` : ''} (${code})`
+    : 'Billing code ' + code;
+  return {type:'code',plan:plan.id,year,network:row.network,service:code,label,
     unit:JSON.stringify([row.city,row.basis,row.role,row.mode]),provider:row.name,price:cents(row.minPrice)};
 }
 

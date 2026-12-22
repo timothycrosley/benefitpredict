@@ -6,6 +6,7 @@ export function searchText(text) {
   return String(text || "")
     .toLowerCase()
     .replace(/['’]/g, "")
+    .replace(/&/g, " and ")
     .replace(/(\d+(?:\.\d+)?)\s*(mcg|mg|ml|g)\b/g, (_, dose, unit) => dose.replace(".", "point") + unit);
 }
 
@@ -71,7 +72,7 @@ const SYMPTOM_SYNONYMS = [
   { phrases: ["bloodwork", "blood work", "blood test", "labs", "lab work"], ids: ["panel", "cbc", "cmp", "lipid", "a1c", "tsh", "vitd", "b12", "ferritin"] },
   { phrases: ["mental health", "counseling", "counselor", "psychologist", "depression", "anxiety", "adhd"], ids: ["therapy", "therapy60", "therapy_new", "psych", "psych_new"] },
   { phrases: ["pregnant", "pregnancy", "prenatal", "maternity", "obgyn", "baby"], ids: ["birth", "csection", "us_early", "us_20wk", "breast_pump"] },
-  { phrases: ["skin", "rash", "dermatology", "dermatologist", "wart", "cyst"], ids: ["biopsy", "freeze", "mole", "allergy_test", "specialist"] },
+  { phrases: ["skin", "rash", "dermatology", "dermatologist", "cyst"], ids: ["biopsy", "freeze", "mole", "allergy_test", "specialist"] },
   { phrases: ["sleep apnea", "snoring"], ids: ["cpap_kit", "cpap_machine", "bipap"] },
   { phrases: ["broken bone", "fracture", "sprain", "ankle", "foot pain", "hand pain", "wrist pain"], ids: ["xray_foot", "xray_hand", "boot", "crutches", "wrist_brace", "urgent"] },
   { phrases: ["std", "sti", "sexual health"], ids: ["sti", "urine", "pcp"] },
@@ -115,44 +116,129 @@ export function synonymIdsForQuery(query) {
   return hits;
 }
 
-export function searchServices(query, group, itemList, groupNames = {}) {
-  const words = searchText(query).split(/[^a-z0-9]+/).filter(Boolean);
+const PREFIX_STOP_WORDS = new Set(["with", "from", "into", "over", "only", "most", "some", "less", "more"]);
+
+export function extractContrastQualifier(normQuery) {
+  const q = String(normQuery || "").replace(/\b(?:no|non)\s+contrast\b|\bnoncontrast\b/g, "without contrast");
+  if (/\b(?:with and without|without and with)\s+contrast\b/.test(q)) return "with_and_without";
+  if (/\bwithout\s+contrast\b/.test(q)) return "without";
+  if (/\bwith\s+contrast\b/.test(q)) return "with";
+  return "";
+}
+
+export function contrastCompatible(queryContrast, itemContrast) {
+  if (!queryContrast) return true;
+  if (queryContrast === "with") return itemContrast !== "without";
+  if (queryContrast === "without") return itemContrast !== "with" && itemContrast !== "with_and_without";
+  if (queryContrast === "with_and_without") return itemContrast === "with_and_without";
+  return true;
+}
+
+export function inferTextContrast(text) {
+  const norm = searchText(text).replace(/[^a-z0-9]+/g, " ").trim();
+  return extractContrastQualifier(norm);
+}
+
+/** Progressive ranked scoring for curated services on the same scale as vocabulary search. */
+export function scoreServices(query, group, itemList, groupNames = {}) {
+  const normQuery = searchText(query)
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .replace(/\b(?:no|non)\s+contrast\b|\bnoncontrast\b/g, "without contrast");
+  const words = normQuery.split(" ").filter(Boolean);
   const items = [...itemList];
   if (!words.length) {
-    return items.filter((it) => !group || it.group === group);
+    return items.filter((it) => !group || it.group === group).map((it) => ({ it, score: 0, related: false }));
   }
+  const queryContrast = extractContrastQualifier(normQuery);
+  const upperQuery = String(query || "").trim().toUpperCase();
+
   const direct = [];
+  const prefixShort = [];
+  const fuzzyHits = [];
+
+  const hasLongPrefix = (w, tokens) => w.length >= 4 && !PREFIX_STOP_WORDS.has(w) && tokens.some((t) => t.startsWith(w));
+  const hasShortPrefix = (w, tokens) => w.length >= 2 && w.length <= 3 && tokens.some((t) => t.startsWith(w));
+  const hasStrictFuzzy = (w, tokens) => w.length >= 5 && fuzzyTokenMatch(w, tokens.filter((t) => t.length >= 5));
+
   for (const it of items) {
-    const name = searchText(it.name);
-    const rest = searchText(`${it.words || ""} ${(it.codes || []).join(" ")} ${groupNames[it.group] || ""}`);
-    const nameTokens = name.split(/[^a-z0-9]+/).filter(Boolean);
-    const restTokens = rest.split(/[^a-z0-9]+/).filter(Boolean);
+    const itemContrast = it.contrast || inferTextContrast(`${it.name || ""} ${it.words || ""}`);
+    if (!contrastCompatible(queryContrast, itemContrast)) continue;
+
+    const nameNorm = searchText(it.name).replace(/[^a-z0-9]+/g, " ").trim();
+    const restNorm = searchText(`${it.words || ""} ${(it.codes || []).join(" ")} ${groupNames[it.group] || ""}`)
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
+    const nameTokens = nameNorm.split(" ").filter(Boolean);
+    const restTokens = restNorm.split(" ").filter(Boolean);
+    const allTokens = [...nameTokens, ...restTokens];
+    const nameSet = new Set(nameTokens);
+    const allSet = new Set(allTokens);
+    const itemCodes = (it.codes || []).map((c) => String(c).toUpperCase());
+
     let score = 0;
-    let matchedAll = true;
-    for (const w of words) {
-      const at = new RegExp(`(^|[^a-z0-9])${w}`);
-      if (at.test(name)) score += 3;
-      else if (at.test(rest)) score += 1;
-      else if (fuzzyTokenMatch(w, nameTokens)) score += 2;
-      else if (fuzzyTokenMatch(w, restTokens)) score += 0.7;
-      else {
-        matchedAll = false;
-        break;
-      }
+    let bucket = "direct";
+
+    if (itemCodes.includes(upperQuery)) {
+      score = 100;
+    } else if (normQuery === nameNorm) {
+      score = 92;
+    } else if (words.every((w) => allSet.has(w))) {
+      const nameHits = words.filter((w) => nameSet.has(w)).length;
+      score = Math.min(84, 70 + nameHits * 3 + (nameNorm.startsWith(normQuery) ? 5 : 0));
+    } else if (words.every((w) => allSet.has(w) || hasLongPrefix(w, allTokens))) {
+      const nameHits = words.filter((w) => nameSet.has(w) || hasLongPrefix(w, nameTokens)).length;
+      score = Math.min(65, 50 + nameHits * 3);
+    } else if (words.every((w) => allSet.has(w) || hasLongPrefix(w, allTokens) || hasShortPrefix(w, allTokens))) {
+      score = 15;
+      bucket = "short_prefix";
+    } else if (words.every((w) => allSet.has(w) || hasLongPrefix(w, allTokens) || hasStrictFuzzy(w, allTokens))) {
+      score = 20;
+      bucket = "fuzzy";
     }
-    if (matchedAll) direct.push({ it, score: score + 10 });
+
+    if (score > 0) {
+      const entry = { it, score, related: false, fuzzy: bucket === "fuzzy" };
+      if (bucket === "direct") direct.push(entry);
+      else if (bucket === "short_prefix") prefixShort.push(entry);
+      else fuzzyHits.push(entry);
+    }
   }
 
+  const seen = new Set(direct.map(({ it }) => it.id));
+  const related = [];
   const synIds = synonymIdsForQuery(query);
   if (synIds.size) {
-    const directIds = new Set(direct.map(({ it }) => it.id));
     for (const it of items) {
-      if (synIds.has(it.id) && !directIds.has(it.id)) {
-        direct.push({ it, score: 1 });
+      if (!synIds.has(it.id) || seen.has(it.id)) continue;
+      const itemContrast = it.contrast || inferTextContrast(`${it.name || ""} ${it.words || ""}`);
+      if (!contrastCompatible(queryContrast, itemContrast)) continue;
+      related.push({ it, score: 30, related: true });
+      seen.add(it.id);
+    }
+  }
+
+  const out = [...direct, ...related];
+  if (direct.length < 2 && related.length === 0) {
+    for (const entry of fuzzyHits) {
+      if (!seen.has(entry.it.id)) {
+        out.push(entry);
+        seen.add(entry.it.id);
       }
     }
   }
-  return direct.sort((a, b) => b.score - a.score).map(({ it }) => it);
+  for (const entry of prefixShort) {
+    if (!seen.has(entry.it.id)) {
+      out.push(entry);
+      seen.add(entry.it.id);
+    }
+  }
+
+  return out.sort((a, b) => b.score - a.score);
+}
+
+export function searchServices(query, group, itemList, groupNames = {}) {
+  return scoreServices(query, group, itemList, groupNames).map(({ it }) => it);
 }
 
 /** True when a query looks like a billing code or code prefix (CPT/HCPCS/MS-DRG). */

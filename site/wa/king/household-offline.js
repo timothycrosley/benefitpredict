@@ -1,8 +1,8 @@
 import { medicareUrl } from "../../medicare.js?v=82d0c44bb3";
 import { transferControls, cancelInstall } from './household-transfer.js?v=7ae840799b';
 
-import { reviewDownload, snapshot } from './coverage-changes.js?v=307f163629';
-import { rateMoney, changeText } from './saved-care.js?v=24bcff818c';
+import { reviewDownload, snapshot } from './coverage-changes.js?v=e73b4cd01e';
+import { rateMoney, changeText } from './saved-care.js?v=ebf1a8ed20';
 import { installGuide } from './install-guide.js?v=fe98db4c06';
 
 const importFields = `
@@ -12,7 +12,7 @@ const importFields = `
   <p class="small" role="status"></p>`;
 
 import { WA_DATA } from '../data-base.js?v=6d6d09de78';
-import { RELEASE } from './code-lookup.js?v=a866a37365';
+import { RELEASE } from './code-lookup.js?v=24d37cd0e0';
 
 const base = new URL('./', import.meta.url);
 const scope = new URL('./', location.href).href;

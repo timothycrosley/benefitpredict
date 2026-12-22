@@ -1,4 +1,4 @@
-import { fuzzyTokenMatch, synonymIdsForQuery } from "./care-search.js?v=7e87ab2b55";
+import { fuzzyTokenMatch, synonymIdsForQuery } from "./care-search.js?v=a5c820fc0e";
 
 // Built-in preventive immunizations merged into the service catalog if not already present.
 export const extraServices = [
