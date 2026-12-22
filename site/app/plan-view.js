@@ -126,9 +126,10 @@ export function rangeBar({ best, expected, worst, unbounded = false, premiumsOnl
 // Show a separate care-only axis when premiums are missing. Its baseline
 // describes a year with no paid visits, never an estimated premium.
 export function comparisonRange({ premium, care, limit, ...inputs }) {
-  if (!Number.isFinite(premium) && Number.isFinite(care) && !inputs.premiumsOnly) {
-    const valid = Number.isFinite(limit) && limit >= care;
-    return { best: 0, expected: care, worst: valid ? limit : null, careOnly: true };
+  if (!Number.isFinite(premium) && !inputs.premiumsOnly &&
+      (Number.isFinite(care) || Number.isFinite(limit))) {
+    const valid = Number.isFinite(limit) && (!Number.isFinite(care) || limit >= care);
+    return { best: 0, expected: Number.isFinite(care) ? care : null, worst: valid ? limit : null, careOnly: true };
   }
   return planRange({ premium, limit, ...inputs });
 }
@@ -148,10 +149,23 @@ export function comparisonScales(ranges) {
 export function drawQuoteRanges(container, rows) {
   for (const old of container.querySelectorAll('.quote-range')) old.remove();
   const scales = comparisonScales(rows.map(row => row.range));
-  for (const { output, range } of rows) {
+  const key = scales.legend(false);
+  if (key) {
+    const legend = document.createElement('section');
+    legend.className = 'quote-range quote-legend';
+    legend.setAttribute('aria-label', 'Price scale');
+    legend.innerHTML = key;
+    container.prepend(legend);
+  }
+  for (const { output, range, basis } of rows) {
     const panel = document.createElement('div');
     panel.className = 'quote-range';
     panel.innerHTML = scales.bar(range);
+    if (basis) {
+      const label = document.createElement('small');
+      label.textContent = basis;
+      panel.prepend(label);
+    }
     output.after(panel);
   }
 }

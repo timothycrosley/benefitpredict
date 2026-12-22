@@ -2439,8 +2439,19 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     assert.match(await page.textContent('#referenceResults'), /Estimated federal credit/);
     await page.click('#currentPremiums details summary');
     const quotes = page.locator('#quoteRows input');
+    await quotes.first().fill('100');
+    const current = page.locator('#quoteRows');
+    assert.ok(await current.locator('.range-scale-key').isVisible());
+    assert.match(await current.locator('.rl-least').innerText(), /1,200/);
+    assert.match(await current.locator('.rl-est').innerText(), /Care unavailable/);
+    assert.match(await current.locator('.rl-most').innerText(), /Limit unknown/);
+    assert.equal(await current.locator('.dot-expected.range-dot,.dot-worst.range-dot').count(), 0);
+    await quotes.first().fill('');
+    assert.equal(await current.locator('.range-scale-key,.cost-range').count(), 0);
     for (const [index, value] of ['100', '500', '1500', '150', '0'].entries())
       await quotes.nth(index).fill(value);
+    assert.equal(await current.locator('.range-scale-key').count(), 1);
+    assert.equal(await current.locator('.range-dot').count(), 5);
     assert.match(await page.textContent('#quoteRows'), /1,700.00.*Lowest total.*100.00 more per year/s);
     await audit();
     assert.match(await page.textContent('#standardDesigns'), /Hennepin County.*482.92.*838.97/s);
@@ -2478,6 +2489,9 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.fill('#standardDesigns .fields input:not([required])', '150');
     await page.fill('#standardDesigns .fields input[required]', '3');
     await page.locator('.designGrid input').first().fill('250');
+    assert.equal(await page.locator('.designGrid .range-scale-key:visible').count(), 2);
+    assert.match(await page.locator('.designGrid .rl-est').first().innerText(), /3,090/);
+    assert.ok(await page.locator('.designGrid .range-note').first().isVisible());
     assert.match(
       await page.locator('.designGrid > div').first().textContent(),
       /First visit could cost [$]0.*90.00.*3,090.00/,

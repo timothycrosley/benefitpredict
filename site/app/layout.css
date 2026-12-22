@@ -426,3 +426,4 @@ dl.benefit-table dd { text-align: left; }
   .range-rail .dot-worst { top: calc(50% + var(--drop) + var(--both)); }
   .range-rail .dot-best + .dot-worst { top: calc(50% + var(--lift)); }
 }
+.quote-legend { grid-column: 1 / -1; min-width: 0; }
