@@ -484,9 +484,15 @@ def build():
 
 
 if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, default=OUT)
+    destination = parser.parse_args().output
     data = build()
+    destination.mkdir(exist_ok=True, parents=True)
     print(len(data["rows"]), "references")
-    (OUT / "directory.json").write_text(
+    (destination / "directory.json").write_text(
         json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace(
             '},{"url":', '},\n{"url":'
         )
@@ -495,4 +501,4 @@ if __name__ == "__main__":
     page = OUT / "index.html"
     before, rest = page.read_text().split("<!-- guide -->")
     _, after = rest.split("<!-- /guide -->")
-    page.write_text(before + "<!-- guide -->\n" + guide() + "\n<!-- /guide -->" + after)
+    (destination / 'index.html').write_text(before + "<!-- guide -->\n" + guide() + "\n<!-- /guide -->" + after)
