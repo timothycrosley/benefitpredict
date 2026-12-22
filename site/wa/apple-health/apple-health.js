@@ -1,5 +1,5 @@
 // Apple Health (Medicaid) managed care comparison. Render functions are pure so tests can run them in Node.
-import { waJson } from "../data-base.js?v=1e1b98af6e";
+import { waJson } from "../data-base.js?v=6d6d09de78";
 export const esc = value => String(value).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];

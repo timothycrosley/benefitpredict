@@ -1,12 +1,12 @@
-import {cashChanges} from './cash-care.js?v=4e0caa2b05';
+import {cashChanges} from './cash-care.js?v=cf3a58a16a';
 // Read both directories from completed county caches. Never compare current
 // selections against saved membership bits or infer coverage from a rate.
-import { applePlan } from './apple-plan.js?v=20261218bk';
-import { coverage } from './engine.js?v=20261218bb';
+import { applePlan } from './apple-plan.js?v=00d2fc8ec6';
+import { coverage } from './engine.js?v=571ea11757';
 import { listed, storeKey } from './pharmacies.js?v=2eb709a13c';
-import { personLabel } from './people.js?v=a0e82980f0';
+import { personLabel } from './people.js?v=380c04d244';
 
-import {cachedCodes,compareWatches} from './saved-care.js?v=20261220af';
+import {cachedCodes,compareWatches} from './saved-care.js?v=24bcff818c';
 
 export async function snapshot(cache,slug) {
   const requests = await cache.keys();

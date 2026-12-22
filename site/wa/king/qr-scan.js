@@ -1,5 +1,5 @@
 import decode from './vendor/qr/decode.js';
-import {collector} from './qr-parts.js?v=20261220ak';
+import {collector} from './qr-parts.js?v=07661e81fb';
 
 export function scanSetup(slug,status,remembering,complete) {
   document.querySelector('h1').textContent = 'Scan from your computer';

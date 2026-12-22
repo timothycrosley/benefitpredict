@@ -1,9 +1,9 @@
 import { medicareUrl } from "../../medicare.js?v=82d0c44bb3";
-import { transferControls, cancelInstall } from './household-transfer.js?v=20261220ak';
+import { transferControls, cancelInstall } from './household-transfer.js?v=7ae840799b';
 
-import { reviewDownload, snapshot } from './coverage-changes.js?v=c8c397e8e6';
-import { rateMoney, changeText } from './saved-care.js?v=20261220af';
-import { installGuide } from './install-guide.js?v=20261220z';
+import { reviewDownload, snapshot } from './coverage-changes.js?v=307f163629';
+import { rateMoney, changeText } from './saved-care.js?v=24bcff818c';
+import { installGuide } from './install-guide.js?v=fe98db4c06';
 
 const importFields = `
   <label>Household file<input type="file" accept=".bp" data-file></label>
@@ -11,8 +11,8 @@ const importFields = `
   <button class="btn secondary" data-restore>Import household</button>
   <p class="small" role="status"></p>`;
 
-import { WA_DATA } from '../data-base.js?v=1e1b98af6e';
-import { RELEASE } from './code-lookup.js?v=1d4c2fe5ca';
+import { WA_DATA } from '../data-base.js?v=6d6d09de78';
+import { RELEASE } from './code-lookup.js?v=a866a37365';
 
 const base = new URL('./', import.meta.url);
 const scope = new URL('./', location.href).href;
@@ -435,7 +435,7 @@ export function householdOffline({slug, county, modal, remembering, clearRates, 
       const control = e.currentTarget;
       control.disabled = true;
       try {
-        const {phoneSetup} = await import('./qr-send.js?v=20261220ak');
+        const {phoneSetup} = await import('./qr-send.js?v=ba1631ef90');
         if (dialog.isConnected && dialog.closest('dialog').open && remembering() && !controller)
           phoneSetup({modal,slug,options,downloadChoices,persist});
       } catch {
