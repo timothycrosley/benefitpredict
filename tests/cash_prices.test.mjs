@@ -4,6 +4,7 @@ import fs from "node:fs";
 import test from "node:test";
 import { cashComparison, collectLocalCash } from "../site/wa/king/hospital-prices.js";
 import { cashPart, createCodeReader } from "../site/wa/king/code-lookup.js";
+import { cashExample, uninsuredFallback } from "../site/wa/king/cash-alternatives.js";
 
 const sampleHospitalRates = {
   hospitals: {
@@ -146,4 +147,91 @@ test("createCodeReader.lookupCash fetches a 16-way privacy shard without transmi
     fetchImpl: async () => new Response("not found", { status: 404 }),
   });
   assert.equal(await missingReader.lookupCash("69210"), null);
+});
+
+test("cashExample preserves published hospital cash for vaccines and uses partial CDC dose fallback only when absent", () => {
+  const cash = {
+    hospitals: {
+      king: [
+        {
+          id: "valleymed",
+          name: "UW Medicine Valley Medical Center",
+          updated: "2026-12-11",
+          source: "https://www.valleymed.org/mrf.csv",
+          cash: { "90686": 1540 },
+        },
+      ],
+    },
+    vaccines: {
+      flu_shot: {
+        code: "90686",
+        low: 20.49,
+        high: 21.08,
+        source: "CDC Adult Vaccine Price List (private-sector dose cost; pharmacy/clinic administration fee may be extra)",
+        url: "https://www.cdc.gov/vaccines-for-children/php/awardees-grantees-clients/vaccine-price-list.html",
+      },
+      covid_shot: {
+        code: "91320",
+        low: 141.8,
+        high: 202.11,
+        source: "CDC Adult Vaccine Price List (private-sector dose cost; pharmacy/clinic administration fee may be extra)",
+        url: "https://www.cdc.gov/vaccines-for-children/php/awardees-grantees-clients/vaccine-price-list.html",
+      },
+    },
+  };
+  // Published hospital cash price must NOT be displaced by CDC dose estimate.
+  const flu = cashExample({ id: "flu_shot", group: "doctor", codes: ["90686"] }, "king", null, cash);
+  assert.equal(flu.label, "UW Medicine Valley Medical Center");
+  assert.equal(flu.low, 15.4);
+  assert.equal(flu.component, true);
+  assert.equal(flu.doseOnly, undefined);
+
+  // When no hospital cash price exists for 91320, CDC dose-only benchmark applies and is marked partial/doseOnly.
+  const covid = cashExample({ id: "covid_shot", group: "doctor", codes: ["91320"] }, "adams", null, cash);
+  assert.equal(covid.label, "CDC Vaccine Price List");
+  assert.equal(covid.low, 141.8);
+  assert.equal(covid.high, 202.11);
+  assert.equal(covid.component, true);
+  assert.equal(covid.doseOnly, true);
+  assert.equal(covid.estimated, true);
+});
+
+test("uninsuredFallback distinguishes observed local 90th-pct insurer benchmarks from modeled statewide estimates", () => {
+  const observedSvc = {
+    id: "therapy",
+    group: "mental",
+    codes: ["90834"],
+    price: {
+      premera: { low: 110, mid: 145, high: 195, n: 12 },
+      regence: { low: 120, mid: 160, high: 240.5, n: 8 },
+      molina: { low: 300, mid: 300, high: 300, n: 0, est: true, statewide: true },
+    },
+  };
+  assert.equal(cashExample(observedSvc, "king", null, { hospitals: {} }), null);
+  const localFb = uninsuredFallback(observedSvc);
+  assert.equal(localFb.low, 240.5);
+  assert.equal(localFb.high, 240.5);
+  assert.equal(localFb.fallback, true);
+  assert.equal(localFb.modeled, false);
+  assert.equal(localFb.label, "Local insurer benchmark (90th pct)");
+
+  // Exclusively modeled/statewide entries (n: 0, est: true, statewide: true) must be clearly flagged as modeled.
+  const modeledSvc = {
+    id: "sti",
+    group: "lab",
+    codes: ["87491"],
+    price: {
+      premera: { low: 63.16, mid: 63.16, high: 63.16, n: 0, est: true, statewide: true },
+      regence: { low: 55.0, mid: 55.0, high: 55.0, n: 0, est: true, statewide: true },
+    },
+  };
+  const modeledFb = uninsuredFallback(modeledSvc);
+  assert.equal(modeledFb.low, 63.16);
+  assert.equal(modeledFb.fallback, true);
+  assert.equal(modeledFb.modeled, true);
+  assert.equal(modeledFb.label, "Modeled WA insurer estimate");
+
+  // Drugs already have Cost Plus / NADAC fallback in cashExample; uninsuredFallback must return null for rx.
+  assert.equal(uninsuredFallback({ id: "rx_test", group: "rx", price: 25 }), null);
+  assert.equal(uninsuredFallback({ id: "none", group: "doctor" }), null);
 });

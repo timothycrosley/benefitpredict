@@ -21,6 +21,7 @@ import io
 import json
 import re
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -59,7 +60,40 @@ HOSPITALS: list[dict[str, str]] = [
     {"id": "cascade-valley", "county": "snohomish", "name": "Cascade Valley Hospital", "kind": "csv", "hpt": "hpt-skagitregionalhealth.txt", "match": "cascade-valley"},
     # Chelan County
     {"id": "confluence", "county": "chelan", "name": "Confluence Health Hospital", "kind": "csv", "hpt": "hpt-confluencehealth.txt", "match": "confluencehealth"},
+    # MultiCare (King, Pierce, Thurston, Spokane, Yakima)
+    {"id": "multicare-auburn", "county": "king", "name": "MultiCare Auburn Medical Center", "kind": "csv", "hpt": "hpt-multicare.txt", "match": "multicare-auburn"},
+    {"id": "multicare-covington", "county": "king", "name": "MultiCare Covington Medical Center", "kind": "csv", "hpt": "hpt-multicare.txt", "match": "multicare-covington"},
+    {"id": "multicare-tacoma-general", "county": "pierce", "name": "MultiCare Tacoma General / Allenmore Hospital", "kind": "csv", "hpt": "hpt-multicare.txt", "match": "tacoma-general-allenmore"},
+    {"id": "multicare-good-samaritan", "county": "pierce", "name": "MultiCare Good Samaritan Hospital (Puyallup)", "kind": "csv", "hpt": "hpt-multicare.txt", "match": "good-samaritan-hospital"},
+    {"id": "multicare-mary-bridge", "county": "pierce", "name": "MultiCare Mary Bridge Children’s Hospital", "kind": "csv", "hpt": "hpt-multicare.txt", "match": "mary-bridge-childrens"},
+    {"id": "multicare-capital", "county": "thurston", "name": "MultiCare Capital Medical Center (Olympia)", "kind": "csv", "hpt": "hpt-multicare.txt", "match": "capital-medical-center"},
+    {"id": "multicare-deaconess", "county": "spokane", "name": "MultiCare Deaconess Hospital (Spokane)", "kind": "csv", "hpt": "hpt-multicare.txt", "match": "deaconess-hospital"},
+    {"id": "multicare-valley", "county": "spokane", "name": "MultiCare Valley Hospital (Spokane Valley)", "kind": "csv", "hpt": "hpt-multicare.txt", "match": "multicare-valley-hospital"},
+    {"id": "multicare-yakima", "county": "yakima", "name": "MultiCare Yakima Memorial Hospital", "kind": "csv", "hpt": "hpt-multicare.txt", "match": "yakima-valley-memorial"},
+    # Astria (Yakima)
+    {"id": "astria-sunnyside", "county": "yakima", "name": "Astria Sunnyside Hospital", "kind": "csv", "hpt": "hpt-astria.txt", "match": "astria-sunnyside"},
+    {"id": "astria-toppenish", "county": "yakima", "name": "Astria Toppenish Hospital", "kind": "csv", "hpt": "hpt-astria.txt", "match": "astria-toppenish"},
 ]
+
+# CDC Adult Vaccine Price List (private-sector cost per dose; pharmacy or clinic administration fee may be extra).
+# Source: https://www.cdc.gov/vaccines-for-children/php/awardees-grantees-clients/vaccine-price-list.html
+CDC_VACCINE_URL = "https://www.cdc.gov/vaccines-for-children/php/awardees-grantees-clients/vaccine-price-list.html"
+CDC_VACCINES: dict[str, dict] = {
+    "flu_shot": {
+        "code": "90686",
+        "low": 20.49,
+        "high": 21.08,
+        "source": "CDC Adult Vaccine Price List (private-sector dose cost; pharmacy/clinic administration fee may be extra)",
+        "url": CDC_VACCINE_URL,
+    },
+    "covid_shot": {
+        "code": "91320",
+        "low": 141.80,
+        "high": 202.11,
+        "source": "CDC Adult Vaccine Price List (private-sector dose cost; pharmacy/clinic administration fee may be extra)",
+        "url": CDC_VACCINE_URL,
+    },
+}
 
 # Additional Cost Plus Drugs matches for curated WA generic medicines not yet in medicines.py cost_plus.
 # Tuple: (name_prefix, exact_strength, exact_form, units, url_substr)
@@ -249,19 +283,23 @@ def _extract_json(client: httpx.Client, url: str) -> tuple[str, dict[str, list[i
 
 def fetch_all(limit: int | None = None) -> None:
     EXTRACTED_DIR.mkdir(parents=True, exist_ok=True)
-    client = httpx.Client(headers={"User-Agent": "Mozilla/5.0"}, follow_redirects=True, timeout=180)
     targets = HOSPITALS[:limit] if limit else HOSPITALS
-    failed = []
+    todo = []
     for h in targets:
         dest = EXTRACTED_DIR / f"{h['id']}.json"
         if dest.exists():
             d = json.loads(dest.read_text())
             print(f"Cached {h['id']:22s} ({h['county']:10s}): {len(d['cash']):5d} codes")
-            continue
+        else:
+            todo.append(h)
+
+    def fetch_one(h: dict[str, str]) -> str | None:
+        dest = EXTRACTED_DIR / f"{h['id']}.json"
         url = _resolve_mrf_url(h["hpt"], h["match"])
-        print(f"Streaming {h['id']:22s} ({h['kind']}) ...", flush=True)
+        print(f"Streaming {h['id']:24s} ({h['kind']}) ...", flush=True)
         try:
-            updated, cash = _extract_csv(client, url) if h["kind"] == "csv" else _extract_json(client, url)
+            with httpx.Client(headers={"User-Agent": "Mozilla/5.0"}, follow_redirects=True, timeout=240) as client:
+                updated, cash = _extract_csv(client, url) if h["kind"] == "csv" else _extract_json(client, url)
             if not updated:
                 raise ValueError(f"Missing last_updated_on disclosure date in {url}")
             if not cash:
@@ -275,12 +313,17 @@ def fetch_all(limit: int | None = None) -> None:
                 "cash": cash,
             }
             dest.write_text(json.dumps(rec, separators=(",", ":")))
-            print(f"  -> {h['id']:22s}: {len(cash):5d} codes with cash prices")
+            print(f"  -> {h['id']:24s}: {len(cash):5d} codes with cash prices", flush=True)
+            return None
         except Exception as e:
-            print(f"  !! {h['id']:22s}: FAILED ({e})")
-            failed.append(f"{h['id']}: {e}")
-    if failed:
-        raise RuntimeError(f"Failed to extract {len(failed)} hospital(s): {'; '.join(failed)}")
+            print(f"  !! {h['id']:24s}: FAILED ({e})", flush=True)
+            return f"{h['id']}: {e}"
+
+    if todo:
+        with ThreadPoolExecutor(6) as pool:
+            failed = [err for err in pool.map(fetch_one, todo) if err]
+        if failed:
+            raise RuntimeError(f"Failed to extract {len(failed)} hospital(s): {'; '.join(failed)}")
 
 
 def _cost_plus_extras() -> dict[str, dict]:
@@ -327,11 +370,11 @@ def package() -> None:
     missing = [h["id"] for h in HOSPITALS if not (EXTRACTED_DIR / f"{h['id']}.json").exists()]
     if missing:
         raise RuntimeError(f"Incomplete hospital cash cache; missing {len(missing)} hospital(s): {', '.join(missing)}")
-    # Curated single-code services in site/wa/king/data/services.json (or R2 stage)
-    from scripts.wa_site_r2 import wa_data_root
+    # Curated single-code services in site/wa/king/data/services.json (or R2 stage) plus preventive vaccine codes
     wa_root = wa_data_root()
     king_services = json.loads((wa_root / "king/data/services.json").read_text())["services"]
     curated_codes = {s["codes"][0] for s in king_services if len(s.get("codes", [])) == 1}
+    curated_codes.update(v["code"] for v in CDC_VACCINES.values())
 
     by_county: dict[str, list[dict]] = defaultdict(list)
     r2_by_code: dict[str, dict[str, list[dict]]] = defaultdict(lambda: defaultdict(list))
@@ -382,6 +425,7 @@ def package() -> None:
     site_payload = {
         "checked": date.today().isoformat(),
         "drugs": extra_drugs,
+        "vaccines": CDC_VACCINES,
         "hospitals": dict(sorted(by_county.items())),
     }
     SITE_OUT.parent.mkdir(parents=True, exist_ok=True)

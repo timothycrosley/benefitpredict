@@ -105,16 +105,17 @@ test(
         if (it.group === "rx") drugs++;
         else if (!q) continue;
         else {
-          assert.equal(q.component, true);
+          assert.equal(q.component, true, id);
           facilities++;
         }
         assert.ok(q?.low > 0 && q.high >= q.low && Number.isFinite(q.high), id);
         assert.match(q.source, /^https:\/\//, id);
-        if (q.component) assert.match(q.note, /Hospital charges only/, id);
+        if (q.component && !q.doseOnly) assert.match(q.note, /Hospital charges only/, id);
+        if (q.doseOnly) assert.match(q.note, /dose cost/i, id);
         if (it.group === "rx" && q.estimated) assert.match(q.note, /No retail quote/, id);
       }
       assert.equal(drugs, k.drugs.length);
-      assert.ok(facilities >= 69);
+      assert.ok(facilities >= 71);
     }
   },
 );

@@ -1,36 +1,36 @@
-import { cashExample, cashChoice, savedCash, chosenCash, cashControl, workplaceWithCash } from "./cash-alternatives.js?v=ecbb8756a0";
+import { cashExample, cashChoice, savedCash, chosenCash, cashControl, workplaceWithCash, uninsuredFallback } from "./cash-alternatives.js?v=0fa45ed960";
 import { isMedicare, loadMedicare, medicareQuote, medicareYear } from "../../medicare.js?v=82d0c44bb3";
-import { applyAgeDefault, appleShopper, chooseForPerson, coverageHint, drawCoveragePicker } from "./coverage-picker.js?v=94759ea049";
+import { applyAgeDefault, appleShopper, chooseForPerson, coverageHint, drawCoveragePicker } from "./coverage-picker.js?v=3259a606ac";
 import { yearSummary, quoteText, showCashPrice } from "./program-estimate.js?v=7b031cd5dc";
-import { showMedicare } from "./medicare-panel.js?v=e543077e5e";
-import {cashFor,cashRule,cleanCashCare} from "./cash-care.js?v=4e0caa2b05";
+import { showMedicare } from "./medicare-panel.js?v=5bc5b31394";
+import {cashFor,cashRule,cleanCashCare} from "./cash-care.js?v=afbeb92f03";
 import { cleanFamily, distribute, enrollmentDate, familyNote, familyOptions, familyStanding, familySummary, renderFamily, renderProgress, wireFamily } from "./family.js?v=050f6d3559";
-import { qualitySummary, qualityPanel as cmsQualityPanel, coverageExamples, memberSurveySummary } from "./marketplace.js?v=20261218bc";
-import { cashComparison, collectLocalCash, hospitalPrices, networkReports } from "./hospital-prices.js?v=20261218a";
+import { qualitySummary, qualityPanel as cmsQualityPanel, coverageExamples, memberSurveySummary } from "./marketplace.js?v=581d224a91";
+import { cashComparison, collectLocalCash, hospitalPrices, networkReports } from "./hospital-prices.js?v=008df52289";
 import { hospitalGuide, centerGuide, clinicEvidence, linkedHospital } from "./community.js?v=c8b983386b";
-import { installScenarios, surveyGroup, surveySamples, quick, groups, examples, extraServices, yearLabels, searchExamples, CareExamples, restoreExamples } from "./examples.js?v=20261218t";
+import { installScenarios, surveyGroup, surveySamples, quick, groups, examples, extraServices, yearLabels, searchExamples, CareExamples, restoreExamples } from "./examples.js?v=d6b4fe02f3t";
 import { complaintGuide, complaintSummary } from "./complaints.js";
 import { areaInfo, areaResults, areaLeads, travelDestinations, matchesTravel, travelStates } from "./areas.js";
 import { appealRoute, appealDocument, appealIssues, appealLetter, documentAccess } from "./appeals.js?v=a15e787eab";
 import { regencePage } from "./regence.js?v=c4bdce58c7";
 import { regenceLocation, finderMatch, listed, localStores, searchStores, storeKey, storeLabel } from "./pharmacies.js?v=2eb709a13c";
 import { breastBenefit, directory, isCascadeSelect, pharmacyLeads, pharmacyRoutes, planHighlights, regenceVideoBenefit } from "./coverage.js?v=dc51857fbe";
-import { authorizationGuide } from "./authorizations.js?v=20261220ah";
+import { authorizationGuide } from "./authorizations.js?v=62027d1a50h";
 import { currentDoctors } from "./providers.js";
 import { rewardProgram } from "./rewards.js";
 import { privateComparison, evidence, matches, hsaEstimate, reconcile, crossing } from "./insights.js?v=3570096792";
 import { householdError, parseAges } from "./inputs.js?v=17dc044e63";
-import * as E from "./engine.js?v=20261218bb";
-import { appleCompareView, appleEstimate, appleId, appleOptions, applePanel, applePlan, appleValue, appleWhere, formatAges, groupSwitcher, kidsMonthlyPremium } from "./apple-plan.js?v=20261218bk";
+import * as E from "./engine.js?v=571ea11757";
+import { appleCompareView, appleEstimate, appleId, appleOptions, applePanel, applePlan, appleValue, appleWhere, formatAges, groupSwitcher, kidsMonthlyPremium } from "./apple-plan.js?v=00d2fc8ec6k";
 import { createCodeReader, guessBenefitRow, parseCodeQuery, renderCodeClinics, renderCodeEob, searchIndex } from "./code-lookup.js?v=1d4c2fe5ca";
-import { activePerson, activePregnancies, cleanPeople, createPerson, hasSelectedCoverage, marketplacePeople, migrateLegacyHousehold, personCompletedForYear, personLabel, personProgressForYear } from "./people.js?v=a0e82980f0";
+import { activePerson, activePregnancies, cleanPeople, createPerson, hasSelectedCoverage, marketplacePeople, migrateLegacyHousehold, personCompletedForYear, personLabel, personProgressForYear } from "./people.js?v=380c04d244";
 import { fetchWorkplaceRate, findWorkplacePlans, renderWorkplaceEob, renderWorkplaceWhere } from "./ratecommons.js?v=fed8396d82";
-import { billSplitBar, checklistProgressBar, costCompositionBar, fplThermometer, spendingJourney } from "./visuals.js?v=20261218af";
-import { openGuidedWizard } from "./wizard.js?v=e8bf0f127d";
-import {cleanWatches,watchKey,clinicWatch,codeWatch,rateMoney,increased,changeText} from "./saved-care.js?v=20261220af";
-import { householdOffline } from "./household-offline.js?v=27c5f1d957";
-import { cancelInstall, receiveInstall } from "./household-transfer.js?v=20261220ak";
-import { waJson } from "../data-base.js?v=1e1b98af6e";
+import { billSplitBar, checklistProgressBar, costCompositionBar, fplThermometer, spendingJourney } from "./visuals.js?v=6fa2d576a9";
+import { openGuidedWizard } from "./wizard.js?v=de8ae0cce9";
+import {cleanWatches,watchKey,clinicWatch,codeWatch,rateMoney,increased,changeText} from "./saved-care.js?v=13a53bfb66";
+import { householdOffline } from "./household-offline.js?v=4b82a3fad8";
+import { cancelInstall, receiveInstall } from "./household-transfer.js?v=7ae840799bk";
+import { waJson } from "../data-base.js?v=6d6d09de78";
 
 const county = document.body.dataset.county || "King";
 const countySlug = county.toLowerCase().replaceAll(" ", "-");
@@ -1750,7 +1750,9 @@ function priceButtons(lines) {
     const line=lines.find(l=>l.item.id===button.dataset.priceItem);
     if(!line)continue;
     const price=line.owe==null ? line.reason || "No cash quote" : usd(line.owe)+(line.high>line.owe?"–"+usd(line.high):"");
-    button.textContent=price+(line.cash?" · cash":"")+(line.component?" · partial":"")+(line.qty>1?" remaining":"")+" →";
+    const fbTag=line.fallback ? (line.modeled ? " · modeled WA est." : " · est. insurer 90th pct") : "";
+    const partTag=line.doseOnly ? " · dose only" : line.component ? " · partial" : "";
+    button.textContent=price+(line.cash?" · cash":"")+fbTag+partTag+(line.qty>1?" remaining":"")+" →";
     checklistCash(button,currentPerson(),line.item,line);
   }
 }
@@ -2309,7 +2311,7 @@ function drawUninsuredHave(token, person) {
   if (named) {
     $("eob").innerHTML = `<article class="eob">
       <header><div><h2>${esc(it.name)}</h2><p>No insurance · Self-pay</p></div><span class="stamp">Self-pay</span></header>
-      <p class="owe"><span>${named.component?"Hospital charges only":named.estimated?"Pharmacy cost estimate":"Cash price"}</span><strong>${usd(named.low)}${named.high>named.low?"–"+usd(named.high):""}</strong></p>
+      <p class="owe"><span>${named.doseOnly?"Dose cost only (administration extra)":named.component?"Hospital charges only":named.estimated?(named.label||"Cost estimate"):"Cash price"}</span><strong>${usd(named.low)}${named.high>named.low?"–"+usd(named.high):""}</strong></p>
       <p>${named.source?`<a href="${esc(named.source)}" rel="noopener noreferrer" target="_blank">${esc(named.label)}</a>`:esc(named.label)} · ${esc(named.note)}</p>
       <p class="small">This example is for the named source. Confirm your own location and any additional charges.</p></article>`;
   } else if (cashEntries.length) {
@@ -2321,11 +2323,21 @@ function drawUninsuredHave(token, person) {
       <p class="small">Range across ${plural(cashEntries.length, "local hospital")}: <b>${usd0(low)}–${usd0(high)}</b>. Hospital cash prices are facility charges only and may exclude doctor, reading or anesthesia fees. Always ask for a written Good Faith Estimate.</p>
     </article>`;
   } else {
-    $("eob").innerHTML = `<article class="eob">
-      <header><div><h2>${esc(it.name)}</h2><p>No insurance · Self-pay</p></div><span class="stamp">Self-pay</span></header>
-      <p>No published local cash price is on file for this exact service in ${esc(localLabel)}. Under federal law, uninsured patients have the right to a written <strong>Good Faith Estimate</strong> before scheduled care.</p>
-      <p class="small">Sliding-scale community health centers in ${esc(localLabel)} base fees on household income.</p>
-    </article>`;
+    const fb = !ui.codeLookup && uninsuredFallback(it);
+    if (fb) {
+      $("eob").innerHTML = `<article class="eob">
+        <header><div><h2>${esc(it.name)}</h2><p>No insurance · ${fb.modeled ? "Modeled statewide benchmark" : "Local insurer benchmark"}</p></div><span class="stamp">${fb.modeled ? "Modeled" : "Estimated"}</span></header>
+        <p class="owe"><span>${esc(fb.label)}</span><strong>${usd(fb.low)}</strong></p>
+        <p>${esc(fb.note)}</p>
+        <p class="small">Sliding-scale community health centers in ${esc(localLabel)} base fees on household income.</p>
+      </article>`;
+    } else {
+      $("eob").innerHTML = `<article class="eob">
+        <header><div><h2>${esc(it.name)}</h2><p>No insurance · Self-pay</p></div><span class="stamp">Self-pay</span></header>
+        <p>No published local cash price is on file for this exact service in ${esc(localLabel)}. Under federal law, uninsured patients have the right to a written <strong>Good Faith Estimate</strong> before scheduled care.</p>
+        <p class="small">Sliding-scale community health centers in ${esc(localLabel)} base fees on household income.</p>
+      </article>`;
+    }
   }
 
   const rows = cashEntries.length ? cashTable(cashEntries,code) : "";
@@ -3703,17 +3715,19 @@ function storeSummary(r) {
 }
 
 function estimateUninsured(basket) {
-  let best = 0, high = 0, partial=false;
+  let best = 0, high = 0, partial=false, hasFallback=false, hasModeled=false;
   const lines = [];
   for (const { item: it, qty } of basket) {
-    const quote = it.cashExample;
+    const quote = it.cashExample || uninsuredFallback(it);
     const low=quote?.low, top=quote?.high;
-    if(!quote || quote.component)partial=true;
+    if(!quote || quote.component || quote.fallback)partial=true;
+    if(quote?.fallback)hasFallback=true;
+    if(quote?.modeled)hasModeled=true;
     if(low!=null){best+=low*qty;high+=top*qty;}
-    lines.push({item:it,qty,owe:low==null?null:low*qty,high:top==null?null:top*qty,component:!!quote?.component});
+    lines.push({item:it,qty,owe:low==null?null:low*qty,high:top==null?null:top*qty,component:!!quote?.component,doseOnly:!!quote?.doseOnly,fallback:!!quote?.fallback,modeled:!!quote?.modeled});
   }
   best=Math.round(best*100)/100;
-  return { best, expected:best, high:Math.round(high*100)/100, lines, partial };
+  return { best, expected:best, high:Math.round(high*100)/100, lines, partial, hasFallback, hasModeled };
 }
 
 function planLeast(r) {
@@ -3766,7 +3780,7 @@ function uninsuredRow(uninsured, scale, selectRow, selectButtons) {
     </summary><div class="body">
       <p class="note"><strong>Unbounded financial risk.</strong> Without insurance, there is no annual out-of-pocket cap. An unexpected ER visit, surgery, or hospitalization can easily exceed any insured plan's worst-case limit.</p>
       <p class="small">Expected and best-case self-pay estimates use typical cash/local clinic prices for the care you entered. Washington hospitals offer income-based <a href="https://www.atg.wa.gov/charity-care" target="_blank" rel="noopener noreferrer">Charity Care</a>, and uninsured patients have the right to a written Good Faith Estimate.</p>
-      ${uninsured.lines.length ? `<table class="lines"><caption>Estimated self-pay care</caption><tbody>${uninsured.lines.map(l => `<tr><th scope="row">${esc(l.item.name)} <span class="muted">×${l.qty}</span></th><td>${l.owe==null?"No cash quote":usd(l.owe)+(l.high>l.owe?"–"+usd(l.high):"")+(l.component?" facility only":"")}</td></tr>`).join("")}<tr class="total"><th scope="row">${uninsured.partial?"Partial":"Estimated"} self-pay total</th><td>${usd(uninsured.expected)}${uninsured.high>uninsured.expected?"–"+usd(uninsured.high):""}</td></tr></tbody></table>` : ""}
+      ${uninsured.lines.length ? `<table class="lines"><caption>Estimated self-pay care</caption><tbody>${uninsured.lines.map(l => `<tr><th scope="row">${esc(l.item.name)} <span class="muted">×${l.qty}</span></th><td>${l.owe==null?"No cash quote":usd(l.owe)+(l.high>l.owe?"–"+usd(l.high):"")+(l.fallback?(l.modeled?" modeled WA est.":" est. insurer 90th pct"):"")+(l.doseOnly?" dose only":l.component?" facility only":"")}</td></tr>`).join("")}<tr class="total"><th scope="row">${uninsured.partial?"Partial":"Estimated"} self-pay total</th><td>${usd(uninsured.expected)}${uninsured.high>uninsured.expected?"–"+usd(uninsured.high):""}</td></tr></tbody></table>` : ""}
       ${selectButtons(null)}
     </div></details></div>`;
 }
@@ -3961,7 +3975,7 @@ function resetCareSearch() {
 
 let findView, findToken = 0;
 async function loadFinder(token) {
-  const { createFinder } = await import("./find.js?v=78f50698ae");
+  const { createFinder } = await import("./find.js?v=fc1ab16284");
   if (token !== findToken || state.mode !== "find") return;
   return findView ??= createFinder({ load, esc, usd, usd0, zips, miles:E.miles, community, pharmacies, storeKey,
     storeStatus, listed, finderMatch, clinicEvidence, offerSave, estimate(id, name, watch) {

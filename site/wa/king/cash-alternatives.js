@@ -1,7 +1,7 @@
 // Cash is an optional planning scenario. Only the choice is user state.
 // Re-price from the current catalog and never count it as an insured claim.
-import { workplaceYear } from "./wa-estimates.js?v=b9e2e80252";
-import { collectLocalCash } from "./hospital-prices.js?v=20261218a";
+import { workplaceYear } from "./wa-estimates.js?v=2dcef7fbd6";
+import { collectLocalCash } from "./hospital-prices.js?v=008df52289";
 import { money, esc, isMedicare } from "../../medicare.js?v=82d0c44bb3";
 
 const cents = (n) => Math.round(n * 100) / 100;
@@ -77,7 +77,53 @@ export function cashExample(it, county, rates, cash) {
       };
     return null;
   }
-  return facilityExample(it, county, rates, cash);
+  const facility = facilityExample(it, county, rates, cash);
+  if (facility) return facility;
+  const vax = cash?.vaccines?.[it.id];
+  if (vax?.low > 0 && vax.url?.startsWith("https://"))
+    return {
+      low: vax.low,
+      high: vax.high >= vax.low ? vax.high : vax.low,
+      component: true,
+      doseOnly: true,
+      estimated: true,
+      label: "CDC Vaccine Price List",
+      source: vax.url,
+      note: vax.source || "Private-sector dose cost only; pharmacy or clinic administration fee may be extra.",
+    };
+  return null;
+}
+
+// Conservative self-pay benchmark when no published cash quote exists for an uninsured person.
+// Never used for insured "Use cash" comparisons (cashExample stays strictly cash/NADAC/CDC).
+// Distinguishes observed local 90th-percentile insurer rates from modeled statewide estimates.
+export function uninsuredFallback(it) {
+  if (!it || it.group === "rx") return null;
+  if (it.price && typeof it.price === "object") {
+    const entries = Object.values(it.price).filter((v) => v && typeof v === "object");
+    const observed = entries.filter((v) => !v.est && !v.statewide && (v.n == null || v.n > 0));
+    const pool = observed.length ? observed : entries;
+    const modeled = !observed.length;
+    let p90 = 0;
+    for (const v of pool) {
+      const rate = Number.isFinite(v.high) && v.high > 0 ? v.high : Number.isFinite(v.mid) && v.mid > 0 ? v.mid : 0;
+      if (rate > p90) p90 = rate;
+    }
+    if (p90 > 0) {
+      const rounded = cents(p90);
+      return {
+        low: rounded,
+        high: rounded,
+        fallback: true,
+        modeled,
+        label: modeled ? "Modeled WA insurer estimate" : "Local insurer benchmark (90th pct)",
+        note: modeled
+          ? "No local cash quote or local insurer claims on file. Uses a modeled statewide insurer estimate — actual self-pay charges may differ significantly. Ask for a written Good Faith Estimate."
+          : "No published local cash quote on file. Uses the highest 90th-percentile commercial insurer rate observed locally as a conservative self-pay benchmark; ask for a written Good Faith Estimate.",
+      };
+    }
+  }
+  return null;
 }
 
 export function cashChoice(person, it) {
