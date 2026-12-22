@@ -1,4 +1,4 @@
-import { careSearch, quantityControl, rewardSettings, careSummary } from '../../app/care.js?v=29aba32c02';
+import { exampleGuide, careSearch, quantityControl, rewardSettings, careSummary } from '../../app/care.js?v=2dc920f099';
 import { guideChoices, guideYears, medicineMatches, drugRule } from '../../app/tools.js?v=d30a0f4496';
 import { programComparison, programSection } from '../../app/programs.js?v=fd42cf12e4';
 import { planSummary, planGuides, benefitDisclosure, benefitTable, comparisonRow, comparisonTable, bindComparison } from '../../app/secondary.js?v=b512baefb7';
@@ -15,7 +15,7 @@ import { cleanFamily, distribute, enrollmentDate, familyNote, familyOptions, fam
 import { qualitySummary, qualityPanel as cmsQualityPanel, coverageExamples, memberSurveySummary } from "./marketplace.js?v=581d224a91";
 import { cashComparison, collectLocalCash, hospitalPrices, networkReports } from "./hospital-prices.js?v=008df52289";
 import { hospitalGuide, centerGuide, clinicEvidence, linkedHospital } from "./community.js?v=c8b983386b";
-import { installScenarios, surveyGroup, surveySamples, quick, groups, examples, extraServices, yearLabels, searchExamples, CareExamples, restoreExamples } from "./examples.js?v=fa446468ee";
+import { installScenarios, surveySamples, quick, groups, examples, extraServices, yearLabels, searchExamples, CareExamples, restoreExamples } from "./examples.js?v=8831ecc9ed";
 import { complaintGuide, complaintSummary } from "./complaints.js";
 import { areaInfo, areaResults, areaLeads, travelDestinations, matchesTravel, travelStates } from "./areas.js";
 import { appealRoute, appealDocument, appealIssues, appealLetter, documentAccess } from "./appeals.js?v=a15e787eab";
@@ -33,7 +33,7 @@ import { createCodeReader, getProcedureInfo, guessBenefitRow, isQuantityUnitCode
 import { activePerson, activePregnancies, cleanPeople, createPerson, hasSelectedCoverage, marketplacePeople, migrateLegacyHousehold, personCompletedForYear, personLabel, personProgressForYear } from "./people.js?v=3ec325017c";
 import { fetchWorkplaceRate, findWorkplacePlans, renderWorkplaceEob, renderWorkplaceWhere } from "./ratecommons.js?v=fed8396d82";
 import { billSplitBar, checklistProgressBar, costCompositionBar, fplThermometer, spendingJourney } from "./visuals.js?v=6fa2d576a9";
-import { openGuidedWizard } from "./wizard.js?v=9718612e57";
+import { openGuidedWizard } from "./wizard.js?v=b836cc3dc6";
 import {cleanWatches,watchKey,clinicWatch,codeWatch,rateMoney,increased,changeText} from "./saved-care.js?v=9dd965b9ed";
 import { householdOffline } from "./household-offline.js?v=b314e203b2";
 import { cancelInstall, receiveInstall } from "./household-transfer.js?v=9d56303a08";
@@ -3055,61 +3055,16 @@ function toggleStarter(name) {
 }
 
 function showExamples() {
-  modal("More situations and conditions", `<div class="guide example-guide">
-    <p class="small">Use these examples to estimate costs. Your clinician can advise you on care.</p>
-    <p class="small muted">Shared services use the higher count. Adjust yearly totals and prescriptions in Expected care.</p>
-    ${groups[surveyGroup] ? '<button type="button" class="link" id="survey-examples">Try visit counts from a national survey</button>' : ""}
-    <div class="example-fields">
-      <label>Find care<input type="search" id="example-search" placeholder="Try heart or colonoscopy" autocomplete="off"></label>
-      <label>Category<select id="example-group"><option value="">All categories</option>
-        ${Object.keys(groups).map(group => `<option>${esc(group)}</option>`).join("")}</select></label>
-    </div>
-    <div id="example-results"></div>
-    <div class="example-footer"><span class="small" role="status" id="example-status"></span>
-      <button type="button" class="btn" id="examples-done">Done</button></div>
-  </div>`);
-  const results = $("example-results");
-  const update = () => {
-    for (const button of results.querySelectorAll("[data-example]")) {
-      const selected = careExamples.active.has(button.dataset.example);
-      button.setAttribute("aria-pressed", String(selected));
-      button.querySelector("b").textContent = selected ? "✓ Added" : "+ Add";
-    }
-    $("example-status").textContent = plural(careExamples.active.size, "example") + " selected";
-  };
-  const render = () => {
-    const matches = searchExamples($("example-search").value, items, $("example-group").value);
-    results.innerHTML = matches.map(([group, names]) => `<section><h3>${esc(group)}</h3>
-      ${group === surveyGroup ? `<p class="small">Choose a middle estimate (median) or a busier year (75th percentile). Switching replaces the other count. Add tests and prescriptions separately.</p>
-        <details><summary>Where these numbers come from</summary>
-        <p class="small">These are weighted annual counts among U.S. survey participants who had at least one office visit for that condition with that type of doctor. Primary care includes family, general and internal medicine. One visit can address multiple conditions.</p>
-        <p class="small">These national examples don’t predict your care or local use. We show groups with at least 100 respondents. See the 2023 AHRQ Medical Expenditure Panel Survey
-          <a href="https://meps.ahrq.gov/data_stats/download_data_files_detail.jsp?cboPufNumber=HC-248G" target="_blank" rel="noreferrer">office visits</a>,
-          <a href="https://meps.ahrq.gov/data_stats/download_data_files_detail.jsp?cboPufNumber=HC-249" target="_blank" rel="noreferrer">conditions</a> and
-          <a href="https://meps.ahrq.gov/data_stats/download_data_files_detail.jsp?cboPufNumber=HC-248I" target="_blank" rel="noreferrer">condition links</a>.</p></details>` : ""}
-      ${names.some(name => yearLabels.has(name)) ? `<p class="small muted">Choose one year per condition. Switching to maintenance removes that example’s scopes. Screening colonoscopy is separate.</p>
-        ${names.includes("Barrett’s esophagus with upper endoscopy") ? '<p class="small">For <a href="https://www.niddk.nih.gov/health-information/digestive-diseases/barretts-esophagus/diagnosis" target="_blank" rel="noopener noreferrer">Barrett’s surveillance</a>, choose a procedure year if you expect an upper endoscopy with biopsy.</p>' : ""}` : ""}
-      ${names.map(name => {
-        const lines = Object.entries(examples[name]).map(([id, qty]) => `${qty} × ${esc(items.get(id).name)}`);
-        if (surveySamples.has(name)) lines.push(`${surveySamples.get(name).n} respondents`);
-        return `<button type="button" class="example-option" data-example="${esc(name)}">
-          <strong>${esc(yearLabels.get(name) || name)}</strong><b></b><span>${lines.join(" · ")}</span></button>`;
-      }).join("")}</section>`).join("") || '<p>No examples found. Try another term or add individual services in Expected care.</p>';
-    update();
-  };
-  $("example-search").oninput = render;
-  if ($("survey-examples")) $("survey-examples").onclick = () => {
-    $("example-search").value = "";
-    $("example-group").value = surveyGroup;
-    render();
-  };
-  $("example-group").onchange = render;
-  $("examples-done").onclick = () => $("modal").close();
-  results.onclick = e => {
-    const button = e.target.closest("[data-example]");
-    if (button) { toggleStarter(button.dataset.example); update(); }
-  };
-  render();
+  exampleGuide({
+    modal, groups, surveySamples, yearLabels,
+    hint: "Shared services use the higher count. Adjust yearly totals and prescriptions in Expected care.",
+    search: (query, category) => searchExamples(query, items, category),
+    selection: () => careExamples.active,
+    toggle: toggleStarter,
+    details: name => Object.entries(examples[name]).map(([id, qty]) => `${qty} × ${items.get(id).name}`),
+    groupNote: names => names.some(name => yearLabels.has(name)) ? `<p class="small muted">Choose one year per condition. Switching to maintenance removes that example’s scopes. Screening colonoscopy is separate.</p>
+        ${names.includes("Barrett’s esophagus with upper endoscopy") ? '<p class="small">For <a href="https://www.niddk.nih.gov/health-information/digestive-diseases/barretts-esophagus/diagnosis" target="_blank" rel="noopener noreferrer">Barrett’s surveillance</a>, choose a procedure year if you expect an upper endoscopy with biopsy.</p>' : ""}` : "",
+  });
 }
 
 /** Briefly light up the lines that just changed, so a tap visibly lands somewhere. */

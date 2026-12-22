@@ -1,4 +1,4 @@
-import { mount } from './application.js?v=a6b7368e46';
+import { mount } from './application.js?v=7c10678e53';
 
 // Every calculator URL starts here. Select capabilities from the source
 // schema on the public page, independent of state or carrier.
@@ -18,7 +18,7 @@ const adapters = {
       count: 'map-count', reset: 'map-reset', toggle: 'map-toggle', list: 'map-list',
     },
     actions: { about: '#about-h', privacy: 'privacy', reset: 'reset', updates: true },
-    load: () => import('../wa/king/app.js?v=ec13ba6d61'),
+    load: () => import('../wa/king/app.js?v=3a0f792744'),
   },
   catalog: {
     directory: {
@@ -32,7 +32,7 @@ const adapters = {
       drugNote: 'You can show rules on plan cards or include priced fills in expected care. If a plan reports only a generic rate, we use it for preferred generics.',
     },
     names: { choose: 'results', have: 'estimate', find: 'directory', careTitle: 'expectedTitle', careCount: 'itemCount', demo: 'householdDemo' },
-    load: () => import('../us/national.js?v=013e6f254d'),
+    load: () => import('../us/national.js?v=fb8810948e'),
   },
 };
 const adapter = adapters[source];

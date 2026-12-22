@@ -76,3 +76,124 @@ export function mountCare() {
     $('rewardOption').querySelector('summary').textContent = 'How rewards are estimated';
   }
 }
+
+// Alternatives in a care example describe overlapping use. Keep the
+// highest quantity for each service so removing one example is reversible.
+export function exampleCounts(manual, groups) {
+  const care = { ...manual };
+  for (const lines of groups) {
+    for (const [id, qty] of Object.entries(lines)) care[id] = Math.max(care[id] || 0, qty);
+  }
+  return care;
+}
+
+// A catalog can price the same service differently by person and source.
+// Never coalesce personal quotes, individual additions or different rates.
+export function careRows(basket) {
+  const rows = new Map();
+  for (const line of basket) {
+    const key = line.example && line.localRates && !line.siteQuote && !line.rateCode
+      ? JSON.stringify([line.member, line.householdIndex, line.service, line.reference, line.allowed])
+      : line;
+    if (!rows.has(key)) rows.set(key, { item: line, sources: [line] });
+    else {
+      const row = rows.get(key);
+      row.sources.push(line);
+      row.item = { ...row.item, ...exampleCounts({}, row.sources.map(({ qty }) => ({ qty }))) };
+    }
+  }
+  return [...rows.values()];
+}
+
+export const surveyGroup = "Office visits from the U.S. survey";
+export function visitScenarios(data) {
+  const surveySamples = new Map(), alternate = new Map();
+  const entries = {};
+  const result = { surveySamples, alternate, entries };
+  if (data?.year !== 2023 || !Array.isArray(data.cohorts)) return result;
+  for (const { code, label, service, n, median, p75 } of data.cohorts) {
+    if (!["pcp", "specialist"].includes(service) || typeof label !== "string" ||
+        ![n, median, p75].every(Number.isInteger) || n < 100 || median < 1 || p75 < median || p75 > 99) continue;
+    const names = [];
+    for (const [kind, count] of [["Median", median], ["75th percentile", p75]]) {
+      if (names.length && median === p75) break;
+      const name = label + " · " + kind;
+      entries[name] = { [service]: count };
+      surveySamples.set(name, { code, n });
+      names.push(name);
+    }
+    if (names.length === 2) {
+      alternate.set(names[0], names[1]);
+      alternate.set(names[1], names[0]);
+    }
+  }
+  return result;
+}
+
+export function exampleGuide({ modal, groups, surveySamples, hint, search, details, toggle,
+  selection, groupNote = () => '', yearLabels = new Map(), member, individual }) {
+  modal("More situations and conditions", `<div class="guide example-guide">
+    <p class="small">Use these examples to estimate costs. Your clinician can advise you on care.</p>
+    <p class="small muted">${esc(hint)}</p>
+    ${groups[surveyGroup] ? '<button type="button" class="link" id="survey-examples">Try visit counts from a national survey</button>' : ""}
+    ${individual ? '<button type="button" class="link" id="single-care">Browse individual services</button>' : ''}
+    <div class="example-fields">
+      ${member?.options.length > 1 ? '<label>Who needs care?<select id="example-member"></select></label>' : ''}
+      <label>Find care<input type="search" id="example-search" placeholder="Try heart or colonoscopy" autocomplete="off"></label>
+      <label>Category<select id="example-group"><option value="">All categories</option>
+        ${Object.keys(groups).map(group => `<option>${esc(group)}</option>`).join("")}</select></label>
+    </div>
+    <div id="example-results"></div>
+    <div class="example-footer"><span class="small" role="status" id="example-status"></span>
+      <button type="button" class="btn" id="examples-done">Done</button></div>
+  </div>`);
+  if (individual) $("single-care").onclick = () => { $("modal").close(); individual(); };
+  const results = $("example-results");
+  const update = () => {
+    const active = selection();
+    for (const button of results.querySelectorAll("[data-example]")) {
+      const selected = active.has(button.dataset.example);
+      button.setAttribute("aria-pressed", String(selected));
+      button.querySelector("b").textContent = selected ? "✓ Added" : "+ Add";
+    }
+    $("example-status").textContent = `${active.size} example${active.size === 1 ? "" : "s"} selected`;
+  };
+  const render = () => {
+    const matches = search($("example-search").value, $("example-group").value);
+    results.innerHTML = matches.map(([group, names]) => `<section><h3>${esc(group)}</h3>
+      ${group === surveyGroup ? `<p class="small">Choose a middle estimate (median) or a busier year (75th percentile). Switching replaces the other count. Add tests and prescriptions separately.</p>
+        <details><summary>Where these numbers come from</summary>
+        <p class="small">These are weighted annual counts among U.S. survey participants who had at least one office visit for that condition with that type of doctor. Primary care includes family, general and internal medicine. One visit can address multiple conditions.</p>
+        <p class="small">These national examples don’t predict your care or local use. We show groups with at least 100 respondents. See the 2023 AHRQ Medical Expenditure Panel Survey
+          <a href="https://meps.ahrq.gov/data_stats/download_data_files_detail.jsp?cboPufNumber=HC-248G" target="_blank" rel="noreferrer">office visits</a>,
+          <a href="https://meps.ahrq.gov/data_stats/download_data_files_detail.jsp?cboPufNumber=HC-249" target="_blank" rel="noreferrer">conditions</a> and
+          <a href="https://meps.ahrq.gov/data_stats/download_data_files_detail.jsp?cboPufNumber=HC-248I" target="_blank" rel="noreferrer">condition links</a>.</p></details>` : ""}
+      ${groupNote(names)}
+      ${names.map(name => {
+        const lines = details(name).map(esc);
+        if (surveySamples.has(name)) lines.push(`${surveySamples.get(name).n} respondents`);
+        return `<button type="button" class="example-option" data-example="${esc(name)}">
+          <strong>${esc(yearLabels.get(name) || name)}</strong><b></b><span>${lines.join(" · ")}</span></button>`;
+      }).join("")}</section>`).join("") || '<p>No examples found. Try another term or add individual services in Expected care.</p>';
+    update();
+  };
+  const person = $("example-member");
+  if (person) {
+    person.replaceChildren(...Array.from(member.options, opt => new Option(opt.text, opt.value)));
+    person.value = member.value;
+    person.onchange = () => { member.value = person.value; update(); };
+  }
+  $("example-search").oninput = render;
+  if ($("survey-examples")) $("survey-examples").onclick = () => {
+    $("example-search").value = "";
+    $("example-group").value = surveyGroup;
+    render();
+  };
+  $("example-group").onchange = render;
+  $("examples-done").onclick = () => $("modal").close();
+  results.onclick = e => {
+    const button = e.target.closest("[data-example]");
+    if (button) { toggle(button.dataset.example); update(); }
+  };
+  render();
+}

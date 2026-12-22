@@ -1,4 +1,4 @@
-import { exampleSources } from './benchmarks.js?v=efbb05ebb3';
+import { exampleSources, surveyURL } from './benchmarks.js?v=e0047e8257';
 import videoMarkets from '../us/video/markets.mjs';
 import { guideURL } from './guides.js?v=a59285f344';
 import { countyWorker, modules, replaceCounty, saveQueue } from './offline.js?v=b466922e8a';
@@ -75,6 +75,9 @@ async function download({ state, county, year, scope, signal, file, mirror, prog
       countyCatalog(await release.catalog(state, signal), state, county, year);
     }
     await saveQueue(queue, asset, signal);
+    // Survey examples are optional. Preserve a usable offline copy if
+    // this separate public file is unavailable.
+    try { await asset(surveyURL()); } catch { signal.throwIfAborted(); }
     const previous = await (await index.match(scope))?.json();
     signal.throwIfAborted();
     await replaceCounty(index, scope, {cache: name, bytes, saved: Date.now(), year}, previous);

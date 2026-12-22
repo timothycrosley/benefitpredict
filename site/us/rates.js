@@ -1,4 +1,4 @@
-import { exampleSources } from '../app/benchmarks.js?v=efbb05ebb3';
+import { exampleSources } from '../app/benchmarks.js?v=e0047e8257';
 import { distanceFilter, distanceLabel } from './distance.mjs?v=9678f6e1e2';
 import { groupRows } from './group-prices.mjs';
 import {

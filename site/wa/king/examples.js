@@ -1,3 +1,4 @@
+import { exampleCounts, surveyGroup, visitScenarios } from "../../app/care.js?v=2dc920f099";
 import { fuzzyTokenMatch, synonymIdsForQuery } from "./care-search.js?v=a5c820fc0e";
 
 // Built-in preventive immunizations merged into the service catalog if not already present.
@@ -132,27 +133,13 @@ export const examples = { ...quick, ...Object.assign({}, ...Object.values(groups
 
 // These examples count only visits linked to the named condition and specialty.
 // Keep them separate from illustrative budgets that include tests or medicines.
-export const surveyGroup = "Office visits from the U.S. survey";
+export { surveyGroup };
 export const surveySamples = new Map();
 export function installScenarios(data) {
-  if (data?.year !== 2023 || !Array.isArray(data.cohorts)) return;
-  const entries = {};
-  for (const { code, label, service, n, median, p75 } of data.cohorts) {
-    if (!["pcp", "specialist"].includes(service) || typeof label !== "string" ||
-        ![n, median, p75].every(Number.isInteger) || n < 100 || median < 1 || p75 < median || p75 > 99) continue;
-    const names = [];
-    for (const [kind, count] of [["Median", median], ["75th percentile", p75]]) {
-      if (names.length && median === p75) break;
-      const name = label + " · " + kind;
-      entries[name] = { [service]: count };
-      surveySamples.set(name, { code, n });
-      names.push(name);
-    }
-    if (names.length === 2) {
-      alternate.set(names[0], names[1]);
-      alternate.set(names[1], names[0]);
-    }
-  }
+  const result = visitScenarios(data);
+  for (const [name, sample] of result.surveySamples) surveySamples.set(name, sample);
+  for (const [name, other] of result.alternate) alternate.set(name, other);
+  const { entries } = result;
   if (Object.keys(entries).length) {
     groups[surveyGroup] = entries;
     Object.assign(examples, entries);
@@ -225,11 +212,7 @@ export class CareExamples {
   }
 
   quantities() {
-    const care = { ...this.manual };
-    for (const lines of this.active.values()) {
-      for (const [id, qty] of Object.entries(lines)) care[id] = Math.max(care[id] || 0, qty);
-    }
-    return care;
+    return exampleCounts(this.manual, this.active.values());
   }
 }
 

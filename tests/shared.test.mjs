@@ -151,3 +151,14 @@ test('annual endpoints use the same household period and rewards as the estimate
   assert.equal(costScale([quote]), null);
   assert.doesNotMatch(rangeBar(quote, null), /range-dot|\$0/);
 });
+
+import { careRows } from '../site/app/care.js';
+
+test('overlapping examples share counts only for the same person and rate', () => {
+  const a = { member: 0, example: 'A', service: 'Visit', qty: 2, localRates: new Map(), reference: 'Rate', allowed: 99 };
+  const b = { ...a, example: 'B', qty: 3 };
+  const rows = careRows([a, b, { ...b, member: 1 }, { ...b, allowed: 55 }, { ...a, example: undefined }]);
+  assert.deepEqual(rows.map(row => row.item.qty), [3, 3, 3, 2]);
+  assert.deepEqual(rows[0].sources, [a, b]);
+  assert.equal(careRows([a])[0].item.qty, 2);
+});

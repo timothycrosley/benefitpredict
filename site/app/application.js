@@ -1,4 +1,4 @@
-import { mountCare } from './care.js?v=29aba32c02';
+import { mountCare } from './care.js?v=2dc920f099';
 import { mountTools } from './tools.js?v=d30a0f4496';
 import { mountDialog, planBackup } from './dialogs.js?v=ac3ac6de53';
 import { locationPicker } from './location.js?v=ca7a05b4ab';
