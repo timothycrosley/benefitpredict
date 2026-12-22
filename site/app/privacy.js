@@ -16,7 +16,7 @@ export function removeHouseholds() {
   } catch { /* Session storage may be unavailable. */ }
   for (const key of Object.keys(localStorage)) {
     if (key === comparisonKey || key === 'benefitpredict.v2' ||
-        /^benefitpredict\.(wa\..+\.v2|household\.[A-Z]{2}\.\d{5})$/.test(key))
+        /^benefitpredict\.(wa\..+\.v2|household\.[A-Z]{2}\.\d{5}(?:\.selected)?)$/.test(key))
       localStorage.removeItem(key);
   }
 }

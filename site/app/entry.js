@@ -6,12 +6,12 @@ const source = document.body.dataset.source || 'service-book';
 const adapters = {
   'service-book': {
     modes: '.modes',
-    load: () => import('../wa/king/app.js?v=1af139553b'),
+    load: () => import('../wa/king/app.js?v=71bb216683'),
   },
   catalog: {
     modes: '#modes', extra: '#extraModes', host: '#member-editor',
     names: { choose: 'results', have: 'estimate', find: 'directory' },
-    load: () => import('../us/national.js?v=c5c9763120'),
+    load: () => import('../us/national.js?v=5e9612446f'),
   },
 };
 const adapter = adapters[source];
@@ -31,5 +31,13 @@ const app = mount({
   host: adapter.host && document.querySelector(adapter.host),
   names: adapter.names, launch,
 });
+// Initial data and saved people must settle before accepting edits. Otherwise
+// an early keystroke could disappear when the adapter restores the household.
+const editor = document.getElementById('person-panel');
+editor.inert = true;
+const nameInput = document.getElementById("person-name");
+nameInput.disabled = true;
 const panels = await adapter.load();
 await panels.attach(app);
+editor.inert = false;
+nameInput.disabled = false;

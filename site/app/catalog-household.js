@@ -1,3 +1,4 @@
+import { householdTransfer } from './transfer.js';
 import { drawPeople } from './application.js';
 import { coverageLabels, coverageControl, coverageOrder, coverageLabel } from '../coverage-options.js';
 import { povertyGuideline } from './engine.js';
@@ -12,7 +13,8 @@ const label = (p, i) => p.name?.trim() || 'Person ' + (i + 1);
 
 // Edit the same people as the detailed coverage and benefits cards. Keep
 // ages and coverage assignments together when a person is removed.
-export function catalogHousehold({ household, refresh, restore, customSize, showPlans, examples, applyCare, savedControls }) {
+export function catalogHousehold({ launch, household, refresh, restore, customSize, showPlans, examples, applyCare, savedControls }) {
+  const transfer = householdTransfer($('transfer-household'), launch);
   let active = 0, people = [], key, temporary, market, busy = false;
   const input = id => $(id).dispatchEvent(new Event('input', { bubbles: true }));
   const ages = () => people.map(p => p.age);
@@ -30,17 +32,20 @@ export function catalogHousehold({ household, refresh, restore, customSize, show
 
   function reset() {
     active = 0;
+    transfer.reset();
     people = [];
     key = null;
     $('member-editor').hidden = $('household-bar').hidden = $('toggle-hero').hidden = true;
     $('modal').close();
   }
 
-  function open(state, county, preview) {
+  async function open(state, county, preview) {
     market = state;
     temporary = preview;
     key = 'benefitpredict.household.' + state + '.' + county;
-    if (preview || !savingAllowed()) return;
+    const target = key;
+    await transfer.connect(target, save);
+    if (target !== key || preview || !savingAllowed()) return;
     try {
       const data = JSON.parse(localStorage.getItem(key));
       if (!Array.isArray(data?.people) || !data.people.length || data.people.length > 99 ||
@@ -154,6 +159,7 @@ export function catalogHousehold({ household, refresh, restore, customSize, show
     $('remember').checked = savingAllowed();
     $('saveLocal').hidden = !$('remember').checked;
     if (!$('remember').checked) temporary = true;
+    transfer.update();
     savedControls();
   }
   privacy();

@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="../wa/king/family.css?v=282591e9af" />
     <link rel="stylesheet" href="./national.css?v=35a051c4ae" />
     <link rel="stylesheet" href="../counties.css?v=8238d5e495" />
-    <script type="module" src="../app/entry.js?v=f0f1abca37"></script>
+    <script type="module" src="../app/entry.js?v=d94a170a42"></script>
   </head>
   <body data-source="catalog">
     <header class="top">
@@ -119,6 +119,18 @@
           <button id="saveLocal" disabled>Save on this device</button>
           <button id="openLocal" class="secondary" hidden>Open saved comparison</button>
           <button id="eraseLocal" class="secondary" hidden>Delete saved copy</button>
+          <details id="transfer-household" hidden>
+            <summary>Transfer household or add to Home Screen</summary>
+            <p>Save household details for this county only. Anyone with the file and key can read them. Store them separately. The file excludes estimates and bill details.</p>
+            <button type="button" data-backup>Export encrypted household</button>
+            <label hidden>Transfer key<input data-secret readonly autocomplete="off"></label>
+            <label>Household file<input type="file" data-file accept=".bp"></label>
+            <label>Transfer key<input type="password" data-unlock autocomplete="off"></label>
+            <button type="button" data-restore>Import household</button>
+            <p>Automatic setup puts an encrypted copy in the Home Screen launch link, which may persist or sync. A separate key expires after ten minutes. Open the app promptly on this device. Use an encrypted file if automatic setup fails. For offline estimates, also save a plan under Estimate costs.</p>
+            <button type="button" data-prepare>Prepare automatic setup</button>
+            <p class="hint" role="status"></p>
+          </details>
           <p id="saveStatus" role="status"></p>
         </details>
         </div>

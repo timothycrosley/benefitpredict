@@ -56,6 +56,54 @@ async function exercise(browser) {
   await page.close();
 }
 
+async function installation(browser) {
+  const path = '/tx/harris/';
+  const requests = [];
+  async function open(standalone, url, cookies = []) {
+    const context = await browser.newContext();
+    context.on('request', req => requests.push(req.url()));
+    const page = await context.newPage();
+    page.setDefaultTimeout(8000);
+    await context.addCookies(cookies);
+    if (standalone) await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
+    await page.goto(url);
+    await page.waitForSelector('#member-editor:visible');
+    return page;
+  }
+  const page = await open(false, origin + path);
+  await page.fill('#income', '55123');
+  await page.fill('#person-name', 'TestLocal');
+  await page.click('#privacyLink');
+  await page.click('#transfer-household summary');
+  await page.click('[data-prepare]');
+  await page.waitForSelector('link[data-personalized]', { state: 'attached' });
+  const start = await page.evaluate(async () => {
+    const link = document.querySelector('link[data-personalized]');
+    return (await (await fetch(link.href)).json()).start_url;
+  });
+  assert.ok(start.startsWith(origin + path + '?care#install=v1.'));
+  const cookies = await page.context().cookies();
+  assert.equal(cookies.length, 1);
+  assert.ok(cookies[0].path.startsWith('/wa/transfer-worker.js/'));
+  assert.ok(!start.includes(cookies[0].value));
+  const ordinary = await open(false, start, cookies);
+  assert.equal(await ordinary.inputValue('#person-name'), '');
+  assert.ok(!ordinary.url().includes('#'));
+  const other = await open(true, start.replace(path, '/ar/benton/'), cookies);
+  assert.equal(await other.inputValue('#person-name'), '');
+  const app = await open(true, start, cookies);
+  assert.equal(await app.inputValue('#income'), '55123');
+  assert.equal(await app.inputValue('#person-name'), 'TestLocal');
+  assert.equal((await app.context().cookies()).length, 0);
+  assert.ok(!app.url().includes('#'));
+  for (const url of requests) {
+    assert.doesNotMatch(url, /TestLocal|55123|#install|transfer-worker\.js\//);
+    assert.ok(!url.includes(cookies[0].value));
+  }
+  for (const view of [page, ordinary, other, app]) await view.context().close();
+  console.log('County-bound installation, standalone restriction, key deletion and request privacy passed');
+}
+
 async function releases(browser) {
   const page = await browser.newPage({ viewport: { width: 768, height: 900 } });
   const errors = [], seen = [];
@@ -129,6 +177,7 @@ async function releases(browser) {
   const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
   try {
     await exercise(browser);
+    await installation(browser);
     if (mirror) await releases(browser);
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -74,7 +74,7 @@ const unitPrices = priceSearch(release, () => ({
 });
 const household = householdPanel($('coverageMembers'), render);
 const editor = catalogHousehold({
-  household, refresh: render, savedControls, customSize: () => customSize,
+  launch: app.launch, household, refresh: render, savedControls, customSize: () => customSize,
   showPlans() { mode('results'); },
   restore(people, data) {
     household.restore(people);
@@ -3673,7 +3673,8 @@ async function selectCounty(postal = '') {
     }
     area = data.areas || region;
     plans = data.plans;
-    editor.open(state.value, id, !!shared || restoring || exampleVisit);
+    await editor.open(state.value, id, !!shared || restoring || exampleVisit);
+    if (current !== request) return;
     for (const plan of plans) {
       const list = medicaList(plan);
       if (list) plan.links['Drug list'] = list;

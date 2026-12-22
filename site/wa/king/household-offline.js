@@ -1,5 +1,5 @@
 import { medicareUrl } from "../../medicare.js?v=82d0c44bb3";
-import { transferControls, cancelInstall } from './household-transfer.js?v=7ae840799b';
+import { transferControls, cancelInstall } from './household-transfer.js?v=9d56303a08';
 
 import { reviewDownload, snapshot } from './coverage-changes.js?v=a384fb4f05';
 import { rateMoney, changeText } from './saved-care.js?v=9dd965b9ed';
@@ -34,7 +34,8 @@ function dataFiles(slug, siteRelease, codeRelease) {
   const lookup = ['index', slug + '/plans'];
   for (const letter of 'abcdefghijklmnop') lookup.push(slug + '/part-' + letter, 'cash/part-' + letter);
   return [...files.map(path => publicFile(siteRelease, path)),
-    ...lookup.map(path => publicFile(codeRelease, path + '.json.gz'))];
+    ...lookup.map(path => publicFile(path.startsWith('cash/') ?
+      {version: codeRelease.cashVersion, base: codeRelease.cashBase} : codeRelease, path + '.json.gz'))];
 }
 
 async function download(slug, progress, signal, compare) {
@@ -437,7 +438,7 @@ export function householdOffline({slug, county, modal, remembering, clearRates, 
       const control = e.currentTarget;
       control.disabled = true;
       try {
-        const {phoneSetup} = await import('./qr-send.js?v=ba1631ef90');
+        const {phoneSetup} = await import('./qr-send.js?v=aa6920184f');
         if (dialog.isConnected && dialog.closest('dialog').open && remembering() && !controller)
           phoneSetup({modal,slug,options,downloadChoices,persist});
       } catch {
