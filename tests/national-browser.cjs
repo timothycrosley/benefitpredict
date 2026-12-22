@@ -1417,7 +1417,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     assert.ok(await page.isHidden('#leader'));
     await page.fill(quote + ' input', '650.25');
     await page.click(quote + ' button');
-    assert.match(await page.textContent('#leader'), /7,803.*Your quote.*650.25/);
+    assert.match(await page.textContent('#leader'), /7,803[\s\S]*Your quote.*650\.25/);
     await page.selectOption('#dcSilver', '05');
     assert.match(await page.textContent('#leader'), /7,803/);
     await audit();

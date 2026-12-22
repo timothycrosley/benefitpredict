@@ -109,3 +109,24 @@ test('both source schemas agree on copay, coinsurance, deductible and the paymen
   assert.equal(annualTotal(0, null), null);
   assert.equal(annualTotal(13000, 14.8, 6), 79480);
 });
+
+import { countyRoute, routeInput } from '../site/app/location.js';
+import { featuredPlan, rangeBar } from '../site/app/plan-view.js';
+
+test('county links keep historical years and discard personal fragments', () => {
+  assert.equal(countyRoute('WA','King County'), '/wa/king/');
+  assert.equal(countyRoute('LA','St. John the Baptist Parish'), '/la/st-john-the-baptist/');
+  assert.equal(countyRoute('AK','Dillingham Census Area',true), '/ak/dillingham/?year=2026');
+  const incoming = routeInput({}, { hash: '#CA/06037/2026', search: '' });
+  assert.equal(incoming.year, '2026');
+  assert.equal(incoming.id, '06037');
+  assert.equal(countyRoute('CA', 'Los Angeles County', true), '/ca/los-angeles/?year=2026');
+  assert.equal(countyRoute('../', 'King'), '/us/');
+});
+
+test('shared plan card escapes plan names and distinguishes premiums from a full bill', () => {
+  const html = featuredPlan({name: '<script>', reason: '<issuer>', annual: 1200, premium: 1200, care: null});
+  assert.match(html, /Care excluded/);
+  assert.doesNotMatch(html, /<script>|<issuer>|Care <b>\$0/);
+  assert.equal(rangeBar({best: 900, expected: null, worst: 1200}, {min: 0, span: 1200}), '');
+});

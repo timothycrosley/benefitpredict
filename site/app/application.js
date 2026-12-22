@@ -1,6 +1,16 @@
 // The calculator owns the household controls and primary navigation. Source
 // adapters supply panels and translate the original bookmarked mode names.
 const $ = id => document.getElementById(id);
+const income = `<div class="hh-income-row">
+            <div class="hh-field hh-income-field" id="incomeFields">
+              <label for="income">2027 household income (<a target="_blank" rel="noopener noreferrer" href="https://www.healthcare.gov/income-and-household-information/how-to-report/">MAGI</a>)</label>
+              <div class="money"><input id="income" type="number" min="0" step="any" inputmode="decimal" placeholder="Optional" /></div>
+            </div>
+            <div class="hh-summary-col">
+              <div id="hh-summary" class="hh-summary small" aria-live="polite"></div>
+              <button type="button" id="open-wizard" class="person-wizard">Guided setup</button>
+            </div>
+          </div>`;
 const peopleTabs = `    <div class="people-tabs-bar" id="people-tabs-bar" hidden>
       <div class="wrap">
         <div class="people-tabs-row">
@@ -41,6 +51,7 @@ const personPanel = `      <div id="person-panel" class="person-config" role="ta
 `;
 
 export function mount({ modes, names = {}, host, extra, launch }) {
+  $('income-row').outerHTML = income;
   if (host) {
     host.insertAdjacentHTML('afterbegin', peopleTabs + personPanel);
   } else {

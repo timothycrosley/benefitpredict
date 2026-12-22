@@ -1,4 +1,5 @@
-"""Write stable static county routes. Keep King’s full calculator separate from the national directory."""
+"""Write stable static county routes. Every calculator uses the shared app entry point."""
+import hashlib
 import json
 from pathlib import Path
 
@@ -41,7 +42,10 @@ def quote_page(county=""):
         '<p>Want to ask an AI assistant? <a href="./ai/">Connect Claude, ChatGPT, or a private local LLM '
         'to Washington plan and care cost data (MCP) →</a></p>')
     directory_css = '' if county else '\n  <link rel="stylesheet" href="../counties.css">\n  <link rel="stylesheet" href="./directory.css">'
-    module = '  <script type="module" src="../county.js"></script>' if county else '  <script type="module" src="./directory.js?v=160746f3c5"></script>'
+    module = '  <script type="module" src="../county.js"></script>' if county else (
+        '  <script type="module" src="./directory.js?v=' +
+        hashlib.sha256((ROOT / "directory.js").read_bytes()).hexdigest()[:10] + '"></script>'
+    )
     return f'''<!doctype html>
 <html lang="en">
 <head>

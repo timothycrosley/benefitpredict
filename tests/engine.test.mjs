@@ -464,3 +464,23 @@ test("subgroupHelp allocates household APTC proportionally across split Marketpl
   assert.equal(a.stateAid + b.stateAid, full.stateAid);
   assert.equal(a.csr, full.csr);
 });
+
+test("missing service prices and premiums do not become free care or win the ranking", () => {
+  const plan = book.plans.find(p => p.metal === "Silver");
+  const h = { ages: [40], size: 1, income: 38000 };
+  const input = { ...book, plans: [plan] };
+  const premium = E.fullPremium(plan, h.ages);
+  assert.equal(E.financialHelp([plan], h).benchmarkMissing, true);
+  assert.equal(E.priceFor({ price: {} }, plan.carrier), null);
+  assert.equal(E.priceFor({ price: {other: {mid: 100}} }, plan.carrier), 100);
+  const unknown = [{item: {benefit: "pcp", price: {}}, qty: 1}];
+  const estimate = E.rankPlans(input, unknown, h);
+  assert.equal(estimate.rows.length, 0);
+  assert.equal(estimate.unavailable[0].monthly, premium);
+  const noBand = {...plan, premiums: []};
+  assert.equal(E.netPremium(noBand, h.ages, estimate.help), null);
+  const mixed = E.rankPlans({...book, plans: [noBand, plan]}, [], h);
+  assert.deepEqual(mixed.rows.map(row => row.plan), [plan]);
+  assert.equal(mixed.unavailable[0].monthly, null);
+  assert.throws(() => E.claim(silver, E.newYear(silver), 'pcp', null), RangeError);
+});

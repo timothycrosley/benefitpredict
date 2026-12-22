@@ -35,6 +35,7 @@ export function newYear(design, { paid = 0, met = null, deductible = met, rxDedu
  * `row` is a key of design.rules, or "preventive".
  */
 export function claim(design, year, row, allowed, { days = 1, insulin = false, rule: override = null } = {}) {
+  if (!Number.isFinite(allowed) || allowed < 0) throw new RangeError("Missing allowed amount");
   const out = { row, allowed: cents(allowed), deductible: 0, copay: 0, coinsurance: 0, owe: 0, planPays: 0, why: "" };
   const finish = (why) => {
     const left = design.oop_max - year.oop;
@@ -155,10 +156,13 @@ export const sum = (claims, key) => cents(claims.reduce((total, c) => total + c[
 
 /** Price for an item under an insurer. `level` is "low", "mid" or "high". */
 export function priceFor(item, carrier, level = "mid") {
-  if (typeof item.price === "number") return item.price;
-  if (item.price[carrier]) return item.price[carrier][level];
-  const vals = Object.values(item.price).map((p) => p?.[level]).filter((v) => typeof v === "number").sort((a, b) => a - b);
-  return vals.length ? vals[Math.floor(vals.length / 2)] : 0;
+  const usable = n => Number.isFinite(n) && n >= 0;
+  if (usable(item?.price)) return item.price;
+  const data = item?.price;
+  if (!data || typeof data !== "object") return null;
+  if (usable(data[carrier]?.[level])) return data[carrier][level];
+  const vals = Object.values(data).map(p => p?.[level]).filter(usable).sort((a, b) => a - b);
+  return vals.length ? vals[Math.floor(vals.length / 2)] : null;
 }
 
 /**
@@ -271,13 +275,19 @@ export function simulate(plan, design, care, options = {}) {
     const member = people[person];
     const { year } = member;
     const facility = fees[item.facility];
-    const fee = item.facility ? facility[feeKey] ?? facility.typical : 0;
+    const fee = item.facility ? facility?.[feeKey] ?? facility?.typical : 0;
     const hospitalFee = hospital && item.hospital ? item.hospital[feeKey] ?? item.hospital.typical : 0;
     const effective = people.length === 1 ? design : currentDesign(design, year, family, totals);
     const before = { ...year };
     const network = plan.net || plan.carrier;
     const office = item.visitRow && item.visitPrice ? priceFor({ price: item.visitPrice }, network, level) : 0;
-    const claims = visit(effective, year, item, priceFor(item, network, level), fee, hospitalFee, office);
+    const price = priceFor(item, network, level);
+    if (![price, fee, hospitalFee, office].every(n => Number.isFinite(n) && n >= 0)) {
+      // Later claims would have the wrong deductible and other balances.
+      // Keep the premium available but do not compute a partial annual bill.
+      return { lines, incomplete: true, owe: null, uncovered: null };
+    }
+    const claims = visit(effective, year, item, price, fee, hospitalFee, office);
     for (const key of ["deductible", "rxDeductible", "oop"]) totals[key] = cents(totals[key] + year[key] - before[key]);
     const owe = sum(claims, "owe");
     if (claims[0].why === "visitLimit") line.beyondLimit++;
@@ -357,7 +367,7 @@ export function financialHelp(plans, { ages: everyone, income, size, noFederal =
   const share = expectedShare(fpl);
   if (share === null) return { ...none, fpl };
   const silver = plans.filter((p) => p.metal === "Silver" && !p.offExchange).map((p) => fullPremium(p, ages)).sort((a, b) => a - b);
-  const benchmark = silver[Math.min(1, silver.length - 1)];
+  const benchmark = silver.every(Number.isFinite) ? silver[1] : null;
   const creditCents = benchmarkCredit(benchmark == null ? null : Math.round(benchmark * 100), income, fpl);
   if (creditCents == null) return { ...none, fpl, benchmarkMissing: true };
   const credit = creditCents / 100;
@@ -379,7 +389,7 @@ export const getsStateAid = (plan, help) => !plan.offExchange && Boolean(plan.st
 
 export function netPremium(plan, ages, help) {
   const full = fullPremium(plan, ages);
-  if (plan.metal === "Catastrophic" || plan.offExchange) return full;
+  if (full == null || plan.metal === "Catastrophic" || plan.offExchange) return full;
   const afterCredit = Math.max(0, full - help.credit);
   return cents(getsStateAid(plan, help) ? Math.max(0, afterCredit - help.stateAid) : afterCredit);
 }
@@ -392,11 +402,11 @@ export function subgroupHelp(plans, fullHelp, subAges) {
   if (!subAges.length || subAges.length >= fullHelp.ages.length) return { ...fullHelp, ages: subAges };
   const benchmarkFor = (ages) => {
     const silver = plans.filter((p) => p.metal === "Silver" && !p.offExchange).map((p) => fullPremium(p, ages)).sort((a, b) => a - b);
-    return silver[Math.min(1, silver.length - 1)] || 0;
+    return silver.every(Number.isFinite) ? silver[1] ?? null : null;
   };
   const allBench = benchmarkFor(fullHelp.ages);
   const subBench = benchmarkFor(subAges);
-  const ratio = allBench > 0 ? Math.min(1, subBench / allBench) : subAges.length / fullHelp.ages.length;
+  const ratio = allBench > 0 && subBench != null ? Math.min(1, subBench / allBench) : subAges.length / fullHelp.ages.length;
   return {
     ...fullHelp,
     ages: subAges,
@@ -421,12 +431,21 @@ export function rankPlans({ plans, designs }, care, household, options = {}) {
   const { ages } = help;
   options = { ...options, ages };
   const months = Math.min(12, Math.max(1, Math.round(options.months || 12)));
+  const unavailable = [];
   const rows = plans
     .filter((p) => canBuy(p, ages))
     .map((plan) => {
       const design = designFor(plan, designs, help.csr);
-      const run = simulate(plan, design, care, options);
       const monthly = netPremium(plan, ages, help);
+      const missing = () => {
+        unavailable.push({ plan, monthly });
+        return null;
+      };
+      if (!Number.isFinite(monthly) || !Number.isFinite(design?.deductible) ||
+          !Number.isFinite(design.oop_max)) return missing();
+      const run = simulate(plan, design, care, options);
+      const total = annualTotal(Math.round(monthly * 100), run.owe, months);
+      if (total == null) return missing();
       const premium = cents(monthly * months);
       const family = familyLimits(design, ages.length);
       const high = simulate(plan, design, care, { ...options, level: "high" }).owe;
@@ -439,18 +458,19 @@ export function rankPlans({ plans, designs }, care, household, options = {}) {
       const program = rewardProgram(plan, Number(plan.drugs?.split("@")[1]));
       const reward = options.rewards === true ? Math.max(0, Math.min(annualReward(program, ages), options.rewardCaps?.[plan.carrier] ?? Infinity)) : 0;
       const gross = {
-        best: cents(premium + Math.min(thrifty, run.owe)),
-        total: annualTotal(Math.round(monthly * 100), run.owe, months) / 100,
+        best: thrifty == null ? null : cents(premium + Math.min(thrifty, run.owe)),
+        total: total / 100,
         worst: cents(premium + family.oop + run.uncovered),
       };
-      const net = amount => cents(Math.max(0, amount - reward));
+      const net = amount => amount == null ? null : cents(Math.max(0, amount - reward));
       return {
-        plan, design, run, monthly, months, family, high: net(premium + high), savings, videoSaves, premium, care: run.owe, program, reward, gross,
+        plan, design, run, monthly, months, family, high: high == null ? null : net(premium + high), savings, videoSaves, premium, care: run.owe, program, reward, gross,
         best: net(gross.best), total: net(gross.total), worst: net(gross.worst),
       };
     })
+    .filter(Boolean)
     .sort((a, b) => a.total - b.total || a.worst - b.worst);
-  return { help, rows };
+  return { help, rows, unavailable };
 }
 
 /** Miles between two [lat, lon] points. */

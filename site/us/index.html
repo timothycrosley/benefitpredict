@@ -7,10 +7,10 @@
     <title>Compare US marketplace plans · BenefitPredict</title>
     <link rel="icon" href="../wa/king/mark.svg" />
     <link rel="stylesheet" href="../wa/king/styles.css?v=4da15f4110" />
-    <link rel="stylesheet" href="../wa/king/family.css?v=282591e9af" />
-    <link rel="stylesheet" href="./national.css?v=35a051c4ae" />
+    <link rel="stylesheet" href="../wa/king/family.css?v=28b771981b" />
+    <link rel="stylesheet" href="./national.css?v=01d75f5ff3" />
     <link rel="stylesheet" href="../counties.css?v=8238d5e495" />
-    <script type="module" src="../app/entry.js?v=d94a170a42"></script>
+    <script type="module" src="../app/entry.js?v=1283181222"></script>
   </head>
   <body data-source="catalog">
     <header class="top">
@@ -61,17 +61,7 @@
             </div>
           </div>
           <section id="household-bar" class="household-bar" aria-label="Household income" hidden>
-            <div class="hh-income-row">
-              <div class="hh-field hh-income-field" id="incomeFields">
-                    <label for="income">2027 household income (MAGI)</label>
-                    <div class="money"><input id="income" type="number" min="0" step="any" inputmode="decimal" placeholder="Optional" aria-describedby="incomeHint householdError" /></div>
-                    <p class="hint" id="incomeHint" hidden>Use expected annual <a target="_blank" rel="noopener" href="https://www.healthcare.gov/income-and-household-information/how-to-report/">modified adjusted gross income</a>. Leave blank for full prices.</p>
-                  </div>
-              <div class="hh-summary-col">
-                <div id="hh-summary" class="hh-summary small" aria-live="polite"></div>
-                <button type="button" id="open-wizard" class="person-wizard">Guided setup</button>
-              </div>
-            </div>
+            <div id="income-row"></div>
             <div class="hh-bar-foot">
               <button type="button" class="link" id="other-household">Household size and savings</button>
               <span class="small" id="market-help"></span>

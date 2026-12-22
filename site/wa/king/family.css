@@ -3027,3 +3027,12 @@ html:has(body.care-only) { scrollbar-gutter: stable; }
 .cash-option p.small { margin: 6px 0; }
 .cash-option.compact .cash-choice { font-size: .86rem; min-height: 36px; }
 .cash-option .cash-choice small { font-size: .82rem; }
+
+/* Shared result heading, including very long issuer and product names. */
+.annual-price { font: inherit; }
+.best-title-col, .best-price-col, .best-actions-bar > * { overflow-wrap: anywhere; min-width: 0; }
+.best-price-col { max-width: 100%; }
+.best-split { flex-wrap: wrap; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
+}

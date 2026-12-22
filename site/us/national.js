@@ -1,3 +1,5 @@
+import { stateOptions, routeInput, countyRoute } from '../app/location.js';
+import { featuredPlan, rangeBar } from "../app/plan-view.js";
 import { billSplitBar } from '../wa/king/visuals.js';
 import { marketplaceRelease, countyCatalog, requestScope } from '../app/releases.js';
 import { priceSearch } from '../app/price-search.js';
@@ -917,6 +919,26 @@ function premiumBasis() {
   }[state.value];
 }
 
+function compareChoice(p, style = 'check') {
+  const check = element('input');
+  check.type = 'checkbox';
+  check.dataset.compareId = p.id;
+  check.checked = selected.has(p.id);
+  check.setAttribute('aria-label', 'Compare ' + p.name);
+  const label = element('label', null, style);
+  label.append(check, 'Compare');
+  check.onchange = () => {
+    if (check.checked) selected.add(p.id);
+    else selected.delete(p.id);
+    for (const box of document.querySelectorAll('[data-compare-id]'))
+      if (box.dataset.compareId === p.id) box.checked = check.checked;
+    if (!selected.size) onlySelected = false;
+    if (onlySelected) render();
+    else showSelections();
+  };
+  return label;
+}
+
 function card(
   {
     plan: p,
@@ -1288,20 +1310,7 @@ function card(
   }
   article.append(planInfo);
   const actions = element('div', null, 'actions');
-  const check = element('input');
-  check.type = 'checkbox';
-  check.checked = selected.has(p.id);
-  check.setAttribute('aria-label', 'Compare ' + p.name);
-  const label = element('label', null, 'check');
-  label.append(check, 'Compare');
-  check.onchange = () => {
-    if (check.checked) selected.add(p.id);
-    else selected.delete(p.id);
-    if (!selected.size) onlySelected = false;
-    if (onlySelected) render();
-    else showSelections();
-  };
-  actions.append(label);
+  actions.append(compareChoice(p));
   actions.append(estimateAction(p));
   const find = element('button', 'Find care', 'secondary');
   find.setAttribute('aria-label', 'Find care for ' + p.name);
@@ -1393,7 +1402,7 @@ function render() {
   homeZips.refresh();
   $('profiles').open = false;
   const postal = $('zipField').hidden ? '' : zip.value.trim();
-  updateAddress(postal);
+  updateAddress();
   if (!$('zipField').hidden && !/^\d{5}$/.test(postal))
     return hide('Enter your five-digit ZIP to check local plans and prices.');
   if (typeof area !== 'string' && !area[postal] && !area[postal.slice(0, 3)])
@@ -2072,10 +2081,7 @@ function render() {
   if (best?.total != null) {
     const link = estimateAction(best.plan, true);
     const ranking = $('rankingInfo');
-    $('leader').replaceChildren(
-      element(
-        'div',
-        ranked < matches.length
+    const reason = ranked < matches.length
           ? (ranked === 1 ? 'Only available estimate' : 'Lowest available estimate') +
               ' · ' +
               ranked +
@@ -2086,16 +2092,8 @@ function render() {
             ? 'Lowest annual estimate after rewards'
             : scenario === -1
               ? 'Lowest estimated annual premium'
-              : 'Lowest estimated cost for the care entered',
-        'eyebrow',
-      ),
-      ranking,
-      element('h2', best.plan.name),
-      element('strong', amount(best.total / 100) + ' / year'),
-      link,
-      element(
-        'p',
-        (best.plan.rateExamples || best.plan.quoteRequired
+              : 'Lowest estimated cost for the care entered';
+    const footnote = (best.plan.rateExamples || best.plan.quoteRequired
           ? premiumQuotes.has(best.plan.id)
             ? 'Your quote · '
             : 'Proposed premium estimate · Kaiser’s 2027 rate filing · '
@@ -2109,22 +2107,30 @@ function render() {
             ? ' · Includes ' + monthly(best.reward.credit) + ' in estimated ' + best.reward.name + ' rewards'
             : '') +
           ' · ' +
-          yearNow,
-        'small',
-      ),
-    );
-    if (best.premium != null && (scenario === -1 || best.care != null)) {
-      const annualPremium = best.premium * 12 / 100;
-      const chart = element('div', null, 'costSplit');
-      const ring = element('div', null, 'costRing');
-      ring.setAttribute('aria-hidden', 'true');
-      ring.style.setProperty('--premium', scenario === -1 || !best.care ? '100%' : (100 * annualPremium / (annualPremium + best.care)) + '%');
-      const legend = element('div');
-      if (best.reward?.credit) legend.append(element('b', 'Before rewards'));
-      legend.append(element('div', 'Premiums ' + amount(annualPremium)), element('div', scenario === -1 ? 'Care excluded' : 'Care ' + amount(best.care)));
-      chart.append(ring, legend);
-      $('leader').prepend(chart);
+          yearNow;
+    const premium = best.premium / 100 * 12;
+    const reward = (best.reward?.credit || 0) / 100;
+    const leader = $('leader');
+    leader.classList.add('panel', 'best');
+    leader.innerHTML = featuredPlan({
+      name: best.plan.name, reason: reason + ' · ' + yearNow,
+      annual: best.total / 100, scenario: scenario === -1 ? 'premiums only' : 'estimated',
+      premium, reward, care: scenario === -1 ? null : best.care,
+    });
+    const top = leader.querySelector('.best-top-bar');
+    top.prepend(compareChoice(best.plan, 'best-compare'));
+    top.append(ranking);
+    leader.querySelector('.best-meta').textContent =
+      [best.plan.issuer, best.plan.metal, best.plan.type, best.plan.hsa && 'HSA eligible'].filter(Boolean).join(' · ');
+    // Only show the range for actual covered-care estimates with a known
+    // ceiling and no conditional rewards that might change its endpoints.
+    if (scenario !== -1 && !reward && best.max != null && best.care <= best.max) {
+      const range = { best: premium, expected: best.total / 100, worst: premium + best.max };
+      leader.insertAdjacentHTML('beforeend', rangeBar(range, { min: 0, span: range.worst }));
     }
+    const actions = element('div', null, 'best-actions-bar');
+    actions.append(element('div', footnote, 'overview-foot'), link);
+    leader.append(actions);
     const plan = best.plan;
     const facts = element('div', null, 'leaderFacts');
     const travel = travelTerms(travelData, plan)?.[1];
@@ -3448,21 +3454,11 @@ $('howLink').onclick = () => {
   info.querySelector('summary').focus();
   info.scrollIntoView({block:'start'});
 };
-function areaPath(code, id, historical = false, postal = '') {
-  if (!code) return '/us/';
-  let path = '/' + code.toLowerCase() + '/';
-  if (id) {
-    const slug = counties[id][0].replace(/ (County|Parish|Borough|Census Area|Municipality)$/, '')
-      .normalize('NFKD').replace(/[^\x00-\x7F]/g, '').toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-    path += slug + '/';
-  }
-  if (historical) path += '?year=2026';
-  // Accept legacy ZIP fragments on entry, then keep inputs out of the address.
-  return path;
+function areaPath(code, id, historical = false) {
+  return countyRoute(code, id ? counties[id]?.[0] : '', historical);
 }
-function updateAddress(postal = '') {
-  const url = areaPath(state.value, county.value, archive, postal);
+function updateAddress() {
+  const url = areaPath(state.value, county.value, archive);
   if (url !== location.pathname + location.search + location.hash || !history.state?.state)
     history.replaceState({state: state.value, county: county.value, archive}, '', url);
 }
@@ -3819,7 +3815,7 @@ async function selectState(wanted, historical = false, postal = '') {
   const code = state.value;
   showStateHelp($('stateHelp'), code);
   showMedicaid($('medicaidPlans'), code, states[code]?.[0]);
-  if (code === 'WA') return location.assign('../wa/');
+  if (code === 'WA') return location.assign(countyRoute(code));
   landscape(code);
   plans = [];
   resetLocation();
@@ -4046,17 +4042,10 @@ $('profiles').ontoggle = () => {
 };
 try {
   Object.assign(states, await load('states'));
-  for (const [code, [name]] of Object.entries(states).sort((a, b) => a[1][0].localeCompare(b[1][0])))
-    state.add(new Option(name, code));
-  const entry = document.documentElement.dataset;
-  const legacy = /^#[A-Z]{2}(?:\/|$)/.test(location.hash);
-  const [code, id, historyYear] = legacy ? location.hash.slice(1).split('/') :
-    [entry.state, entry.county, new URLSearchParams(location.search).get('year')];
+  const { code, id, year: historyYear, legacy, postal, example } = routeInput(document.documentElement.dataset, location);
   if (!legacy && code && id && /^#202[67]\//.test(location.hash))
     shared = parseShortlist('#' + code + '/' + id + '/' + location.hash.slice(1));
-  const example = /^#example-(\d)-(\d{5})?$/.exec(location.hash);
-  const postal = /^#\d{5}$/.test(location.hash) ? location.hash.slice(1) : example?.[2] || '';
-  state.value = Object.hasOwn(states, code) ? code : '';
+  stateOptions(state, states, code);
   await selectState(id, (shared?.year || Number(historyYear)) === 2026, postal);
   const profile = example && householdExamples[example[1]];
   if (profile && !$('workspace').hidden && !$('profiles').hidden) {

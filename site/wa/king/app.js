@@ -1,10 +1,11 @@
+import { featuredPlan, rangeBar } from "../../app/plan-view.js?v=db0efdf1e3";
 import { savingAllowed, setRemember, writeHousehold, removeHouseholds, OPT_OUT } from "../../app/privacy.js";
-import { cashExample, cashChoice, savedCash, chosenCash, cashControl, workplaceWithCash, uninsuredFallback, uninsuredSummary } from "./cash-alternatives.js?v=db9477961d";
+import { cashExample, cashChoice, savedCash, chosenCash, cashControl, workplaceWithCash, uninsuredFallback, uninsuredSummary } from "./cash-alternatives.js?v=f1262e1e7b";
 import { isMedicare, loadMedicare, medicareQuote, medicareYear } from "../../medicare.js?v=82d0c44bb3";
-import { applyAgeDefault, appleShopper, chooseForPerson, coverageHint, drawCoveragePicker } from "./coverage-picker.js?v=8a30f06f74";
+import { applyAgeDefault, appleShopper, chooseForPerson, coverageHint, drawCoveragePicker } from "./coverage-picker.js?v=fad1d26b08";
 import { yearSummary, quoteText, showCashPrice } from "./program-estimate.js?v=7b031cd5dc";
-import { showMedicare } from "./medicare-panel.js?v=5bd12569e5";
-import {cashFor,cashRule,cleanCashCare} from "./cash-care.js?v=18a1f07187";
+import { showMedicare } from "./medicare-panel.js?v=9fe3bc18ed";
+import {cashFor,cashRule,cleanCashCare} from "./cash-care.js?v=5faa99f672";
 import { cleanFamily, distribute, enrollmentDate, familyNote, familyOptions, familyStanding, familySummary, renderFamily, renderProgress, wireFamily } from "./family.js?v=050f6d3559";
 import { qualitySummary, qualityPanel as cmsQualityPanel, coverageExamples, memberSurveySummary } from "./marketplace.js?v=581d224a91";
 import { cashComparison, collectLocalCash, hospitalPrices, networkReports } from "./hospital-prices.js?v=008df52289";
@@ -21,15 +22,15 @@ import { currentDoctors } from "./providers.js";
 import { rewardProgram } from "./rewards.js";
 import { privateComparison, evidence, matches, hsaEstimate, reconcile, crossing } from "./insights.js?v=3570096792";
 import { householdError, parseAges } from "./inputs.js?v=17dc044e63";
-import * as E from "./engine.js?v=e696fe12aa";
+import * as E from "./engine.js?v=05c68bf98b";
 import { appleCompareView, appleEstimate, appleId, appleOptions, applePanel, applePlan, appleValue, appleWhere, formatAges, groupSwitcher, kidsMonthlyPremium } from "./apple-plan.js?v=00d2fc8ec6";
 import { createCodeReader, getProcedureInfo, guessBenefitRow, isQuantityUnitCode, parseCodeQuery, renderCodeClinics, renderCodeEob, searchIndex } from "./code-lookup.js?v=cd3201b405";
-import { activePerson, activePregnancies, cleanPeople, createPerson, hasSelectedCoverage, marketplacePeople, migrateLegacyHousehold, personCompletedForYear, personLabel, personProgressForYear } from "./people.js?v=4a681fedb6";
+import { activePerson, activePregnancies, cleanPeople, createPerson, hasSelectedCoverage, marketplacePeople, migrateLegacyHousehold, personCompletedForYear, personLabel, personProgressForYear } from "./people.js?v=547957fb8b";
 import { fetchWorkplaceRate, findWorkplacePlans, renderWorkplaceEob, renderWorkplaceWhere } from "./ratecommons.js?v=fed8396d82";
 import { billSplitBar, checklistProgressBar, costCompositionBar, fplThermometer, spendingJourney } from "./visuals.js?v=6fa2d576a9";
-import { openGuidedWizard } from "./wizard.js?v=f7f6c71784";
+import { openGuidedWizard } from "./wizard.js?v=52a213fca8";
 import {cleanWatches,watchKey,clinicWatch,codeWatch,rateMoney,increased,changeText} from "./saved-care.js?v=9dd965b9ed";
-import { householdOffline } from "./household-offline.js?v=d17a14de08";
+import { householdOffline } from "./household-offline.js?v=67728f3b95";
 import { cancelInstall, receiveInstall } from "./household-transfer.js?v=9d56303a08";
 import { waJson } from "../data-base.js?v=6d6d09de78";
 import { cleanCodeGroupLabel, looksLikeCodeQuery, scoreServices, searchServices } from "./care-search.js?v=a5c820fc0e";
@@ -43,8 +44,8 @@ const localLabel = county + " County";
 const pricingNote = !isKing ? "No local rate matched this network for these services. We apply the plan’s benefits to typical rates from other local insurers, or a statewide estimate if local prices are missing." : "This insurer has prices from fewer than three local clinics for each listed service. We estimate those prices using other insurers’ rates and apply this plan’s cost-sharing rules.";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const usd = (n) => n.toLocaleString("en-US", { style: "currency", currency: "USD" });
-const usd0 = (n) => n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+const usd = (n) => !Number.isFinite(n) ? "Unavailable" : n.toLocaleString("en-US", { style: "currency", currency: "USD" });
+const usd0 = (n) => !Number.isFinite(n) ? "Unavailable" : n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 const plural = (n, word) => `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : "s"}`;
 
 const ambetterSource = "https://www.ambetterhealth.com/en/wa/json-file-directory/";
@@ -2698,12 +2699,16 @@ function videoCost(it, plan, design, price, owe) {
 
 function drawEob(it, plan, design, chosen, visits = new Map()) {
   const price = chosen ? chosen.price : E.priceFor(it, net(plan));
+  if (!Number.isFinite(price)) {
+    $("eob").textContent = "This price is unavailable. Choose a clinic or enter an allowed amount from your bill.";
+    return;
+  }
   const atHospital = Boolean(chosen && clinics[chosen.i].h);
   const visit = chosen ? visits.get(chosen.i) || 0 : 0;
   const { claims, year, free } = predict(it, price, plan, design, mine(), atHospital && it.hospital ? it.hospital.typical : 0, { visit });
   const scenarios = it.group === "rx" || it.group === "dme" || free ? null : billScenarios(it, price, plan, design, { clinic: chosen && clinics[chosen.i], visit });
   const owe = E.sum(claims, "owe");
-  const estimate = typeof it.price === "object" ? it.price[net(plan)] : null;
+  const estimate = it.price && typeof it.price === "object" ? it.price[net(plan)] : null;
   const combined = it.id === "combined_scopes";
   const inVisit = claims.length > 1 && it.visitRow && claims[0].row === it.visitRow;
   const titles = combined ? ["Doctor’s fees for both scopes", "One estimated facility fee"]
@@ -2788,7 +2793,9 @@ function nextYear(it, owe, inPerson = false) {
   if (!state.mine[2027]) return `<p class="small">${reset} <button type="button" class="link" data-year="2027">Select a 2027 plan</button> to compare.</p>`;
   const { plan, design } = myPlan(2027);
   const next = items.get(it.id);
-  const later = E.sum(predict(next, E.priceFor(next, net(plan)), plan, design, { paid: 0, met: null }).claims, "owe");
+  const nextPrice = E.priceFor(next, net(plan));
+  if (!Number.isFinite(nextPrice)) return `<p class="small">${reset} The January estimate is unavailable.</p>`;
+  const later = E.sum(predict(next, nextPrice, plan, design, { paid: 0, met: null }).claims, "owe");
   const gap = later - owe;
   return `<div class="later"><p><b>January estimate:</b> about ${usd(later)}${inPerson ? " in person" : ""} on ${esc(planLabel(plan))}${gap > 1 ? `, ${usd(gap)} more than now` : gap < -1 ? `, ${usd(-gap)} less than now` : ", about the same"}.</p><p class="small muted">${reset} The January figure uses that plan's typical price.${E.coverage(plan, next)?.pa ? " Preapproval required for that plan." : ""}</p></div>`;
 }
@@ -3385,6 +3392,7 @@ function appliedSavings({ savings, plan, help }) {
 }
 
 function adultHelp(help) {
+  if (help.benchmarkMissing) return '<p class="note">The Silver benchmark is unavailable. Full premiums are shown. Check possible savings with your marketplace.</p>';
   if (help.seniorCheck) return '<p class="note">Apple Health for Adults covers ages 19–64. For someone 65 or older at this income, check eligibility with <a href="https://www.wahealthplanfinder.org/">Washington Healthplanfinder</a>. We show full prices until you confirm.</p>';
   if (help.medicaid) {
     const adults = `<a href="https://www.hca.wa.gov/free-or-low-cost-health-care/i-need-medical-dental-or-vision-care/individual-adults">Apple Health for Adults</a>`;
@@ -3523,7 +3531,7 @@ function drawChoose() {
   const compareHelp = otherSelected ? E.subgroupHelp(book.plans, covered, compareMembers.map(p => p.age)) : null;
   const options = { fees: care.facility, level: state.level, video: state.byVideo, ...familyOptions(state),
     ...comparisonOptions(), ...(compareHelp ? { help: compareHelp } : {}) };
-  const { help, rows: all } = E.rankPlans(book, basket, household(), options);
+  const { help, rows: all, unavailable } = E.rankPlans(book, basket, household(), options);
   const marketKeep = groupKeep(compareMembers);
   const selectedStores = marketKeep.filter(k => k.pharmacy).map(k => stores.get(k.pharmacy));
   const kept = marketKeep.filter(k => !k.pharmacy).map((k) => ({ name: keepName(k), bits: k.npi ? k.in : clinics[clinicByName.get(k.clinic)].in }));
@@ -3552,6 +3560,9 @@ function drawChoose() {
   const storeFilter = state.listedOnly ? "Show all pharmacy networks"
     : storeMatches ? `Show only ${plural(storeMatches, "plan")} listing ${selectedStores.length === 1 ? "my pharmacy" : "all my pharmacies"}` : "";
   const notices = `${helpLine(help, skip)}
+    ${unavailable.length ? `<details class="note"><summary>${unavailable.length} with incomplete prices or benefits, outside the ranking</summary>
+      <ul>${unavailable.map(({ plan, monthly }) => `<li>${esc(planLabel(plan))} · ${monthly == null ? "Premium unavailable" : usd(monthly) + " per month"}</li>`).join("")}</ul>
+      Confirm costs with the insurer. Missing prices do not determine coverage.</details>` : ""}
     ${selectedStores.length ? `<p class="small">${storeFilter
       ? `<button type="button" class="link" id="toggle-stores">${storeFilter}</button>`
       : "Network data not available for this state across all selected pharmacies. Participation is unknown."}</p>` : ""}
@@ -3594,6 +3605,7 @@ function drawChoose() {
         </div>
       </div>
     </section>`;
+  if (!all.length && unavailable.length) { root.innerHTML = head; return; }
   if (!rows.length) { root.innerHTML = `${head}<div class="panel"><h2>No plans match</h2><p>${state.insurer || state.hsaOnly || state.market ? "Try another insurer, market, level or HSA setting." : state.travel.length ? "We couldn’t verify routine care in every selected state with these filters. Other plans may offer care there. Remove a state or check the insurer’s directory." : state.listedOnly ? "Network data not available for this state across all selected pharmacies and filters. Turn off the pharmacy filter to include unverified plans." : "Change the level to see more plans."}</p>${state.insurer || state.hsaOnly || state.market ? '<button class="link" type="button" id="clear-company-hsa">Clear insurer, market and HSA filters</button>' : ""}</div>`; return; }
 
   const best = rows[0];
@@ -3611,7 +3623,9 @@ function drawChoose() {
   const shownTotal = 1 + shown.length;
 
   const pricesUsed = isKing ? [] : best.run.lines.map(l => l.item.price?.[net(best.plan)]).filter(Boolean);
-  const limited = pricesUsed.some(p => p.statewide) ? "Some services use statewide estimates."
+  const limited = best.run.lines.some(({item}) => item.price && typeof item.price === "object" && !Number.isFinite(item.price[net(best.plan)]?.[state.level]))
+    ? "Some services use the median from other insurers. Network participation is unverified."
+    : pricesUsed.some(p => p.statewide) ? "Some services use statewide estimates."
     : pricesUsed.some(p => p.est) ? "Some services use other insurers’ prices."
     : pricesUsed.some(p => p.n < 3) ? "Some services have only one or two local rates." : "";
   const activeSelectedTitle = hasSelectedCoverage(currentPerson()) ? activePlanTitle(currentPerson()) : null;
@@ -3658,31 +3672,18 @@ function drawChoose() {
   const bestTags = [best.plan.metal, best.plan.hsa && "HSA-eligible", best.plan.offExchange && "Off-exchange"].filter(Boolean).join(" · ");
   const bestCard = `<div class="plan-wrap is-best">
       <div class="panel best">
-        <div class="best-top-bar">
-          <label class="best-compare"><input type="checkbox" data-select="${best.plan.id}" aria-label="Compare ${esc(planLabel(best.plan))}" ${selected.has(best.plan.id) ? "checked" : ""}><span>Compare</span></label>
-          <div class="eyebrow">${help.medicareCheck || help.medicaid || help.nobodyLeft ? "Illustrative estimate" : reason} · 2027${state.insurer || state.hsaOnly || state.market ? " · Filtered" : ""}</div>
-          <details class="ranking-info"><summary><span aria-hidden="true">ⓘ</span> How ranking works</summary>
+        ${featuredPlan({
+          name: planLabel(best.plan), reason: (help.medicareCheck || help.medicaid || help.nobodyLeft
+            ? "Illustrative estimate" : reason) + " · 2027" + (state.insurer || state.hsaOnly || state.market ? " · Filtered" : ""),
+          compare: `<label class="best-compare"><input type="checkbox" data-select="${best.plan.id}" aria-label="Compare ${esc(planLabel(best.plan))}" ${selected.has(best.plan.id) ? "checked" : ""}><span>Compare</span></label>`,
+          ranking: `<details class="ranking-info"><summary><span aria-hidden="true">ⓘ</span> How ranking works</summary>
             <p>The selected sort and filters determine the order. Cost ranking leaves out network fit, plan quality and whether your drugs are covered. Estimates use available drug prices and benefit rules. “Most matches” counts recorded matches separately.</p>
-          </details>
-        </div>
-        <div class="best-main">
-          <div class="best-title-col">
-            <h2>${esc(planLabel(best.plan))}</h2>
-            <p class="best-meta">${esc(bestTags)}${bestSv ? ` <span class="best-survey-pill" title="${esc(bestSv.detail)}">${bestSv.year} survey <strong>${bestSv.avg}/100</strong>${bestSv.star ? ` · ${bestSv.star}/5 ★` : ""}</span>` : ""}${best.kept.length ? ` · ${best.kept.length - best.missing}/${best.kept.length} providers` : ""}${best.help.csr && best.plan.csr === "standard" ? ` · Silver ${best.help.csr}` : ""}${best.savings.state > 0 ? " · State savings" : ""}</p>
-          </div>
-          <div class="best-price-col">
-            <div class="best-price-text">
-              <p class="big">${usd0(annual)} <span>/ ${best.months === 12 ? "yr" : best.months + " mo"} · ${scenario}</span></p>
-              <div class="best-split">
-                <span class="split-prem">Premiums <b>${usd0(best.premium)}</b></span>
-                <span class="split-care">Care <b>${usd0(careCost)}</b></span>
-                ${annual < gross ? `<span>Rewards <b>−${usd0(gross - annual)}</b></span>` : ""}
-              </div>
-            </div>
-            <div class="ring best-ring" aria-hidden="true" style="--portion:${gross ? best.premium / gross * 100 : 0}%"></div>
-          </div>
-        </div>
-        ${rangeBar({ best: planLeast(best), expected: best.total, worst: best.worst }, scale, { showLabels: true })}
+          </details>`,
+          meta: `${esc(bestTags)}${bestSv ? ` <span class="best-survey-pill" title="${esc(bestSv.detail)}">${bestSv.year} survey <strong>${bestSv.avg}/100</strong>${bestSv.star ? ` · ${bestSv.star}/5 ★` : ""}</span>` : ""}${best.kept.length ? ` · ${best.kept.length - best.missing}/${best.kept.length} providers` : ""}${best.help.csr && best.plan.csr === "standard" ? ` · Silver ${best.help.csr}` : ""}${best.savings.state > 0 ? " · State savings" : ""}`,
+          annual, months: best.months, scenario, premium: best.premium, care: careCost,
+          reward: Math.max(0, gross - annual),
+        })}
+        ${rangeBar({ best: planLeast(best), expected: best.total, worst: best.worst }, scale)}
         ${caution(best)}
         <div class="best-actions-bar">
           <div class="overview-foot">${usd(best.monthly)}/mo premium${best.stores.length ? ` · ${storeSummary(best)}` : ""}${appliedSavings(best)}${!help.nobodyLeft && (help.kids || help.pregnant) ? `<div>Estimate covers ${plural(help.ages.length, "person").replace("persons", "people")}.</div>` : ""}${limited ? `<div>Limited pricing data · ${limited}</div>` : ""}</div>
@@ -3774,30 +3775,6 @@ function costScale(rows, uninsured) {
   const worsts = rows.map(r => r.worst).filter(Number.isFinite);
   const max = (worsts.length ? Math.max(...worsts) : 10000) + 1000;
   return { min, max, span: Math.max(1, max - min) };
-}
-
-function rangeBar({ best, expected, worst, unbounded = false }, scale, { showLabels = true } = {}) {
-  if (!scale) return "";
-  const pct = (v) => Math.max(0, Math.min(100, ((v - scale.min) / scale.span) * 100));
-  const lo = pct(best);
-  const mid = pct(expected);
-  const hi = unbounded ? 100 : pct(worst);
-  const width = Math.max(0.5, hi - lo);
-  return `<div class="cost-range" aria-label="Cost range: least ${usd0(best)}, estimated ${usd0(expected)}, most ${unbounded ? "unbounded" : usd0(worst)}">
-    <div class="range-track">
-      <div class="range-rail">
-        <div class="range-span${unbounded ? " unbounded" : ""}" style="left:${lo}%;width:${width}%"></div>
-        <span class="range-dot dot-best" style="left:${lo}%" title="Least (premiums only): ${usd0(best)}"></span>
-        <span class="range-dot ${unbounded ? "dot-unbounded" : "dot-expected"}" style="left:${mid}%" title="Estimated (premiums + your care): ${usd0(expected)}"></span>
-        ${unbounded ? '<span class="range-arrow" title="Most: Unbounded (no out-of-pocket limit)">→ ∞</span>' : `<span class="range-dot dot-worst" style="left:${hi}%" title="Most (out-of-pocket max): ${usd0(worst)}"></span>`}
-      </div>
-    </div>
-    ${showLabels ? `<div class="range-labels">
-      <span class="rl-least"><i class="rl-dot dot-best" aria-hidden="true"></i> Least <b>${usd0(best)}</b></span>
-      <span class="rl-est"><i class="rl-dot ${unbounded ? "dot-unbounded" : "dot-expected"}" aria-hidden="true"></i> Estimated <b>${usd0(expected)}</b></span>
-      <span class="rl-most">${unbounded ? '<span class="unbounded-label">→ ∞</span> Most <span class="unbounded-label">Unbounded</span>' : `<i class="rl-dot dot-worst" aria-hidden="true"></i> Most <b>${usd0(worst)}</b>`}</span>
-    </div>` : ""}
-  </div>`;
 }
 
 function uninsuredRow(uninsured, scale, selectRow, selectButtons) {

@@ -63,3 +63,14 @@
 @media (max-width: 380px) {
   .wa-layout .directory a { padding-inline: 8px; font-size: .87rem; }
 }
+.state .top #state {
+  width: auto;
+  max-width: min(40vw, 15rem);
+  margin: 0;
+  min-height: 40px;
+  font-size: 14px;
+  color: var(--brand);
+}
+@media (max-width: 560px) {
+  .state .top .wrap:has(#state) > a { display: none; }
+}

@@ -12,7 +12,7 @@
     <meta name="theme-color" content="#09504c" />
     <link rel="icon" href="../king/mark.svg" />
     <link rel="stylesheet" href="../king/styles.css?v=4da15f4110" />
-    <link rel="stylesheet" href="../king/family.css?v=282591e9af" />
+    <link rel="stylesheet" href="../king/family.css?v=28b771981b" />
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://benefitpredict.org/wa/okanogan/">
     <meta property="og:title" content="BenefitPredict · Okanogan County, WA">
@@ -45,16 +45,7 @@
         <h1 id="calculator-title" tabindex="-1">What could care cost?</h1>
         <p class="hero-sub"><span class="hero-intro">Compare plans, estimate costs, and find providers.</span> <span class="hero-notice">Estimates only. Confirm prices and coverage with your insurer and provider. <a href="./terms.html">Terms</a></span></p>
         <section id="household-bar" class="household-bar" aria-label="Household income">
-          <div class="hh-income-row">
-            <div class="hh-field hh-income-field">
-              <label for="income">2027 household income (<a target="_blank" rel="noopener noreferrer" href="https://www.healthcare.gov/income-and-household-information/how-to-report/">MAGI</a>)</label>
-              <div class="money"><input id="income" type="number" min="0" step="any" inputmode="decimal" placeholder="Optional" /></div>
-            </div>
-            <div class="hh-summary-col">
-              <div id="hh-summary" class="hh-summary small" aria-live="polite"></div>
-              <button type="button" id="open-wizard" class="person-wizard">Guided setup</button>
-            </div>
-          </div>
+          <div id="income-row"></div>
           <input id="ages" type="hidden" />
           <p class="note" id="input-error" role="alert" hidden></p>
           <p id="partial-year" class="note" hidden>Partial year selected. Check the number of visits and prescription fills below.</p>
@@ -370,6 +361,6 @@
       <form method="dialog"><h2 id="modal-title"></h2><button aria-label="Close">×</button></form>
       <div id="modal-content"></div>
     </dialog>
-    <script type="module" src="../../app/entry.js?v=d94a170a42"></script>
+    <script type="module" src="../../app/entry.js?v=1283181222"></script>
   </body>
 </html>

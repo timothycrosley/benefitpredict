@@ -1,6 +1,9 @@
 import {countySearch, key} from '../counties.js?v=69996fea38';
 import geography from './geography.js';
 
+import { stateLink } from '../app/location.js?v=921aa18d84';
+stateLink(document.querySelector('header .wrap'), 'WA');
+
 const nav = document.querySelector('[data-wa-counties]');
 const counties = [...nav.querySelectorAll('a')].map(link => {
   const slug = link.getAttribute('href').split('/')[1];
