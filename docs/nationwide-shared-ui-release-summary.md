@@ -1,0 +1,172 @@
+# Nationwide calculator release review
+
+December 22, 2026 · Local branch `nationwide-shared-ui` · Base `2b5c81a3d`
+
+The calculator runs in all 50 states and DC. All 3,143 county and county-equivalent
+routes resolve to the same application entry. Washington's two reference counties
+match all four baseline screenshots. **Current negotiated price coverage remains
+partial.** The [51-market tracker](nationwide-shared-ui.md) separates what the
+interface can do from the evidence available in each market.
+
+Review is local. No remote PR, push, merge, deployment, data publication, new
+ingestion or schedule change was made.
+
+## Draft pull request
+
+**Share Washington's household, plan comparison and care calculator across 51 markets**
+
+This change gives people the same setup, person controls and main tasks when
+they switch locations. It preserves local program names, existing bookmarked
+routes, estimates based on a user's own quote and access to historical plans.
+It adds on-demand provider price lookup for the December marketplace releases
+and brings the reviewed Medicaid and CHIP guides into the calculator.
+
+For review, try adding family members with different coverage in King and
+Harris, looking up a price for one plan, then switching to Cook. Check the year
+before opening a historical comparison. Turn off remembering and reload. Check
+the [screenshots](#visual-review) and [test record](#verification) below.
+Keep this change local until the owner approves sharing it.
+
+## What is shared
+
+| Responsibility | Implementation and boundary |
+| --- | --- |
+| Application | [Entry](../site/app/entry.js) mounts [one workspace](../site/app/application.js). It owns header actions, income, people, keyboard navigation and the three primary tasks. The directory, county and ZIP paths retain existing links and aliases. The 3,104 non-Washington stubs load a single catalog template. The 39 existing Washington pages keep their installation scopes and load the same versioned entry. |
+| Calculations | [Common functions](../site/app/engine.js) handle premium bands, poverty guidelines, benchmark credits, deductibles, copays, coinsurance and annual totals. Source rules resolve rating tiers, plan variants, exceptions and family accumulators. The [featured plan](../site/app/plan-view.js) distinguishes premium-only and care-inclusive estimates. Missing costs stay out of comparable totals. |
+| Source panels | The former standalone scripts [app.js](../site/wa/king/app.js) and [national.js](../site/us/national.js) now attach to that workspace. They remain substantial adapters with different panel markup. Service books supply Apple Health, workplace, clinic, cash and detailed bill views. Catalogs supply benefit tables, drug and document tools, state guides and historical controls. New common behaviors belong in `site/app/`. Preserve Washington's [AI guide](../site/wa/llms.txt) and [MCP setup](../site/wa/ai/) with their existing scope. |
+| Evidence | [Release loader](../site/app/releases.js) validates pinned catalog, index and price bytes, bounds decoded caches and rejects stale results. Lookup joins plan, year, service area, county, network and provider within one release. The shared procedure vocabulary supports code search. A price can be applied to a bill only by choice. |
+| Privacy | [Consent](../site/app/privacy.js) saves locally by default. Opting out clears saved households and comparisons across counties and retains the opt-out flag. Federal eligibility answers stay out of storage and shared links. An explicit install uses an encrypted fragment and a separate, restricted key for at most ten minutes. The standalone app checks the county and absence of a saved household. Key deletion and encrypted file import remain available. |
+| Offline | A saved county includes the calculator and selected catalog. A failed replacement retains the previous copy. Optional guides, maps, providers, price searches and updates may need connectivity. Saved plan files and household data have separate lifecycles. |
+
+Washington also gains a directory state picker, protection against early edits
+being overwritten during restore, improved QR recognition and clearer treatment
+of incomplete estimates. Other markets keep their comparisons, saved plan files,
+subsidy and eligibility guidance, provider search, pharmacies and supplementary
+views. Each Medicaid guide loads independently so an unavailable document does
+not block the rest of the calculator.
+
+The branch also isolates the source-directory test output, restores the storage
+helper needed by the Medicaid checker, validates Massachusetts first-tier benefit
+columns and adds opt-in positive-price validation before replacing a local rate
+file. No batch jobs were added or run.
+
+## Pricing and program limits
+
+The existing December 20 [bundle](https://data.benefitpredict.org/releases/marketplace-bundle-2026.12.20.57692a76aba0196f/index.json)
+and [catalog](https://data.benefitpredict.org/releases/marketplace-2026.12.20.1/index.json)
+were checked against local copies. The catalog audit covered 3,676 county-year
+selections and sampled a real code, plan and provider join in each of the 50
+markets outside Washington. It did not inspect every individual rate.
+
+| Measure | Result and interpretation |
+| --- | --- |
+| 2027 catalog outside WA | 54,720 of 123,693 listed county-plan pairs have at least one price match (44.24%). The other 68,973 lack a match. New Hampshire has some evidence for every listed pair. 38 markets have partial evidence. |
+| Plan IDs and weighting outside WA | 771 plans have an exact match somewhere and 2,579 have inferred matches only. The matched plans account for 124,977,818 of 195,905,440 projected filing member-months (63.79%). Exact-match plans account for 12.03% of that denominator. A match in one county credits the whole plan in this projection. It cannot measure actual enrollment, claims or local provider access. |
+| Historical only | CT, DC, IL, KY, MA, MD, ME, MN, NM, VA and VT have only 2026 negotiated evidence. DC, MD and VT list 2027 pairs with zero matches. The other eight lack a usable 2027 county-plan denominator. Historical comparisons require an explicit choice. Where available, current premium references remain separate. |
+| Washington | The separate service-book check covered 39 counties. Of 1,194 listed 2027 pairs, 1,078 have verified network links to price evidence, 84 use shared files with provider scope unverified and 32 lack a matching positive price. The network-link classifications differ from catalog plan-ID matches. |
+| Public programs | Apple Health remains specific to Washington. Outside WA, [reviewed sources](medicaid.md) cover 253 plan entries in 41 markets and guidance only in nine. All 1,010 references including WA passed local structural validation. Dates and service areas vary. No live link recheck was performed. |
+
+An exact ID does not prove network participation, benefit coverage or eligibility.
+Inferred matches and historical years are labeled. If verified prices are missing,
+the user can supply an insurer quote. A failed catalog check discloses the earlier
+site catalog for the selected year. The app cannot infer a free service or a denial
+from missing data. No browser access to private Hugging Face staging is needed.
+
+## Visual review
+
+Local screenshots and logs live under the ignored `build/shared-ui/` directory.
+These links work in the review checkout only. They are intentionally absent
+from Git and Pages. Each pair shows the desktop and phone views, respectively.
+
+| County | Baseline | Shared calculator |
+| --- | --- | --- |
+| King, WA | [Desktop](../build/shared-ui/before/wa-king-1366.png) · [Phone](../build/shared-ui/before/wa-king-390.png) | [Desktop](../build/shared-ui/verified/wa-king-1366.png) · [Phone](../build/shared-ui/verified/wa-king-390.png) |
+| Spokane, WA | [Desktop](../build/shared-ui/before/wa-spokane-1366.png) · [Phone](../build/shared-ui/before/wa-spokane-390.png) | [Desktop](../build/shared-ui/verified/wa-spokane-1366.png) · [Phone](../build/shared-ui/verified/wa-spokane-390.png) |
+| Harris, TX | [Desktop](../build/shared-ui/before/tx-harris-1366.png) · [Phone](../build/shared-ui/before/tx-harris-390.png) | [Desktop](../build/shared-ui/verified/tx-harris-1366.png) · [Phone](../build/shared-ui/verified/tx-harris-390.png) |
+| Los Angeles, CA | [Desktop](../build/shared-ui/before/ca-los-angeles-1366.png) · [Phone](../build/shared-ui/before/ca-los-angeles-390.png) | [Desktop](../build/shared-ui/verified/ca-los-angeles-1366.png) · [Phone](../build/shared-ui/verified/ca-los-angeles-390.png) |
+| Miami-Dade, FL | [Desktop](../build/shared-ui/before/fl-miami-dade-1366.png) · [Phone](../build/shared-ui/before/fl-miami-dade-390.png) | [Desktop](../build/shared-ui/verified/fl-miami-dade-1366.png) · [Phone](../build/shared-ui/verified/fl-miami-dade-390.png) |
+| Cook, IL | [Desktop](../build/shared-ui/before/il-cook-1366.png) · [Phone](../build/shared-ui/before/il-cook-390.png) | [Desktop](../build/shared-ui/verified/il-cook-1366.png) · [Phone](../build/shared-ui/verified/il-cook-390.png) |
+
+King and Spokane were byte-identical at 1366 × 900 and 390 × 844. Additional
+checks covered long names on a [phone](../build/shared-ui/after/fl-miami-dade-390-leader.png),
+[historical results in dark mode](../build/shared-ui/after/il-cook-768-leader-dark.png)
+and map framing for [Alaska](../build/shared-ui/after/ak-aleutians-west-390-map.png),
+[Hawaii](../build/shared-ui/after/hi-honolulu-390-map.png) and
+[DC](../build/shared-ui/after/dc-district-of-columbia-768-map.png). The 12 final
+route captures and 12 focused views recorded no horizontal overflow or page errors.
+
+Local resource transfers rose from 2,676,553 to 2,697,539 bytes for King
+(62 to 68 resources) and from 1,412,567 to 1,774,140 for Harris (41 to 61).
+The other three catalog pilots added about 342–390 KB per initial view. Loading
+only the selected guide limits that cost. King desktop load measured 114 ms before
+and 22 ms after, phone 76 ms and 28 ms. These are single local navigation samples
+with host and cache effects. They do not measure time to a usable estimate or
+predict production speed. See [before](../build/shared-ui/before/metrics.jsonl)
+and [after](../build/shared-ui/verified/metrics.jsonl).
+
+## Verification
+
+All required checks passed locally. Results are in
+[`build/shared-ui/verified/`](../build/shared-ui/verified/). The browser server
+used the existing hydrated data with `python3 scripts/wa_site_r2.py serve --port 8123`.
+
+| Command | Result |
+| --- | --- |
+| `python3 scripts/check_pages.py` | Frozen snapshot intact. 981,392,817 bytes vs 981,507,305 at baseline and a 1,068,000,000-byte project budget. |
+| `.venv/bin/python -B scripts/build_procedure_vocab.py --validate --require-scanner` | 284 concepts passed the full wording check. |
+| `node --test tests/*.test.mjs` | 464 passed, zero skipped. |
+| `uv run --with pytest pytest -q` | 435 passed, zero skipped. This workstation includes pre-existing local pipeline tests. `BP_STANDARD_READER` pointed to the existing binary for two optional fixture checks. A clean checkout has fewer tests. |
+| `node tests/browser.cjs` | Passed in 59 seconds. Washington desktop, phone, accessibility and recovery. |
+| `node tests/national-browser.cjs` | Passed in 94 seconds. Comparison, historical paths, aliases, mixed coverage, location changes, guide loading and accessibility. |
+| `node tests/state-workflows.cjs` | Passed in 32 seconds. All 51 markets, keyboard controls and every primary mode at 360, 768 and 1360 pixels. |
+| `node tests/offline-browser.cjs` | Passed in 14 seconds. Offline files, saved plans, reimport and calculation parity. |
+
+Additional local checks passed.
+
+- [Shared browser tests](../build/shared-ui/prices/shared.log) used the approved
+  local release mirror via `BP_RELEASE_MIRROR` and `node tests/shared-browser.cjs`.
+  They covered mixed households, state changes, request privacy, opt-out,
+  installation across profiles, county restrictions, offline recovery, blocked
+  guides, malformed responses, exact and inferred historical matches.
+- [Nine supplementary suites](../build/shared-ui/final-extras/status) exercised
+  empty households, QR scanning, handoff, prices, offline use, installation,
+  cash, updates and Medicare on a separate loopback server with local data.
+- [Catalog audit](../build/shared-ui/pilot/release-audit.log) and
+  [WA audit](../build/shared-ui/after/washington.log) used existing local files.
+  The verified data volume had more than the required 400 GB free. No bulk
+  data move was needed.
+- The [route test](../tests/test_shared_evidence.py) checks the entry hash for
+  Washington and the shared catalog template, FIPS coverage and a 2 KiB ceiling
+  for county stubs. A local source-directory build under the ignored report
+  path projected 981,592,373 bytes after substituting the two generated files.
+  CI rebuilds from tracked sources only. The project budget cannot guarantee
+  acceptance by the hosting provider.
+
+The review used Chromium and local copies of published objects. Automated
+accessibility checks and visual inspection do not certify WCAG conformance.
+Physical iOS installation, browser sync behavior, live CDN headers and third-party
+directory availability remain unverified. The branch contains no new pricing
+tables, private staging credentials, map tiles, schedule or deployment changes.
+
+## Release and rollback
+
+1. Leave `main` and the website unchanged during local review. Inspect
+   `git diff main...nationwide-shared-ui` and the market matrix. Obtain explicit
+   owner approval before pushing the branch or opening a draft PR.
+2. Before an approved push or deployment, repeat the full repository checks.
+   Check a separate preview against the pinned public releases. Verify CORS,
+   compressed-byte digests, MIME types, offline refresh and physical Home Screen
+   installation. Confirm a sample exact, inferred, historical and unavailable
+   result. Check final Pages size after rebuilding the sources directory.
+3. Obtain explicit approval for both merge and production deployment before
+   changing `main`. A push to `main` triggers the existing
+   [Pages workflow](../.github/workflows/deploy-pages.yml). Monitor its
+   checks and repeat the location, coverage, privacy and offline smoke tests.
+   Keep data releases immutable and refreshes paused.
+4. If a regression affects prices, household privacy, routing or startup, stop
+   rollout. With owner approval, redeploy the last known good Pages artifact or
+   revert the UI merge through review and run the same workflow. Retain its
+   matching release pointers and the previous immutable objects. Confirm the
+   old version loads, opt-out remains in force and deep links resolve. A saved
+   offline copy can outlive a web rollback. Refresh or remove that county copy
+   through its controls without clearing unrelated private data.

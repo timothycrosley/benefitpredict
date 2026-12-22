@@ -12,8 +12,8 @@ an interactive estimate. No horizontal overflow on these twelve views.
 Pages used 981,507,305 of 1,068,000,000 bytes. All 455 Node tests passed on the host.
 Washington, nationwide, state workflows and offline browser suites passed in 59,
 81, 27 and 13 seconds respectively. Python collection failed in five national test
-modules needing the Medicaid branch's storage helpers. Preserve the normal storage
-checks and scheduling policy when resolving this.
+modules needing the Medicaid branch's storage helpers. Integrating the helper
+restored collection. Storage checks remain in force and scheduling stays paused.
 
 ## Migration checklist
 
@@ -40,14 +40,15 @@ checks and scheduling policy when resolving this.
    market outside Washington. Browser tests covered exact and inferred matches,
    corrupt responses, legacy bookmarks and the historical gate. See the local
    `build/shared-ui/pilot/release-audit.log` and `build/shared-ui/prices/shared.log`.
-3. **In progress.** All 51 markets enter through `site/app/entry.js`. The shared
-   workspace owns the mode switcher, person editor and keyboard routing. Service
-   books and marketplace catalogs register their source-specific panels with it.
-   Common rating, federal credit, deductible, copay, coinsurance and annual total
-   functions live in `site/app/engine.js`. Check installation and every market.
-4. **Pending.** Check regressions, accessibility, size, privacy and branch hygiene,
-   then write a local release summary and pull request draft. Publication requires
-   a separate decision.
+3. **Rolled out.** All 51 markets enter through `site/app/entry.js`. The shared
+   workspace owns navigation, the people editor, actions and keyboard handling.
+   Service books and marketplace catalogs register panels with it. Common rating,
+   federal credit, deductible, copay, coinsurance and annual total functions live
+   in `site/app/engine.js`. The shared consent, transfer and offline modules
+   handle opt-out, county scoping and replacement of saved copies.
+4. **Verified locally.** See the [release summary and PR draft](nationwide-shared-ui-release-summary.md)
+   for the verification record, visual comparisons, limits and rollback procedure.
+   Publication requires a separate decision.
 
 ## Evidence inventory
 
@@ -63,7 +64,13 @@ county join must not become a statewide price.
 Washington site release 2026.12.21.1 uses county slugs, yearly books of plans and
 designs, carrier keys and separate services, ZIP, provider and program tables.
 Its negotiated and cash lookups use the Washington code releases 2026.12.16.2 and
-2026.12.21.2. Its plan counts below are catalog counts, not equivalent price joins.
+2026.12.21.2. The local code audit required a positive amount on the linked network with a provider
+in the county file. For 2027, 1,078 county-plan pairs have a verified network
+link, 84 have shared-file evidence with unverified provider scope and 32 have
+no matching code evidence. In 2026 the counts were 1,095, 80 and 32 of 1,207.
+These link labels describe the data source. They cannot establish network
+participation for a particular patient. The release uses different identifiers
+from the national exact and inferred counts, so those columns stay blank.
 The other markets use the reviewed Medicaid index from codex/national-medicaid.
 Local review dates do not imply current enrollment, applicability or working links.
 
@@ -78,56 +85,68 @@ evidence is present. Fallback keeps the local catalog and source guides usable.
 Program references are guides only. Missing rows, providers, prices, benefits and
 eligibility are unknown. The matrix describes data independently of UI readiness.
 
-| Market | Counties | Catalog years | Price evidence | Exact 2027 | Inferred only | Pairs | 2026 priced | Program guide |
-| --- | ---: | --- | --- | ---: | ---: | --- | ---: | --- |
-| AK | 30 | 2027 | Partial | 3 | 8 | 238/292 | 0 | 2026-12-19 |
-| AL | 67 | 2027 | Partial | 14 | 28 | 1310/2903 | 0 | 2026-12-19 |
-| AR | 75 | 2027 | Partial | 0 | 38 | 1563/2850 | 0 | 2026-12-19 |
-| AZ | 15 | 2027 | Partial | 0 | 76 | 344/626 | 0 | 2026-12-19 |
-| CA | 58 | 2026, 2027 | Partial | 0 | 121 | 511/1228 | 18 | 2026-12-19 |
-| CO | 64 | 2026, 2027 | Partial | 70 | 14 | 1298/2617 | 0 | 2026-12-19 |
-| CT | 8 | 2026 | Historical | 0 | 0 | Fallback | 11 | 2026-12-19 |
-| DC | 1 | 2026, 2027 | Historical | 0 | 0 | 0/24 | 11 | 2026-12-19 |
-| DE | 3 | 2027 | Partial | 0 | 20 | 60/87 | 0 | 2026-12-19 |
-| FL | 67 | 2027 | Partial | 108 | 200 | 6151/7830 | 0 | 2026-12-19 |
-| GA | 159 | 2026, 2027 | Partial | 66 | 76 | 3690/14738 | 0 | 2026-12-19 |
-| HI | 5 | 2027 | Partial | 16 | 0 | 64/80 | 0 | 2026-12-19 |
-| IA | 99 | 2027 | Partial | 0 | 46 | 1529/3205 | 0 | 2026-12-19 |
-| ID | 44 | 2026, 2027 | Partial | 0 | 33 | 244/1974 | 68 | 2026-12-19 |
-| IL | 102 | 2026 | Historical | 0 | 0 | Fallback | 270 | 2026-12-19 |
-| IN | 92 | 2027 | Partial | 13 | 18 | 1898/3364 | 0 | 2026-12-19 |
-| KS | 105 | 2027 | Partial | 17 | 40 | 2371/4266 | 0 | 2026-12-19 |
-| KY | 120 | 2026 | Historical | 0 | 0 | Fallback | 69 | 2026-12-19 |
-| LA | 64 | 2027 | Partial | 44 | 53 | 1796/2586 | 0 | 2026-12-19 |
-| MA | 14 | 2026 | Historical | 0 | 0 | Fallback | 25 | 2026-12-19 |
-| MD | 24 | 2026, 2027 | Historical | 0 | 0 | 0/902 | 20 | 2026-12-19 |
-| ME | 16 | 2026 | Historical | 0 | 0 | Fallback | 41 | 2026-12-19 |
-| MI | 83 | 2027 | Partial | 31 | 112 | 2972/3760 | 0 | 2026-12-19 |
-| MN | 87 | 2026 | Historical | 0 | 0 | Fallback | 137 | 2026-12-19 |
-| MO | 115 | 2027 | Partial | 26 | 49 | 2951/5516 | 0 | 2026-12-19 |
-| MS | 82 | 2027 | Partial | 0 | 43 | 1281/2890 | 0 | 2026-12-19 |
-| MT | 56 | 2027 | Partial | 12 | 61 | 725/1008 | 0 | 2026-12-19 |
-| NC | 100 | 2027 | Partial | 72 | 83 | 2478/4669 | 0 | 2026-12-19 |
-| ND | 53 | 2027 | Partial | 0 | 4 | 22/1410 | 0 | 2026-12-19 |
-| NE | 93 | 2027 | Partial | 0 | 102 | 1930/5117 | 0 | 2026-12-19 |
-| NH | 10 | 2027 | Complete | 12 | 16 | 245/245 | 0 | 2026-12-19 |
-| NJ | 21 | 2026, 2027 | Partial | 0 | 8 | 8/792 | 0 | 2026-12-19 |
-| NM | 33 | 2026 | Historical | 0 | 0 | Fallback | 17 | 2026-12-19 |
-| NV | 17 | 2026, 2027 | Partial | 0 | 10 | 20/1016 | 28 | 2026-12-19 |
-| NY | 62 | 2026, 2027 | Partial | 56 | 2 | 397/4473 | 0 | 2026-12-19 |
-| OH | 88 | 2027 | Partial | 24 | 78 | 3213/7161 | 0 | 2026-12-19 |
-| OK | 77 | 2027 | Partial | 0 | 108 | 1644/3125 | 0 | 2026-12-19 |
-| OR | 36 | 2026, 2027 | Partial | 6 | 13 | 446/694 | 0 | 2026-12-19 |
-| PA | 67 | 2026, 2027 | Partial | 0 | 16 | 200/3842 | 62 | 2026-12-19 |
-| RI | 5 | 2026, 2027 | Partial | 0 | 5 | 25/90 | 0 | 2026-12-19 |
-| SC | 46 | 2027 | Partial | 49 | 51 | 1119/2048 | 0 | 2026-12-19 |
-| SD | 66 | 2027 | Partial | 0 | 34 | 273/1610 | 0 | 2026-12-19 |
-| TN | 95 | 2027 | Partial | 8 | 168 | 3322/5943 | 0 | 2026-12-19 |
-| TX | 254 | 2027 | Partial | 21 | 747 | 6196/13828 | 0 | 2026-12-19 |
-| UT | 29 | 2027 | Partial | 9 | 22 | 424/663 | 0 | 2026-12-19 |
-| VA | 133 | 2026 | Historical | 0 | 0 | Fallback | 59 | 2026-12-19 |
-| VT | 14 | 2026, 2027 | Historical | 0 | 0 | 0/364 | 13 | 2026-12-19 |
-| WA | 39 | 2026, 2027 | Separate code evidence | — | — | 1194 listed | — | Apple Health |
-| WI | 72 | 2027 | Partial | 94 | 45 | 751/2165 | 0 | 2026-12-19 |
-| WV | 55 | 2027 | Partial | 0 | 17 | 731/1070 | 0 | 2026-12-19 |
-| WY | 23 | 2027 | Partial | 0 | 14 | 280/622 | 0 | 2026-12-19 |
+The unavailable column counts listed 2027 county-plan pairs with no matching
+price in these releases. A dash means the current denominator is unavailable.
+Historical rows with a fallback may have separate current estimates or reference
+materials. They cannot supply verified current prices. The 2026 priced column
+counts distinct plans outside Washington. Zero may reflect a missing catalog.
+
+The final column counts reviewed Medicaid plan entries on December 19. County
+and town indicate a local plan filter. Utah has a separate fee-for-service
+choice by county. A roster without a filter still requires checking the service
+area. Guide only means the local roster is unavailable. See the [program review](medicaid.md)
+for the limits on benefits, directories, authorization and historical sources.
+
+| Market | Counties | Catalog years | Price evidence | Exact 2027 | Inferred only | Pairs | Unavailable | 2026 priced | Medicaid |
+| --- | ---: | --- | --- | ---: | ---: | --- | ---: | ---: | --- |
+| AK | 30 | 2027 | Partial | 3 | 8 | 238/292 | 54 | 0 | Guide only |
+| AL | 67 | 2027 | Partial | 14 | 28 | 1310/2903 | 1593 | 0 | Guide only |
+| AR | 75 | 2027 | Partial | 0 | 38 | 1563/2850 | 1287 | 0 | 4 roster |
+| AZ | 15 | 2027 | Partial | 0 | 76 | 344/626 | 282 | 0 | 6 county |
+| CA | 58 | 2026, 2027 | Partial | 0 | 121 | 511/1228 | 717 | 18 | 23 county |
+| CO | 64 | 2026, 2027 | Partial | 70 | 14 | 1298/2617 | 1319 | 0 | 2 county |
+| CT | 8 | 2026 | Historical | 0 | 0 | Fallback | — | 11 | Guide only |
+| DC | 1 | 2026, 2027 | Historical | 0 | 0 | 0/24 | 24 | 11 | 3 roster |
+| DE | 3 | 2027 | Partial | 0 | 20 | 60/87 | 27 | 0 | 3 roster |
+| FL | 67 | 2027 | Partial | 108 | 200 | 6151/7830 | 1679 | 0 | 9 county |
+| GA | 159 | 2026, 2027 | Partial | 66 | 76 | 3690/14738 | 11048 | 0 | 3 roster |
+| HI | 5 | 2027 | Partial | 16 | 0 | 64/80 | 16 | 0 | 5 county |
+| IA | 99 | 2027 | Partial | 0 | 46 | 1529/3205 | 1676 | 0 | 3 roster |
+| ID | 44 | 2026, 2027 | Partial | 0 | 33 | 244/1974 | 1730 | 68 | Guide only |
+| IL | 102 | 2026 | Historical | 0 | 0 | Fallback | — | 270 | 6 county |
+| IN | 92 | 2027 | Partial | 13 | 18 | 1898/3364 | 1466 | 0 | 3 roster |
+| KS | 105 | 2027 | Partial | 17 | 40 | 2371/4266 | 1895 | 0 | 3 roster |
+| KY | 120 | 2026 | Historical | 0 | 0 | Fallback | — | 69 | 5 roster |
+| LA | 64 | 2027 | Partial | 44 | 53 | 1796/2586 | 790 | 0 | 5 roster |
+| MA | 14 | 2026 | Historical | 0 | 0 | Fallback | — | 25 | 19 town |
+| MD | 24 | 2026, 2027 | Historical | 0 | 0 | 0/902 | 902 | 20 | 8 county |
+| ME | 16 | 2026 | Historical | 0 | 0 | Fallback | — | 41 | Guide only |
+| MI | 83 | 2027 | Partial | 31 | 112 | 2972/3760 | 788 | 0 | 9 county |
+| MN | 87 | 2026 | Historical | 0 | 0 | Fallback | — | 137 | 7 county |
+| MO | 115 | 2027 | Partial | 26 | 49 | 2951/5516 | 2565 | 0 | 3 roster |
+| MS | 82 | 2027 | Partial | 0 | 43 | 1281/2890 | 1609 | 0 | 3 roster |
+| MT | 56 | 2027 | Partial | 12 | 61 | 725/1008 | 283 | 0 | Guide only |
+| NC | 100 | 2027 | Partial | 72 | 83 | 2478/4669 | 2191 | 0 | 4 roster |
+| ND | 53 | 2027 | Partial | 0 | 4 | 22/1410 | 1388 | 0 | 1 roster |
+| NE | 93 | 2027 | Partial | 0 | 102 | 1930/5117 | 3187 | 0 | 3 roster |
+| NH | 10 | 2027 | Complete | 12 | 16 | 245/245 | 0 | 0 | 3 roster |
+| NJ | 21 | 2026, 2027 | Partial | 0 | 8 | 8/792 | 784 | 0 | 5 county |
+| NM | 33 | 2026 | Historical | 0 | 0 | Fallback | — | 17 | 4 roster |
+| NV | 17 | 2026, 2027 | Partial | 0 | 10 | 20/1016 | 996 | 28 | 5 county |
+| NY | 62 | 2026, 2027 | Partial | 56 | 2 | 397/4473 | 4076 | 0 | 12 county |
+| OH | 88 | 2027 | Partial | 24 | 78 | 3213/7161 | 3948 | 0 | 7 roster |
+| OK | 77 | 2027 | Partial | 0 | 108 | 1644/3125 | 1481 | 0 | 3 roster |
+| OR | 36 | 2026, 2027 | Partial | 6 | 13 | 446/694 | 248 | 0 | 15 county |
+| PA | 67 | 2026, 2027 | Partial | 0 | 16 | 200/3842 | 3642 | 62 | 7 county |
+| RI | 5 | 2026, 2027 | Partial | 0 | 5 | 25/90 | 65 | 0 | 3 roster |
+| SC | 46 | 2027 | Partial | 49 | 51 | 1119/2048 | 929 | 0 | 5 roster |
+| SD | 66 | 2027 | Partial | 0 | 34 | 273/1610 | 1337 | 0 | Guide only |
+| TN | 95 | 2027 | Partial | 8 | 168 | 3322/5943 | 2621 | 0 | 4 roster |
+| TX | 254 | 2027 | Partial | 21 | 747 | 6196/13828 | 7632 | 0 | 14 county |
+| UT | 29 | 2027 | Partial | 9 | 22 | 424/663 | 239 | 0 | 4 county FFS |
+| VA | 133 | 2026 | Historical | 0 | 0 | Fallback | — | 59 | 5 roster |
+| VT | 14 | 2026, 2027 | Historical | 0 | 0 | 0/364 | 364 | 13 | Guide only |
+| WA | 39 | 2026, 2027 | Partial, WA links | — | — | 1162/1194 | 32 | — | Apple Health |
+| WI | 72 | 2027 | Partial | 94 | 45 | 751/2165 | 1414 | 0 | 13 county |
+| WV | 55 | 2027 | Partial | 0 | 17 | 731/1070 | 339 | 0 | 4 roster |
+| WY | 23 | 2027 | Partial | 0 | 14 | 280/622 | 342 | 0 | Guide only |
