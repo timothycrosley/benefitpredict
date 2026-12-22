@@ -33,3 +33,5 @@ jobs:
           node tests/national-browser.cjs
           node tests/state-workflows.cjs
           node tests/offline-browser.cjs
+          # The optional release-byte checks also run locally with BP_RELEASE_MIRROR.
+          node tests/shared-browser.cjs

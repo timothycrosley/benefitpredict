@@ -19,6 +19,15 @@ async function sameCalculator(browser) {
       page.on('pageerror', error => errors.push(error.message));
       await page.goto(origin + route);
       await page.waitForSelector('.best .estimate-plan');
+      if (route.startsWith('/tx/')) {
+        const featured = await page.getAttribute('.best [data-compare-id]', 'data-compare-id');
+        assert.ok(featured);
+        for (const sort of ['premium', 'total']) {
+          await page.selectOption('#sort', sort);
+          assert.equal(await page.locator('#cards [data-compare-id="' + featured + '"]').count(), 0);
+          assert.ok(await page.locator('#leader .planInfo').count());
+        }
+      }
       await page.waitForSelector('#areaSelectors #county:enabled');
       assert.equal(await page.inputValue('#state'), route.split('/')[1].toUpperCase());
       await page.waitForSelector('.shopping-results .plan-wrap:not(.is-best) > .plan > summary');
@@ -69,6 +78,8 @@ async function sameCalculator(browser) {
       await page.waitForSelector('.estimate .have-plan-select');
       assert.equal(await page.inputValue('.have-plan-select'), id);
       await page.waitForSelector('.estimate .owe strong');
+      const share = page.locator('.estimate tr').filter({hasText: 'Estimated plan share'}).first();
+      assert.match(await share.locator('td').innerText(), /^(?:-\$[\d,.]+|\$0\.00)$/);
       const search = page.locator('.estimate-picker > input');
       await search.waitFor();
       if (width < 900) {

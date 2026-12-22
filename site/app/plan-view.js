@@ -128,6 +128,11 @@ export function claimHeader(title = 'Estimated cost', context = []) {
   </div><span class="stamp">Estimate, not a bill</span></header>`;
 }
 
+// Both ledgers subtract the insurer payment. Keep zero unsigned.
+export function planShare(payment, format) {
+  return ['Estimated plan share', (payment > 0 ? '-' : '') + format(payment)];
+}
+
 // Values have already been calculated by the benefit engine. Keep wrapping,
 // signs and order identical for a single service and multi-claim estimates.
 export function claimLines({ title, lines }) {

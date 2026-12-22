@@ -1,4 +1,4 @@
-import { featuredPlan, rangeBar, planControls, priceLegend, estimatePlan, planListing, claimHeader, claimLines, amountOwed, priorityOptions } from "../../app/plan-view.js?v=f81fe51262";
+import { featuredPlan, rangeBar, planControls, priceLegend, estimatePlan, planListing, claimHeader, claimLines, planShare, amountOwed, priorityOptions } from "../../app/plan-view.js?v=eb031ed45e";
 import { savingAllowed, setRemember, writeHousehold, removeHouseholds, OPT_OUT } from "../../app/privacy.js?v=297f80c86f";
 import { cashExample, cashChoice, savedCash, chosenCash, cashControl, workplaceWithCash, uninsuredFallback, uninsuredSummary } from "./cash-alternatives.js?v=e2b537f584";
 import { isMedicare, loadMedicare, medicareQuote, medicareYear } from "../../medicare.js?v=82d0c44bb3";
@@ -740,7 +740,7 @@ function claimTable(c, design, title, estimated = false) {
   const rule = design.rules[c.row];
   return claimLines({ title, lines: [
     [c.why === "uncovered" ? "Pharmacy price" : estimated ? "Estimated price" : "Negotiated price", usd(c.allowed)],
-    ["Estimated plan share", c.planPays ? `−${usd(c.planPays)}` : usd(0)],
+    planShare(c.planPays || 0, usd),
     c.deductible && ["Estimated deductible credit", usd(c.deductible), "sub"],
     c.copay && ["Copay", usd(c.copay), "sub"],
     c.coinsurance && [`Coinsurance (${Math.round(rule.coins * 100)}%)`, usd(c.coinsurance), "sub"],

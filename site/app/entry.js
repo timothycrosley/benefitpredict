@@ -13,7 +13,7 @@ const adapters = {
       count: 'map-count', reset: 'map-reset', toggle: 'map-toggle', list: 'map-list',
     },
     actions: { about: '#about-h', privacy: 'privacy', reset: 'reset', updates: true },
-    load: () => import('../wa/king/app.js?v=fe850c3202'),
+    load: () => import('../wa/king/app.js?v=77a2214b50'),
   },
   catalog: {
     directory: {
@@ -23,7 +23,7 @@ const adapters = {
     actions: { privacy: 'privacyLink', reset: 'resetArea' },
     extra: '#extraModes',
     names: { choose: 'results', have: 'estimate', find: 'directory', careTitle: 'expectedTitle', careCount: 'itemCount', demo: 'householdDemo' },
-    load: () => import('../us/national.js?v=eefe16399d'),
+    load: () => import('../us/national.js?v=663ac0e6df'),
   },
 };
 const adapter = adapters[source];

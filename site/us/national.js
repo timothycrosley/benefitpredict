@@ -1,6 +1,6 @@
 import { offlineControls } from '../app/catalog-offline.js?v=c9a01cb125';
 import { stateOptions, routeInput, countyRoute } from '../app/location.js?v=ca7a05b4ab';
-import { featuredPlan, rangeBar, planControls, priceLegend, estimatePlan, planListing, claimHeader, claimLines, amountOwed, priorityOptions } from "../app/plan-view.js?v=f81fe51262";
+import { featuredPlan, rangeBar, planControls, priceLegend, estimatePlan, planListing, claimHeader, claimLines, planShare, amountOwed, priorityOptions } from "../app/plan-view.js?v=eb031ed45e";
 import { billSplitBar, spendingJourney } from '../wa/king/visuals.js?v=6fa2d576a9';
 import { marketplaceRelease, countyCatalog, requestScope } from '../app/releases.js?v=f735d09798';
 import { priceSearch } from '../app/price-search.js?v=e5eb2f1a56';
@@ -1115,7 +1115,7 @@ function card(
     videoSavings,
     videoServices,
   },
-  scenario, scale,
+  scenario, scale, featured = false,
 ) {
   const article = element('div', null, 'catalog-fields');
   const meta = [
@@ -1473,6 +1473,7 @@ function card(
   };
   actions.append(find);
   article.append(actions);
+  if (featured) return article;
   const annualPremium = premium == null ? null : premium * 12 / 100;
   const showRange = scenario !== -1 && total != null && care != null && max != null &&
     care <= max && !reward?.credit && scale.span > 0;
@@ -2257,7 +2258,10 @@ function render() {
   const ceiling = Math.max(0, ...bounds);
   const scale = { min: 0, max: ceiling, span: ceiling };
   $('plan-scale').replaceChildren();
-  if (best?.total != null) {
+  if ($('leader').hidden) {
+    $('leader').before($('rankingInfo'));
+    $('leader').replaceChildren();
+  } else {
     const link = estimateAction(best.plan, true);
     const ranking = $('rankingInfo');
     const reason = ranked < matches.length
@@ -2331,10 +2335,10 @@ function render() {
         ? cents.format(difference) + ' less per year than ' + sorted[1].plan.name + ' in this estimate.'
         : 'Same estimated annual cost as ' + sorted[1].plan.name + '.'));
     }
-    const benefits = element('dl');
-    addBenefitRows(benefits, plan);
-    breakdown.append(benefits);
-    addPlanLinks(breakdown, plan);
+    // Keep all per-plan actions, evidence and premium entry on the featured
+    // plan without adding another selectable row to the ranked results.
+    breakdown.append(card(best, scenario, scale, true));
+    if (plan.rateExamples || plan.quoteRequired) details.open = true;
     facts.append(details);
     $('leader').append(facts);
     if (scenario === -2 && basket.some(item => item.siteQuote && !item.localRates.has(best.plan.id)))
@@ -2367,9 +2371,9 @@ function render() {
         element('p', 'Includes nonlocal price samples. Check your plan’s allowed amounts.', 'small'),
       );
   }
-  if ($('leader').hidden) $('leader').before($('rankingInfo'));
-  $('cards').replaceChildren(...matches.slice(0, limit).map((row) => card(row, scenario, scale)));
-  $('more').hidden = matches.length <= limit;
+  const remaining = $('leader').hidden ? matches : matches.filter(row => row.plan.id !== best.plan.id);
+  $('cards').replaceChildren(...remaining.slice(0, limit).map(row => card(row, scenario, scale)));
+  $('more').hidden = remaining.length <= limit;
 }
 
 function comparePriorities(rows) {
@@ -3144,7 +3148,7 @@ function receipt(plan, item, result, met, paid) {
   const planPays = Math.max(0, total - result.owe);
   output.innerHTML = claimLines({ lines: [
     ['Allowed price' + quantity, cents.format(total)],
-    ['Estimated plan share', cents.format(planPays)],
+    planShare(planPays, cents.format),
     ['Estimated deductible credit', cents.format(credit), 'sub'],
   ] }) + amountOwed(cents.format(result.owe)) +
     billSplitBar({ allowed: total, owe: result.owe, planPays, usd: n => cents.format(n) });
