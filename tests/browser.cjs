@@ -253,10 +253,14 @@ async function checkCounties(browser) {
     await page.goto(url);
     await page.waitForSelector(".best h2");
     const name = await page.getAttribute("body","data-county") || "King";
+    await page.waitForSelector('#areaSelectors #county:enabled');
+    assert.equal(await page.inputValue('#state'), 'WA');
+    assert.equal(await page.locator('#county option').count(), 40);
     assert.ok((await page.textContent(".county")).includes(name+" County"),url);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth - innerWidth),0,url);
     assert.ok(!downloads.some(path=>/\.pmtiles|\/(?:doctors|practices|clinic-prices|quotes)\.json/.test(path)),url);
     const slug = name.toLowerCase().replaceAll(" ", "-");
+    const states = origin + '/us/data/states.json';
     const json = downloads.filter(path=>path.includes("/data/"));
     const waRel = path => {
       const pn = new URL(path).pathname;
@@ -265,13 +269,15 @@ async function checkCounties(browser) {
     };
     const allowedData = path => {
       const rel = waRel(path);
-      return rel && (rel.startsWith(slug + "/data/") || rel === "data/off-exchange.json" || rel === "data/cash-prices.json");
+      return path === states || rel && (rel.startsWith(slug + "/data/") || rel === "data/off-exchange.json" || rel === "data/cash-prices.json");
     };
-    assert.ok(json.length >= 5 && json.every(allowedData), url);
+    assert.equal(json.filter(path => path === states).length, 1, url);
+    assert.ok(json.length >= 6 && json.every(allowedData), url);
     const fs = require("node:fs"), pathMod = require("node:path");
     const waRoot = fs.existsSync(pathMod.join(__dirname, "../site/wa/king/data/plans.json"))
       ? pathMod.join(__dirname, "../site/wa") : pathMod.join(__dirname, "../build/wa-site-r2/WA");
-    const bytes = json.reduce((n,p)=>n + fs.statSync(pathMod.join(waRoot, waRel(p))).size,0);
+    const bytes = json.reduce((n,p) => n + fs.statSync(p === states
+      ? pathMod.join(__dirname, '../site/us/data/states.json') : pathMod.join(waRoot, waRel(p))).size, 0);
     assert.ok(bytes < 1800000, url+" loaded "+bytes+" bytes of initial JSON");
     const modules = downloads.filter(path=>path.split("?")[0].endsWith(".js")).map(path=>path.split("?")[0]);
     assert.equal(new Set(modules).size,modules.length,"Duplicate JS on "+url);

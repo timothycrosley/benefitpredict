@@ -3,8 +3,8 @@
 December 22, 2026 · Local branch `nationwide-shared-ui` · Base `2b5c81a3d`
 
 The calculator runs in all 50 states and DC. All 3,143 county and county-equivalent
-routes resolve to the same application entry. Washington's two reference counties
-match all four baseline screenshots. **Current negotiated price coverage remains
+routes resolve to the same application entry. King and Harris use one layout
+for shopping, the selected plan, cost estimates and provider search. **Current negotiated price coverage remains
 partial.** The [51-market tracker](nationwide-shared-ui.md) separates what the
 interface can do from the evidence available in each market.
 
@@ -31,14 +31,19 @@ Keep this change local until the owner approves sharing it.
 
 | Responsibility | Implementation and boundary |
 | --- | --- |
-| Application | [Entry](../site/app/entry.js) mounts [one workspace](../site/app/application.js). It owns header actions, income, people, keyboard navigation and the three primary tasks. The directory, county and ZIP paths retain existing links and aliases. The 3,104 non-Washington stubs load a single catalog template. The 39 existing Washington pages keep their installation scopes and load the same versioned entry. |
+| Application | [Entry](../site/app/entry.js) mounts [one workspace](../site/app/application.js). It owns the header, household editor, examples, keyboard navigation, mobile shortcuts and selected-plan controls. The directory, county and ZIP paths retain existing links and aliases. The 3,104 non-Washington stubs load a single catalog template. The 39 existing Washington pages keep their installation scopes and load the same versioned entry. |
 | Calculations | [Common functions](../site/app/engine.js) handle premium bands, poverty guidelines, benchmark credits, deductibles, copays, coinsurance and annual totals. Source rules resolve rating tiers, plan variants, exceptions and family accumulators. The [featured plan](../site/app/plan-view.js) distinguishes premium-only and care-inclusive estimates. Missing costs stay out of comparable totals. |
-| Source panels | The former standalone scripts [app.js](../site/wa/king/app.js) and [national.js](../site/us/national.js) now attach to that workspace. They remain substantial adapters with different panel markup. Service books supply Apple Health, workplace, clinic, cash and detailed bill views. Catalogs supply benefit tables, drug and document tools, state guides and historical controls. New common behaviors belong in `site/app/`. Preserve Washington's [AI guide](../site/wa/llms.txt) and [MCP setup](../site/wa/ai/) with their existing scope. |
+| Source panels | The former standalone scripts [app.js](../site/wa/king/app.js) and [national.js](../site/us/national.js) now attach to that workspace. They still own the source-specific forms and calculation rules. The [plan views](../site/app/plan-view.js) render sorting, priorities, expandable rows, price ranges, the estimate selector and claim lines. The [directory](../site/app/directory.js) renders the common search fields, map controls and result rows. Both share [responsive layout rules](../site/app/layout.css). Service books supply Apple Health, workplace, clinic, cash and detailed bill views. Catalogs supply benefit tables, drug and document tools, state guides and historical controls. New common behaviors belong in `site/app/`. Preserve Washington's [AI guide](../site/wa/llms.txt) and [MCP setup](../site/wa/ai/) with their existing scope. |
 | Evidence | [Release loader](../site/app/releases.js) validates pinned catalog, index and price bytes, bounds decoded caches and rejects stale results. Lookup joins plan, year, service area, county, network and provider within one release. The shared procedure vocabulary supports code search. A price can be applied to a bill only by choice. |
 | Privacy | [Consent](../site/app/privacy.js) saves locally by default. Opting out clears saved households and comparisons across counties and retains the opt-out flag. Federal eligibility answers stay out of storage and shared links. An explicit install uses an encrypted fragment and a separate, restricted key for at most ten minutes. The standalone app checks the county and absence of a saved household. Key deletion and encrypted file import remain available. |
 | Offline | A saved county includes the calculator and selected catalog. A failed replacement retains the previous copy. Optional guides, maps, providers, price searches and updates may need connectivity. Saved plan files and household data have separate lifecycles. |
 
-Washington also gains a directory state picker, protection against early edits
+The [state and county selectors](../site/app/location.js) use the public state
+list and each source's area names. Washington reads its county directory and
+keeps the original browse link if either list is unavailable. Changing state
+only navigates to a public geography. ZIP and household inputs stay local.
+
+Washington also gains protection against early edits
 being overwritten during restore, improved QR recognition and clearer treatment
 of incomplete estimates. Other markets keep their comparisons, saved plan files,
 subsidy and eligibility guidance, provider search, pharmacies and supplementary
@@ -74,6 +79,29 @@ from missing data. No browser access to private Hugging Face staging is needed.
 
 ## Visual review
 
+Open the [King and Harris comparison](../build/shared-ui/unify/comparison/index.html)
+on the review workstation. It includes 20 local Chromium screenshots of the
+start page, plan shopping, selected plan, estimate and Find care at desktop
+and phone widths. The [desktop pair](../build/shared-ui/unify/comparison/home-pair.png)
+and [phone pair](../build/shared-ui/unify/comparison/shopping-pair.png) show
+where the default estimates differ. King starts with seven example services
+from its service book. Harris starts with premiums only. Add care before
+comparing annual estimates. County artwork, deadlines, available years,
+provider information and applicable programs also vary.
+
+The [shared regression test](../tests/shared-browser.cjs) checks six control
+positions within two CSS pixels in King and Harris at 1366 and 390 pixels.
+It opens Filters, selects a plan, enters $234 of spending, opens the estimator
+and returns to verify the plan and spending. The [market workflows](../tests/state-workflows.cjs)
+check the shared controls and responsive behavior in one area per market.
+The panels for individual benefit rules, source documents and local coverage
+programs still use specialized forms. These checks do not cover every possible
+household, plan and county combination.
+
+### Earlier baseline captures
+
+The following captures and timings predate the King and Harris alignment.
+
 Local screenshots and logs live under the ignored `build/shared-ui/` directory.
 These links work in the review checkout only. They are intentionally absent
 from Git and Pages. Each pair shows the desktop and phone views, respectively.
@@ -107,19 +135,19 @@ and [after](../build/shared-ui/verified/metrics.jsonl).
 ## Verification
 
 All required checks passed locally. Results are in
-[`build/shared-ui/verified/`](../build/shared-ui/verified/). The browser server
+[`build/shared-ui/unify/location/`](../build/shared-ui/unify/location/). The browser server
 used the existing hydrated data with `python3 scripts/wa_site_r2.py serve --port 8123`.
 
 | Command | Result |
 | --- | --- |
-| `python3 scripts/check_pages.py` | Frozen snapshot intact. 981,392,817 bytes vs 981,507,305 at baseline and a 1,068,000,000-byte project budget. |
+| `python3 scripts/check_pages.py` | Frozen snapshot intact. 981,248,463 bytes within the 1,068,000,000-byte project budget. |
 | `.venv/bin/python -B scripts/build_procedure_vocab.py --validate --require-scanner` | 284 concepts passed the full wording check. |
 | `node --test tests/*.test.mjs` | 464 passed, zero skipped. |
 | `uv run --with pytest pytest -q` | 435 passed, zero skipped. This workstation includes pre-existing local pipeline tests. `BP_STANDARD_READER` pointed to the existing binary for two optional fixture checks. A clean checkout has fewer tests. |
-| `node tests/browser.cjs` | Passed in 59 seconds. Washington desktop, phone, accessibility and recovery. |
-| `node tests/national-browser.cjs` | Passed in 94 seconds. Comparison, historical paths, aliases, mixed coverage, location changes, guide loading and accessibility. |
-| `node tests/state-workflows.cjs` | Passed in 32 seconds. All 51 markets, keyboard controls and every primary mode at 360, 768 and 1360 pixels. |
-| `node tests/offline-browser.cjs` | Passed in 14 seconds. Offline files, saved plans, reimport and calculation parity. |
+| `node tests/browser.cjs` | Passed. Washington desktop, phone, accessibility and recovery. |
+| `node tests/national-browser.cjs` | Passed. Comparison, historical paths, aliases, mixed coverage, location changes, guide loading and accessibility. |
+| `node tests/state-workflows.cjs` | Passed. All 51 markets, keyboard controls and every primary mode at 360, 768 and 1360 pixels. |
+| `node tests/offline-browser.cjs` | Passed. Offline files, saved plans, reimport and calculation parity. |
 
 Additional local checks passed.
 
@@ -128,7 +156,7 @@ Additional local checks passed.
   They covered mixed households, state changes, request privacy, opt-out,
   installation across profiles, county restrictions, offline recovery, blocked
   guides, malformed responses, exact and inferred historical matches.
-- [Nine supplementary suites](../build/shared-ui/final-extras/status) exercised
+- [Nine supplementary suites](../build/shared-ui/unify/location-extra/status) exercised
   empty households, QR scanning, handoff, prices, offline use, installation,
   cash, updates and Medicare on a separate loopback server with local data.
 - [Catalog audit](../build/shared-ui/pilot/release-audit.log) and
@@ -138,7 +166,7 @@ Additional local checks passed.
 - The [route test](../tests/test_shared_evidence.py) checks the entry hash for
   Washington and the shared catalog template, FIPS coverage and a 2 KiB ceiling
   for county stubs. A local source-directory build under the ignored report
-  path projected 981,592,373 bytes after substituting the two generated files.
+  path previously projected 981,592,373 bytes after substituting the two generated files.
   CI rebuilds from tracked sources only. The project budget cannot guarantee
   acceptance by the hosting provider.
 

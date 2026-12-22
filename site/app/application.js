@@ -1,3 +1,4 @@
+import { locationPicker } from './location.js?v=ca7a05b4ab';
 import { mountDirectory } from './directory.js?v=b1c2797cd7';
 
 // The calculator owns the household controls and primary navigation. Source
@@ -149,7 +150,7 @@ function bindProfiles(profiles, examplePath) {
 
 // The shell owns layout. Source documents provide location/eligibility controls,
 // notices and the panels that can be populated from their release.
-export function mount({ names = {}, extra, launch, actions, directory, illustration }) {
+export function mount({ names = {}, extra, launch, actions, directory, illustration, directoryState }) {
   const slots = $('calculator-slots');
   const postal = $('zipPicker');
   const workspace = $('workspace');
@@ -175,6 +176,7 @@ export function mount({ names = {}, extra, launch, actions, directory, illustrat
     ${peopleTabs}`);
   header(actions);
   const countyInfo = $('county-info');
+  const refreshLocation = locationPicker(countyInfo, directoryState);
   const desktop = matchMedia('(min-width: 1160px)');
   function placeLocation() {
     const target = desktop.matches ? $('how-link') || $('howLink') : $('toggle-hero');
@@ -389,7 +391,7 @@ export function mount({ names = {}, extra, launch, actions, directory, illustrat
   }
   return {
     tabs, show, navigate, drawPeople, bindPeople, careStarters, keptSummary,
-    modal, bindProfiles, launch, singleColumn, openCare, openKeep,
+    modal, bindProfiles, refreshLocation, launch, singleColumn, openCare, openKeep,
   };
 }
 

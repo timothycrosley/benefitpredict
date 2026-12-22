@@ -1,7 +1,7 @@
 import {countySearch, key} from '../counties.js?v=69996fea38';
 import geography from './geography.js';
 
-import { stateLink } from '../app/location.js?v=921aa18d84';
+import { stateLink } from '../app/location.js?v=ca7a05b4ab';
 stateLink(document.querySelector('header .wrap'), 'WA');
 
 const nav = document.querySelector('[data-wa-counties]');

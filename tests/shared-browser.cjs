@@ -19,6 +19,8 @@ async function sameCalculator(browser) {
       page.on('pageerror', error => errors.push(error.message));
       await page.goto(origin + route);
       await page.waitForSelector('.best .estimate-plan');
+      await page.waitForSelector('#areaSelectors #county:enabled');
+      assert.equal(await page.inputValue('#state'), route.split('/')[1].toUpperCase());
       await page.waitForSelector('.shopping-results .plan-wrap:not(.is-best) > .plan > summary');
       const positions = await page.evaluate(() => {
         const layout = {};

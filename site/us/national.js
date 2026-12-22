@@ -1,5 +1,5 @@
 import { offlineControls } from '../app/catalog-offline.js?v=c9a01cb125';
-import { stateOptions, routeInput, countyRoute } from '../app/location.js?v=921aa18d84';
+import { stateOptions, routeInput, countyRoute } from '../app/location.js?v=ca7a05b4ab';
 import { featuredPlan, rangeBar, planControls, priceLegend, estimatePlan, planListing, claimLines, amountOwed, priorityOptions } from "../app/plan-view.js?v=c010ec2b05";
 import { billSplitBar, spendingJourney } from '../wa/king/visuals.js?v=6fa2d576a9';
 import { marketplaceRelease, countyCatalog, requestScope } from '../app/releases.js?v=f735d09798';
@@ -3632,7 +3632,7 @@ function directoryHeader(name) {
   $('introTitle').closest('.wrap').classList.toggle('picking-area', picking);
   $('introCopy').hidden = county.parentElement.hidden = picking;
   $('locationLabel').hidden = Boolean(state.value);
-  $('areaSelectors').classList.toggle('local', Boolean(state.value));
+  app.refreshLocation();
 }
 
 function closeDirectory() {
