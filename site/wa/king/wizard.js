@@ -1,12 +1,12 @@
 import { isMedicare } from "../../medicare.js?v=82d0c44bb3";
-import { applyAgeDefault, appleShopper, chooseForPerson, coverageHint, wizardChoices } from "./coverage-picker.js?v=3259a606ac";
+import { applyAgeDefault, appleShopper, chooseForPerson, coverageHint, wizardChoices } from "./coverage-picker.js?v=43afb1e9b5";
 /**
  * Optional 4-step Guided Setup Wizard for BenefitPredict WA.
  * Renders inside the existing #modal dialog and mutates live household state cleanly.
  */
-import { createPerson, personLabel } from "./people.js?v=380c04d244";
+import { createPerson, personLabel } from "./people.js?v=73019d446f";
 import { fplThermometer } from "./visuals.js?v=6fa2d576a9";
-import { povertyLine } from "./engine.js?v=571ea11757";
+import { povertyLine } from "./engine.js?v=2107239c52";
 import { quick } from "./examples.js?v=7c77fde525";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);

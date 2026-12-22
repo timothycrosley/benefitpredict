@@ -1,9 +1,11 @@
-import { cashExample, cashChoice, savedCash, chosenCash, cashControl, workplaceWithCash, uninsuredFallback, uninsuredSummary } from "./cash-alternatives.js?v=afc87dd865";
+import { mount } from "../../app/application.js";
+import { savingAllowed, setRemember, writeHousehold, removeHouseholds, OPT_OUT } from "../../app/privacy.js";
+import { cashExample, cashChoice, savedCash, chosenCash, cashControl, workplaceWithCash, uninsuredFallback, uninsuredSummary } from "./cash-alternatives.js?v=5da5814536";
 import { isMedicare, loadMedicare, medicareQuote, medicareYear } from "../../medicare.js?v=82d0c44bb3";
-import { applyAgeDefault, appleShopper, chooseForPerson, coverageHint, drawCoveragePicker } from "./coverage-picker.js?v=3259a606ac";
+import { applyAgeDefault, appleShopper, chooseForPerson, coverageHint, drawCoveragePicker } from "./coverage-picker.js?v=43afb1e9b5";
 import { yearSummary, quoteText, showCashPrice } from "./program-estimate.js?v=7b031cd5dc";
-import { showMedicare } from "./medicare-panel.js?v=c23943adc3";
-import {cashFor,cashRule,cleanCashCare} from "./cash-care.js?v=cf3a58a16a";
+import { showMedicare } from "./medicare-panel.js?v=d0d2b0b8d9";
+import {cashFor,cashRule,cleanCashCare} from "./cash-care.js?v=545be656f4";
 import { cleanFamily, distribute, enrollmentDate, familyNote, familyOptions, familyStanding, familySummary, renderFamily, renderProgress, wireFamily } from "./family.js?v=050f6d3559";
 import { qualitySummary, qualityPanel as cmsQualityPanel, coverageExamples, memberSurveySummary } from "./marketplace.js?v=581d224a91";
 import { cashComparison, collectLocalCash, hospitalPrices, networkReports } from "./hospital-prices.js?v=008df52289";
@@ -20,15 +22,15 @@ import { currentDoctors } from "./providers.js";
 import { rewardProgram } from "./rewards.js";
 import { privateComparison, evidence, matches, hsaEstimate, reconcile, crossing } from "./insights.js?v=3570096792";
 import { householdError, parseAges } from "./inputs.js?v=17dc044e63";
-import * as E from "./engine.js?v=571ea11757";
+import * as E from "./engine.js?v=2107239c52";
 import { appleCompareView, appleEstimate, appleId, appleOptions, applePanel, applePlan, appleValue, appleWhere, formatAges, groupSwitcher, kidsMonthlyPremium } from "./apple-plan.js?v=00d2fc8ec6";
 import { createCodeReader, getProcedureInfo, guessBenefitRow, isQuantityUnitCode, parseCodeQuery, renderCodeClinics, renderCodeEob, searchIndex } from "./code-lookup.js?v=24d37cd0e0";
-import { activePerson, activePregnancies, cleanPeople, createPerson, hasSelectedCoverage, marketplacePeople, migrateLegacyHousehold, personCompletedForYear, personLabel, personProgressForYear } from "./people.js?v=380c04d244";
+import { activePerson, activePregnancies, cleanPeople, createPerson, hasSelectedCoverage, marketplacePeople, migrateLegacyHousehold, personCompletedForYear, personLabel, personProgressForYear } from "./people.js?v=73019d446f";
 import { fetchWorkplaceRate, findWorkplacePlans, renderWorkplaceEob, renderWorkplaceWhere } from "./ratecommons.js?v=fed8396d82";
 import { billSplitBar, checklistProgressBar, costCompositionBar, fplThermometer, spendingJourney } from "./visuals.js?v=6fa2d576a9";
-import { openGuidedWizard } from "./wizard.js?v=b6019cc517";
+import { openGuidedWizard } from "./wizard.js?v=e9a6943160";
 import {cleanWatches,watchKey,clinicWatch,codeWatch,rateMoney,increased,changeText} from "./saved-care.js?v=ebf1a8ed20";
-import { householdOffline } from "./household-offline.js?v=222d1aae36";
+import { householdOffline } from "./household-offline.js?v=0cfeca89e0";
 import { cancelInstall, receiveInstall } from "./household-transfer.js?v=7ae840799b";
 import { waJson } from "../data-base.js?v=6d6d09de78";
 import { cleanCodeGroupLabel, looksLikeCodeQuery, scoreServices, searchServices } from "./care-search.js?v=a5c820fc0e";
@@ -39,6 +41,7 @@ const isKing = county === "King";
 const localLabel = county + " County";
 const pricingNote = !isKing ? "No local rate matched this network for these services. We apply the plan’s benefits to typical rates from other local insurers, or a statewide estimate if local prices are missing." : "This insurer has prices from fewer than three local clinics for each listed service. We estimate those prices using other insurers’ rates and apply this plan’s cost-sharing rules.";
 const $ = (id) => document.getElementById(id);
+const app = mount({ modes: document.querySelector(".modes") });
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const usd = (n) => n.toLocaleString("en-US", { style: "currency", currency: "USD" });
 const usd0 = (n) => n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
@@ -47,7 +50,7 @@ const plural = (n, word) => `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" 
 const ambetterSource = "https://www.ambetterhealth.com/en/wa/json-file-directory/";
 const appOnly = location.search === "?care=import";
 const STORE = `benefitpredict.wa.${countySlug}${appOnly ? ".app" : ""}.v2`;
-const OPT_OUT = "benefitpredict.no_remember";
+
 // Only the original King County calculator may inherit the old opt-in settings.
 try {
   const previous = isKing && !appOnly ? localStorage.getItem("benefitpredict.v2") : null;
@@ -169,15 +172,7 @@ const planLabel = (p) => `${carrier(p.carrier).name} ${p.name}`;
 
 let remember = true;
 let temporaryLink = false;
-function savingAllowed() {
-  try { return localStorage.getItem(OPT_OUT) !== "1"; } catch { return false; }
-}
 function clearSavedHouseholds() {
-  try {
-    for (const key of Object.keys(sessionStorage)) {
-      if (/^benefitpredict\.wa\..+\.v2\.update$/.test(key)) sessionStorage.removeItem(key);
-    }
-  } catch { /* Session storage may be unavailable. */ }
   try {
     document.querySelector('.update-report')?.remove();
     for (const p of state.people) { p.savedCare = []; p.cashCare = []; }
@@ -185,12 +180,7 @@ function clearSavedHouseholds() {
     $('saved-care')?.replaceChildren();
     $('pay-cash')?.closest("label")?.remove();
     cancelInstall();
-    const keys = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k && (k === "benefitpredict.v2" || /^benefitpredict\.wa\..+\.v2$/.test(k))) keys.push(k);
-    }
-    for (const k of keys) localStorage.removeItem(k);
+    removeHouseholds();
   } catch { /* storage unavailable */ }
 }
 // RateCommons prices are requested individually by the user. Keep them
@@ -293,7 +283,7 @@ function storeDetails() {
   const pregs = activePregnancies(state.people);
   const pregnancy = pregs.length ? { age: pregs[0].age, ended: pregs[0].ended } : undefined;
   const grouping = careExamples.snapshot();
-  localStorage.setItem(STORE, JSON.stringify({ ...state, remember: true, pregnancy, grouping, apple: ui.apple || undefined }));
+  writeHousehold(STORE, { ...state, remember: true, pregnancy, grouping, apple: ui.apple || undefined });
 }
 
 function save() {
@@ -1535,25 +1525,11 @@ function drawModeTabs() {
   if (!modesEl) return;
   const person = currentPerson();
   const title = activePlanTitle(person);
-  if (careOnly) {
-    modesEl.innerHTML = `
-      <button type="button" data-mode="plan">${person.coverage === "none" ? "Self-pay" : "Benefits"}</button>
-      <button type="button" data-mode="have">Estimate costs</button>
-      <button type="button" data-mode="find">Find care</button>`;
-  } else if (hasSelectedCoverage(person) && title && state.mode !== "choose") {
-    modesEl.innerHTML = `
-      <button type="button" data-mode="plan" class="plan-selected-tab"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h7v16H3zM14 4h7v16h-7zM6 9h1m10 0h1M6 13h1m10 0h1"/></svg><span>${isMedicare(person) ? "Coverage" : esc(title)}</span></button>
-      <button type="button" data-mode="have"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v19l-4-2-3 2-3-2-4 2zM9 8h6m-6 4h6m-6 4h3"/></svg><span>Estimate <span class="wide-label">care </span>costs</span></button>
-      <button type="button" data-mode="find"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>Find care</button>`;
-  } else {
-    modesEl.innerHTML = `
-      <button type="button" data-mode="choose"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h7v16H3zM14 4h7v16h-7zM6 9h1m10 0h1M6 13h1m10 0h1"/></svg><span>Shop for plans</span></button>
-      <button type="button" data-mode="have"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v19l-4-2-3 2-3-2-4 2zM9 8h6m-6 4h6m-6 4h3"/></svg><span>Estimate <span class="wide-label">care </span>costs</span></button>
-      <button type="button" data-mode="find"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>Find care</button>`;
-  }
-  for (const b of modesEl.querySelectorAll("[data-mode]")) {
-    b.setAttribute("aria-pressed", String(b.dataset.mode === state.mode));
-  }
+  app.tabs(state.mode, {
+    careOnly, selfPay: person.coverage === "none",
+    title: hasSelectedCoverage(person) && title && state.mode !== "choose"
+      ? isMedicare(person) ? "Coverage" : title : "",
+  });
 }
 
 function drawSelectedBanner(person) {
@@ -4972,14 +4948,6 @@ function wire() {
     drawOptions("choose");
     drawMode();
   });
-  $("toggle-hero")?.addEventListener("click", () => {
-    const hero = $("calculator-hero");
-    const btn = $("toggle-hero");
-    if (!hero || !btn) return;
-    const collapsed = hero.classList.toggle("is-collapsed");
-    btn.setAttribute("aria-expanded", String(!collapsed));
-    btn.textContent = collapsed ? "Expand banner ▾" : "Collapse banner ▴";
-  });
   $("open-wizard").addEventListener("click", () => {
     saveActivePersonCare();
     // The wizard updates live people even if the user closes it early.
@@ -5602,7 +5570,7 @@ function privacySettings() {
     <p>Map searches and distance calculations stay in your browser. Selecting Directions opens Google Maps with the facility address.</p>
     ${temporaryLink ? '<p class="note">You’re viewing a shared link. Your own saved details were left untouched. Check the box below if you want to save this comparison instead.</p>' : ""}
     <label class="check"><input type="checkbox" id="remember" ${savingNow ? "checked" : ""}> Remember my details on this device</label>
-    <p class="small">Saved on this device by default so your entries stay if you refresh. Includes ages, income, pregnancy selection, Apple Health choice, selected examples, care assignments, timing, reward settings, care, saved provider prices, providers, pharmacies, travel states, ZIP code and spending. Turn this off on shared devices to remove saved details across all Washington counties and stop saving. The federal tax credit eligibility answer is never saved.</p>
+    <p class="small">Saved on this device by default so your entries stay if you refresh. Includes ages, income, pregnancy selection, Apple Health choice, selected examples, care assignments, timing, reward settings, care, saved provider prices, providers, pharmacies, travel states, ZIP code and spending. Turn this off on shared devices to remove saved details across all counties and stop saving. The federal tax credit eligibility answer is never saved.</p>
     <p class="small">Manage offline access on your plan overview to update county data. Automatic Home Screen setup places an encrypted copy of the selected details in the app’s launch link. It may persist or sync. A separate key cookie expires after 10 minutes. Safari and an installed app can keep separate copies of your details. Remove them in each one. Removing saved details also clears saved workplace prices. Single-plan exports are separate. Manage them in the <a href="/offline/">offline app</a>. Delete downloaded files separately.</p>
     <button class="link" id="forget">Remove saved details</button>
     <p role="status" id="saved"></p><a href="./terms.html">Terms of use</a>`);
@@ -5613,14 +5581,14 @@ function privacySettings() {
   $("remember").onchange = e => {
     try {
       if (e.target.checked) {
-        localStorage.removeItem(OPT_OUT);
+        setRemember(true);
         remember = true;
         temporaryLink = false;
         storeDetails();
       } else {
         requestedRates.clear();
         clearSavedHouseholds();
-        localStorage.setItem(OPT_OUT, "1");
+        setRemember(false);
         remember = false;
         temporaryLink = false;
       }

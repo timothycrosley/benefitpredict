@@ -1,6 +1,6 @@
 // Cash is an optional planning scenario. Only the choice is user state.
 // Re-price from the current catalog and never count it as an insured claim.
-import { workplaceYear } from "./wa-estimates.js?v=2dcef7fbd6";
+import { workplaceYear } from "./wa-estimates.js?v=315c63d2c3";
 import { collectLocalCash } from "./hospital-prices.js?v=008df52289";
 import { money, esc, isMedicare } from "../../medicare.js?v=82d0c44bb3";
 

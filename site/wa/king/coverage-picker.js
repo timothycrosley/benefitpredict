@@ -1,4 +1,4 @@
-import { isAppleHealthEligible } from "./people.js?v=380c04d244";
+import { isAppleHealthEligible } from "./people.js?v=73019d446f";
 import { coverageLabel, coverageLabels as labels, coverageOrder } from "../../coverage-options.js?v=b018c3ddd8";
 
 // Apple Health shares the original plan comparison, selection and care workflow.

@@ -1,3 +1,5 @@
+import { povertyGuideline, premiumFor, expectedShare, benchmarkCredit } from "../../app/engine.js";
+export { expectedShare };
 import { annualReward, rewardProgram } from "./rewards.js";
 import { breastBenefit } from "./coverage.js?v=dc51857fbe";
 
@@ -289,36 +291,19 @@ export function simulate(plan, design, care, options = {}) {
 // ---------------------------------------------------------------- premiums and financial help
 
 /** 2026 federal poverty guideline, used for 2027 coverage. */
-export const povertyLine = (size) => 15960 + 5680 * (Math.max(1, size) - 1);
+export const povertyLine = (size) => povertyGuideline("WA", size);
 
 /** Children under 19 qualify for Apple Health for Kids up to this share of the poverty line. */
 const KIDS_LIMIT = 317;
 /** Apple Health for Pregnant Individuals, any immigration status (HCA 19-0096, April 2026). */
 const PREGNANCY_LIMIT = 215;
 
-/** IRS Rev. Proc. 2026-26: share of income you're expected to pay for the benchmark plan. */
-const EXPECTED_SHARE = [
-  [0, 133, 2.15, 2.15],
-  [133, 150, 3.23, 4.3],
-  [150, 200, 4.3, 6.78],
-  [200, 250, 6.78, 8.66],
-  [250, 300, 8.66, 10.22],
-  [300, 400, 10.22, 10.22],
-];
-
-export function expectedShare(fpl) {
-  if (fpl > 400) return null;
-  const [lo, hi, from, to] = EXPECTED_SHARE.find(([, top]) => fpl < top) || EXPECTED_SHARE.at(-1);
-  return (from + ((to - from) * (fpl - lo)) / (hi - lo)) / 100;
-}
-
 export const ageRate = (plan, age) => plan.premiums[Math.min(64, Math.max(14, age)) - 14];
 
 /** Full monthly price for everyone covered. Only the three oldest children under 21 are charged. */
 export function fullPremium(plan, ages) {
-  const adults = ages.filter((a) => a >= 21);
-  const kids = ages.filter((a) => a < 21).sort((a, b) => b - a).slice(0, 3);
-  return cents([...adults, ...kids].reduce((t, a) => t + ageRate(plan, a), 0));
+  const total = premiumFor(plan.premiums, ages);
+  return total == null ? null : cents(total);
 }
 
 /**
@@ -371,7 +356,9 @@ export function financialHelp(plans, { ages: everyone, income, size, noFederal =
   if (share === null) return { ...none, fpl };
   const silver = plans.filter((p) => p.metal === "Silver" && !p.offExchange).map((p) => fullPremium(p, ages)).sort((a, b) => a - b);
   const benchmark = silver[Math.min(1, silver.length - 1)];
-  const credit = cents(Math.max(0, benchmark - (income * share) / 12));
+  const creditCents = benchmarkCredit(benchmark == null ? null : Math.round(benchmark * 100), income, fpl);
+  if (creditCents == null) return { ...none, fpl, benchmarkMissing: true };
+  const credit = creditCents / 100;
   return {
     ...none,
     fpl,
