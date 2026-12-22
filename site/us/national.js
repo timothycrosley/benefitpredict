@@ -10,7 +10,7 @@ import { priceSearch } from '../app/price-search.js?v=e5eb2f1a56';
 import { guessBenefitRow } from '../wa/king/code-lookup.js?v=cd3201b405';
 import { catalogHousehold } from '../app/catalog-household.js?v=b267b60f14';
 import { savingAllowed } from '../app/privacy.js?v=297f80c86f';
-import { showMedicaid } from './medicaid.mjs?v=fc51573613';
+import { loadMedicaid, showMedicaid } from './medicaid.mjs?v=a5725c52f1';
 import { householdPanel } from './household.js?v=1158673b84';
 import { zipPicker } from './zip-picker.mjs';
 import { countySearch } from '../counties.js';
@@ -3853,8 +3853,11 @@ function savedHere(id) {
   } catch { return false; }
 }
 
-async function selectCounty(postal = '') {
-  if (county.value || $('medicaidPlans').dataset.county) showMedicaid($('medicaidPlans'), state.value, states[state.value]?.[0], county.value, counties[county.value]?.[0]);
+async function selectCounty(postal = '', guide) {
+  const panel = $('medicaidPlans');
+  if (county.value || panel.dataset.county) {
+    showMedicaid(panel, guide ?? loadMedicaid(state.value), states[state.value]?.[0], county.value, counties[county.value]?.[0]);
+  }
   const current = ++request;
   signal = navigation.start();
   plans = [];
@@ -4158,7 +4161,10 @@ async function selectState(wanted, historical = false, postal = '') {
   signal = navigation.start();
   const code = state.value;
   showStateHelp($('stateHelp'), code);
-  showMedicaid($('medicaidPlans'), code, states[code]?.[0]);
+  // A deep link renders the state and then its county. Share one guide
+  // request across those renders, even if it fails before the catalog loads.
+  const guide = loadMedicaid(code);
+  showMedicaid($('medicaidPlans'), guide, states[code]?.[0]);
   if (code === 'WA') return location.assign(countyRoute(code));
   landscape(code);
   plans = [];
@@ -4272,7 +4278,7 @@ async function selectState(wanted, historical = false, postal = '') {
       : county.options.length === 2
         ? county.options[1].value
         : '';
-    await selectCounty(postal);
+    await selectCounty(postal, guide);
   } catch {
     if (current === request) hide('Could not load counties. Try reselecting your state.');
   }

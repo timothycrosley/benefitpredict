@@ -548,6 +548,12 @@ async function guideFailure(browser) {
     if (url.pathname.startsWith('/us/medicaid/')) guides.push(url.pathname);
   });
   await page.route('**/us/medicaid/TX.mjs*', route => route.abort());
+  // Finish the failed state import before the county list arrives. A fast
+  // catalog can otherwise hide a second import behind a pending request.
+  await page.route('**/us/data/TX.json', async route => {
+    await page.locator('#medicaidPlans:not([aria-busy]) > p').filter({ hasText: 'guide is unavailable' }).waitFor({ state: 'attached' });
+    await route.continue();
+  });
   await page.goto(origin + '/tx/harris/');
   await page.waitForSelector('#leader h2');
   await page.click('#medicaidPlans:not([aria-busy]) summary');

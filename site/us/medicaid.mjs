@@ -155,19 +155,23 @@ function appendRule(value, auth, service, reviewed) {
 // disclosure. Never render a previous market's results after a switch.
 const currentGuide = new WeakMap();
 
-export async function showMedicaid(panel, state, name, county, countyName) {
+export function loadMedicaid(state) {
+  const url = guideURL(state);
+  return url ? import(url) : null;
+}
+
+export async function showMedicaid(panel, guide, name, county, countyName) {
   const request = {};
   currentGuide.set(panel, request);
   panel.dataset.county = county || '';
   panel.replaceChildren();
-  const url = guideURL(state);
-  panel.hidden = !url;
+  panel.hidden = !guide;
   panel.removeAttribute('aria-busy');
-  if (!url) return;
+  if (!guide) return;
   panel.setAttribute('aria-busy', 'true');
   panel.append(node('summary', 'Loading Medicaid and CHIP in ' + name + '…'));
   try {
-    const { default: doc } = await import(url);
+    const { default: doc } = await guide;
     if (currentGuide.get(panel) !== request) return;
     render(panel, doc, name, county, countyName);
   } catch {
