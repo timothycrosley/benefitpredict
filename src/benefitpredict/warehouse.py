@@ -51,11 +51,17 @@ def download_mrf(
     dest_path: Path,
     *,
     force: bool = False,
+    rate_file: bool = False,
     verify: ssl.SSLContext | None = None,
     on_progress: Callable[[int, int | None], None] | None = None,
 ) -> Path:
-    """Download an MRF file once to local disk with atomic temp-file rename."""
+    """Optionally require usable prices before accepting a cached or new MRF."""
+    if rate_file:
+        from .rate_inputs import has_payload
+
     if dest_path.exists() and not force:
+        if rate_file and not has_payload(dest_path):
+            raise ValueError("Cached rate file has no usable prices")
         return dest_path
 
     dest_path.parent.mkdir(parents=True, exist_ok=True)
@@ -74,6 +80,9 @@ def download_mrf(
                     if on_progress:
                         on_progress(downloaded, total)
 
+    if rate_file and not has_payload(tmp_path):
+        tmp_path.unlink(missing_ok=True)
+        raise ValueError("Rate response has no usable prices")
     tmp_path.replace(dest_path)
     return dest_path
 

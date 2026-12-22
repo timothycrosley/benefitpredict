@@ -156,8 +156,7 @@ def schedules(raw):
     return plans, dict(zip(("2A", "2B", "3A", "3B", "3C"), prices[:5], strict=True))
 
 
-# In-network, first-tier copay and adjacent coinsurance columns in the
-# cost share variance sheets. Check each heading before using its values.
+# Copay and coinsurance have separate network tiers in the variance sheets.
 COLUMNS = [
     ("Primary Care Visit", "Primary care"),
     ("Specialist Visit", "Specialist"),
@@ -182,16 +181,55 @@ def product_key(name):
     return re.sub(r"\W", "", name).lower()
 
 
-def copay(value, coinsurance):
-    if coinsurance not in ("", "Not Applicable"):
-        raise ValueError(coinsurance)
+def tier_one(rows, start):
+    """Find both first-tier columns within this benefit's grouped heading."""
+    columns = {}
+    kind = ""
+    for j in range(start, min(len(rows[1]), len(rows[2]))):
+        if j > start and j < len(rows[0]) and rows[0][j]:
+            break
+        if rows[1][j]:
+            kind = str(rows[1][j]).strip().lower()
+        if str(rows[2][j]).strip() == "In Network (Tier 1)" and kind in ("copay", "coinsurance"):
+            if kind in columns:
+                raise ValueError(f"Ambiguous first tier at {start}")
+            columns[kind] = j
+    if len(columns) != 2:
+        raise ValueError(f"Missing first tier at {start}")
+    return columns["copay"], columns["coinsurance"]
+
+
+def copay_amount(value):
     if isinstance(value, (float, int)):
+        if not 0 <= value < float("inf"):
+            raise ValueError(value)
         return f"${value:g}" if value else "No Charge"
-    if value == "Not Applicable":
+    if value in ("", "Not Applicable"):
         return None
     if not re.fullmatch(r"(No Charge|\$\d+\.00 Copay)( after deductible)?", value):
         raise ValueError(value)
     return value.replace(".00 Copay", "")
+
+
+def copay(value, coinsurance):
+    amount = copay_amount(value)
+    if coinsurance in ("", "Not Applicable"):
+        return amount
+    if coinsurance == "No Charge":
+        if amount not in (None, "No Charge"):
+            raise ValueError((amount, coinsurance))
+        return "No Charge"
+    if isinstance(coinsurance, (int, float)):
+        percent, suffix = coinsurance * 100, ""
+    else:
+        match = re.fullmatch(r"(\d+(?:\.\d+)?)% Coinsurance( after deductible)?", coinsurance)
+        if not match:
+            raise ValueError(coinsurance)
+        percent, suffix = float(match[1]), match[2] or ""
+    if not 0 <= percent <= 100:
+        raise ValueError(coinsurance)
+    share = f"{percent:g}%{suffix}"
+    return share if amount is None else f"Copay {amount}, coinsurance {share}"
 
 
 def individual(cache, catalog):
@@ -230,8 +268,8 @@ def individual(cache, catalog):
                     ]
                     if len(matches) != 1:
                         raise ValueError((prefix, matches))
-                    col = matches[0]
-                    price = copay(row[col], row[col + 1])
+                    flat, percentage = tier_one(rows, matches[0])
+                    price = copay(row[flat], row[percentage])
                     if price:
                         benefits[label] = price
                 plans.append(
