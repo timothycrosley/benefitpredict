@@ -7,9 +7,9 @@
     <title>Compare US marketplace plans · BenefitPredict</title>
     <link rel="icon" href="../wa/king/mark.svg" />
     <link rel="stylesheet" href="../wa/king/styles.css?v=4da15f4110" />
-    <link rel="stylesheet" href="./national.css?v=8ccc3508cc" />
+    <link rel="stylesheet" href="./national.css?v=93aba10f5c" />
     <link rel="stylesheet" href="../counties.css?v=8238d5e495" />
-    <script type="module" src="./national.js?v=332ddaf11f"></script>
+    <script type="module" src="./national.js?v=f53c3467df"></script>
   </head>
   <body>
     <header class="top">
@@ -112,6 +112,7 @@
           <p class="small" id="historicalGateNote">2027 estimates are shown above. Full 2027 marketplace plan files are not yet published here for this state.</p>
           <button type="button" id="toggleHistorical" class="secondary">Show 2026 plans (last year, for reference)</button>
         </div>
+        <details id="medicaidPlans" class="panel" hidden></details>
         <details id="stateHelp" class="panel" hidden></details>
         <p id="status" role="status">Loading state directory…</p>
         <noscript>Enable JavaScript to compare plans.</noscript>
@@ -640,6 +641,7 @@
                       inputmode="numeric"
                       autocomplete="off"
                   /></label>
+                  <button type="button" id="openMedicaid">View Medicaid plans and benefits</button>
                   <div id="publicResult" role="status" aria-atomic="true"></div>
                   <p class="hint">
                     Adult guidelines cover people who aren’t pregnant and don’t have Medicare. Disability

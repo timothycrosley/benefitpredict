@@ -1381,6 +1381,39 @@ button.clinicRow:hover { background:var(--tint); }
   #householdInputs { grid-template-columns:1fr; }
 }
 
+#medicaidPlans dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 0 1rem;
+}
+#medicaidPlans label:has(input[type=checkbox]) {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 2.75rem;
+}
+#medicaidPlans input[type=checkbox] {
+  width: 1.2rem;
+  height: 1.2rem;
+  flex: none;
+}
+#medicaidPlans dl div {
+  display: block;
+  overflow-wrap: anywhere;
+}
+#medicaidPlans dd {
+  margin: .3rem 0 0;
+  text-align: left;
+}
+#medicaidPlans dd small {
+  display: block;
+  color: var(--muted);
+}
+#medicaidPlans summary small {
+  font-weight: normal;
+  color: var(--muted);
+}
+
 #coverageMembers [data-person] { border-top: 1px solid var(--line); padding: 12px 0; overflow-wrap: anywhere; }
 #coverageMembers .member-picker { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); margin:8px 0; gap:3px; }
 #coverageMembers .member-picker :is(button,select) { min-width:0; width:100%; margin:0; min-height:44px; padding:5px; white-space:normal; line-height:1.2; font-size:13px; text-align:center; border-radius:7px; border:1px solid var(--line); color:var(--ink); background-color:white; }
