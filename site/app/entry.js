@@ -1,4 +1,4 @@
-import { mount } from './application.js?v=f429d3fc25';
+import { mount } from './application.js?v=f0a2bf5a7a';
 
 // Every calculator URL starts here. Select capabilities from the source
 // schema on the public page, independent of state or carrier.
@@ -9,10 +9,11 @@ const adapters = {
     illustration: '/wa/king/sound.svg',
     directory: {
       plan: 'map-plan', care: 'map-care', code: 'map-code', query: 'map-query',
+      zip: 'map-zip', radius: 'map-radius',
       count: 'map-count', reset: 'map-reset', toggle: 'map-toggle', list: 'map-list',
     },
     actions: { about: '#about-h', privacy: 'privacy', reset: 'reset', updates: true },
-    load: () => import('../wa/king/app.js?v=5db0a9ac73'),
+    load: () => import('../wa/king/app.js?v=fe850c3202'),
   },
   catalog: {
     directory: {
@@ -22,7 +23,7 @@ const adapters = {
     actions: { privacy: 'privacyLink', reset: 'resetArea' },
     extra: '#extraModes',
     names: { choose: 'results', have: 'estimate', find: 'directory', careTitle: 'expectedTitle', careCount: 'itemCount', demo: 'householdDemo' },
-    load: () => import('../us/national.js?v=fd26c66e57'),
+    load: () => import('../us/national.js?v=eefe16399d'),
   },
 };
 const adapter = adapters[source];

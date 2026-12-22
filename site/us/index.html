@@ -7,11 +7,11 @@
     <title>Compare US marketplace plans · BenefitPredict</title>
     <link rel="icon" href="../wa/king/mark.svg" />
     <link rel="stylesheet" href="../wa/king/styles.css?v=0290d92755" />
-    <link rel="stylesheet" href="../wa/king/family.css?v=e8c11d6e4b" />
-    <link rel="stylesheet" href="./national.css?v=b3ff3f516b" />
+    <link rel="stylesheet" href="../wa/king/family.css?v=d9d6a23634" />
+    <link rel="stylesheet" href="./national.css?v=a1ce595eaf" />
     <link rel="stylesheet" href="../counties.css?v=8238d5e495" />
-    <script type="module" src="../app/entry.js?v=0ad592a584"></script>
-    <link rel="stylesheet" href="../app/layout.css?v=ad5017e874" />
+    <script type="module" src="../app/entry.js?v=47bb61a299"></script>
+    <link rel="stylesheet" href="../app/layout.css?v=dadd550100" />
   </head>
   <body data-source="catalog">
     <div id="calculator-slots" hidden>
@@ -98,7 +98,7 @@
             <div>
               <section class="panel" aria-label="Your selected plan">
                 <button type="button" class="btn secondary" id="household-offline">Save for offline use</button>
-                <p id="enrollment-warning" class="note">Selecting a plan here lets you estimate costs. To enroll, use your marketplace or insurer.</p>
+                <p id="enrollment-warning" class="note" hidden></p>
                 <div id="market-plan-controls">
                   <div class="year-row"><h2>Plan year</h2><strong id="selected-year"></strong></div>
                   <div class="inputs"></div>
@@ -117,16 +117,12 @@
               <section class="panel" id="billPicker">
                 <h2>Choose care</h2>
                 <div id="priceLookup" hidden>
-                  <label
-                    >What care do you need?<input
-                      type="search"
-                      id="findPrice"
-                      placeholder="Try CPAP, endoscopy or 73721"
-                      autocomplete="off"
-                  /></label>
                   <div id="billCategories" class="chips"></div>
                   <div id="priceChoices" aria-live="polite"></div>
                 </div>
+              </section>
+              <section class="panel" id="bill-inputs">
+                <h2>Enter or adjust a price</h2>
                 <details id="unit-prices">
                   <summary>Look up a negotiated price</summary>
                   <p class="hint">Searches stay on this device. Looking up a code requests a public price file for the state and code. The host may log that request and your IP address.</p>
@@ -231,9 +227,6 @@
               </div>
               <div class="catalog-fields">
                 <section class="eob" id="billReceipt" tabindex="-1">
-                  <span class="billBadge">Estimate, not a bill</span>
-                  <h2 id="billHeading">Estimated cost</h2>
-                  <p class="small" id="billContext"></p>
                   <p id="rateUsed" class="small"></p>
                   <div id="bill" role="status"></div>
                   <p id="rule"></p>

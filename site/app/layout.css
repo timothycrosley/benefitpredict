@@ -74,6 +74,7 @@ body:has(#member-editor[hidden]) #people-tabs-bar { display: none; }
 .location:has(#areaSelectors.local) #toggle-hero { order: -1; }
 @media (max-width: 900px) {
   .estimate > .billResults { display: contents; }
+  .estimate > .billControls:not(:has(*)) { display: none; }
   .estimate .have-plan-summary { order: -1; }
   #workspace .shopping-editor > .panel, .shopping-results, #filters-drawer { scroll-margin-top: 52px; }
   .shopping:has(.editor-toggle[aria-expanded=true]) #compareJumps {
@@ -193,3 +194,37 @@ body:has(#member-editor[hidden]) #people-tabs-bar { display: none; }
 .top #county-info .build-label { display: none; }
 .top #county-info .build-short { display: inline; }
 .top #county-info #freshness { font-size: 14px; }
+
+.estimate .panel:has(> .estimate-picker[hidden]) { display: none; }
+#mark-enrolled { min-height: 32px; padding: 0 4px; }
+@media (max-width: 900px) {
+  .estimate .panel:has(> .estimate-picker:not([hidden])) { padding: 12px 14px; }
+  .estimate .panel:has(> .estimate-picker:not([hidden])) > h2 { display: none; }
+  #workspace .estimate-picker > label { display: block; font-size: 16px; font-weight: 650; }
+  #workspace .estimate-picker > input { font-size: 16px; margin-top: 4px; }
+  #workspace .estimate .have-plan-summary { margin-bottom: 10px; }
+  #workspace .estimate .panel:has(> .estimate-picker) { margin-bottom: 10px; }
+  #workspace > .estimate { gap: 0; }
+  .estimate .eob + .panel { margin-top: 12px; }
+  #have-more > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+    list-style: none;
+    color: var(--brand);
+    font-size: 14px;
+  }
+  #have-more > summary::-webkit-details-marker { display: none; }
+  #have-more > summary::after {
+    content: "";
+    width: 8px;
+    height: 8px;
+    margin: 0 5px 4px;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
+  #have-more[open] > summary::after { transform: rotate(225deg); margin-bottom: -4px; }
+  #have-more[open] { padding-bottom: 10px; }
+}

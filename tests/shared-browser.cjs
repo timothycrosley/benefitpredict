@@ -60,12 +60,36 @@ async function sameCalculator(browser) {
       await page.waitForSelector('#my-plan .selected-banner');
       const id = await page.inputValue('#plan');
       assert.ok(id);
+      assert.match(await page.getAttribute('#enrollment-warning a', 'href'), /^https:\/\//);
+      await page.click('#mark-enrolled');
+      assert.equal(await page.isVisible('#enrollment-warning'), false);
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'plan');
       await page.fill('#paid', '234');
       await page.click('#go-estimate-costs');
       await page.waitForSelector('.estimate .have-plan-select');
       assert.equal(await page.inputValue('.have-plan-select'), id);
       await page.waitForSelector('.estimate .owe strong');
+      const search = page.locator('.estimate-picker > input');
+      await search.waitFor();
+      if (width < 900) {
+        const picker = page.locator('.estimate-picker').locator('..');
+        assert.ok(await picker.evaluate(panel => !!panel.nextElementSibling?.querySelector('.owe')),
+          route + ' ready estimate follows the care search');
+        assert.equal(await page.isVisible('#have-more .chips'), false);
+        await page.click('#have-more summary');
+        await page.waitForSelector('#have-more .chips button');
+        await page.click('#have-more summary');
+        await search.fill('99213');
+        await page.waitForSelector('.estimate-picker > :is(.options, #priceChoices) button');
+        await page.setViewportSize({ width: 1100, height: 900 });
+        await page.setViewportSize({ width, height: 900 });
+        assert.equal(await search.inputValue(), '99213');
+        await search.fill('');
+        await page.waitForSelector('#have-more summary');
+      }
+
       await page.click('[data-mode=plan]');
+      assert.equal(await page.isVisible('#enrollment-warning'), false);
       assert.equal(await page.inputValue('#paid'), '234');
       assert.equal(await page.inputValue('#plan'), id);
       await page.click('#shop-different-plan');
@@ -73,6 +97,10 @@ async function sameCalculator(browser) {
       await page.locator('#modes button').nth(2).click();
       await page.waitForSelector('.care-directory .map-fields .code-field input');
       await page.waitForSelector('.location-list .map-row button');
+      const distance = page.locator('.map-fields [data-distance]');
+      assert.equal(await distance.locator('label').first().innerText(), 'Your ZIP');
+      assert.deepEqual(await distance.locator('option').allTextContents(),
+        ['Any', '5 miles', '10 miles', '25 miles', '50 miles', '100 miles']);
       assert.deepEqual(errors, []);
       await page.close();
     }

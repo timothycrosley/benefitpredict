@@ -1,4 +1,4 @@
-import { placeRow } from '../../app/directory.js?v=b1c2797cd7';
+import { placeRow } from '../../app/directory.js?v=3d8dafae8a';
 import { baseMap } from "./map/base.js?v=9445c81bc2";
 
 const $ = id => document.getElementById(id);
@@ -122,13 +122,15 @@ export function createFinder({load,esc,usd,usd0,zips,miles,community,pharmacies,
     })).join("") + (rows.length>limit ? '<button class="link" data-more>Show more places</button>' : "");
     if (selected?.owe!=null) offerSave(list.querySelector(".place-detail:not([hidden])"),selected.watch);
     if (!rows.length) list.textContent = !context.directoryOnly && ["pharmacies","clinics"].includes(kind) ? "Network data not available for this state with these filters. Participation is unknown." : !all.length ? "No local listings available here. Check the insurer’s directory." :
-      radius.value && !zips[zip.value] ? "Enter a local ZIP or choose Any distance." : "No matches. Try another name or a wider distance.";
+      "No matches. Try another name or a wider distance.";
   }
 
   function filter() {
     area = selected = null;
     limit = 40;
     const from = zips[zip.value];
+    radius.disabled = !from;
+    if (!from) radius.value = "";
     const words = query.value.trim().toLowerCase().split(/\s+/);
     results = all.filter(r => {
       r.distance = from && r.point ? miles(from,[r.point[1],r.point[0]]) : null;

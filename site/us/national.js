@@ -1,6 +1,6 @@
 import { offlineControls } from '../app/catalog-offline.js?v=c9a01cb125';
 import { stateOptions, routeInput, countyRoute } from '../app/location.js?v=ca7a05b4ab';
-import { featuredPlan, rangeBar, planControls, priceLegend, estimatePlan, planListing, claimLines, amountOwed, priorityOptions } from "../app/plan-view.js?v=c010ec2b05";
+import { featuredPlan, rangeBar, planControls, priceLegend, estimatePlan, planListing, claimHeader, claimLines, amountOwed, priorityOptions } from "../app/plan-view.js?v=f81fe51262";
 import { billSplitBar, spendingJourney } from '../wa/king/visuals.js?v=6fa2d576a9';
 import { marketplaceRelease, countyCatalog, requestScope } from '../app/releases.js?v=f735d09798';
 import { priceSearch } from '../app/price-search.js?v=e5eb2f1a56';
@@ -51,6 +51,11 @@ const state = $('state'),
   zip = $('zip'),
   age = $('age');
 app.tabs('results');
+$('billReceipt').insertAdjacentHTML('afterbegin', claimHeader());
+const estimatePicker = app.estimatePicker($('priceLookup'), {
+  id: 'findPrice', results: $('priceChoices'), receipt: $('billReceipt'),
+  editors: [$('bill-inputs'), $('track-care-panel')],
+});
 // Keep the filter inputs mounted through live changes, including quote edits.
 const fields = $('filters');
 $('planTools').innerHTML = planControls({
@@ -180,6 +185,8 @@ let siteQuote = null, rateCode = null;
 let billLabel = '';
 let quoteFor = () => null;
 let chosenPlan = null;
+// A catalog selection lasts for the current comparison only.
+let enrolledPlan = null;
 let active = 'results',
   priced = [],
   basket = [],
@@ -213,6 +220,13 @@ const exchanges = {
   VT: 'https://healthconnect.vermont.gov/',
   VA: 'https://www.marketplace.virginia.gov/',
 };
+function marketplaceLink(code, label = 'your marketplace ↗') {
+  const official = element('a', label);
+  official.href = exchanges[code] || 'https://www.healthcare.gov/see-plans/';
+  official.target = '_blank';
+  official.rel = 'noopener noreferrer';
+  return official;
+}
 let archive = false;
 const currentSupplement = () => hasSupplement(state.value) && !archive;
 const isOregon = () => state.value === 'OR' && !archive;
@@ -316,7 +330,7 @@ function showClinicPrices() {
   $('clinicContents').hidden=true;
   $('clinicEstimate').onclick=()=>mode('estimate');
   $('clinicNotice').textContent='Looking up local prices…';
-  import('./clinic.js?v=ed223d1449').then(async m=>{
+  import('./clinic.js?v=3fdc02721c').then(async m=>{
     if(current!==request || active!=='directory' || placeKind!=='prices') return;
     await m.start({
       fips:county.value,zip:zip.value.trim(),year:yearNow,
@@ -371,6 +385,17 @@ function selectPlan(id) {
 function overview(row) {
   const {plan, premium, total, ded, max, group} = row;
   $('selected-year').textContent = yearNow;
+  if (enrolledPlan === plan.id) app.enrollmentNotice(null);
+  else {
+    const market = marketplaceLink(state.value);
+    const message = yearNow === 2027
+      ? ['To enroll, check ', market, ' or contact your insurer.']
+      : ['For current plans, check ', market, '.'];
+    app.enrollmentNotice(message, () => {
+      enrolledPlan = plan.id;
+      app.enrollmentNotice(null);
+    });
+  }
   const label = memberCount > 1 ? 'Household' : $('person-name').value.trim() || 'Person 1';
   $('selected-plan-info').replaceChildren(element('strong', label), ' · ' + plan.name);
   $('plan').replaceChildren(...Array.from($('billPlan').options, option => option.cloneNode(true)));
@@ -406,6 +431,7 @@ function overview(row) {
 function selectionTabs(id) {
   const current = chosenPlan && priced.find(row => row.plan.id === chosenPlan);
   if (id === 'results' || !current || $('billPlan').value !== chosenPlan) chosenPlan = null;
+  if (chosenPlan !== enrolledPlan) enrolledPlan = null;
   if (id === 'plan' && !chosenPlan) id = 'results';
   const title = chosenPlan ? current.plan.name : '';
   const tab = $('modes').querySelector('.plan-selected-tab span');
@@ -440,7 +466,7 @@ function mode(id, directoryPlan, fromBill = false, directorySearch) {
     countyNetwork();
   }
   if (id === 'directory')
-    import('./places.js?v=4afc718115')
+    import('./places.js?v=c4c0014d7a')
       .then((m) => {
         placesModule = m;
         if (active === id && county.value)
@@ -508,6 +534,7 @@ const premiumQuotes = new Map();
 let videoData, travelData;
 let initialExample = true;
 function resetLocation() {
+  enrolledPlan = null;
   $('offline-area').hidden = true;
   unitPrices.reset();
   $('release-note').hidden = true;
@@ -549,7 +576,7 @@ function resetLocation() {
   $('saveLocal').disabled = true;
   $('sharedStatus').hidden = true;
   $('sharePanel').hidden = true;
-  $('findPrice').value = '';
+  estimatePicker.close();
   $('priorVisits').value = '0';
   $('priceLookup').hidden = true;
   providers.clear();
@@ -2850,7 +2877,7 @@ async function offlineSnapshot() {
     Object.entries(p.benefits || {}).filter(([, rule]) => rule === 'Not covered')
   )} : p;
   if (hasReferences(region, p.issuer)) snapshot.hospitalPrices = await supplementalPrices(region, p.issuer);
-  const rates = await import('./rates.js?v=3e1c3df50a');
+  const rates = await import('./rates.js?v=caf37a1139');
   Object.assign(snapshot, await rates.offlinePrices(region, postal, pricedPlan));
   for (const item of snapshot.services) {
     item.note = [p.benefits[item.service], limitNote(p.limits?.[item.service]), serviceNote(item.service)]
@@ -2874,7 +2901,7 @@ function showRates(initial = false) {
   const fips = county.value;
   const p = priced.find((row) => row.plan.id === $('billPlan').value)?.plan;
   $('rates').hidden = $('priceLookup').hidden = true;
-  import('./rates.js?v=3e1c3df50a')
+  import('./rates.js?v=caf37a1139')
     .then((m) =>
       m.display(
         county.value,
@@ -2886,7 +2913,7 @@ function showRates(initial = false) {
               clearQuote($('service').value.endsWith(' drugs') === category.endsWith(' drugs'));
               $('service').value = category;
             }
-            $('findPrice').value = '';
+            estimatePicker.close();
           }
           if (category && billingCode === null) $('visits').value = '1';
           expectedCode = billingCode;
@@ -2950,6 +2977,7 @@ let previousDrugBenefit = false;
 function bill() {
   quoteFor = () => null;
   const item = priceBill();
+  estimatePicker.showEstimate(Boolean(item && !$('addVisit').disabled));
   previousDrugBenefit = $('service').value.endsWith(' drugs');
   if (active === 'estimate') billApproval();
   reviewLine();
@@ -3149,7 +3177,7 @@ function priceBill() {
   $('beforeBalances').replaceChildren();
   $('afterBalances').replaceChildren();
   $('billYear').textContent = yearNow || '';
-  $('billContext').textContent = $('billPlan').selectedOptions[0]?.text || '';
+  $('billContext').textContent = [$('billPlan').selectedOptions[0]?.text, yearNow].filter(Boolean).join(', ');
   $('billHeading').textContent = 'Estimated cost';
   const p = priced.find((row) => row.plan.id === $('billPlan').value)?.plan;
   const service = $('service');
@@ -3206,7 +3234,7 @@ function priceBill() {
     if (references.dataset.plan === identity) queueMicrotask(() => {
       if (offlineCheck === check) panelReady();
     });
-    else import('./rates.js?v=3e1c3df50a').then(m => m.referencePrices(fips, postal, p, priceOnly)).then(panel => {
+    else import('./rates.js?v=caf37a1139').then(m => m.referencePrices(fips, postal, p, priceOnly)).then(panel => {
       if (offlineCheck !== check) return;
       references.dataset.plan = identity;
       if (panel) references.replaceChildren(panel);
@@ -3220,7 +3248,7 @@ function priceBill() {
   }
   summary.querySelector('[data-track-care]').hidden = premiumOnly;
   $('spending').hidden = $('allowed').disabled = premiumOnly;
-  $('changeCare').hidden = $('billPicker').hidden = $('billPrices').hidden = premiumOnly;
+  $('changeCare').hidden = $('billPicker').hidden = $('bill-inputs').hidden = $('billPrices').hidden = premiumOnly;
   if (premiumOnly) {
     quoteFor = () => null;
     $('manual').hidden = $('priorField').hidden = $('addVisit').hidden = true;
@@ -3358,9 +3386,7 @@ function priceBill() {
   const separateDed = drug && p?.ded.length > 1;
   const separateMax = drug && (p?.max.length > 1 || p?.rxSublimit);
   const independent = separateDed !== !!separateMax;
-  $('paid-hint').textContent = separateMax
-    ? 'For one person’s covered prescriptions, including copays. Exclude premiums.'
-    : 'For one person’s covered care, including copays. Exclude premiums.';
+  app.spendingHint(separateMax);
   $('met').placeholder = independent ? 'Amount credited' : String(paid);
   $('metField').querySelector('summary').textContent = independent
     ? (separateDed ? 'Separate drug deductible' : 'Combined medical and drug deductible')
@@ -3455,7 +3481,7 @@ for (const id of ['billPlan', 'service'])
 $('changeCare').onclick = () => {
   const field = $('priceLookup').hidden ? $('service') : $('findPrice');
   field.focus({ preventScroll: true });
-  $('billPicker').scrollIntoView({ block: 'start' });
+  field.closest('.panel').scrollIntoView({ block: 'start' });
 };
 $('addVisit').onclick = async () => {
   const item = bill();
@@ -3467,7 +3493,7 @@ $('addVisit').onclick = async () => {
     button.disabled = true;
     button.textContent = 'Checking plan prices…';
     try {
-      const rates = await import('./rates.js?v=3e1c3df50a');
+      const rates = await import('./rates.js?v=caf37a1139');
       await rates.visitRates(county.value, plans, [item]);
     } catch {
       if (current === request) bill();
@@ -3859,7 +3885,7 @@ async function selectCounty(postal = '') {
     // Share the lazy county lookup with the full service picker.
     let pending;
     function careChoices() {
-      return pending ??= import('./rates.js?v=3e1c3df50a')
+      return pending ??= import('./rates.js?v=caf37a1139')
         .then(async rates => ({ rates, choices: await rates.presets(id, data.plans, data.year) }))
         .catch(error => {
           pending = null;
@@ -4058,10 +4084,7 @@ async function selectState(wanted, historical = false, postal = '') {
       if (['IL', 'NM', 'KY', 'MN'].includes(code))
         $('year').append('Selected plans include standard visit and prescription costs. ');
     }
-    const official = element('a', 'Check 2027 plans and savings in ' + name + ' ↗');
-    official.href = exchanges[code] || 'https://www.healthcare.gov/see-plans/';
-    official.target = '_blank';
-    official.rel = 'noopener noreferrer';
+    const official = marketplaceLink(code, 'Check 2027 plans and savings in ' + name + ' ↗');
     const simple = $('year').childNodes.length === 2 && year === 2027;
     $('year').classList.toggle('simpleYear', simple);
     $(simple ? 'market-resources' : 'year-slot').append($('year'));
@@ -4163,7 +4186,7 @@ $('more').onclick = () => {
   render();
 };
 $('reset').onclick = () => {
-  $('findPrice').value = '';
+  estimatePicker.close();
   $('priceLookup').hidden = true;
   providers.clear();
   networks.clear();
@@ -4298,10 +4321,10 @@ async function reopen(s) {
     throw new Error();
   const [matches, presets] = await Promise.all([
     s.providers.length
-      ? import('./places.js?v=4afc718115').then((m) => m.restoreListings(s.county, plans, s.providers))
+      ? import('./places.js?v=c4c0014d7a').then((m) => m.restoreListings(s.county, plans, s.providers))
       : new Map(),
     s.basket.some((i) => i.preset)
-      ? import('./rates.js?v=3e1c3df50a').then((m) => m.presets(s.county, plans, s.year, true))
+      ? import('./rates.js?v=caf37a1139').then((m) => m.presets(s.county, plans, s.year, true))
       : [],
     s.medicines.length
       ? import('./rx.js').then((m) => {
@@ -4361,7 +4384,7 @@ async function reopen(s) {
   );
   const visits = items.filter(item => item.siteQuote || item.rateCode);
   if (visits.length) {
-    const rates = await import('./rates.js?v=3e1c3df50a');
+    const rates = await import('./rates.js?v=caf37a1139');
     await rates.visitRates(s.county, plans, visits);
   }
   basket = items;

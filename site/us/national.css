@@ -683,22 +683,10 @@ svg[style*="display: none"] + .mapTools { display:none; }
 }
 #estimate :is(label, .billControls, .billResults) { min-width: 0; }
 #beforeBalances, #afterBalances { margin-top: 14px; }
-#billPicker > label, #priorField:not([hidden]) { display: block; margin-top: 14px; }
+#bill-inputs > label, #priorField:not([hidden]) { display: block; margin-top: 14px; }
 #billReceipt { scroll-margin-top: 16px; }
 #billReceipt:focus { outline: none; }
 #billReceipt:focus-visible { outline: 2px solid var(--brand); }
-.billBadge {
-  float: right;
-  margin-left: 8px;
-  font-size: 12px;
-  font-weight: 650;
-  color: var(--muted);
-  border: 1px solid var(--field);
-  padding: 2px 6px;
-  border-radius: 4px;
-}
-#billHeading { margin-bottom: 4px; }
-#billContext { margin: 0 0 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
 #bill:has(.billLine) { background: transparent; padding: 0; color: inherit; font-weight: 400; }
 #billReceipt > button, #billHelp { margin-top: 10px; }
 #estimate #rates { border: none; padding: 0; }

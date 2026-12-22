@@ -1,5 +1,5 @@
 import { locationPicker } from './location.js?v=ca7a05b4ab';
-import { mountDirectory } from './directory.js?v=b1c2797cd7';
+import { mountDirectory } from './directory.js?v=3d8dafae8a';
 
 // The calculator owns the household controls and primary navigation. Source
 // adapters supply panels and translate the original bookmarked mode names.
@@ -148,6 +148,30 @@ function bindProfiles(profiles, examplePath) {
   };
 }
 
+function enrollmentNotice(instructions, onEnrolled) {
+  const notice = $('enrollment-warning');
+  notice.hidden = !instructions;
+  notice.replaceChildren();
+  if (!instructions) return;
+  const heading = document.createElement('strong');
+  heading.textContent = 'Not enrolled yet?';
+  const confirm = document.createElement('button');
+  confirm.id = 'mark-enrolled';
+  confirm.type = 'button';
+  confirm.className = 'link';
+  confirm.textContent = 'I already enrolled';
+  confirm.onclick = () => {
+    onEnrolled();
+    $('plan').focus({ preventScroll: true });
+  };
+  notice.append(heading, ' Selecting a plan here only estimates costs. ', ...instructions, ' ', confirm);
+}
+
+function spendingHint(prescriptions = false) {
+  const service = prescriptions ? 'prescriptions' : 'care';
+  $('paid-hint').textContent = 'For one person’s covered ' + service + ', including copays. Exclude premiums.';
+}
+
 // The shell owns layout. Source documents provide location/eligibility controls,
 // notices and the panels that can be populated from their release.
 export function mount({ names = {}, extra, launch, actions, directory, illustration, directoryState }) {
@@ -207,6 +231,67 @@ export function mount({ names = {}, extra, launch, actions, directory, illustrat
     </div>`);
   const modes = $('modes');
   const singleColumn = matchMedia('(max-width: 900px)');
+  // Sources supply the available categories and matches. Keep typed matches
+  // outside the collapsed category list, even when resizing during a search.
+  function estimatePicker(root, { id, results, feedback, rules, receipt, editors = [] }) {
+    const panel = root.closest('.panel');
+    const desktopColumn = panel.parentElement;
+    const categories = root.querySelector('.chips');
+    categories.setAttribute('role', 'group');
+    categories.setAttribute('aria-label', 'Type of care');
+    root.classList.add('estimate-picker');
+    root.insertAdjacentHTML('afterbegin', `
+      <label for="${id}">What care do you need?</label>
+      <input id="${id}" type="search" autocomplete="off">`);
+    const input = $(id);
+    const more = document.createElement('details');
+    more.id = 'have-more';
+    more.innerHTML = '<summary>More care options</summary>';
+    function placeResults() {
+      if (!singleColumn.matches) return;
+      if (input.value.trim()) more.before(results);
+      else categories.after(results);
+    }
+    // Put a ready estimate immediately below the picker on phones. Keep
+    // manual entry first when a price is missing. Avoid moving the receipt
+    // across an editor while someone is typing or using its controls.
+    let ready = false;
+    function showEstimate(available) {
+      ready = available;
+      if (!singleColumn.matches || !editors.length ||
+          editors.some(editor => editor.contains(document.activeElement))) return;
+      const preceding = ready ? panel : editors.at(-1);
+      if (receipt.previousElementSibling !== preceding) preceding.after(receipt);
+    }
+    function layout() {
+      input.placeholder = singleColumn.matches ? 'Try knee MRI or 99214' : 'Try knee MRI, spine care, CPAP or code 99214';
+      if (singleColumn.matches) {
+        receipt.before(panel, ...editors);
+        showEstimate(ready);
+        root.append(more);
+        more.append(categories);
+        if (rules) more.append(rules);
+        placeResults();
+      } else {
+        desktopColumn.prepend(panel, ...editors);
+        input.after(categories);
+        (feedback || categories).after(results);
+        if (rules) results.after(rules);
+        more.remove();
+      }
+    }
+    layout();
+    singleColumn.addEventListener('change', layout);
+    input.addEventListener('input', placeResults);
+    return {
+      refresh: placeResults, showEstimate,
+      close() {
+        more.open = false;
+        input.value = '';
+        placeResults();
+      },
+    };
+  }
   const examples = $('starters') || $('quickCare');
   const intro = document.createElement('p');
   intro.className = 'small muted';
@@ -280,9 +365,10 @@ export function mount({ names = {}, extra, launch, actions, directory, illustrat
                 <div class="field">
                   <label for="paid">You've paid this year</label>
                   <div class="money"><input id="paid" type="number" min="0" step="any" inputmode="decimal" placeholder="0" aria-describedby="paid-hint" /></div>
-                  <p class="hint" id="paid-hint">For covered care, with copays. Not premiums.</p>
+                  <p class="hint" id="paid-hint"></p>
                 </div>
               </div>`);
+  spendingHint();
   // Keep local coverage guides and save controls within reach on wide
   // screens without inserting a second toolbar above the primary tasks.
   function placeTools() {
@@ -391,6 +477,7 @@ export function mount({ names = {}, extra, launch, actions, directory, illustrat
   }
   return {
     tabs, show, navigate, drawPeople, bindPeople, careStarters, keptSummary,
+    estimatePicker, enrollmentNotice, spendingHint,
     modal, bindProfiles, refreshLocation, launch, singleColumn, openCare, openKeep,
   };
 }

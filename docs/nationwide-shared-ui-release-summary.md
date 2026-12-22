@@ -43,6 +43,18 @@ list and each source's area names. Washington reads its county directory and
 keeps the original browse link if either list is unavailable. Changing state
 only navigates to a public geography. ZIP and household inputs stay local.
 
+The shared plan screen explains enrollment, links to the relevant marketplace
+and lets someone dismiss the reminder. This does not submit enrollment or send
+any household details. The reminder follows the lifetime of the selected plan.
+A catalog selection lasts for the comparison. Washington's saved household
+can retain the selection and acknowledgement on the device.
+
+The same care search folds categories on phones and keeps typed matches
+visible. When a quote is ready, its estimate appears directly below the search.
+Manual quote fields stay accessible for plans with incomplete prices. ZIP and
+distance controls use the same choices from 5 to 100 miles. Search results
+still depend on the available coordinates and local provider listings.
+
 Washington also gains protection against early edits
 being overwritten during restore, improved QR recognition and clearer treatment
 of incomplete estimates. Other markets keep their comparisons, saved plan files,
@@ -91,8 +103,11 @@ provider information and applicable programs also vary.
 
 The [shared regression test](../tests/shared-browser.cjs) checks six control
 positions within two CSS pixels in King and Harris at 1366 and 390 pixels.
-It opens Filters, selects a plan, enters $234 of spending, opens the estimator
-and returns to verify the plan and spending. The [market workflows](../tests/state-workflows.cjs)
+It opens Filters, selects a plan, acknowledges the enrollment reminder, enters
+$234 of spending, opens the estimator and returns to verify the plan and
+spending. It checks mobile category browsing, visible search results after
+resizing, placement of the estimate and matching distance options.
+The [market workflows](../tests/state-workflows.cjs)
 check the shared controls and responsive behavior in one area per market.
 The panels for individual benefit rules, source documents and local coverage
 programs still use specialized forms. These checks do not cover every possible
@@ -135,12 +150,12 @@ and [after](../build/shared-ui/verified/metrics.jsonl).
 ## Verification
 
 All required checks passed locally. Results are in
-[`build/shared-ui/unify/location/`](../build/shared-ui/unify/location/). The browser server
+[`build/shared-ui/unify/final-review/`](../build/shared-ui/unify/final-review/). The browser server
 used the existing hydrated data with `python3 scripts/wa_site_r2.py serve --port 8123`.
 
 | Command | Result |
 | --- | --- |
-| `python3 scripts/check_pages.py` | Frozen snapshot intact. 981,248,463 bytes within the 1,068,000,000-byte project budget. |
+| `python3 scripts/check_pages.py` | Frozen snapshot intact. 981,238,759 bytes within the 1,068,000,000-byte project budget. |
 | `.venv/bin/python -B scripts/build_procedure_vocab.py --validate --require-scanner` | 284 concepts passed the full wording check. |
 | `node --test tests/*.test.mjs` | 464 passed, zero skipped. |
 | `uv run --with pytest pytest -q` | 435 passed, zero skipped. This workstation includes pre-existing local pipeline tests. `BP_STANDARD_READER` pointed to the existing binary for two optional fixture checks. A clean checkout has fewer tests. |
@@ -156,7 +171,7 @@ Additional local checks passed.
   They covered mixed households, state changes, request privacy, opt-out,
   installation across profiles, county restrictions, offline recovery, blocked
   guides, malformed responses, exact and inferred historical matches.
-- [Nine supplementary suites](../build/shared-ui/unify/location-extra/status) exercised
+- [Nine supplementary suites](../build/shared-ui/unify/final-review-extra/status) exercised
   empty households, QR scanning, handoff, prices, offline use, installation,
   cash, updates and Medicare on a separate loopback server with local data.
 - [Catalog audit](../build/shared-ui/pilot/release-audit.log) and

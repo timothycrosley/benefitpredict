@@ -121,6 +121,13 @@ export function planListing({
     </summary><div class="body">${body}</div></details></article>`;
 }
 
+export function claimHeader(title = 'Estimated cost', context = []) {
+  return `<header><div>
+    <h2 id="billHeading">${escapeText(title)}</h2>
+    <p id="billContext">${context.map(escapeText).join('<br>')}</p>
+  </div><span class="stamp">Estimate, not a bill</span></header>`;
+}
+
 // Values have already been calculated by the benefit engine. Keep wrapping,
 // signs and order identical for a single service and multi-claim estimates.
 export function claimLines({ title, lines }) {

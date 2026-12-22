@@ -1,4 +1,4 @@
-import { featuredPlan, rangeBar, planControls, priceLegend, estimatePlan, planListing, claimLines, amountOwed, priorityOptions } from "../../app/plan-view.js?v=c010ec2b05";
+import { featuredPlan, rangeBar, planControls, priceLegend, estimatePlan, planListing, claimHeader, claimLines, amountOwed, priorityOptions } from "../../app/plan-view.js?v=f81fe51262";
 import { savingAllowed, setRemember, writeHousehold, removeHouseholds, OPT_OUT } from "../../app/privacy.js?v=297f80c86f";
 import { cashExample, cashChoice, savedCash, chosenCash, cashControl, workplaceWithCash, uninsuredFallback, uninsuredSummary } from "./cash-alternatives.js?v=e2b537f584";
 import { isMedicare, loadMedicare, medicareQuote, medicareYear } from "../../medicare.js?v=82d0c44bb3";
@@ -457,41 +457,11 @@ async function clinicPrices(id) {
 // ------------------------------------------------------------------------------ care picker
 
 // Put the plan first in both reading and keyboard order on small screens.
-function setupEstimatePicker(root) {
-  const panel = $("have-care");
-  const desktopColumn = panel.parentElement;
-  const input = $("have-q");
-  const fullHint = input.placeholder;
-  const categories = root.querySelector(".chips");
-  const feedback = root.querySelector(".search-feedback");
-  const results = root.querySelector(".options");
-  const rules = root.querySelector("[data-drug-rules]");
-  const more = document.createElement("details");
-  more.id = "have-more";
-  more.innerHTML = "<summary>More care options</summary>";
-  function layout() {
-    input.placeholder = singleColumn.matches ? "Try knee MRI or 99214" : fullHint;
-    if (singleColumn.matches) {
-      $("eob").before(panel);
-      root.append(more);
-      more.append(categories, rules);
-      if (!ui.query.have.trim()) categories.after(results);
-    } else {
-      desktopColumn.append(panel);
-      feedback.before(categories);
-      feedback.after(results, rules);
-      more.remove();
-    }
-  }
-  layout();
-  singleColumn.addEventListener("change", layout);
-}
+let estimatePicker;
 
 function drawPicker(where) {
   const root = $(`${where}-picker`);
   root.innerHTML = `
-    <label for="${where}-q">${where === "have" ? "What care do you need?" : "Add care, medicine, or equipment"}</label>
-    <input id="${where}-q" type="search" autocomplete="off" placeholder="Try knee MRI, spine care, CPAP, Ozempic, or code 99214" />
     <div class="chips" role="group" aria-label="Type of care">
       ${Object.entries(care.groups).map(([id, name]) => `<button type="button" class="chip" data-group="${id}" aria-pressed="false">${esc(name)}</button>`).join("")}
     </div>
@@ -501,7 +471,16 @@ function drawPicker(where) {
     </div>
     <ul class="options"></ul>
     <button class="link" type="button" data-drug-rules="">Compare drug rules across plans</button>`;
-  if (where === "have") setupEstimatePicker(root);
+  if (where === "have") {
+    estimatePicker = app.estimatePicker(root, {
+      id: "have-q", results: root.querySelector(".options"), feedback: root.querySelector(".search-feedback"),
+      rules: root.querySelector("[data-drug-rules]"), receipt: $("eob"),
+    });
+  } else {
+    root.insertAdjacentHTML("afterbegin", `
+      <label for="${where}-q">Add care, medicine, or equipment</label>
+      <input id="${where}-q" type="search" autocomplete="off" placeholder="Try knee MRI, spine care, CPAP, Ozempic, or code 99214" />`);
+  }
   const input = root.querySelector("input");
   function updateSearch() {
     ui.query[where] = input.value;
@@ -530,8 +509,8 @@ function drawPicker(where) {
     const r2Code = e.target.closest("[data-r2-code]")?.dataset.r2Code;
     const id = e.target.closest("[data-item]")?.dataset.item;
     if ((id || r2Code) && where === "have" && singleColumn.matches) {
-      $("have-more").open = false;
-      ui.query.have = input.value = "";
+      estimatePicker.close();
+      ui.query.have = "";
     }
     if (r2Code) {
       if (where === "have") {
@@ -575,11 +554,7 @@ function drawOptions(where) {
   const found = scoredCurated.map((r) => r.it);
   const feedback = root.querySelector(".search-feedback");
   feedback.hidden = !query;
-  if (where === "have" && singleColumn.matches) {
-    // Typed matches remain visible even when category browsing is folded.
-    if (query) feedback.after(list);
-    else root.querySelector(".chips").after(list);
-  }
+  if (where === "have") estimatePicker.refresh();
   const program = where === "have" && isMedicare(currentPerson());
   const plan = where === "have" && !ui.apple && !program ? myPlan().plan : null;
   root.querySelector("[data-drug-rules]").hidden = program || (where === "have" && !!ui.apple);
@@ -1437,24 +1412,30 @@ function drawSelectedBanner(person) {
   const idx = state.people.findIndex(p => p.id === person.id);
   $("selected-plan-info").innerHTML = `<strong>${esc(personLabel(person, idx))}</strong> · ${esc(title)}`;
   $("shop-different-plan").textContent = person.coverage === "none" ? "Shop for a plan" : "Shop for a different plan";
-  const warn = $("enrollment-warning");
-  if (!warn) return;
-  if (!careOnly && person.coverage === "market" && person.selectedPlan && !person.selectedPlan.enrolled) {
-    const hpf = '<a href="https://www.wahealthplanfinder.org/us/en/home-page.html" target="_blank" rel="noopener noreferrer">Washington Healthplanfinder ↗</a>';
-    const dismiss = ' <button type="button" class="link" id="mark-enrolled" style="min-height:auto;padding:0 0 0 8px">I already enrolled</button>';
-    if (person.selectedPlan.kind === "apple") {
-      warn.innerHTML = `<strong>Not enrolled yet:</strong> Selecting this plan here only lets you estimate costs—it does not enroll you. Apply for Apple Health and pick your plan on ${hpf}.${dismiss}`;
-    } else {
-      const p = planById(person.selectedPlan.id, person.selectedPlan.year || state.year);
-      warn.innerHTML = (p?.offExchange
-        ? `<strong>Not enrolled yet:</strong> Selecting this plan here only lets you estimate costs—it does not enroll you. To enroll in this off-exchange plan, apply directly with ${esc(carrier(p.carrier).name)}.`
-        : `<strong>Not enrolled yet:</strong> Selecting this plan here only lets you estimate costs—it does not enroll you. To actually enroll, select this plan on ${hpf}.`) + dismiss;
-    }
-    warn.hidden = false;
-  } else {
-    warn.hidden = true;
-    warn.textContent = "";
+  const selected = person.selectedPlan;
+  if (careOnly || person.coverage !== "market" || !selected || selected.enrolled) {
+    app.enrollmentNotice(null);
+    return;
   }
+  const hpf = document.createElement("a");
+  hpf.href = "https://www.wahealthplanfinder.org/us/en/home-page.html";
+  hpf.target = "_blank";
+  hpf.rel = "noopener noreferrer";
+  hpf.textContent = "Washington Healthplanfinder ↗";
+  const apple = selected.kind === "apple";
+  const plan = !apple && planById(selected.id, selected.year || state.year);
+  const instructions = plan?.offExchange
+    ? [`To enroll in this off-exchange plan, apply directly with ${carrier(plan.carrier).name}.`]
+    : [apple ? "Apply for Apple Health and pick your plan on " : "To enroll, select this plan on ", hpf, "."];
+  app.enrollmentNotice(instructions, () => {
+    for (const p of state.people) {
+      if (p.selectedPlan?.kind === selected.kind && p.selectedPlan?.id === selected.id) {
+        p.selectedPlan.enrolled = true;
+      }
+    }
+    drawSelectedBanner(person);
+    save();
+  });
 }
 
 function estimateChecklistCost(person, itemId, count = 1) {
@@ -2695,7 +2676,7 @@ function drawEob(it, plan, design, chosen, visits = new Map()) {
 
   const used = Math.min(year.deductible, design.deductible);
   $("eob").innerHTML = `<article class="eob">
-    <header><div><h2>${esc(it.name)}</h2><p>${esc(place)}<br />${esc(planLabel(plan))}, ${state.year}</p></div><span class="stamp">Estimate, not a bill</span></header>
+    ${claimHeader(it.name, [place, planLabel(plan) + ", " + state.year])}
     ${approvalNotice(plan, [it])}
     ${it.id === "mammo_dx" ? breastNote(plan) : ""}
     ${it.group !== "rx" && it.preventive ? '<div class="prevention-tip">This estimate assumes eligibility for in-network preventive coverage.</div>' : ""}
@@ -3927,7 +3908,7 @@ function resetCareSearch() {
 
 let findView, findToken = 0;
 async function loadFinder(token) {
-  const { createFinder } = await import("./find.js?v=1a6f417aa6");
+  const { createFinder } = await import("./find.js?v=f406df1cdf");
   if (token !== findToken || state.mode !== "find") return;
   return findView ??= createFinder({ load, esc, usd, usd0, zips, miles:E.miles, community, pharmacies, storeKey,
     storeStatus, listed, finderMatch, clinicEvidence, offerSave, estimate(id, name, watch) {
@@ -4416,21 +4397,6 @@ function wire() {
   $("paid").addEventListener("input", (e) => { setMine({ paid: dollars(e) }); drawActivePlanOrHave(); });
   $("met").addEventListener("input", (e) => { setMine({ met: e.target.value === "" ? null : dollars(e) }); drawActivePlanOrHave(); });
   $("my-plan").addEventListener("click", (e) => {
-    if (e.target.closest("#mark-enrolled")) {
-      const person = currentPerson();
-      if (person.selectedPlan) {
-        const planId = person.selectedPlan.id;
-        const kind = person.selectedPlan.kind;
-        for (const p of state.people) {
-          if (p.selectedPlan?.kind === kind && p.selectedPlan?.id === planId) {
-            p.selectedPlan.enrolled = true;
-          }
-        }
-        drawSelectedBanner(person);
-        save();
-      }
-      return;
-    }
     const year = Number(e.target.closest("[data-year]")?.dataset.year);
     if (!year || year === state.year) return;
     changeYear(year);

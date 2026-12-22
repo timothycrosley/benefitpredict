@@ -481,6 +481,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.fill('#met', '100');
     await page.click('#metField summary');
     assert.match(await page.textContent('#beforeBalances'), /Deductible .100.*limit .120/);
+    await page.click('#have-more summary');
     await page.click('#billCategories button:text("Lab tests")');
     assert.match(await page.textContent('#priceChoices'), /80061/);
     await page.fill('#findPrice', 'cholesterol');

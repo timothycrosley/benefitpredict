@@ -2803,31 +2803,6 @@ dialog#modal:has(.wiz) > form {
   .workspace.is-have .mode-toolbar, .have-plan-summary { margin-bottom: 10px; }
   .have-plan-summary { padding: 10px 12px; }
   .have-plan-select { font-size: 16px; min-height: 44px; }
-  #have-care { padding: 12px 14px 0; margin-bottom: 10px; }
-  #have-care > h2 { display: none; }
-  #have-picker > label { font-size: 16px; font-weight: 650; }
-  #have-q { font-size: 16px; }
-  #have-more > summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    min-height: 44px;
-    list-style: none;
-    color: var(--brand);
-    font-size: 14px;
-  }
-  #have-more > summary::-webkit-details-marker { display: none; }
-  #have-more > summary::after {
-    content: "";
-    width: 8px;
-    height: 8px;
-    margin: 0 5px 4px;
-    border: solid currentColor;
-    border-width: 0 2px 2px 0;
-    transform: rotate(45deg);
-  }
-  #have-more[open] > summary::after { transform: rotate(225deg); margin-bottom: -4px; }
-  #have-more[open] { padding-bottom: 10px; }
 }
 
 #install-progress { margin-bottom: 14px; background: var(--tint); }
