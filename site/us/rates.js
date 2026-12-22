@@ -1,4 +1,5 @@
-import { distanceFilter, distanceLabel } from './distance.mjs';
+import { exampleSources } from '../app/benchmarks.js?v=e0047e8257';
+import { distanceFilter, distanceLabel } from './distance.mjs?v=9678f6e1e2';
 import { groupRows } from './group-prices.mjs';
 import {
   applies,
@@ -10,7 +11,7 @@ import {
   sampleLabel,
   scopesLabel,
   withSurgeryCenters,
-} from './examples.mjs?v=4';
+} from './examples.mjs?v=294e257d72';
 let catalog, key, cache;
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const node = (tag, text) => {
@@ -18,6 +19,22 @@ const node = (tag, text) => {
   n.textContent = text;
   return n;
 };
+
+const groups = new Map([
+  ['Doctor visits', ['Primary care', 'Specialist', 'Urgent care']],
+  ['Mental health', ['Outpatient mental health']],
+  ['Lab tests', ['Lab tests']],
+  ['Imaging', ['Imaging', 'X-rays']],
+  ['PT, chiro & acupuncture', ['Rehabilitative PT and OT', 'Chiropractic care', 'Acupuncture']],
+  ['Medical equipment', ['Medical equipment']],
+  ['Hospital stays', ['Inpatient hospital stay', 'Delivery and inpatient maternity care']],
+  ['Procedures', ['Outpatient surgery professional fee', 'Outpatient facility fee']],
+]);
+
+export function serviceGroups(services) {
+  const names = new Set(services.map(item => item.service));
+  return [...groups].filter(([, list]) => list.some(name => names.has(name)));
+}
 
 async function load(file) {
   const response = await fetch('./prices/' + file + '.json');
@@ -30,22 +47,7 @@ async function sources(fips, strict = false) {
     catalog = { ...index, ...withSurgeryCenters(index) };
   }
   if (cache?.id !== fips) {
-    const requests = [load('benchmarks/' + fips.slice(0, 2)).then((sample) => [{ sample }])];
-    if (catalog.counties.includes(fips))
-      requests.push(load(fips).then((d) => [{ ...d, carrier: 'Ambetter' }]));
-    if (catalog.sanford?.includes(fips))
-      requests.push(
-        load('sanford/' + fips).then((d) => [
-          { ...d, carrier: 'Sanford county benchmark', benchmarkOnly: true, related: d.prices },
-        ]),
-      );
-    if (catalog.kaiser?.includes(fips))
-      requests.push(
-        load('kaiser/' + fips).then((arr) => arr.map((d) => ({ ...d, carrier: 'Kaiser Permanente' }))),
-      );
-    if (catalog.networks?.includes(fips)) requests.push(load('networks/' + fips));
-    if (catalog.moda?.includes(fips))
-      requests.push(load('moda/' + fips).then((d) => [{ ...d, carrier: 'Moda Health' }]));
+    const requests = Array.from(exampleSources(catalog, fips), ([path, read]) => load(path).then(read));
     cache = { id: fips, request: Promise.allSettled(requests) };
   }
   const results = await cache.request;
@@ -133,18 +135,8 @@ function searchPrices(files, sample, plan, use, selectedLabel) {
   const choices = priceOptions(files, sample, plan, categories);
   lookup.hidden = !choices.length;
   const chips = document.getElementById('billCategories');
-  const groups = new Map([
-    ['Doctor visits', ['Primary care', 'Specialist', 'Urgent care']],
-    ['Mental health', ['Outpatient mental health']],
-    ['Lab tests', ['Lab tests']],
-    ['Imaging', ['Imaging', 'X-rays']],
-    ['PT, chiro & acupuncture', ['Rehabilitative PT and OT', 'Chiropractic care', 'Acupuncture']],
-    ['Medical equipment', ['Medical equipment']],
-    ['Hospital stays', ['Inpatient hospital stay', 'Delivery and inpatient maternity care']],
-    ['Procedures', ['Outpatient surgery professional fee', 'Outpatient facility fee']],
-  ]);
   const current = document.getElementById('service').value;
-  const available = [...groups].filter(([, services]) => choices.some((c) => services.includes(c.service)));
+  const available = serviceGroups(choices);
   let selected = available.find(([, services]) => services.includes(current))?.[0];
   chips.replaceChildren();
   for (const [name] of available) {
@@ -396,10 +388,12 @@ export function showChoices({ examples, services }, add) {
   }
   function filter() {
     const words = normalize(query.value).split(' ');
+    const group = groups.get(get('scenarioChoices').dataset.kind);
     let singles = 0,
       bundles = 0;
     for (const { single, button, terms, service } of choices) {
       button.hidden =
+        (group && (!single || !group.includes(service))) ||
         (!!category.value &&
           (single ? !['single', service].includes(category.value) : category.value !== 'examples')) ||
         !words.every((word) => terms.includes(word));
@@ -487,7 +481,7 @@ function groupSearch(fips, matches, use, quote, data) {
     if (!mapBox.hidden && !draw) {
       mapBox.textContent = 'Loading county map…';
       try {
-        const [m, geography] = await Promise.all([import('./price-map.js?v=4'), load('maps/' + fips)]);
+        const [m, geography] = await Promise.all([import('./price-map.js?v=55309c9652'), load('maps/' + fips)]);
         draw = m.priceMap(mapBox, geography, reset, money, readOnly ? 'reference' : 'price', data.inpatientVerified, fips);
       } catch {
         mapBox.textContent = 'Map unavailable. Search by ZIP above or close and reopen the map to retry.';

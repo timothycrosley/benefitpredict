@@ -4,7 +4,10 @@ self.addEventListener('message', event => {
   const port = event.ports[0];
   const id = event.data;
   if (!port || typeof id !== 'string' || !/^[\w-]{43}$/.test(id)) return;
-  if (!event.source?.url?.startsWith(self.location.origin + '/wa/')) return;
+  if (!event.source?.url) return;
+  const source = new URL(event.source.url);
+  if (source.origin !== self.location.origin ||
+      !/^\/[a-z]{2}\/[a-z0-9-]+\/(?:index\.html|setup\.html|install\.html)?$/.test(source.pathname)) return;
   event.waitUntil((async () => {
     try {
       const url = new URL(id + '/', self.registration.scope);

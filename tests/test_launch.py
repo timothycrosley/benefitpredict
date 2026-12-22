@@ -53,13 +53,14 @@ def test_cost_estimates_avoid_promises():
     county_slugs = {wa_county_slug(name) for name in COUNTIES}
     counties = [p for p in (SITE / "wa").glob("*/index.html") if p.parent.name in county_slugs]
     assert len(counties) == 39
-    for path in counties:
-        assert "What could care cost?" in path.read_text()
-    assert "What could a year of coverage cost?" in (SITE / "us/index.html").read_text()
+    for path in [*counties, SITE / "us/index.html"]:
+        assert "/app/entry.js?v=" in path.read_text(), path
+    assert "What could care cost?" in (SITE / "app/application.js").read_text()
     for path in [
         SITE / "index.html",
         Path("scripts/preview.cjs"),
         SITE / "wa/king/app.js",
+        *sorted((SITE / "app").glob("*.js")),
         *list((SITE / "us").glob("*.js")),
         *list((SITE / "us").glob("*.mjs")),
         *counties,

@@ -1,0 +1,456 @@
+/* Global layout for all calculator entry points. Source-specific forms use
+   their own rules inside the shared panels. */
+#member-editor { display: contents; }
+body:has(#member-editor[hidden]) #people-tabs-bar { display: none; }
+.person-tab, .group-pill, .shopping-results, .shopping-editor { overflow-wrap: anywhere; }
+.person-fields, .people-group, .people-tabs, .person-cov-field, .person-tab-wrap { min-width: 0; }
+.hero .wrap:has(#stateArt)::after { content: none; }
+#stateArt {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 44%;
+  width: max(69%, calc(50vw + 6%));
+  height: 100%;
+  object-fit: fill;
+  object-position: right top;
+  pointer-events: none;
+}
+#county-info { min-width: 0; }
+.top #areaSelectors.local select { color: var(--brand); }
+.top #builtDate { border: 0; color: var(--muted); padding: 0; font-size: 14px; font-weight: 500; }
+.top #locationLabel { display: none; }
+#county-info #zipField { text-transform:none; letter-spacing: normal; }
+.hero.is-collapsed #stateArt { display: none; }
+#household-bar #market-help { margin-top: 8px; font-size: 14px; }
+#workspace > .mode-toolbar .modes button[aria-pressed=false]:hover { background: var(--tint); }
+#workspace > .mode-toolbar .modes button[aria-pressed=true]:hover { background: var(--brand); }
+#workspace > .mode-toolbar .modes { max-width: 100%; }
+.shopping-editor .panel { min-width: 0; }
+.shopping-editor .panel:has(.editor-toggle) { padding-block: 0; }
+#workspace > .estimate, #workspace > .shopping { min-width: 0; }
+#workspace > .place-types { max-width: 100%; margin: 0 0 12px; }
+#workspace > .care-directory { min-width: 0; }
+#workspace.ambetter-only #toolBar { display: none; }
+#workspace.ambetter-only { display: block; }
+#workspace .shopping-editor #itemCount { margin: 0; }
+@media (min-width: 901px) {
+  #workspace > .estimate, #workspace > .shopping { display: contents; }
+}
+@media (max-width: 1159px) {
+  .hero .wrap:has(#stateArt) { display: flex; flex-direction: column; }
+  #stateArt { position: static; align-self: end; margin-right: -14px; object-fit: contain; height: min(16vw,78px); width: 100%; order: 2; object-position: bottom right; }
+  .hero #introCopy, .hero .picking-area h1 { max-width: 100%; }
+}
+@media (max-width: 900px) {
+  #workspace > .estimate, #workspace > .shopping { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; }
+  #workspace .shopping-editor > .panel:not(:has(.editor-toggle)) { padding: 14px; }
+  #workspace .shopping-editor > .panel .editor-toggle svg { display: none; }
+  #workspace .place-types { display: flex; flex-wrap: wrap; gap: 5px; }
+  #workspace .place-types .chip { flex: 1 1 120px; }
+  .mode-toolbar .modes { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
+}
+#planTools { display: contents; }
+#workspace .plan-controls { min-width: 0; }
+#workspace .plan-controls .toolbar > :is(p, #travelField, #coverageFilter) { grid-column: 1 / -1; }
+#workspace .plan-controls .toolbar > p { margin: 0; }
+#workspace .plan-controls .toolbar { margin-bottom: 0; }
+#workspace button.link { cursor: pointer; }
+#leader .best-actions-bar .estimate-plan { border: none; }
+#leader .leaderFacts .body { color: var(--ink); }
+#workspace .shopping-results > #notice:empty { display: none; }
+#workspace .shopping-results > #leader { margin: 0 0 10px; }
+#modal-content :is(#copyPicks,#compare,#sharePicks,#clearSelection),
+#workspace .shopping-results :is(#more,#copyPicks,#compare,#sharePicks,#clearSelection) {
+  border: 0; border-radius: 9px; background: var(--brand); color: var(--on-brand);
+  padding: 10px 15px; font-weight: 650;
+}
+
+#planJump, #compareJumps { display: none; }
+.location #builtDate { letter-spacing: 0; text-transform: none; line-height: 1.5; }
+.location #areaSelectors.local { order: -2; margin-right: auto; }
+.location:has(#areaSelectors.local) #toggle-hero { order: -1; }
+@media (max-width: 900px) {
+  .estimate > .billResults { display: contents; }
+  .estimate > .billControls:not(:has(*)) { display: none; }
+  .estimate .have-plan-summary { order: -1; }
+  #workspace .shopping-editor > .panel, .shopping-results, #filters-drawer { scroll-margin-top: 52px; }
+  .shopping:has(.editor-toggle[aria-expanded=true]) #compareJumps {
+    display:flex;
+    justify-content:space-between;
+    gap:4px;
+    position:sticky;
+    top:0;
+    z-index:4;
+    background:var(--bg);
+    margin-bottom:6px;
+  }
+  .shopping:has(.editor-toggle[aria-expanded=true]) #planJump {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    position: sticky;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    z-index: 4;
+    width: 100%;
+    box-shadow: 0 4px 16px #12393230;
+    margin-bottom: 14px;
+    font-size: 14px;
+  }
+  #planJump {
+    border-radius: 12px;
+    background: var(--brand);
+    color: var(--on-brand);
+    border: none;
+    padding: 10px 15px;
+  }
+  #compareJumps button {
+    color: var(--brand);
+    border: 0;
+    padding: 6px 0;
+    background: none;
+    min-height: 40px;
+    font-size: clamp(11px,3.4vw,13px);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+.lines .billLine:not(.total) strong { font-weight: normal; }
+#care-content .care-starters .link { background: none; color: var(--brand); padding: 0; }
+#care-content .small:has(+ .care-starters[hidden]) { display: none; }
+#workspace .estimate .chips .chip { font-weight: 400; }
+#workspace .plan-wrap:not(.is-best) > .plan > summary { color: var(--ink); }
+#workspace .plan .fig { overflow-wrap: anywhere; }
+
+.map-fields [data-distance], .map-fields [data-distance] .fields { display: contents; }
+.care-directory .map-fields label { margin: 0; }
+.care-directory .map-fields + p { margin-top: 6px; }
+.map-row .clinicRow { color: var(--ink); font-weight: 400; }
+.map-row .clinicRow strong { font-weight: 700; }
+.map-row .place-detail[hidden] { display: none; }
+#clinicBrowser .map-header { flex-wrap: wrap; }
+
+#my-plan > *, #my-benefits { min-width: 0; overflow-wrap: anywhere; }
+#plan-spending > #offlineTools { margin-block: 14px; }
+
+.shopping-editor #county-tools { min-width: 0; overflow-wrap: anywhere; }
+.shopping-editor .areaActions { flex-wrap: wrap; gap: 4px 14px; }
+.shopping-editor #extraModes { margin: 0; gap: 12px; }
+#plan-spending .inputs { display: block; }
+#track-care-panel #spending h3 { display: none; }
+#track-care-panel #spending .inputs { display: block; }
+#spending-journey:empty { display: none; }
+#spending-journey:not(:empty) + #beforeBalances { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+
+@media (min-width: 621px) and (max-width: 1159px) {
+  #stateArt { margin-right: -20px; }
+}
+@media (max-width: 900px) {
+  #workspace .shopping-editor .panel > :is(#care-h, #keep-h) { margin: 0; }
+}
+
+/* Keep the area switcher in the same strip as the build date. */
+#areaSelectors {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:8px;
+  min-width:0;
+}
+#areaSelectors label { min-width:0; margin:0; }
+#areaSelectors.local label span {
+  position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden;
+}
+#areaSelectors.local select {
+  field-sizing:content;
+  width:auto;
+  max-width:100%;
+  font-size:13px;
+  font-weight:700;
+  margin:0;
+  padding:3px 2px;
+  min-height:30px;
+  color:#075b53;
+  background:transparent;
+  border:none;
+  border-radius:0;
+  text-decoration:underline;
+  text-underline-offset:4px;
+}
+#areaSelectors a.county { min-height: 30px; color: var(--brand); }
+#areaSelectors a.county span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+#areaSelectors a.county svg { fill: none; stroke: currentColor; stroke-width: 1.7; }
+#areaSelectors.local select { color: var(--brand); }
+@media (max-width: 820px) {
+  #areaSelectors { gap: 2px 4px; }
+  #areaSelectors.local select { font-size: 12px; }
+}
+.top #county-info .build-label { display: none; }
+.top #county-info .build-short { display: inline; }
+.top #county-info #freshness { font-size: 14px; }
+
+.estimate .panel:has(> .estimate-picker[hidden]) { display: none; }
+#mark-enrolled { min-height: 32px; padding: 0 4px; }
+@media (max-width: 900px) {
+  .estimate .panel:has(> .estimate-picker:not([hidden])) { padding: 12px 14px; }
+  .estimate .panel:has(> .estimate-picker:not([hidden])) > h2 { display: none; }
+  #workspace .estimate-picker > label { display: block; font-size: 16px; font-weight: 650; }
+  #workspace .estimate-picker > input { font-size: 16px; margin-top: 4px; }
+  #workspace .estimate .have-plan-summary { margin-bottom: 10px; }
+  #workspace .estimate .panel:has(> .estimate-picker) { margin-bottom: 10px; }
+  #workspace > .estimate { gap: 0; }
+  .estimate .eob + .panel { margin-top: 12px; }
+  #have-more > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+    list-style: none;
+    color: var(--brand);
+    font-size: 14px;
+  }
+  #have-more > summary::-webkit-details-marker { display: none; }
+  #have-more > summary::after {
+    content: "";
+    width: 8px;
+    height: 8px;
+    margin: 0 5px 4px;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
+  #have-more[open] > summary::after { transform: rotate(225deg); margin-bottom: -4px; }
+  #have-more[open] { padding-bottom: 10px; }
+}
+
+.privacy-controls { margin: 0 0 16px; }
+.privacy-controls .check { font-size: 16px; font-weight: 650; }
+#modal-content > details { margin-block: 10px; }
+#modal-content > #saved[open] { margin: 0; padding: 0; border: 0; }
+#modal-content > #saved[open] > summary { display: none; }
+#modal:has(.privacy-controls, #offlineTools, #transfer-household) { padding-top: 0; }
+#modal:has(.privacy-controls, #offlineTools, #transfer-household) > form {
+  position: sticky; top: 0; z-index: 3; background: var(--panel); padding-block: 10px; border-bottom: 1px solid var(--line);
+}
+#modal-content [data-transfer] input { display: block; width: 100%; margin-top: 5px; }
+#modal-content :is(#saved, #offline-area, #transfer-household, #offlineTools) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#modal-content :is(#saved, #offline-area, #transfer-household, #offlineTools) button { margin: 5px 6px 5px 0; }
+#modal-content [data-transfer] label { display: block; margin-block: 8px; }
+#modal-content [data-transfer] input { max-width: 100%; }
+#modal-content #saved > button:not(.link), #modal-content [data-save-area],
+#modal-content [data-remove-area] {
+  font: inherit; font-weight: 600; padding: 9px 14px; background: var(--brand);
+  color: var(--on-brand); border: 1px solid var(--brand); border-radius: 9px;
+}
+#modal-content #saved > button.secondary, #modal-content [data-remove-area] {
+  background: var(--panel); color: var(--brand);
+}
+
+#sideBySide { margin: 12px 0 24px; min-width: 0; }
+.comparison caption { text-align: left; font-weight: 700; padding-bottom: 8px; }
+.compare-actions { display: flex; gap: 8px 18px; flex-wrap: wrap; align-items: center; }
+#compare-table :is(td, th) { overflow-wrap: anywhere; }
+.plan-overview-card .plan-guides-bar { flex-wrap: wrap; }
+.plan-overview-card .plan-guides-bar .chip { overflow-wrap: anywhere; white-space: normal; max-width: 100%; }
+dl.benefit-table { display: block; margin: 12px 0; padding: 0; }
+dl.benefit-table > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+dl.benefit-table :is(dt, dd) { color: var(--ink); font-size: 14px; overflow-wrap: anywhere; margin: 0; }
+dl.benefit-table dt { font-weight: 650; }
+dl.benefit-table dd { font-weight: 400; font-variant-numeric: tabular-nums; }
+.comparison dl.benefit-table > div { display: block; }
+@media (max-width: 600px) {
+  dl.benefit-table > div { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+}
+@media print {
+  body:has(#sideBySide:not([hidden]) #compare-table):not(:has(dialog[open])) :is(header, footer, #member-editor, #calculator-hero, .mode-toolbar, .shopping-editor, #county-tools, #compareJumps, .shopping-results > :not(#sideBySide), #sideBySide .compare-actions) { display: none !important; }
+  #sideBySide .comparison { max-height: none; overflow: visible; }
+}
+
+/* Secondary navigation and control/result columns are independent of the
+   catalog, handbook and service-book formats. */
+#workspace #extraModes {
+  display: flex; justify-content: center; align-items: center; gap: 6px 16px;
+  flex-wrap: wrap; order: 2; margin: 0; min-width: 0;
+}
+#workspace #extraModes button {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: transparent; color: var(--brand); border: 0;
+  min-height: 40px; padding: 4px; font: inherit; font-weight: 650; font-size: 14px;
+}
+#workspace #extraModes svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; }
+#workspace #extraModes button[aria-pressed=true] { box-shadow: inset 0 -2px currentColor; border-radius: 0; }
+#workspace #extraModes .modeShort { display: none; }
+#workspace.ambetter-only #extraModes, #workspace #extraModes[hidden], #county-tools[hidden] { display: none; }
+.toolSplit:not([hidden]) {
+  display: grid; grid-template-columns: minmax(290px, 35fr) minmax(0, 65fr);
+  align-items: start; gap: 18px;
+}
+.toolSplit > .panel, #county-tools, #coverage-tools, #medicaidPlans { min-width: 0; overflow-wrap: anywhere; }
+.toolSplit :is(select,input), #publicGuide input:not([type=checkbox]) { min-width: 0; max-width: 100%; }
+.toolSplit .toolControls label, #publicGuide > label:not(.check) { display: block; margin-top: 12px; }
+.toolSplit .toolControls .guideActions { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+#publicGuide > button, #medicaidPlans button { font: inherit; font-size: 14px; border: 1px solid var(--brand); border-radius: 8px; background: var(--panel); color: var(--brand); padding: 9px 12px; font-weight: 650; }
+#publicGuide #publicResult:not(:empty) { background: var(--tint); border-radius: 8px; padding: 12px; margin-block: 10px; }
+#medicaidPlans dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 0 1rem;
+}
+#medicaidPlans label:has(input[type=checkbox]) {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 2.75rem;
+}
+#medicaidPlans input[type=checkbox] {
+  width: 1.2rem;
+  height: 1.2rem;
+  flex: none;
+}
+#medicaidPlans dl div {
+  display: block;
+  overflow-wrap: anywhere;
+}
+#medicaidPlans dd {
+  margin: .3rem 0 0;
+  text-align: left;
+}
+#medicaidPlans dd small {
+  display: block;
+  color: var(--muted);
+}
+#medicaidPlans summary small {
+  font-weight: normal;
+  color: var(--muted);
+}
+
+#modal:has(.toolSplit) { width: min(94%, 920px); }
+#guideBenefits, #drugPlans { overflow-wrap: anywhere; }
+#guideBenefits > button.link { display: block; margin-top: 8px; }
+@media(max-width: 900px) {
+  .toolSplit:not([hidden]) { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  #workspace #extraModes { width: 100%; }
+  #workspace #extraModes button { font-size: 13px; }
+  #workspace #extraModes .modeFull { display: none; }
+  #workspace #extraModes .modeShort { display: inline; }
+}
+@media(max-width: 365px) {
+  #workspace #extraModes svg { display: none; }
+}
+
+#workspace:is(.is-choose,.is-find,.is-have) #extraModes { width: 100%; }
+#workspace #extraModes button:hover { text-decoration: underline; text-underline-offset: 3px; }
+#drugChoices:not(:empty) { display: grid; max-height: 46vh; overflow: auto; gap: 6px; padding: 3px; }
+#drugChoices button { background: var(--tint); color: var(--brand); border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; font: inherit; font-weight: 600; text-align: left; overflow-wrap: anywhere; }
+#drugPlans .drug-rule { border-top: 1px solid var(--line); padding: 12px 0; }
+#drugPlans .drug-rule > strong:first-child { font-size: 16px; }
+#drug-extras .guide-fields { display: block; }
+#guide { max-width: none; }
+#guide h3 { margin-top: 22px; }
+#guide p { line-height: 1.65; }
+#coverage-tools h2 { margin: 0 0 12px; }
+#coverage-tools > details { margin-block: 0; }
+#coverage-tools details summary { font-size: 14px; }
+
+#workspace .toolSplit .toolOutput, #modal-content .toolOutput { border-top: 6px solid var(--brand); }
+.toolSplit .toolControls :is(select, input), #publicGuide input:not([type=checkbox]) { margin-top: 5px; font-weight: 400; font-size: 16px; }
+.toolSplit .panel { margin-bottom: 0; }
+.toolSplit details, #publicGuide, #medicaidPlans details, .plan-rule-list { border-top: 1px solid var(--line); font-size: 14px; }
+.toolSplit summary, #publicGuide > summary, #medicaidPlans summary, .plan-rule-list > summary {
+  cursor: pointer; padding: 8px 0; font-weight: 650; color: var(--brand);
+}
+#rules-count:not(:empty) { display: block; }
+#publicGuide > button { margin-block: 8px; }
+#publicGuide .hint, #publicGuide .small { margin-block: 6px; }
+dl.benefit-table dd { text-align: left; }
+#my-benefits .plan-rule-list { margin-block: 12px; }
+.care-only [data-documents] { display: none; }
+
+#modal-content #selection { display: flex; flex-wrap: wrap; gap: 8px; }
+#modal-content #sideBySide { margin-bottom: 12px; }
+#modal:has(.comparison) > form { position: sticky; top: 0; z-index: 4; background: var(--panel); }
+@media print {
+  #modal-content :is(#selection,#sharePanel) { display: none; }
+}
+
+/* Keep the scale endpoints intact on narrow screens. */
+.range-scale-key > span:first-child,
+.range-scale-key > span:last-child,
+.range-labels b { white-space: nowrap; }
+.range-labels b { overflow-wrap: normal; }
+.range-missing { display: block; color: var(--muted); }
+#care-content #rewardOption details,
+#care-content #hsaTool { margin-block: 12px; }
+#care-content .hint { overflow-wrap: anywhere; }
+#care-content #more-examples { color: var(--brand); background: var(--tint); }
+#basket > div { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 6px; }
+#basket > div > :not(span) { grid-column: 1 / -1; }
+#basket > div > button { width: fit-content; }
+#basket .step button { margin: 0; padding: 0; color: var(--ink); background: var(--panel); }
+#basket .step button:hover { background: var(--tint); }
+#basket .step button:disabled { opacity: .55; }
+@media (max-width: 490px) {
+  .range-scale-key { display: grid; grid-template-columns: auto auto; }
+  .range-scale-key > :last-child { text-align: right; }
+  .range-scale-key .range-legend { grid-row: 2; grid-column: 1 / -1; }
+  .range-labels { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .range-labels b { white-space: normal; }
+  #basket > div { grid-template-columns: minmax(0,1fr); }
+}
+
+.quote-range { margin-block: 14px; min-width: 0; }
+.range-note { color: var(--muted); margin-bottom: 8px; }
+.range-scale-key:has(+ .range-scale-key) { border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+.quote-range .range-labels { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.quote-range .range-labels b { white-space: normal; }
+
+/* Keep Least and Most anchored on the rail; show Estimated as a crisp vertical bar
+   and nudge it just clear of either endpoint circle when within 9px. */
+@supports (width: 1cqi) {
+  .cost-range { container-type: inline-size; }
+  .range-rail :is(.dot-expected, .dot-unbounded) {
+    --nudge-right: max(0px, 9px - var(--low-gap));
+    --nudge-left: max(0px, 9px - var(--high-gap));
+    margin-left: calc(var(--nudge-right) - var(--nudge-left));
+  }
+}
+.range-rail .range-dot.dot-expected,
+.range-rail .range-dot.dot-unbounded {
+  width: 4px;
+  height: 18px;
+  border-radius: 2px;
+  border: 0;
+  z-index: 4;
+}
+.range-rail .range-dot.dot-expected {
+  background: var(--ink);
+  box-shadow: 0 0 0 1.5px var(--panel);
+}
+.range-rail .range-dot.dot-unbounded {
+  background: var(--owe);
+  box-shadow: 0 0 0 1.5px var(--panel);
+}
+.best .range-rail .range-dot.dot-expected {
+  background: #ffffff;
+  box-shadow: 0 0 0 1.5px #0b504c;
+}
+.rl-dot.dot-expected,
+.rl-dot.dot-unbounded {
+  width: 4px;
+  height: 12px;
+  border-radius: 2px;
+  border: 0;
+  box-shadow: none;
+}
+.rl-dot.dot-expected { background: var(--ink); }
+.rl-dot.dot-unbounded { background: var(--owe); }
+.best .rl-dot.dot-expected { background: #ffffff; box-shadow: none; }
+.quote-legend { grid-column: 1 / -1; min-width: 0; }

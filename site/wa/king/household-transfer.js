@@ -174,7 +174,9 @@ export async function prepareManifest({encoded,secret,expires,id}, remembering, 
       await cookieId(un64(encoded))!==id) throw Error();
   cancelInstall();
   const scope = new URL('./', location.href);
-  const response = await fetch(new URL('household.webmanifest', scope));
+  // One static icon template. Scope and start URL always come from the
+  // current county, even when the template is on a different path.
+  const response = await fetch(new URL('/wa/king/household.webmanifest', scope));
   if (!response.ok) throw Error();
   const manifest = await response.json();
   manifest.scope = scope.href;

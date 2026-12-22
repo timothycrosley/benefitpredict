@@ -1,6 +1,7 @@
-import { clinicCatalog } from './rates.js?v=20';
-import { priceMap } from './price-map.js?v=4';
-import { distanceFilter, distanceLabel } from './distance.mjs';
+import { placeRow } from '../app/directory.js?v=3d8dafae8a';
+import { clinicCatalog } from './rates.js?v=dca2756bbe';
+import { priceMap } from './price-map.js?v=55309c9652';
+import { distanceFilter, distanceLabel } from './distance.mjs?v=9678f6e1e2';
 
 const get = (id) => document.getElementById('clinic' + id);
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
@@ -18,7 +19,7 @@ export async function start({ fips, zip, plans, year, preferred, preferredCode, 
     count = get('Count');
   contents.hidden = true;
   notice.textContent = 'Checking local price files…';
-  get('Year').textContent = '· ' + year;
+  get('Year').textContent = year;
   get('Estimate').onclick = () => choose(preferred);
   const catalog = await clinicCatalog(fips, zip, plans);
   if (current !== generation) return;
@@ -89,33 +90,32 @@ export async function start({ fips, zip, plans, year, preferred, preferredCode, 
         : 'No local listings for this procedure.';
     list.replaceChildren();
     const priced = matches.slice(0, limit);
-    for (const row of priced) {
+    list.innerHTML = priced.map((row, index) => {
       const price = row.price / 100;
       const share = cost(price);
-      const card = document.createElement(share == null ? 'div' : 'button');
-      card.className = 'clinicRow';
-      const heading = document.createElement('strong');
-      heading.textContent = row.name;
-      const address = document.createElement('span');
-      address.textContent = [
-        row.street,
-        row.city,
-        row.postal,
-        nearby.distances && distanceLabel(nearby.distances.get(row)),
-      ]
-        .filter(Boolean)
-        .join(' · ');
-      const total = document.createElement('b');
-      total.textContent = (procedure.file.derived ? 'Derived price ' : 'Allowed ') + money.format(price);
-      card.append(heading, address, total);
-      if (share != null) {
-        const detail = document.createElement('span');
-        detail.textContent = 'You could owe ' + money.format(share) + ' · Estimate →';
-        card.append(detail);
-        card.onclick = () => choose(selected.id, procedure, row);
+      const allowed = (procedure.file.derived ? 'Derived price ' : 'Allowed ') + money.format(price);
+      const address = [row.street, row.city, row.postal,
+        nearby.distances && distanceLabel(nearby.distances.get(row))].filter(Boolean).join(' · ');
+      return placeRow({
+        index, name: row.name, address, price: share == null ? '' : money.format(share),
+        summary: allowed, interactive: share != null, estimate: share != null,
+      });
+    }).join('');
+    list.onclick = event => {
+      const estimate = event.target.closest('[data-estimate-place]');
+      if (estimate) {
+        const card = estimate.closest('.map-row').querySelector('[data-row]');
+        choose(selected.id, procedure, priced[Number(card.dataset.row)]);
+        return;
       }
-      list.append(card);
-    }
+      const card = event.target.closest('[data-row]');
+      if (!card) return;
+      const expand = card.getAttribute('aria-expanded') === 'false';
+      for (const button of list.querySelectorAll('[data-row]')) {
+        button.setAttribute('aria-expanded', String(button === card && expand));
+        button.nextElementSibling.hidden = button !== card || !expand;
+      }
+    };
     if (limit < matches.length) {
       const more = document.createElement('button');
       more.className = 'link';
@@ -132,6 +132,7 @@ export async function start({ fips, zip, plans, year, preferred, preferredCode, 
     rows = [];
     procedure = null;
     list.replaceChildren();
+    list.onclick = null;
     map.replaceChildren();
     draw = null;
     get('Terms').textContent = get('Source').textContent = '';
@@ -199,6 +200,7 @@ export async function start({ fips, zip, plans, year, preferred, preferredCode, 
   function search(keepCode) {
     const words = catalog.normalize(query.value).split(' ');
     selected = available.find((p) => p.id === plan.value);
+    get('Year').textContent = year + ' ' + selected.name;
     const choices = catalog.menus.get(plan.value);
     const options = [];
     for (const [index, item] of choices.entries()) {

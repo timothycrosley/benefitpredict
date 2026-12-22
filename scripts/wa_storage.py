@@ -39,7 +39,7 @@ def directory_lock(path):
 
 
 @contextmanager
-def batch(*estimates, packaging=False):
+def reservation(*estimates, packaging=False):
     # Keep the full opposite allocation free, even when the other worker is idle.
     limit, other = (
         (250_000_000_000, 500_000_000_000)
@@ -52,6 +52,26 @@ def batch(*estimates, packaging=False):
         fcntl.flock(lock, fcntl.LOCK_EX)
         subprocess.run(["bash", "-ec", CHECK], check=True)
         remaining(shutil.disk_usage(ROOT).free, other, 10_000_000_000, *estimates)
+        yield ROOT
+
+
+def data_directory(path):
+    """Require a real subdirectory of a verified project volume."""
+    path = Path(path).absolute()
+    if path.resolve() != path or ROOT not in path.parents or path == ROOT:
+        raise RuntimeError(f"Unexpected destination {path}")
+    for parent in (path, *path.parents):
+        if parent == ROOT:
+            break
+        if parent.is_mount() or (parent.exists() and parent.stat().st_dev != ROOT.stat().st_dev):
+            raise RuntimeError(f"Unexpected mount {parent}")
+    path.mkdir(mode=0o700, parents=True, exist_ok=True)
+    return path
+
+
+@contextmanager
+def batch(*estimates, packaging=False):
+    with reservation(*estimates, packaging=packaging):
         for sub in (
             "raw",
             "normalized",

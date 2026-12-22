@@ -68,7 +68,7 @@ export function parseShortlist(hash) {
     : null;
 }
 
-export function snapshot({ state, county, year, selected, onlySelected, customSize, members, basket, medicines, providers }, get) {
+export function snapshot({ state, county, year, selected, onlySelected, customSize, rewardModel, members, basket, medicines, providers }, get) {
   const inputs = {};
   for (const key of fields) {
     if (key === 'dcSilver' && (!['DC', 'CO'].includes(state) || year !== 2027)) continue;
@@ -90,6 +90,7 @@ export function snapshot({ state, county, year, selected, onlySelected, customSi
     year,
     inputs,
     ...(members ? { members } : {}),
+    ...(rewardModel?.customRewards ? { rewardModel } : {}),
     selected: [...selected],
     onlySelected,
     medicines: [...medicines.keys()],
@@ -150,6 +151,10 @@ export function decode(raw) {
     !s ||
     !place(s.state, s.county, s.year) ||
     !s.inputs ||
+    (s.rewardModel != null && (s.rewardModel.customRewards !== true ||
+      !s.rewardModel.caps || typeof s.rewardModel.caps !== 'object' || Array.isArray(s.rewardModel.caps) ||
+      !Object.entries(s.rewardModel.caps).every(([key, value]) =>
+        /^[A-Za-z0-9-]{1,7}$/.test(key) && Number.isFinite(value) && value >= 0))) ||
     !list(s.selected) ||
     !s.selected.every((id) => validId(id, s.state, s.year)) ||
     !list(s.medicines) ||

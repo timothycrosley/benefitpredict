@@ -1,4 +1,4 @@
-import { prepareInstall, prepareManifest, cancelInstall } from './household-transfer.js?v=7ae840799b';
+import { prepareInstall, prepareManifest, cancelInstall } from './household-transfer.js?v=9d56303a08';
 import { installGuide } from './install-guide.js?v=fe98db4c06';
 
 const slug = new URL('./', location.href).pathname.split('/').at(-2);
@@ -17,7 +17,7 @@ function end(message) {
 async function start() {
   if (location.search==='?scan') {
     if (!remembering()) return end('Turn on saving in Privacy before scanning.');
-    const {scanSetup} = await import('./qr-scan.js?v=462e0288d2');
+    const {scanSetup} = await import('./qr-scan.js?v=a29664bbe4');
     scanSetup(slug,status,remembering,async data=>{
       try {
         await prepareManifest(data,remembering,expired);

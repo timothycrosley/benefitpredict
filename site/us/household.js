@@ -1,6 +1,6 @@
 import levels from "./eligibility-data.mjs";
 import { povertyGuideline } from "./compare.mjs";
-import { coverageLabel, coverageLabels, coverageOrder } from "../coverage-options.js?v=b018c3ddd8";
+import { coverageLabels, coverageOrder } from "../coverage-options.js?v=69ef0e95c4";
 import {
   medicareUrl,
   loadMedicare,
@@ -10,9 +10,9 @@ import {
   money,
   esc,
 } from "../medicare.js?v=82d0c44bb3";
-import { cashExample } from "../wa/king/cash-alternatives.js?v=ecbb8756a0";
+import { cashExample } from "../wa/king/cash-alternatives.js?v=e2b537f584";
 import { fetchWorkplaceRate, payerName } from "../wa/king/ratecommons.js?v=fed8396d82";
-import { workplaceYear } from "../wa/king/wa-estimates.js?v=b9e2e80252";
+import { workplaceYear } from "../wa/king/wa-estimates.js?v=4350959107";
 
 const labels = { ...coverageLabels, appleMember: "Medicaid / CHIP" };
 const option = (value, label, current) =>
@@ -175,6 +175,8 @@ export function householdPanel(root, refresh) {
     }
     p.total = total;
     p.partial = partial || (!medicare && !work);
+    if (p.partial && !total && !basket.some(({quote}) => quote?.total === 0))
+      return body + '<p class="hint">The annual cost is unavailable. Enter known costs or check with the plan.</p>';
     return body + `<strong data-person-year>${p.partial ? "Partial " : ""}2027 total · ${money(total)}</strong>`;
   }
   function draw(ages, state, zip, income, size, screeningSize) {
@@ -193,16 +195,17 @@ export function householdPanel(root, refresh) {
     let extra = 0,
       partial = false;
     root.innerHTML = members
-      .map(({ age, i, coverage, primary, other }) => {
+      .map(({ age, i, coverage }) => {
         const p = people[i];
         p.total = 0;
         p.partial = false;
         const content = panel(p, coverage, zip);
         extra += p.total;
         partial ||= p.partial || coverage === "appleMember" || (coverage !== "market" && !catalog?.size);
-        return `<div data-person="${i}"><strong>Person ${i + 1} · age ${age}</strong>
-      <div class="member-picker">${primary.map((id) => `<button type="button" aria-pressed="${coverage === id}" data-choice="${id}">${coverageLabel(id, coverage, labels)}</button>`).join("")}
-      <select aria-label="Other coverage for person ${i + 1}" data-other class="${other.includes(coverage) ? "chosen" : ""}"><option disabled ${other.includes(coverage) ? "" : "selected"}>Other</option>${other.map((id) => option(id, coverageLabel(id, coverage, labels), coverage)).join("")}</select></div>
+        // The shared editor owns coverage changes. This panel only shows
+        // inputs and costs specific to the selected public or private program.
+        if (!content) return "";
+        return `<div data-person="${i}"><strong>Person ${i + 1} · age ${age} · ${labels[coverage]}</strong>
       ${age >= 65 && coverage === "workplace" ? '<p class="hint">If you also have Medicare, check which plan pays first.</p>' : ""}
       ${content}</div>`;
       })
@@ -219,15 +222,13 @@ export function householdPanel(root, refresh) {
         "beforeend",
         `<strong data-household-year>${partial ? "Partial " : ""}2027 household total · ${money(extra)}</strong>`,
       );
-    return { shoppers, extra, partial };
+    return { shoppers, extra, partial, members, records: people };
   }
   root.addEventListener("click", async (e) => {
     const t = e.target.closest("button");
     if (!t) return;
     const p = people[t.closest("[data-person]").dataset.person];
-    if (t.dataset.choice) {
-      p.choice = t.dataset.choice;
-    } else if (t.dataset.remove) delete p.care[t.dataset.remove];
+    if (t.dataset.remove) delete p.care[t.dataset.remove];
     else if (t.dataset.rate) {
       const code = t.dataset.rate,
         state = currentState;
@@ -240,9 +241,7 @@ export function householdPanel(root, refresh) {
   root.onchange = ({ target: t }) => {
     if (!t.reportValidity()) return;
     const p = people[t.closest("[data-person]").dataset.person];
-    if (t.hasAttribute("data-other")) {
-      p.choice = t.value;
-    } else if (t.hasAttribute("data-care") && t.value) p.care[t.value] = Math.min(365, (p.care[t.value] || 0) + 1);
+    if (t.hasAttribute("data-care") && t.value) p.care[t.value] = Math.min(365, (p.care[t.value] || 0) + 1);
     else if (t.dataset.count) {
       if (+t.value) p.care[t.dataset.count] = +t.value;
       else delete p.care[t.dataset.count];

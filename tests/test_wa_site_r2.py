@@ -60,11 +60,13 @@ def test_verify_manifest_rejects_tampered_entry_or_traversal():
         r2._verify_manifest(traversal, t_ptr)
 
 
-def test_source_directory_runs_as_standalone_script():
+def test_source_directory_runs_as_standalone_script(tmp_path):
     res = subprocess.run(
-        [sys.executable, str(ROOT / "scripts/source_directory.py")],
+        [sys.executable, str(ROOT / "scripts/source_directory.py"), "--output", str(tmp_path)],
         cwd=ROOT,
         capture_output=True,
         text=True,
     )
     assert res.returncode == 0, res.stderr
+    assert json.loads((tmp_path / "directory.json").read_text())["rows"]
+    assert "<!-- guide -->" in (tmp_path / "index.html").read_text()

@@ -111,11 +111,19 @@ def _sync_data_base_js(version: str, base: str) -> None:
 
 
 def _refresh_version_hashes() -> None:
-    """Keep ?v= cache-busting hashes in site/wa HTML/JS in sync after data-base.js changes."""
-    for _ in range(6):
+    """Propagate versioned dependency changes to every calculator entry point."""
+    site = SITE_WA.parent
+    assets = sorted([
+        *SITE_WA.rglob("*"), *(site / "app").glob("*.js"),
+        *((site / "us" / file) for file in (
+            "index.html", "national.js", "household.js", "clinic.js", "compare.mjs", "standards.js", "benchmarks.mjs",
+            "price-map.js", "medicaid.mjs", "eligibility.mjs", "rx.js", "rates.js", "places.js", "distance.mjs",
+        )),
+    ])
+    for _ in range(16):
         changed = False
-        for path in sorted(SITE_WA.rglob("*")):
-            if path.suffix not in {".html", ".js"} or not path.is_file():
+        for path in assets:
+            if path.suffix not in {".html", ".js", ".mjs"} or not path.is_file():
                 continue
             text = path.read_text(encoding="utf-8")
 
@@ -126,12 +134,13 @@ def _refresh_version_hashes() -> None:
                     return match.group(0)
                 return f"{quote}{rel}?v={_sha256(target)[:10]}"
 
-            updated = re.sub(r"""(["'])(\.{1,2}/[^"'?]+\.(?:js|css))\?v=[a-zA-Z0-9]+""", repl, text)
+            updated = re.sub(r"""(["'])(\.{1,2}/[^"'?]+\.(?:m?js|css))\?v=[a-zA-Z0-9]+""", repl, text)
             if updated != text:
                 path.write_text(updated, encoding="utf-8")
                 changed = True
         if not changed:
-            break
+            return
+    raise RuntimeError("Versioned calculator asset references did not converge")
 
 
 def remove_bundled() -> None:
@@ -283,7 +292,7 @@ def hydrate() -> None:
     print(f"Hydrated {len(missing)} files into {STAGE_DIR}")
 
 
-def serve(port: int = 8123) -> None:
+def serve(port: int = 8123, codes: Path | None = None) -> None:
     """Serve site/ locally and map /releases/<version>/WA/ -> build/wa-site-r2/WA/."""
     import functools
     from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -293,9 +302,34 @@ def serve(port: int = 8123) -> None:
     cash_prefix = "/releases/wa-cash-2026.12.21.2/WA/cash/"
     cash_dir = ROOT / "build/wa-cash/r2/WA/cash"
 
+    # Optional public mirrors for offline browser tests. Expose only the
+    # published relative paths, never arbitrary siblings of a staging folder.
+    extras = {
+        "/releases/medicare-2027.1/US/": (ROOT / "build/medicare-2027.1/US", r"(fees|care)\.json"),
+    }
+    if codes:
+        extras["/releases/wa-2026.12.16.2/WA/"] = (
+            codes, r"(index|[a-z-]+/(plans|part-[a-p]))\.json\.gz"
+        )
+
     class Handler(SimpleHTTPRequestHandler):
         def do_GET(self):
             path_only = self.path.split("?", 1)[0]
+            for base, (directory, allowed) in extras.items():
+                if path_only.startswith(base):
+                    rel = path_only[len(base):]
+                    target = (directory / rel).resolve()
+                    if not (re.fullmatch(allowed, rel) and target.is_relative_to(directory.resolve())
+                            and target.is_file()):
+                        self.send_error(404)
+                        return
+                    body = target.read_bytes()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/gzip" if rel.endswith(".gz") else "application/json")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
             if path_only.startswith(prefix):
                 rel = path_only[len(prefix):]
                 target = (STAGE_DIR / rel).resolve()
@@ -338,6 +372,7 @@ def main() -> None:
     sub.add_parser("hydrate")
     p_srv = sub.add_parser("serve")
     p_srv.add_argument("--port", type=int, default=8123)
+    p_srv.add_argument("--codes", type=Path, help="Local wa-2026.12.16.2 public website directory")
     args = ap.parse_args()
     if args.cmd == "pack":
         pack(args.version)
@@ -348,7 +383,7 @@ def main() -> None:
     elif args.cmd == "hydrate":
         hydrate()
     elif args.cmd == "serve":
-        serve(args.port)
+        serve(args.port, args.codes)
 
 
 if __name__ == "__main__":

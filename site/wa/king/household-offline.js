@@ -1,18 +1,15 @@
+import { countyWorker, modules, saveQueue, replaceCounty } from '../../app/offline.js?v=b466922e8a';
 import { medicareUrl } from "../../medicare.js?v=82d0c44bb3";
-import { transferControls, cancelInstall } from './household-transfer.js?v=7ae840799b';
+import { transferControls, cancelInstall } from './household-transfer.js?v=9d56303a08';
 
-import { reviewDownload, snapshot } from './coverage-changes.js?v=e73b4cd01e';
-import { rateMoney, changeText } from './saved-care.js?v=ebf1a8ed20';
+import { reviewDownload, snapshot } from './coverage-changes.js?v=b4a15c8aaa';
+import { rateMoney, changeText } from './saved-care.js?v=9dd965b9ed';
 import { installGuide } from './install-guide.js?v=fe98db4c06';
 
-const importFields = `
-  <label>Household file<input type="file" accept=".bp" data-file></label>
-  <label>Transfer key<input type="password" data-unlock autocomplete="off"></label>
-  <button class="btn secondary" data-restore>Import household</button>
-  <p class="small" role="status"></p>`;
+import { importFields, transferPanel } from '../../app/dialogs.js?v=ac3ac6de53';
 
 import { WA_DATA } from '../data-base.js?v=6d6d09de78';
-import { RELEASE } from './code-lookup.js?v=24d37cd0e0';
+import { RELEASE } from './code-lookup.js?v=cd3201b405';
 
 const base = new URL('./', import.meta.url);
 const scope = new URL('./', location.href).href;
@@ -34,7 +31,8 @@ function dataFiles(slug, siteRelease, codeRelease) {
   const lookup = ['index', slug + '/plans'];
   for (const letter of 'abcdefghijklmnop') lookup.push(slug + '/part-' + letter, 'cash/part-' + letter);
   return [...files.map(path => publicFile(siteRelease, path)),
-    ...lookup.map(path => publicFile(codeRelease, path + '.json.gz'))];
+    ...lookup.map(path => publicFile(path.startsWith('cash/') ?
+      {version: codeRelease.cashVersion, base: codeRelease.cashBase} : codeRelease, path + '.json.gz'))];
 }
 
 async function download(slug, progress, signal, compare) {
@@ -51,18 +49,7 @@ async function download(slug, progress, signal, compare) {
   }
   const {prepare} = await import('/offline/storage.js');
   await prepare();
-  const registration = await navigator.serviceWorker.register('/wa/household-sw.js', {scope});
-  const worker = registration.installing || registration.waiting || registration.active;
-  if (!worker) throw Error('Offline worker unavailable');
-  if (worker.state !== 'activated') await new Promise((resolve, reject) => {
-    const check = () => {
-      if (worker.state === 'activated') resolve();
-      if (worker.state === 'redundant') reject(Error('Offline worker unavailable'));
-    };
-    worker.addEventListener('statechange', check);
-    check();
-  });
-  const index = await caches.open(indexName);
+  const index = await countyWorker(scope, '/wa/household-sw.js');
   const name = 'bp-wa-' + slug + '-' + crypto.randomUUID();
   const cache = await caches.open(name);
   let bytes = 0, completed = 0;
@@ -95,14 +82,14 @@ async function download(slug, progress, signal, compare) {
       response = new Response(html.replace('<head>', '<head><meta name="offline-copy" content="true">'), {headers});
       for (const el of doc.querySelectorAll('script[src],link[rel=stylesheet]')) {
         const asset = new URL(el.getAttribute('src') || el.getAttribute('href'), scope);
-        if (asset.href.startsWith(base.href)) queue.add(asset.href);
+        if (asset.href.startsWith(base.href) ||
+            (asset.origin === location.origin && ['/app/entry.js', '/app/layout.css'].includes(asset.pathname))) queue.add(asset.href);
       }
     } else if (path.endsWith('.js') && !path.includes('/vendor/')) {
       // Follow versioned static modules and lazy imports such as Find care.
       const source = await blob.text();
-      for (const match of source.matchAll(/(?:from\s+|import\(\s*)["'](\.{1,2}\/[^"']+\.js(?:\?[^"']*)?)["']/g)) {
-        const asset = new URL(match[1], url);
-        if (asset.origin === location.origin && asset.search !== '?refresh=') queue.add(asset.href);
+      for (const asset of modules(source, url)) {
+        if (asset.pathname !== '/us/national.js') queue.add(asset.href);
       }
     } else if (path.endsWith('.json')) JSON.parse(await blob.text());
     else if (path.endsWith('.gz')) {
@@ -118,14 +105,7 @@ async function download(slug, progress, signal, compare) {
 
   // Keep the old complete set available until the replacement is ready.
   try {
-    while (completed < queue.size) {
-      signal.throwIfAborted();
-      const batch = [...queue].slice(completed, completed + 5).map(save);
-      const results = await Promise.allSettled(batch);
-      const failure = results.find(result => result.status === 'rejected');
-      if (failure) throw failure.reason;
-    }
-    signal.throwIfAborted();
+    await saveQueue(queue, save, signal);
     const entry = {cache: name, bytes, saved: Date.now(), release: siteRelease.version, updater: true};
     const previous = await (await index.match(scope))?.json();
     if (compare) {
@@ -135,9 +115,7 @@ async function download(slug, progress, signal, compare) {
       await compare(before,after,entry.cache);
     }
     signal.throwIfAborted();
-    await index.put(scope, Response.json(entry));
-    // Once committed, cleanup failure must never remove the new download.
-    if (previous) await caches.delete(previous.cache).catch(() => {});
+    await replaceCounty(index, scope, entry, previous);
     return entry;
   } catch (error) {
     await caches.delete(name);
@@ -145,7 +123,7 @@ async function download(slug, progress, signal, compare) {
   }
 }
 
-export function householdOffline({slug, county, modal, remembering, clearRates, saveRates, store, downloadStore, downloadChoices, openCoverage, persist, updatePrices}) {
+export function householdOffline({slug, county, modal, offline, remembering, clearRates, saveRates, store, downloadStore, downloadChoices, openCoverage, persist, updatePrices}) {
   const button = document.getElementById('household-offline');
   const shortcut = document.getElementById('app-update');
   const updateControls = `
@@ -387,7 +365,7 @@ export function householdOffline({slug, county, modal, remembering, clearRates, 
   };
   button.onclick = () => {
     if (!supported) return modal('Offline access', '<p>Open this calculator over HTTPS in a browser with offline storage enabled.</p>');
-    modal('Download for offline use', `
+    offline({ instructions: `
       <div id="county-download">
         <p>Save benefits, estimates and the ${county} County care map${slug === 'king' ? ' (about 40 MB)' : ''}. A new download replaces this county’s previous copy.</p>
         ${appleSetup && remembering() ? `<div data-method>
@@ -417,25 +395,20 @@ export function householdOffline({slug, county, modal, remembering, clearRates, 
             <a class="link" data-open-care href="./?care">Open saved care in this browser</a>
           </div>
         </div>
-        ${remembering() ? `<details data-transfer>
-          <summary>Import or export an encrypted file</summary>
-          <p class="small">Export from the browser where you saved your plan. Keep the file on this device. It includes saved household details, plans, care and spending. County downloads and workplace rate lookups stay separate.</p>
-          <button class="btn secondary" data-backup>Save encrypted file</button>
-          <label hidden>Transfer key · tap to select and copy<input readonly data-secret autocomplete="off"></label>
-          <p class="small">On first launch, the app asks for the file and key if automatic setup didn’t work. Delete the file when finished.</p>
-          ${importFields}
-        </details>` : ''}
+        ${remembering() ? transferPanel({
+          description: 'Export from the browser where you saved your plan. Keep the file on this device. It includes saved household details, plans, care and spending. County downloads and workplace rate lookups stay separate.',
+        }) : ''}
 
         <button class="link" data-delete hidden>Remove download</button>
 
-      </div>`);
+      </div>` });
     refresh();
     const dialog = panel();
     dialog.querySelector('[data-phone]')?.addEventListener('click', async e=>{
       const control = e.currentTarget;
       control.disabled = true;
       try {
-        const {phoneSetup} = await import('./qr-send.js?v=ba1631ef90');
+        const {phoneSetup} = await import('./qr-send.js?v=aa6920184f');
         if (dialog.isConnected && dialog.closest('dialog').open && remembering() && !controller)
           phoneSetup({modal,slug,options,downloadChoices,persist});
       } catch {

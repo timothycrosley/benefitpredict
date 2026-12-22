@@ -1,3 +1,5 @@
+import { povertyGuideline, premiumFor, benchmarkCredit, costShare, annualTotal } from '../app/engine.js?v=92a9f40a06';
+export { povertyGuideline, premiumFor };
 import tierDocuments from './rx/tiers.mjs';
 
 // These markets retain a separate historical catalog.
@@ -8,24 +10,10 @@ export const hasReferencePrices = (code) =>
   ['CO', 'CT', 'DC', 'IL', 'KY', 'MA', 'ME', 'MN', 'NM', 'NY', 'OR', 'VA'].includes(code);
 
 // Premium amounts are cents. Benefit amounts and care examples are dollars.
-export function premiumFor(band, ages, tier = 0) {
-  if (!band) return null;
-  if (band.length === 8) return band[tier] ?? null;
-  if (band.length === 1) return ages.length === 1 ? band[0] : null;
-  if (band.length === 47) return ages.length === 1 ? (band[Math.min(64, ages[0]) - 18] ?? null) : null;
-  const rated = [...ages].sort((a, b) => b - a);
-  let children = 0;
-  return rated.reduce((sum, age) => {
-    if (age < 21 && ++children > 3) return sum;
-    const rate = band[Math.min(64, Math.max(14, age)) - 14];
-    return sum == null || rate == null ? null : sum + rate;
-  }, 0);
-}
-
 export function price(plan, area, age, scenario, tier = 0) {
   const premium = premiumFor(plan.rates[area], Array.isArray(age) ? age : [age], tier);
   const care = scenario === -1 ? 0 : plan.examples[scenario];
-  const total = premium == null || care == null ? null : premium * 12 + care * 100;
+  const total = annualTotal(premium, care);
   const max = plan.max.includes(null) ? null : plan.max.reduce((a, b) => a + b, 0);
   return { plan, premium, care, total, ded: plan.ded[0], max };
 }
@@ -43,15 +31,10 @@ export function sortBy(key) {
     a.plan.id.localeCompare(b.plan.id);
 }
 
-export function povertyGuideline(state, size) {
-  const [base, extra] = state === 'AK' ? [19950, 7100] : state === 'HI' ? [18360, 6530] : [15960, 5680];
-  return base + (size - 1) * extra;
-}
-
 export function federal2027(rows, state, size, income, ages = []) {
   // Use all local Silver plans before applying any display filters.
   const silver = rows
-    .filter((row) => row.plan.metal === 'Silver' && row.premium != null)
+    .filter((row) => row.plan.metal === 'Silver' && row.premium != null && Number.isFinite(row.plan.ehb))
     .map((row) => Math.round(row.premium * row.plan.ehb))
     .sort((a, b) => a - b);
   if (silver.length < 2) return null;
@@ -61,23 +44,13 @@ export function federal2027(rows, state, size, income, ages = []) {
 export function benchmarkSavings2027(benchmark, state, size, income, ages = []) {
   const percent = (income * 100) / povertyGuideline(state, size);
   if (percent < 100 || (percent > 400 && state !== 'RI')) return null;
-  const brackets = [
-    [0, 133, 2.15, 2.15],
-    [133, 150, 3.23, 4.3],
-    [150, 200, 4.3, 6.78],
-    [200, 250, 6.78, 8.66],
-    [250, 300, 8.66, 10.22],
-    [300, 401, 10.22, 10.22],
-  ];
   // HealthSource RI 2027 RIMAP parameters, page 3. Above 400% FPL,
   // income must be the only reason federal credits are unavailable.
   if (percent > 400) {
     const stateCredit = Math.max(0, Math.round(benchmark - (income * 18) / 12));
     return { credit: 0, variant: null, percent, stateCredit };
   }
-  const [lo, hi, start, end] = brackets.find(([, top]) => percent < top);
-  const contribution = (income * (start + ((percent - lo) / (hi - lo)) * (end - start))) / 12;
-  const credit = Math.max(0, Math.round(benchmark - contribution));
+  const credit = benchmarkCredit(benchmark, income, percent);
   const variant = percent <= 150 ? '06' : percent <= 200 ? '05' : percent <= 250 ? '04' : null;
   if (state === 'MD') {
     // MHBE 2027 final subsidy parameters, pp. 21 and 25. Interpolate
@@ -172,7 +145,7 @@ export function applySavings(row, aid, scenario) {
     care,
     ded: plan.ded[0],
     max: plan.max.includes(null) ? null : plan.max.reduce((a, b) => a + b, 0),
-    total: premium == null || care == null ? null : premium * 12 + care * 100,
+    total: annualTotal(premium, care),
   };
 }
 
@@ -207,10 +180,11 @@ export function estimateVisit(rule, allowed, remaining, room) {
     rule.replace(/ Copay after deductible$/i, ' after deductible'),
   );
   if (!match || Number(match[3]) > 100) return null;
-  const deductible = match[4] ? Math.min(allowed, remaining, room) : 0;
-  const rest = allowed - deductible;
-  const cost = match[2] ? Math.min(rest, Number(match[2])) : (rest * Number(match[3] || 0)) / 100;
-  return { deductible, owe: Math.round(Math.min(room, deductible + cost) * 100) / 100 };
+  const split = costShare({
+    allowed, remaining, room, deductible: !!match[4],
+    copay: match[2] == null ? null : Number(match[2]), coins: Number(match[3] || 0) / 100,
+  });
+  return split && { deductible: split.deductible, owe: split.owe };
 }
 
 // Keep standard and reduced Silver schedules separate. A variant must

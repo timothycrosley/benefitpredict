@@ -68,12 +68,12 @@ export function program(plan, state, year) {
   return null;
 }
 
-export function withRewards(row, state, year, ages, enabled) {
+export function withRewards(row, state, year, ages, enabled, cap = Infinity) {
   const offer = program(row.plan, state, year);
   if (!offer) return row;
   const adults = ages.filter((age) => age >= 18).length;
-  const potential = adults * offer.value;
-  const credit = enabled && row.total != null ? Math.min(row.total, potential * 100) : 0;
+  const potential = Math.min(adults * offer.value, cap);
+  const credit = enabled && row.total != null ? Math.min(row.total, Math.round(potential * 100)) : 0;
   return {
     ...row,
     reward: { ...offer, potential, adults, credit },

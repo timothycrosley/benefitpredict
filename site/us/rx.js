@@ -1,3 +1,4 @@
+import { medicineMatches, drugRule } from '../app/tools.js?v=d30a0f4496';
 import { pharmacyLink } from './pharmacy-finders.mjs';
 import { priceCatalog, fillPrice } from './fill-price.mjs';
 import {
@@ -344,8 +345,7 @@ function show(name) {
   const rows = local.map(({ plan }) => {
     const data = index.get(plan.id);
     const rules = mapped.get(plan.id);
-    const row = node('article', '');
-    row.append(node('strong', plan.name), node('p', plan.issuer + ' · ' + plan.id, 'small'));
+    const row = drugRule(plan.name, plan.issuer + ' · ' + plan.id);
     if (data?.partial) row.append(node('p', data.partial, 'hint'));
     if (rules) {
       if (rules.every(([tier]) => tier === 'Not covered')) exclusions++;
@@ -614,11 +614,11 @@ function search() {
     (normalize(name).startsWith(q) ? direct : otherMatches).push(name);
   }
   const matches = direct.sort().concat(otherMatches.sort());
-  for (const name of matches.slice(0, limit)) {
-    const btn = node('button', name, 'secondary');
-    btn.onclick = () => show(name);
-    list.append(btn);
-  }
+  const choice = name => ({ label: name, value: name });
+  medicineMatches(list, matches.map(choice), show, limit, next => {
+    limit = next;
+    search();
+  });
   // Keep unstrengthened listings separate. Choosing one must not carry the
   // typed dose into the selected product or its coverage rules.
   const drugWords = words.filter((w) => !/^\d/.test(w) && !['mg', 'mcg', 'ml', 'gm'].includes(w));
@@ -636,23 +636,12 @@ function search() {
         'small',
       ),
     );
-    for (const name of other) {
-      const btn = node('button', name, 'secondary');
-      btn.onclick = () => show(name);
-      group.append(btn);
-    }
+    medicineMatches(group, other.map(choice), show);
     list.append(group);
   }
   if (!matches.length && !other.length)
     list.textContent = 'No matching name in these files. Try another name or check the insurer’s drug list.';
-  if (matches.length > limit) {
-    const more = node('button', 'Show more matches');
-    more.onclick = () => {
-      limit += 20;
-      search();
-    };
-    list.append(more);
-  }
+
 }
 $('drug').oninput = () => {
   limit = 12;

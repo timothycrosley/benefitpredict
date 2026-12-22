@@ -1,3 +1,5 @@
+import { distanceFields } from '../app/directory.js?v=3d8dafae8a';
+
 // ZIP centers are estimates. Never send a typed ZIP or a search term to a server.
 let cached;
 function centers(county) {
@@ -31,28 +33,7 @@ export function distanceLabel(value) {
 }
 
 export function distanceFilter(container, county, prefix, refresh) {
-  const fields = document.createElement('div');
-  fields.className = 'fields distanceFields';
-  const zip = document.createElement('input');
-  zip.type = 'text';
-  zip.inputMode = 'numeric';
-  zip.autocomplete = 'off';
-  zip.maxLength = 5;
-  zip.placeholder = 'Optional';
-  zip.id = prefix + 'Origin';
-  const radius = document.createElement('select');
-  radius.id = prefix + 'Miles';
-  radius.add(new Option('Any distance', ''));
-  for (const n of [5, 10, 25, 50, 100]) radius.add(new Option(n + ' miles', n));
-  radius.disabled = true;
-  for (const [text, control] of [
-    ['Starting ZIP', zip],
-    ['Within', radius],
-  ]) {
-    const label = document.createElement('label');
-    label.append(text, control);
-    fields.append(label);
-  }
+  const { fields, zip, radius } = distanceFields(prefix + 'Origin', prefix + 'Miles');
   const note = document.createElement('p');
   note.className = 'hint';
   note.id = prefix + 'DistanceNote';

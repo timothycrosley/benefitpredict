@@ -1,4 +1,4 @@
-import { drawCounty } from './county-map.mjs?v=3';
+import { drawCounty } from './county-map.mjs?v=bd499ddbfc';
 import { zipPrices } from './group-prices.mjs';
 
 export function priceMap(container, geography, refresh, money, prefix = 'price', admission = false, fips) {
@@ -74,7 +74,7 @@ export function priceMap(container, geography, refresh, money, prefix = 'price',
       ' · ' +
       select.options[selected ? select.selectedIndex : 1].text;
     note.textContent =
-      'Choose a ZIP or tap a dot to filter the list. Dots mark approximate ZIP centers. ' +
+      'Choose a ZIP or tap a dot to filter the list. Dots mark approximate ZIP centers. Billing addresses may differ from care locations. Confirm the office and network before scheduling. ' +
       (tied
         ? areas.size > 1
           ? 'All mapped ZIPs start at the same price.'

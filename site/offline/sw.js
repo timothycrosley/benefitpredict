@@ -1,9 +1,9 @@
 // Only pages inside /offline/ are controlled. No API requests or user inputs are cached.
-const shell = 'benefitpredict-offline-shell-v10';
+const shell = 'benefitpredict-offline-shell-v11';
 const assets = [
   './', './app.js', './storage.js', './manifest.webmanifest', './icon-192.png', './icon-512.png',
   '../wa/king/engine.js', '../wa/king/coverage.js', '../wa/king/regence.js', '../wa/king/rewards.js',
-  '../us/compare.mjs', '../us/hospital-prices.mjs', '../us/rx/tiers.mjs',
+  '../app/engine.js', '../us/compare.mjs', '../us/hospital-prices.mjs', '../us/rx/tiers.mjs',
 ];
 const paths = new Set(assets.map(path => new URL(path, self.location).pathname));
 self.addEventListener('install', event => event.waitUntil((async () => {

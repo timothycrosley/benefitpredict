@@ -1,3 +1,4 @@
+import { placeRow } from '../../app/directory.js?v=3d8dafae8a';
 import { baseMap } from "./map/base.js?v=9445c81bc2";
 
 const $ = id => document.getElementById(id);
@@ -113,23 +114,23 @@ export function createFinder({load,esc,usd,usd0,zips,miles,community,pharmacies,
     $("map-count").textContent = `${rows.length.toLocaleString()} ${label}${area ? " at this pin" : ""}`;
     $("map-reset").textContent = area || selected ? "All results" : "Clear filters";
     $("map-reset").hidden = !(area || selected || query.value || radius.value || (kind==="pharmacies" && network.checked));
-    list.innerHTML = rows.slice(0,limit).map(r => `<div class="map-row">
-      <button data-row="${r.index}" aria-expanded="${selected===r}">
-        ${r.owe!=null ? `<b>${usd(r.owe)}</b>` : ""}<strong>${esc(r.name)}</strong>
-        <span>${esc(r.address)}${r.distance!=null ? " · "+r.distance.toFixed(1)+" mi" : ""}</span>
-        ${r.summary ? `<span>${esc(r.summary)}</span>` : ""}
-      </button>${selected===r ? `<div class="place-detail">${r.details}
-          ${context.estimatePlace ? '<button type="button" class="link" data-estimate-place>Estimate costs →</button>' : ""}</div>` : ""}
-    </div>`).join("") + (rows.length>limit ? '<button class="link" data-more>Show more places</button>' : "");
-    if (selected?.owe!=null) offerSave(list.querySelector(".place-detail"),selected.watch);
+    list.innerHTML = rows.slice(0,limit).map(r => placeRow({
+      index: r.index, name: r.name, price: r.owe != null ? usd(r.owe) : '',
+      address: r.address + (r.distance != null ? " · " + r.distance.toFixed(1) + " mi" : ""),
+      summary: r.summary, expanded: selected === r, details: selected === r ? r.details : "",
+      estimate: selected === r && context.estimatePlace,
+    })).join("") + (rows.length>limit ? '<button class="link" data-more>Show more places</button>' : "");
+    if (selected?.owe!=null) offerSave(list.querySelector(".place-detail:not([hidden])"),selected.watch);
     if (!rows.length) list.textContent = !context.directoryOnly && ["pharmacies","clinics"].includes(kind) ? "Network data not available for this state with these filters. Participation is unknown." : !all.length ? "No local listings available here. Check the insurer’s directory." :
-      radius.value && !zips[zip.value] ? "Enter a local ZIP or choose Any distance." : "No matches. Try another name or a wider distance.";
+      "No matches. Try another name or a wider distance.";
   }
 
   function filter() {
     area = selected = null;
     limit = 40;
     const from = zips[zip.value];
+    radius.disabled = !from;
+    if (!from) radius.value = "";
     const words = query.value.trim().toLowerCase().split(/\s+/);
     results = all.filter(r => {
       r.distance = from && r.point ? miles(from,[r.point[1],r.point[0]]) : null;

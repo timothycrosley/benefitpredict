@@ -1,3 +1,4 @@
+import { comparisonRange, drawQuoteRanges } from '../app/plan-view.js?v=d539f4e797';
 import { premiumFor, benchmarkSavings2027, povertyGuideline } from './compare.mjs';
 
 const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
@@ -60,17 +61,32 @@ function quotes(slot) {
         ),
       ),
     );
+    const ranges = [];
     const totals = values.filter(Boolean).map((value) => value.total);
     const lowest = Math.min(...totals);
     values.forEach((value, i) => {
       const output = rows[i].querySelector('output');
       output.textContent = '';
       if (!value) {
-        if ([...rows[i].querySelectorAll('input')].some((input) => input.value || input.validity.badInput))
+        const fields = [...rows[i].querySelectorAll('input')];
+        const [monthly, care, limit] = fields.map(field => cents(field.value));
+        if (fields.every(field => field.validity.valid && (!field.value || cents(field.value) != null)) &&
+            (monthly != null || care != null || limit != null) && (limit == null || care == null || care <= limit)) {
+          ranges.push({ output, range: comparisonRange({
+            premium: monthly == null ? null : monthly * 12 / 100,
+            care: care == null ? null : care / 100,
+            limit: limit == null ? null : limit / 100,
+          }) });
+        }
+        if (fields.some((input) => input.value || input.validity.badInput))
           output.textContent =
             'Enter both costs in dollars. If you include a limit, it must cover the expected care amount.';
         return;
       }
+      ranges.push({ output, range: comparisonRange({
+        premium: value.annual / 100, expected: value.total / 100,
+        limit: value.high == null ? null : (value.high - value.annual) / 100,
+      }) });
       output.textContent =
         money(value.total) +
         ' estimated yearly total · ' +
@@ -85,6 +101,7 @@ function quotes(slot) {
             ? ' · Lowest total'
             : ' · ' + money(value.total - lowest) + ' more per year');
     });
+    drawQuoteRanges(slot, ranges);
   }
   for (const letter of ['A', 'B', 'C']) {
     const row = document.createElement('fieldset');
@@ -224,7 +241,7 @@ export async function show(slot, code, fips, exchange) {
       if (!panel.open || content.querySelector('select')) return;
       content.textContent = 'Loading ' + issuer + ' plans…';
       try {
-        const mod = await import('./standards.js');
+        const mod = await import('./standards.js?v=8e5e9eabff');
         await mod.show(content, fips, null, code, { carriers: county.carriers, zip: get('carrierZip') });
       } catch {
         content.textContent = 'Unable to load ' + issuer + ' plans. Close and reopen to retry.';
