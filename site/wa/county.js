@@ -2,7 +2,7 @@ import { compareCounty, insurers, services } from "./compare.js";
 import { coverage } from "./king/engine.js";
 import { enrollmentDate } from "./king/family.js";
 import { parseAges, householdError } from "./king/inputs.js";
-import { createCodeReader, guessBenefitRow, parseCodeQuery, searchIndex } from "./king/code-lookup.js?v=a866a37365";
+import { createCodeReader, guessBenefitRow, parseCodeQuery, searchIndex } from "./king/code-lookup.js?v=24d37cd0e0";
 import { waJson } from "./data-base.js?v=6d6d09de78";
 const codeReader = createCodeReader({ local: ["localhost", "127.0.0.1"].includes(location.hostname) });
 
@@ -237,7 +237,7 @@ function setup(filings,benefits,audit,places,catalog) {
       const row = guessBenefitRow(code);
       addQuoteRow(row in services ? row : "specialist", res.typical.toFixed(2));
       $("quote-code").value = "";
-      $("quote-code-status").textContent = `Added ${code} (${res.group}) at typical local price ${money(res.typical)} (${res.count} local rates, ${money(res.low)}–${money(res.high)}).`;
+      $("quote-code-status").textContent = `Added ${code} (${res.service || res.group}) at typical local price ${money(res.typical)} (${res.count} local rates, ${money(res.low)}–${money(res.high)}).`;
     } catch {
       $("quote-code-status").textContent = `Couldn’t load prices for ${code}. Check your connection and try again.`;
     }

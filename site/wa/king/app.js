@@ -8,7 +8,7 @@ import { cleanFamily, distribute, enrollmentDate, familyNote, familyOptions, fam
 import { qualitySummary, qualityPanel as cmsQualityPanel, coverageExamples, memberSurveySummary } from "./marketplace.js?v=581d224a91";
 import { cashComparison, collectLocalCash, hospitalPrices, networkReports } from "./hospital-prices.js?v=008df52289";
 import { hospitalGuide, centerGuide, clinicEvidence, linkedHospital } from "./community.js?v=c8b983386b";
-import { installScenarios, surveyGroup, surveySamples, quick, groups, examples, extraServices, yearLabels, searchExamples, CareExamples, restoreExamples } from "./examples.js?v=6c0128f5f2";
+import { installScenarios, surveyGroup, surveySamples, quick, groups, examples, extraServices, yearLabels, searchExamples, CareExamples, restoreExamples } from "./examples.js?v=7c77fde525";
 import { complaintGuide, complaintSummary } from "./complaints.js";
 import { areaInfo, areaResults, areaLeads, travelDestinations, matchesTravel, travelStates } from "./areas.js";
 import { appealRoute, appealDocument, appealIssues, appealLetter, documentAccess } from "./appeals.js?v=a15e787eab";
@@ -22,16 +22,16 @@ import { privateComparison, evidence, matches, hsaEstimate, reconcile, crossing 
 import { householdError, parseAges } from "./inputs.js?v=17dc044e63";
 import * as E from "./engine.js?v=571ea11757";
 import { appleCompareView, appleEstimate, appleId, appleOptions, applePanel, applePlan, appleValue, appleWhere, formatAges, groupSwitcher, kidsMonthlyPremium } from "./apple-plan.js?v=00d2fc8ec6";
-import { createCodeReader, guessBenefitRow, parseCodeQuery, renderCodeClinics, renderCodeEob, searchIndex } from "./code-lookup.js?v=a866a37365";
+import { createCodeReader, getProcedureInfo, guessBenefitRow, isQuantityUnitCode, parseCodeQuery, renderCodeClinics, renderCodeEob, searchIndex } from "./code-lookup.js?v=24d37cd0e0";
 import { activePerson, activePregnancies, cleanPeople, createPerson, hasSelectedCoverage, marketplacePeople, migrateLegacyHousehold, personCompletedForYear, personLabel, personProgressForYear } from "./people.js?v=380c04d244";
 import { fetchWorkplaceRate, findWorkplacePlans, renderWorkplaceEob, renderWorkplaceWhere } from "./ratecommons.js?v=fed8396d82";
 import { billSplitBar, checklistProgressBar, costCompositionBar, fplThermometer, spendingJourney } from "./visuals.js?v=6fa2d576a9";
-import { openGuidedWizard } from "./wizard.js?v=1416a63cf4";
-import {cleanWatches,watchKey,clinicWatch,codeWatch,rateMoney,increased,changeText} from "./saved-care.js?v=24bcff818c";
-import { householdOffline } from "./household-offline.js?v=1cb33babf6";
+import { openGuidedWizard } from "./wizard.js?v=b6019cc517";
+import {cleanWatches,watchKey,clinicWatch,codeWatch,rateMoney,increased,changeText} from "./saved-care.js?v=ebf1a8ed20";
+import { householdOffline } from "./household-offline.js?v=222d1aae36";
 import { cancelInstall, receiveInstall } from "./household-transfer.js?v=7ae840799b";
 import { waJson } from "../data-base.js?v=6d6d09de78";
-import { cleanCodeGroupLabel, looksLikeCodeQuery, searchServices } from "./care-search.js?v=7e87ab2b55";
+import { cleanCodeGroupLabel, looksLikeCodeQuery, scoreServices, searchServices } from "./care-search.js?v=a5c820fc0e";
 
 const county = document.body.dataset.county || "King";
 const countySlug = county.toLowerCase().replaceAll(" ", "-");
@@ -524,7 +524,9 @@ function drawPicker(where) {
   function updateSearch() {
     ui.query[where] = input.value;
     if (input.value.trim().length >= 2 && !codeReader.getIndex() && !(where === "have" && (ui.apple || isMedicare(currentPerson())))) {
-      codeReader.loadIndex().then(() => { if (ui.query[where].trim().length >= 2) drawOptions(where); }).catch(() => {});
+      codeReader.loadIndex()
+        .catch(() => {})
+        .finally(() => { if (ui.query[where].trim().length >= 2) drawOptions(where); });
     }
     drawOptions(where);
     root.querySelector(".options").scrollTop = 0;
@@ -586,7 +588,9 @@ function drawOptions(where) {
   root.querySelector(".chips").hidden = Boolean(query);
   for (const b of root.querySelectorAll("[data-group]")) b.setAttribute("aria-pressed", String(!query && b.dataset.group === group));
   const list = root.querySelector(".options");
-  const found = query || group ? search(query, group) : [];
+  const curatedItems = [...items.values()].filter(it => !String(it.id).startsWith("code:"));
+  const scoredCurated = query || group ? scoreServices(query, group, curatedItems, care.groups) : [];
+  const found = scoredCurated.map((r) => r.it);
   const feedback = root.querySelector(".search-feedback");
   feedback.hidden = !query;
   if (where === "have" && singleColumn.matches) {
@@ -604,33 +608,130 @@ function drawOptions(where) {
     return rule?.out ? drugTag("Not on drug list") : rule?.pa ? drugTag("Preapproval required") : "";
   };
   const picked = (id) => (where === "have" ? state.item === id : Boolean(state.care[id]));
-  list.innerHTML = found.length
-    ? found.map((it) => `<li><button type="button" data-item="${it.id}" aria-pressed="${picked(it.id)}"><span>${esc(it.name)}${restriction(it)}</span>${where === "choose" ? `<span class="mark">${state.care[it.id] ? `✓ ${state.care[it.id]}` : "+ Add"}</span>` : ""}</button></li>`).join("")
-    : query ? `<li class="muted small">Nothing matches “${esc(query)}” yet. Try a shorter search or browse categories.</li>` : "";
-  if (!program && /vaccin|immuni[sz]|flu shot|travel shot|shingles shot|tetanus shot/i.test(query)) {
-    if (!found.length) list.innerHTML = "";
-    list.insertAdjacentHTML("afterbegin", '<li><button type="button" class="link" data-guide="highlights" data-topic="vaccin">View published vaccine benefits →</button></li>');
-  }
-  const canCode = !(where === "have" && (ui.apple || isMedicare(currentPerson())));
-  if (canCode && query.length >= 2) {
-    const exactCode = parseCodeQuery(query);
-    const showCodeRows = Boolean(exactCode || looksLikeCodeQuery(query) || !found.length);
-    const r2Matches = showCodeRows ? searchIndex(codeReader.getIndex(), query, { limit: 12, excludeCodes: curatedCodes }) : [];
-    if (r2Matches.length) {
-      if (!found.length) list.innerHTML = "";
-      list.insertAdjacentHTML("beforeend", r2Matches.map(m => {
-        const cid = "code:" + m.code;
-        const pressed = where === "have" ? ui.codeLookup?.code === m.code : Boolean(state.care[cid]);
-        const mark = where === "choose" ? `<span class="mark">${state.care[cid] ? `✓ ${state.care[cid]}` : "+ Add"}</span>` : "";
-        const label = cleanCodeGroupLabel(m.name);
-        const text = label ? `${esc(label)} <small class="muted">· Billing code ${esc(m.code)}</small>` : `Billing code ${esc(m.code)}`;
-        return `<li><button type="button" data-r2-code="${esc(m.code)}" aria-pressed="${pressed}"><span>${text}</span>${mark}</button></li>`;
-      }).join(""));
-    } else if (exactCode && !curatedCodes.has(exactCode)) {
-      if (!found.length) list.innerHTML = "";
-      const mark = where === "choose" ? `<span class="mark">+ Add</span>` : "";
-      list.insertAdjacentHTML("beforeend", `<li><button type="button" data-r2-code="${esc(exactCode)}" aria-pressed="${ui.codeLookup?.code === exactCode}"><span>Look up billing code <b>${esc(exactCode)}</b> in ${esc(localLabel)} →</span>${mark}</button></li>`);
+  const renderCuratedRow = (it) =>
+    `<li><button type="button" data-item="${it.id}" aria-pressed="${picked(it.id)}"><span>${esc(it.name)}${restriction(it)}</span>${where === "choose" ? `<span class="mark">${state.care[it.id] ? `✓ ${state.care[it.id]}` : "+ Add"}</span>` : ""}</button></li>`;
+  const renderCodeRow = (m) => {
+    const cid = "code:" + m.code;
+    const idxState = codeReader.getIndexState();
+    const notPublished = m.priceStatus === "not-published";
+    const unitOnly = where === "choose" && isQuantityUnitCode(m);
+    const blockedInChoose = where === "choose" && (unitOnly || notPublished);
+    const pressed = where === "have" ? ui.codeLookup?.code === m.code : Boolean(state.care[cid]);
+    const mark = where === "choose"
+      ? notPublished
+        ? `<span class="mark muted">No WA prices</span>`
+        : unitOnly
+          ? `<span class="mark muted">Unit price only</span>`
+          : `<span class="mark">${state.care[cid] ? `✓ ${state.care[cid]}` : "+ Add"}</span>`
+      : "";
+    const label = m.source === "vocab" ? m.name : cleanCodeGroupLabel(m.name);
+    const relTag = m.related ? "Related · " : "";
+    const unitTag = m.billingUnit ? ` · ${esc(m.billingUnit)}` : "";
+    const priceStatus = notPublished
+      ? " · No published WA prices"
+      : idxState === "error"
+        ? " · Local prices unavailable"
+        : idxState === "loading"
+          ? " · Checking local prices…"
+          : "";
+    const meta = m.category
+      ? `${relTag}${esc(m.code)} · ${esc(m.category)}${unitTag}${priceStatus}`
+      : `${relTag}Billing code ${esc(m.code)}${priceStatus}`;
+    const text = label
+      ? `${esc(label)} <small class="muted">· ${meta}</small>`
+      : `Billing code ${esc(m.code)}`;
+    if (blockedInChoose) {
+      const title = notPublished
+        ? "No published Washington prices are available for this service."
+        : `Billed ${esc(m.billingUnit)} — look up unit prices under I have a plan instead of adding as annual visits.`;
+      return `<li><button type="button" disabled title="${title}"><span>${text}</span>${mark}</button></li>`;
     }
+    return `<li><button type="button" data-r2-code="${esc(m.code)}" aria-pressed="${pressed}"><span>${text}</span>${mark}</button></li>`;
+  };
+
+  const isEquivalentCurated = (it, code) => {
+    const codes = it.codes || [];
+    if (codes.length !== 1 || codes[0] !== code) return false;
+    if ((it.quantity && it.quantity !== 1) || it.units || it.bundle || it.facility || it.visit) return false;
+    const info = getProcedureInfo(code);
+    if (it.preventive && info?.row !== "preventive") return false;
+    return true;
+  };
+
+  const canCode = !(where === "have" && (ui.apple || isMedicare(currentPerson())));
+  const exactCode = query.length >= 2 ? parseCodeQuery(query) : "";
+  const matchedCuratedCodes = exactCode
+    ? new Set()
+    : new Set(found.flatMap(it => (it.codes || []).filter(c => isEquivalentCurated(it, c))));
+  const r2Matches = (canCode && query.length >= 2)
+    ? searchIndex(codeReader.getIndex(), query, {
+        limit: 12,
+        excludeCodes: matchedCuratedCodes,
+        includeGeneric: Boolean(exactCode || looksLikeCodeQuery(query) || !found.length),
+        allowWithoutIndex: true,
+      })
+    : [];
+
+  if (query) {
+    const rawCombined = [
+      ...scoredCurated.map(({ it, score, fuzzy = false }) => {
+        const singleCode = (it.codes || []).length === 1 ? it.codes[0] : "";
+        const inheritedPri = singleCode && isEquivalentCurated(it, singleCode)
+          ? (getProcedureInfo(singleCode)?.pri || 0)
+          : 0;
+        return {
+          kind: "curated",
+          score,
+          fuzzy,
+          priority: inheritedPri,
+          label: it.name,
+          html: renderCuratedRow(it),
+        };
+      }),
+      ...r2Matches.map((m) => ({
+        kind: "code",
+        score: exactCode && m.code === exactCode ? 101 : m.score,
+        fuzzy: m.score === 20,
+        priority: m.priority || 0,
+        label: m.name || m.code,
+        html: renderCodeRow(m),
+      })),
+    ];
+    if (canCode && exactCode && !r2Matches.some(m => m.code === exactCode)) {
+      const idxState = codeReader.getIndexState();
+      const mark = where === "choose" ? `<span class="mark">+ Add</span>` : "";
+      const info = getProcedureInfo(exactCode);
+      const status = idxState === "error" ? " (local prices unavailable)" : "";
+      const prompt = info
+        ? `Look up <b>${esc(info.name)}</b> (${esc(exactCode)}) in ${esc(localLabel)}${status} →`
+        : `Look up billing code <b>${esc(exactCode)}</b> in ${esc(localLabel)}${status} →`;
+      rawCombined.push({
+        kind: "code",
+        score: 101,
+        fuzzy: false,
+        priority: info?.pri || 0,
+        label: info?.name || exactCode,
+        html: `<li><button type="button" data-r2-code="${esc(exactCode)}" aria-pressed="${ui.codeLookup?.code === exactCode}"><span>${prompt}</span>${mark}</button></li>`,
+      });
+    }
+    const nonFuzzyCount = rawCombined.filter(r => !r.fuzzy && r.score > 20).length;
+    const combined = (nonFuzzyCount > 0 ? rawCombined.filter(r => !r.fuzzy) : rawCombined).sort(
+      (a, b) =>
+        (b.score - a.score)
+        || (b.priority - a.priority)
+        || ((b.kind === "curated" ? 1 : 0) - (a.kind === "curated" ? 1 : 0))
+        || a.label.localeCompare(b.label)
+    );
+    if (combined.length) {
+      list.innerHTML = combined.map(row => row.html).join("");
+    } else {
+      list.innerHTML = `<li class="muted small">Nothing matches “${esc(query)}” yet. Try a shorter search or browse categories.</li>`;
+    }
+    if (!program && /vaccin|immuni[sz]|flu shot|travel shot|shingles shot|tetanus shot/i.test(query)) {
+      list.insertAdjacentHTML("afterbegin", '<li><button type="button" class="link" data-guide="highlights" data-topic="vaccin">View published vaccine benefits →</button></li>');
+    }
+  } else {
+    list.innerHTML = found.length ? found.map(renderCuratedRow).join("") : "";
   }
   const count = list.querySelectorAll("button").length;
   feedback.querySelector("[role=status]").textContent = query ? plural(count, "result") : "";
@@ -713,6 +814,18 @@ function predict(it, price, plan, design, progress = mine(), hospitalPrice = 0, 
 let drawToken = 0;
 
 async function addCodeToExpectedCare(code, root) {
+  const info = getProcedureInfo(code);
+  if (isQuantityUnitCode(info)) {
+    const btn = root?.querySelector(`[data-r2-code="${code}"] .mark`);
+    if (btn) btn.textContent = "Unit price only";
+    return;
+  }
+  const idx = codeReader.getIndex();
+  if (idx && !Object.hasOwn(idx.codes || {}, code)) {
+    const btn = root?.querySelector(`[data-r2-code="${code}"] .mark`);
+    if (btn) btn.textContent = "No WA prices";
+    return;
+  }
   const id = "code:" + code;
   if (items.has(id)) {
     state.care[id] = Math.min(365, (state.care[id] || 0) + 1);
@@ -737,9 +850,20 @@ async function addCodeToExpectedCare(code, root) {
       const r2Net = res.planNetworks[p.id];
       price[k] = (r2Net && res.networks[r2Net]) || fallback;
     }
+    const billingMeta = [res.billingUnit, res.priceScope].filter(Boolean).join(" · ");
+    const billingNote = [billingMeta, res.caution].filter(Boolean).join(" — ");
     items.set(id, {
-      id, name: `${res.group} (${code})`, group: "procedure", benefit: guessBenefitRow(code),
-      per: "visit", codes: [code], price,
+      id,
+      name: `${res.service || cleanCodeGroupLabel(res.group)} (${code})`,
+      group: "procedure",
+      benefit: guessBenefitRow(code),
+      per: res.billingUnit || "visit",
+      billingUnit: res.billingUnit || "",
+      priceScope: res.priceScope || "",
+      caution: res.caution || "",
+      note: billingNote,
+      codes: [code],
+      price,
     });
     state.care[id] = 1;
     careExamples.edit(id, 1);
@@ -2398,7 +2522,7 @@ async function drawWorkplaceHave(token, person) {
     return;
   }
   if (!ui.rcRate || ui.rcRate.key !== key) {
-    const svcName = ui.codeLookup ? `Code ${code}` : it.name;
+    const svcName = ui.codeLookup ? (getProcedureInfo(code)?.name || `Code ${code}`) : it.name;
     $("eob").innerHTML = `<article class="eob">
       <header><div><h2>${esc(svcName)}</h2><p>${esc(wp.payerName)} · ${esc(wp.label || wp.product || "Workplace plan")}</p></div><span class="stamp">Workplace</span></header>
       <p class="small">To protect your privacy, BenefitPredict does <strong>not</strong> send billing codes to third parties automatically.</p>
@@ -3135,7 +3259,12 @@ function drawCart() {
   $("selected-examples").innerHTML = more.map(name => `<button type="button" class="chip" data-remove-example="${esc(name)}" aria-label="Remove ${esc(yearLabels.get(name) || name)}">${esc(yearLabels.get(name) || name)} ×</button>`).join("");
   $("selected-examples").hidden = !more.length;
   $("cart").innerHTML = list.length
-    ? list.map(([id, qty]) => `<li data-line="${id}"><span>${esc(items.get(id).name)}${items.get(id).on ? `<br><button class="link small" type="button" data-drug-rules="${id}">Compare drug rules</button>` : ""}</span><span class="step"><button type="button" data-step="-1" data-id="${id}" aria-label="One fewer: ${esc(items.get(id).name)}">−</button><output aria-label="Times a year">${qty}</output><button type="button" data-step="1" data-id="${id}" aria-label="One more: ${esc(items.get(id).name)}">+</button></span></li>`).join("")
+    ? list.map(([id, qty]) => {
+      const it = items.get(id);
+      const unitMeta = [it.billingUnit, it.priceScope].filter(Boolean).join(" · ");
+      const detail = [unitMeta, it.caution].filter(Boolean).join(" — ");
+      return `<li data-line="${id}"><span>${esc(it.name)}${detail ? `<br><small class="muted">${esc(detail)}</small>` : ""}${it.on ? `<br><button class="link small" type="button" data-drug-rules="${id}">Compare drug rules</button>` : ""}</span><span class="step"><button type="button" data-step="-1" data-id="${id}" aria-label="One fewer: ${esc(it.name)}">−</button><output aria-label="${esc(it.billingUnit ? `Units (${it.billingUnit})` : "Times a year")}">${qty}</output><button type="button" data-step="1" data-id="${id}" aria-label="One more: ${esc(it.name)}">+</button></span></li>`;
+    }).join("")
     : `<li class="muted">No care added. Plans are ranked by premium alone.</li>`;
 }
 
@@ -5287,6 +5416,13 @@ try {
   carrierIndex = Object.fromEntries(meta.carriers.map((c, i) => [c.id, i]));
   for (const extra of extraServices) {
     if (!care.services.some((s) => s.id === extra.id)) care.services.push(extra);
+  }
+  // Normalize legacy curated terminology without altering frozen snapshot JSON files.
+  for (const svc of care.services) {
+    if (svc.id === "freeze" && (svc.codes || []).includes("17000")) {
+      svc.name = "Premalignant skin spot freeze";
+      svc.words = String(svc.words || "").replace(/\b(?:wart|warts)\b/gi, "").trim();
+    }
   }
   items = new Map([...care.services, ...care.drugs].map((it) => [it.id, it]));
   for (const it of items.values()) it.cashExample = cashExample(it,countySlug,hospitalRates,cashPrices);

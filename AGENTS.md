@@ -63,5 +63,21 @@ any push, upload, deploy, material spending or external publication.
   household may restore a valid, unexpired payload for its own county. Delete
   the app's key after use. Fall back to file import on failure.
 
-Run `python3 scripts/check_pages.py` before publishing. See
-[hosting notes](docs/hosting.md).
+## Pre-merge verification
+
+Before merging any branch into `main` (and before pushing or deploying), run
+the full CI test suite locally and confirm everything passes:
+
+1. `python3 scripts/check_pages.py`
+2. `.venv/bin/python -B scripts/build_procedure_vocab.py --validate --require-scanner`
+3. `node --test tests/*.test.mjs`
+4. `uv run --with pytest pytest -q`
+5. Against a local `python3 scripts/wa_site_r2.py serve --port 8123` server
+   (hydrating first with `python3 scripts/wa_site_r2.py hydrate` if needed),
+   run all four browser suites from `.github/workflows/browser.yml`:
+   - `node tests/browser.cjs`
+   - `node tests/national-browser.cjs`
+   - `node tests/state-workflows.cjs`
+   - `node tests/offline-browser.cjs`
+
+See [hosting notes](docs/hosting.md).
