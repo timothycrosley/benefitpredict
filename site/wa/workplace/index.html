@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Washington workplace rates · BenefitPredict</title>
+  <link rel="icon" href="../king/mark.svg">
+  <link rel="stylesheet" href="../king/styles.css">
+  <style>
+    .wrap {max-width: 860px}
+    main {padding-block: 1rem 3rem}
+    form {display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; margin-block: 1.5rem}
+    form label {display: grid; gap: .4rem; flex: 1 1 12rem}
+    form input, form button {font: inherit; padding: .7rem 1rem; border-radius: .6rem}
+    form input {border: 1px solid #85949d; width: 100%; min-width: 0}
+    form button {background: #075c57; color: white; border: 1px solid transparent; cursor: pointer}
+    article {margin-block: 1rem; border: 1px solid #ccdcd9; padding: 1rem; border-radius: .8rem}
+    article h3 {margin: 0}
+    article p {margin-bottom: 0}
+    footer {border-top: 1px solid #ccdcd9; margin-top: 2rem; font-size: .9rem}
+  </style>
+  <script type="module" src="./lookup.js"></script>
+</head>
+<body>
+  <header class="top"><div class="wrap">
+    <p class="brand"><a href="../../"><img src="../king/mark.svg" width="34" height="34" alt="">BenefitPredict</a></p>
+    <a href="../">Washington plans</a>
+  </div></header>
+  <div class="banner"><div class="wrap">
+    <div class="eyebrow">Washington · Workplace pilot · October 2026</div>
+    <h1>Cigna workplace rates</h1>
+  </div></div>
+  <main class="wrap">
+    <p>Compare professional office rates across Cigna networks for a single billing code. These are Washington billing group benchmarks, separate from Marketplace plans.</p>
+    <form>
+      <label>Billing code
+        <input name="code" required maxlength="5" placeholder="Try 99213" autocomplete="off" autocapitalize="characters">
+      </label>
+      <button>Compare rates</button>
+    </form>
+    <section aria-live="polite"></section>
+    <h2>Reading these prices</h2>
+    <p>The median is the middle price across billing groups. The range shows the middle half. Fee schedules and explicitly negotiated amounts are shown separately. A missing network means there were fewer than three qualifying groups or no usable data.</p>
+    <p>These amounts cover one billing unit. Your bill may include other charges. Confirm your exact network, benefits and provider participation with your employer or insurer. A group may operate in several states or have rates for services it does not perform. Networks often share the same prices.</p>
+    <footer><p>BenefitPredict filtered and summarized <a href="https://huggingface.co/datasets/ratecommons/cigna">RateCommons Cigna data</a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. CPT is a registered trademark of the American Medical Association.</p></footer>
+  </main>
+</body>
+</html>
