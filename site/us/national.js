@@ -1,3 +1,6 @@
+import { marketplaceRelease, countyCatalog, requestScope } from '../app/releases.js';
+import { priceSearch } from '../app/price-search.js';
+import { guessBenefitRow } from '../wa/king/code-lookup.js';
 import { mount } from '../app/application.js';
 import { catalogHousehold } from '../app/catalog-household.js';
 import { savingAllowed } from '../app/privacy.js';
@@ -47,6 +50,29 @@ const app = mount({
 });
 app.tabs('results');
 const homeZips = zipPicker($);
+const release = marketplaceRelease();
+const navigation = requestScope();
+let signal = navigation.start();
+// The local preview and CI already have the frozen Pages catalog. Price
+// requests always use the pinned R2 graph, including during local preview.
+const mirror = ['127.0.0.1', 'localhost'].includes(location.hostname);
+const unitPrices = priceSearch(release, () => ({
+  state: state.value, county: county.value, planId: $('billPlan').value, year: yearNow,
+  zip: $('zipField').hidden ? '' : zip.value,
+}), (value, source, code, categories) => {
+  const target = categories[guessBenefitRow(code)];
+  const service = $('service');
+  if (target && [...service.options].some(option => option.value === target)) {
+    service.value = target;
+    service.onchange();
+  }
+  clearQuote(true);
+  $('allowed').value = value.toFixed(2);
+  reference = source + ' · confirm benefit category and unit count';
+  expectedCode = code;
+  bill();
+  service.focus();
+});
 const household = householdPanel($('coverageMembers'), render);
 const editor = catalogHousehold({
   household, refresh: render, savedControls, customSize: () => customSize,
@@ -356,6 +382,8 @@ const premiumQuotes = new Map();
 let videoData, travelData;
 let initialExample = true;
 function resetLocation() {
+  unitPrices.reset();
+  $('release-note').hidden = true;
   editor.reset();
   initialExample = true;
   homeZips.clear();
@@ -2631,6 +2659,7 @@ function updateBillPlans() {
     );
   $('billPlan').replaceChildren(...options);
   if (prev && !options.some((o) => o.value === prev)) {
+    unitPrices.reset();
     clearQuote();
     $('priorVisits').value = '0';
   }
@@ -3259,6 +3288,7 @@ $('allowed').oninput = () => {
 };
 for (const id of ['billPlan', 'service'])
   $(id).onchange = () => {
+    if (id === 'billPlan') unitPrices.reset();
     if (id === 'billPlan' || (state.value === 'RI' && !archive)) $('priorVisits').value = '0';
     clearQuote(id === 'service' && $('service').value.endsWith(' drugs') === previousDrugBenefit);
     bill();
@@ -3313,10 +3343,28 @@ function resetFilters() {
   limit = 12;
 }
 
-async function load(file) {
-  const response = await fetch('./data/' + file + '.json');
+async function load(file, active = signal) {
+  const response = await fetch('./data/' + file + '.json', { signal: active });
   if (!response.ok) throw new Error(file);
   return response.json();
+}
+
+async function marketplaceFile(code, file, countyId, year) {
+  const active = signal;
+  if (!mirror) {
+    try {
+      const market = await release.catalog(code, active);
+      if (!countyId) return market.counties;
+      const { catalog } = countyCatalog(market, code, countyId, year);
+      // Supplementary local data attaches to a working copy only.
+      return structuredClone(catalog);
+    } catch {
+      active.throwIfAborted();
+      $('release-note').hidden = false;
+      $('release-note').textContent = 'The December 20 release could not be verified. Showing the site’s earlier catalog for the selected year. Check details with your marketplace.';
+    }
+  }
+  return load(file, active);
 }
 
 function loadCurrentPremiums() {
@@ -3521,6 +3569,7 @@ window.addEventListener('popstate', event => {
 async function selectCounty(postal = '') {
   showMedicaid($('medicaidPlans'), state.value, states[state.value]?.[0], county.value, counties[county.value]?.[0]);
   const current = ++request;
+  signal = navigation.start();
   plans = [];
   resetLocation();
   zip.value = '';
@@ -3567,7 +3616,9 @@ async function selectCounty(postal = '') {
   }
   const [name, region, file] = counties[id];
   try {
-    const catalog = load(currentSupplement() ? state.value + '27/' + id : state.value + '/' + file);
+    const catalog = marketplaceFile(state.value,
+      currentSupplement() ? state.value + '27/' + id : state.value + '/' + file,
+      id, currentSupplement() ? 2027 : states[state.value][1]);
     const market = state.value;
     const loadRetail = () =>
       fetch('./rx/retail/' + market + '2027.json')
@@ -3765,6 +3816,7 @@ async function selectCounty(postal = '') {
 async function selectState(wanted, historical = false, postal = '') {
   archive = hasSupplement(state.value) && historical;
   const current = ++request;
+  signal = navigation.start();
   const code = state.value;
   showStateHelp($('stateHelp'), code);
   showMedicaid($('medicaidPlans'), code, states[code]?.[0]);
@@ -3780,7 +3832,7 @@ async function selectState(wanted, historical = false, postal = '') {
   hide(code ? 'Loading counties…' : 'Choose your state to get started.');
   if (!code) return focusLocation(state);
   try {
-    const data = await load(code);
+    const data = await marketplaceFile(code, code);
     if (current !== request) return;
     counties = data;
     const [name, baseYear] = states[code];
@@ -3958,7 +4010,7 @@ for (const id of [
     if (id === 'size') customSize = !!$('size').value;
     if (id === 'income') $('aid').checked = !!$('income').value || $('income').validity.badInput;
     if (id === 'aid' && !$('aid').checked) $('income').value = '';
-    if (id === 'zip' && reference) clearQuote();
+    if (id === 'zip') { unitPrices.reset(); if (reference) clearQuote(); }
     limit = 12;
     render();
   };

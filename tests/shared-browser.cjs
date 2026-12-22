@@ -1,0 +1,134 @@
+// Run with BP_RELEASE_MIRROR set to the verified staging directory to exercise
+// immutable production bytes without network access or private staging APIs.
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
+const mirror = process.env.BP_RELEASE_MIRROR;
+
+async function exercise(browser) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const errors = [], requests = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('request', r => requests.push(r.url()));
+  page.setDefaultTimeout(8000);
+  await page.goto(origin + '/tx/harris/');
+  await page.waitForSelector('#member-editor:visible');
+  await page.fill('#person-name', 'Local123');
+  await page.fill('#income', '48123');
+  await page.click('#add-person');
+  await page.fill('#person-age', '9');
+  await page.click('#person-coverage [data-cov=workplace]');
+  assert.equal(await page.inputValue('#coveredAges'), '40, 9');
+  await page.reload();
+  await page.waitForSelector('#member-editor:visible');
+  assert.equal(await page.inputValue('#person-name'), 'Local123');
+  assert.equal(await page.inputValue('#income'), '48123');
+  assert.equal(await page.inputValue('#coveredAges'), '40, 9');
+  await page.click('#open-wizard');
+  await page.waitForSelector('#wiz-next');
+  await page.click('[data-wiz-preset=family]');
+  await page.click('#wiz-next');
+  await page.fill('#wiz-income', '48123');
+  await page.click('#wiz-next');
+  await page.click('#wiz-next');
+  assert.doesNotMatch(await page.innerText('#modal'), /Washington|Apple Health/);
+  await page.click('#wiz-done');
+  assert.equal(await page.inputValue('#coveredAges'), '40, 38, 8, 5');
+  await page.click('#privacyLink');
+  await page.click('#forget');
+  assert.deepEqual(await page.evaluate(() => Object.keys(localStorage)), ['benefitpredict.no_remember']);
+  await page.reload();
+  await page.waitForSelector('#member-editor:visible');
+  assert.equal(await page.inputValue('#income'), '');
+  assert.ok(!(await page.isChecked('#remember')));
+  await page.fill('#income', '48123');
+  assert.deepEqual(await page.evaluate(() => Object.keys(localStorage)), ['benefitpredict.no_remember']);
+  for (const url of [...requests, page.url()]) assert.doesNotMatch(url, /Local123|48123|noFederal/);
+  await page.selectOption('#state', 'AK');
+  await page.selectOption('#state', 'HI');
+  await page.waitForSelector('#county:enabled', { state: 'attached' });
+  assert.equal(await page.inputValue('#state'), 'HI');
+  assert.ok((await page.locator('#county option').allTextContents()).some(v => v.includes('Honolulu')));
+  assert.deepEqual(errors, []);
+  console.log('Mixed household, wizard, privacy and state switching passed');
+  await page.close();
+}
+
+async function releases(browser) {
+  const page = await browser.newPage({ viewport: { width: 768, height: 900 } });
+  const errors = [], seen = [];
+  let corrupt = false;
+  page.on('pageerror', error => errors.push(error.message));
+  page.setDefaultTimeout(10000);
+  // Resolve the same site bytes on a secure preview origin to exercise the
+  // public catalog path rather than the development Pages mirror.
+  const preview = 'https://preview.invalid';
+  await page.route(preview + '/**', async route => {
+    const response = await route.fetch({ url: route.request().url().replace(preview, origin) });
+    await route.fulfill({ response });
+  });
+  await page.route('https://data.benefitpredict.org/**', async route => {
+    const url = new URL(route.request().url());
+    assert.equal(url.search, '');
+    seen.push(url.pathname);
+    const [, , revision, state, name] = url.pathname.split('/');
+    const file = revision.startsWith('marketplace-bundle-') ? 'build/national-handoff.json' :
+      revision.startsWith('marketplace-prices-') ?
+        path.join(mirror, 'national-prices-20261220', revision.split('.').at(-1), state, 'web', name) :
+        path.join(mirror, url.pathname.slice('/releases/'.length));
+    const body = corrupt ? Buffer.from('{}') : await fs.readFile(file);
+    await route.fulfill({ body, headers: { 'access-control-allow-origin': '*' } });
+  });
+  await page.goto(preview + '/tx/harris/');
+  await page.waitForSelector('#cards article');
+  assert.ok(seen.some(p => p.endsWith('/TX/catalog.json.gz')));
+  assert.ok(!seen.some(p => p.includes('marketplace-prices')));
+  assert.ok(await page.isHidden('#release-note'));
+  await page.click('[data-mode=estimate]');
+  await page.selectOption('#billPlan', '47501TX0040003');
+  await page.click('#unit-prices summary');
+  await page.fill('#unit-query', '99213');
+  await page.click('#unit-search');
+  await page.waitForSelector('[data-code-pid]');
+  assert.match(await page.innerText('#unit-status'), /Exact plan ID/);
+  await page.click('[data-code-pid]');
+  const price = await page.inputValue('#unit-value');
+  await page.click('#unit-apply');
+  assert.ok(Number(price) > 0);
+  assert.equal(Number(await page.inputValue('#allowed')), Number(price));
+  assert.match(await page.innerText('#rateUsed'), /participation unverified/);
+  assert.ok(!seen.some(p => p.includes('47501TX0040003')));
+  await page.selectOption('#state', 'IL');
+  await page.waitForSelector('#county:enabled', { state: 'attached' });
+  await page.click('#countyDirectory [data-county="17031"]');
+  await page.waitForSelector('#toggleHistorical');
+  await page.click('#toggleHistorical');
+  await page.click('[data-mode=estimate]');
+  await page.selectOption('#billPlan', '11574IL0020030');
+  await page.click('#unit-prices summary');
+  await page.fill('#unit-query', '99213');
+  await page.click('#unit-search');
+  await page.waitForSelector('[data-code-pid]');
+  assert.match(await page.innerText('#unit-status'), /Historical 2026 · Inferred/);
+  corrupt = true;
+  await page.goto(preview + '/tx/harris/');
+  await page.waitForSelector('#cards article');
+  assert.match(await page.innerText('#release-note'), /earlier catalog/);
+  await page.click('[data-mode=estimate]');
+  await page.click('#unit-prices summary');
+  await page.waitForFunction(() => /unavailable/.test(document.querySelector('#unit-status').textContent));
+  assert.equal(await page.locator('[data-code-pid]').count(), 0);
+  assert.deepEqual(errors, []);
+  console.log('Pinned releases, exact and historical inferred joins, cache invalidation and corrupt responses passed');
+  await page.close();
+}
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
+  try {
+    await exercise(browser);
+    if (mirror) await releases(browser);
+  } finally { await browser.close(); }
+})().catch(error => { console.error(error); process.exitCode = 1; });

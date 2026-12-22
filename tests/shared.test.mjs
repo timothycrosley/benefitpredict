@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { gzipSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
+import { countyCatalog, joinPrices, requestScope, verified } from '../site/app/releases.js';
+import { premiumFor, povertyGuideline, benchmarkCredit } from '../site/app/engine.js';
+import { setRemember, savingAllowed, writeHousehold, OPT_OUT } from '../site/app/privacy.js';
+import { fullPremium } from '../site/wa/king/engine.js';
+import { benchmarkSavings2027 } from '../site/us/compare.mjs';
+
+test('shared rating and federal calculation keep units, states and missing rates distinct', () => {
+  const cents = Array.from({ length: 51 }, (_, i) => i + 10001);
+  const ages = [68, 32, 18, 9, 8, 4];
+  assert.equal(premiumFor(cents, ages) / 100, fullPremium({ premiums: cents.map(v => v / 100) }, ages));
+  assert.equal(premiumFor([], ages), null);
+  assert.equal(povertyGuideline('HI', 1), 18360);
+  assert.equal(povertyGuideline('AK', 2), 27050);
+  assert.equal(benchmarkCredit(null, 40000, 200), null);
+  for (const fpl of [100, 132.99, 133, 200, 250, 300, 400]) {
+    const income = fpl * povertyGuideline('TX', 2) / 100;
+    assert.equal(benchmarkSavings2027(90123, 'TX', 2, income).credit, benchmarkCredit(90123, income, fpl));
+  }
+});
+
+test('a supplement cannot be mistaken for the reference catalog', () => {
+  const plan = { id: 'x', rates: {}, benefits: {} };
+  const data = { state: 'CA', counties: { '06001': ['Alameda County', '1', 'key'] }, base_year: 2026,
+    catalogs: { 'CA/key': { year: 2026, plans: [plan] } } };
+  assert.equal(countyCatalog(data, 'CA', '06001', 2026).catalog.year, 2026);
+  assert.throws(() => countyCatalog(data, 'CA', '06001', 2027));
+  assert.throws(() => countyCatalog(data, 'CA', '06003', 2026));
+  assert.throws(() => countyCatalog(data, 'TX', '06001', 2026));
+});
+
+test('price joins never fall through to another year, county, network or invalid amount', () => {
+  const plan = { county: '48201', year: 2027, plan_id: 'x', network: 'one', evidence: 'network-name match', catalog: 'TX/key' };
+  const row = ['one', '48201', 1, 'fee schedule', 'primary', '', [9900, 5000], '2026-12-01', 'provider scope unverified', ['a'.repeat(64)]];
+  const input = { plans: [plan], planId: 'x', county: '48201', year: 2027, code: '99213', catalogKey: 'TX/key',
+    providers: [{ provider_id: 1, provider: 'One', city: 'A', county: '48201' },
+      { provider_id: 1, provider: 'Two', city: 'B', county: '48001' }], rows: [row, ['two', ...row.slice(1)]] };
+  const result = joinPrices(input);
+  assert.equal(result.evidence, 'network-name match');
+  assert.equal(result.rows.length, 1);
+  assert.equal(result.rows[0].name, 'One');
+  assert.deepEqual([result.low, result.high], [50, 99]);
+  for (const changed of [{ year: 2026 }, { county: '48001' }, { planId: 'y' }, { rows: [] }])
+    assert.equal(joinPrices({ ...input, ...changed }).found, false);
+  for (const amounts of [[], [0], [-1], [null], ['900'], [NaN], [11.5]]) {
+    const invalid = row.slice();
+    invalid[6] = amounts;
+    assert.throws(() => joinPrices({ ...input, rows: [invalid] }));
+  }
+  assert.throws(() => joinPrices({ ...input, providers: [] }));
+  assert.throws(() => joinPrices({ ...input, plans: [plan, plan] }));
+});
+
+test('a location change invalidates a verified cached response and corrupt files fail closed', async () => {
+  const body = gzipSync('{"ok":true}');
+  const digest = b => createHash('sha256').update(b).digest('hex');
+  const scope = requestScope();
+  const old = scope.start();
+  const pending = verified(new Response(body), digest(body), old);
+  const current = scope.start();
+  await assert.rejects(pending, { name: 'AbortError' });
+  assert.deepEqual(await verified(new Response(body), digest(body), current), { ok: true });
+  for (const invalid of [gzipSync(''), gzipSync('{"broken":'), body.subarray(0, 10)])
+    await assert.rejects(verified(new Response(invalid), digest(invalid)));
+  await assert.rejects(verified(new Response(body), '0'.repeat(64)));
+});
+
+test('opt-out purges both household formats without touching unrelated keys', t => {
+  const store = () => Object.assign(Object.create({
+    setItem(k, v) { this[k] = v; }, getItem(k) { return this[k] ?? null; }, removeItem(k) { delete this[k]; },
+  }), { untouched: 'yes' });
+  const original = ['sessionStorage', 'localStorage'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]);
+  t.after(() => {
+    for (const [key, prop] of original) {
+      if (prop) Object.defineProperty(globalThis, key, prop);
+      else delete globalThis[key];
+    }
+  });
+  for (const [key] of original) Object.defineProperty(globalThis, key, { value: store(), configurable: true });
+  for (const k of ['benefitpredict.wa.king.v2', 'benefitpredict.household.TX.48201', 'benefitpredict.us.comparison.v1']) {
+    assert.ok(writeHousehold(k, { people: [{ age: 8, noFederal: true }] }));
+    assert.doesNotMatch(localStorage[k], /noFederal/);
+  }
+  setRemember(false);
+  assert.equal(savingAllowed(), false);
+  assert.deepEqual(Object.keys(localStorage), ['untouched', OPT_OUT]);
+  assert.equal(writeHousehold('benefitpredict.wa.king.v2', {}), false);
+});

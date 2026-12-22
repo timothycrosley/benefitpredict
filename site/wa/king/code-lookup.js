@@ -469,7 +469,7 @@ export function renderCodeClinics({ code, state, localLabel, usd }) {
     <h2>Local prices for ${title ? `${esc(title)} (${esc(code)})` : `billing code ${esc(code)}`}</h2>
     <p>Negotiated prices run from ${usd(r.low)} to ${usd(r.high)} across ${r.rows.length.toLocaleString("en-US")} local billing group${r.rows.length === 1 ? "" : "s"}.</p>
     <div class="filters"><div><label for="code-clinic-q">Find a provider</label><input id="code-clinic-q" type="search" autocomplete="off" value="${esc(state.query || "")}" placeholder="Name or city" /></div></div>
-    <p class="hint">Select a provider to update the estimate above. Select it again to use the typical ${esc(localLabel)} price.</p>
+    <p class="hint">${r.evidence ? "Select a billing group, check its pricing basis and choose the applicable amount." : `Select a provider to update the estimate above. Select it again to use the typical ${esc(localLabel)} price.`}</p>
     <ul class="rows">${shown.slice(0, limit).map(row => {
       const place = row.offices > 1 ? `${row.city} · ${row.offices} locations` : row.city;
       const tags = [

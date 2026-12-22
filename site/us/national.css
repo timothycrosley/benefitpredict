@@ -1470,3 +1470,11 @@ main:has(#workspace.ambetter-only) #extraModes,
 @media (prefers-color-scheme: dark) {
   #toolBar #modes button[aria-pressed=false]:hover { background:#ffffff18; }
 }
+
+#unit-prices { margin-block: 12px; overflow-wrap: anywhere; }
+#unit-prices .panel { padding: 12px; }
+#unit-results > button { text-align:left; display:block; margin:6px 0; }
+#unit-results .rows { padding:0; max-height:24rem; overflow:auto; }
+#unit-results .clinic { width:100%; color:var(--brand); background:var(--tint); white-space:normal; }
+#unit-results .clinic-meta { display:block; grid-column:1/-1; }
+#unit-prices :focus-visible { outline:3px solid var(--brand); outline-offset:2px; }
