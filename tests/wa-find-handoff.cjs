@@ -60,6 +60,15 @@ const url = (process.env.TEST_ORIGIN || "http://127.0.0.1:8123") + "/wa/king/";
       `Person A manual plan lost after switching household members: expected ${altOption.label}, got ${headingAReturn}`,
     );
 
+    // Return directly to Person B from Find care and verify Person B's automatic ranked plan is preserved.
+    await page.locator("#people-tabs-bar .person-tab").nth(1).click();
+    await page.waitForSelector("#map-heading");
+    const headingBReturn = (await page.locator("#map-heading").textContent()).trim();
+    assert.ok(
+      headingBReturn.includes("2027") && headingBReturn.includes(topPlanB),
+      `Person B automatic plan bled from Person A: expected ${topPlanB}, got ${headingBReturn}`,
+    );
+
     console.log("WA Find care handoff and multi-person plan retention passed");
   } finally {
     await browser.close();

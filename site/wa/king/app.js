@@ -4403,7 +4403,7 @@ function wire() {
       state.mode === "choose" &&
       ui.rankedTop &&
       ui.rankedTop.personId === person.id &&
-      !ui.userPickedPlans.has(person.id) &&
+      !ui.userPickedPlans.get(person.id)?.manual &&
       !person.selectedPlan &&
       person.coverage === "market" &&
       !ui.apple
@@ -4416,6 +4416,7 @@ function wire() {
       } else if (existing.csr !== ui.rankedTop.csr) {
         setMine({ csr: ui.rankedTop.csr }, targetYear);
       }
+      ui.userPickedPlans.set(person.id, { plan: ui.rankedTop.id, year: targetYear, csr: ui.rankedTop.csr, manual: false });
       fillInputs();
     }
     state.mode = mode;
@@ -4436,7 +4437,7 @@ function wire() {
     const person = currentPerson();
     if (!ui.apple) {
       changePlan(e.target.value);
-      ui.userPickedPlans.set(person.id, { plan: e.target.value, year: state.year, csr: mine().csr || "" });
+      ui.userPickedPlans.set(person.id, { plan: e.target.value, year: state.year, csr: mine().csr || "", manual: true });
       if (person.selectedPlan) {
         person.selectedPlan = { kind: "market", id: e.target.value, year: state.year, csr: mine().csr || "" };
       }
@@ -4623,12 +4624,12 @@ function wire() {
   }
   $("map-year").onchange = e => {
     changeYear(Number(e.target.value));
-    ui.userPickedPlans.set(currentPerson().id, { plan: myPlan().plan.id, year: state.year, csr: mine().csr || "" });
+    ui.userPickedPlans.set(currentPerson().id, { plan: myPlan().plan.id, year: state.year, csr: mine().csr || "", manual: true });
     drawFind();
   };
   $("map-plan").onchange = e => {
     changePlan(e.target.value);
-    ui.userPickedPlans.set(currentPerson().id, { plan: e.target.value, year: state.year, csr: mine().csr || "" });
+    ui.userPickedPlans.set(currentPerson().id, { plan: e.target.value, year: state.year, csr: mine().csr || "", manual: true });
     drawFind();
   };
   $("map-care").onchange = e => {

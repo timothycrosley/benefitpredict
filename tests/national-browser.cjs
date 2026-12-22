@@ -2217,6 +2217,8 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await everyday.locator('input').fill('155');
     await page.getByRole('button', { name: /Find 2027 Ambetter/ }).click();
     await page.selectOption('#ambKind', 'Pharmacy');
+    assert.ok(await page.isHidden('#toolBar'), 'historical toolBar should stay hidden in standalone 2027 Ambetter directory');
+    assert.ok(await page.isHidden('#extraModes'), 'historical extraModes should stay hidden in standalone 2027 Ambetter directory');
     await page.fill('#ambSearch', 'CVS 10049');
     assert.match(await page.innerText('.ambLocations'), /803 JAMESTOWN ST/);
     assert.equal(await page.locator('.ambLocations a').getAttribute('href'), 'tel:+12703840539');
