@@ -1,5 +1,5 @@
 import { isAppleHealthEligible } from "./people.js?v=73019d446f";
-import { coverageLabel, coverageLabels as labels, coverageOrder } from "../../coverage-options.js?v=b018c3ddd8";
+import { coverageControl, coverageLabel, coverageLabels as labels, coverageOrder } from "../../coverage-options.js?v=69ef0e95c4";
 
 // Apple Health shares the original plan comparison, selection and care workflow.
 // Remember an explicit choice even without an income or a selected plan.
@@ -82,22 +82,5 @@ export function wizardChoices(person, state) {
 
 export function drawCoveragePicker(root, person, state) {
   const { primary, other, selected } = coverageChoices(person, state);
-  const key = [...primary, ...other].join(",");
-  if (root.dataset.order !== key) {
-    root.dataset.order = key;
-    root.innerHTML =
-      primary.map((id) => `<button type="button" data-cov="${id}">${coverageLabel(id, selected)}</button>`).join("") +
-      `<select id="program" aria-label="Other coverage">
-        <option value="" disabled hidden>Other</option>${options(other)}
-      </select>`;
-  }
-  for (const button of root.querySelectorAll("[data-cov]"))
-    button.setAttribute("aria-pressed", String(button.dataset.cov === selected));
-  const medicare = root.querySelector('[data-cov="medicare"], option[value="medicare"]');
-  const label = coverageLabel("medicare", selected);
-  if (medicare.textContent !== label) medicare.textContent = label;
-  const menu = root.querySelector("select");
-  menu.value = other.includes(selected) ? selected : "";
-  menu.classList.toggle("chosen", !!menu.value);
-  menu.title = labels[menu.value] || "Other coverage";
+  coverageControl(root, { primary, other, selected }, labels);
 }

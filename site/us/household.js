@@ -1,6 +1,6 @@
 import levels from "./eligibility-data.mjs";
 import { povertyGuideline } from "./compare.mjs";
-import { coverageLabel, coverageLabels, coverageOrder } from "../coverage-options.js?v=b018c3ddd8";
+import { coverageLabel, coverageLabels, coverageOrder } from "../coverage-options.js";
 import {
   medicareUrl,
   loadMedicare,
@@ -219,7 +219,7 @@ export function householdPanel(root, refresh) {
         "beforeend",
         `<strong data-household-year>${partial ? "Partial " : ""}2027 household total · ${money(extra)}</strong>`,
       );
-    return { shoppers, extra, partial };
+    return { shoppers, extra, partial, members, records: people };
   }
   root.addEventListener("click", async (e) => {
     const t = e.target.closest("button");

@@ -83,3 +83,80 @@ export function mount({ modes, names = {}, host }) {
   }
   return { tabs };
 }
+
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+
+export function drawPeople(state, person, {
+  careOnly = false, singleId, personGroupInfo, personLabel, coverage, coverageHint, limit = 12,
+}) {
+  const idx = state.people.findIndex(p => p.id === person.id);
+  const tabs = $("people-tabs");
+  if (!tabs) return;
+  const multi = state.people.length > 1 && !(careOnly && singleId);
+  if ($("demo") && (multi || person.age !== 40 || person.name)) $("demo").hidden = true;
+  const bar = $("people-tabs-bar");
+  const add = $("add-person");
+  const host = multi ? tabs.parentElement : $("person-panel").querySelector(".person-fields");
+  if (add.parentElement !== host) host.append(add);
+  bar.hidden = !multi;
+  bar.classList.toggle("is-multi", multi);
+  $("person-panel").setAttribute("role", multi ? "tabpanel" : "group");
+  const renderTab = p => {
+    const i = state.people.findIndex(x => x.id === p.id);
+    const selectedTab = p.id === person.id;
+    const pregTag = p.age >= 19 && p.pregnant !== "none"
+      ? `<span class="p-badge">${p.pregnant === "now" ? "Pregnant" : "Postpartum"}</span>`
+      : "";
+    const closeBtn = selectedTab && !careOnly
+      ? `<button type="button" class="tab-close" data-tab-remove="${esc(p.id)}" aria-label="Remove ${esc(personLabel(p, i))}" title="Remove ${esc(personLabel(p, i))}">×</button>`
+      : "";
+    return `<div class="person-tab-wrap has-close">
+      <button type="button" class="person-tab" data-person="${esc(p.id)}" aria-pressed="${selectedTab}">
+        <span>${esc(personLabel(p, i))}</span>
+        <span class="p-meta">age ${p.age}</span>
+        ${pregTag}
+      </button>${closeBtn}
+    </div>`;
+  };
+  if (multi) {
+    const groupMap = new Map();
+    for (const p of state.people) {
+      const info = personGroupInfo(p);
+      if (!groupMap.has(info.key)) groupMap.set(info.key, { ...info, members: [] });
+      groupMap.get(info.key).members.push(p);
+    }
+    const groupList = [...groupMap.values()];
+    tabs.innerHTML = groupList.map(g => {
+      const isActive = g.members.some(m => m.id === person.id);
+      return `<div class="people-group ${g.cls}${isActive ? " group-active" : ""}" data-group-first="${esc(g.members[0].id)}" aria-label="${esc(g.label)} group">
+        <span class="group-pill">${esc(g.label)}</span>
+        <div class="people-group-tabs">${g.members.map(renderTab).join("")}</div>
+      </div>`;
+    }).join("");
+  } else {
+    tabs.replaceChildren();
+  }
+  add.disabled = state.people.length >= limit;
+
+  if (document.activeElement !== $("person-name")) {
+    $("person-name").value = person.name || "";
+    $("person-name").placeholder = `Person ${idx + 1}`;
+  }
+  if (document.activeElement !== $("person-age")) {
+    $("person-age").value = person.age;
+  }
+  coverage($("person-coverage"), person, state);
+  const hint = $("program-hint");
+  if (hint) {
+    hint.textContent = coverageHint(person);
+    hint.hidden = careOnly || !hint.textContent;
+  }
+  const canPreg = person.age >= 19;
+  $("person-pregnant-wrap").hidden = !canPreg;
+  $("person-pregnant").checked = canPreg && person.pregnant !== "none";
+  $("person-pregnant-when").hidden = !canPreg || person.pregnant === "none";
+  $("person-pregnant-when").value = person.pregnant === "ended" ? "ended" : "now";
+  $("remove-person").hidden = state.people.length <= 1;
+
+  return multi;
+}

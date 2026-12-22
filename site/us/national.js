@@ -1,5 +1,8 @@
+import { mount } from '../app/application.js';
+import { catalogHousehold } from '../app/catalog-household.js';
+import { savingAllowed } from '../app/privacy.js';
 import { showMedicaid } from './medicaid.mjs';
-import { householdPanel } from './household.js?v=48180ac077';
+import { householdPanel } from './household.js';
 import { zipPicker } from './zip-picker.mjs';
 import { countySearch } from '../counties.js';
 import { familyGuide } from './eligibility.mjs';
@@ -38,8 +41,48 @@ const state = $('state'),
   county = $('county'),
   zip = $('zip'),
   age = $('age');
+const app = mount({
+  modes: $('modes'), host: $('member-editor'),
+  names: { choose: 'results', have: 'estimate', find: 'directory' },
+});
+app.tabs('results');
 const homeZips = zipPicker($);
 const household = householdPanel($('coverageMembers'), render);
+const editor = catalogHousehold({
+  household, refresh: render, savedControls, customSize: () => customSize,
+  showPlans() { mode('results'); },
+  restore(people, data) {
+    household.restore(people);
+    age.value = people[0].age;
+    $('ages').value = people.slice(1).map(p => p.age).join(', ');
+    showCoveredAges();
+    $('income').value = data.income || '';
+    $('aid').checked = !!$('income').value;
+    $('pregnant').checked = people.some(p => p.pregnant === 'now');
+    $('size').value = data.size || '';
+    customSize = !!$('size').value;
+  },
+  async examples() {
+    if ($('presets').hidden) return [];
+    const { choices } = await careChoices();
+    return choices.examples.filter(([, lines]) => lines?.length);
+  },
+  applyCare(people, items) {
+    const shopping = people.filter(p => p.coverage === 'market');
+    shopping.forEach((person, member) => {
+      for (const id of Object.keys(person.care || {})) {
+        const example = items.get(id);
+        if (!example || basket.some(item => item.member === member && item.example === example.name)) continue;
+        basket.push(...example.lines.map(line => ({ ...line, example: example.name, member })));
+      }
+    });
+    if (basket.length) {
+      $('scenario').querySelector('[value="-2"]').disabled = false;
+      $('scenario').value = '-2';
+      render();
+    }
+  },
+});
 let householdCosts = null;
 let priorEnrollees = null;
 let initialShopperAge;
@@ -47,6 +90,7 @@ const filters = { company: 'issuer', metal: 'metal', type: 'type' };
 const states = {};
 const medicines = new Map();
 const providers = new Map();
+const exampleVisit = location.hash.startsWith('#example-');
 let shared = parseShortlist(location.hash);
 let restoring = false,
   readyToDisplay = false;
@@ -312,6 +356,7 @@ const premiumQuotes = new Map();
 let videoData, travelData;
 let initialExample = true;
 function resetLocation() {
+  editor.reset();
   initialExample = true;
   homeZips.clear();
   placeKind = 'prices';
@@ -1370,9 +1415,10 @@ function render() {
     ? monthlyIncome.valueAsNumber * 12
     : federal ? $('income').value : '';
   const screeningSize = $('publicSize').valueAsNumber || familySize;
-  const { shoppers, extra, partial } = household.draw(
+  const { shoppers, extra, partial, members: individuals, records } = household.draw(
     everyone, state.value, postal, screeningIncome, familySize, screeningSize,
   );
+  editor.draw(individuals, records, yearNow, federal);
   const ages = shoppers.map(p=>p.age);
   initialShopperAge=ages[0];
   const noShoppers = !ages.length;
@@ -1638,7 +1684,7 @@ function render() {
   $('workspace').hidden = hideFor2027First && !ambetterStandalone;
   $('findPharmacy').hidden = hideFor2027First;
   $('saveLocal').disabled = hideFor2027First || (!local.length && !noShoppers) || restoring || error;
-  $('modes').querySelector('.modeFull').textContent = 'Compare ' + yearNow + ' plans';
+  $('modes').querySelector('button').title = 'Compare ' + yearNow + ' plans';
   $('expectedTitle').textContent = 'Expected care in ' + yearNow;
   $('scenarioChoices').hidden = $('presets').hidden;
   $('custom').hidden = !plans.some((p) => Object.keys(p.benefits).length);
@@ -3366,8 +3412,7 @@ function areaPath(code, id, historical = false, postal = '') {
     path += slug + '/';
   }
   if (historical) path += '?year=2026';
-  // Fragments never travel to the server. Share links omit this field.
-  if (/^\d{5}$/.test(postal)) path += '#' + postal;
+  // Accept legacy ZIP fragments on entry, then keep inputs out of the address.
   return path;
 }
 function updateAddress(postal = '') {
@@ -3379,6 +3424,7 @@ function shareAddress(hash) {
   return location.origin + location.pathname + hash.replace(/^#[A-Z]{2}\/\d{5}\//, '#');
 }
 $('resetArea').onclick = () => {
+  editor.clear();
   // Clear in-memory estimates, preserving the current county and any saved copy.
   updateAddress();
   location.reload();
@@ -3578,6 +3624,7 @@ async function selectCounty(postal = '') {
     }
     area = data.areas || region;
     plans = data.plans;
+    editor.open(state.value, id, !!shared || restoring || exampleVisit);
     for (const plan of plans) {
       const list = medicaList(plan);
       if (list) plan.links['Drug list'] = list;
@@ -3940,7 +3987,7 @@ $('profiles').ontoggle = () => {
   links.replaceChildren();
   householdExamples.forEach(([ages, name], index) => {
     const link = element('a', name + ' · ' + ages + ' ↗');
-    link.href = areaPath(state.value, county.value, archive) + '#example-' + index + '-' + zip.value;
+    link.href = areaPath(state.value, county.value, archive) + '#example-' + index + '-';
     link.target = '_blank';
     link.rel = 'noopener';
     links.append(link);
@@ -4016,7 +4063,7 @@ $('eraseLocal').onclick = () => {
   }
 };
 $('saveLocal').onclick = () => {
-  if ($('workspace').hidden) return;
+  if ($('workspace').hidden || !savingAllowed()) return;
   try {
     const raw = JSON.stringify(
       snapshot(

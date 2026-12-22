@@ -645,7 +645,9 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.click('#sharePicks');
     const link = await page.inputValue('#picksUrl');
     assert.match(link, /\/ar\/benton\/#2027\/\d{5}AR\d{7}$/);
-    assert.equal(await page.evaluate(() => localStorage.length), 0);
+    assert.ok(await page.evaluate(() => Object.keys(localStorage).every(key =>
+      /^benefitpredict\.household\.[A-Z]{2}\.\d{5}$/.test(key) &&
+      !/noFederal|pantoprazole|43\.21|90837/.test(localStorage.getItem(key)))));
     const guest = await browser.newPage();
     await guest.goto(link);
     await guest.waitForSelector('#sharedStatus:not([hidden])');
@@ -697,7 +699,10 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.reload();
     await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') });
     await page.waitForSelector('#cards article');
-    assert.equal(await page.inputValue('#income'), '');
+    // Household inputs resume locally. Detailed comparisons require explicit reopening.
+    assert.equal(await page.inputValue('#income'), '67512');
+    assert.equal(await page.inputValue('#coveredAges'), '55, 37, 5, 2');
+    assert.equal(await page.textContent('#basket'), '');
     await page.click('#saved summary');
     await page.click('#openLocal');
     await page.waitForFunction(() => document.querySelector('#saveStatus').textContent.includes('reopened'));
@@ -715,7 +720,9 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     assert.match(await page.textContent('#compare'), /1/);
     await audit();
     await page.click('#eraseLocal');
-    assert.equal(await page.evaluate(() => localStorage.length), 0);
+    assert.ok(await page.evaluate(() => Object.keys(localStorage).every(key =>
+      /^benefitpredict\.household\.[A-Z]{2}\.\d{5}$/.test(key) &&
+      !/noFederal|pantoprazole|43\.21|90837/.test(localStorage.getItem(key)))));
     await page.click('#clearSelection');
     await page.click('#medList button');
     assert.equal(await page.inputValue('#drugFilter'), '');
@@ -2835,7 +2842,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.click('#zipToggle');
     await page.click('#zipList button:text("94110")');
     assert.ok(await page.isHidden('#zipList'));
-    await page.waitForURL(origin + '/ca/san-francisco/#94110');
+    await page.waitForURL(origin + '/ca/san-francisco/');
     await page.goBack();
     await page.waitForSelector('#countyDirectory a[href="/ca/san-francisco/"]');
     await page.goto(origin + '/us/#AR/05007');
@@ -2866,6 +2873,8 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
       }
     }
     await page.setViewportSize({ width: 360, height: 820 });
+    const beforeExample = await page.inputValue('#coveredAges');
+    assert.equal(beforeExample, '55, 37, 5, 2');
     await page.click('#profiles summary');
     const [example] = await Promise.all([
       page.waitForEvent('popup'),
@@ -2876,6 +2885,10 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     assert.equal(await example.inputValue('#size'), '4');
     assert.equal(await example.inputValue('#income'), '');
     await example.close();
+    assert.equal(await page.inputValue('#coveredAges'), beforeExample);
+    await page.click('#resetArea');
+    await page.waitForSelector('#cards article');
+    await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') });
     assert.equal(await page.inputValue('#coveredAges'), '40');
     await page.click('#compareThree');
     await page.waitForSelector('#sideBySide table');

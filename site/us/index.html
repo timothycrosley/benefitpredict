@@ -7,9 +7,10 @@
     <title>Compare US marketplace plans · BenefitPredict</title>
     <link rel="icon" href="../wa/king/mark.svg" />
     <link rel="stylesheet" href="../wa/king/styles.css?v=4da15f4110" />
-    <link rel="stylesheet" href="./national.css?v=93aba10f5c" />
+    <link rel="stylesheet" href="../wa/king/family.css?v=282591e9af" />
+    <link rel="stylesheet" href="./national.css?v=290563bb46" />
     <link rel="stylesheet" href="../counties.css?v=8238d5e495" />
-    <script type="module" src="./national.js?v=f53c3467df"></script>
+    <script type="module" src="./national.js?v=67927cdec1"></script>
   </head>
   <body>
     <header class="top">
@@ -24,7 +25,7 @@
       </div>
     </header>
     <main>
-      <div class="intro">
+      <div class="intro" id="calculator-hero">
         <div class="wrap">
           <img id="stateArt" width="800" height="245" alt="" hidden />
           <div class="areaHeading">
@@ -45,6 +46,7 @@
             /></label>
           </div>
             <span id="builtDate" hidden></span>
+            <button type="button" id="toggle-hero" class="hero-toggle" aria-expanded="true" aria-controls="household-bar" hidden>Collapse banner ▴</button>
           </div>
           <h1 id="introTitle">What could a year of coverage cost?</h1>
           <p id="introCopy">Compare plans, estimate care costs, and find local providers.</p>
@@ -58,14 +60,33 @@
               <p id="zipSource"></p>
             </div>
           </div>
+          <section id="household-bar" class="household-bar" aria-label="Household income" hidden>
+            <div class="hh-income-row">
+              <div class="hh-field hh-income-field" id="incomeFields">
+                    <label for="income">2027 household income (MAGI)</label>
+                    <div class="money"><input id="income" type="number" min="0" step="any" inputmode="decimal" placeholder="Optional" aria-describedby="incomeHint householdError" /></div>
+                    <p class="hint" id="incomeHint" hidden>Use expected annual <a target="_blank" rel="noopener" href="https://www.healthcare.gov/income-and-household-information/how-to-report/">modified adjusted gross income</a>. Leave blank for full prices.</p>
+                  </div>
+              <div class="hh-summary-col">
+                <div id="hh-summary" class="hh-summary small" aria-live="polite"></div>
+                <button type="button" id="open-wizard" class="person-wizard">Guided setup</button>
+              </div>
+            </div>
+            <div class="hh-bar-foot">
+              <button type="button" class="link" id="other-household">Household size and savings</button>
+              <span class="small" id="market-help"></span>
+            </div>
+          </section>
         </div>
       </div>
+      <div class="wrap" id="member-editor" hidden></div>
+      <dialog id="modal" aria-labelledby="modal-title">
+        <form method="dialog"><h2 id="modal-title"></h2><button aria-label="Close">×</button></form>
+        <div id="modal-content"></div>
+      </dialog>
       <div id="toolBar">
         <div class="wrap">
           <nav id="modes" aria-label="Plan tools">
-            <button data-mode="results" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h7v16H3zM14 4h7v16h-7zM6 9h1m10 0h1M6 13h1m10 0h1"/></svg><span class="modeFull">Compare plans</span><span class="modeShort">Compare plans</span></button>
-            <button data-mode="estimate"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v19l-4-2-3 2-3-2-4 2zM9 8h6m-6 4h6m-6 4h3"/></svg><span class="modeFull">Estimate care costs</span><span class="modeShort">Estimate costs</span></button>
-            <button data-mode="directory"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg><span class="modeFull">Find care</span><span class="modeShort">Find care</span></button>
           </nav>
         </div>
       </div>
@@ -83,6 +104,9 @@
           <button type="button" class="link" id="browseCounties" aria-expanded="false" aria-controls="countyPrompt" hidden>Browse counties</button>
         <details id="saved">
           <summary>Save or reopen</summary>
+          <label class="check"><input type="checkbox" id="remember"> Remember my details on this device</label>
+          <p class="small">Names, ages, income and coverage stay in this browser for this county. Switch off to remove saved households and comparisons across counties. Anyone using this browser profile could see saved entries.</p>
+          <button class="link" id="forget" type="button">Remove saved details</button>
           <p class="small">
             Calculations run in this browser. You can save one comparison on this device, including household details, income and pregnancy details
             entered in the Medicaid guide, coverage, premiums, expected care, medicines, provider choices and selected plans.
@@ -557,11 +581,6 @@
                     <label for="size">Household size</label>
                     <input id="size" type="number" min="1" max="99" inputmode="numeric" aria-describedby="sizeHint householdError" />
                     <p class="hint" id="sizeHint">People on your tax return</p>
-                  </div>
-                  <div class="field" id="incomeFields">
-                    <label for="income">2027 household income (MAGI)</label>
-                    <div class="money"><input id="income" type="number" min="0" step="any" inputmode="decimal" placeholder="Optional" aria-describedby="incomeHint householdError" /></div>
-                    <p class="hint" id="incomeHint">Use expected annual <a target="_blank" rel="noopener" href="https://www.healthcare.gov/income-and-household-information/how-to-report/">modified adjusted gross income</a>. Leave blank for full prices.</p>
                   </div>
                 </div>
                 <div id="coverageMembers"></div>

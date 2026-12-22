@@ -1,8 +1,8 @@
-import { mount } from "../../app/application.js";
+import { mount, drawPeople } from "../../app/application.js";
 import { savingAllowed, setRemember, writeHousehold, removeHouseholds, OPT_OUT } from "../../app/privacy.js";
 import { cashExample, cashChoice, savedCash, chosenCash, cashControl, workplaceWithCash, uninsuredFallback, uninsuredSummary } from "./cash-alternatives.js?v=5da5814536";
 import { isMedicare, loadMedicare, medicareQuote, medicareYear } from "../../medicare.js?v=82d0c44bb3";
-import { applyAgeDefault, appleShopper, chooseForPerson, coverageHint, drawCoveragePicker } from "./coverage-picker.js?v=43afb1e9b5";
+import { applyAgeDefault, appleShopper, chooseForPerson, coverageHint, drawCoveragePicker } from "./coverage-picker.js?v=261c13c391";
 import { yearSummary, quoteText, showCashPrice } from "./program-estimate.js?v=7b031cd5dc";
 import { showMedicare } from "./medicare-panel.js?v=d0d2b0b8d9";
 import {cashFor,cashRule,cleanCashCare} from "./cash-care.js?v=545be656f4";
@@ -28,7 +28,7 @@ import { createCodeReader, getProcedureInfo, guessBenefitRow, isQuantityUnitCode
 import { activePerson, activePregnancies, cleanPeople, createPerson, hasSelectedCoverage, marketplacePeople, migrateLegacyHousehold, personCompletedForYear, personLabel, personProgressForYear } from "./people.js?v=73019d446f";
 import { fetchWorkplaceRate, findWorkplacePlans, renderWorkplaceEob, renderWorkplaceWhere } from "./ratecommons.js?v=fed8396d82";
 import { billSplitBar, checklistProgressBar, costCompositionBar, fplThermometer, spendingJourney } from "./visuals.js?v=6fa2d576a9";
-import { openGuidedWizard } from "./wizard.js?v=e9a6943160";
+import { openGuidedWizard } from "./wizard.js?v=30b4126391";
 import {cleanWatches,watchKey,clinicWatch,codeWatch,rateMoney,increased,changeText} from "./saved-care.js?v=ebf1a8ed20";
 import { householdOffline } from "./household-offline.js?v=0cfeca89e0";
 import { cancelInstall, receiveInstall } from "./household-transfer.js?v=7ae840799b";
@@ -1158,72 +1158,9 @@ function personGroupInfo(p) {
 
 function drawPeopleBar() {
   const person = currentPerson();
-  const idx = state.people.findIndex(p => p.id === person.id);
-  const tabs = $("people-tabs");
-  if (!tabs) return;
-  const multi = state.people.length > 1 && !(careOnly && singleId);
-  if (multi || person.age !== 40 || person.name) $("demo").hidden = true;
-  const bar = $("people-tabs-bar");
-  const add = $("add-person");
-  const host = multi ? tabs.parentElement : $("person-panel").querySelector(".person-fields");
-  if (add.parentElement !== host) host.append(add);
-  bar.hidden = !multi;
-  bar.classList.toggle("is-multi", multi);
-  $("person-panel").setAttribute("role", multi ? "tabpanel" : "group");
-  const renderTab = p => {
-    const i = state.people.findIndex(x => x.id === p.id);
-    const selectedTab = p.id === person.id;
-    const pregTag = p.age >= 19 && p.pregnant !== "none"
-      ? `<span class="p-badge">${p.pregnant === "now" ? "Pregnant" : "Postpartum"}</span>`
-      : "";
-    const closeBtn = selectedTab && !careOnly
-      ? `<button type="button" class="tab-close" data-tab-remove="${esc(p.id)}" aria-label="Remove ${esc(personLabel(p, i))}" title="Remove ${esc(personLabel(p, i))}">×</button>`
-      : "";
-    return `<div class="person-tab-wrap has-close">
-      <button type="button" class="person-tab" data-person="${esc(p.id)}" aria-pressed="${selectedTab}">
-        <span>${esc(personLabel(p, i))}</span>
-        <span class="p-meta">age ${p.age}</span>
-        ${pregTag}
-      </button>${closeBtn}
-    </div>`;
-  };
-  if (multi) {
-    const groupMap = new Map();
-    for (const p of state.people) {
-      const info = personGroupInfo(p);
-      if (!groupMap.has(info.key)) groupMap.set(info.key, { ...info, members: [] });
-      groupMap.get(info.key).members.push(p);
-    }
-    const groupList = [...groupMap.values()];
-    tabs.innerHTML = groupList.map(g => {
-      const isActive = g.members.some(m => m.id === person.id);
-      return `<div class="people-group ${g.cls}${isActive ? " group-active" : ""}" data-group-first="${esc(g.members[0].id)}" aria-label="${esc(g.label)} group">
-        <span class="group-pill">${esc(g.label)}</span>
-        <div class="people-group-tabs">${g.members.map(renderTab).join("")}</div>
-      </div>`;
-    }).join("");
-  } else {
-    tabs.replaceChildren();
-  }
-  add.disabled = state.people.length >= 12;
-
-  if (document.activeElement !== $("person-name")) {
-    $("person-name").value = person.name || "";
-    $("person-name").placeholder = `Person ${idx + 1}`;
-  }
-  if (document.activeElement !== $("person-age")) {
-    $("person-age").value = person.age;
-  }
-  drawCoveragePicker($("person-coverage"), person, state);
-  const hint = $("program-hint");
-  hint.textContent = coverageHint(person);
-  hint.hidden = careOnly || !hint.textContent;
-  const canPreg = person.age >= 19;
-  $("person-pregnant-wrap").hidden = !canPreg;
-  $("person-pregnant").checked = canPreg && person.pregnant !== "none";
-  $("person-pregnant-when").hidden = !canPreg || person.pregnant === "none";
-  $("person-pregnant-when").value = person.pregnant === "ended" ? "ended" : "now";
-  $("remove-person").hidden = state.people.length <= 1;
+  const multi = drawPeople(state, person, {
+    careOnly, singleId, personGroupInfo, personLabel, coverage: drawCoveragePicker, coverageHint,
+  });
 
   // Workplace RateCommons search bar
   const isWp = person.coverage === "workplace";
