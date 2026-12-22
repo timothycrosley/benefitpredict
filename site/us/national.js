@@ -1,3 +1,4 @@
+import { offlineControls } from '../app/catalog-offline.js';
 import { stateOptions, routeInput, countyRoute } from '../app/location.js';
 import { featuredPlan, rangeBar } from "../app/plan-view.js";
 import { billSplitBar } from '../wa/king/visuals.js';
@@ -51,6 +52,7 @@ const state = $('state'),
   age = $('age');
 app.tabs('results');
 const homeZips = zipPicker($);
+const offlineArea = offlineControls($('offline-area'));
 const release = marketplaceRelease();
 const navigation = requestScope();
 let signal = navigation.start();
@@ -76,7 +78,7 @@ const unitPrices = priceSearch(release, () => ({
 });
 const household = householdPanel($('coverageMembers'), render);
 const editor = catalogHousehold({
-  launch: app.launch, household, refresh: render, savedControls, customSize: () => customSize,
+  app, household, refresh: render, savedControls, customSize: () => customSize,
   showPlans() { mode('results'); },
   restore(people, data) {
     household.restore(people);
@@ -378,6 +380,7 @@ const premiumQuotes = new Map();
 let videoData, travelData;
 let initialExample = true;
 function resetLocation() {
+  $('offline-area').hidden = true;
   unitPrices.reset();
   $('release-note').hidden = true;
   editor.reset();
@@ -3610,8 +3613,8 @@ async function selectCounty(postal = '') {
   }
   const [name, region, file] = counties[id];
   try {
-    const catalog = marketplaceFile(state.value,
-      currentSupplement() ? state.value + '27/' + id : state.value + '/' + file,
+    const catalogKey = currentSupplement() ? state.value + '27/' + id : state.value + '/' + file;
+    const catalog = marketplaceFile(state.value, catalogKey,
       id, currentSupplement() ? 2027 : states[state.value][1]);
     const market = state.value;
     const loadRetail = () =>
@@ -3669,6 +3672,7 @@ async function selectCounty(postal = '') {
     }
     area = data.areas || region;
     plans = data.plans;
+    offlineArea({ state: market, county: id, year: data.year, signal, file: catalogKey, mirror });
     await editor.open(state.value, id, !!shared || restoring || exampleVisit);
     if (current !== request) return;
     for (const plan of plans) {

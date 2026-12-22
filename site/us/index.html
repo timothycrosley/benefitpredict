@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="../wa/king/family.css?v=28b771981b" />
     <link rel="stylesheet" href="./national.css?v=01d75f5ff3" />
     <link rel="stylesheet" href="../counties.css?v=8238d5e495" />
-    <script type="module" src="../app/entry.js?v=1283181222"></script>
+    <script type="module" src="../app/entry.js?v=5dfa0b9376"></script>
   </head>
   <body data-source="catalog">
     <header class="top">
@@ -18,10 +18,7 @@
         <p class="brand">
           <a href="../"><img src="../wa/king/mark.svg" alt="" width="34" height="34" />BenefitPredict</a>
         </p>
-        <button type="button" id="howLink" aria-label="How it works"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 5 2l-2 2v1m0 3v.2"/></svg><span>How it works</span></button>
-        <button type="button" id="privacyLink" aria-label="Privacy and saved details" aria-controls="saved"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="1"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg><span>Privacy</span></button>
-        <button type="button" id="resetArea" aria-label="Reset calculator" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5v6h6M4 11a8 8 0 1 1 2 7"/></svg><span>Reset</span></button>
-        <a href="../">All states →</a>
+        <span id="workspace-actions" hidden></span>
       </div>
     </header>
     <main>
@@ -109,6 +106,13 @@
           <button id="saveLocal" disabled>Save on this device</button>
           <button id="openLocal" class="secondary" hidden>Open saved comparison</button>
           <button id="eraseLocal" class="secondary" hidden>Delete saved copy</button>
+          <details id="offline-area" hidden>
+            <summary>Save this county for offline use</summary>
+            <p class="small">Save the public calculator and plan catalog for this area on this device. Reopen this county link to use the saved year. Anyone using this browser can see the area. Save again to refresh. Provider lookups, maps, optional benefits and new prices can require a connection. To keep specific estimates, save a plan under Estimate costs.</p>
+            <button type="button" data-save-area>Save or update this area</button>
+            <button type="button" data-remove-area class="secondary" hidden>Remove offline area</button>
+            <p role="status" class="small"></p>
+          </details>
           <details id="transfer-household" hidden>
             <summary>Transfer household or add to Home Screen</summary>
             <p>Save household details for this county only. Anyone with the file and key can read them. Store them separately. The file excludes estimates and bill details.</p>

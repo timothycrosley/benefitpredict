@@ -50,7 +50,27 @@ const personPanel = `      <div id="person-panel" class="person-config" role="ta
       </div>
 `;
 
-export function mount({ modes, names = {}, host, extra, launch }) {
+// Preserve the fragment-based methodology and the inline guide. The header
+// actions use the same labels, symbols and keyboard order for both.
+function header({ about, privacy, reset, updates }) {
+  const icon = path => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${path}"/></svg>`;
+  const help = icon('M12 22a10 10 0 1 0 0-20 10 10 0 1 0 0 20M9 9a3 3 0 1 1 4 3q-1 .5-1 2m0 3h.01');
+  const lock = icon('M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 5v2');
+  const clear = icon('M3 4v6h6M4 9a9 9 0 1 1 0 7');
+  const update = icon('M21 3v6h-6M3 21v-6h6M3.5 9a9 9 0 0 1 14.86-3.36L21 9M3 15l2.64 3.36A9 9 0 0 0 20.5 15');
+  const how = about
+    ? `<a id="how-link" href="${about}">${help}How it works</a>
+       <a id="return-link" href="#home" hidden>← Calculator</a>`
+    : `<button type="button" id="howLink" aria-label="How it works">${help}<span>How it works</span></button>`;
+  $('workspace-actions').outerHTML = `${how}
+    ${updates ? `<button type="button" id="app-update" aria-haspopup="dialog" hidden>${update}Update</button>` : ''}
+    <button id="${privacy}" type="button" aria-label="Privacy and saved details">${lock}<span>Privacy</span></button>
+    <button id="${reset}" type="button" aria-label="Reset calculator">${clear}<span>Reset</span></button>
+    ${$('state') ? '<a href="../">All states →</a>' : ''}`;
+}
+
+export function mount({ modes, names = {}, host, extra, launch, actions }) {
+  header(actions);
   $('income-row').outerHTML = income;
   if (host) {
     host.insertAdjacentHTML('afterbegin', peopleTabs + personPanel);
@@ -131,7 +151,7 @@ export function mount({ modes, names = {}, host, extra, launch }) {
       };
     }
   }
-  return { tabs, show, navigate, drawPeople, launch };
+  return { tabs, show, navigate, drawPeople, bindPeople, launch };
 }
 
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -209,4 +229,48 @@ export function drawPeople(state, person, {
   $("remove-person").hidden = state.people.length <= 1;
 
   return multi;
+}
+
+// Household actions have one set of semantics regardless of rate source.
+// The backing model controls which benefits and accumulators to recalculate.
+function bindPeople({ current, select, add, remove, rename, age, choose, pregnancy }) {
+  $('add-person').onclick = () => {
+    add();
+    $('person-name').focus();
+  };
+  $('remove-person').onclick = () => remove(current().id);
+  $('people-tabs').onclick = event => {
+    const close = event.target.closest('[data-tab-remove]');
+    if (close) {
+      event.preventDefault();
+      event.stopPropagation();
+      return remove(close.dataset.tabRemove);
+    }
+    const group = event.target.closest('[data-group-first]:not(.group-active)');
+    const id = event.target.closest('[data-person]')?.dataset.person || group?.dataset.groupFirst;
+    if (id && id !== current().id) select(id);
+  };
+  // Native buttons already dispatch a click on Enter and Space.
+  $('person-name').oninput = event => {
+    current().name = event.target.value.slice(0, 40);
+    rename();
+  };
+  $('person-age').oninput = event => {
+    const value = event.target.valueAsNumber;
+    if (Number.isInteger(value) && value >= 0 && value <= 120) age(value);
+  };
+  $('person-age').onchange = event => {
+    if (!event.target.value || !event.target.validity.valid) event.target.value = current().age;
+  };
+  $('person-coverage').onclick = event => {
+    const coverage = event.target.closest('[data-cov]')?.dataset.cov;
+    if (coverage) choose(coverage);
+  };
+  $('person-coverage').onchange = event => choose(event.target.value);
+  $('person-pregnant').onchange = $('person-pregnant-when').onchange = () => {
+    const person = current();
+    if (person.age < 19) return;
+    person.pregnant = $('person-pregnant').checked ? $('person-pregnant-when').value : 'none';
+    pregnancy();
+  };
 }

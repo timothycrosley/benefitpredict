@@ -30,7 +30,7 @@ import { fetchWorkplaceRate, findWorkplacePlans, renderWorkplaceEob, renderWorkp
 import { billSplitBar, checklistProgressBar, costCompositionBar, fplThermometer, spendingJourney } from "./visuals.js?v=6fa2d576a9";
 import { openGuidedWizard } from "./wizard.js?v=52a213fca8";
 import {cleanWatches,watchKey,clinicWatch,codeWatch,rateMoney,increased,changeText} from "./saved-care.js?v=9dd965b9ed";
-import { householdOffline } from "./household-offline.js?v=67728f3b95";
+import { householdOffline } from "./household-offline.js?v=62a4e2f74d";
 import { cancelInstall, receiveInstall } from "./household-transfer.js?v=9d56303a08";
 import { waJson } from "../data-base.js?v=6d6d09de78";
 import { cleanCodeGroupLabel, looksLikeCodeQuery, scoreServices, searchServices } from "./care-search.js?v=a5c820fc0e";
@@ -4818,43 +4818,6 @@ function wire() {
       refreshActivePerson(false);
     }
   });
-  $("people-tabs").addEventListener("keydown", (e) => {
-    const removeBtn = e.target.closest("[data-tab-remove]");
-    if (removeBtn && (e.key === "Enter" || e.key === " ")) {
-      e.preventDefault();
-      e.stopPropagation();
-      removePersonById(removeBtn.dataset.tabRemove);
-    }
-  });
-  $("people-tabs").addEventListener("click", (e) => {
-    const removeBtn = e.target.closest("[data-tab-remove]");
-    if (removeBtn) {
-      e.stopPropagation();
-      e.preventDefault();
-      removePersonById(removeBtn.dataset.tabRemove);
-      return;
-    }
-    let id = e.target.closest("[data-person]")?.dataset.person;
-    if (!id) {
-      const group = e.target.closest("[data-group-first]");
-      if (group && !group.classList.contains("group-active")) {
-        id = group.dataset.groupFirst;
-      }
-    }
-    if (!id || id === state.activePersonId) return;
-    saveActivePersonCare();
-    state.activePersonId = id;
-    loadActivePersonCare();
-    ui.rcSearch = { loading: false, results: [], error: "", query: "" };
-    ui.rcRate = null;
-    applyActivePersonPlan();
-    const person = currentPerson();
-    if (hasSelectedCoverage(person) && state.mode === "choose") state.mode = "plan";
-    else if (!hasSelectedCoverage(person) && state.mode === "plan") state.mode = "choose";
-    fillInputs();
-    drawOptions("choose");
-    drawMode();
-  });
   $("open-wizard").addEventListener("click", () => {
     saveActivePersonCare();
     // The wizard updates live people even if the user closes it early.
@@ -4884,53 +4847,67 @@ function wire() {
       },
     });
   });
-  $("add-person").addEventListener("click", () => {
-    if (state.people.length >= 12) return;
-    saveActivePersonCare();
-    const prevLen = state.people.length;
-    const next = createPerson({ id: `p${Date.now().toString(36)}${state.people.length}`, age: 35, care: { ...quick["Mostly healthy"] }, keep: [] }, state.people.length);
-    state.people.push(next);
-    state.activePersonId = next.id;
-    loadActivePersonCare();
-    if (Number(state.size) === prevLen || state.people.length > state.size) state.size = Math.min(12, state.people.length);
-    ui.rcSearch = { loading: false, results: [], error: "", query: "" };
-    ui.rcRate = null;
-    drawOptions("choose");
-    refreshActivePerson(false);
-    $("person-name").focus();
+  app.bindPeople({
+    current: currentPerson, remove: removePersonById, choose: chooseCoverage,
+    select(id) {
+      if (!id || id === state.activePersonId) return;
+      saveActivePersonCare();
+      state.activePersonId = id;
+      loadActivePersonCare();
+      ui.rcSearch = { loading: false, results: [], error: "", query: "" };
+      ui.rcRate = null;
+      applyActivePersonPlan();
+      const person = currentPerson();
+      if (hasSelectedCoverage(person) && state.mode === "choose") state.mode = "plan";
+      else if (!hasSelectedCoverage(person) && state.mode === "plan") state.mode = "choose";
+      fillInputs();
+      drawOptions("choose");
+      drawMode();
+    },
+    add() {
+      if (state.people.length >= 12) return;
+      saveActivePersonCare();
+      const prevLen = state.people.length;
+      const next = createPerson({ id: `p${Date.now().toString(36)}${state.people.length}`, age: 35, care: { ...quick["Mostly healthy"] }, keep: [] }, state.people.length);
+      state.people.push(next);
+      state.activePersonId = next.id;
+      loadActivePersonCare();
+      if (Number(state.size) === prevLen || state.people.length > state.size) state.size = Math.min(12, state.people.length);
+      ui.rcSearch = { loading: false, results: [], error: "", query: "" };
+      ui.rcRate = null;
+      drawOptions("choose");
+      refreshActivePerson(false);
+    },
+    rename() {
+      updatePersonSectionHeaders();
+      drawPeopleBar();
+      if (isMedicare(currentPerson())) return save();
+      if (state.mode === "plan") drawSelectedBanner(currentPerson());
+      else if (state.mode === "have") drawHavePlanSummary(currentPerson());
+      save();
+    },
+    age(age) {
+      const person = currentPerson();
+      person.age = age;
+      if (age < 19) person.pregnant = "none";
+      if (applyAgeDefault(person)) {
+        ui.apple = "";
+        state.mode = person.coverage === "market" ? "choose" : "plan";
+        refreshActivePerson();
+        return;
+      }
+      syncFromPeople();
+      drawPeopleBar();
+      if (state.mode === "choose") drawChoose();
+      else save();
+    },
+    pregnancy() {
+      syncFromPeople();
+      drawPeopleBar();
+      if (state.mode === "choose") drawChoose();
+      else save();
+    },
   });
-  $("remove-person").addEventListener("click", () => {
-    removePersonById(state.activePersonId);
-  });
-  $("person-name").addEventListener("input", (e) => {
-    currentPerson().name = e.target.value.slice(0, 40);
-    updatePersonSectionHeaders();
-    drawPeopleBar();
-    if (isMedicare(currentPerson())) return save();
-    if (state.mode === "plan") drawSelectedBanner(currentPerson());
-    else if (state.mode === "have") drawHavePlanSummary(currentPerson());
-    save();
-  });
-  $("person-age").addEventListener("input", (e) => {
-    const val = e.target.value.trim();
-    if (val === "") return;
-    const age = Math.max(0, Math.min(120, Math.floor(Number(val) || 0)));
-    const person = currentPerson();
-    person.age = age;
-    if (age < 19) person.pregnant = "none";
-    if (applyAgeDefault(person)) {
-      ui.apple = "";
-      state.mode = person.coverage === "market" ? "choose" : "plan";
-      refreshActivePerson();
-      return;
-    }
-    syncFromPeople();
-    drawPeopleBar();
-    if (state.mode === "choose") drawChoose();
-    else save();
-  });
-  $("person-coverage").addEventListener("click", e => chooseCoverage(e.target.closest("[data-cov]")?.dataset.cov));
-  $("person-coverage").addEventListener("change", e => chooseCoverage(e.target.value));
   function chooseCoverage(cov) {
     if (!cov) return;
     const person = currentPerson();
@@ -4941,24 +4918,6 @@ function wire() {
     ui.rcRate = null;
     refreshActivePerson(person.coverage !== "market");
   }
-  $("person-pregnant").addEventListener("change", (e) => {
-    const person = currentPerson();
-    if (person.age < 19) return;
-    person.pregnant = e.target.checked ? ($("person-pregnant-when").value === "ended" ? "ended" : "now") : "none";
-    syncFromPeople();
-    drawPeopleBar();
-    if (state.mode === "choose") drawChoose();
-    else save();
-  });
-  $("person-pregnant-when").addEventListener("change", (e) => {
-    const person = currentPerson();
-    if (person.age < 19 || person.pregnant === "none") return;
-    person.pregnant = e.target.value === "ended" ? "ended" : "now";
-    syncFromPeople();
-    drawPeopleBar();
-    if (state.mode === "choose") drawChoose();
-    else save();
-  });
   async function runWorkplaceSearch() {
     const q = $("rc-query").value.trim();
     if (!navigator.onLine) {

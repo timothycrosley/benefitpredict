@@ -173,9 +173,65 @@ async function releases(browser) {
   await page.close();
 }
 
+async function offlineCounty(browser) {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.setDefaultTimeout(12000);
+  const county = origin + '/tx/harris/';
+  const copy = () => page.evaluate(async scope =>
+    (await (await caches.open('bp-wa-downloads')).match(scope))?.json(), county);
+  try {
+    await page.goto(county);
+    await page.waitForSelector('#leader h2');
+    await page.fill('#person-name', 'LocalOnly5');
+    await page.fill('#income', '58321');
+    const leader = await page.textContent('#leader h2');
+    await page.click('#privacyLink');
+    await page.click('#offline-area summary');
+    await page.click('[data-save-area]');
+    await page.waitForFunction(() => /offline ·|Could not/.test(document.querySelector('#offline-area [role=status]').textContent));
+    assert.match(await page.innerText('#offline-area [role=status]'), /saved offline/);
+    const before = await copy();
+    assert.equal(before.year, 2027);
+    const keys = await page.evaluate(async name => (await (await caches.open(name)).keys()).map(r => r.url), before.cache);
+    for (const url of keys) {
+      assert.ok(url.startsWith(origin + '/'));
+      assert.doesNotMatch(url, /LocalOnly5|58321|#|noFederal|care=|transfer-worker\.js\//);
+      assert.match(new URL(url).search, /^(?:\?v=[a-f0-9]+)?$/);
+    }
+    // The worker already controls the page and can bypass request routing.
+    await page.evaluate(() => {
+      window.liveFetch = window.fetch;
+      window.fetch = (url, options) => String(url).endsWith('/us/data/states.json')
+        ? Promise.resolve(Response.json({})) : window.liveFetch(url, options);
+    });
+    await page.click('[data-save-area]');
+    await page.waitForSelector('#offline-area [role=status]:has-text("Could not")');
+    assert.deepEqual(await copy(), before);
+    await page.evaluate(() => { window.fetch = window.liveFetch; });
+    await context.setOffline(true);
+    await page.reload();
+    await page.waitForSelector('#leader h2');
+    assert.equal(await page.textContent('#leader h2'), leader);
+    assert.equal(await page.inputValue('#person-name'), 'LocalOnly5');
+    await page.click('[data-mode=estimate]');
+    await page.waitForSelector('#billPlan');
+    await page.click('#privacyLink');
+    await page.click('#offline-area summary');
+    await page.click('[data-remove-area]');
+    await page.waitForSelector('#offline-area [role=status]:has-text("Removed")');
+    assert.equal(await copy(), undefined);
+    assert.deepEqual(errors, []);
+    console.log('Offline county calculator, private cache, failed refresh rollback and removal passed');
+  } finally { await context.close(); }
+}
+
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
   try {
+    await offlineCounty(browser);
     await exercise(browser);
     await installation(browser);
     if (mirror) await releases(browser);

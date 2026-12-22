@@ -1,3 +1,4 @@
+import { countyWorker, modules, saveQueue, replaceCounty } from '../../app/offline.js?v=b466922e8a';
 import { medicareUrl } from "../../medicare.js?v=82d0c44bb3";
 import { transferControls, cancelInstall } from './household-transfer.js?v=9d56303a08';
 
@@ -52,18 +53,7 @@ async function download(slug, progress, signal, compare) {
   }
   const {prepare} = await import('/offline/storage.js');
   await prepare();
-  const registration = await navigator.serviceWorker.register('/wa/household-sw.js', {scope});
-  const worker = registration.installing || registration.waiting || registration.active;
-  if (!worker) throw Error('Offline worker unavailable');
-  if (worker.state !== 'activated') await new Promise((resolve, reject) => {
-    const check = () => {
-      if (worker.state === 'activated') resolve();
-      if (worker.state === 'redundant') reject(Error('Offline worker unavailable'));
-    };
-    worker.addEventListener('statechange', check);
-    check();
-  });
-  const index = await caches.open(indexName);
+  const index = await countyWorker(scope, '/wa/household-sw.js');
   const name = 'bp-wa-' + slug + '-' + crypto.randomUUID();
   const cache = await caches.open(name);
   let bytes = 0, completed = 0;
@@ -102,10 +92,8 @@ async function download(slug, progress, signal, compare) {
     } else if (path.endsWith('.js') && !path.includes('/vendor/')) {
       // Follow versioned static modules and lazy imports such as Find care.
       const source = await blob.text();
-      for (const match of source.matchAll(/(?:from\s+|import\(\s*)["'](\.{1,2}\/[^"']+\.js(?:\?[^"']*)?)["']/g)) {
-        const asset = new URL(match[1], url);
-        if (asset.origin === location.origin && asset.search !== '?refresh=' &&
-            asset.pathname !== '/us/national.js') queue.add(asset.href);
+      for (const asset of modules(source, url)) {
+        if (asset.pathname !== '/us/national.js') queue.add(asset.href);
       }
     } else if (path.endsWith('.json')) JSON.parse(await blob.text());
     else if (path.endsWith('.gz')) {
@@ -121,14 +109,7 @@ async function download(slug, progress, signal, compare) {
 
   // Keep the old complete set available until the replacement is ready.
   try {
-    while (completed < queue.size) {
-      signal.throwIfAborted();
-      const batch = [...queue].slice(completed, completed + 5).map(save);
-      const results = await Promise.allSettled(batch);
-      const failure = results.find(result => result.status === 'rejected');
-      if (failure) throw failure.reason;
-    }
-    signal.throwIfAborted();
+    await saveQueue(queue, save, signal);
     const entry = {cache: name, bytes, saved: Date.now(), release: siteRelease.version, updater: true};
     const previous = await (await index.match(scope))?.json();
     if (compare) {
@@ -138,9 +119,7 @@ async function download(slug, progress, signal, compare) {
       await compare(before,after,entry.cache);
     }
     signal.throwIfAborted();
-    await index.put(scope, Response.json(entry));
-    // Once committed, cleanup failure must never remove the new download.
-    if (previous) await caches.delete(previous.cache).catch(() => {});
+    await replaceCounty(index, scope, entry, previous);
     return entry;
   } catch (error) {
     await caches.delete(name);

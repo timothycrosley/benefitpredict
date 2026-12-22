@@ -1,5 +1,4 @@
 import { householdTransfer } from './transfer.js';
-import { drawPeople } from './application.js';
 import { coverageLabels, coverageControl, coverageOrder, coverageLabel } from '../coverage-options.js';
 import { povertyGuideline } from './engine.js';
 import { OPT_OUT, savingAllowed, setRemember, writeHousehold } from './privacy.js';
@@ -13,8 +12,8 @@ const label = (p, i) => p.name?.trim() || 'Person ' + (i + 1);
 
 // Edit the same people as the detailed coverage and benefits cards. Keep
 // ages and coverage assignments together when a person is removed.
-export function catalogHousehold({ launch, household, refresh, restore, customSize, showPlans, examples, applyCare, savedControls }) {
-  const transfer = householdTransfer($('transfer-household'), launch);
+export function catalogHousehold({ app, household, refresh, restore, customSize, showPlans, examples, applyCare, savedControls }) {
+  const transfer = householdTransfer($('transfer-household'), app.launch);
   let active = 0, people = [], key, temporary, market, busy = false;
   const input = id => $(id).dispatchEvent(new Event('input', { bubbles: true }));
   const ages = () => people.map(p => p.age);
@@ -68,7 +67,7 @@ export function catalogHousehold({ launch, household, refresh, restore, customSi
     }));
     active = Math.min(active, people.length - 1);
     $('member-editor').hidden = $('household-bar').hidden = $('toggle-hero').hidden = false;
-    drawPeople({ people }, current(), {
+    app.drawPeople({ people }, current(), {
       personGroupInfo: group, personLabel: label, limit: 99,
       coverage: (root, p) => coverageControl(root, { ...p, selected: p.coverage }, labels),
     });
@@ -97,51 +96,41 @@ export function catalogHousehold({ launch, household, refresh, restore, customSi
     applyAges();
     $('person-name').focus();
   }
-  $('add-person').onclick = () => {
-    if (people.length >= 99) return;
-    active = people.length;
-    people.push({ age: 35 });
-    applyAges();
-    $('person-name').focus();
-  };
-  $('remove-person').onclick = () => remove(active);
-  $('people-tabs').onclick = event => {
-    const button = event.target.closest('button');
-    if (!button) return;
-    const index = people.findIndex(p => p.id === (button.dataset.person || button.dataset.tabRemove));
-    if (button.dataset.tabRemove) return remove(index);
-    if (index >= 0) {
-      active = index;
+  const index = id => people.findIndex(person => person.id === id);
+  app.bindPeople({
+    current,
+    remove(id) { remove(index(id)); },
+    add() {
+      if (people.length >= 99) return;
+      active = people.length;
+      people.push({ age: 35 });
+      applyAges();
+    },
+    select(id) {
+      if (index(id) < 0) return;
+      active = index(id);
       refresh();
       $('person-name').focus();
-    }
-  };
-  $('person-name').oninput = e => {
-    current().name = e.target.value;
-    refresh();
-    save();
-  };
-  $('person-age').oninput = e => {
-    current().age = e.target.valueAsNumber;
-    applyAges();
-  };
-  const choose = choice => {
-    if (!Object.hasOwn(labels, choice)) return;
-    const saved = household.save();
-    saved[active].choice = choice;
-    household.restore(saved);
-    refresh();
-    save();
-  };
-  $('person-coverage').onclick = e => choose(e.target.closest('button')?.dataset.cov);
-  $('person-coverage').onchange = e => choose(e.target.value);
-  function pregnancy() {
-    current().pregnant = $('person-pregnant').checked ? $('person-pregnant-when').value : 'none';
-    $('pregnant').checked = people.some(p => p.pregnant === 'now');
-    input('pregnant');
-    save();
-  }
-  $('person-pregnant').onchange = $('person-pregnant-when').onchange = pregnancy;
+    },
+    rename() { refresh(); save(); },
+    age(value) {
+      current().age = value;
+      applyAges();
+    },
+    choose(choice) {
+      if (!Object.hasOwn(labels, choice)) return;
+      const saved = household.save();
+      saved[active].choice = choice;
+      household.restore(saved);
+      refresh();
+      save();
+    },
+    pregnancy() {
+      $('pregnant').checked = people.some(p => p.pregnant === 'now');
+      input('pregnant');
+      save();
+    },
+  });
   $('other-household').onclick = () => {
     showPlans();
     const field = $('sizeField').hidden ? $('coveredAges') : $('size');
