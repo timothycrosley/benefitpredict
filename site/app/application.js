@@ -1,3 +1,5 @@
+import { mountDirectory } from './directory.js?v=b1aba914d1';
+
 // The calculator owns the household controls and primary navigation. Source
 // adapters supply panels and translate the original bookmarked mode names.
 const $ = id => document.getElementById(id);
@@ -103,9 +105,34 @@ function editorPanel(id, heading, singleColumn) {
   };
 }
 
+// Local examples vary by release. Keep their checkmarks, button labels,
+// ordering and clear action consistent even when prices load on demand.
+function careStarters(host, names, activate, clear) {
+  host.classList.add('chips');
+  host.setAttribute('role', 'group');
+  host.setAttribute('aria-label', 'Start from an example');
+  const buttons = names.map(name => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'chip big';
+    button.dataset.starter = name;
+    button.setAttribute('aria-pressed', 'false');
+    button.textContent = name;
+    button.onclick = () => activate(name, button);
+    return button;
+  });
+  const reset = document.createElement('button');
+  reset.type = 'button';
+  reset.className = 'link';
+  reset.dataset.clear = '';
+  reset.textContent = 'Clear all';
+  reset.onclick = clear;
+  host.replaceChildren(...buttons, reset);
+}
+
 // The shell owns layout. Source documents provide location/eligibility controls,
 // notices and the panels that can be populated from their release.
-export function mount({ names = {}, extra, launch, actions }) {
+export function mount({ names = {}, extra, launch, actions, directory }) {
   const slots = $('calculator-slots');
   const postal = $('zipPicker');
   const workspace = $('workspace');
@@ -155,11 +182,18 @@ export function mount({ names = {}, extra, launch, actions }) {
     </div>`);
   const modes = $('modes');
   const singleColumn = matchMedia('(max-width: 900px)');
+  const examples = $('starters') || $('quickCare');
+  const intro = document.createElement('p');
+  intro.className = 'small muted';
+  intro.textContent = 'Choose examples, then adjust how many times you expect each service this year.';
+  examples.before(intro);
+  examples.classList.add('care-starters');
   const openCare = editorPanel('care', $('care-h') || $('expectedPanel').querySelector('h2'), singleColumn);
   const openKeep = editorPanel('keep', $('keep-h') || $('keepPanel').querySelector('h2'), singleColumn);
   const shopping = $(names.choose || 'choose');
   const estimate = $(names.have || 'have');
   const places = $(names.find || 'find');
+  mountDirectory(places, directory);
   const kinds = $('place-types') || $('placeTypes');
   shopping.classList.add('split', 'choose', 'shopping');
   estimate.classList.add('split', 'estimate');
@@ -280,7 +314,7 @@ export function mount({ names = {}, extra, launch, actions }) {
       };
     }
   }
-  return { tabs, show, navigate, drawPeople, bindPeople, launch, singleColumn, openCare, openKeep };
+  return { tabs, show, navigate, drawPeople, bindPeople, careStarters, launch, singleColumn, openCare, openKeep };
 }
 
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);

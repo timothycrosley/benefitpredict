@@ -75,7 +75,7 @@ body:has(#member-editor[hidden]) #people-tabs-bar { display: none; }
 #planJump, #compareJumps { display: none; }
 #household-bar .hh-examples-row summary { min-height: auto; font-size: 13px; }
 .location #builtDate { letter-spacing: 0; text-transform: none; }
-.location #areaSelectors.local { order: -2; }
+.location #areaSelectors.local { order: -2; margin-right: auto; }
 .location:has(#areaSelectors.local) #toggle-hero { order: -1; }
 @media (max-width: 900px) {
   .estimate > .billResults { display: contents; }
@@ -104,7 +104,13 @@ body:has(#member-editor[hidden]) #people-tabs-bar { display: none; }
     margin-bottom: 14px;
     font-size: 14px;
   }
-  #planJump { border-radius: 12px; }
+  #planJump {
+    border-radius: 12px;
+    background: var(--brand);
+    color: var(--on-brand);
+    border: none;
+    padding: 10px 15px;
+  }
   #compareJumps button {
     color: var(--brand);
     border: 0;
@@ -116,3 +122,18 @@ body:has(#member-editor[hidden]) #people-tabs-bar { display: none; }
     text-underline-offset: 3px;
   }
 }
+
+.lines .billLine:not(.total) strong { font-weight: normal; }
+#care-content .care-starters .link { background: none; color: var(--brand); padding: 0; }
+#care-content .small:has(+ .care-starters[hidden]) { display: none; }
+#workspace .estimate .chips .chip { font-weight: 400; }
+#workspace .plan-wrap:not(.is-best) > .plan > summary { color: var(--ink); }
+#workspace .plan .fig { overflow-wrap: anywhere; }
+
+.map-fields [data-distance], .map-fields [data-distance] .fields { display: contents; }
+.care-directory .map-fields label { margin: 0; }
+.care-directory .map-fields + p { margin-top: 6px; }
+.map-row .clinicRow { color: var(--ink); font-weight: 400; }
+.map-row .clinicRow strong { font-weight: 700; }
+.map-row .place-detail[hidden] { display: none; }
+#clinicBrowser .map-header { flex-wrap: wrap; }

@@ -6,12 +6,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Compare US marketplace plans · BenefitPredict</title>
     <link rel="icon" href="../wa/king/mark.svg" />
-    <link rel="stylesheet" href="../wa/king/styles.css?v=4da15f4110" />
+    <link rel="stylesheet" href="../wa/king/styles.css?v=0290d92755" />
     <link rel="stylesheet" href="../wa/king/family.css?v=e8c11d6e4b" />
-    <link rel="stylesheet" href="./national.css?v=13b577ab46" />
+    <link rel="stylesheet" href="./national.css?v=c34aaec090" />
     <link rel="stylesheet" href="../counties.css?v=8238d5e495" />
-    <script type="module" src="../app/entry.js?v=d7fb5de199"></script>
-    <link rel="stylesheet" href="../app/layout.css?v=ee2729d964" />
+    <script type="module" src="../app/entry.js?v=36902ff490"></script>
+    <link rel="stylesheet" href="../app/layout.css?v=5138ca5efe" />
   </head>
   <body data-source="catalog">
     <div id="calculator-slots" hidden>
@@ -113,6 +113,17 @@
             <div class="billControls catalog-fields">
               <section class="panel" id="billPicker">
                 <h2>Choose care</h2>
+                <div id="priceLookup" hidden>
+                  <label
+                    >What care do you need?<input
+                      type="search"
+                      id="findPrice"
+                      placeholder="Try CPAP, endoscopy or 73721"
+                      autocomplete="off"
+                  /></label>
+                  <div id="billCategories" class="chips"></div>
+                  <div id="priceChoices" aria-live="polite"></div>
+                </div>
                 <details id="unit-prices">
                   <summary>Look up a negotiated price</summary>
                   <p class="hint">Searches stay on this device. Looking up a code requests a public price file for the state and code. The host may log that request and your IP address.</p>
@@ -126,17 +137,6 @@
                   </div>
                   <div id="unit-results"></div>
                 </details>
-                <div id="priceLookup" hidden>
-                  <label
-                    >Find a price by service or billing code<input
-                      type="search"
-                      id="findPrice"
-                      placeholder="Try CPAP, endoscopy or 73721"
-                      autocomplete="off"
-                  /></label>
-                  <div id="billCategories" class="chips"></div>
-                  <div id="priceChoices" aria-live="polite"></div>
-                </div>
                 <label>Benefit category<select id="service"></select></label>
                 <div class="fields">
                   <label
@@ -233,7 +233,7 @@
               </div>
               <div class="catalog-fields">
               <section class="eob" id="billReceipt" tabindex="-1">
-                <span class="billBadge">Estimate only</span>
+                <span class="billBadge">Estimate, not a bill</span>
                 <h2 id="billHeading">Estimated cost</h2>
                 <p class="small" id="billContext"></p>
                 <p id="rateUsed" class="small"></p>
@@ -365,28 +365,18 @@
               <button class="chip" data-kind="Health center">Community clinics</button>
               <button class="chip" data-kind="All facilities">All facilities</button>
             </div>
-            <section id="clinicBrowser" class="panel catalog-fields" aria-label="Compare local prices" hidden>
-              <h2>Compare local prices <span id="clinicYear"></span></h2>
+            <section id="clinicBrowser" class="panel" aria-label="Compare local prices" hidden>
+              <h2 class="map-heading">Find care · <span id="clinicYear"></span></h2>
               <p id="clinicNotice" role="status"></p>
               <div id="clinicContents" hidden>
-                <div class="clinicFields">
-                  <label>Plan<select id="clinicPlan"></select></label>
-                  <label>Find a procedure or billing code<input type="search" id="clinicQuery" placeholder="Try MRI, therapy or 99213" autocomplete="off"></label>
-                  <label>In-person care<select id="clinicCare"></select></label>
-                  <label>Search places<input type="search" id="clinicLocation" placeholder="Name, city or ZIP" autocomplete="off"></label>
-                  <div id="clinicDistance"></div>
+                <div class="map-fields">
+                  <div data-distance id="clinicDistance"></div>
                 </div>
-                <p class="hint" id="clinicTerms"></p>
-                <div class="clinicHeader">
-                  <strong role="status" id="clinicCount"></strong>
-                  <button class="link" id="clinicReset">Show all</button>
-                  <button class="chip" id="clinicToggle">List view</button>
-                </div>
-                <div class="clinicGrid">
+                <p class="small" id="clinicTerms"></p>
+                <div class="map-grid">
                   <div id="clinicGeography"></div>
-                  <div id="clinicList" tabindex="0" role="region" aria-label="Matching local prices"></div>
                 </div>
-                <p class="hint" id="clinicSource"></p>
+                <p class="small muted" id="clinicSource"></p>
               </div>
               <button id="clinicEstimate" class="secondary">Estimate care costs</button>
             </section>
@@ -535,6 +525,8 @@
             <div class="controls">
               <section id="expectedPanel" class="panel catalog-fields">
                 <h2><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3H3v6a5 5 0 0 0 10 0V3h-3M8 14v2a6 6 0 0 0 12 0v-3"/><circle cx="20" cy="10" r="3"/></svg><span id="expectedTitle">Expected care</span><span id="itemCount" class="count" hidden></span><span id="care-summary" class="editor-summary"></span></h2>
+                <div id="quickCare" role="group" aria-label="Add care examples" hidden></div>
+                <p id="quickStatus" role="status"></p>
                 <label
                   >Care example<select id="scenario">
                     <option value="-1">Premiums only</option>
@@ -545,8 +537,6 @@
                   </select></label
                 >
                 <p id="description" class="hint"></p>
-                <div id="quickCare" role="group" aria-label="Add care examples" hidden></div>
-                <p id="quickStatus" role="status"></p>
                 <div id="scenarioChoices" role="group" aria-label="Browse care"><p class="small">Find visits, tests and examples to add to your year.</p></div>
                 <div id="rewardOption" hidden>
                   <label class="check"

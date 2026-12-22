@@ -11,7 +11,7 @@
     <link rel="apple-touch-icon" href="/offline/icon-192.png" />
     <meta name="theme-color" content="#09504c" />
     <link rel="icon" href="../king/mark.svg" />
-    <link rel="stylesheet" href="../king/styles.css?v=4da15f4110" />
+    <link rel="stylesheet" href="../king/styles.css?v=0290d92755" />
     <link rel="stylesheet" href="../king/family.css?v=e8c11d6e4b" />
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://benefitpredict.org/wa/san-juan/">
@@ -20,7 +20,7 @@
     <meta property="og:image" content="https://benefitpredict.org/wa/king/preview.png">
     <meta property="og:image:alt" content="BenefitPredict. What could care cost in San Juan County, Washington?">
     <meta name="twitter:card" content="summary_large_image">
-    <link rel="stylesheet" href="../../app/layout.css?v=ee2729d964" />
+    <link rel="stylesheet" href="../../app/layout.css?v=5138ca5efe" />
   </head>
   <body id="home" data-county="San Juan">
     <div id="calculator-slots" hidden>
@@ -208,7 +208,6 @@
         <div>
           <section class="panel" aria-labelledby="care-h">
             <h2 id="care-h"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4v6a5 5 0 0 0 10 0V4M3 4h4m6 0h4M10 15a5 5 0 0 0 10 0v-3m2-2a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg><span id="care-title">Expected care in 2027</span> <span id="care-count" class="count"></span><span id="care-summary" class="editor-summary"></span></h2>
-            <p class="small muted">Choose examples, then adjust how many times you expect each service this year.</p>
             <div class="chips" id="starters" role="group" aria-label="Start from an example"></div>
             <div aria-live="polite" aria-atomic="true">
               <aside class="later small" id="pregnancy-reminder" hidden>
@@ -275,21 +274,14 @@
       </div>
       <section id="find" class="panel" hidden aria-label="Find care in San Juan County">
         <div class="map-fields">
-          <label>Plan year<select id="map-year"><option>2026</option><option>2027</option></select></label>
-          <label>Plan<select id="map-plan"></select></label>
-          <label>In-person care<select id="map-care"></select></label>
-          <label>Or any code / procedure<input type="search" id="map-code" list="map-code-list" placeholder="e.g. 99214, spine care" autocomplete="off"><datalist id="map-code-list"></datalist></label>
-          <label>Search places<input type="search" id="map-query" placeholder="Name, city or ZIP"></label>
-          <label>Your ZIP<input id="map-zip" maxlength="5" inputmode="numeric" placeholder="ZIP code"></label>
-          <label>Distance<select id="map-radius"><option value="">Any</option><option value="5">5 miles</option><option value="10">10 miles</option><option value="25">25 miles</option></select></label>
+          <label data-year>Plan year<select id="map-year"><option>2026</option><option>2027</option></select></label>
+          <div data-distance>
+            <label>Your ZIP<input id="map-zip" maxlength="5" inputmode="numeric" placeholder="ZIP code"></label>
+            <label>Distance<select id="map-radius"><option value="">Any</option><option value="5">5 miles</option><option value="10">10 miles</option><option value="25">25 miles</option></select></label>
+          </div>
         </div>
         <label class="check" hidden><input type="checkbox" id="map-matches"> Only plan listings and insurer finder matches</label>
         <p class="small" id="map-note"></p>
-        <div class="map-header">
-          <strong id="map-count" role="status"></strong>
-          <button class="link" id="map-reset">Show all</button>
-          <button class="chip" id="map-toggle">List view</button>
-        </div>
         <div class="map-grid">
           <div id="map-pane">
             <div id="map-frame">
@@ -299,7 +291,6 @@
             </div>
             <div class="small" id="map-key"></div>
           </div>
-          <div id="map-list" tabindex="0" role="region" aria-label="Matching locations"></div>
         </div>
         <p class="small muted" id="map-source"></p>
       </section>
@@ -334,6 +325,6 @@
       <form method="dialog"><h2 id="modal-title"></h2><button aria-label="Close">×</button></form>
       <div id="modal-content"></div>
     </dialog>
-    <script type="module" src="../../app/entry.js?v=d7fb5de199"></script>
+    <script type="module" src="../../app/entry.js?v=36902ff490"></script>
   </body>
 </html>

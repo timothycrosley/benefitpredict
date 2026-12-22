@@ -1,4 +1,4 @@
-import { featuredPlan, rangeBar, planControls, priceLegend, estimatePlan } from "../../app/plan-view.js?v=ed87c009a0";
+import { featuredPlan, rangeBar, planControls, priceLegend, estimatePlan, planListing, claimLines, amountOwed } from "../../app/plan-view.js?v=b37fea157a";
 import { savingAllowed, setRemember, writeHousehold, removeHouseholds, OPT_OUT } from "../../app/privacy.js?v=297f80c86f";
 import { cashExample, cashChoice, savedCash, chosenCash, cashControl, workplaceWithCash, uninsuredFallback, uninsuredSummary } from "./cash-alternatives.js?v=e2b537f584";
 import { isMedicare, loadMedicare, medicareQuote, medicareYear } from "../../medicare.js?v=82d0c44bb3";
@@ -761,16 +761,15 @@ function explain(c, design, rx = false) {
 }
 
 function claimTable(c, design, title, estimated = false) {
-  const row = (cls, name, amount) => `<tr class="${cls}"><th scope="row">${name}</th><td>${amount}</td></tr>`;
   const rule = design.rules[c.row];
-  return `<table class="lines">${title ? `<caption>${esc(title)}</caption>` : ""}<tbody>
-    ${row("", c.why === "uncovered" ? "Pharmacy price" : estimated ? "Estimated price" : "Negotiated price", usd(c.allowed))}
-    ${row("", "Estimated plan share", c.planPays ? `−${usd(c.planPays)}` : usd(0))}
-    ${c.deductible ? row("sub", "Estimated deductible credit", usd(c.deductible)) : ""}
-    ${c.copay ? row("sub", "Copay", usd(c.copay)) : ""}
-    ${c.coinsurance ? row("sub", `Coinsurance (${Math.round(rule.coins * 100)}%)`, usd(c.coinsurance)) : ""}
-    ${title ? row("total", "You could owe", usd(c.owe)) : ""}
-  </tbody></table>`;
+  return claimLines({ title, lines: [
+    [c.why === "uncovered" ? "Pharmacy price" : estimated ? "Estimated price" : "Negotiated price", usd(c.allowed)],
+    ["Estimated plan share", c.planPays ? `−${usd(c.planPays)}` : usd(0)],
+    c.deductible && ["Estimated deductible credit", usd(c.deductible), "sub"],
+    c.copay && ["Copay", usd(c.copay), "sub"],
+    c.coinsurance && [`Coinsurance (${Math.round(rule.coins * 100)}%)`, usd(c.coinsurance), "sub"],
+    title && ["You could owe", usd(c.owe), "total"],
+  ] });
 }
 
 function myPlan(year = state.year) {
@@ -2702,7 +2701,7 @@ function drawEob(it, plan, design, chosen, visits = new Map()) {
     ${combined ? `<div class="prevention-tip">${esc(it.note)} Separate billing for a preventive colonoscopy can change this estimate.</div>` : ""}
     ${["colonoscopy_dx","endoscopy","colonoscopy"].includes(it.id) ? '<p><button class="link" data-item="combined_scopes">Estimate a same-day diagnostic colonoscopy and upper endoscopy →</button></p>' : ""}
     ${claims.map((c, i) => claimTable(c, design, titles[i], combined || Boolean(chosen?.est || (!chosen && estimate?.est)))).join("")}
-    ${video === null ? `<p class="owe"><span>You could owe</span><strong>${usd(owe)}</strong></p>` : `<div class="either">
+    ${video === null ? amountOwed(usd(owe)) : `<div class="either">
       <p class="owe"><span>You could owe in person</span><strong>${usd(owe)}</strong></p>
       <p class="owe video"><span>You could owe by video</span><strong>${usd(video)}</strong></p>
     </div>
@@ -3794,18 +3793,16 @@ function planRow(r, scale, selectButtons, selectRow) {
   const sv = memberSurveySummary(marketplace, plan, 2027);
   const borrowedTotal = run.lines.reduce((s, l) => s + (l.item.price?.[net(plan)]?.est ? (l.allowed || 0) : 0), 0);
   const tags = [plan.metal, plan.hsa && "HSA-eligible"].filter(Boolean).join(" · ");
-  const fig = (label, n, key) => `<div class="fig ${key === state.sort ? "total" : ""}"><small>${label}</small>${usd0(n)}</div>`;
-  return `<div class="plan-wrap">
-    <input type="checkbox" data-select="${plan.id}" aria-label="Compare ${esc(planLabel(plan))}" ${selected.has(plan.id) ? "checked" : ""}>
-    ${selectRow(plan)}
-    <details class="plan"><summary>
-      <div><b>${esc(planLabel(plan))}</b><br /><span class="small muted">${esc(tags)}${sv ? ` <span class="tag" title="${esc(sv.detail)}">${sv.year} member survey · ${sv.avg}/100</span>` : ""}${plan.offExchange ? ' <span class="tag">Off-exchange</span>' : ""}${r.kept.length ? ` · ${r.kept.length - r.missing} of ${r.kept.length} provider matches · other matches unknown` : ""}${state.sort === "fit" ? ` · ${matches(r).count}/${matches(r).total} total matches` : ""}${r.help.csr && plan.csr === "unknown" ? ' <span class="tag warn">Silver savings missing</span>' : ""}${quality.borrowed.length && borrowedTotal >= 75 ? ` <span class="tag warn" title="${esc(pricingNote)}">Limited pricing data</span>` : ""}${quality.risk.length ? ' <span class="tag warn">Check drug coverage</span>' : ""}${r.savings.state > 0 ? ` <span class="tag">State savings</span>` : ""}${r.help.csr && plan.csr === "standard" ? ` <span class="tag">Silver ${r.help.csr}</span>` : ""}${r.videoSaves >= 1 ? ` <span class="tag">Video could save ${usd0(r.videoSaves)}</span>` : ""}${approvals.length ? ` <span class="tag warn">Preapproval required · ${approvals.length}</span>` : ""}${unlisted(run).length ? ` <span class="tag unlisted">${unlisted(run).length === 1 ? `${esc(unlisted(run)[0].item.name.split(" ")[0])} not on list` : `${unlisted(run).length} medicines not on list`}</span>` : ""}</span>${r.stores.length ? `<span class="benefit-label${r.listedCount < r.stores.length ? " pending" : ""}">${storeSummary(r)}</span>` : ""}${r.total < r.gross.total ? `<span class="benefit-label">${esc(r.program.name)} · −${usd0(r.gross.total - r.total)} estimated</span>` : highlights.length ? `<span class="benefit-label">${esc(highlights[0].label)}</span>` : ""}</div>
-      ${fig("Premium/mo", r.monthly, "monthly")}${fig("Your care", r.care)}
-      <div class="plan-range-row">${rangeBar({ best: planLeast(r), expected: r.total, worst: r.worst }, scale)}</div>
-    </summary><div class="body">
-      ${caution(r)}
-      ${planBody(r, selectButtons, { includeSelect: true })}
-    </div></details></div>`;
+  return planListing({
+    name: planLabel(plan),
+    compare: `<input type="checkbox" data-select="${esc(plan.id)}" aria-label="Compare ${esc(planLabel(plan))}" ${selected.has(plan.id) ? "checked" : ""}>`,
+    action: selectRow(plan),
+    meta: `${esc(tags)}${sv ? ` <span class="tag" title="${esc(sv.detail)}">${sv.year} member survey · ${sv.avg}/100</span>` : ""}${plan.offExchange ? ' <span class="tag">Off-exchange</span>' : ""}${r.kept.length ? ` · ${r.kept.length - r.missing} of ${r.kept.length} provider matches · other matches unknown` : ""}${state.sort === "fit" ? ` · ${matches(r).count}/${matches(r).total} total matches` : ""}${r.help.csr && plan.csr === "unknown" ? ' <span class="tag warn">Silver savings missing</span>' : ""}${quality.borrowed.length && borrowedTotal >= 75 ? ` <span class="tag warn" title="${esc(pricingNote)}">Limited pricing data</span>` : ""}${quality.risk.length ? ' <span class="tag warn">Check drug coverage</span>' : ""}${r.savings.state > 0 ? ` <span class="tag">State savings</span>` : ""}${r.help.csr && plan.csr === "standard" ? ` <span class="tag">Silver ${r.help.csr}</span>` : ""}${r.videoSaves >= 1 ? ` <span class="tag">Video could save ${usd0(r.videoSaves)}</span>` : ""}${approvals.length ? ` <span class="tag warn">Preapproval required · ${approvals.length}</span>` : ""}${unlisted(run).length ? ` <span class="tag unlisted">${unlisted(run).length === 1 ? `${esc(unlisted(run)[0].item.name.split(" ")[0])} not on list` : `${unlisted(run).length} medicines not on list`}</span>` : ""}`,
+    labels: `${r.stores.length ? `<span class="benefit-label${r.listedCount < r.stores.length ? " pending" : ""}">${storeSummary(r)}</span>` : ""}${r.total < r.gross.total ? `<span class="benefit-label">${esc(r.program.name)} · −${usd0(r.gross.total - r.total)} estimated</span>` : highlights.length ? `<span class="benefit-label">${esc(highlights[0].label)}</span>` : ""}`,
+    monthly: r.monthly, care: r.care, sortMonthly: state.sort === "monthly",
+    range: rangeBar({ best: planLeast(r), expected: r.total, worst: r.worst }, scale),
+    body: caution(r) + planBody(r, selectButtons, { includeSelect: true }),
+  });
 }
 
 // ------------------------------------------------------------------------------ page
@@ -3932,7 +3929,7 @@ function resetCareSearch() {
 
 let findView, findToken = 0;
 async function loadFinder(token) {
-  const { createFinder } = await import("./find.js?v=fc1ab16284");
+  const { createFinder } = await import("./find.js?v=07cb7821f4");
   if (token !== findToken || state.mode !== "find") return;
   return findView ??= createFinder({ load, esc, usd, usd0, zips, miles:E.miles, community, pharmacies, storeKey,
     storeStatus, listed, finderMatch, clinicEvidence, offerSave, estimate(id, name, watch) {
@@ -4946,16 +4943,16 @@ function wire() {
   $("pregnant-when").addEventListener("change", (e) => { ui.pregnancyEnded = e.target.value === "ended"; drawChoose(); });
   $("pregnant-age").addEventListener("change", (e) => { ui.pregnantAge = Number(e.target.value); drawChoose(); });
   $("no-federal").addEventListener("change", (e) => { ui.noFederal = e.target.checked; drawChoose(); });
-  $("starters").innerHTML = Object.keys(quick).map((n) => `<button type="button" class="chip big" data-starter="${n}" aria-pressed="false">${n}</button>`).join("") + `<button type="button" class="link" data-clear>Clear all</button>`;
   $("more-examples").onclick = showExamples;
   $("selected-examples").onclick = e => {
     const button = e.target.closest("[data-remove-example]");
     if (button) { toggleStarter(button.dataset.removeExample); $("more-examples").focus({ preventScroll: true }); }
   };
-  $("starters").addEventListener("click", (e) => {
-    const name = e.target.closest("[data-starter]")?.dataset.starter;
-    if (name) toggleStarter(name);
-    if (e.target.closest("[data-clear]")) { state.care = {}; careExamples = new CareExamples({}); drawOptions("choose"); drawChoose(); }
+  app.careStarters($("starters"), Object.keys(quick), name => toggleStarter(name), () => {
+    state.care = {};
+    careExamples = new CareExamples({});
+    drawOptions("choose");
+    drawChoose();
   });
   $("cart").addEventListener("click", (e) => {
     const b = e.target.closest("[data-step]");

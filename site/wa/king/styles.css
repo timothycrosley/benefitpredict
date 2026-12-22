@@ -294,8 +294,8 @@ h2 { font-size: 21px; letter-spacing: -.55px; }
 .toolbar label { display: block; color: var(--muted); font-size: 13px; }
 .toolbar select { display: block; margin-top: 4px; width: 100%; font-size: 14px; color: var(--ink); font-weight: 500; min-height: 40px; padding: 6px; }
 .plan-wrap { position: relative; }
-.plan-wrap input { position: absolute; z-index: 1; left: 13px; top: 14px; margin: 0; min-height: 0; width: 18px; height: 18px; accent-color: var(--brand); }
-.plan-wrap:has(input:checked) .plan { border-color: var(--brand); }
+.plan-wrap > input { position: absolute; z-index: 1; left: 13px; top: 14px; margin: 0; min-height: 0; width: 18px; height: 18px; accent-color: var(--brand); }
+.plan-wrap:has(> input:checked) .plan { border-color: var(--brand); }
 .plan > summary { padding: 13px 30px 13px 42px; position: relative; grid-template-columns: minmax(0,1fr) repeat(5, 74px); font-size: 15px; }
 .plan > summary::after { content: ""; position: absolute; right: 14px; top: 45%; width: 7px; height: 7px; border-right: 2px solid var(--brand); border-bottom: 2px solid var(--brand); transform: rotate(45deg); }
 .plan[open] summary::after { transform: rotate(225deg); }
@@ -619,11 +619,11 @@ dialog:has(.community) { width: min(94%, 640px); }
 #place-types { margin-top: 0; }
 .map-fields { display:flex; flex-wrap:wrap; gap:8px 12px }
 .map-fields label { flex:1 1 96px; min-width:0 }
-.map-fields label:nth-child(2), .map-fields label:nth-child(3) { flex:3 1 200px }
-.map-fields label:nth-child(4) { flex:2 1 160px }
+.map-fields .plan-field, .map-fields .service-field { flex:3 1 200px }
+.map-fields .code-field { flex:2 1 160px }
 .map-fields :is(input,select) { display:block; margin-top:4px; font-weight:400; text-overflow:ellipsis }
 .map-header { display:flex; align-items:center; gap:12px; margin:12px 0; font-size:14px }
-#map-count { margin-right:auto }
+.map-header strong { margin-right:auto }
 .map-grid { display:grid; grid-template-columns:minmax(0,1.8fr) minmax(300px,1fr); gap:16px }
 #map-frame { position:relative; isolation:isolate; overflow:hidden; background:#e5efed; height:500px; border-radius:12px; color:#122f32 }
 #map-base, #map-pins { position:absolute; inset:0 }
@@ -636,9 +636,9 @@ dialog:has(.community) { width: min(94%, 640px); }
 #map-key { margin-top:6px; color:var(--muted) }
 #map-key b:first-of-type { color:var(--brand) }
 #map-key b:nth-of-type(2) { color:var(--owe) }
-#map-list { max-height:530px; overflow:auto; overflow-wrap:anywhere }
+.location-list { max-height:530px; overflow:auto; overflow-wrap:anywhere }
 .map-row { border-bottom:1px solid var(--line) }
-.map-row > button { display:block; text-align:left; width:100%; border:none; background:none; padding:12px; font-size:15px }
+.map-row > .clinicRow { display:block; text-align:left; width:100%; border:none; background:none; padding:12px; font-size:15px }
 .map-row > button:is(:hover,[aria-expanded=true]), .place-detail { background:var(--tint) }
 .map-row > button:focus-visible { outline-offset:-3px }
 .map-row b { float:right; color:var(--brand); margin-left:6px }
@@ -652,12 +652,12 @@ dialog:has(.community) { width: min(94%, 640px); }
 @media(max-width:760px) {
   .map-grid { display:block }
   #map-frame { height:clamp(285px,46vh,420px) }
-  #map-list { max-height:390px }
-  #map-toggle { flex-shrink:0 }
+  .location-list { max-height:390px }
+  .map-header .chip { flex-shrink:0 }
   #map-pane { margin-bottom:12px }
-  .map-fields label:nth-child(2) { flex-basis:56% }
-  .map-fields label:nth-child(3), .map-fields label:nth-child(4) { flex-basis:100% }
-  #find { padding:14px }
+  .map-fields .plan-field { flex-basis:56% }
+  .map-fields .service-field, .map-fields .code-field { flex-basis:100% }
+  .care-directory.panel, #clinicBrowser { padding:14px }
   #place-types .chip { padding-inline:10px }
 }
 @media (max-width: 620px) {

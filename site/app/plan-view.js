@@ -1,5 +1,5 @@
 // Plan prices and labels are independent from their source currency units.
-// All values passed here are dollars. Only the three markup slots accept
+// All values passed here are dollars. Only the markup slots accept
 // trusted component HTML. Text from the plan or issuer must be escaped.
 const dollars = new Intl.NumberFormat("en-US", {
   style: "currency", currency: "USD", maximumFractionDigits: 0,
@@ -99,4 +99,38 @@ export function estimatePlan(host, { select, title, balances, confirm = false, s
     host.querySelector('.have-plan-picker').append(select);
   }
   host.querySelector('.have-plan-foot span').append(balances);
+}
+
+// Both adapters render the same expandable result, including the right-hand
+// price columns. Only component markup can enter the slots. Text from a
+// release goes through escapeText or textContent.
+export function planListing({
+  name, meta, labels = '', monthly, care, annual, range, compare = '', action = '', body = '',
+  annualOnly = false, sortMonthly = false,
+}) {
+  const figure = (label, price, active = false) =>
+    `<div class="fig${active ? ' total' : ''}"><small>${label}</small>${price}</div>`;
+  return `<article class="plan-wrap">
+    ${compare}
+    ${action}
+    <details class="plan"><summary>
+      <div><b>${escapeText(name)}</b><br /><span class="small muted">${meta}</span>${labels}</div>
+      ${figure('Premium/mo', monthly == null ? 'Quote needed' : usd0(monthly), sortMonthly)}
+      ${annualOnly ? figure('Annual', usd0(annual)) : figure('Your care', usd0(care))}
+      ${range ? `<div class="plan-range-row">${range}</div>` : ''}
+    </summary><div class="body">${body}</div></details></article>`;
+}
+
+// Values have already been calculated by the benefit engine. Keep wrapping,
+// signs and order identical for a single service and multi-claim estimates.
+export function claimLines({ title, lines }) {
+  return `<table class="lines">${title ? `<caption>${escapeText(title)}</caption>` : ''}<tbody>
+    ${lines.filter(Boolean).map(([name, value, kind = '']) =>
+      `<tr class="billLine ${kind}"><th scope="row">${escapeText(name)}</th><td><strong>${escapeText(value)}</strong></td></tr>`
+    ).join('')}
+  </tbody></table>`;
+}
+
+export function amountOwed(value) {
+  return `<p class="owe billLine"><span>You could owe</span><strong>${escapeText(value)}</strong></p>`;
 }

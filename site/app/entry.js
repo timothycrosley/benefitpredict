@@ -1,18 +1,26 @@
-import { mount } from './application.js?v=c7d9c3a2bb';
+import { mount } from './application.js?v=202e92af56';
 
 // Every calculator URL starts here. Select capabilities from the source
 // schema on the public page, independent of state or carrier.
 const source = document.body.dataset.source || 'service-book';
 const adapters = {
   'service-book': {
+    directory: {
+      plan: 'map-plan', care: 'map-care', code: 'map-code', query: 'map-query',
+      count: 'map-count', reset: 'map-reset', toggle: 'map-toggle', list: 'map-list',
+    },
     actions: { about: '#about-h', privacy: 'privacy', reset: 'reset', updates: true },
-    load: () => import('../wa/king/app.js?v=a80da01e29'),
+    load: () => import('../wa/king/app.js?v=779e074c24'),
   },
   catalog: {
+    directory: {
+      plan: 'clinicPlan', care: 'clinicCare', code: 'clinicQuery', query: 'clinicLocation',
+      count: 'clinicCount', reset: 'clinicReset', toggle: 'clinicToggle', list: 'clinicList',
+    },
     actions: { privacy: 'privacyLink', reset: 'resetArea' },
     extra: '#extraModes',
     names: { choose: 'results', have: 'estimate', find: 'directory' },
-    load: () => import('../us/national.js?v=0482dff52a'),
+    load: () => import('../us/national.js?v=593fc6f6ef'),
   },
 };
 const adapter = adapters[source];
@@ -28,7 +36,7 @@ const launch = {
 };
 const app = mount({
   extra: adapter.extra && document.querySelector(adapter.extra),
-  names: adapter.names, actions: adapter.actions, launch,
+  names: adapter.names, actions: adapter.actions, directory: adapter.directory, launch,
 });
 // Initial data and saved people must settle before accepting edits. Otherwise
 // an early keystroke could disappear when the adapter restores the household.

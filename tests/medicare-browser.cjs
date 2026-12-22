@@ -34,7 +34,11 @@ const origin = process.env.TEST_ORIGIN || "http://127.0.0.1:8137";
     await page.fill("#coveredAges", "62");
     await page.fill("#size", "2");
     await page.fill("#income", "43000");
-    const premiums = () => page.locator("#cards article .metrics").first().innerText();
+    const premiums = async () => {
+      const first = page.locator("#cards article").first();
+      if (await first.locator(".metrics").isHidden()) await first.locator(".plan > summary").click();
+      return first.locator(".metrics").innerText();
+    };
     const solo = await premiums(),
       savings = await page.innerText("#savings");
     assert.match(savings, /federal credit/i);
