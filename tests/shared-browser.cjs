@@ -193,6 +193,57 @@ async function careExamples(browser) {
   console.log('Equivalent care quantities, reward settings and saved estimates passed');
 }
 
+async function starterOwnership(browser) {
+  const page = await browser.newPage();
+  page.setDefaultTimeout(8000);
+  try {
+    await page.goto(origin + '/tx/harris/');
+    await page.waitForSelector('.best .dot-expected');
+    await page.click('#hh-more > summary');
+    await page.fill('#coveredAges', '66, 42');
+    assert.equal(await page.innerText('#assignment'), '');
+    assert.ok(await page.isVisible('.best .dot-expected'));
+    assert.match(await page.locator('#careMember option').textContent(), /Person 2/);
+    await page.locator('#basket [data-step="1"]').first().click();
+    await page.fill('#coveredAges', '42, 66');
+    assert.match(await page.textContent('#assignment'), /Choose who/);
+    assert.equal(await page.locator('#basket select').first().inputValue(), '');
+    await page.fill('#coveredAges', '42, 42');
+    assert.equal(await page.locator('#basket select').first().inputValue(), '1');
+    assert.ok(await page.isVisible('.best .dot-expected'));
+  } finally { await page.close(); }
+}
+
+async function premiumQuote(browser) {
+  const page = await browser.newPage();
+  page.setDefaultTimeout(8000);
+  try {
+    await page.goto(origin + '/co/denver/');
+    const card = page.locator('#cards article').first();
+    await card.locator('.range-note').waitFor();
+    assert.match(await card.innerText(), /Care costs only/);
+    assert.equal(await page.isVisible('.best'), false);
+    for (const width of [1366, 905, 768, 360]) {
+      await page.setViewportSize({ width, height: 900 });
+      const prices = await card.locator('.metrics dd').evaluateAll(cells => cells
+        .filter(el => /^\$[\d,.]+$/.test(el.innerText))
+        .map(el => {
+          const r = document.createRange();
+          r.selectNodeContents(el);
+          return r.getClientRects().length;
+        }));
+      assert.ok(prices.length >= 2 && prices.every(lines => lines === 1), width + 'px amount wrapped');
+    }
+    const quote = card.locator('[id^=quote-]').first();
+    await quote.locator('input').fill('456.78');
+    await quote.locator('button').click();
+    await page.waitForSelector('.best .dot-expected');
+    assert.match(await page.innerText('.best .rl-least'), /5,481/);
+    assert.match(await page.innerText('.best'), /Your quote/);
+    await checkPrices(page);
+  } finally { await page.close(); }
+}
+
 async function secondaryTools(browser) {
   for (const [route, serviceBook] of [['/wa/king/', true], ['/tx/harris/', false]]) {
     for (const width of [1366, 390]) {
@@ -545,6 +596,8 @@ async function offlineCounty(browser) {
   try {
     await sameCalculator(browser);
     await careExamples(browser);
+    await starterOwnership(browser);
+    await premiumQuote(browser);
     await secondaryTools(browser);
     await guideFailure(browser);
     await offlineCounty(browser);

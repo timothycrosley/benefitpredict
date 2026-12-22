@@ -198,6 +198,9 @@ let quoteFor = () => null;
 let chosenPlan = null;
 // A catalog selection lasts for the current comparison only.
 let enrolledPlan = null;
+// Only a pristine, automatically supplied example follows the first shopper.
+// It must never move a personal quote, edited quantity or reopened care item.
+let starterLines = null;
 let active = 'results',
   priced = [],
   basket = [],
@@ -1630,9 +1633,13 @@ function render() {
   if(mixed && yearNow!==2027) $('coverageMembers').insertAdjacentHTML("beforeend",'<p class="hint">2027 costs cannot be combined with an earlier Marketplace year.</p>');
   householdCosts = mixed && yearNow===2027 ? {extra,partial} : null;
   $('results').classList.toggle('no-enrollees',noShoppers);
+  if (starterLines && (restoring || starterLines.length !== basket.length ||
+      starterLines.some(({ line, qty }, i) => line !== basket[i] || qty !== line.qty || line.member !== 0))) {
+    starterLines = null;
+  }
   // Preserve the original person's index when another member switches coverage.
   const enrolled=shoppers.map(p=>p.i);
-  if (family && priorEnrollees && everyone.every(a=>Number.isInteger(a)&&a>=0&&a<=120) && !restoring) {
+  if (!starterLines && family && priorEnrollees && everyone.every(a=>Number.isInteger(a)&&a>=0&&a<=120) && !restoring) {
     for (const item of basket) {
       const original=item.householdIndex ?? priorEnrollees[item.member??0];
       if(original==null) continue;
@@ -3919,6 +3926,7 @@ async function selectCounty(postal = '') {
         if (name && !restoring && !exampleVisit && !shared && !savedHere(id) && !basket.length && $('scenario').value === '-1') {
           const [, lines] = options.choices.examples.find(([label]) => label === name);
           basket = lines.map(line => ({ ...line, example: name, member: 0 }));
+          starterLines = basket.map(line => ({ line, qty: line.qty }));
           $('scenario').querySelector('[value="-2"]').disabled = false;
           $('scenario').value = '-2';
         }

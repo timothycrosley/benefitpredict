@@ -94,7 +94,7 @@
 }
 .metrics {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
   gap: 12px;
   margin: 14px 0;
 }
@@ -125,14 +125,14 @@
   border-top: 1px solid var(--line);
   font-size: 14px;
 }
-:where(.catalog-fields) details dl div {
+:where(.catalog-fields) details dl:not(.metrics) div {
   display: flex;
   justify-content: space-between;
   gap: 12px;
   padding: 6px 0;
   border-bottom: 1px solid var(--line);
 }
-:where(.catalog-fields) details dd {
+:where(.catalog-fields) details dl:not(.metrics) dd {
   text-align: right;
 }
 :where(.catalog-fields) details a {
