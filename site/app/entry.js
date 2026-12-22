@@ -7,13 +7,13 @@ const adapters = {
   'service-book': {
     modes: '.modes',
     actions: { about: '#about-h', privacy: 'privacy', reset: 'reset', updates: true },
-    load: () => import('../wa/king/app.js?v=47f4e03f32'),
+    load: () => import('../wa/king/app.js?v=62dd6a75f2'),
   },
   catalog: {
     actions: { privacy: 'privacyLink', reset: 'resetArea' },
     modes: '#modes', extra: '#extraModes', host: '#member-editor',
     names: { choose: 'results', have: 'estimate', find: 'directory' },
-    load: () => import('../us/national.js?v=6fcf72254d'),
+    load: () => import('../us/national.js?v=eae87f1cbd'),
   },
 };
 const adapter = adapters[source];

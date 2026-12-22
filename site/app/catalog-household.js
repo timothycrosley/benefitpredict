@@ -1,8 +1,8 @@
-import { householdTransfer } from './transfer.js';
-import { coverageLabels, coverageControl, coverageOrder, coverageLabel } from '../coverage-options.js';
-import { povertyGuideline } from './engine.js';
-import { OPT_OUT, savingAllowed, setRemember, writeHousehold } from './privacy.js';
-import { householdMembers } from '../us/household.js';
+import { householdTransfer } from './transfer.js?v=cc70317374';
+import { coverageLabels, coverageControl, coverageOrder, coverageLabel } from '../coverage-options.js?v=69ef0e95c4';
+import { povertyGuideline } from './engine.js?v=92a9f40a06';
+import { OPT_OUT, savingAllowed, setRemember, writeHousehold } from './privacy.js?v=297f80c86f';
+import { householdMembers } from '../us/household.js?v=1158673b84';
 
 const $ = id => document.getElementById(id);
 const labels = { ...coverageLabels, appleMember: 'Medicaid / CHIP' };
@@ -141,9 +141,6 @@ export function catalogHousehold({ app, household, refresh, restore, customSize,
     $(id).addEventListener('input', () => queueMicrotask(save));
     $(id).addEventListener('change', () => queueMicrotask(save));
   }
-  $('coverageMembers').addEventListener('click', e => {
-    if (e.target.closest('[data-choice]')) save();
-  });
   function privacy() {
     $('remember').checked = savingAllowed();
     $('saveLocal').hidden = !$('remember').checked;
@@ -173,7 +170,7 @@ export function catalogHousehold({ app, household, refresh, restore, customSize,
     $('open-wizard').disabled = true;
     try {
       const [{ openGuidedWizard }, choices] = await Promise.all([
-        import('../wa/king/wizard.js'), examples().catch(() => []),
+        import('../wa/king/wizard.js?v=2350e3a3f8'), examples().catch(() => []),
       ]);
       if (scope !== key) return;
       const starters = {}, items = new Map(), descriptions = {};

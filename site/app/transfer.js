@@ -1,5 +1,5 @@
-import { cancelInstall, prepareInstall, receiveInstall, transferControls } from '../wa/king/household-transfer.js';
-import { savingAllowed } from './privacy.js';
+import { cancelInstall, prepareInstall, receiveInstall, transferControls } from '../wa/king/household-transfer.js?v=9d56303a08';
+import { savingAllowed } from './privacy.js?v=297f80c86f';
 
 // Keys are scoped to one county and the signed payload is bound to this store.
 // Reuse the same encrypted file and one-time key handoff for every release.

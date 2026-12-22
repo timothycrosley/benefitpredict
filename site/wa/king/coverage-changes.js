@@ -1,10 +1,10 @@
-import {cashChanges} from './cash-care.js?v=5faa99f672';
+import {cashChanges} from './cash-care.js?v=bb6bfe7eef';
 // Read both directories from completed county caches. Never compare current
 // selections against saved membership bits or infer coverage from a rate.
 import { applePlan } from './apple-plan.js?v=00d2fc8ec6';
-import { coverage } from './engine.js?v=05c68bf98b';
+import { coverage } from './engine.js?v=82503d48a6';
 import { listed, storeKey } from './pharmacies.js?v=2eb709a13c';
-import { personLabel } from './people.js?v=547957fb8b';
+import { personLabel } from './people.js?v=3ec325017c';
 
 import {cachedCodes,compareWatches} from './saved-care.js?v=9dd965b9ed';
 

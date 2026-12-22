@@ -1,4 +1,4 @@
-import { povertyGuideline, premiumFor, benchmarkCredit, costShare, annualTotal } from '../app/engine.js';
+import { povertyGuideline, premiumFor, benchmarkCredit, costShare, annualTotal } from '../app/engine.js?v=92a9f40a06';
 export { povertyGuideline, premiumFor };
 import tierDocuments from './rx/tiers.mjs';
 

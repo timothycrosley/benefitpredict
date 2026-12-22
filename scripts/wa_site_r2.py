@@ -111,11 +111,19 @@ def _sync_data_base_js(version: str, base: str) -> None:
 
 
 def _refresh_version_hashes() -> None:
-    """Keep ?v= cache-busting hashes in site/wa HTML/JS in sync after data-base.js changes."""
-    for _ in range(6):
+    """Propagate versioned dependency changes to every calculator entry point."""
+    site = SITE_WA.parent
+    assets = sorted([
+        *SITE_WA.rglob("*"), *(site / "app").glob("*.js"),
+        *((site / "us" / file) for file in (
+            "index.html", "national.js", "household.js", "clinic.js", "compare.mjs",
+            "price-map.js", "medicaid.mjs",
+        )),
+    ])
+    for _ in range(16):
         changed = False
-        for path in sorted([*SITE_WA.rglob("*"), *(SITE_WA.parent / "app").glob("*.js")]):
-            if path.suffix not in {".html", ".js"} or not path.is_file():
+        for path in assets:
+            if path.suffix not in {".html", ".js", ".mjs"} or not path.is_file():
                 continue
             text = path.read_text(encoding="utf-8")
 
@@ -126,12 +134,13 @@ def _refresh_version_hashes() -> None:
                     return match.group(0)
                 return f"{quote}{rel}?v={_sha256(target)[:10]}"
 
-            updated = re.sub(r"""(["'])(\.{1,2}/[^"'?]+\.(?:js|css))\?v=[a-zA-Z0-9]+""", repl, text)
+            updated = re.sub(r"""(["'])(\.{1,2}/[^"'?]+\.(?:m?js|css))\?v=[a-zA-Z0-9]+""", repl, text)
             if updated != text:
                 path.write_text(updated, encoding="utf-8")
                 changed = True
         if not changed:
-            break
+            return
+    raise RuntimeError("Versioned calculator asset references did not converge")
 
 
 def remove_bundled() -> None:

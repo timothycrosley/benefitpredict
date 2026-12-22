@@ -2,7 +2,7 @@ import { countyWorker, modules, saveQueue, replaceCounty } from '../../app/offli
 import { medicareUrl } from "../../medicare.js?v=82d0c44bb3";
 import { transferControls, cancelInstall } from './household-transfer.js?v=9d56303a08';
 
-import { reviewDownload, snapshot } from './coverage-changes.js?v=db572f5fc3';
+import { reviewDownload, snapshot } from './coverage-changes.js?v=b4a15c8aaa';
 import { rateMoney, changeText } from './saved-care.js?v=9dd965b9ed';
 import { installGuide } from './install-guide.js?v=fe98db4c06';
 

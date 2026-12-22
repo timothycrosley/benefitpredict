@@ -1,4 +1,4 @@
-import documents from './medicaid-data.mjs';
+import documents from './medicaid-data.mjs?v=ed9e46ae32';
 
 export function regionFor(doc, county) {
   return county && doc.regions?.find(region => region.counties.includes(county));

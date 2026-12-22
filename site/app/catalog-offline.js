@@ -1,5 +1,5 @@
-import { countyWorker, modules, replaceCounty, saveQueue } from './offline.js';
-import { marketplaceRelease, countyCatalog } from './releases.js';
+import { countyWorker, modules, replaceCounty, saveQueue } from './offline.js?v=b466922e8a';
+import { marketplaceRelease, countyCatalog } from './releases.js?v=f735d09798';
 
 // Keep one public county shell. Saving a comparison is a separate, optional
 // action. Never enumerate browser requests to decide what should be saved.

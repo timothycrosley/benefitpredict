@@ -52,17 +52,22 @@ export function scanSetup(slug,status,remembering,complete) {
     button.textContent = 'Cancel scan';
     status.textContent = 'Show the data codes on your computer. Hold steady while they cycle.';
     const accept = collector(slug);
+    // A stationary camera can keep sampling the same blurred module edges.
+    // Vary pixel alignment on misses, still decoding only one frame per tick.
+    const scales = [1, 0.91, 0.8, 0.96];
+    let attempt = 0;
     function scan() {
       if (session!==current) return;
       const {videoWidth:w,videoHeight:h} = video;
       const crop = Math.min(w,h);
       let result;
       if (crop && video.readyState>=2) {
-        const size = Math.min(crop,900);
+        const size = Math.round(Math.min(crop,900) * scales[attempt]);
         if (canvas.width!==size) canvas.width = canvas.height = size;
         ctx.drawImage(video,(w-crop)/2,(h-crop)/2,crop,crop,0,0,size,size);
         try { result = accept(decode(ctx.getImageData(0,0,size,size))); }
         catch { /* A partial or blurred frame is normal while aiming. */ }
+        attempt = result ? 0 : (attempt + 1) % scales.length;
       }
       if (result?.secret) {
         stop('Preparing your Home Screen app…');

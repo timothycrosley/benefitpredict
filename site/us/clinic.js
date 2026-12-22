@@ -1,5 +1,5 @@
-import { clinicCatalog } from './rates.js?v=20';
-import { priceMap } from './price-map.js?v=4';
+import { clinicCatalog } from './rates.js?v=3e1c3df50a';
+import { priceMap } from './price-map.js?v=55309c9652';
 import { distanceFilter, distanceLabel } from './distance.mjs';
 
 const get = (id) => document.getElementById('clinic' + id);
