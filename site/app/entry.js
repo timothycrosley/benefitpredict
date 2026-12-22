@@ -18,7 +18,7 @@ const adapters = {
       count: 'map-count', reset: 'map-reset', toggle: 'map-toggle', list: 'map-list',
     },
     actions: { about: '#about-h', privacy: 'privacy', reset: 'reset', updates: true },
-    load: () => import('../wa/king/app.js?v=3a0f792744'),
+    load: () => import('../wa/king/app.js?v=27fc24fc08'),
   },
   catalog: {
     directory: {

@@ -679,16 +679,22 @@ function drawOptions(where) {
         || ((b.kind === "curated" ? 1 : 0) - (a.kind === "curated" ? 1 : 0))
         || a.label.localeCompare(b.label)
     );
-    if (combined.length) {
-      list.innerHTML = combined.map(row => row.html).join("");
-    } else {
-      list.innerHTML = `<li class="muted small">Nothing matches “${esc(query)}” yet. Try a shorter search or browse categories.</li>`;
-    }
+    let nextHtml = combined.length
+      ? combined.map(row => row.html).join("")
+      : `<li class="muted small">Nothing matches “${esc(query)}” yet. Try a shorter search or browse categories.</li>`;
     if (!program && /vaccin|immuni[sz]|flu shot|travel shot|shingles shot|tetanus shot/i.test(query)) {
-      list.insertAdjacentHTML("afterbegin", '<li><button type="button" class="link" data-guide="highlights" data-topic="vaccin">View published vaccine benefits →</button></li>');
+      nextHtml = '<li><button type="button" class="link" data-guide="highlights" data-topic="vaccin">View published vaccine benefits →</button></li>' + nextHtml;
+    }
+    if (list._renderedHtml !== nextHtml) {
+      list._renderedHtml = nextHtml;
+      list.innerHTML = nextHtml;
     }
   } else {
-    list.innerHTML = found.length ? found.map(renderCuratedRow).join("") : "";
+    const nextHtml = found.length ? found.map(renderCuratedRow).join("") : "";
+    if (list._renderedHtml !== nextHtml) {
+      list._renderedHtml = nextHtml;
+      list.innerHTML = nextHtml;
+    }
   }
   const count = list.querySelectorAll("button").length;
   feedback.querySelector("[role=status]").textContent = query ? plural(count, "result") : "";
