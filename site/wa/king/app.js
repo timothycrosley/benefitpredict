@@ -98,7 +98,7 @@ let state = {
   family: cleanFamily(null, {}), people: [createPerson({ id: "p1", age: 40 }, 0)], activePersonId: "p1", ages: "40", income: "", size: 1, care: { ...quick["Mostly healthy"] }, keep: [], travel: [], listedOnly: false, includeFinders: false, sort: "total", metal: "", market: "", insurer: "", hsaOnly: false, level: "mid",
 };
 // Session controls. Only the pregnancy selection can be saved locally.
-const ui = { group: { have: "", choose: "" }, query: { have: "", choose: "" }, clinicQuery: "", miles: "", moreClinics: 0, morePlans: false, keepQuery: "", keepAll: true, noFederal: false, pregnant: false, pregnantAge: null, pregnancyEnded: false, apple: "", chooseGroup: "", travelOpen: false, filtersOpen: false, codeLookup: null, mapCode: "", rcSearch: { loading: false, results: [], error: "", query: "" }, rcRate: null, rankedTop: null, userPickedPlans: new Set() };
+const ui = { group: { have: "", choose: "" }, query: { have: "", choose: "" }, clinicQuery: "", miles: "", moreClinics: 0, morePlans: false, keepQuery: "", keepAll: true, noFederal: false, pregnant: false, pregnantAge: null, pregnancyEnded: false, apple: "", chooseGroup: "", travelOpen: false, filtersOpen: false, codeLookup: null, mapCode: "", rcSearch: { loading: false, results: [], error: "", query: "" }, rcRate: null, rankedTop: null, userPickedPlans: new Map() };
 const codeReader = createCodeReader({ local: ["localhost", "127.0.0.1"].includes(location.hostname) });
 let curatedCodes = new Set();
 const parseMapCode = text => parseCodeQuery(String(text || "").split("·")[0]);
@@ -980,9 +980,14 @@ function applyActivePersonPlan() {
     }
   } else if (person.coverage === "market") {
     ui.apple = "";
+    const picked = ui.userPickedPlans.get(person.id);
+    if (picked && planById(picked.plan, picked.year)) {
+      state.year = picked.year;
+    }
     const p = personProgressForYear(person, state.year);
     state.mine[state.year] = {
       ...mine(state.year),
+      ...(picked && planById(picked.plan, state.year) ? { plan: picked.plan, csr: picked.csr || "" } : {}),
       paid: p.paid || 0,
       met: p.met ?? null,
       rxDeductible: p.rxDeductible || 0,
@@ -4427,11 +4432,11 @@ function wire() {
     }
   }
   $("plan").addEventListener("change", e => {
-    ui.userPickedPlans.add(currentPerson().id);
     ui.apple = appleId(e.target.value);
     const person = currentPerson();
     if (!ui.apple) {
       changePlan(e.target.value);
+      ui.userPickedPlans.set(person.id, { plan: e.target.value, year: state.year, csr: mine().csr || "" });
       if (person.selectedPlan) {
         person.selectedPlan = { kind: "market", id: e.target.value, year: state.year, csr: mine().csr || "" };
       }
@@ -4616,10 +4621,14 @@ function wire() {
     } else $("year-note").textContent = "";
     fillInputs();
   }
-  $("map-year").onchange = e => { ui.userPickedPlans.add(currentPerson().id); changeYear(Number(e.target.value)); drawFind(); };
+  $("map-year").onchange = e => {
+    changeYear(Number(e.target.value));
+    ui.userPickedPlans.set(currentPerson().id, { plan: myPlan().plan.id, year: state.year, csr: mine().csr || "" });
+    drawFind();
+  };
   $("map-plan").onchange = e => {
-    ui.userPickedPlans.add(currentPerson().id);
     changePlan(e.target.value);
+    ui.userPickedPlans.set(currentPerson().id, { plan: e.target.value, year: state.year, csr: mine().csr || "" });
     drawFind();
   };
   $("map-care").onchange = e => {

@@ -109,8 +109,15 @@ function countyNetwork() {
       }
     }));
 }
+let ambetterStandalone = false;
 document.addEventListener('open-ambetter', async (event) => {
   const origin = event.target;
+  const from2027Only = is2027EstimateFirst(yearNow) && !showHistorical2026;
+  if (from2027Only) {
+    ambetterStandalone = true;
+    $('workspace').classList.add('ambetter-only');
+    $('workspace').hidden = false;
+  }
   placeTab('All facilities');
   mode('directory');
   const panel = await countyNetwork();
@@ -125,6 +132,11 @@ document.addEventListener('open-ambetter', async (event) => {
   const back = element('button', 'Back to the 2027 comparison', 'secondary');
   back.onclick = () => {
     mode('results');
+    if (ambetterStandalone) {
+      ambetterStandalone = false;
+      $('workspace').classList.remove('ambetter-only');
+      if (is2027EstimateFirst(yearNow) && !showHistorical2026) $('workspace').hidden = true;
+    }
     origin.focus();
     origin.scrollIntoView({ block: 'center' });
     back.remove();
@@ -320,6 +332,8 @@ function resetLocation() {
   $('standardDesigns').hidden = true;
   $('standardDesigns').querySelector('div').replaceChildren();
   showHistorical2026 = false;
+  ambetterStandalone = false;
+  $('workspace').classList.remove('ambetter-only');
   $('historicalGate').hidden = true;
   benefitQuery.value = '';
   $('prevention').open = $('filing').open = false;
@@ -1235,6 +1249,8 @@ function card(
 function hide(message) {
   $('findPharmacy').hidden = true;
   $('saveLocal').disabled = true;
+  ambetterStandalone = false;
+  $('workspace').classList.remove('ambetter-only');
   $('workspace').hidden = true;
   $('historicalGate').hidden = true;
   $('status').textContent = message;
@@ -1608,7 +1624,11 @@ function render() {
   if (restoring) showHistorical2026 = true;
   priced = local;
   const hideFor2027First = syncHistoricalGate(yearNow);
-  $('workspace').hidden = hideFor2027First;
+  if (!hideFor2027First) {
+    ambetterStandalone = false;
+    $('workspace').classList.remove('ambetter-only');
+  }
+  $('workspace').hidden = hideFor2027First && !ambetterStandalone;
   $('findPharmacy').hidden = hideFor2027First;
   $('saveLocal').disabled = hideFor2027First || (!local.length && !noShoppers) || restoring || error;
   $('modes').querySelector('.modeFull').textContent = 'Compare ' + yearNow + ' plans';
@@ -3281,6 +3301,8 @@ $('standardDesigns').ontoggle = loadStandardDesigns;
 
 $('toggleHistorical').onclick = () => {
   showHistorical2026 = !showHistorical2026;
+  ambetterStandalone = false;
+  $('workspace').classList.remove('ambetter-only');
   const hideFor2027First = syncHistoricalGate(yearNow);
   $('workspace').hidden = hideFor2027First;
   $('findPharmacy').hidden = hideFor2027First;

@@ -1396,3 +1396,7 @@ button.clinicRow:hover { background:var(--tint); }
 #results.no-enrollees :is(#planResults,#expectedPanel,#keepPanel,#filters,#compareJumps,#tierField,#household,#presets) {display:none}
 .historical-gate { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 16px; margin:12px 0; }
 .historical-gate p { margin:0; flex:1 1 280px; }
+#workspace.ambetter-only #placeTypes,
+#workspace.ambetter-only #clinicBrowser,
+#workspace.ambetter-only #directoryBrowse > .panel > :not(#designNetwork):not(h2),
+#workspace.ambetter-only #directoryBrowse > :not(.panel) { display:none; }
