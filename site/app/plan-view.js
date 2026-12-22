@@ -60,3 +60,43 @@ export function rangeBar({ best, expected, worst, unbounded = false }, scale, { 
     </div>` : ""}
   </div>`;
 }
+
+// Slots accept markup built by the caller. The sort and count arguments
+// describe the same controls whether the backing release is mutable or static.
+export function planControls({ count, sort, options, actions, filters, activeFilterCount = 0, filtersOpen = false }) {
+  return `<section class="plan-controls${filtersOpen ? ' is-open' : ''}" aria-label="Filter and compare plans">
+    <div class="plan-controls-bar">
+      <div class="plan-controls-left">
+        <h2 id="count" aria-live="polite">${count} ${count === 1 ? 'plan' : 'plans'}</h2>
+        <select id="sort" class="inline-sort" aria-label="Sort plans">${options.map(([value, label]) =>
+          `<option value="${escapeText(value)}" ${sort === value ? "selected" : ""}>${escapeText(label)}</option>`).join('')}</select>
+        <button type="button" class="filter-toggle-btn${activeFilterCount ? ' has-active' : ''}" id="toggle-filters" aria-expanded="${filtersOpen}" aria-controls="filters-drawer">Filters <span class="filter-badge"${activeFilterCount ? '' : ' hidden'}>${activeFilterCount}</span><span aria-hidden="true">${filtersOpen ? '▴' : '▾'}</span></button>
+      </div>
+      <div class="rank-actions">${actions}</div>
+    </div>
+    <div class="filters-drawer" id="filters-drawer"${filtersOpen ? '' : ' hidden'}>${filters}</div>
+  </section>`;
+}
+
+export function priceLegend(scale, rewards = false) {
+  return `<div class="range-scale-key"><span>Scale: <b>${usd0(scale.min)}</b></span><span class="range-legend"><span><i class="rl-dot dot-best" aria-hidden="true"></i> ${rewards ? "Least (premiums − rewards)" : "Least (premiums)"}</span><span><i class="rl-dot dot-expected" aria-hidden="true"></i> ${rewards ? "Estimated (after rewards)" : "Estimated (+ care)"}</span><span><i class="rl-dot dot-worst" aria-hidden="true"></i> ${rewards ? "Most (after rewards)" : "Most (out-of-pocket max)"}</span></span><span><b>${usd0(scale.max)}</b></span></div>`;
+}
+
+// Preserve the live selector and its event handlers across updates. Only
+// service-specific balances, titles and available actions come from the caller.
+export function estimatePlan(host, { select, title, balances, confirm = false, selected = false }) {
+  host.innerHTML = `
+    ${select ? '<div class="have-plan-picker"></div>' : `<strong>${escapeText(title)}</strong>`}
+    <div class="have-plan-foot">
+      <button type="button" class="link" data-track-care>Track care</button>
+      <span class="small muted"></span>
+      ${confirm ? '<button type="button" class="link" data-confirm-plan>Use this plan</button>' : ''}
+      <button type="button" class="link" data-open-plan>${selected ? 'Plan overview &amp; spending →' : 'Shop for plans →'}</button>
+    </div>`;
+  if (select) {
+    select.className = 'have-plan-select';
+    select.setAttribute('aria-label', 'Switch plan for estimate');
+    host.querySelector('.have-plan-picker').append(select);
+  }
+  host.querySelector('.have-plan-foot span').append(balances);
+}

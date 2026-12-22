@@ -7,25 +7,15 @@
     <title>Compare US marketplace plans · BenefitPredict</title>
     <link rel="icon" href="../wa/king/mark.svg" />
     <link rel="stylesheet" href="../wa/king/styles.css?v=4da15f4110" />
-    <link rel="stylesheet" href="../wa/king/family.css?v=28b771981b" />
-    <link rel="stylesheet" href="./national.css?v=87941c4c40" />
+    <link rel="stylesheet" href="../wa/king/family.css?v=e8c11d6e4b" />
+    <link rel="stylesheet" href="./national.css?v=13b577ab46" />
     <link rel="stylesheet" href="../counties.css?v=8238d5e495" />
-    <script type="module" src="../app/entry.js?v=aeab8d9dc3"></script>
+    <script type="module" src="../app/entry.js?v=d7fb5de199"></script>
+    <link rel="stylesheet" href="../app/layout.css?v=ee2729d964" />
   </head>
   <body data-source="catalog">
-    <header class="top">
-      <div class="wrap">
-        <p class="brand">
-          <a href="../"><img src="../wa/king/mark.svg" alt="" width="34" height="34" />BenefitPredict</a>
-        </p>
-        <span id="workspace-actions" hidden></span>
-      </div>
-    </header>
-    <main>
-      <div class="intro" id="calculator-hero">
-        <div class="wrap">
-          <img id="stateArt" width="800" height="245" alt="" hidden />
-          <div class="areaHeading">
+    <div id="calculator-slots" hidden>
+      <div id="county-info">
             <div class="eyebrow" id="locationLabel">US marketplace · Cost estimator</div>
           <div id="areaSelectors">
             <label
@@ -43,10 +33,7 @@
             /></label>
           </div>
             <span id="builtDate" hidden></span>
-            <button type="button" id="toggle-hero" class="hero-toggle" aria-expanded="true" aria-controls="household-bar" hidden>Collapse banner ▴</button>
-          </div>
-          <h1 id="introTitle">What could a year of coverage cost?</h1>
-          <p id="introCopy">Compare plans, estimate care costs, and find local providers.</p>
+      </div>
           <div id="zipPicker" hidden>
             <button type="button" id="zipToggle" class="link" aria-controls="zipSuggestions" hidden>Browse ZIPs</button>
             <div id="zipSuggestions" hidden>
@@ -57,136 +44,73 @@
               <p id="zipSource"></p>
             </div>
           </div>
-          <section id="household-bar" class="household-bar" aria-label="Household income" hidden>
-            <div id="income-row"></div>
-            <div class="hh-bar-foot">
-              <button type="button" class="link" id="other-household">Household size and savings</button>
-              <span class="small" id="market-help"></span>
-            </div>
-          </section>
-        </div>
+        <p class="note" id="householdError" role="alert" hidden></p>
+      <div class="hh-bar-foot">
+            <details id="hh-more" class="hh-less-common">
+              <summary>Less common situations <span class="muted small">(tax household size, coverage and savings)</span></summary>
+              <p id="market-help" class="small"></p>
+              <div class="catalog-fields">
+                <div class="inputs" id="householdInputs">
+                  <div class="field" id="coveredField">
+                    <label for="coveredAges">Household ages</label>
+                    <input id="coveredAges" value="40" placeholder="40, 38, 6" autocomplete="off" aria-describedby="agesHint householdError" />
+                    <p class="hint" id="agesHint">At coverage start, comma-separated</p>
+                    <input type="hidden" id="ages" />
+                  </div>
+                  <div class="field" id="adultField" hidden>
+                    <label for="age">Your age at start</label>
+                    <input id="age" type="number" min="18" max="120" value="40" required aria-describedby="householdError" />
+                  </div>
+                  <div class="field" id="sizeField">
+                    <label for="size">Household size</label>
+                    <input id="size" type="number" min="1" max="99" inputmode="numeric" aria-describedby="sizeHint householdError" />
+                    <p class="hint" id="sizeHint">People on your tax return</p>
+                  </div>
+                </div>
+                <details id="household">
+                  <summary>Household &amp; savings</summary>
+                  <label class="check"
+                    ><input type="checkbox" id="aid" /><span id="aidLabel"
+                      >Estimate federal savings</span
+                    ></label
+                  >
+                  <p class="hint">Entering income turns on the savings estimate. Use it only if everyone enrolling is eligible for marketplace help. Medicaid, CHIP, Medicare, employer coverage and state programs can change eligibility.</p>
+                </details>
+              </div>
+            </details>
+        <div class="hh-examples-row small"><span id="householdDemo" class="muted">Example for one 40-year-old. </span><details id="profiles">
+                    <summary>Try an example ↗</summary>
+                    <p>Opens a new tab with sample ages and care. Your entries stay here.</p>
+                    <div></div>
+                  </details></div>
       </div>
-      <div class="wrap" id="member-editor" hidden></div>
-      <dialog id="modal" aria-labelledby="modal-title">
-        <form method="dialog"><h2 id="modal-title"></h2><button aria-label="Close">×</button></form>
-        <div id="modal-content"></div>
-      </dialog>
-      <div id="toolBar">
-        <div class="wrap">
-          <nav id="modes" aria-label="Plan tools">
-          </nav>
-        </div>
-      </div>
-      <div class="wrap">
+    </div>
+    <main class="wrap" id="calculator">
         <section id="countyPrompt" aria-label="Choose your home county or area" hidden>
           <p id="countyNote">Choose your home county or area to explore marketplace plans, care costs and local provider data where available.</p>
           <nav class="directory" id="countyDirectory" aria-label="Counties and equivalent areas"></nav>
         </section>
-        <div class="areaActions">
-          <nav id="extraModes" aria-label="More plan tools">
-            <button data-mode="medicines"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12 12 4a5.66 5.66 0 0 1 8 8l-8 8a5.66 5.66 0 0 1-8-8ZM8 8l8 8"/></svg><span class="modeFull">Check prescriptions</span><span class="modeShort">Prescriptions</span></button>
-            <button data-mode="guide"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 2h9l5 5v15H5zM14 2v6h5M9 12h6m-6 5h6"/></svg><span class="modeFull">Plan documents</span><span class="modeShort">Plan documents</span></button>
-          </nav>
-          <button id="findPharmacy" class="link" hidden>Find pharmacies</button>
-          <button type="button" class="link" id="browseCounties" aria-expanded="false" aria-controls="countyPrompt" hidden>Browse counties</button>
-        <details id="saved">
-          <summary>Save or reopen</summary>
-          <label class="check"><input type="checkbox" id="remember"> Remember my details on this device</label>
-          <p class="small">Names, ages, income and coverage stay in this browser for this county. Switch off to remove saved households and comparisons across counties. Anyone using this browser profile could see saved entries.</p>
-          <button class="link" id="forget" type="button">Remove saved details</button>
-          <p class="small">
-            Calculations run in this browser. You can save one comparison on this device, including household details, income and pregnancy details
-            entered in the Medicaid guide, coverage, premiums, expected care, medicines, provider choices and selected plans.
-            Anyone using this browser profile can reopen it. Avoid shared devices.
-          </p>
-          <p class="small">
-            Save again after making changes. HSA inputs, bill details and searches stay out of the saved
-            comparison.
-          </p>
-          <button id="saveLocal" disabled>Save on this device</button>
-          <button id="openLocal" class="secondary" hidden>Open saved comparison</button>
-          <button id="eraseLocal" class="secondary" hidden>Delete saved copy</button>
-          <details id="offline-area" hidden>
-            <summary>Save this county for offline use</summary>
-            <p class="small">Save the public calculator and plan catalog for this area on this device. Reopen this county link to use the saved year. Anyone using this browser can see the area. Save again to refresh. Provider lookups, maps, optional benefits and new prices can require a connection. To keep specific estimates, save a plan under Estimate costs.</p>
-            <button type="button" data-save-area>Save or update this area</button>
-            <button type="button" data-remove-area class="secondary" hidden>Remove offline area</button>
-            <p role="status" class="small"></p>
-          </details>
-          <details id="transfer-household" hidden>
-            <summary>Transfer household or add to Home Screen</summary>
-            <p>Save household details for this county only. Anyone with the file and key can read them. Store them separately. The file excludes estimates and bill details.</p>
-            <button type="button" data-backup>Export encrypted household</button>
-            <label hidden>Transfer key<input data-secret readonly autocomplete="off"></label>
-            <label>Household file<input type="file" data-file accept=".bp"></label>
-            <label>Transfer key<input type="password" data-unlock autocomplete="off"></label>
-            <button type="button" data-restore>Import household</button>
-            <p>Automatic setup puts an encrypted copy in the Home Screen launch link, which may persist or sync. A separate key expires after ten minutes. Open the app promptly on this device. Use an encrypted file if automatic setup fails. For offline estimates, also save a plan under Estimate costs.</p>
-            <button type="button" data-prepare>Prepare automatic setup</button>
-            <p class="hint" role="status"></p>
-          </details>
-          <p id="saveStatus" role="status"></p>
-        </details>
-        </div>
         <p id="sharedStatus" role="status" class="info" hidden></p>
-        <details id="currentPremiums" class="panel" hidden>
+        <details id="currentPremiums" class="panel catalog-fields" hidden>
           <summary>2027 premium estimates</summary>
           <div></div>
         </details>
-        <details id="standardDesigns" class="panel" hidden>
+        <details id="standardDesigns" class="panel catalog-fields" hidden>
           <summary>2027 county information</summary>
           <div></div>
         </details>
-        <p id="year" hidden></p>
+        <div id="year-slot"><p id="year" hidden></p></div>
         <div id="historicalGate" class="panel historical-gate" hidden>
           <p class="small" id="historicalGateNote">2027 estimates are shown above. Full 2027 marketplace plan files are not yet published here for this state.</p>
           <button type="button" id="toggleHistorical" class="secondary">Show 2026 plans (last year, for reference)</button>
         </div>
-        <details id="medicaidPlans" class="panel" hidden></details>
-        <details id="stateHelp" class="panel" hidden></details>
         <p id="release-note" class="note" role="status" hidden></p>
         <p id="status" role="status">Loading state directory…</p>
         <noscript>Enable JavaScript to compare plans.</noscript>
-        <div id="workspace" hidden>
+        <div id="workspace" class="workspace" hidden>
 
           <section id="estimate" hidden aria-label="Estimate care costs">
-            <div class="billControls">
-              <section class="panel">
-                <div class="bar"><h2>Your plan</h2><strong id="billYear"></strong></div>
-                <label>Marketplace plan<select id="billPlan"></select></label>
-                <div id="spending">
-                  <label for="paid">You've paid this year</label>
-                  <div class="money">
-                    <input id="paid" type="number" inputmode="decimal" min="0" step=".01"
-                      placeholder="0" aria-describedby="paidHint" />
-                  </div>
-                  <p class="hint" id="paidHint">For one person’s covered care, including copays. Exclude premiums.</p>
-                  <p id="spendingError" class="note" role="alert" hidden></p>
-                  <div id="beforeBalances" class="standing" aria-live="polite"></div>
-                  <details id="metField">
-                    <summary>My deductible shows a different amount</summary>
-                    <div class="met">
-                      <label for="met">Deductible met so far</label>
-                      <div class="money">
-                        <input id="met" type="number" inputmode="decimal" min="0" step=".01"
-                          aria-describedby="metHint" />
-                      </div>
-                      <p class="hint" id="metHint"></p>
-                    </div>
-                  </details>
-                </div>
-                <div id="localReferences" hidden></div>
-                <details hidden id="hospitalPrices"></details>
-                <details id="offlineTools">
-                  <summary>Use this plan offline</summary>
-                  <p class="small">Save this plan, year and area for offline use. Services without benefit details show allowed prices only. Includes matching provider prices where available, price examples and the selected benefit variant, which may reflect savings or family coverage. Excludes spending, searches, income and ages. Anyone with the file or access to this browser can see the plan and area.</p>
-                  <p class="small">Save on this device, then open the offline app to add it to your home screen. Download a file for a backup or another device. Refresh the snapshot by exporting again.</p>
-                  <button type="button" class="btn" data-offline="save">Save on this device</button>
-                  <button type="button" class="btn secondary" data-offline="download">Download HTML file</button>
-                  <p class="small" role="status" id="offlineStatus"></p>
-                  <a class="small" href="/offline/">Open offline app &amp; saved plans</a>
-                </details>
-              </section>
+            <div class="billControls catalog-fields">
               <section class="panel" id="billPicker">
                 <h2>Choose care</h2>
                 <details id="unit-prices">
@@ -267,8 +191,47 @@
                   </div>
                 </div>
               </section>
+              <section class="panel">
+                <h2>Track care</h2>
+                <div id="spending">
+                  <label for="paid">You've paid this year</label>
+                  <div class="money">
+                    <input id="paid" type="number" inputmode="decimal" min="0" step=".01"
+                      placeholder="0" aria-describedby="paidHint" />
+                  </div>
+                  <p class="hint" id="paidHint">For one person’s covered care, including copays. Exclude premiums.</p>
+                  <p id="spendingError" class="note" role="alert" hidden></p>
+                  <div id="beforeBalances" class="standing" aria-live="polite"></div>
+                  <details id="metField">
+                    <summary>My deductible shows a different amount</summary>
+                    <div class="met">
+                      <label for="met">Deductible met so far</label>
+                      <div class="money">
+                        <input id="met" type="number" inputmode="decimal" min="0" step=".01"
+                          aria-describedby="metHint" />
+                      </div>
+                      <p class="hint" id="metHint"></p>
+                    </div>
+                  </details>
+                </div>
+                <div id="localReferences" hidden></div>
+                <details hidden id="hospitalPrices"></details>
+                <details id="offlineTools">
+                  <summary>Use this plan offline</summary>
+                  <p class="small">Save this plan, year and area for offline use. Services without benefit details show allowed prices only. Includes matching provider prices where available, price examples and the selected benefit variant, which may reflect savings or family coverage. Excludes spending, searches, income and ages. Anyone with the file or access to this browser can see the plan and area.</p>
+                  <p class="small">Save on this device, then open the offline app to add it to your home screen. Download a file for a backup or another device. Refresh the snapshot by exporting again.</p>
+                  <button type="button" class="btn" data-offline="save">Save on this device</button>
+                  <button type="button" class="btn secondary" data-offline="download">Download HTML file</button>
+                  <p class="small" role="status" id="offlineStatus"></p>
+                  <a class="small" href="/offline/">Open offline app &amp; saved plans</a>
+                </details>
+              </section>
             </div>
             <div class="billResults">
+              <div id="have-plan-summary" class="have-plan-summary" aria-label="Active plan">
+                <select id="billPlan"></select><span id="billYear"></span>
+              </div>
+              <div class="catalog-fields">
               <section class="eob" id="billReceipt" tabindex="-1">
                 <span class="billBadge">Estimate only</span>
                 <h2 id="billHeading">Estimated cost</h2>
@@ -391,6 +354,7 @@
                 <button id="billHelp" class="secondary">Question a bill or denial</button>
               </section>
             </div>
+            </div>
           </section>
           <section id="directory" hidden aria-label="Find care and map">
             <div id="placeTypes" class="chips" role="group" aria-label="Places">
@@ -401,7 +365,7 @@
               <button class="chip" data-kind="Health center">Community clinics</button>
               <button class="chip" data-kind="All facilities">All facilities</button>
             </div>
-            <section id="clinicBrowser" class="panel" aria-label="Compare local prices" hidden>
+            <section id="clinicBrowser" class="panel catalog-fields" aria-label="Compare local prices" hidden>
               <h2>Compare local prices <span id="clinicYear"></span></h2>
               <p id="clinicNotice" role="status"></p>
               <div id="clinicContents" hidden>
@@ -426,7 +390,7 @@
               </div>
               <button id="clinicEstimate" class="secondary">Estimate care costs</button>
             </section>
-            <div id="directoryBrowse" class="toolSplit">
+            <div id="directoryBrowse" class="toolSplit catalog-fields">
             <div class="panel">
               <h2>Find local care</h2>
               <div id="designNetwork"></div>
@@ -508,7 +472,7 @@
             </div>
             </div>
           </section>
-          <section id="medicines" class="toolSplit" hidden aria-label="Check prescriptions">
+          <section id="medicines" class="toolSplit catalog-fields" hidden aria-label="Check prescriptions">
             <div class="panel">
               <h2>Find a prescription</h2>
               <label
@@ -531,7 +495,7 @@
               <div id="drugPlans"></div>
             </div>
           </section>
-          <section id="guide" class="toolSplit" hidden aria-label="Plan documents">
+          <section id="guide" class="toolSplit catalog-fields" hidden aria-label="Plan documents">
             <div class="panel">
               <h2>Plan benefits and documents</h2>
               <label>Plan to check<select id="guidePlan"></select></label>
@@ -567,44 +531,143 @@
               </details>
             </div>
           </section>
-          <div id="results">
-            <nav id="compareJumps" aria-label="Jump to comparison section">
-              <button data-jump="householdPanel">Household</button>
-              <button data-jump="expectedPanel">Care</button>
-              <button data-jump="keepPanel">Network</button>
-              <button data-jump="planResults">Plans</button>
-              <button data-jump="filters">Filters</button>
-            </nav>
+          <div id="results" hidden>
             <div class="controls">
-              <section id="householdPanel" class="panel">
-                <h2><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a7 7 0 0 1 14 0v2M16 3a4 4 0 0 1 0 8m1 2a7 7 0 0 1 5 6v2"/></svg>Your household</h2>
-                <div class="start-here small">
-                  <span id="householdDemo">Example for one 40-year-old. </span>Enter your household and care to compare premiums plus bills.
-                  <details id="profiles">
-                    <summary>Try an example ↗</summary>
-                    <p>Opens a new tab with sample ages and care. Your entries stay here.</p>
-                    <div></div>
+              <section id="expectedPanel" class="panel catalog-fields">
+                <h2><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3H3v6a5 5 0 0 0 10 0V3h-3M8 14v2a6 6 0 0 0 12 0v-3"/><circle cx="20" cy="10" r="3"/></svg><span id="expectedTitle">Expected care</span><span id="itemCount" class="count" hidden></span><span id="care-summary" class="editor-summary"></span></h2>
+                <label
+                  >Care example<select id="scenario">
+                    <option value="-1">Premiums only</option>
+                    <option value="-2" disabled>My expected care</option>
+                    <option value="0">Having a baby</option>
+                    <option value="1">Managing diabetes</option>
+                    <option value="2">A simple fracture</option>
+                  </select></label
+                >
+                <p id="description" class="hint"></p>
+                <div id="quickCare" role="group" aria-label="Add care examples" hidden></div>
+                <p id="quickStatus" role="status"></p>
+                <div id="scenarioChoices" role="group" aria-label="Browse care"><p class="small">Find visits, tests and examples to add to your year.</p></div>
+                <div id="rewardOption" hidden>
+                  <label class="check"
+                    ><input type="checkbox" id="rewards" autocomplete="off" /> Include rewards in my yearly
+                    estimate</label
+                  >
+                  <p class="hint" id="rewardHint"></p>
+                  <details>
+                    <summary>How rewards affect the comparison</summary>
+                    <p>
+                      Assumes every enrolled adult qualifies for and completes all activities. We subtract the
+                      estimated value from annual costs, down to $0. Premiums, deductibles and care prices
+                      stay the same.
+                    </p>
+                    <p>
+                      Rewards may be restricted cards or points. Check each program’s rules, deadlines and
+                      availability before relying on it. We count only the programs listed here. Others may
+                      exist.
+                    </p>
+                    <div id="rewardSources"></div>
                   </details>
                 </div>
-                <div class="inputs" id="householdInputs">
-                  <div class="field" id="coveredField">
-                    <label for="coveredAges">Household ages</label>
-                    <input id="coveredAges" value="40" placeholder="40, 38, 6" autocomplete="off" aria-describedby="agesHint householdError" />
-                    <p class="hint" id="agesHint">At coverage start, comma-separated</p>
-                    <input type="hidden" id="ages" />
-                  </div>
-                  <div class="field" id="adultField" hidden>
-                    <label for="age">Your age at start</label>
-                    <input id="age" type="number" min="18" max="120" value="40" required aria-describedby="householdError" />
-                  </div>
-                  <div class="field" id="sizeField">
-                    <label for="size">Household size</label>
-                    <input id="size" type="number" min="1" max="99" inputmode="numeric" aria-describedby="sizeHint householdError" />
-                    <p class="hint" id="sizeHint">People on your tax return</p>
-                  </div>
+                <div id="babyGuide" hidden>
+                  <p class="hint">
+                    Pregnancy can change Medicaid or CHIP eligibility during the year.
+                    <a
+                      href="https://www.healthcare.gov/what-if-im-pregnant-or-plan-to-get-pregnant/"
+                      target="_blank"
+                      rel="noopener"
+                      >Coverage can continue after birth ↗</a
+                    >.
+                  </p>
+                  <button type="button" id="checkFamily">Check pregnancy income guidelines</button>
                 </div>
+                <div id="videoOption" hidden>
+                  <label class="check"
+                    ><input type="checkbox" id="video" autocomplete="off" /> I’d use eligible $0 video
+                    visits</label
+                  >
+                  <p class="hint">
+                    Applies to My expected care only. Assumes eligible primary, urgent or mental health visits
+                    use the provider shown on each plan. Other specialists, in-person tests and procedures
+                    keep their usual prices.
+                  </p>
+                </div>
+                <p id="videoMissing" class="hint" hidden>
+                  Video benefits could not load. Estimates use office prices.
+                </p>
+                <p class="small">Uses base rates before tobacco charges.</p>
+                <details id="presets" hidden>
+                  <summary>Add visits, tests or care examples</summary>
+                  <div class="careFields">
+                    <label id="careMemberField" hidden
+                      >Who needs care?<select id="careMember"></select
+                    ></label>
+                    <label
+                      >Browse<select id="careCategory">
+                        <option value="">All care</option>
+                        <option value="examples">Care examples</option>
+                        <option value="single">Individual services</option>
+                      </select></label
+                    >
+                  </div>
+                  <label
+                    >Find care or a billing code<input
+                      type="search"
+                      id="presetQuery"
+                      autocomplete="off"
+                      placeholder="Try knee MRI, therapy or 85025"
+                  /></label>
+                  <p class="hint" role="status" id="careStatus"></p>
+                  <div id="careChoices">
+                    <section id="exampleGroup" hidden>
+                      <strong>Care examples</strong>
+                      <div id="presetsList"></div>
+                    </section>
+                    <section id="serviceGroup" hidden>
+                      <strong>Individual services</strong>
+                      <label
+                        >Quantity per service<input
+                          id="careQty"
+                          type="number"
+                          inputmode="numeric"
+                          value="1"
+                          min="1"
+                          max="365"
+                          required
+                      /></label>
+                      <div id="singleList"></div>
+                    </section>
+                  </div>
+                  <p class="hint">
+                    Prices are per service before insurance. Estimates use matching plan rates when available,
+                    then county benchmarks or nonlocal samples from other areas. Replace them with your own
+                    quotes for more accuracy. Examples exclude medicines. Only examples labeled “doctor + surgery center” include a facility fee.
+                  </p>
+                </details>
+                <p id="assignment" role="status" class="hint"></p>
+                <div id="basket"></div>
+                <button id="custom" class="secondary">Estimate a bill or enter a quote</button>
+              </section>
+              <section class="panel" id="keepPanel">
+                <h2><span>Keep your doctors<span class="keep-suffix">, clinics, and pharmacies</span></span></h2>
+                <p class="small">Search local listings, then add matches to filter your plans. Some directories are incomplete.</p>
+                <form id="keepSearch">
+                  <label>Look for
+                    <select id="keepKind">
+                      <option value="Clinician">Doctors and practices</option>
+                      <option value="Pharmacy">Pharmacies</option>
+                      <option value="All facilities">Hospitals, health centers &amp; pharmacies</option>
+                    </select>
+                  </label>
+                  <label>Name, city or ZIP
+                    <input id="keepQuery" type="search" autocomplete="off" placeholder="Search your county" />
+                  </label>
+                  <button type="submit" class="secondary">Find care and see matches →</button>
+                </form>
+              </section>
+              <section id="householdPanel" class="panel catalog-fields">
+                <h2>Coverage options</h2>
                 <div id="coverageMembers"></div>
-                <p class="note" id="householdError" role="alert" hidden></p>
                 <p class="hint" id="tierNote" hidden>Premiums use household tiers. Changing your age alone won’t change the premium.</p>
                 <label id="tierField" hidden
                   >People on the plan<select id="tier">
@@ -627,15 +690,6 @@
                     value="3"
                     required
                 /></label>
-                <details id="household">
-                  <summary>Household &amp; savings</summary>
-                  <label class="check"
-                    ><input type="checkbox" id="aid" /><span id="aidLabel"
-                      >Estimate federal savings</span
-                    ></label
-                  >
-                  <p class="hint">Entering income turns on the savings estimate. Use it only if everyone enrolling is eligible for marketplace help. Medicaid, CHIP, Medicare, employer coverage and state programs can change eligibility.</p>
-                </details>
                 <details id="publicGuide">
                   <summary>Check Medicaid &amp; CHIP</summary>
                   <p class="hint">
@@ -786,141 +840,13 @@
                   <button type="button" id="clearHsa" class="secondary">Clear HSA amounts</button>
                 </details>
               </section>
-              <section id="expectedPanel" class="panel">
-                <h2><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3H3v6a5 5 0 0 0 10 0V3h-3M8 14v2a6 6 0 0 0 12 0v-3"/><circle cx="20" cy="10" r="3"/></svg><span id="expectedTitle">Expected care</span><span id="itemCount" hidden></span></h2>
-                <label
-                  >Care example<select id="scenario">
-                    <option value="-1">Premiums only</option>
-                    <option value="-2" disabled>My expected care</option>
-                    <option value="0">Having a baby</option>
-                    <option value="1">Managing diabetes</option>
-                    <option value="2">A simple fracture</option>
-                  </select></label
-                >
-                <p id="description" class="hint"></p>
-                <div id="quickCare" role="group" aria-label="Add care examples" hidden></div>
-                <p id="quickStatus" role="status"></p>
-                <div id="scenarioChoices" role="group" aria-label="Browse care"><p class="small">Find visits, tests and examples to add to your year.</p></div>
-                <div id="rewardOption" hidden>
-                  <label class="check"
-                    ><input type="checkbox" id="rewards" autocomplete="off" /> Include rewards in my yearly
-                    estimate</label
-                  >
-                  <p class="hint" id="rewardHint"></p>
-                  <details>
-                    <summary>How rewards affect the comparison</summary>
-                    <p>
-                      Assumes every enrolled adult qualifies for and completes all activities. We subtract the
-                      estimated value from annual costs, down to $0. Premiums, deductibles and care prices
-                      stay the same.
-                    </p>
-                    <p>
-                      Rewards may be restricted cards or points. Check each program’s rules, deadlines and
-                      availability before relying on it. We count only the programs listed here. Others may
-                      exist.
-                    </p>
-                    <div id="rewardSources"></div>
-                  </details>
-                </div>
-                <div id="babyGuide" hidden>
-                  <p class="hint">
-                    Pregnancy can change Medicaid or CHIP eligibility during the year.
-                    <a
-                      href="https://www.healthcare.gov/what-if-im-pregnant-or-plan-to-get-pregnant/"
-                      target="_blank"
-                      rel="noopener"
-                      >Coverage can continue after birth ↗</a
-                    >.
-                  </p>
-                  <button type="button" id="checkFamily">Check pregnancy income guidelines</button>
-                </div>
-                <div id="videoOption" hidden>
-                  <label class="check"
-                    ><input type="checkbox" id="video" autocomplete="off" /> I’d use eligible $0 video
-                    visits</label
-                  >
-                  <p class="hint">
-                    Applies to My expected care only. Assumes eligible primary, urgent or mental health visits
-                    use the provider shown on each plan. Other specialists, in-person tests and procedures
-                    keep their usual prices.
-                  </p>
-                </div>
-                <p id="videoMissing" class="hint" hidden>
-                  Video benefits could not load. Estimates use office prices.
-                </p>
-                <p class="small">Uses base rates before tobacco charges.</p>
-                <details id="presets" hidden>
-                  <summary>Add visits, tests or care examples</summary>
-                  <div class="careFields">
-                    <label id="careMemberField" hidden
-                      >Who needs care?<select id="careMember"></select
-                    ></label>
-                    <label
-                      >Browse<select id="careCategory">
-                        <option value="">All care</option>
-                        <option value="examples">Care examples</option>
-                        <option value="single">Individual services</option>
-                      </select></label
-                    >
-                  </div>
-                  <label
-                    >Find care or a billing code<input
-                      type="search"
-                      id="presetQuery"
-                      autocomplete="off"
-                      placeholder="Try knee MRI, therapy or 85025"
-                  /></label>
-                  <p class="hint" role="status" id="careStatus"></p>
-                  <div id="careChoices">
-                    <section id="exampleGroup" hidden>
-                      <strong>Care examples</strong>
-                      <div id="presetsList"></div>
-                    </section>
-                    <section id="serviceGroup" hidden>
-                      <strong>Individual services</strong>
-                      <label
-                        >Quantity per service<input
-                          id="careQty"
-                          type="number"
-                          inputmode="numeric"
-                          value="1"
-                          min="1"
-                          max="365"
-                          required
-                      /></label>
-                      <div id="singleList"></div>
-                    </section>
-                  </div>
-                  <p class="hint">
-                    Prices are per service before insurance. Estimates use matching plan rates when available,
-                    then county benchmarks or nonlocal samples from other areas. Replace them with your own
-                    quotes for more accuracy. Examples exclude medicines. Only examples labeled “doctor + surgery center” include a facility fee.
-                  </p>
-                </details>
-                <p id="assignment" role="status" class="hint"></p>
-                <div id="basket"></div>
-                <button id="custom" class="secondary">Estimate a bill or enter a quote</button>
-              </section>
-              <section class="panel" id="keepPanel">
-                <h2>Keep your doctors, clinics, and pharmacies</h2>
-                <p class="small">Search local listings, then add matches to filter your plans. Some directories are incomplete.</p>
-                <form id="keepSearch">
-                  <label>Look for
-                    <select id="keepKind">
-                      <option value="Clinician">Doctors and practices</option>
-                      <option value="Pharmacy">Pharmacies</option>
-                      <option value="All facilities">Hospitals, health centers &amp; pharmacies</option>
-                    </select>
-                  </label>
-                  <label>Name, city or ZIP
-                    <input id="keepQuery" type="search" autocomplete="off" placeholder="Search your county" />
-                  </label>
-                  <button type="submit" class="secondary">Find care and see matches →</button>
-                </form>
-              </section>
-              <section class="panel">
-                <details id="filters" open>
-                  <summary>Filter plans</summary>
+            </div>
+            <section id="planResults" tabindex="-1" aria-label="Plan results">
+              <div id="medList" class="panel" hidden></div>
+              <div id="store" class="panel" hidden></div>
+              <p id="savings" hidden></p>
+              <div id="planTools">
+                <div id="filters" class="toolbar catalog-fields">
                   <label id="drugFilterField" hidden
                     >Prescription coverage<select id="drugFilter">
                       <option value="">Any plan</option>
@@ -967,14 +893,8 @@
                     >.
                   </p>
                   <button id="reset" type="button">Clear filters</button>
-                </details>
-              </section>
-              <button id="planJump" type="button"><span></span><b>See plans ↓</b></button>
-            </div>
-            <section id="planResults" tabindex="-1" aria-label="Plan results">
-              <div id="medList" class="panel" hidden></div>
-              <div id="store" class="panel" hidden></div>
-              <p id="savings" hidden></p>
+                </div>
+              </div>
               <div id="selection" hidden>
                 <button id="compare"></button>
                 <button id="sharePicks" class="secondary">Share plans</button>
@@ -993,35 +913,69 @@
                 <summary><span aria-hidden="true">ⓘ</span> How ranking works</summary>
                 <p>The cost ranking compares priced plans using the care, prices and filters entered. It leaves out network fit, plan quality and drug coverage as ranking criteria. Selected drug costs may affect the estimate. Plans without a total cannot rank lowest.</p>
               </details>
+              <div id="plan-scale"></div>
               <div id="leader" hidden></div>
-              <div id="planTools">
-                <button id="compareThree" aria-describedby="compareBasis" hidden>Compare top 3</button>
-                <span id="compareBasis" hidden>Compare the three lowest annual estimates matching your filters.</span>
-                <button id="jumpFilters" class="link">Filter plans</button>
-              </div>
               <details id="priorities" hidden>
                 <summary>Compare priorities</summary>
                 <p class="hint">Lowest values among plans with figures for each category. Select a category to reorder the list.</p>
                 <div></div>
               </details>
-              <div class="bar">
-                <h2 id="count" aria-live="polite"></h2>
-                <label
-                  >Sort by<select id="sort">
-                    <option value="total">Annual estimate</option>
-                    <option value="premium">Monthly premium</option>
-                    <option value="ded">Medical deductible</option>
-                    <option value="max">Out-of-pocket limit</option>
-                  </select></label
-                >
-              </div>
               <p id="notice" class="small"></p>
               <div id="sideBySide" role="region" aria-label="Selected plans side by side" tabindex="0" hidden></div>
-              <div id="cards"></div>
+              <div id="cards" class="catalog-fields"></div>
               <button type="button" id="more">Show more plans</button>
             </section>
           </div>
         </div>
+        <div class="areaActions catalog-fields">
+          <nav id="extraModes" aria-label="More plan tools">
+            <button data-mode="medicines"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12 12 4a5.66 5.66 0 0 1 8 8l-8 8a5.66 5.66 0 0 1-8-8ZM8 8l8 8"/></svg><span class="modeFull">Check prescriptions</span><span class="modeShort">Prescriptions</span></button>
+            <button data-mode="guide"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 2h9l5 5v15H5zM14 2v6h5M9 12h6m-6 5h6"/></svg><span class="modeFull">Plan documents</span><span class="modeShort">Plan documents</span></button>
+          </nav>
+          <button id="findPharmacy" class="link" hidden>Find pharmacies</button>
+          <button type="button" class="link" id="browseCounties" aria-expanded="false" aria-controls="countyPrompt" hidden>Browse counties</button>
+        <details id="saved">
+          <summary>Save or reopen</summary>
+          <label class="check"><input type="checkbox" id="remember"> Remember my details on this device</label>
+          <p class="small">Names, ages, income and coverage stay in this browser for this county. Switch off to remove saved households and comparisons across counties. Anyone using this browser profile could see saved entries.</p>
+          <button class="link" id="forget" type="button">Remove saved details</button>
+          <p class="small">
+            Calculations run in this browser. You can save one comparison on this device, including household details, income and pregnancy details
+            entered in the Medicaid guide, coverage, premiums, expected care, medicines, provider choices and selected plans.
+            Anyone using this browser profile can reopen it. Avoid shared devices.
+          </p>
+          <p class="small">
+            Save again after making changes. HSA inputs, bill details and searches stay out of the saved
+            comparison.
+          </p>
+          <button id="saveLocal" disabled>Save on this device</button>
+          <button id="openLocal" class="secondary" hidden>Open saved comparison</button>
+          <button id="eraseLocal" class="secondary" hidden>Delete saved copy</button>
+          <details id="offline-area" hidden>
+            <summary>Save this county for offline use</summary>
+            <p class="small">Save the public calculator and plan catalog for this area on this device. Reopen this county link to use the saved year. Anyone using this browser can see the area. Save again to refresh. Provider lookups, maps, optional benefits and new prices can require a connection. To keep specific estimates, save a plan under Estimate costs.</p>
+            <button type="button" data-save-area>Save or update this area</button>
+            <button type="button" data-remove-area class="secondary" hidden>Remove offline area</button>
+            <p role="status" class="small"></p>
+          </details>
+          <details id="transfer-household" hidden>
+            <summary>Transfer household or add to Home Screen</summary>
+            <p>Save household details for this county only. Anyone with the file and key can read them. Store them separately. The file excludes estimates and bill details.</p>
+            <button type="button" data-backup>Export encrypted household</button>
+            <label hidden>Transfer key<input data-secret readonly autocomplete="off"></label>
+            <label>Household file<input type="file" data-file accept=".bp"></label>
+            <label>Transfer key<input type="password" data-unlock autocomplete="off"></label>
+            <button type="button" data-restore>Import household</button>
+            <p>Automatic setup puts an encrypted copy in the Home Screen launch link, which may persist or sync. A separate key expires after ten minutes. Open the app promptly on this device. Use an encrypted file if automatic setup fails. For offline estimates, also save a plan under Estimate costs.</p>
+            <button type="button" data-prepare>Prepare automatic setup</button>
+            <p class="hint" role="status"></p>
+          </details>
+          <p id="saveStatus" role="status"></p>
+        </details>
+        </div>
+        <details id="medicaidPlans" class="panel catalog-fields" hidden></details>
+        <details id="stateHelp" class="panel catalog-fields" hidden></details>
+        <div id="market-resources"></div>
         <section class="panel info">
           <h2>About these estimates</h2>
           <p>
@@ -1137,7 +1091,6 @@
           <a href="../terms.html">Terms</a>
           <p class="project-credit">Made in Seattle by <a href="https://timothycrosley.com">Timothy Crosley</a>. <a href="https://github.com/timothycrosley/benefitpredict/fork">Fork the project</a>.</p>
         </footer>
-      </div>
     </main>
   </body>
 </html>

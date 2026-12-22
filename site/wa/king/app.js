@@ -1,4 +1,4 @@
-import { featuredPlan, rangeBar } from "../../app/plan-view.js?v=db0efdf1e3";
+import { featuredPlan, rangeBar, planControls, priceLegend, estimatePlan } from "../../app/plan-view.js?v=ed87c009a0";
 import { savingAllowed, setRemember, writeHousehold, removeHouseholds, OPT_OUT } from "../../app/privacy.js?v=297f80c86f";
 import { cashExample, cashChoice, savedCash, chosenCash, cashControl, workplaceWithCash, uninsuredFallback, uninsuredSummary } from "./cash-alternatives.js?v=e2b537f584";
 import { isMedicare, loadMedicare, medicareQuote, medicareYear } from "../../medicare.js?v=82d0c44bb3";
@@ -76,15 +76,6 @@ function updateEnrollment() {
 }
 
 // Keep both notices current when someone leaves the calculator open overnight.
-// Keep one set of live county links in visual and keyboard order.
-const desktopHeader = matchMedia("(min-width: 1160px)");
-function placeCountyInfo() {
-  const before = desktopHeader.matches ? $("how-link") : $("toggle-hero");
-  before.before($("county-info"));
-}
-placeCountyInfo();
-desktopHeader.addEventListener("change", placeCountyInfo);
-
 updateEnrollment();
 document.addEventListener("visibilitychange", updateEnrollment);
 setInterval(updateEnrollment, 60_000);
@@ -930,37 +921,7 @@ function updatePersonSectionHeaders() {
   $("keep-title").textContent = multi ? `${label}’s doctors` : "Keep your doctors";
 }
 
-// Keep both editors mounted so folding a section never resets a search or selection.
-const singleColumn = matchMedia("(max-width: 900px)");
-for (const id of ["care", "keep"]) {
-  const heading = $(`${id}-h`);
-  const panel = heading.parentElement;
-  const content = document.createElement("div");
-  content.id = `${id}-content`;
-  while (heading.nextSibling) content.append(heading.nextSibling);
-  panel.append(content);
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "editor-toggle";
-  button.setAttribute("aria-controls", content.id);
-  let expanded = false;
-  function renderEditor() {
-    if (singleColumn.matches && !button.parentElement) {
-      button.append(...heading.childNodes);
-      heading.append(button);
-    } else if (!singleColumn.matches && button.parentElement) {
-      button.replaceWith(...button.childNodes);
-    }
-    button.setAttribute("aria-expanded", String(expanded));
-    content.hidden = singleColumn.matches && !expanded;
-  }
-  button.addEventListener("click", () => {
-    expanded = !expanded;
-    renderEditor();
-  });
-  singleColumn.addEventListener("change", renderEditor);
-  renderEditor();
-}
+const singleColumn = app.singleColumn;
 
 function checklistYear(person) {
   return person?.coverage === "market" && !ui.apple ? state.year : 2027;
@@ -2293,21 +2254,13 @@ function drawHavePlanSummary(person) {
     sub = "Self-pay / hospital cash prices";
   }
   const canSwitchPlan = !careOnly && person.coverage === "market";
-  const headHtml = canSwitchPlan
-    ? `<div class="have-plan-picker">
-        <select id="quick-plan" class="have-plan-select" aria-label="Switch plan for estimate">${$("plan").innerHTML}</select>
-      </div>`
-    : `<strong>${esc(title)}</strong>`;
-  box.innerHTML = `${headHtml}
-    <div class="have-plan-foot">
-      <button type="button" class="link" data-track-care>Track care</button>
-      <span class="small muted">${esc(sub)}</span>
-      ${canSwitchPlan && !selected ? '<button type="button" class="link" data-confirm-plan>Use this plan</button>' : ""}
-      <button type="button" class="link" data-open-plan>${selected ? "Plan overview &amp; spending →" : "Shop for plans →"}</button>
-    </div>`;
-  if (canSwitchPlan && $("quick-plan")) {
-    $("quick-plan").value = $("plan").value;
+  const select = canSwitchPlan ? document.createElement("select") : null;
+  if (select) {
+    select.id = "quick-plan";
+    select.innerHTML = $("plan").innerHTML;
+    select.value = $("plan").value;
   }
+  estimatePlan(box, { select, title, balances: sub, confirm: canSwitchPlan && !selected, selected });
 }
 
 function cashTable(cashEntries,code) {
@@ -3569,22 +3522,15 @@ function drawChoose() {
     ${state.listedOnly && state.includeFinders ? '<p class="small muted">Includes finder matches. Verify your plan before enrolling.</p>' : ""}`;
   const activeFilterCount = [state.metal, state.insurer, state.market, state.hsaOnly, state.level !== "mid"].filter(Boolean).length + state.travel.length;
   const filtersOpen = ui.filtersOpen || !rows.length;
-  const head = `${notices}
-    <section class="plan-controls${filtersOpen ? " is-open" : ""}" aria-label="Filter and compare plans">
-      <div class="plan-controls-bar">
-        <div class="plan-controls-left">
-          <h2 aria-live="polite">${plural(rows.length, "plan")}</h2>
-          <select id="sort" class="inline-sort" aria-label="Sort plans">${[["total", "Estimated cost"], ["fit", "Most matches"], ["best", state.rewards ? "Lowest net annual cost" : "Lowest annual premium"], ["worst", "Lowest maximum"], ["monthly", "Monthly premium"]].map(([v, t]) => `<option value="${v}" ${state.sort === v ? "selected" : ""}>${t}</option>`).join("")}</select>
-          <button type="button" class="filter-toggle-btn${activeFilterCount ? " has-active" : ""}" id="toggle-filters" aria-expanded="${filtersOpen}" aria-controls="filters-drawer">Filters${activeFilterCount ? ` <span class="filter-badge">${activeFilterCount}</span>` : ""} <span aria-hidden="true">${filtersOpen ? "▴" : "▾"}</span></button>
-        </div>
-        <div class="rank-actions">
+  const head = notices + planControls({
+    count: rows.length, sort: state.sort, activeFilterCount, filtersOpen,
+    options: [["total", "Estimated cost"], ["fit", "Most matches"], ["best", state.rewards ? "Lowest net annual cost" : "Lowest annual premium"], ["worst", "Lowest maximum"], ["monthly", "Monthly premium"]],
+    actions: `
           <button class="compare" id="compare" disabled hidden>Compare selected</button>
           ${rows.length > 1 ? `<button class="btn-outline" id="top-plans">Compare top ${Math.min(3, rows.length)}</button>` : ""}
           ${rows.length ? `<button class="link" id="renew" title="Compare with 2026">2026</button>` : ""}
-          <button class="link" id="share">Share</button>
-        </div>
-      </div>
-      <div class="filters-drawer" id="filters-drawer"${filtersOpen ? "" : " hidden"}>
+          <button class="link" id="share">Share</button>`,
+    filters: `
         <div class="toolbar" id="filters">
           <label>Level <select id="metal">${[["", "All"], ["Bronze", "Bronze"], ["Silver", "Silver"], ["Gold", "Gold"], ["Catastrophic", "Catastrophic"]].map(([v, t]) => `<option value="${v}" ${state.metal === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
           <label>Insurer
@@ -3602,9 +3548,8 @@ function drawChoose() {
           ${travelFilter()}
           ${rows.length ? priorities(rows) : ""}
           ${travelActiveChips()}
-        </div>
-      </div>
-    </section>`;
+        </div>`,
+  });
   if (!all.length && unavailable.length) { root.innerHTML = head; return; }
   if (!rows.length) { root.innerHTML = `${head}<div class="panel"><h2>No plans match</h2><p>${state.insurer || state.hsaOnly || state.market ? "Try another insurer, market, level or HSA setting." : state.travel.length ? "We couldn’t verify routine care in every selected state with these filters. Other plans may offer care there. Remove a state or check the insurer’s directory." : state.listedOnly ? "Network data not available for this state across all selected pharmacies and filters. Turn off the pharmacy filter to include unverified plans." : "Change the level to see more plans."}</p>${state.insurer || state.hsaOnly || state.market ? '<button class="link" type="button" id="clear-company-hsa">Clear insurer, market and HSA filters</button>' : ""}</div>`; return; }
 
@@ -3634,7 +3579,7 @@ function drawChoose() {
     : "";
   const uninsured = estimateUninsured(basket, care.facility);
   const scale = costScale(rows, uninsured);
-  const scaleKey = `<div class="range-scale-key"><span>Scale: <b>${usd0(scale.min)}</b></span><span class="range-legend"><span><i class="rl-dot dot-best" aria-hidden="true"></i> ${state.rewards ? "Least (premiums − rewards)" : "Least (premiums)"}</span><span><i class="rl-dot dot-expected" aria-hidden="true"></i> ${state.rewards ? "Estimated (after rewards)" : "Estimated (+ care)"}</span><span><i class="rl-dot dot-worst" aria-hidden="true"></i> ${state.rewards ? "Most (after rewards)" : "Most (out-of-pocket max)"}</span></span><span><b>${usd0(scale.max)}</b></span></div>`;
+  const scaleKey = priceLegend(scale, state.rewards);
   const activeIdx = state.people.findIndex(p => p.id === active.id);
   const activeName = personLabel(active, activeIdx);
   const multiMarket = marketMembers.length > 1;

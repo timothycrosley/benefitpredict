@@ -29,6 +29,7 @@ const origin = process.env.TEST_ORIGIN || "http://127.0.0.1:8137";
     else await page.click('#countyDirectory a[data-county="48201"]');
     await page.waitForFunction(() => document.title.includes("Harris County"));
     if (await page.isVisible("#zip")) await page.fill("#zip", "77002");
+    await page.click("#hh-more > summary");
     await page.waitForSelector("#coveredAges");
     await page.fill("#coveredAges", "62");
     await page.fill("#size", "2");

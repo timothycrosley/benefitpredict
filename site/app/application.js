@@ -65,20 +65,148 @@ function header({ about, privacy, reset, updates }) {
   $('workspace-actions').outerHTML = `${how}
     ${updates ? `<button type="button" id="app-update" aria-haspopup="dialog" hidden>${update}Update</button>` : ''}
     <button id="${privacy}" type="button" aria-label="Privacy and saved details">${lock}<span>Privacy</span></button>
-    <button id="${reset}" type="button" aria-label="Reset calculator">${clear}<span>Reset</span></button>
-    ${$('state') ? '<a href="../">All states →</a>' : ''}`;
+    <button id="${reset}" type="button" aria-label="Reset calculator">${clear}<span>Reset</span></button>`;
 }
 
-export function mount({ modes, names = {}, host, extra, launch, actions }) {
-  header(actions);
-  $('income-row').outerHTML = income;
-  if (host) {
-    host.insertAdjacentHTML('afterbegin', peopleTabs + personPanel);
-  } else {
-    $('people-tabs-bar').outerHTML = peopleTabs;
-    $('person-panel').outerHTML = personPanel;
+// Give both editors the same folding behavior. Keep the input nodes alive across
+// viewport changes so folding a section never resets a search or selection.
+function editorPanel(id, heading, singleColumn) {
+  heading.id = id + "-h";
+  const panel = heading.parentElement;
+  const content = document.createElement("div");
+  content.id = `${id}-content`;
+  while (heading.nextSibling) content.append(heading.nextSibling);
+  panel.append(content);
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "editor-toggle";
+  button.setAttribute("aria-controls", content.id);
+  let expanded = false;
+  function renderEditor() {
+    if (singleColumn.matches && !button.parentElement) {
+      button.append(...heading.childNodes);
+      heading.append(button);
+    } else if (!singleColumn.matches && button.parentElement) {
+      button.replaceWith(...button.childNodes);
+    }
+    button.setAttribute("aria-expanded", String(expanded));
+    content.hidden = singleColumn.matches && !expanded;
   }
-  modes.classList.add('modes');
+  button.addEventListener("click", () => {
+    expanded = !expanded;
+    renderEditor();
+  });
+  singleColumn.addEventListener("change", renderEditor);
+  renderEditor();
+  return () => {
+    if (singleColumn.matches && !expanded) button.click();
+  };
+}
+
+// The shell owns layout. Source documents provide location/eligibility controls,
+// notices and the panels that can be populated from their release.
+export function mount({ names = {}, extra, launch, actions }) {
+  const slots = $('calculator-slots');
+  const postal = $('zipPicker');
+  const workspace = $('workspace');
+  const main = $('calculator');
+  const title = 'What could care cost?';
+  slots.insertAdjacentHTML('beforebegin', `
+    <header class="top">
+      <div class="wrap">
+        <p class="brand"><a href="/" aria-label="BenefitPredict home"><img src="/wa/king/mark.svg" alt="" width="34" height="34"/>BenefitPredict</a></p>
+        <span id="workspace-actions" hidden></span>
+      </div>
+    </header>
+    <div class="hero" id="calculator-hero">
+      <div class="wrap">
+        <div class="location">
+          <button type="button" id="toggle-hero" class="hero-toggle" aria-expanded="true" aria-controls="household-bar">Collapse banner ▴</button>
+        </div>
+        <h1 id="calculator-title" tabindex="-1"><span id="introTitle">${title}</span></h1>
+        <p class="hero-sub" id="introCopy"><span class="hero-intro">Compare plans, estimate costs, and find providers.</span> <span class="hero-notice">Estimates only. Confirm prices and coverage with your insurer and provider. <a href="/terms.html">Terms</a></span></p>
+        <section id="household-bar" class="household-bar" aria-label="Household income">${income}</section>
+      </div>
+    </div>
+    ${peopleTabs}`);
+  header(actions);
+  const countyInfo = $('county-info');
+  const desktop = matchMedia('(min-width: 1160px)');
+  function placeLocation() {
+    const target = desktop.matches ? $('how-link') || $('howLink') : $('toggle-hero');
+    target.before(countyInfo);
+  }
+  placeLocation();
+  desktop.addEventListener('change', placeLocation);
+  if (postal) {
+    $('household-bar').before(postal);
+    $('calculator-title').after(Object.assign(document.createElement('img'), {
+      id: 'stateArt', alt: '', hidden: true,
+    }));
+  }
+  $('household-bar').append(...slots.childNodes);
+  slots.remove();
+  main.insertAdjacentHTML('afterbegin', `<div id="member-editor">${personPanel}</div>`);
+  $('household-bar').hidden = $('member-editor').hidden = $('toggle-hero').hidden = workspace.hidden;
+  workspace.insertAdjacentHTML('afterbegin', `
+    <div class="mode-toolbar" id="toolBar">
+      <nav id="modes" class="modes" aria-label="What do you need?"></nav>
+      <aside class="notice workspace-notice"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 1 0 0 20M12 11v5m0-9v.5"/></svg><span>Estimates only. Confirm prices and coverage with your insurer and provider. <a href="/terms.html">Terms</a></span></aside>
+    </div>`);
+  const modes = $('modes');
+  const singleColumn = matchMedia('(max-width: 900px)');
+  const openCare = editorPanel('care', $('care-h') || $('expectedPanel').querySelector('h2'), singleColumn);
+  const openKeep = editorPanel('keep', $('keep-h') || $('keepPanel').querySelector('h2'), singleColumn);
+  const shopping = $(names.choose || 'choose');
+  const estimate = $(names.have || 'have');
+  const places = $(names.find || 'find');
+  const kinds = $('place-types') || $('placeTypes');
+  shopping.classList.add('split', 'choose', 'shopping');
+  estimate.classList.add('split', 'estimate');
+  places.classList.add('care-directory');
+  kinds.classList.add('place-types');
+  if (places.contains(kinds)) places.before(kinds);
+  shopping.querySelector(':scope > div').classList.add('shopping-editor');
+  shopping.querySelector(':scope > section').classList.add('shopping-results');
+  const editor = shopping.querySelector('.shopping-editor');
+  const results = shopping.querySelector('.shopping-results');
+  // One set of phone shortcuts for both data sources. IDs in the links
+  // are stable actions, independent of the backing panel names.
+  shopping.insertAdjacentHTML('afterbegin', `<nav id="compareJumps" aria-label="Jump to comparison section">
+    <button data-jump="householdPanel">Household</button>
+    <button data-jump="expectedPanel">Care</button>
+    <button data-jump="keepPanel">Network</button>
+    <button data-jump="planResults">Plans</button>
+    <button data-jump="filters">Filters</button>
+  </nav>`);
+  $('compareJumps').addEventListener('click', event => {
+    const action = event.target.closest('button')?.dataset.jump;
+    if (!action) return;
+    if (action === 'householdPanel') {
+      if ($('toggle-hero').getAttribute('aria-expanded') === 'false') $('toggle-hero').click();
+      $('hh-more').open = true;
+    }
+    if (action === 'expectedPanel') openCare();
+    if (action === 'keepPanel') openKeep();
+    if (action === 'filters' && $('toggle-filters')?.getAttribute('aria-expanded') === 'false') {
+      $('toggle-filters').click();
+    }
+    const target = {
+      householdPanel: $('hh-more'), expectedPanel: $('care-h').parentElement,
+      keepPanel: $('keep-h').parentElement, planResults: results, filters: $('filters-drawer'),
+    }[action] || results;
+    target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'start' });
+  });
+  editor.insertAdjacentHTML('beforeend', `<button id="planJump" type="button"><span></span><b>See plans ↓</b></button>`);
+  $('planJump').onclick = () => $('compareJumps').querySelector('[data-jump="planResults"]').click();
+  const dismiss = $('modal');
+  if (!dismiss) {
+    document.body.insertAdjacentHTML('beforeend', `<dialog id="modal" aria-labelledby="modal-title">
+      <form method="dialog"><h2 id="modal-title"></h2><button aria-label="Close">×</button></form>
+      <div id="modal-content"></div></dialog>`);
+  }
   $("toggle-hero")?.addEventListener("click", () => {
     const hero = $("calculator-hero");
     const btn = $("toggle-hero");
@@ -125,6 +253,7 @@ export function mount({ modes, names = {}, host, extra, launch, actions }) {
   function show(id) {
     if (!panels.has(id)) return;
     for (const [mode, panel] of panels) panel.hidden = mode !== id;
+    kinds.hidden = panels.get(id) !== places;
     for (const menu of [modes, extra]) {
       for (const button of menu?.querySelectorAll('[data-mode]') || [])
         button.setAttribute('aria-pressed', String(button.dataset.mode === id));
@@ -151,7 +280,7 @@ export function mount({ modes, names = {}, host, extra, launch, actions }) {
       };
     }
   }
-  return { tabs, show, navigate, drawPeople, bindPeople, launch };
+  return { tabs, show, navigate, drawPeople, bindPeople, launch, singleColumn, openCare, openKeep };
 }
 
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);

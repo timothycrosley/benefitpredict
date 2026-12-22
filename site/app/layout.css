@@ -1,0 +1,118 @@
+/* Global layout for all calculator entry points. Source-specific forms use
+   their own rules inside the shared panels. */
+#member-editor { display: contents; }
+body:has(#member-editor[hidden]) #people-tabs-bar { display: none; }
+.person-tab, .group-pill, .shopping-results, .shopping-editor { overflow-wrap: anywhere; }
+.person-fields, .people-group, .people-tabs, .person-cov-field, .person-tab-wrap { min-width: 0; }
+.hero .wrap:has(#stateArt)::after { content: none; }
+#stateArt {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 44%;
+  width: max(69%, calc(50vw + 6%));
+  height: 100%;
+  object-fit: fill;
+  object-position: right top;
+  pointer-events: none;
+}
+#county-info { min-width: 0; }
+.top #areaSelectors.local select { color: var(--brand); }
+.top #builtDate { border: 0; color: var(--muted); padding: 0; font-size: 14px; font-weight: 500; }
+.top #locationLabel { display: none; }
+#county-info #zipField { text-transform:none; letter-spacing: normal; }
+.hero.is-collapsed #stateArt { display: none; }
+#household-bar .hh-examples-row details { margin: 0; border: none; padding: 0; }
+#household-bar .hh-examples-row summary { padding: 0; color: var(--brand); cursor: pointer; }
+#household-bar .hh-examples-row details[open] { max-width: 28em; text-align: left; }
+#household-bar #market-help { margin-top: 8px; font-size: 14px; }
+#workspace > .mode-toolbar .modes button[aria-pressed=false]:hover { background: var(--tint); }
+#workspace > .mode-toolbar .modes button[aria-pressed=true]:hover { background: var(--brand); }
+#workspace > .mode-toolbar .modes { max-width: 100%; }
+.shopping-editor .panel { min-width: 0; }
+.shopping-editor .panel:has(.editor-toggle) { padding-block: 0; }
+#workspace > .estimate, #workspace > .shopping { min-width: 0; }
+#workspace > .place-types { max-width: 100%; margin: 0 0 12px; }
+#workspace > .care-directory { min-width: 0; }
+#workspace.ambetter-only #toolBar { display: none; }
+#workspace.ambetter-only { display: block; }
+#workspace .shopping-editor #itemCount { margin: 0; }
+@media (min-width: 901px) {
+  #workspace > .estimate, #workspace > .shopping { display: contents; }
+}
+@media (max-width: 1159px) {
+  .hero .wrap:has(#stateArt) { display: flex; flex-direction: column; }
+  #stateArt { position: static; align-self: end; margin-right: -14px; object-fit: contain; height: min(16vw,78px); width: 100%; order: 2; object-position: bottom right; }
+  .hero #introCopy, .hero .picking-area h1 { max-width: 100%; }
+}
+@media (max-width: 900px) {
+  #workspace > .estimate, #workspace > .shopping { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; }
+  #workspace .shopping-editor > .panel:not(:has(.editor-toggle)) { padding: 14px; }
+  #workspace .shopping-editor > .panel .editor-toggle svg { display: none; }
+  #workspace .place-types { display: flex; flex-wrap: wrap; gap: 5px; }
+  #workspace .place-types .chip { flex: 1 1 120px; }
+  .mode-toolbar .modes { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
+}
+#planTools { display: contents; }
+#workspace .plan-controls { min-width: 0; }
+#workspace .plan-controls .toolbar > :is(p, #travelField, #coverageFilter) { grid-column: 1 / -1; }
+#workspace .plan-controls .toolbar > p { margin: 0; }
+#workspace .plan-controls .toolbar { margin-bottom: 0; }
+#workspace button.link { cursor: pointer; }
+#leader .best-actions-bar .estimate-plan { border: none; }
+#leader .leaderFacts .body { color: var(--ink); }
+#workspace .shopping-results > #priorities { margin: 0 0 10px; }
+#workspace .shopping-results > #notice:empty { display: none; }
+#workspace .shopping-results > #leader { margin: 0 0 10px; }
+#workspace .shopping-results :is(#more,#copyPicks,#compare,#sharePicks,#clearSelection) {
+  border: 0; border-radius: 9px; background: var(--brand); color: var(--on-brand);
+  padding: 10px 15px; font-weight: 650;
+}
+
+#planJump, #compareJumps { display: none; }
+#household-bar .hh-examples-row summary { min-height: auto; font-size: 13px; }
+.location #builtDate { letter-spacing: 0; text-transform: none; }
+.location #areaSelectors.local { order: -2; }
+.location:has(#areaSelectors.local) #toggle-hero { order: -1; }
+@media (max-width: 900px) {
+  .estimate > .billResults { display: contents; }
+  .estimate .have-plan-summary { order: -1; }
+  #workspace .shopping-editor > .panel, .shopping-results, #filters-drawer { scroll-margin-top: 52px; }
+  .shopping:has(.editor-toggle[aria-expanded=true]) #compareJumps {
+    display:flex;
+    justify-content:space-between;
+    gap:4px;
+    position:sticky;
+    top:0;
+    z-index:4;
+    background:var(--bg);
+    margin-bottom:6px;
+  }
+  .shopping:has(.editor-toggle[aria-expanded=true]) #planJump {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    position: sticky;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    z-index: 4;
+    width: 100%;
+    box-shadow: 0 4px 16px #12393230;
+    margin-bottom: 14px;
+    font-size: 14px;
+  }
+  #planJump { border-radius: 12px; }
+  #compareJumps button {
+    color: var(--brand);
+    border: 0;
+    padding: 6px 0;
+    background: none;
+    min-height: 40px;
+    font-size: clamp(11px,3.4vw,13px);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}

@@ -76,10 +76,10 @@ export function catalogHousehold({ app, household, refresh, restore, customSize,
     const size = Math.max(count, Number($('size').value));
     const percent = federal && income && $('income').validity.valid
       ? ' · ' + Math.round(100 * Number(income) / povertyGuideline(market, size)) + '% FPL' : '';
+    $('hh-summary').classList.toggle('solo-count', count === 1 && !percent);
     $('hh-summary').textContent = count + (count === 1 ? ' person' : ' people') + percent;
     $('market-help').textContent = year !== 2027 ? year + ' historical reference · confirm current benefits' :
       federal ? 'Income is optional. Leave blank for full prices.' : 'Check savings with your marketplace.';
-    $('other-household').textContent = federal ? 'Household size and savings' : 'Household and coverage';
   }
   function applyAges() {
     $('coveredAges').value = ages().join(', ');
@@ -131,18 +131,6 @@ export function catalogHousehold({ app, household, refresh, restore, customSize,
       save();
     },
   });
-  $('other-household').onclick = () => {
-    if ($('workspace').hidden && !$('historicalGate').hidden) {
-      // A reference year requires a deliberate choice.
-      $('toggleHistorical').focus();
-      $('toggleHistorical').scrollIntoView({ block: 'center' });
-      return;
-    }
-    showPlans();
-    const field = $('sizeField').hidden ? $('coveredAges') : $('size');
-    field.focus();
-    field.scrollIntoView({ block: 'center' });
-  };
   for (const id of ['income', 'aid', 'size', 'coveredAges', 'coverageMembers']) {
     $(id).addEventListener('input', () => queueMicrotask(save));
     $(id).addEventListener('change', () => queueMicrotask(save));

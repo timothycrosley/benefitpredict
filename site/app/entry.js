@@ -1,19 +1,18 @@
-import { mount } from './application.js?v=4897e5163d';
+import { mount } from './application.js?v=c7d9c3a2bb';
 
 // Every calculator URL starts here. Select capabilities from the source
 // schema on the public page, independent of state or carrier.
 const source = document.body.dataset.source || 'service-book';
 const adapters = {
   'service-book': {
-    modes: '.modes',
     actions: { about: '#about-h', privacy: 'privacy', reset: 'reset', updates: true },
-    load: () => import('../wa/king/app.js?v=62dd6a75f2'),
+    load: () => import('../wa/king/app.js?v=a80da01e29'),
   },
   catalog: {
     actions: { privacy: 'privacyLink', reset: 'resetArea' },
-    modes: '#modes', extra: '#extraModes', host: '#member-editor',
+    extra: '#extraModes',
     names: { choose: 'results', have: 'estimate', find: 'directory' },
-    load: () => import('../us/national.js?v=aea0652b72'),
+    load: () => import('../us/national.js?v=0482dff52a'),
   },
 };
 const adapter = adapters[source];
@@ -28,9 +27,7 @@ const launch = {
   },
 };
 const app = mount({
-  modes: document.querySelector(adapter.modes),
   extra: adapter.extra && document.querySelector(adapter.extra),
-  host: adapter.host && document.querySelector(adapter.host),
   names: adapter.names, actions: adapter.actions, launch,
 });
 // Initial data and saved people must settle before accepting edits. Otherwise

@@ -1,11 +1,11 @@
 import { offlineControls } from '../app/catalog-offline.js?v=c9a01cb125';
 import { stateOptions, routeInput, countyRoute } from '../app/location.js?v=921aa18d84';
-import { featuredPlan, rangeBar } from "../app/plan-view.js?v=db0efdf1e3";
+import { featuredPlan, rangeBar, planControls, priceLegend, estimatePlan } from "../app/plan-view.js?v=ed87c009a0";
 import { billSplitBar } from '../wa/king/visuals.js';
 import { marketplaceRelease, countyCatalog, requestScope } from '../app/releases.js?v=f735d09798';
 import { priceSearch } from '../app/price-search.js?v=e5eb2f1a56';
 import { guessBenefitRow } from '../wa/king/code-lookup.js?v=cd3201b405';
-import { catalogHousehold } from '../app/catalog-household.js?v=479dd89395';
+import { catalogHousehold } from '../app/catalog-household.js?v=b19d162958';
 import { savingAllowed } from '../app/privacy.js?v=297f80c86f';
 import { showMedicaid } from './medicaid.mjs?v=3ccb12b485';
 import { householdPanel } from './household.js?v=1158673b84';
@@ -51,6 +51,37 @@ const state = $('state'),
   zip = $('zip'),
   age = $('age');
 app.tabs('results');
+// Keep the filter inputs mounted through live changes, including quote edits.
+const fields = $('filters');
+$('planTools').innerHTML = planControls({
+  count: 0, sort: 'total', filters: '',
+  options: [['total', 'Estimated cost'], ['premium', 'Monthly premium'],
+    ['ded', 'Medical deductible'], ['max', 'Out-of-pocket limit']],
+  actions: `<button class="btn-outline" id="compareThree" aria-describedby="compareBasis" hidden>Compare top 3</button>
+    <span id="compareBasis" hidden>Compare the three lowest annual estimates matching your filters.</span>
+    <button class="link" type="button" id="shareLocation">Share</button>`,
+});
+$('filters-drawer').append(fields);
+function filtersOpen(open) {
+  $('filters-drawer').hidden = !open;
+  const toggle = $('toggle-filters');
+  toggle.closest('.plan-controls').classList.toggle('is-open', open);
+  toggle.setAttribute('aria-expanded', String(open));
+  toggle.lastElementChild.textContent = open ? '▴' : '▾';
+}
+$('toggle-filters').onclick = () => filtersOpen($('filters-drawer').hidden);
+$('shareLocation').onclick = () => {
+  // Share only the public county, year and optional shortlist.
+  const hash = shortlist(state.value, county.value, yearNow, selected);
+  $('picksUrl').value = hash ? shareAddress(hash) : location.origin + areaPath(state.value, county.value, archive);
+  $('copyStatus').textContent = '';
+  $('sharePanel').hidden = false;
+  $('picksUrl').select();
+};
+const summary = $('have-plan-summary');
+estimatePlan(summary, { select: $('billPlan'), balances: $('billYear') });
+summary.querySelector('[data-track-care]').onclick = () => $('paid').focus();
+summary.querySelector('[data-open-plan]').onclick = () => mode('results');
 const homeZips = zipPicker($);
 const offlineArea = offlineControls($('offline-area'));
 const release = marketplaceRelease();
@@ -588,7 +619,7 @@ function estimateAction(plan, featured = false) {
   const btn = element(
     'button',
     manual ? 'Enter a copay to estimate costs' : featured ? 'Estimate care costs with this plan →' : 'Estimate care costs',
-    'secondary',
+    featured ? 'btn secondary estimate-plan' : 'secondary',
   );
   btn.onclick = () => openBill(plan.id);
   return btn;
@@ -1726,6 +1757,7 @@ function render() {
   $('quickStatus').textContent = '';
   $('itemCount').hidden = scenario !== -2;
   $('itemCount').textContent = basket.length;
+  $('care-summary').textContent = $('scenario').selectedOptions[0]?.text || '';
   for (const button of $('quickCare').children) {
     const included = scenario === -2 && basket.some(item => item.example === button.dataset.example);
     button.setAttribute('aria-pressed', String(included));
@@ -2034,16 +2066,12 @@ function render() {
   );
   updateHsa(matches, !invalidAge && !invalidAid);
   matches.sort(sortBy($('sort').value));
-  $('filters').querySelector('summary').textContent =
-    'Filter plans' +
-    (matches.length < local.length &&
-    (drugFilter ||
-      $('travel').value ||
-      $('includes').value ||
-      $('hsa').checked ||
-      Object.keys(filters).some((id) => $(id).value))
-      ? ' · Active'
-      : '');
+  const activeFilters = [drugFilter, $('travel').value, $('includes').value, $('hsa').checked,
+    $('cat').checked, ...Object.keys(filters).map(id => $(id).value)].filter(Boolean).length;
+  const badge = $('toggle-filters').querySelector('.filter-badge');
+  badge.hidden = !activeFilters;
+  badge.textContent = activeFilters;
+  $('toggle-filters').classList.toggle('has-active', !!activeFilters);
   $('planJump').hidden = error || noShoppers;
   $('planTools').hidden = error;
   $('count').textContent = error ? 'Check your household details' : matches.length + (matches.length === 1 ? ' plan' : ' plans');
@@ -2081,6 +2109,11 @@ function render() {
     ($('leader').hidden ? '' : householdCosts
       ? (householdCosts.partial ? ' · Partial ' : ' · Household ') + amount(best.total / 100+householdCosts.extra) + '/yr'
       : ' · Est. ' + amount(best.total / 100) + '/yr');
+  const bounds = matches.filter(row => row.total != null && row.max != null && !row.reward?.credit)
+    .map(row => row.premium * 12 / 100 + row.max);
+  const ceiling = Math.max(0, ...bounds);
+  const scale = { min: 0, max: ceiling, span: ceiling };
+  $('plan-scale').replaceChildren();
   if (best?.total != null) {
     const link = estimateAction(best.plan, true);
     const ranking = $('rankingInfo');
@@ -2129,18 +2162,23 @@ function render() {
     // ceiling and no conditional rewards that might change its endpoints.
     if (scenario !== -1 && !reward && best.max != null && best.care <= best.max) {
       const range = { best: premium, expected: best.total / 100, worst: premium + best.max };
-      leader.insertAdjacentHTML('beforeend', rangeBar(range, { min: 0, span: range.worst }));
+      $('plan-scale').innerHTML = priceLegend(scale);
+      leader.insertAdjacentHTML('beforeend', rangeBar(range, scale));
     }
     const actions = element('div', null, 'best-actions-bar');
-    actions.append(element('div', footnote, 'overview-foot'), link);
+    const select = element('div', null, 'select-actions');
+    select.append(link);
+    actions.append(element('div', footnote, 'overview-foot'), select);
     leader.append(actions);
     const plan = best.plan;
     const facts = element('div', null, 'leaderFacts');
     const travel = travelTerms(travelData, plan)?.[1];
     if (travel) facts.append(element('p', 'Care away from home · ' + travel));
     if (plan.rating) facts.append(element('p', 'CMS quality rating · ' + plan.rating + '/5 for this insurer’s ' + plan.type + ' group in ' + state.value));
-    const breakdown = element('details');
-    breakdown.append(element('summary', 'Cost breakdown and plan details'));
+    const details = element('details', null, 'plan best-details');
+    const breakdown = element('div', null, 'body');
+    details.append(element('summary', 'Plan details, itemized care & guides'), breakdown);
+    breakdown.append(...facts.childNodes);
     breakdown.append(element('p', 'Annual premiums · ' + amount(best.premium * 12 / 100)));
     if (scenario !== -1) breakdown.append(element('p', 'Estimated care · ' + amount(best.care)));
     if (best.reward?.credit) breakdown.append(element('p', 'Estimated rewards · −' + monthly(best.reward.credit)));
@@ -2154,7 +2192,7 @@ function render() {
     addBenefitRows(benefits, plan);
     breakdown.append(benefits);
     addPlanLinks(breakdown, plan);
-    facts.append(breakdown);
+    facts.append(details);
     $('leader').append(facts);
     if (scenario === -2 && basket.some(item => item.siteQuote && !item.localRates.has(best.plan.id)))
       $('leader').append(element('p', 'At least one selected provider price is unverified for this plan. The estimate uses the price you selected as a benchmark.', 'small'));
@@ -2190,16 +2228,6 @@ function render() {
   $('cards').replaceChildren(...matches.slice(0, limit).map((row) => card(row, scenario)));
   $('more').hidden = matches.length <= limit;
 }
-
-$('jumpFilters').onclick = () => {
-  $('filters').open = true;
-  $('filters').querySelector('summary').focus({ preventScroll: true });
-  $('filters').scrollIntoView({ block: 'start' });
-};
-$('planJump').onclick = () => {
-  $('planResults').focus({ preventScroll: true });
-  $('planResults').scrollIntoView({ block: 'start' });
-};
 
 function comparePriorities(rows) {
   const panel = $('priorities');
@@ -2701,7 +2729,7 @@ async function offlineSnapshot() {
   const region = county.value;
   const postal = zip.value.trim();
   const snapshot = {
-    region, built: $('builtDate').textContent.replace(/^Data built /, '') + ' · Source dates vary', area: counties[region][0] + ', ' + state.value, year: yearNow, id: p.id, plan, family,
+    region, built: $('builtDate').textContent.replace(/^Data /, '') + ' · Source dates vary', area: counties[region][0] + ', ' + state.value, year: yearNow, id: p.id, plan, family,
     variant: (p.suffix || '01') + (family ? '-family' : ''),
     title: p.issuer + ' · ' + p.name + (p.suffix ? ' · Variant ' + p.suffix : '') +
       (family ? ' · Family plan' : ''),
@@ -3081,6 +3109,7 @@ function priceBill() {
       references.textContent = 'Local prices could not load. Reconnect and reload to check this plan.';
     });
   }
+  summary.querySelector('[data-track-care]').hidden = premiumOnly;
   $('spending').hidden = $('allowed').disabled = premiumOnly;
   $('changeCare').hidden = $('billPicker').hidden = $('billPrices').hidden = premiumOnly;
   if (premiumOnly) {
@@ -3332,6 +3361,7 @@ $('addVisit').onclick = async () => {
     item.qty = +$('visits').value;
   }
   basket.push(item);
+  app.openCare();
   $('scenario').querySelector('[value="-2"]').disabled = false;
   $('scenario').value = '-2';
   mode('results');
@@ -3423,16 +3453,6 @@ $('privacyLink').onclick = () => {
   $('saved').querySelector('summary').focus();
   $('saved').scrollIntoView({ block: 'nearest' });
 };
-for (const button of $('compareJumps').children) {
-  button.onclick = () => {
-    const id = button.dataset.jump;
-    const target = $(id);
-    if (id === 'filters') target.open = true;
-    target.tabIndex = -1;
-    target.focus({ preventScroll: true });
-    target.scrollIntoView({ block: 'start' });
-  };
-}
 // Use the existing county price lookup, only after a person requests it.
 for (const [label, query] of [
   ['Office visits', 'visit'], ['Therapy', 'therapy'], ['Blood tests', 'blood'],
@@ -3450,7 +3470,7 @@ for (const [label, query] of [
   };
   $('scenarioChoices').append(button);
 }
-const calculatorTitle = $('introTitle').textContent;
+const calculatorTitle = 'What could a year of coverage cost?';
 $('howLink').onclick = () => {
   const info = $('methodology');
   info.open = true;
@@ -3487,7 +3507,7 @@ function landscape(code) {
 function directoryHeader(name) {
   const picking = Boolean(name);
   $('introTitle').textContent = picking ? 'Health plans in ' + name : state.value ? 'What could care cost?' : calculatorTitle;
-  $('introTitle').parentElement.classList.toggle('picking-area', picking);
+  $('introTitle').closest('.wrap').classList.toggle('picking-area', picking);
   $('introCopy').hidden = county.parentElement.hidden = picking;
   $('locationLabel').hidden = Boolean(state.value);
   $('areaSelectors').classList.toggle('local', Boolean(state.value));
@@ -3841,7 +3861,7 @@ async function selectState(wanted, historical = false, postal = '') {
     $('year').replaceChildren(
       element('strong', name + ' · ' + year + (year === 2026 ? ' historical plans' : ' marketplace plans')),
     );
-    const built = 'Data built Dec 12, 2026';
+    const built = 'Data Dec 12, 2026';
     $('builtDate').textContent = built;
     $('year').append(element('span', 'Source dates vary', 'hint'));
     if (hasSupplement(code)) {
@@ -3919,7 +3939,9 @@ async function selectState(wanted, historical = false, postal = '') {
     official.href = exchanges[code] || 'https://www.healthcare.gov/see-plans/';
     official.target = '_blank';
     official.rel = 'noopener noreferrer';
-    $('year').classList.toggle('simpleYear', $('year').childNodes.length === 2 && year === 2027);
+    const simple = $('year').childNodes.length === 2 && year === 2027;
+    $('year').classList.toggle('simpleYear', simple);
+    $(simple ? 'market-resources' : 'year-slot').append($('year'));
     $('year').append(official);
     $('areaLink').href =
       'https://www.cms.gov/cciio/programs-and-initiatives/health-insurance-market-reforms/' +
@@ -3939,7 +3961,7 @@ async function selectState(wanted, historical = false, postal = '') {
   }
 }
 
-if (matchMedia('(max-width:800px)').matches) $('filters').open = false;
+
 state.onchange = () => {
   shared = null;
   selectState();
@@ -4053,6 +4075,7 @@ try {
   await selectState(id, (shared?.year || Number(historyYear)) === 2026, postal);
   const profile = example && householdExamples[example[1]];
   if (profile && !$('workspace').hidden && !$('profiles').hidden) {
+    app.openCare();
     household.restore([]);
     $('coveredAges').value = profile[0];
     $('coveredAges').oninput();
@@ -4259,7 +4282,7 @@ async function reopen(s) {
 $('openLocal').onclick = async () => {
   if (restoring) return;
   restoring = true;
-  const controls = [document.querySelector('.intro'), $('modes'), $('extraModes'), $('workspace'), $('year'), $('saved')];
+  const controls = [$('calculator-hero'), $('modes'), $('extraModes'), $('workspace'), $('year'), $('saved')];
   for (const node of controls) node.inert = true;
   reportSave('Rechecking your saved comparison…');
   try {
