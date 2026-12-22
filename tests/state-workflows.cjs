@@ -32,6 +32,16 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
         }
         await page.waitForSelector('#results:visible, #choose:visible');
         await page.waitForSelector('#person-name:enabled');
+        // Every county, including those with limited pricing, uses the
+        // same controls. Capability-specific panels may add fields.
+        assert.equal(await page.innerText('#calculator-title'), 'What could care cost?');
+        for (const selector of [
+          '.top .brand', '#household-bar #income', '#member-editor #person-age',
+          '#workspace > .mode-toolbar', '.shopping-editor #care-h', '.shopping-editor #keep-h',
+          '.shopping-results .plan-controls', '.estimate .have-plan-summary',
+          '#my-plan .selected-banner', '#my-plan #plan', '.care-directory .map-fields',
+          '.care-directory .map-grid .location-list',
+        ]) assert.equal(await page.locator(selector).count(), 1, code + ' ' + selector);
         const buttons = page.locator('.modes [data-mode]');
         assert.equal(await buttons.count(), 3);
         await buttons.first().focus();
@@ -46,6 +56,9 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
         for (const mode of modes) {
           await page.click('[data-mode="' + mode + '"]');
           await page.waitForSelector('#' + mode);
+          // The selector is populated lazily when entering Estimate costs.
+          if (mode === 'have' || mode === 'estimate')
+            await page.waitForSelector('.estimate .have-plan-select');
           if (mode === 'directory')
             await page.waitForFunction(() =>
               /Showing|No provider/.test(document.querySelector('#clinicNotice').textContent),

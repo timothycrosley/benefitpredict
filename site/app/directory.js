@@ -5,7 +5,7 @@ const escapeText = value => String(value).replace(/[&<>"']/g, c => `&#${c.charCo
 export function mountDirectory(root, { plan, care, code, query, count, reset, toggle, list }) {
   const fields = root.querySelector('.map-fields');
   const distance = fields.querySelector('[data-distance]');
-  const year = fields.querySelector('[data-year]');
+  const year = fields.querySelector('[data-plan-years]');
   fields.insertAdjacentHTML('beforeend', `
     <label class="plan-field">Plan<select id="${plan}"></select></label>
     <label class="service-field">In-person care<select id="${care}"></select></label>

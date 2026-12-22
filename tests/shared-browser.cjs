@@ -7,6 +7,70 @@ const path = require('node:path');
 const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
 const mirror = process.env.BP_RELEASE_MIRROR;
 
+// Compare actual layout and behavior, independent of issuer prices,
+// region-specific deadlines and the number of available examples.
+async function sameCalculator(browser) {
+  for (const width of [1366, 390]) {
+    const layouts = [];
+    for (const route of ['/wa/king/', '/tx/harris/']) {
+      const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: 'reduce' });
+      page.setDefaultTimeout(8000);
+      const errors = [];
+      page.on('pageerror', error => errors.push(error.message));
+      await page.goto(origin + route);
+      await page.waitForSelector('.best .estimate-plan');
+      await page.waitForSelector('.shopping-results .plan-wrap:not(.is-best) > .plan > summary');
+      const positions = await page.evaluate(() => {
+        const layout = {};
+        for (const selector of ['.top', '#household-bar', '#person-panel', '#modes', '#care-h', '.plan-controls']) {
+          const { x, y, width, height } = document.querySelector(selector).getBoundingClientRect();
+          layout[selector] = [x, y, width, height];
+        }
+        return layout;
+      });
+      layouts.push(positions);
+      if (width < 900) {
+        for (const selector of ['#care-h', '#keep-h']) {
+          const toggle = page.locator(selector + ' button');
+          assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+          await toggle.click();
+          assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+          await page.waitForSelector('#compareJumps');
+          await toggle.click();
+        }
+      }
+      await page.click('#toggle-filters');
+      await page.waitForSelector('#filters-drawer');
+      await page.click('#toggle-filters');
+      await page.locator('.best .estimate-plan').first().click();
+      await page.waitForSelector('#my-plan .selected-banner');
+      const id = await page.inputValue('#plan');
+      assert.ok(id);
+      await page.fill('#paid', '234');
+      await page.click('#go-estimate-costs');
+      await page.waitForSelector('.estimate .have-plan-select');
+      assert.equal(await page.inputValue('.have-plan-select'), id);
+      await page.waitForSelector('.estimate .owe strong');
+      await page.click('[data-mode=plan]');
+      assert.equal(await page.inputValue('#paid'), '234');
+      assert.equal(await page.inputValue('#plan'), id);
+      await page.click('#shop-different-plan');
+      await page.waitForSelector('.shopping .plan-controls');
+      await page.locator('#modes button').nth(2).click();
+      await page.waitForSelector('.care-directory .map-fields .code-field input');
+      await page.waitForSelector('.location-list .map-row button');
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
+    for (const [selector, a] of Object.entries(layouts[0])) {
+      const b = layouts[1][selector];
+      assert.ok(a.every((value, i) => Math.abs(value - b[i]) <= 2),
+        `${width}px ${selector} differs between King (${a}) and Harris (${b})`);
+    }
+  }
+  console.log('King and Harris shared layout, plan selection, spending and care passed');
+}
+
 async function exercise(browser) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   const errors = [], requests = [];
@@ -259,6 +323,7 @@ async function offlineCounty(browser) {
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
   try {
+    await sameCalculator(browser);
     await guideFailure(browser);
     await offlineCounty(browser);
     await exercise(browser);

@@ -87,7 +87,7 @@ async function download(slug, progress, signal, compare) {
       for (const el of doc.querySelectorAll('script[src],link[rel=stylesheet]')) {
         const asset = new URL(el.getAttribute('src') || el.getAttribute('href'), scope);
         if (asset.href.startsWith(base.href) ||
-            (asset.origin === location.origin && asset.pathname === '/app/entry.js')) queue.add(asset.href);
+            (asset.origin === location.origin && ['/app/entry.js', '/app/layout.css'].includes(asset.pathname))) queue.add(asset.href);
       }
     } else if (path.endsWith('.js') && !path.includes('/vendor/')) {
       // Follow versioned static modules and lazy imports such as Find care.

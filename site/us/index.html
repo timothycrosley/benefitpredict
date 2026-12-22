@@ -8,10 +8,10 @@
     <link rel="icon" href="../wa/king/mark.svg" />
     <link rel="stylesheet" href="../wa/king/styles.css?v=0290d92755" />
     <link rel="stylesheet" href="../wa/king/family.css?v=e8c11d6e4b" />
-    <link rel="stylesheet" href="./national.css?v=c34aaec090" />
+    <link rel="stylesheet" href="./national.css?v=c090fc91bb" />
     <link rel="stylesheet" href="../counties.css?v=8238d5e495" />
-    <script type="module" src="../app/entry.js?v=36902ff490"></script>
-    <link rel="stylesheet" href="../app/layout.css?v=5138ca5efe" />
+    <script type="module" src="../app/entry.js?v=30b3d11ef9"></script>
+    <link rel="stylesheet" href="../app/layout.css?v=cbeab027e3" />
   </head>
   <body data-source="catalog">
     <div id="calculator-slots" hidden>
@@ -78,11 +78,6 @@
                 </details>
               </div>
             </details>
-        <div class="hh-examples-row small"><span id="householdDemo" class="muted">Example for one 40-year-old. </span><details id="profiles">
-                    <summary>Try an example ↗</summary>
-                    <p>Opens a new tab with sample ages and care. Your entries stay here.</p>
-                    <div></div>
-                  </details></div>
       </div>
     </div>
     <main class="wrap" id="calculator">
@@ -109,6 +104,24 @@
         <noscript>Enable JavaScript to compare plans.</noscript>
         <div id="workspace" class="workspace" hidden>
 
+          <div id="my-plan" class="split" hidden>
+            <div>
+              <section class="panel" aria-label="Your selected plan">
+                <button type="button" class="btn secondary" id="household-offline">Save for offline use</button>
+                <p id="enrollment-warning" class="note">Selecting a plan here lets you estimate costs. To enroll, use your marketplace or insurer.</p>
+                <div id="market-plan-controls">
+                  <div class="year-row"><h2>Plan year</h2><strong id="selected-year"></strong></div>
+                  <div class="inputs"></div>
+                  <div id="plan-spending"></div>
+                </div>
+              </section>
+            </div>
+            <div>
+              <section class="panel" id="plan-overview-details" aria-label="Plan overview and unique benefits">
+                <div id="my-benefits" class="catalog-fields"></div>
+              </section>
+            </div>
+          </div>
           <section id="estimate" hidden aria-label="Estimate care costs">
             <div class="billControls catalog-fields">
               <section class="panel" id="billPicker">
@@ -191,16 +204,11 @@
                   </div>
                 </div>
               </section>
-              <section class="panel">
+              <section class="panel" id="track-care-panel">
                 <h2>Track care</h2>
                 <div id="spending">
-                  <label for="paid">You've paid this year</label>
-                  <div class="money">
-                    <input id="paid" type="number" inputmode="decimal" min="0" step=".01"
-                      placeholder="0" aria-describedby="paidHint" />
-                  </div>
-                  <p class="hint" id="paidHint">For one person’s covered care, including copays. Exclude premiums.</p>
                   <p id="spendingError" class="note" role="alert" hidden></p>
+                  <div id="spending-journey"></div>
                   <div id="beforeBalances" class="standing" aria-live="polite"></div>
                   <details id="metField">
                     <summary>My deductible shows a different amount</summary>
@@ -232,128 +240,128 @@
                 <select id="billPlan"></select><span id="billYear"></span>
               </div>
               <div class="catalog-fields">
-              <section class="eob" id="billReceipt" tabindex="-1">
-                <span class="billBadge">Estimate, not a bill</span>
-                <h2 id="billHeading">Estimated cost</h2>
-                <p class="small" id="billContext"></p>
-                <p id="rateUsed" class="small"></p>
-                <div id="bill" role="status"></div>
-                <p id="rule"></p>
-                <div id="afterBalances"></div>
-                <button id="changeCare" class="secondary">Change care or price</button>
-                <p id="videoAlternative" class="applied" hidden></p>
-                <div id="billApproval"></div>
-                <p id="billNote" class="small"></p>
-                <button id="billPrevention" class="secondary" hidden>View filed preventive costs</button>
-                <button id="addVisit">Add to expected care</button>
-              </section>
-              <section class="panel" id="billPrices">
-                <h2>Compare prices</h2>
-                <div id="rates" hidden></div>
-                <p class="small" id="noPrices">No matching prices here. Enter an allowed price from your insurer.</p>
-              </section>
-              <section class="panel">
-                <h2>Check a bill</h2>
-                <p class="small">
-                  Use your insurer’s estimate for one service and that person’s applicable balances. For separate
-                  drug limits, enter drug balances when estimating prescriptions. Special visit allowances, family
-                  limits and additional fees can change the result. Confirm how many visits you have left and
-                  whether services share a limit.
-                </p>
-                <details id="lineCheck">
-                  <summary>Check a bill against your explanation of benefits</summary>
-                  <p>
-                    Use one processed, in-network service. Match the provider, date and billing code on both
-                    documents. Enter balances from before this service above.
-                    <a
-                      href="https://www.cms.gov/initiatives/your-patient-rights/medical-bill-rights/get-help/guides-resources/read-explanation-benefits"
-                      >How to read an EOB</a
-                    >
+                <section class="eob" id="billReceipt" tabindex="-1">
+                  <span class="billBadge">Estimate, not a bill</span>
+                  <h2 id="billHeading">Estimated cost</h2>
+                  <p class="small" id="billContext"></p>
+                  <p id="rateUsed" class="small"></p>
+                  <div id="bill" role="status"></div>
+                  <p id="rule"></p>
+                  <div id="afterBalances"></div>
+                  <button id="changeCare" class="secondary">Change care or price</button>
+                  <p id="videoAlternative" class="applied" hidden></p>
+                  <div id="billApproval"></div>
+                  <p id="billNote" class="small"></p>
+                  <button id="billPrevention" class="secondary" hidden>View filed preventive costs</button>
+                  <button id="addVisit">Add to expected care</button>
+                </section>
+                <section class="panel" id="billPrices">
+                  <h2>Compare prices</h2>
+                  <div id="rates" hidden></div>
+                  <p class="small" id="noPrices">No matching prices here. Enter an allowed price from your insurer.</p>
+                </section>
+                <section class="panel">
+                  <h2>Check a bill</h2>
+                  <p class="small">
+                    Use your insurer’s estimate for one service and that person’s applicable balances. For separate
+                    drug limits, enter drug balances when estimating prescriptions. Special visit allowances, family
+                    limits and additional fees can change the result. Confirm how many visits you have left and
+                    whether services share a limit.
                   </p>
-                  <h3>From your insurer’s explanation of benefits (EOB)</h3>
-                  <div class="fields">
-                    <label
-                      >Billing code (optional)<input
-                        id="lineCode"
-                        maxlength="5"
-                        autocomplete="off"
-                        placeholder="Example 99213"
-                    /></label>
-                    <label
-                      >Allowed amount ($)<input
-                        id="lineAllowed"
-                        type="number"
-                        inputmode="decimal"
-                        min="0"
-                        max="100000000"
-                        step=".01"
-                        autocomplete="off"
-                    /></label>
-                    <label
-                      >Plan paid ($)<input
-                        id="linePlan"
-                        type="number"
-                        inputmode="decimal"
-                        min="0"
-                        max="100000000"
-                        step=".01"
-                        autocomplete="off"
-                    /></label>
-                    <label
-                      >Your share ($)<input
-                        id="lineShare"
-                        type="number"
-                        inputmode="decimal"
-                        min="0"
-                        max="100000000"
-                        step=".01"
-                        autocomplete="off"
-                    /></label>
-                    <label
-                      >Applied to deductible ($)<input
-                        id="lineDed"
-                        type="number"
-                        inputmode="decimal"
-                        min="0"
-                        max="100000000"
-                        step=".01"
-                        autocomplete="off"
-                    /></label>
-                  </div>
-                  <h3>From the provider</h3>
-                  <div class="fields">
-                    <label
-                      >Already paid for this service ($)<input
-                        id="linePaid"
-                        type="number"
-                        inputmode="decimal"
-                        min="0"
-                        max="100000000"
-                        step=".01"
-                        placeholder="0"
-                        autocomplete="off"
-                    /></label>
-                    <label
-                      >Balance billed ($)<input
-                        id="lineBalance"
-                        type="number"
-                        inputmode="decimal"
-                        min="0"
-                        max="100000000"
-                        step=".01"
-                        autocomplete="off"
-                    /></label>
-                  </div>
-                  <div id="lineResult" role="status"></div>
-                  <p class="hint">
-                    Differences are questions to investigate. These entries stay out of saved comparisons and
-                    shared links.
-                  </p>
-                  <button id="clearLine" class="secondary">Clear bill details</button>
-                </details>
-                <button id="billHelp" class="secondary">Question a bill or denial</button>
-              </section>
-            </div>
+                  <details id="lineCheck">
+                    <summary>Check a bill against your explanation of benefits</summary>
+                    <p>
+                      Use one processed, in-network service. Match the provider, date and billing code on both
+                      documents. Enter balances from before this service above.
+                      <a
+                        href="https://www.cms.gov/initiatives/your-patient-rights/medical-bill-rights/get-help/guides-resources/read-explanation-benefits"
+                        >How to read an EOB</a
+                      >
+                    </p>
+                    <h3>From your insurer’s explanation of benefits (EOB)</h3>
+                    <div class="fields">
+                      <label
+                        >Billing code (optional)<input
+                          id="lineCode"
+                          maxlength="5"
+                          autocomplete="off"
+                          placeholder="Example 99213"
+                      /></label>
+                      <label
+                        >Allowed amount ($)<input
+                          id="lineAllowed"
+                          type="number"
+                          inputmode="decimal"
+                          min="0"
+                          max="100000000"
+                          step=".01"
+                          autocomplete="off"
+                      /></label>
+                      <label
+                        >Plan paid ($)<input
+                          id="linePlan"
+                          type="number"
+                          inputmode="decimal"
+                          min="0"
+                          max="100000000"
+                          step=".01"
+                          autocomplete="off"
+                      /></label>
+                      <label
+                        >Your share ($)<input
+                          id="lineShare"
+                          type="number"
+                          inputmode="decimal"
+                          min="0"
+                          max="100000000"
+                          step=".01"
+                          autocomplete="off"
+                      /></label>
+                      <label
+                        >Applied to deductible ($)<input
+                          id="lineDed"
+                          type="number"
+                          inputmode="decimal"
+                          min="0"
+                          max="100000000"
+                          step=".01"
+                          autocomplete="off"
+                      /></label>
+                    </div>
+                    <h3>From the provider</h3>
+                    <div class="fields">
+                      <label
+                        >Already paid for this service ($)<input
+                          id="linePaid"
+                          type="number"
+                          inputmode="decimal"
+                          min="0"
+                          max="100000000"
+                          step=".01"
+                          placeholder="0"
+                          autocomplete="off"
+                      /></label>
+                      <label
+                        >Balance billed ($)<input
+                          id="lineBalance"
+                          type="number"
+                          inputmode="decimal"
+                          min="0"
+                          max="100000000"
+                          step=".01"
+                          autocomplete="off"
+                      /></label>
+                    </div>
+                    <div id="lineResult" role="status"></div>
+                    <p class="hint">
+                      Differences are questions to investigate. These entries stay out of saved comparisons and
+                      shared links.
+                    </p>
+                    <button id="clearLine" class="secondary">Clear bill details</button>
+                  </details>
+                  <button id="billHelp" class="secondary">Question a bill or denial</button>
+                </section>
+              </div>
             </div>
           </section>
           <section id="directory" hidden aria-label="Find care and map">
@@ -524,7 +532,7 @@
           <div id="results" hidden>
             <div class="controls">
               <section id="expectedPanel" class="panel catalog-fields">
-                <h2><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3H3v6a5 5 0 0 0 10 0V3h-3M8 14v2a6 6 0 0 0 12 0v-3"/><circle cx="20" cy="10" r="3"/></svg><span id="expectedTitle">Expected care</span><span id="itemCount" class="count" hidden></span><span id="care-summary" class="editor-summary"></span></h2>
+                <h2 id="care-h"></h2>
                 <div id="quickCare" role="group" aria-label="Add care examples" hidden></div>
                 <p id="quickStatus" role="status"></p>
                 <label
@@ -639,7 +647,7 @@
                 <button id="custom" class="secondary">Estimate a bill or enter a quote</button>
               </section>
               <section class="panel" id="keepPanel">
-                <h2><span>Keep your doctors<span class="keep-suffix">, clinics, and pharmacies</span></span></h2>
+                <h2 id="keep-h"></h2>
                 <p class="small">Search local listings, then add matches to filter your plans. Some directories are incomplete.</p>
                 <form id="keepSearch">
                   <label>Look for
@@ -656,7 +664,7 @@
                 </form>
               </section>
               <section id="householdPanel" class="panel catalog-fields">
-                <h2>Coverage options</h2>
+                <h2>Coverage details</h2>
                 <div id="coverageMembers"></div>
                 <p class="hint" id="tierNote" hidden>Premiums use household tiers. Changing your age alone won’t change the premium.</p>
                 <label id="tierField" hidden
@@ -680,76 +688,6 @@
                     value="3"
                     required
                 /></label>
-                <details id="publicGuide">
-                  <summary>Check Medicaid &amp; CHIP</summary>
-                  <p class="hint">
-                    Check 2026 income guidelines for adults, children and pregnancy. This won’t change your
-                    plan prices.
-                  </p>
-                  <label
-                    >Household size<input
-                      id="publicSize"
-                      type="number"
-                      min="1"
-                      max="99"
-                      inputmode="numeric"
-                      autocomplete="off"
-                  /></label>
-                  <p class="hint">
-                    Include people who already have coverage. Leave out babies you’re expecting.
-                  </p>
-                  <label
-                    >Current monthly household income ($, optional)<input
-                      id="publicIncome"
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      inputmode="decimal"
-                      autocomplete="off"
-                  /></label>
-                  <p class="hint">
-                    Use modified adjusted gross income (MAGI). Household size and income can differ for each
-                    applicant.
-                  </p>
-                  <label class="check"
-                    ><input id="pregnant" type="checkbox" autocomplete="off" /> Someone is pregnant</label
-                  >
-                  <label id="babiesField" hidden
-                    >Babies expected<input
-                      id="babies"
-                      type="number"
-                      min="1"
-                      max="10"
-                      placeholder="1"
-                      inputmode="numeric"
-                      autocomplete="off"
-                  /></label>
-                  <button type="button" id="openMedicaid">View Medicaid plans and benefits</button>
-                  <div id="publicResult" role="status" aria-atomic="true"></div>
-                  <p class="hint">
-                    Adult guidelines cover people who aren’t pregnant and don’t have Medicare. Disability
-                    pathways have separate rules. Effective limits may be up to five percentage points higher.
-                    Rules can differ for teens 14–18 and children with other insurance. States may count
-                    expected babies differently for other family members.
-                  </p>
-                  <p class="hint">
-                    <a
-                      href="https://www.healthcare.gov/medicaid-chip/getting-medicaid-chip/"
-                      target="_blank"
-                      rel="noopener"
-                      >Apply any time or contact your state ↗</a
-                    >
-                    before changing coverage. If someone gets separate coverage, review who’s enrolling and
-                    keep your full tax household size for marketplace savings.
-                  </p>
-                  <a
-                    class="small"
-                    href="https://www.macpac.gov/wp-content/uploads/2026/12/MACSTATS_Dec2026_WEB-508.pdf#page=109"
-                    target="_blank"
-                    rel="noopener"
-                    >2026 state guidelines, Exhibits 35 and 36 ↗</a
-                  >
-                </details>
                 <div hidden id="dcProposedField">
                   <label class="check"
                     ><input type="checkbox" id="dcProposed" /> Estimate Kaiser premiums from proposed rates</label
@@ -774,61 +712,6 @@
                     <span id="silverCarrier">Kaiser</span> plans.</span
                   >
                 </label>
-                <details id="hsaTool">
-                  <summary>Estimate HSA savings</summary>
-                  <p id="hsaLimit" class="hint"></p>
-                  <div class="fields">
-                    <label
-                      >Your annual contribution ($)<input
-                        id="hsaDeposit"
-                        type="number"
-                        min="0"
-                        max="10000000"
-                        step=".01"
-                        inputmode="decimal"
-                        autocomplete="off"
-                    /></label>
-                    <label
-                      >Employer contribution ($)<input
-                        id="hsaEmployer"
-                        type="number"
-                        min="0"
-                        max="10000000"
-                        step=".01"
-                        inputmode="decimal"
-                        autocomplete="off"
-                    /></label>
-                    <label
-                      >Opening HSA balance ($)<input
-                        id="hsaBalance"
-                        type="number"
-                        min="0"
-                        max="10000000"
-                        step=".01"
-                        inputmode="decimal"
-                        autocomplete="off"
-                    /></label>
-                    <label
-                      >Marginal federal tax rate (%)<input
-                        id="hsaRate"
-                        type="number"
-                        min="0"
-                        max="100"
-                        step=".01"
-                        inputmode="decimal"
-                        autocomplete="off"
-                    /></label>
-                  </div>
-                  <p id="hsaResult" role="status"></p>
-                  <p class="hint">
-                    Assumes full-year eligibility. Only your contributions count toward this federal income
-                    tax estimate. Deposits stay yours. Rankings and premiums stay the same. Excludes catch-up
-                    contributions, payroll and state taxes. Check Medicare and other coverage under
-                    <a href="https://www.irs.gov/publications/p969">IRS eligibility rules</a> and see
-                    <a href="https://www.irs.gov/irb/2026-25_irb">2027 limits</a>.
-                  </p>
-                  <button type="button" id="clearHsa" class="secondary">Clear HSA amounts</button>
-                </details>
               </section>
             </div>
             <section id="planResults" tabindex="-1" aria-label="Plan results">
@@ -917,55 +800,185 @@
             </section>
           </div>
         </div>
-        <div class="areaActions catalog-fields">
-          <nav id="extraModes" aria-label="More plan tools">
-            <button data-mode="medicines"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12 12 4a5.66 5.66 0 0 1 8 8l-8 8a5.66 5.66 0 0 1-8-8ZM8 8l8 8"/></svg><span class="modeFull">Check prescriptions</span><span class="modeShort">Prescriptions</span></button>
-            <button data-mode="guide"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 2h9l5 5v15H5zM14 2v6h5M9 12h6m-6 5h6"/></svg><span class="modeFull">Plan documents</span><span class="modeShort">Plan documents</span></button>
-          </nav>
-          <button id="findPharmacy" class="link" hidden>Find pharmacies</button>
-          <button type="button" class="link" id="browseCounties" aria-expanded="false" aria-controls="countyPrompt" hidden>Browse counties</button>
-        <details id="saved">
-          <summary>Save or reopen</summary>
-          <label class="check"><input type="checkbox" id="remember"> Remember my details on this device</label>
-          <p class="small">Names, ages, income and coverage stay in this browser for this county. Switch off to remove saved households and comparisons across counties. Anyone using this browser profile could see saved entries.</p>
-          <button class="link" id="forget" type="button">Remove saved details</button>
-          <p class="small">
-            Calculations run in this browser. You can save one comparison on this device, including household details, income and pregnancy details
-            entered in the Medicaid guide, coverage, premiums, expected care, medicines, provider choices and selected plans.
-            Anyone using this browser profile can reopen it. Avoid shared devices.
-          </p>
-          <p class="small">
-            Save again after making changes. HSA inputs, bill details and searches stay out of the saved
-            comparison.
-          </p>
-          <button id="saveLocal" disabled>Save on this device</button>
-          <button id="openLocal" class="secondary" hidden>Open saved comparison</button>
-          <button id="eraseLocal" class="secondary" hidden>Delete saved copy</button>
-          <details id="offline-area" hidden>
-            <summary>Save this county for offline use</summary>
-            <p class="small">Save the public calculator and plan catalog for this area on this device. Reopen this county link to use the saved year. Anyone using this browser can see the area. Save again to refresh. Provider lookups, maps, optional benefits and new prices can require a connection. To keep specific estimates, save a plan under Estimate costs.</p>
-            <button type="button" data-save-area>Save or update this area</button>
-            <button type="button" data-remove-area class="secondary" hidden>Remove offline area</button>
-            <p role="status" class="small"></p>
+        <div id="county-tools">
+          <section id="coverage-tools" class="panel catalog-fields">
+            <h2>Coverage options</h2>
+            <details id="publicGuide">
+              <summary>Check Medicaid &amp; CHIP</summary>
+              <p class="hint">
+                Check 2026 income guidelines for adults, children and pregnancy. This won’t change your
+                plan prices.
+              </p>
+              <label
+                >Household size<input
+                  id="publicSize"
+                  type="number"
+                  min="1"
+                  max="99"
+                  inputmode="numeric"
+                  autocomplete="off"
+              /></label>
+              <p class="hint">
+                Include people who already have coverage. Leave out babies you’re expecting.
+              </p>
+              <label
+                >Current monthly household income ($, optional)<input
+                  id="publicIncome"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  inputmode="decimal"
+                  autocomplete="off"
+              /></label>
+              <p class="hint">
+                Use modified adjusted gross income (MAGI). Household size and income can differ for each
+                applicant.
+              </p>
+              <label class="check"
+                ><input id="pregnant" type="checkbox" autocomplete="off" /> Someone is pregnant</label
+              >
+              <label id="babiesField" hidden
+                >Babies expected<input
+                  id="babies"
+                  type="number"
+                  min="1"
+                  max="10"
+                  placeholder="1"
+                  inputmode="numeric"
+                  autocomplete="off"
+              /></label>
+              <button type="button" id="openMedicaid">View Medicaid plans and benefits</button>
+              <div id="publicResult" role="status" aria-atomic="true"></div>
+              <p class="hint">
+                Adult guidelines cover people who aren’t pregnant and don’t have Medicare. Disability
+                pathways have separate rules. Effective limits may be up to five percentage points higher.
+                Rules can differ for teens 14–18 and children with other insurance. States may count
+                expected babies differently for other family members.
+              </p>
+              <p class="hint">
+                <a
+                  href="https://www.healthcare.gov/medicaid-chip/getting-medicaid-chip/"
+                  target="_blank"
+                  rel="noopener"
+                  >Apply any time or contact your state ↗</a
+                >
+                before changing coverage. If someone gets separate coverage, review who’s enrolling and
+                keep your full tax household size for marketplace savings.
+              </p>
+              <a
+                class="small"
+                href="https://www.macpac.gov/wp-content/uploads/2026/12/MACSTATS_Dec2026_WEB-508.pdf#page=109"
+                target="_blank"
+                rel="noopener"
+                >2026 state guidelines, Exhibits 35 and 36 ↗</a
+              >
+            </details>
+            <details id="hsaTool">
+              <summary>Estimate HSA savings</summary>
+              <p id="hsaLimit" class="hint"></p>
+              <div class="fields">
+                <label
+                  >Your annual contribution ($)<input
+                    id="hsaDeposit"
+                    type="number"
+                    min="0"
+                    max="10000000"
+                    step=".01"
+                    inputmode="decimal"
+                    autocomplete="off"
+                /></label>
+                <label
+                  >Employer contribution ($)<input
+                    id="hsaEmployer"
+                    type="number"
+                    min="0"
+                    max="10000000"
+                    step=".01"
+                    inputmode="decimal"
+                    autocomplete="off"
+                /></label>
+                <label
+                  >Opening HSA balance ($)<input
+                    id="hsaBalance"
+                    type="number"
+                    min="0"
+                    max="10000000"
+                    step=".01"
+                    inputmode="decimal"
+                    autocomplete="off"
+                /></label>
+                <label
+                  >Marginal federal tax rate (%)<input
+                    id="hsaRate"
+                    type="number"
+                    min="0"
+                    max="100"
+                    step=".01"
+                    inputmode="decimal"
+                    autocomplete="off"
+                /></label>
+              </div>
+              <p id="hsaResult" role="status"></p>
+              <p class="hint">
+                Assumes full-year eligibility. Only your contributions count toward this federal income
+                tax estimate. Deposits stay yours. Rankings and premiums stay the same. Excludes catch-up
+                contributions, payroll and state taxes. Check Medicare and other coverage under
+                <a href="https://www.irs.gov/publications/p969">IRS eligibility rules</a> and see
+                <a href="https://www.irs.gov/irb/2026-25_irb">2027 limits</a>.
+              </p>
+              <button type="button" id="clearHsa" class="secondary">Clear HSA amounts</button>
+            </details>
+          </section>
+          <div class="areaActions catalog-fields">
+            <nav id="extraModes" aria-label="More plan tools">
+              <button data-mode="medicines"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12 12 4a5.66 5.66 0 0 1 8 8l-8 8a5.66 5.66 0 0 1-8-8ZM8 8l8 8"/></svg><span class="modeFull">Check prescriptions</span><span class="modeShort">Prescriptions</span></button>
+              <button data-mode="guide"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 2h9l5 5v15H5zM14 2v6h5M9 12h6m-6 5h6"/></svg><span class="modeFull">Plan documents</span><span class="modeShort">Plan documents</span></button>
+            </nav>
+            <button id="findPharmacy" class="link" hidden>Find pharmacies</button>
+            <button type="button" class="link" id="browseCounties" aria-expanded="false" aria-controls="countyPrompt" hidden>Browse counties</button>
+          <details id="saved">
+            <summary>Save or reopen</summary>
+            <label class="check"><input type="checkbox" id="remember"> Remember my details on this device</label>
+            <p class="small">Names, ages, income and coverage stay in this browser for this county. Switch off to remove saved households and comparisons across counties. Anyone using this browser profile could see saved entries.</p>
+            <button class="link" id="forget" type="button">Remove saved details</button>
+            <p class="small">
+              Calculations run in this browser. You can save one comparison on this device, including household details, income and pregnancy details
+              entered in the Medicaid guide, coverage, premiums, expected care, medicines, provider choices and selected plans.
+              Anyone using this browser profile can reopen it. Avoid shared devices.
+            </p>
+            <p class="small">
+              Save again after making changes. HSA inputs, bill details and searches stay out of the saved
+              comparison.
+            </p>
+            <button id="saveLocal" disabled>Save on this device</button>
+            <button id="openLocal" class="secondary" hidden>Open saved comparison</button>
+            <button id="eraseLocal" class="secondary" hidden>Delete saved copy</button>
+            <details id="offline-area" hidden>
+              <summary>Save this county for offline use</summary>
+              <p class="small">Save the public calculator and plan catalog for this area on this device. Reopen this county link to use the saved year. Anyone using this browser can see the area. Save again to refresh. Provider lookups, maps, optional benefits and new prices can require a connection. To keep specific estimates, save a plan under Estimate costs.</p>
+              <button type="button" data-save-area>Save or update this area</button>
+              <button type="button" data-remove-area class="secondary" hidden>Remove offline area</button>
+              <p role="status" class="small"></p>
+            </details>
+            <details id="transfer-household" hidden>
+              <summary>Transfer household or add to Home Screen</summary>
+              <p>Save household details for this county only. Anyone with the file and key can read them. Store them separately. The file excludes estimates and bill details.</p>
+              <button type="button" data-backup>Export encrypted household</button>
+              <label hidden>Transfer key<input data-secret readonly autocomplete="off"></label>
+              <label>Household file<input type="file" data-file accept=".bp"></label>
+              <label>Transfer key<input type="password" data-unlock autocomplete="off"></label>
+              <button type="button" data-restore>Import household</button>
+              <p>Automatic setup puts an encrypted copy in the Home Screen launch link, which may persist or sync. A separate key expires after ten minutes. Open the app promptly on this device. Use an encrypted file if automatic setup fails. For offline estimates, also save a plan under Estimate costs.</p>
+              <button type="button" data-prepare>Prepare automatic setup</button>
+              <p class="hint" role="status"></p>
+            </details>
+            <p id="saveStatus" role="status"></p>
           </details>
-          <details id="transfer-household" hidden>
-            <summary>Transfer household or add to Home Screen</summary>
-            <p>Save household details for this county only. Anyone with the file and key can read them. Store them separately. The file excludes estimates and bill details.</p>
-            <button type="button" data-backup>Export encrypted household</button>
-            <label hidden>Transfer key<input data-secret readonly autocomplete="off"></label>
-            <label>Household file<input type="file" data-file accept=".bp"></label>
-            <label>Transfer key<input type="password" data-unlock autocomplete="off"></label>
-            <button type="button" data-restore>Import household</button>
-            <p>Automatic setup puts an encrypted copy in the Home Screen launch link, which may persist or sync. A separate key expires after ten minutes. Open the app promptly on this device. Use an encrypted file if automatic setup fails. For offline estimates, also save a plan under Estimate costs.</p>
-            <button type="button" data-prepare>Prepare automatic setup</button>
-            <p class="hint" role="status"></p>
-          </details>
-          <p id="saveStatus" role="status"></p>
-        </details>
+          </div>
+          <details id="medicaidPlans" class="panel catalog-fields" hidden></details>
+          <details id="stateHelp" class="panel catalog-fields" hidden></details>
+          <div id="market-resources"></div>
         </div>
-        <details id="medicaidPlans" class="panel catalog-fields" hidden></details>
-        <details id="stateHelp" class="panel catalog-fields" hidden></details>
-        <div id="market-resources"></div>
         <section class="panel info">
           <h2>About these estimates</h2>
           <p>

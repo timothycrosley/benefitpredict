@@ -749,7 +749,6 @@ svg[style*="display: none"] + .mapTools { display:none; }
 #metField summary { font-size: 14px; }
 #planResults { scroll-margin-top: 12px; }
 #planResults:focus-visible { outline: 2px solid var(--brand); }
-#workspace .controls .panel > h2 { margin-bottom: 10px; }
 #filters { margin: 0; padding: 0; border: 0; }
 #drugChoices:not(:empty) { max-height: 46vh; overflow: auto; padding: 3px; }
 #drugChoices button { background: var(--tint); color: var(--brand); }
@@ -998,7 +997,7 @@ main:has(#workspace[hidden]) #extraModes { display:none; }
   font-weight:700;
   margin:0;
   padding:3px 2px;
-  min-height:34px;
+  min-height:30px;
   color:#075b53;
   background:transparent;
   border:none;
@@ -1054,10 +1053,8 @@ main:has(#workspace[hidden]) #extraModes { display:none; }
 #householdInputs [aria-invalid="true"] { border-color:var(--warn); }
 #householdError { margin-top:12px; overflow-wrap:anywhere; line-height:1.5; }
 
-#profiles summary { display:inline-block; text-decoration:underline; font-size:14px; padding:5px 0; }
-#profiles a { display:block; padding:6px 0; }
 #hh-more #household { margin:16px 0 0; padding:10px 0; border-top:1px solid var(--line); border-bottom:0; }
-#householdPanel details summary { font-size:14px; }
+#coverage-tools details summary { font-size:14px; }
 #householdPanel .check { align-items:flex-start; }
 #householdPanel .check input { flex:none; margin:0; }
 @media(max-width:380px) {
@@ -1131,3 +1128,9 @@ main:has(#workspace.ambetter-only) #toolBar, main:has(#workspace.ambetter-only) 
 @media (prefers-color-scheme: dark) {
   #coverageMembers .member-line { background: var(--tint); }
 }
+
+#householdPanel:not(:has(#coverageMembers:not(:empty), #tierField:not([hidden]), #dcSilverField:not([hidden]), #dcProposedField:not([hidden]))) { display: none; }
+#coverage-tools:not(:has(details:not([hidden]))) { display: none; }
+#coverage-tools h2 { margin: 0 0 12px; }
+#coverage-tools > details { margin-block: 0; }
+#county-tools { min-width: 0; }

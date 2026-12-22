@@ -1,11 +1,11 @@
 import { offlineControls } from '../app/catalog-offline.js?v=c9a01cb125';
 import { stateOptions, routeInput, countyRoute } from '../app/location.js?v=921aa18d84';
 import { featuredPlan, rangeBar, planControls, priceLegend, estimatePlan, planListing, claimLines, amountOwed } from "../app/plan-view.js?v=b37fea157a";
-import { billSplitBar } from '../wa/king/visuals.js';
+import { billSplitBar, spendingJourney } from '../wa/king/visuals.js?v=6fa2d576a9';
 import { marketplaceRelease, countyCatalog, requestScope } from '../app/releases.js?v=f735d09798';
 import { priceSearch } from '../app/price-search.js?v=e5eb2f1a56';
 import { guessBenefitRow } from '../wa/king/code-lookup.js?v=cd3201b405';
-import { catalogHousehold } from '../app/catalog-household.js?v=b19d162958';
+import { catalogHousehold } from '../app/catalog-household.js?v=31767a9c39';
 import { savingAllowed } from '../app/privacy.js?v=297f80c86f';
 import { showMedicaid } from './medicaid.mjs?v=3ccb12b485';
 import { householdPanel } from './household.js?v=1158673b84';
@@ -79,9 +79,20 @@ $('shareLocation').onclick = () => {
   $('picksUrl').select();
 };
 const summary = $('have-plan-summary');
-estimatePlan(summary, { select: $('billPlan'), balances: $('billYear') });
+$('paid').step = '0.01';
+estimatePlan(summary, { select: $('billPlan'), balances: $('billYear'), confirm: true });
 summary.querySelector('[data-track-care]').onclick = () => $('paid').focus();
-summary.querySelector('[data-open-plan]').onclick = () => mode('results');
+summary.querySelector('[data-open-plan]').onclick = () => mode(chosenPlan ? 'plan' : 'results');
+summary.querySelector('[data-confirm-plan]').onclick = () => selectPlan($('billPlan').value);
+$('shop-different-plan').onclick = () => {
+  mode('results');
+  $('modes').scrollIntoView({ block: 'start' });
+};
+$('go-estimate-costs').onclick = () => openBill(chosenPlan);
+$('household-offline').onclick = () => {
+  $('offlineTools').open = true;
+  $('offlineTools').querySelector('summary').focus();
+};
 const homeZips = zipPicker($);
 const offlineArea = offlineControls($('offline-area'));
 const release = marketplaceRelease();
@@ -158,6 +169,7 @@ let reference = null;
 let siteQuote = null, rateCode = null;
 let billLabel = '';
 let quoteFor = () => null;
+let chosenPlan = null;
 let active = 'results',
   priced = [],
   basket = [],
@@ -294,7 +306,7 @@ function showClinicPrices() {
   $('clinicContents').hidden=true;
   $('clinicEstimate').onclick=()=>mode('estimate');
   $('clinicNotice').textContent='Looking up local prices…';
-  import('./clinic.js?v=424b1d7383').then(async m=>{
+  import('./clinic.js?v=ed223d1449').then(async m=>{
     if(current!==request || active!=='directory' || placeKind!=='prices') return;
     await m.start({
       fips:county.value,zip:zip.value.trim(),year:yearNow,
@@ -328,7 +340,82 @@ for(const button of $('placeTypes').children) button.onclick=()=>{
   else mode('directory',null,false,{kind,query:''});
 };
 $('kind').addEventListener('change',()=>placeTab($('kind').value));
+// A comparison checkbox builds a shortlist. Selecting a plan instead
+// opens its overview, with the very same spending and offline controls
+// used by the estimator. No private information is added to the URL.
+function selectPlan(id) {
+  if (!id || !priced.some(row => row.plan.id === id)) return;
+  if ($('billPlan').value !== id) {
+    unitPrices.reset();
+    clearQuote();
+    $('priorVisits').value = '0';
+    $('billPlan').value = id;
+    bill();
+  }
+  chosenPlan = id;
+  mode('plan');
+  $('modes').scrollIntoView({ block: 'start' });
+  $('modes').querySelector('[data-mode=plan]').focus({ preventScroll: true });
+}
+
+function overview(row) {
+  const {plan, premium, total, ded, max, group} = row;
+  $('selected-year').textContent = yearNow;
+  const label = memberCount > 1 ? 'Household' : $('person-name').value.trim() || 'Person 1';
+  $('selected-plan-info').replaceChildren(element('strong', label), ' · ' + plan.name);
+  $('plan').replaceChildren(...Array.from($('billPlan').options, option => option.cloneNode(true)));
+  $('plan').value = plan.id;
+  $('plan').onchange = () => {
+    selectPlan($('plan').value);
+    $('plan').focus({ preventScroll: true });
+  };
+  $('household-offline').hidden = $('offlineTools').hidden;
+  const facts = $('my-benefits');
+  const annual = Number($('scenario').value) === -1 ? 'Annual premium' : 'Annual estimate';
+  const metrics = element('dl', null, 'metrics');
+  metrics.append(
+    metric(annual, total == null ? 'Unavailable' : amount(total / 100)),
+    metric('Premium / month', premium == null ? 'Quote needed' : monthly(premium)),
+    metric(group ? 'Family medical deductible' : 'Medical deductible', amount(ded)),
+    metric(group ? 'Family out-of-pocket limit' : 'Out-of-pocket limit', amount(max)),
+  );
+  facts.replaceChildren(element('h2', plan.name),
+    element('p', [plan.issuer, plan.metal, plan.type, planIdLabel(plan)].filter(Boolean).join(' · '), 'small'),
+    metrics);
+  if (plan.missingReduction) facts.append(element('p', 'Silver savings details are unverified.', 'note'));
+  const links = element('div', null, 'chips');
+  addPlanLinks(links, plan);
+  facts.append(links);
+  const benefits = element('dl', null, 'plan-benefits');
+  addBenefitRows(benefits, plan);
+  if (benefits.childElementCount) facts.append(element('h3', 'Plan benefits'), benefits);
+  else facts.append(element('p', 'Benefit amounts are unavailable. Confirm costs with the insurer.', 'small'));
+  addServiceNotes(facts, plan);
+}
+
+function selectionTabs(id) {
+  const current = chosenPlan && priced.find(row => row.plan.id === chosenPlan);
+  if (id === 'results' || !current || $('billPlan').value !== chosenPlan) chosenPlan = null;
+  if (id === 'plan' && !chosenPlan) id = 'results';
+  const title = chosenPlan ? current.plan.name : '';
+  const tab = $('modes').querySelector('.plan-selected-tab span');
+  if ((tab?.textContent || '') !== title) app.tabs(id, { title });
+  summary.querySelector('[data-confirm-plan]').hidden = Boolean(chosenPlan) || !$('billPlan').value;
+  summary.querySelector('[data-open-plan]').textContent = chosenPlan ? 'Plan overview & spending →' : 'Shop for plans →';
+  const target = id === 'plan' ? $('plan-spending') : $('track-care-panel');
+  if ($('spending').parentNode !== target) {
+    if (id === 'plan') target.append($('spending'), $('offlineTools'));
+    else {
+      $('localReferences').before($('spending'));
+      target.append($('offlineTools'));
+    }
+  }
+  if (id === 'plan') overview(current);
+  return id;
+}
+
 function mode(id, directoryPlan, fromBill = false, directorySearch) {
+  id = selectionTabs(id);
   active = id;
   app.show(id);
   if (id === 'estimate') {
@@ -618,10 +705,10 @@ function estimateAction(plan, featured = false) {
   const manual = ['PA', 'MD'].includes(state.value) && !archive && !Object.keys(plan.benefits).length;
   const btn = element(
     'button',
-    manual ? 'Enter a copay to estimate costs' : featured ? 'Estimate care costs with this plan →' : 'Estimate care costs',
+    featured ? 'Select this plan →' : manual ? 'Enter a copay to estimate costs' : 'Estimate care costs',
     featured ? 'btn secondary estimate-plan' : 'secondary',
   );
-  btn.onclick = () => openBill(plan.id);
+  btn.onclick = () => featured ? selectPlan(plan.id) : openBill(plan.id);
   return btn;
 }
 
@@ -1369,7 +1456,7 @@ function card(
     const select = element('button', 'Select', 'plan-row-select');
     select.type = 'button';
     select.setAttribute('aria-label', 'Select · ' + p.name);
-    select.onclick = () => openBill(p.id);
+    select.onclick = () => selectPlan(p.id);
     listing.prepend(select);
   }
   listing.prepend(compareChoice(p).querySelector('input'));
@@ -1453,7 +1540,6 @@ $('checkFamily').onclick = () => {
 function render() {
   if (!plans.length) return;
   homeZips.refresh();
-  $('profiles').open = false;
   const postal = $('zipField').hidden ? '' : zip.value.trim();
   updateAddress();
   if (!$('zipField').hidden && !/^\d{5}$/.test(postal))
@@ -2008,6 +2094,8 @@ function render() {
     row.append(remove);
     $('medList').append(row);
   }
+  const pharmacyCount = [...providers.values()].filter(category => category === false || category === 'preferred').length;
+  app.keptSummary(providers.size - pharmacyCount, pharmacyCount);
   $('store').hidden = !networks.size || onlySelected;
   $('store').replaceChildren(
     'Only plans listing all of these. Other plans may also participate. Confirm with the insurer.',
@@ -2981,15 +3069,20 @@ function billApproval() {
   approvalNotes($('billApproval'), plan, new Set([service]));
 }
 // Use the same member and service thresholds as estimateCare. Unknown limits stay unknown.
-function billBalances(target, plan, service, met, paid) {
+function spendingLimits(plan, service) {
   const person = memberCount > 1 ? familyThresholds(plan, 0) : plan;
   const rx = service.endsWith(' drugs');
   const index = rx ? -1 : 0;
   const cap = person.max.at(index);
   const drugCap = rx && plan.rxSublimit && cap != null ? Math.min(cap, plan.rxSublimit) : cap;
+  return { deductible: person.ded.at(index), oopMax: drugCap };
+}
+
+function billBalances(target, plan, service, met, paid) {
+  const { deductible, oopMax } = spendingLimits(plan, service);
   for (const [label, value, limit] of [
-    ['Deductible', met, person.ded.at(index)],
-    ['Out-of-pocket limit', paid, drugCap],
+    ['Deductible', met, deductible],
+    ['Out-of-pocket limit', paid, oopMax],
   ]) {
     if (limit == null) continue;
     const name = label + (target.id === 'afterBalances' ? ' after this' : '');
@@ -3047,6 +3140,7 @@ async function supplementalPrices(fips, issuer) {
 
 let offlineCheck, offlineIdentity;
 function priceBill() {
+  $('spending-journey').replaceChildren();
   $('beforeBalances').replaceChildren();
   $('afterBalances').replaceChildren();
   $('billYear').textContent = yearNow || '';
@@ -3259,7 +3353,7 @@ function priceBill() {
   const separateDed = drug && p?.ded.length > 1;
   const separateMax = drug && (p?.max.length > 1 || p?.rxSublimit);
   const independent = separateDed !== !!separateMax;
-  $('paidHint').textContent = separateMax
+  $('paid-hint').textContent = separateMax
     ? 'For one person’s covered prescriptions, including copays. Exclude premiums.'
     : 'For one person’s covered care, including copays. Exclude premiums.';
   $('met').placeholder = independent ? 'Amount credited' : String(paid);
@@ -3280,7 +3374,17 @@ function priceBill() {
   $('spendingError').textContent = spendingError;
   $('spendingError').hidden = !spendingError;
   if (spendingError && override) $('metField').open = true;
-  if (p && !spendingError) billBalances($('beforeBalances'), p, service.value, met, paid);
+  if (p && !spendingError) {
+    billBalances($('beforeBalances'), p, service.value, met, paid);
+    const { deductible, oopMax } = spendingLimits(p, service.value);
+    if (deductible != null && oopMax != null) {
+      $('spending-journey').innerHTML = spendingJourney({
+        label: 'Your ' + yearNow + ' spending journey', deductible, oopMax, paid, deductibleMet: met, usd0: amount,
+      });
+      $('billYear').textContent = yearNow + ' · Deductible ' + amount(met) + '/' + amount(deductible) +
+        ' · OOP ' + amount(paid) + '/' + amount(oopMax);
+    }
+  }
   const valid = p && rule && !spendingError && $('visits').validity.valid;
   const qty = +$('visits').value;
   const plan = manual ? { ...p, benefits: { [service.value]: rule } } : p;
@@ -3334,7 +3438,10 @@ $('allowed').oninput = () => {
 };
 for (const id of ['billPlan', 'service'])
   $(id).onchange = () => {
-    if (id === 'billPlan') unitPrices.reset();
+    if (id === 'billPlan') {
+      unitPrices.reset();
+      selectionTabs(active);
+    }
     if (id === 'billPlan' || (state.value === 'RI' && !archive)) $('priorVisits').value = '0';
     clearQuote(id === 'service' && $('service').value.endsWith(' drugs') === previousDrugBenefit);
     bill();
@@ -4065,18 +4172,8 @@ const householdExamples = [
   ['40, 39, 8, 5', 'Routine care'],
   ['52', 'Knee injury with MRI'],
 ];
-$('profiles').ontoggle = () => {
-  if (!$('profiles').open) return;
-  const links = $('profiles').querySelector('div');
-  links.replaceChildren();
-  householdExamples.forEach(([ages, name], index) => {
-    const link = element('a', name + ' · ' + ages + ' ↗');
-    link.href = areaPath(state.value, county.value, archive) + '#example-' + index + '-';
-    link.target = '_blank';
-    link.rel = 'noopener';
-    links.append(link);
-  });
-};
+app.bindProfiles(householdExamples, ({ index }) =>
+  areaPath(state.value, county.value, archive) + '#example-' + index + '-');
 try {
   Object.assign(states, await load('states'));
   const { code, id, year: historyYear, legacy, postal, example } = routeInput(document.documentElement.dataset, location);

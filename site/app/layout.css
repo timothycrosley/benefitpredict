@@ -22,9 +22,6 @@ body:has(#member-editor[hidden]) #people-tabs-bar { display: none; }
 .top #locationLabel { display: none; }
 #county-info #zipField { text-transform:none; letter-spacing: normal; }
 .hero.is-collapsed #stateArt { display: none; }
-#household-bar .hh-examples-row details { margin: 0; border: none; padding: 0; }
-#household-bar .hh-examples-row summary { padding: 0; color: var(--brand); cursor: pointer; }
-#household-bar .hh-examples-row details[open] { max-width: 28em; text-align: left; }
 #household-bar #market-help { margin-top: 8px; font-size: 14px; }
 #workspace > .mode-toolbar .modes button[aria-pressed=false]:hover { background: var(--tint); }
 #workspace > .mode-toolbar .modes button[aria-pressed=true]:hover { background: var(--brand); }
@@ -73,8 +70,7 @@ body:has(#member-editor[hidden]) #people-tabs-bar { display: none; }
 }
 
 #planJump, #compareJumps { display: none; }
-#household-bar .hh-examples-row summary { min-height: auto; font-size: 13px; }
-.location #builtDate { letter-spacing: 0; text-transform: none; }
+.location #builtDate { letter-spacing: 0; text-transform: none; line-height: 1.5; }
 .location #areaSelectors.local { order: -2; margin-right: auto; }
 .location:has(#areaSelectors.local) #toggle-hero { order: -1; }
 @media (max-width: 900px) {
@@ -137,3 +133,24 @@ body:has(#member-editor[hidden]) #people-tabs-bar { display: none; }
 .map-row .clinicRow strong { font-weight: 700; }
 .map-row .place-detail[hidden] { display: none; }
 #clinicBrowser .map-header { flex-wrap: wrap; }
+
+#my-plan > *, #my-benefits { min-width: 0; overflow-wrap: anywhere; }
+#my-benefits .plan-benefits { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); }
+#my-benefits .plan-benefits dd { font-weight: 600; }
+#plan-spending > #offlineTools { margin-block: 14px; }
+
+.shopping-editor #county-tools { min-width: 0; overflow-wrap: anywhere; }
+.shopping-editor .areaActions { flex-wrap: wrap; gap: 4px 14px; }
+.shopping-editor #extraModes { margin: 0; gap: 12px; }
+#plan-spending .inputs { display: block; }
+#track-care-panel #spending h3 { display: none; }
+#track-care-panel #spending .inputs { display: block; }
+#spending-journey:empty { display: none; }
+#spending-journey:not(:empty) + #beforeBalances { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+
+@media (min-width: 621px) and (max-width: 1159px) {
+  #stateArt { margin-right: -20px; }
+}
+@media (max-width: 900px) {
+  #workspace .shopping-editor .panel > :is(#care-h, #keep-h) { margin: 0; }
+}

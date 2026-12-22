@@ -1,4 +1,4 @@
-import { placeRow } from '../../app/directory.js?v=b1aba914d1';
+import { placeRow } from '../../app/directory.js?v=b1c2797cd7';
 import { baseMap } from "./map/base.js?v=9445c81bc2";
 
 const $ = id => document.getElementById(id);

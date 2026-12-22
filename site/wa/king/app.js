@@ -30,13 +30,14 @@ import { fetchWorkplaceRate, findWorkplacePlans, renderWorkplaceEob, renderWorkp
 import { billSplitBar, checklistProgressBar, costCompositionBar, fplThermometer, spendingJourney } from "./visuals.js?v=6fa2d576a9";
 import { openGuidedWizard } from "./wizard.js?v=2350e3a3f8";
 import {cleanWatches,watchKey,clinicWatch,codeWatch,rateMoney,increased,changeText} from "./saved-care.js?v=9dd965b9ed";
-import { householdOffline } from "./household-offline.js?v=c4204f9445";
+import { householdOffline } from "./household-offline.js?v=1ef305e3c5";
 import { cancelInstall, receiveInstall } from "./household-transfer.js?v=9d56303a08";
 import { waJson } from "../data-base.js?v=6d6d09de78";
 import { cleanCodeGroupLabel, looksLikeCodeQuery, scoreServices, searchServices } from "./care-search.js?v=a5c820fc0e";
 
 // Service books add provider, network and program panels to the shared workspace.
 export async function attach(app) {
+const { modal } = app;
 const county = app.launch.county;
 const countySlug = county.toLowerCase().replaceAll(" ", "-");
 const isKing = county === "King";
@@ -3199,10 +3200,7 @@ function drawKeep() {
   const root = $("keep");
   const pharmacies = state.keep.filter(k => k.pharmacy).length;
   const providers = state.keep.length - pharmacies;
-  $("keep-summary").textContent = [
-    providers && plural(providers, "provider"),
-    pharmacies && (pharmacies === 1 ? "1 pharmacy" : `${pharmacies} pharmacies`),
-  ].filter(Boolean).join(" · ") || "No providers or pharmacies selected";
+  app.keptSummary(providers, pharmacies);
   if (!root.querySelector("input")) {
     root.innerHTML = `<ul class="kept"></ul><label for="keep-q">Add a doctor, clinic, or hospital</label>
       <input id="keep-q" type="search" autocomplete="off" placeholder="Doctor, clinic, hospital, or NPI" /><ul class="options"></ul>
@@ -3929,7 +3927,7 @@ function resetCareSearch() {
 
 let findView, findToken = 0;
 async function loadFinder(token) {
-  const { createFinder } = await import("./find.js?v=07cb7821f4");
+  const { createFinder } = await import("./find.js?v=1a6f417aa6");
   if (token !== findToken || state.mode !== "find") return;
   return findView ??= createFinder({ load, esc, usd, usd0, zips, miles:E.miles, community, pharmacies, storeKey,
     storeStatus, listed, finderMatch, clinicEvidence, offerSave, estimate(id, name, watch) {
@@ -5288,13 +5286,6 @@ try {
   $("status").querySelector("button").onclick = () => location.reload();
 }
 
-function modal(title, html) {
-  $("modal-title").textContent = title;
-  $("modal-content").innerHTML = html;
-  $("modal").showModal();
-  $("modal").scrollTop = 0;
-}
-
 function drawAppealHelp(root, initial = "medical") {
   const { plan, design } = myPlan();
   const label = planLabel(plan) + " · " + state.year;
@@ -5426,17 +5417,13 @@ function configureOptions() {
   $("reward-mode").value = state.customRewards ? "custom" : "all";
   $("reward-mode").onchange = () => { state.customRewards = $("reward-mode").value === "custom"; drawChoose(); };
   $("hsa").oninput = () => drawChoose();
-  $("profiles").onclick = () => {
-    const profiles = [
-      ["30", "Preventive only"], ["29", "Weekly therapy"], ["32, 34", "Having a baby"],
-      ["40, 39, 8, 5", "Mostly healthy"], ["52", "Diabetes"], ["63", "Heart condition follow-ups"],
-    ];
-    modal("Try an example", `<p>Each opens in a new tab with sample ages and care. Income is blank. Your original tab and saved estimates stay as they are.</p>
-      ${profiles.map(([ages,name]) => {
-        const data = {mode:"choose", ages, size:parseAges(ages).length, care:examples[name], demo:true};
-        return `<p><a target="_blank" rel="noopener" href="#${encodeURIComponent(JSON.stringify(data))}">${esc(name)} · ${ages} ↗</a></p>`;
-      }).join("")}`);
-  };
+  app.bindProfiles([
+    ["30", "Preventive only"], ["29", "Weekly therapy"], ["32, 34", "Having a baby"],
+    ["40, 39, 8, 5", "Mostly healthy"], ["52", "Diabetes"], ["63", "Heart condition follow-ups"],
+  ], ({ ages, name }) => {
+    const data = {mode:"choose", ages, size:parseAges(ages).length, care:examples[name], demo:true};
+    return "#" + encodeURIComponent(JSON.stringify(data));
+  });
   $("choose").addEventListener("input", () => { $("demo").hidden = true; });
   $("feedback").onclick = () => {
     modal("Prepare feedback", `<p>Copy this template to reply where you found the site or <a href="https://github.com/timothycrosley/benefitpredict/issues/new/choose">open a public issue</a>. Leave out names, health details, IDs, screenshots and comparison links. Nothing is sent automatically.</p>

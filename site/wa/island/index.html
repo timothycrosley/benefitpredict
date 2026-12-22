@@ -20,7 +20,7 @@
     <meta property="og:image" content="https://benefitpredict.org/wa/king/preview.png">
     <meta property="og:image:alt" content="BenefitPredict. What could care cost in Island County, Washington?">
     <meta name="twitter:card" content="summary_large_image">
-    <link rel="stylesheet" href="../../app/layout.css?v=5138ca5efe" />
+    <link rel="stylesheet" href="../../app/layout.css?v=cbeab027e3" />
   </head>
   <body id="home" data-county="Island">
     <div id="calculator-slots" hidden>
@@ -59,7 +59,6 @@
               </div>
             </details>
 
-        <div class="hh-examples-row small"><span id="demo" class="muted">Example for one 40-year-old. </span><button type="button" class="link" id="profiles">Try an example ↗</button></div>
       </div>
     </div>
     <main class="wrap" id="calculator">
@@ -80,13 +79,7 @@
       <div id="my-plan" class="split" hidden>
         <div>
           <section class="panel" aria-label="Your selected plan">
-            <div id="selected-plan-banner" class="selected-banner">
-              <div id="selected-plan-info"></div>
-              <div class="plan-actions">
-                <button type="button" class="btn secondary" id="shop-different-plan">Shop for a different plan</button>
-                <button type="button" class="btn secondary" id="household-offline">Save for offline use</button>
-              </div>
-            </div>
+            <button type="button" class="btn secondary" id="household-offline">Save for offline use</button>
             <p id="enrollment-warning" class="note" hidden></p>
             <div id="uninsured-panel" class="uninsured-panel" hidden>
               <h2>No insurance (self-pay)</h2>
@@ -120,10 +113,6 @@
                 <button type="button" data-year="2026">2026</button><button type="button" data-year="2027">2027</button>
               </div><p id="year-note" role="status" class="small"></p></div>
               <div class="inputs">
-                <div class="field wide">
-                  <label for="plan">Your plan</label>
-                  <select id="plan"></select>
-                </div>
                 <div class="field" id="csr-field">
                   <label for="csr">Silver savings level</label>
                   <select id="csr">
@@ -132,14 +121,6 @@
                     <option value="87">Silver 87</option>
                     <option value="94">Silver 94</option>
                   </select>
-                </div>
-              </div>
-              <h3 style="margin-top:18px">Spending &amp; visits used this year</h3>
-              <div class="inputs">
-                <div class="field">
-                  <label for="paid">You've paid this year</label>
-                  <div class="money"><input id="paid" type="number" min="0" step="any" inputmode="decimal" placeholder="0" aria-describedby="paid-hint" /></div>
-                  <p class="hint" id="paid-hint">For covered care, with copays. Not premiums.</p>
                 </div>
               </div>
               <p class="note" id="spending-error" role="alert" hidden></p>
@@ -164,7 +145,6 @@
               <summary id="workplace-checklist-title">Care checklist</summary>
             </details>
             <div id="plan-care-checklist" class="plan-checklist"></div>
-            <p style="margin:16px 0 0"><button type="button" class="btn" id="go-estimate-costs">Estimate care costs on this plan →</button></p>
           </section>
         </div>
         <div>
@@ -207,7 +187,7 @@
       <div id="choose" class="split choose" hidden>
         <div>
           <section class="panel" aria-labelledby="care-h">
-            <h2 id="care-h"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4v6a5 5 0 0 0 10 0V4M3 4h4m6 0h4M10 15a5 5 0 0 0 10 0v-3m2-2a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg><span id="care-title">Expected care in 2027</span> <span id="care-count" class="count"></span><span id="care-summary" class="editor-summary"></span></h2>
+            <h2 id="care-h"></h2>
             <div class="chips" id="starters" role="group" aria-label="Start from an example"></div>
             <div aria-live="polite" aria-atomic="true">
               <aside class="later small" id="pregnancy-reminder" hidden>
@@ -258,7 +238,7 @@
             <p class="small"><a href="./quotes.html">Compare plans using your own price quotes →</a></p>
           </section>
           <section class="panel" aria-labelledby="keep-h">
-            <h2 id="keep-h"><span><span id="keep-title">Keep your doctors</span><span class="keep-suffix">, clinics, and pharmacies</span></span><span id="keep-summary" class="editor-summary"></span></h2>
+            <h2 id="keep-h"></h2>
             <p class="small muted">Add doctors by name if you can. Plans often cover only some of a clinic's doctors.</p>
             <div id="keep"></div>
           </section>
@@ -274,7 +254,7 @@
       </div>
       <section id="find" class="panel" hidden aria-label="Find care in Island County">
         <div class="map-fields">
-          <label data-year>Plan year<select id="map-year"><option>2026</option><option>2027</option></select></label>
+          <label data-plan-years>Plan year<select id="map-year"><option>2026</option><option>2027</option></select></label>
           <div data-distance>
             <label>Your ZIP<input id="map-zip" maxlength="5" inputmode="numeric" placeholder="ZIP code"></label>
             <label>Distance<select id="map-radius"><option value="">Any</option><option value="5">5 miles</option><option value="10">10 miles</option><option value="25">25 miles</option></select></label>
@@ -325,6 +305,6 @@
       <form method="dialog"><h2 id="modal-title"></h2><button aria-label="Close">×</button></form>
       <div id="modal-content"></div>
     </dialog>
-    <script type="module" src="../../app/entry.js?v=36902ff490"></script>
+    <script type="module" src="../../app/entry.js?v=30b3d11ef9"></script>
   </body>
 </html>

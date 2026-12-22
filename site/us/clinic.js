@@ -1,4 +1,4 @@
-import { placeRow } from '../app/directory.js?v=b1aba914d1';
+import { placeRow } from '../app/directory.js?v=b1c2797cd7';
 import { clinicCatalog } from './rates.js?v=3e1c3df50a';
 import { priceMap } from './price-map.js?v=55309c9652';
 import { distanceFilter, distanceLabel } from './distance.mjs';

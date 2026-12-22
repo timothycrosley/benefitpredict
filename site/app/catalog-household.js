@@ -195,11 +195,7 @@ export function catalogHousehold({ app, household, refresh, restore, customSize,
       };
       openGuidedWizard({
         state: model, items,
-        modal(title, body) {
-          $('modal-title').textContent = title;
-          $('modal-content').innerHTML = body;
-          $('modal').showModal();
-        },
+        modal: app.modal,
         market: {
           code: market, program: labels.appleMember, starters, descriptions,
           guideline: size => povertyGuideline(market, size),

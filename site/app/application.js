@@ -1,4 +1,4 @@
-import { mountDirectory } from './directory.js?v=b1aba914d1';
+import { mountDirectory } from './directory.js?v=b1c2797cd7';
 
 // The calculator owns the household controls and primary navigation. Source
 // adapters supply panels and translate the original bookmarked mode names.
@@ -130,9 +130,26 @@ function careStarters(host, names, activate, clear) {
   host.replaceChildren(...buttons, reset);
 }
 
+function modal(title, html) {
+  $('modal-title').textContent = title;
+  $('modal-content').innerHTML = html;
+  $('modal').showModal();
+  $('modal').scrollTop = 0;
+}
+
+function bindProfiles(profiles, examplePath) {
+  $('profiles').onclick = () => {
+    const links = profiles.map(([ages, name], index) => {
+      const href = examplePath({ ages, name, index });
+      return `<p><a target="_blank" rel="noopener" href="${esc(href)}">${esc(name)} · ${esc(ages)} ↗</a></p>`;
+    });
+    modal('Try an example', `<p>Each example opens in a new tab with sample ages and care. Income starts blank. Your original tab and saved estimates stay as they are.</p>${links.join('')}`);
+  };
+}
+
 // The shell owns layout. Source documents provide location/eligibility controls,
 // notices and the panels that can be populated from their release.
-export function mount({ names = {}, extra, launch, actions, directory }) {
+export function mount({ names = {}, extra, launch, actions, directory, illustration }) {
   const slots = $('calculator-slots');
   const postal = $('zipPicker');
   const workspace = $('workspace');
@@ -165,13 +182,19 @@ export function mount({ names = {}, extra, launch, actions, directory }) {
   }
   placeLocation();
   desktop.addEventListener('change', placeLocation);
-  if (postal) {
-    $('household-bar').before(postal);
-    $('calculator-title').after(Object.assign(document.createElement('img'), {
-      id: 'stateArt', alt: '', hidden: true,
-    }));
-  }
+  if (postal) $('household-bar').before(postal);
+  const art = document.createElement('img');
+  art.id = 'stateArt';
+  art.alt = '';
+  art.hidden = !illustration;
+  if (illustration) art.src = illustration;
+  $('calculator-title').after(art);
   $('household-bar').append(...slots.childNodes);
+  $('household-bar').querySelector('.hh-bar-foot').insertAdjacentHTML('beforeend', `
+    <div class="hh-examples-row small">
+      <span id="${names.demo || 'demo'}" class="muted">Example for one 40-year-old. </span>
+      <button type="button" class="link" id="profiles">Try an example ↗</button>
+    </div>`);
   slots.remove();
   main.insertAdjacentHTML('afterbegin', `<div id="member-editor">${personPanel}</div>`);
   $('household-bar').hidden = $('member-editor').hidden = $('toggle-hero').hidden = workspace.hidden;
@@ -188,8 +211,16 @@ export function mount({ names = {}, extra, launch, actions, directory }) {
   intro.textContent = 'Choose examples, then adjust how many times you expect each service this year.';
   examples.before(intro);
   examples.classList.add('care-starters');
-  const openCare = editorPanel('care', $('care-h') || $('expectedPanel').querySelector('h2'), singleColumn);
-  const openKeep = editorPanel('keep', $('keep-h') || $('keepPanel').querySelector('h2'), singleColumn);
+  $('care-h').innerHTML = `
+    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4v6a5 5 0 0 0 10 0V4M3 4h4m6 0h4M10 15a5 5 0 0 0 10 0v-3m2-2a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>
+    <span id="${names.careTitle || 'care-title'}">Expected care in 2027</span>
+    <span id="${names.careCount || 'care-count'}" class="count"></span>
+    <span id="care-summary" class="editor-summary"></span>`;
+  $('keep-h').innerHTML = `
+    <span><span id="keep-title">Keep your doctors</span><span class="keep-suffix">, clinics, and pharmacies</span></span>
+    <span id="keep-summary" class="editor-summary"></span>`;
+  const openCare = editorPanel('care', $('care-h'), singleColumn);
+  const openKeep = editorPanel('keep', $('keep-h'), singleColumn);
   const shopping = $(names.choose || 'choose');
   const estimate = $(names.have || 'have');
   const places = $(names.find || 'find');
@@ -235,8 +266,43 @@ export function mount({ names = {}, extra, launch, actions, directory }) {
   });
   editor.insertAdjacentHTML('beforeend', `<button id="planJump" type="button"><span></span><b>See plans ↓</b></button>`);
   $('planJump').onclick = () => $('compareJumps').querySelector('[data-jump="planResults"]').click();
-  const dismiss = $('modal');
-  if (!dismiss) {
+  $('market-plan-controls').querySelector('.inputs').insertAdjacentHTML('afterbegin', `
+                <div class="field wide">
+                  <label for="plan">Your plan</label>
+                  <select id="plan"></select>
+                </div>`);
+  const paidField = $('spendingError') || $('spending-error');
+  paidField.insertAdjacentHTML('beforebegin', `
+              <h3 style="margin-top:18px">Spending &amp; visits used this year</h3>
+              <div class="inputs">
+                <div class="field">
+                  <label for="paid">You've paid this year</label>
+                  <div class="money"><input id="paid" type="number" min="0" step="any" inputmode="decimal" placeholder="0" aria-describedby="paid-hint" /></div>
+                  <p class="hint" id="paid-hint">For covered care, with copays. Not premiums.</p>
+                </div>
+              </div>`);
+  // Keep local coverage guides and save controls within reach on wide
+  // screens without inserting a second toolbar above the primary tasks.
+  function placeTools() {
+    const tools = $('county-tools');
+    if (!tools) return;
+    if (!workspace.hidden && !shopping.hidden && !singleColumn.matches) {
+      if (tools.parentElement !== editor) editor.append(tools);
+    } else if (tools.parentElement !== main) workspace.after(tools);
+  }
+  singleColumn.addEventListener('change', placeTools);
+  new MutationObserver(placeTools).observe(workspace, { attributes: true, attributeFilter: ['hidden'] });
+  const overview = $('enrollment-warning').parentElement;
+  overview.insertAdjacentHTML('afterbegin', `<div id="selected-plan-banner" class="selected-banner">
+              <div id="selected-plan-info"></div>
+              <div class="plan-actions">
+                <button type="button" class="btn secondary" id="shop-different-plan">Shop for a different plan</button>
+              </div>
+            </div>`);
+  // The offline updater also verifies this control in the original HTML.
+  overview.querySelector('.plan-actions').append($('household-offline'));
+  overview.insertAdjacentHTML('beforeend', `<p style="margin:16px 0 0"><button type="button" class="btn" id="go-estimate-costs">Estimate care costs on this plan →</button></p>`);
+  if (!$('modal')) {
     document.body.insertAdjacentHTML('beforeend', `<dialog id="modal" aria-labelledby="modal-title">
       <form method="dialog"><h2 id="modal-title"></h2><button aria-label="Close">×</button></form>
       <div id="modal-content"></div></dialog>`);
@@ -257,18 +323,18 @@ export function mount({ names = {}, extra, launch, actions, directory }) {
         <button type="button" data-mode="plan">${selfPay ? "Self-pay" : "Benefits"}</button>
         <button type="button" data-mode="have">Estimate costs</button>
         <button type="button" data-mode="find">Find care</button>`;
-    } else if (title) {
-      modesEl.innerHTML = `
-        <button type="button" data-mode="plan" class="plan-selected-tab"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h7v16H3zM14 4h7v16h-7zM6 9h1m10 0h1M6 13h1m10 0h1"/></svg><span></span></button>
-        <button type="button" data-mode="have"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v19l-4-2-3 2-3-2-4 2zM9 8h6m-6 4h6m-6 4h3"/></svg><span>Estimate <span class="wide-label">care </span>costs</span></button>
-        <button type="button" data-mode="find"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>Find care</button>`;
     } else {
       modesEl.innerHTML = `
         <button type="button" data-mode="choose"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h7v16H3zM14 4h7v16h-7zM6 9h1m10 0h1M6 13h1m10 0h1"/></svg><span>Shop for plans</span></button>
         <button type="button" data-mode="have"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v19l-4-2-3 2-3-2-4 2zM9 8h6m-6 4h6m-6 4h3"/></svg><span>Estimate <span class="wide-label">care </span>costs</span></button>
         <button type="button" data-mode="find"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>Find care</button>`;
     }
-    if (title && !careOnly) modesEl.querySelector(".plan-selected-tab span").textContent = title;
+    if (title && !careOnly) {
+      const first = modesEl.querySelector('button');
+      first.dataset.mode = 'plan';
+      first.classList.add('plan-selected-tab');
+      first.querySelector('span').textContent = title;
+    }
     for (const b of modesEl.querySelectorAll("[data-mode]")) {
       b.dataset.mode = names[b.dataset.mode] || b.dataset.mode;
       b.setAttribute("aria-pressed", String(b.dataset.mode === current));
@@ -280,7 +346,7 @@ export function mount({ names = {}, extra, launch, actions, directory }) {
     const id = names[mode] || mode;
     return [id, $(id)];
   }));
-  if ($('my-plan')) panels.set('plan', $('my-plan'));
+  panels.set('plan', $('my-plan'));
   for (const button of extra?.querySelectorAll('[data-mode]') || [])
     panels.set(button.dataset.mode, $(button.dataset.mode));
 
@@ -288,6 +354,7 @@ export function mount({ names = {}, extra, launch, actions, directory }) {
     if (!panels.has(id)) return;
     for (const [mode, panel] of panels) panel.hidden = mode !== id;
     kinds.hidden = panels.get(id) !== places;
+    placeTools();
     for (const menu of [modes, extra]) {
       for (const button of menu?.querySelectorAll('[data-mode]') || [])
         button.setAttribute('aria-pressed', String(button.dataset.mode === id));
@@ -314,7 +381,16 @@ export function mount({ names = {}, extra, launch, actions, directory }) {
       };
     }
   }
-  return { tabs, show, navigate, drawPeople, bindPeople, careStarters, launch, singleColumn, openCare, openKeep };
+  function keptSummary(providers, pharmacies) {
+    $('keep-summary').textContent = [
+      providers && (providers === 1 ? '1 provider' : `${providers} providers`),
+      pharmacies && (pharmacies === 1 ? '1 pharmacy' : `${pharmacies} pharmacies`),
+    ].filter(Boolean).join(' · ') || 'No providers or pharmacies selected';
+  }
+  return {
+    tabs, show, navigate, drawPeople, bindPeople, careStarters, keptSummary,
+    modal, bindProfiles, launch, singleColumn, openCare, openKeep,
+  };
 }
 
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);

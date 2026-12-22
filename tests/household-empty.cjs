@@ -43,6 +43,8 @@ const url = (process.env.TEST_ORIGIN || 'http://127.0.0.1:8123') + '/wa/king/';
     await context.setOffline(true);
     await launched.reload();
     await launched.waitForSelector('#care-person:has-text("Avery")');
+    assert.ok(await launched.evaluate(() => [...document.styleSheets].some(sheet =>
+      sheet.href?.includes('/app/layout.css') && sheet.cssRules.length)));
     console.log('App-only launch, Android instructions, separate household storage, import and offline relaunch passed.');
   } finally {await browser.close();}
 })();

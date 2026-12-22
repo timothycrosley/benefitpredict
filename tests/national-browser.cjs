@@ -2889,16 +2889,17 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.setViewportSize({ width: 360, height: 820 });
     const beforeExample = await page.inputValue('#coveredAges');
     assert.equal(beforeExample, '55, 37, 5, 2');
-    await page.click('#profiles summary');
+    await page.click('#profiles');
     const [example] = await Promise.all([
       page.waitForEvent('popup'),
-      page.click('#profiles a:has-text("Routine care")'),
+      page.click('#modal a:has-text("Routine care")'),
     ]);
     await example.waitForSelector('#basket > div');
     assert.equal(await example.inputValue('#coveredAges'), '40, 39, 8, 5');
     assert.equal(await example.inputValue('#size'), '4');
     assert.equal(await example.inputValue('#income'), '');
     await example.close();
+    await page.click('#modal [aria-label=Close]');
     assert.equal(await page.inputValue('#coveredAges'), beforeExample);
     await page.click('#resetArea');
     await page.waitForSelector('#cards article');
@@ -2950,8 +2951,12 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     assert.equal(await page.inputValue('#scenario'), '-2');
     await page.click('[data-jump="planResults"]');
     await page.click('#leader button.secondary');
+    await page.waitForSelector('#my-plan #selected-plan-banner');
+    assert.match(await page.innerText('#my-plan'), /enroll/i);
+    await page.click('#go-estimate-costs');
     await page.waitForSelector('#billPlan');
-    await page.click('[data-mode="results"]');
+    await page.click('[data-mode="plan"]');
+    await page.click('#shop-different-plan');
     await page.click('#hh-more > summary');
     await page.fill('#coveredAges', '54');
     await page.click('#howLink');
