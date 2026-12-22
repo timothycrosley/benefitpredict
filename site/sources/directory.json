@@ -11563,7 +11563,7 @@
 {"url":"https://www.blueshieldca.com/memberwebapp/unauth-pharmacy-locator/rxultra?yr=2027","origin":"Calculator reference","ref":"site/us/pharmacy-finders.mjs#L135","topics":["Pharmacies"],"states":[],"plans":[],"years":[],"label":""},
 {"url":"https://kynect.ky.gov/","origin":"Calculator reference","ref":"site/us/standards.js#L1423","topics":["Plan benefits"],"states":[],"plans":[],"years":[],"label":""},
 {"url":"https://www.wahealthplanfinder.org/","origin":"Calculator reference","ref":"site/wa/county.js#L15","topics":["Methods and checks","Plan benefits"],"states":["WA"],"plans":[],"years":[],"label":""},
-{"url":"https://data.benefitpredict.org/releases/wa-site-2026.12.18.1/WA/","origin":"Calculator reference","ref":"site/wa/data-base.js#L5","topics":["Methods and checks"],"states":["WA"],"plans":[],"years":[],"label":""},
+{"url":"https://data.benefitpredict.org/releases/wa-site-2026.12.21.1/WA/","origin":"Calculator reference","ref":"site/wa/data-base.js#L5","topics":["Methods and checks"],"states":["WA"],"plans":[],"years":[],"label":""},
 {"url":"https://open.fda.gov/apis/drug/ndc/","origin":"Calculator reference","ref":"site/wa/king/app.js#L1073","topics":["Drug coverage"],"states":["WA"],"plans":[],"years":[],"label":""},
 {"url":"https://www.niddk.nih.gov/health-information/digestive-diseases/barretts-esophagus/diagnosis","origin":"Calculator reference","ref":"site/wa/king/app.js#L1150","topics":["Methods and checks"],"states":["WA"],"plans":[],"years":[],"label":""},
 {"url":"https://doh.wa.gov/licenses-permits-and-certificates/provider-credential-or-facility-search","origin":"Calculator reference","ref":"site/wa/king/app.js#L1265","topics":["Provider directories"],"states":["WA"],"plans":[],"years":[],"label":""},
