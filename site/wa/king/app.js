@@ -1,4 +1,4 @@
-import { featuredPlan, rangeBar, planControls, priceLegend, estimatePlan, planListing, claimLines, amountOwed } from "../../app/plan-view.js?v=b37fea157a";
+import { featuredPlan, rangeBar, planControls, priceLegend, estimatePlan, planListing, claimLines, amountOwed, priorityOptions } from "../../app/plan-view.js?v=c010ec2b05";
 import { savingAllowed, setRemember, writeHousehold, removeHouseholds, OPT_OUT } from "../../app/privacy.js?v=297f80c86f";
 import { cashExample, cashChoice, savedCash, chosenCash, cashControl, workplaceWithCash, uninsuredFallback, uninsuredSummary } from "./cash-alternatives.js?v=e2b537f584";
 import { isMedicare, loadMedicare, medicareQuote, medicareYear } from "../../medicare.js?v=82d0c44bb3";
@@ -5469,13 +5469,18 @@ function caution(r) {
 
 function priorities(rows) {
   const fit = matches(rows[0]).total;
-  return `<details class="priorities"><summary>Compare priorities</summary>
-    <div class="priorities-grid">${[["total","Estimated cost"],["monthly","Monthly premium"],["worst","Highest modeled cost"],...(fit ? [["fit","Most matches"]] : [])].map(([k,title]) => {
-      const r = [...rows].sort((a,b) => (k === "fit" ? matches(b).count - matches(a).count : a[k]-b[k]) || a.total-b.total)[0];
-      return `<button type="button" data-priority="${k}"><span>${title} · ${k === "fit" ? matches(r).count + "/" + fit : usd0(r[k])}</span>${esc(planLabel(r.plan))}</button>`;
-    }).join("")}</div>
-    ${fit ? '<p class="hint">One point each for a provider in rate files, a pharmacy listed for this plan or an exact prescription without flagged restrictions. Ties favor lower costs. Missing data can reduce matches. Verify with the insurer.</p>' : ""}
-    <p class="hint">Uses the current filters. Select a priority to reorder the list.</p></details>`;
+  const options = [["total", "Estimated cost"], ["monthly", "Monthly premium"], ["worst", "Highest modeled cost"]];
+  if (fit) options.push(["fit", "Most matches"]);
+  const rankings = options.map(([key, label]) => {
+    const first = [...rows].sort((a, b) =>
+      (key === "fit" ? matches(b).count - matches(a).count : a[key] - b[key]) || a.total - b.total
+    )[0];
+    const value = key === "fit" ? matches(first).count + "/" + fit : usd0(first[key]);
+    return { key, label, value, name: planLabel(first.plan) };
+  });
+  return priorityOptions(rankings, {
+    note: fit ? "One point each for a provider in rate files, a pharmacy listed for this plan or an exact prescription without flagged restrictions. Ties favor lower costs. Missing data can reduce matches. Verify with the insurer." : "",
+  });
 }
 
 function rationale(rows) {

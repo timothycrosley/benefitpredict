@@ -39,8 +39,20 @@ async function sameCalculator(browser) {
           await toggle.click();
         }
       }
+      // An unselected example has a transparent background. A page-wide
+      // button color must never make its label disappear against the panel.
+      if (width < 900) await page.click('#care-h button');
+      const starter = page.locator('.care-starters .chip[aria-pressed=false]').first();
+      await starter.waitFor();
+      assert.ok(await starter.evaluate(button => {
+        const style = getComputedStyle(button);
+        return button.textContent.trim() && style.color !== getComputedStyle(button.closest('.panel')).backgroundColor;
+      }), route + ' visible care examples');
+      if (width < 900) await page.click('#care-h button');
       await page.click('#toggle-filters');
       await page.waitForSelector('#filters-drawer');
+      await page.click('#filters-drawer .priorities summary');
+      await page.waitForSelector('.priorities-grid button');
       await page.click('#toggle-filters');
       await page.locator('.best .estimate-plan').first().click();
       await page.waitForSelector('#my-plan .selected-banner');

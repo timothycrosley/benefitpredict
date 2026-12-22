@@ -134,3 +134,15 @@ export function claimLines({ title, lines }) {
 export function amountOwed(value) {
   return `<p class="owe billLine"><span>You could owe</span><strong>${escapeText(value)}</strong></p>`;
 }
+
+export function priorityOptions(options, { note, open = false } = {}) {
+  if (!options.length) return '';
+  return `<details class="priorities" id="priorities"${open ? ' open' : ''}>
+    <summary>Compare priorities</summary>
+    <div class="priorities-grid">${options.map(({ key, label, value, name }) =>
+      `<button type="button" data-priority="${escapeText(key)}"><span>${escapeText(label)} · ${escapeText(value)}</span>${escapeText(name)}</button>`
+    ).join('')}</div>
+    ${note ? `<p class="hint">${escapeText(note)}</p>` : ''}
+    <p class="hint">Uses the current filters. Select a priority to reorder the list.</p>
+  </details>`;
+}

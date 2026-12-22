@@ -1,6 +1,6 @@
 import { offlineControls } from '../app/catalog-offline.js?v=c9a01cb125';
 import { stateOptions, routeInput, countyRoute } from '../app/location.js?v=921aa18d84';
-import { featuredPlan, rangeBar, planControls, priceLegend, estimatePlan, planListing, claimLines, amountOwed } from "../app/plan-view.js?v=b37fea157a";
+import { featuredPlan, rangeBar, planControls, priceLegend, estimatePlan, planListing, claimLines, amountOwed, priorityOptions } from "../app/plan-view.js?v=c010ec2b05";
 import { billSplitBar, spendingJourney } from '../wa/king/visuals.js?v=6fa2d576a9';
 import { marketplaceRelease, countyCatalog, requestScope } from '../app/releases.js?v=f735d09798';
 import { priceSearch } from '../app/price-search.js?v=e5eb2f1a56';
@@ -61,7 +61,17 @@ $('planTools').innerHTML = planControls({
     <span id="compareBasis" hidden>Compare the three lowest annual estimates matching your filters.</span>
     <button class="link" type="button" id="shareLocation">Share</button>`,
 });
-$('filters-drawer').append(fields);
+const priorityPanel = document.createElement('div');
+priorityPanel.className = 'controls-foot';
+$('filters-drawer').append(fields, priorityPanel);
+priorityPanel.onclick = event => {
+  const priority = event.target.closest('[data-priority]')?.dataset.priority;
+  if (!priority) return;
+  $('sort').value = priority;
+  $('sort').dispatchEvent(new Event('input'));
+  $('sort').focus({ preventScroll: true });
+  $('count').scrollIntoView({ block: 'start' });
+};
 function filtersOpen(open) {
   $('filters-drawer').hidden = !open;
   const toggle = $('toggle-filters');
@@ -2336,27 +2346,22 @@ function render() {
 }
 
 function comparePriorities(rows) {
-  const panel = $('priorities');
-  panel.hidden = rows.length < 2;
-  const list = panel.querySelector('div');
-  list.replaceChildren();
-  if (panel.hidden) return;
-  for (const option of $('sort').options) {
-    const key = option.value;
-    const order = sortBy(key);
-    const first = rows.reduce((a, b) => order(a, b) <= 0 ? a : b);
-    if (first[key] == null) continue;
-    const value = key === 'premium' ? monthly(first[key]) : amount(first[key] / (key === 'total' ? 100 : 1));
-    const button = element('button', null, 'secondary');
-    button.append(element('strong', option.text + ' · ' + value), first.plan.name);
-    button.onclick = () => {
-      $('sort').value = key;
-      $('sort').dispatchEvent(new Event('input'));
-      $('sort').focus({ preventScroll: true });
-      $('count').scrollIntoView({ block: 'start' });
-    };
-    list.append(button);
+  const options = [];
+  if (rows.length > 1) {
+    for (const option of $('sort').options) {
+      const key = option.value;
+      const order = sortBy(key);
+      const first = rows.reduce((a, b) => order(a, b) <= 0 ? a : b);
+      if (first[key] == null) continue;
+      const value = key === 'premium' ? monthly(first[key]) : amount(first[key] / (key === 'total' ? 100 : 1));
+      options.push({ key, label: option.text, value, name: first.plan.name });
+    }
   }
+  priorityPanel.hidden = !options.length;
+  priorityPanel.innerHTML = priorityOptions(options, {
+    open: $('priorities')?.open,
+    note: 'Lowest values among plans with figures for each category.',
+  });
 }
 
 function compareColumns(rows, scenario) {

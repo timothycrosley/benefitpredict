@@ -64,7 +64,7 @@
 .bar label {
   max-width: 60%;
 }
-:where(.catalog-fields) button {
+:where(.catalog-fields) button:not(:where(.chip)) {
   font-weight: 650;
   background: var(--brand);
   color: var(--on-brand);
@@ -1025,10 +1025,6 @@ main:has(#workspace[hidden]) #extraModes { display:none; }
   .areaHeading { gap:4px 8px; }
   #findPharmacy { font-size:13px; }
 }
-#priorities { margin:12px 0; }
-#priorities > div { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr)); gap:8px; }
-#priorities button { text-align:left; font-size:14px; font-weight:400; }
-#priorities strong { display:block; }
 #sideBySide { overflow-x:auto; margin:12px 0 24px; }
 #sideBySide table { width:100%; font-size:14px; text-align:left; background:var(--panel); border-collapse:collapse; }
 #sideBySide caption { text-align:left; font-weight:700; padding-bottom:8px; }

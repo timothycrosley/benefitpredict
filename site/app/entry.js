@@ -11,7 +11,7 @@ const adapters = {
       count: 'map-count', reset: 'map-reset', toggle: 'map-toggle', list: 'map-list',
     },
     actions: { about: '#about-h', privacy: 'privacy', reset: 'reset', updates: true },
-    load: () => import('../wa/king/app.js?v=7b3fb27cd2'),
+    load: () => import('../wa/king/app.js?v=5db0a9ac73'),
   },
   catalog: {
     directory: {
@@ -21,7 +21,7 @@ const adapters = {
     actions: { privacy: 'privacyLink', reset: 'resetArea' },
     extra: '#extraModes',
     names: { choose: 'results', have: 'estimate', find: 'directory', careTitle: 'expectedTitle', careCount: 'itemCount', demo: 'householdDemo' },
-    load: () => import('../us/national.js?v=f070bc764a'),
+    load: () => import('../us/national.js?v=727cbc43d1'),
   },
 };
 const adapter = adapters[source];

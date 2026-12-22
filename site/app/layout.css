@@ -61,7 +61,6 @@ body:has(#member-editor[hidden]) #people-tabs-bar { display: none; }
 #workspace button.link { cursor: pointer; }
 #leader .best-actions-bar .estimate-plan { border: none; }
 #leader .leaderFacts .body { color: var(--ink); }
-#workspace .shopping-results > #priorities { margin: 0 0 10px; }
 #workspace .shopping-results > #notice:empty { display: none; }
 #workspace .shopping-results > #leader { margin: 0 0 10px; }
 #workspace .shopping-results :is(#more,#copyPicks,#compare,#sharePicks,#clearSelection) {
