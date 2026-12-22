@@ -1,6 +1,6 @@
 import encode from './vendor/qr/index.js';
-import {sealInstall} from './household-transfer.js?v=20261220ak';
-import {frames} from './qr-parts.js?v=20261220ak';
+import {sealInstall} from './household-transfer.js?v=7ae840799b';
+import {frames} from './qr-parts.js?v=07661e81fb';
 
 export function phoneSetup({modal,slug,options,downloadChoices,persist}) {
   const {members,active} = downloadChoices();

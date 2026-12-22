@@ -1,5 +1,5 @@
-import { prepareInstall, prepareManifest, cancelInstall } from './household-transfer.js?v=20261220ak';
-import { installGuide } from './install-guide.js?v=20261220z';
+import { prepareInstall, prepareManifest, cancelInstall } from './household-transfer.js?v=7ae840799b';
+import { installGuide } from './install-guide.js?v=fe98db4c06';
 
 const slug = new URL('./', location.href).pathname.split('/').at(-2);
 const store = 'benefitpredict.wa.' + slug + '.v2';
@@ -17,7 +17,7 @@ function end(message) {
 async function start() {
   if (location.search==='?scan') {
     if (!remembering()) return end('Turn on saving in Privacy before scanning.');
-    const {scanSetup} = await import('./qr-scan.js?v=20261220ak');
+    const {scanSetup} = await import('./qr-scan.js?v=462e0288d2');
     scanSetup(slug,status,remembering,async data=>{
       try {
         await prepareManifest(data,remembering,expired);

@@ -126,7 +126,7 @@ def _refresh_version_hashes() -> None:
                     return match.group(0)
                 return f"{quote}{rel}?v={_sha256(target)[:10]}"
 
-            updated = re.sub(r"""(["'])(\.{1,2}/[^"'?]+\.(?:js|css))\?v=[a-f0-9]+""", repl, text)
+            updated = re.sub(r"""(["'])(\.{1,2}/[^"'?]+\.(?:js|css))\?v=[a-zA-Z0-9]+""", repl, text)
             if updated != text:
                 path.write_text(updated, encoding="utf-8")
                 changed = True
@@ -290,7 +290,7 @@ def serve(port: int = 8123) -> None:
 
     ptr = json.loads(MANIFEST_IN_GIT.read_text())
     prefix = f"/releases/{ptr['version']}/WA/"
-    cash_prefix = "/releases/wa-2026.12.16.2/WA/cash/"
+    cash_prefix = "/releases/wa-cash-2026.12.21.2/WA/cash/"
     cash_dir = ROOT / "build/wa-cash/r2/WA/cash"
 
     class Handler(SimpleHTTPRequestHandler):

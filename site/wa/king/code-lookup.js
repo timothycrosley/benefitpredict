@@ -3,6 +3,8 @@
 export const RELEASE = {
   version: "wa-2026.12.16.2",
   base: "https://data.benefitpredict.org/releases/wa-2026.12.16.2/WA/",
+  cashVersion: "wa-cash-2026.12.21.2",
+  cashBase: "https://data.benefitpredict.org/releases/wa-cash-2026.12.21.2/WA/",
   dataset: "https://huggingface.co/datasets/benefitpredict/rates",
 };
 
@@ -85,10 +87,10 @@ export function createCodeReader({ fetchImpl = fetch, local = false } = {}) {
   const countyPlans = new Map();
   const parts = new Map();
 
-  async function read(name) {
+  async function read(name, { version = RELEASE.version, base = RELEASE.base } = {}) {
     const urls = local
-      ? [`/releases/${RELEASE.version}/WA/${name}.json.gz`, `${RELEASE.base}${name}.json.gz`]
-      : [`${RELEASE.base}${name}.json.gz`];
+      ? [`/releases/${version}/WA/${name}.json.gz`, `${base}${name}.json.gz`]
+      : [`${base}${name}.json.gz`];
     let lastErr;
     for (const url of urls) {
       try {
@@ -198,7 +200,10 @@ export function createCodeReader({ fetchImpl = fetch, local = false } = {}) {
   async function lookupCash(code) {
     const part = cashPart(code);
     if (!cashParts.has(part)) {
-      cashParts.set(part, read(`cash/${part}`).catch(() => null));
+      cashParts.set(
+        part,
+        read(`cash/${part}`, { version: RELEASE.cashVersion, base: RELEASE.cashBase }).catch(() => null),
+      );
     }
     const shard = await cashParts.get(part);
     const counties = shard?.[code];

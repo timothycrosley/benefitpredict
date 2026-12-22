@@ -1,5 +1,5 @@
 // Load the archive once, even on static servers without HTTP range support.
-import { waFetch } from "../../data-base.js?v=1e1b98af6e";
+import { waFetch } from "../../data-base.js?v=6d6d09de78";
 
 function asset(path, css = false) {
   return new Promise((resolve,reject) => {
