@@ -145,6 +145,19 @@ async function careExamples(browser) {
     try {
       await page.goto(origin + route);
       await page.waitForSelector('.best .cost-range');
+      const search = page.getByLabel('Add care, medicine, or equipment', { exact: true });
+      assert.ok(await search.isVisible());
+      if (route.startsWith('/tx/')) {
+        await search.fill('85025');
+        await page.waitForSelector('#singleList button:visible:text("85025")');
+        await search.fill('');
+        await page.click('#scenarioChoices [data-group="Lab tests"]');
+        assert.ok(await page.isVisible('#singleList button:visible'));
+        assert.ok(await page.isHidden('#exampleGroup'));
+        await page.click('#scenarioChoices [data-group="Lab tests"]');
+        assert.ok(await page.isVisible('#exampleGroup'));
+        await page.click('#presets summary');
+      }
       await page.click('.care-starters [data-clear]');
       await page.click('.care-starters [data-starter="Two primary care visits"]');
       await page.waitForSelector('#care-content .step');

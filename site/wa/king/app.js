@@ -1,4 +1,4 @@
-import { quantityControl, rewardSettings, careSummary } from '../../app/care.js?v=a386be7267';
+import { careSearch, quantityControl, rewardSettings, careSummary } from '../../app/care.js?v=29aba32c02';
 import { guideChoices, guideYears, medicineMatches, drugRule } from '../../app/tools.js?v=d30a0f4496';
 import { programComparison, programSection } from '../../app/programs.js?v=fd42cf12e4';
 import { planSummary, planGuides, benefitDisclosure, benefitTable, comparisonRow, comparisonTable, bindComparison } from '../../app/secondary.js?v=b512baefb7';
@@ -468,9 +468,7 @@ let estimatePicker;
 function drawPicker(where) {
   const root = $(`${where}-picker`);
   root.innerHTML = `
-    <div class="chips" role="group" aria-label="Type of care">
-      ${Object.entries(care.groups).map(([id, name]) => `<button type="button" class="chip" data-group="${id}" aria-pressed="false">${esc(name)}</button>`).join("")}
-    </div>
+    ${careSearch(care.groups, where === "have" ? null : where + "-q", "Try knee MRI, spine care, CPAP, Ozempic, or code 99214")}
     <div class="search-feedback" hidden>
       <span class="small muted" role="status"></span>
       <button class="link small" type="button" data-browse>Browse categories</button>
@@ -482,10 +480,6 @@ function drawPicker(where) {
       id: "have-q", results: root.querySelector(".options"), feedback: root.querySelector(".search-feedback"),
       rules: root.querySelector("[data-drug-rules]"), receipt: $("eob"),
     });
-  } else {
-    root.insertAdjacentHTML("afterbegin", `
-      <label for="${where}-q">Add care, medicine, or equipment</label>
-      <input id="${where}-q" type="search" autocomplete="off" placeholder="Try knee MRI, spine care, CPAP, Ozempic, or code 99214" />`);
   }
   const input = root.querySelector("input");
   function updateSearch() {

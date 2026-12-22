@@ -837,7 +837,7 @@ main:has(#workspace[hidden]) #toolBar { display:none; }
 #referencePrices summary { color: var(--brand, #006b60); }
 
 /* Match the Washington calculator's navigation, care controls and cost summary. */
-.areaHeading, #scenarioChoices, .controls h2 {
+.areaHeading, .controls h2 {
   display:flex;
   align-items:center;
   flex-wrap:wrap;
@@ -853,18 +853,6 @@ main:has(#workspace[hidden]) #toolBar { display:none; }
 }
 .controls h2 svg { width:23px; height:23px; }
 #scenarioChoices { margin:14px 0; }
-#scenarioChoices p { width:100%; margin:0; }
-#scenarioChoices button {
-  background:var(--panel);
-  color:var(--ink);
-  font-size:14px;
-  font-weight:500;
-  padding:6px 12px;
-  min-height:36px;
-  border:1px solid #91acab;
-  border-radius:24px;
-}
-#scenarioChoices button:hover { color:var(--brand); background:var(--tint); }
 #leader { padding:clamp(18px,2vw,28px); }
 #leader #rankingInfo { color:white; margin:0 0 6px; border:none; padding:0; }
 #leader #rankingInfo summary { color:inherit; }

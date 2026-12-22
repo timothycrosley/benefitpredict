@@ -3,6 +3,20 @@
 const esc = value => String(value).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const $ = id => document.getElementById(id);
 
+// Show the search alongside its categories on the shopping screen. The
+// estimate screen mounts its own search field above the selected plan.
+export function careSearch(groups, id, placeholder) {
+  const field = id ? `<label for="${esc(id)}">Add care, medicine, or equipment</label>
+    <input id="${esc(id)}" type="search" autocomplete="off" placeholder="${esc(placeholder)}">` : '';
+  return field + careGroups(groups);
+}
+
+export function careGroups(groups) {
+  return `<div class="chips" role="group" aria-label="Type of care">
+    ${Object.entries(groups).map(([key, label]) => `<button type="button" class="chip" data-group="${esc(key)}" aria-pressed="false">${esc(label)}</button>`).join('')}
+  </div>`;
+}
+
 export function quantityControl({ id, name, count, unit, minimum = 0, maximum = Infinity }) {
   const button = delta => {
     const disabled = count + delta < minimum || count + delta > maximum;

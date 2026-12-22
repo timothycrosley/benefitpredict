@@ -8,9 +8,9 @@
     <link rel="icon" href="../wa/king/mark.svg" />
     <link rel="stylesheet" href="../wa/king/styles.css?v=0290d92755" />
     <link rel="stylesheet" href="../wa/king/family.css?v=d9d6a23634" />
-    <link rel="stylesheet" href="./national.css?v=65393d7be1" />
+    <link rel="stylesheet" href="./national.css?v=4a85612915" />
     <link rel="stylesheet" href="../counties.css?v=8238d5e495" />
-    <script type="module" src="../app/entry.js?v=a81e077e0c"></script>
+    <script type="module" src="../app/entry.js?v=08d709007b"></script>
     <link rel="stylesheet" href="../app/layout.css?v=9bdec231a6" />
   </head>
   <body data-source="catalog">
@@ -485,7 +485,6 @@
                   </select></label
                 >
                 <p id="description" class="hint"></p>
-                <div id="scenarioChoices" role="group" aria-label="Browse care"><p class="small">Find visits, tests and examples to add to your year.</p></div>
                 <div id="rewardOption" hidden>
                   <label class="check"
                     ><input type="checkbox" id="rewards" autocomplete="off" /> Include rewards in my yearly
@@ -534,6 +533,9 @@
                   Video benefits could not load. Estimates use office prices.
                 </p>
                 <p class="small">Uses base rates before tobacco charges.</p>
+                <p id="assignment" role="status" class="hint"></p>
+                <div id="basket"></div>
+                <div id="scenarioChoices" hidden></div>
                 <details id="presets" hidden>
                   <summary>Add visits, tests or care examples</summary>
                   <div class="careFields">
@@ -548,13 +550,6 @@
                       </select></label
                     >
                   </div>
-                  <label
-                    >Find care or a billing code<input
-                      type="search"
-                      id="presetQuery"
-                      autocomplete="off"
-                      placeholder="Try knee MRI, therapy or 85025"
-                  /></label>
                   <p class="hint" role="status" id="careStatus"></p>
                   <div id="careChoices">
                     <section id="exampleGroup" hidden>
@@ -582,8 +577,6 @@
                     quotes for more accuracy. Examples exclude medicines. Only examples labeled “doctor + surgery center” include a facility fee.
                   </p>
                 </details>
-                <p id="assignment" role="status" class="hint"></p>
-                <div id="basket"></div>
                 <button id="custom" class="secondary">Estimate a bill or enter a quote</button>
               </section>
               <section class="panel" id="keepPanel">
