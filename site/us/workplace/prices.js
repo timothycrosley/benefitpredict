@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const money = new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"});
 const usd = cents => money.format(cents/100);
 const key = "benefitpredict.workplace.v1";
-const fields = ["network","state","rule","percent","deductible","cap","copay"];
+const fields = ["payer","network","state","rule","percent","deductible","cap","copay"];
 const labels = {"11":"Office","19":"Off-campus outpatient","21":"Inpatient","22":"Outpatient hospital",
   "23":"Emergency department","24":"Surgery center","81":"Independent lab","CSTM-00":"Custom setting (CSTM-00)"};
 const option = (title,value="") => new Option(title,value);
@@ -14,6 +14,9 @@ const text = (type,content) => {
   return item;
 };
 let catalog, version = 0, records = [], providers = [], limit = 30;
+const expanded = () => $("payer").value!=="pilot";
+const billing = () => expanded() ? $("billing").value.trim().toUpperCase() : $("code").value;
+let networkNames = [], codeList = [], formats = new Map(), files = new Map(), linked = {};
 const status = message => { $("status").textContent = message; };
 
 function save() {
@@ -87,35 +90,62 @@ function render() {
   if (!records.length) return;
   const term = $("filter").value.trim().toLowerCase();
   const place = $("place").value;
-  const matches = records.filter(([id,,pos,,flag])=>
+  const source = Number($("source").value);
+  const bit = source ? 1n << BigInt(source-1) : 0n;
+  const matches = records.filter(([id,sets,pos,,flag])=>
+    (!source || sets.some(n=>linked[n]&bit)) &&
     (!flag || $("unusual").checked) &&
     (!place || pos===place) && (!term || providers[id].slice(0,3).join(" ").toLowerCase().includes(term)));
   const fragment = document.createDocumentFragment();
-  for (const [id,,pos,cents,median] of matches.slice(0,limit)) {
+  for (const [id,sets,pos,cents,median] of matches.slice(0,limit)) {
     const [provider,city,zip] = providers[id];
     const card = document.createElement("article");
     const info = document.createElement("div");
-    info.append(text("h3",provider),text("p",city+" · "+zip+" · "+labels[pos]));
+    const format = formats.get(pos);
+    info.append(text("h3",provider),text("p",city+" · "+zip+" · "+(format?.title || labels[pos])));
+    if (format) {
+      const details = document.createElement("details");
+      details.append(text("summary","Check source and place of service"));
+      details.ontoggle = () => {
+        if (!details.open || details.childElementCount>1) return;
+        details.append(text("p","Place codes · "+(format.places || "Unspecified")));
+        const mask = sets.reduce((m,n)=>m|linked[n],0n);
+        const ids = [...files.keys()].filter(id=>mask & (1n<<BigInt(id-1)));
+        details.append(text("p",ids.length+" linked file(s). Use the disclosure filter to narrow the results."));
+        for (const id of (source ? [source] : ids.slice(0,10))) {
+          const [,name,hash,date,issuer] = files.get(id);
+          details.append(text("p",[issuer,date,name,hash.slice(0,8)].filter(Boolean).join(" · ")));
+        }
+        if (!source && ids.length>10) details.append(text("p","Showing the first 10 files."));
+      };
+      info.append(details);
+    }
     const price = document.createElement("div");
-    price.append(text("small","Negotiated rate"),text("strong",usd(cents)));
+    price.append(text("small",format?.basis || "Negotiated rate"),text("strong",usd(cents)));
     if (median) {
       const warning = text("p","Unusual rate · median "+usd(median)+". Confirm this amount before relying on it.");
       warning.className = "warning";
       info.append(warning);
     }
-    if (estimate && !median) price.append(text("p","Est. you pay "+usd(estimate(cents))));
+    if (estimate && !median && format?.basis!=="per diem") price.append(text("p","Est. you pay "+usd(estimate(cents))));
     card.append(info,price);
     fragment.append(card);
   }
   $("prices").replaceChildren(fragment);
   $("more").hidden = matches.length <= limit;
   status(matches.length ? matches.length.toLocaleString("en-US")+" rates · "+$("network").selectedOptions[0].text+
-    " · "+$("state").value+" · "+$("code").value+" · Lowest rate first" : "No matching rates. Try a different city or setting.");
+    " · "+$("state").value+" · "+billing()+" · Lowest rate first" : "No matching rates. Try a different city or setting.");
 }
 
 function reset() {
   version++;
   records = [];
+  formats.clear();
+  linked = {};
+  files.clear();
+  $("notice").textContent = "";
+  $("source").replaceChildren();
+  $("source").parentElement.hidden = true;
   $("review").hidden = $("refine").hidden = $("more").hidden = true;
   $("prices").replaceChildren();
   status("Select a network, state and billing code.");
@@ -123,6 +153,10 @@ function reset() {
 
 function codes() {
   reset();
+  if (expanded()) {
+    status(codeList.length.toLocaleString("en-US")+" codes across this insurer’s files. Availability varies by state and network.");
+    return;
+  }
   const valid = catalog.states[$("state").value]?.[$("network").value] || [];
   const selected = $("code").value;
   $("code").replaceChildren(option("Choose a code"),...valid.map(c=>option(c,c)));
@@ -141,20 +175,42 @@ $("lookup").onsubmit = async event => {
   reset();
   const token = version;
   const state = $("state").value;
-  const code = $("code").value;
+  const code = billing();
   const network = $("network").value;
-  if (!catalog.states[state]?.[network]?.includes(code)) return;
+  if (expanded()) {
+    if (!codeList.includes(code)) return status("No qualifying prices for this code in this release.");
+  } else if (!catalog.states[state]?.[network]?.includes(code)) return;
   status("Loading rates…");
   try {
-    const [directory,rows] = await Promise.all([data(state+"/providers"),data(state+"/"+code)]);
-    if (version!==token) return;
-    const bit = 1 << catalog.networks.indexOf(network);
-    providers = directory;
-    records = rows.filter(([,mask])=>mask & bit).sort((a,b)=>a[3]-b[3]);
-    if (!records.length) throw Error("Missing rates");
+    if (expanded()) {
+      const response = await data(["expanded",$("payer").value,state,code,networkNames.indexOf(network)].join("/"));
+      if (version!==token) return;
+      if (!response.length) return status("No qualifying price for this network, state and code.");
+      const [sources,links,terms,prices] = response;
+      linked = Object.fromEntries(Object.entries(links).map(([id,hex])=>[id,BigInt("0x"+hex)]));
+      files = new Map(sources.map(s=>[s[0],s]));
+      for (const [id,basis,cls,setting,mods,places] of terms) {
+        const place = places.split(",").length>3 ? "Multiple places" : labels[places] || places;
+        formats.set(id,{basis,places,title:[cls,setting,place,mods && "Modifier "+mods].filter(Boolean).join(" · ")});
+      }
+      $("source").replaceChildren(option("All "+sources.length+" files"),...sources.map(([id,name,hash])=>option(hash.slice(0,8)+" · "+name,id)));
+      $("source").parentElement.hidden = sources.length<2;
+      $("notice").textContent = sources.length>1
+        ? "Comparing "+sources.length+" disclosure files under this network label. Contracts can differ. Check the source before using a rate."
+        : "One matching disclosure. Expand a provider to check the source.";
+      providers = prices.map(r=>r.slice(0,3));
+      records = prices.map((r,i)=>[i,r[5],r[3],r[4]]);
+    } else {
+      const [directory,rows] = await Promise.all([data(state+"/providers"),data(state+"/"+code)]);
+      if (version!==token) return;
+      const bit = 1 << catalog.networks.indexOf(network);
+      providers = directory;
+      records = rows.filter(([,mask])=>mask & bit).sort((a,b)=>a[3]-b[3]);
+      if (!records.length) throw Error("Missing rates");
+    }
     flagUnusual();
     const places = [...new Set(records.map(row=>row[2]))].sort();
-    $("place").replaceChildren(option("All settings"),...places.map(p=>option(labels[p],p)));
+    $("place").replaceChildren(option("All settings"),...places.map(p=>option(formats.has(p) ? formats.get(p).basis+" · "+formats.get(p).title+" · "+p : labels[p],p)));
     $("filter").value = "";
     $("refine").hidden = false;
     limit = 30;
@@ -164,23 +220,69 @@ $("lookup").onsubmit = async event => {
   }
 };
 $("more").onclick = () => { limit+=30; render(); };
-$("unusual").onchange = $("filter").oninput = $("place").onchange = () => { limit=30; render(); };
+$("source").onchange = $("unusual").onchange = $("filter").oninput = $("place").onchange = () => { limit=30; render(); };
 $("code").onchange = reset;
+function suggest() {
+  const term = billing();
+  const choices = codeList.filter(c=>c.startsWith(term)).slice(0,35);
+  $("suggest").replaceChildren(...choices.map(c=>option(c,c)));
+}
+$("billing").oninput = () => { reset(); suggest(); };
+let loadId = 0;
+function filterNetworks(selected) {
+  const words = $("networkFilter").value.toLowerCase().trim().split(/\s+/);
+  const matches = networkNames.filter(n=>words.every(w=>n.toLowerCase().includes(w)));
+  $("network").replaceChildren(option("Select a network"), ...matches.map(n=>option(expanded()?n:n.replaceAll("-"," "),n)));
+  if (matches.includes(selected)) $("network").value = selected;
+}
+$("networkFilter").oninput = () => {
+  filterNetworks($("network").value);
+  codes();
+  save();
+};
+async function reload(selected) {
+  const request = ++loadId;
+  reset();
+  $("network").replaceChildren(option("Select a network"));
+  $("network").disabled = $("submit").disabled = true;
+  $("billing").parentElement.hidden = $("billing").disabled = !expanded();
+  $("code").parentElement.hidden = $("code").disabled = expanded();
+  codeList = [];
+  $("networkFilter").value = "";
+  $("networkFilter").parentElement.hidden = true;
+  status("Loading networks…");
+  try {
+    let networks = catalog.networks;
+    if (expanded()) {
+      const response = await data("expanded/"+$("payer").value+"/index");
+      if (request!==loadId) return;
+      [codeList,networks] = response;
+      suggest();
+    }
+    networkNames = networks;
+    $("networkFilter").parentElement.hidden = networks.length<50;
+    filterNetworks(selected);
+    codes();
+    $("network").disabled = $("submit").disabled = false;
+  } catch {
+    if (request===loadId) status("This release isn’t available in the local preview.");
+  }
+}
 async function start() {
   catalog = await data("index");
-  for (const name of catalog.networks) $("network").add(option(name.replaceAll("-"," "),name));
   for (const state of Object.keys(catalog.states).sort()) $("state").add(option(state,state));
+  let saved;
   try {
-    const saved = savingAllowed() && JSON.parse(localStorage.getItem(key));
-    if (saved) for (const name of fields) $(name).value = saved[name] ?? "";
+    saved = savingAllowed() && JSON.parse(localStorage.getItem(key));
+    if (saved) for (const name of fields) if (saved[name]!==undefined) $(name).value = saved[name];
   } catch { /* Remain usable without storage. */ }
   for (const name of fields) $(name).oninput = () => {
-    save();
-    if (["network","state"].includes(name)) codes();
+    if (name==="payer") reload();
+    else if (["network","state"].includes(name)) codes();
     else render();
+    save();
   };
-  codes();
   share();
-  $("submit").disabled = false;
+  await reload(saved?.network);
 }
 start().catch(()=>status("Network availability couldn’t load. Check the local preview server."));

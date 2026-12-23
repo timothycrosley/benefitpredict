@@ -56,6 +56,25 @@ class Preview(BaseHTTPRequestHandler):
             r"/us/workplace/data/(index|[A-Z]{2}/(?:providers|[0-9]{5}))[.]json[.]gz",
             path,
         )
+        expanded = re.fullmatch(
+            r"/us/workplace/data/expanded/(aetna|bcbs|cigna|uhc)/(?:index|([A-Z]{2})/([A-Z0-9]{5}|MS-DRG-[0-9]{3})/([0-9]{1,5}))[.]json[.]gz",
+            path,
+        )
+        if expanded:
+            from scripts.rc_lookup import payload
+
+            k, state, code, index = expanded.groups()
+            try:
+                body = payload(k, state, code, int(index or 0))
+            except ValueError, FileNotFoundError:
+                return self.send_error(404)
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if us:
             compressed = True
             file = ROOT / "us-workplace/candidate/web" / (us[1] + ".json.gz")

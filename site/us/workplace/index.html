@@ -20,6 +20,7 @@
     article{display:flex;gap:1rem;justify-content:space-between;padding:1.1rem 0;border-top:1px solid #cddad9}
     article div{min-width:0;overflow-wrap:anywhere}
     article div:last-child{text-align:right;min-width:8rem}
+    article details{overflow-wrap:anywhere;padding:.55rem;margin:.5rem 0;font-size:.88rem}
     article h3,article p{margin:0 0 .25rem}
     .warning{color:#88451f;font-weight:650}
     article strong{font-size:1.28rem;color:#075c57}
@@ -40,15 +41,24 @@
     <a href="../../wa/workplace/providers.html">WA employer search</a>
   </div></header>
   <div class="banner"><div class="wrap">
-    <div class="eyebrow">Workplace coverage · Local pilot · December 2026</div>
+    <div class="eyebrow">Workplace coverage · Local pilot · 2026 disclosures</div>
     <h1>Compare prices in your network</h1>
-    <p>Use the UnitedHealthcare network name on your card. Choose where you’ll get care and the billing code your provider gave you.</p>
+    <p>Use the insurer and network name on your card. Choose where you’ll get care and the billing code your provider gave you.</p>
   </div></div>
   <main class="wrap">
     <form id="lookup" class="grid">
+      <label>Insurer and release<select id="payer">
+        <option value="pilot">UnitedHealthcare · Dec · 61 codes</option>
+        <option value="cigna">Cigna · Oct</option>
+        <option value="aetna">Aetna · Oct</option>
+        <option value="bcbs">BCBS · Oct</option>
+        <option value="uhc">UnitedHealthcare · Oct</option>
+      </select></label>
+      <label hidden>Filter networks<input id="networkFilter" type="search" placeholder="Name or region" autocomplete="off"></label>
       <label>Network<select id="network" required><option value="">Select a network</option></select></label>
       <label>State or district<select id="state" required><option value="">Choose a state</option></select></label>
       <label>Billing code<select id="code" required><option value="">Choose a code</option></select></label>
+      <label hidden>Billing code<input id="billing" list="suggest" autocomplete="off" maxlength="10" placeholder="e.g. 99213" required disabled><datalist id="suggest"></datalist></label>
       <button id="submit" disabled>Find rates</button>
     </form>
     <details id="benefits">
@@ -65,14 +75,16 @@
     </details>
     <div id="refine" class="grid" hidden>
       <label>Billing group, city or ZIP<input id="filter" type="search" autocomplete="off"></label>
-      <label>Place of service<select id="place"></select></label>
+      <label hidden>Disclosure file<select id="source"></select></label>
+      <label>Rate setting<select id="place"></select></label>
     </div>
+    <p class="quiet" id="notice"></p>
     <label class="check" id="review" hidden><input id="unusual" type="checkbox"><span id="explanation"></span></label>
     <p id="status" role="status">Loading network availability…</p>
     <section id="prices" aria-label="Negotiated prices"></section>
     <button id="more" hidden>Show more rates</button>
     <footer>
-      <p>United HealthCare Services, Inc. · December 1, 2026 in-network disclosures · Professional charges only. Facility charges, modifiers and additional services may change your total. A custom setting uses the insurer’s own place code. Confirm the setting, network participation and benefits before care.</p>
+      <p>October data comes from RateCommons in-network files. Release months may differ from filing dates. The December UnitedHealthcare pilot includes professional charges only. Facility charges, modifiers and additional services may change your total. A custom setting uses the insurer’s own place code. Confirm the setting, network participation and benefits before care.</p>
       <p>Locations come from the provider registry. Billing groups can span multiple offices. Several rates may apply to the same group. Missing prices do not establish coverage or availability. Marketplace estimates are separate. CPT is a registered trademark of the American Medical Association.</p>
       <details><summary>Privacy</summary>
         <p>Benefit details stay in this browser. Turning off saving clears saved household details across BenefitPredict on this device.</p>

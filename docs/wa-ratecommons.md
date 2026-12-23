@@ -237,3 +237,75 @@ stored rows and 201,718 billing group/location records across 2,173 county
 codes. Each of the 51 jurisdictions has 59 to 61 codes per network. Parquet
 uses 12,705,461 bytes and web files use 13,669,736 bytes. These counts
 describe observed prices in the pilot, not the carrier's complete directory.
+
+## October national network expansion
+
+The local /us/workplace/ preview offers four additional October 2026
+RateCommons releases. Select the carrier, network, state and billing code.
+Use the file selector to restrict a shared network label to a single filing.
+National products include employer-specific contracts and access networks.
+A file label does not establish enrollment or provider participation.
+
+| Carrier | Codes | Marketplace overlap | Compressed Parquet bytes |
+| --- | ---: | ---: | ---: |
+| Cigna | 17,012 | 16,974 | 382,314,719 |
+| Aetna | 15,010 | 15,004 | 1,138,190,637 |
+| BCBS | 17,932 | 17,591 | 1,074,637,943 |
+| UnitedHealthcare | 14,770 | 14,765 | 1,170,126,162 |
+
+Each carrier yielded at least one billing location for 99213 in every
+state and DC. The national union has 18,422 distinct codes. The comparison
+uses the local December 23 Marketplace indexes plus the published WA
+price codes. Of 20,742 Marketplace codes, 18,060 also have workplace
+rates. Another 1,731 were absent from these carriers' CPT, HCPCS and
+MS-DRG fee-for-service catalogs. The remaining 951 had no qualifying
+linked price. The private summary.json lists the missing and extra codes.
+
+### Reproduce locally
+
+The input manifests and source headers are the pinned October files
+from the WA pilot under build/rc/provider. The national registry and
+Marketplace comparison paths are defined in rc_us.py and rc_national.py.
+Keep build/rc pointed at the validated SSD. Use a fresh national-workplace
+directory when changing sources or rules. Run from the isolated checkout.
+
+```
+export PYTHONPATH=src
+python -B -m scripts.rc_national download
+python -B -m scripts.rc_national build
+python -B -m scripts.rc_national compact
+python -B -m scripts.rc_national coverage
+python -B -m scripts.rc_national summary
+python -B -m scripts.wa_ratecommons_preview
+```
+
+Run node tests/rc-national.cjs with the server running. The local server
+also needs the existing December pilot for the state list and original
+three networks. The October lookup reads only the compact directory.
+The 664 RateCommons inputs total 114,160,575,145 bytes. The final package
+including indexes and audit reports totals 3,767,361,587 bytes. Scratch
+and raw inputs are separate. Browser responses are compressed on demand
+over loopback. This build does not create a static R2 mirror.
+
+### Price and network checks
+
+* Use actual file-level networks. For Aetna, pack the 440,198,587 network
+  membership rows as bitsets and reconcile every input link. The least
+  significant bit identifies file 1. Preserve distinct amounts and source
+  memberships for each billing group, city, ZIP, setting and rate basis.
+* Join prices through provider sets and lists. Resolve only the selected
+  state's billing locations and require a matching specialty bit. The
+  package has 427,408,132 price rows before expansion to provider locations
+  and network files. Compare row counts and hash aggregates when grouping
+  repeated provider IDs and list IDs.
+* Use the Marketplace specialty and place rules and accepted modifiers.
+  Include negotiated dollar rates, fee schedules and per diem values.
+  Exclude percentages, derived rates, dental codes and non-FFS entries.
+  Round to cents. Omit known individual-only disclosures, IND labels,
+  selected ancillary files and headers without a 2026 date. Some contracts
+  use ambiguous labels. Check the issuer, source file and header date.
+* The network labels and source headers are from RateCommons or the
+  underlying insurer. The pilot combines these with registry geography
+  and local screening rules. A release month can differ from its source
+  dates. A fee schedule, daily amount or professional charge alone cannot
+  establish the cost of a complete visit or admission.
