@@ -1,8 +1,8 @@
 import { waJson } from './wa/data-base.js?v=6d6d09de78';
 import { exampleSources } from './app/benchmarks.js?v=e0047e8257';
 import { hasSupplement } from './us/compare.mjs';
-import { applies, isFeeSchedule } from './us/examples.mjs?v=294e257d72';
-import { groupFile, groupRecords } from './care-groups.js?v=49ddffe741';
+import { applies } from './us/examples.mjs?v=294e257d72';
+import { groupFile, groupRecords, priceType, priceTypes } from './care-groups.js?v=3cdbe3469d';
 import { groupRows } from './us/group-prices.mjs';
 import { savingAllowed } from './app/privacy.js?v=297f80c86f';
 import { decode, storageKey } from './us/saved.mjs?v=4';
@@ -22,7 +22,7 @@ const objects = new Map();
 export function ranges(key) {
   if (!objects.has(key)) {
     const host = ['localhost','127.0.0.1'].includes(location.hostname) ? '' : 'https://data.benefitpredict.org';
-    const path = '/releases/care-2026.12.23.1/US/' + key + '.json';
+    const path = '/releases/care-2026.12.23.2/US/' + key + '.json';
     objects.set(key, fetch(host + path).then(response => {
       if (!response.ok) throw Error('Range unavailable');
       return response.json();
@@ -36,14 +36,15 @@ export function ranges(key) {
 
 export function unpack(record, includes) {
   if (!record) return null;
-  const rows = record.rows.map(row => ({...row,price:row.price/100})).sort((a,b) => a.price-b.price);
-  return {rows, includes, count:record.count, min:record.low/100, median:record.mid/100,
+  const kind = record.kind || 'negotiated';
+  const rows = record.rows.map(row => ({...row,kind,price:row.price/100})).sort((a,b) => a.price-b.price);
+  return {rows, kind, includes, count:record.count, min:record.low/100, median:record.mid/100,
     max:record.high/100, bins:record.bins};
 }
 
 export function rates(groups, code, codes) {
-  return groups.flatMap(({records,state,network,county}) => groupRows(records, code, codes).map(row => ({
-    ...row, price: row.price / 100, state, network, county, code,
+  return groups.flatMap(({records,state,network,county,kind}) => groupRows(records, code, codes).map(row => ({
+    ...row, price: row.price / 100, state, network, county, code, kind,
   })));
 }
 
@@ -52,7 +53,7 @@ export function summary(values) {
   const sorted = rows.map(r => r.price);
   const n = sorted.length;
   if (!n) return null;
-  return { rows, count:n, min: sorted[0], max: sorted.at(-1),
+  return { rows, kind:rows[0].kind || 'negotiated', count:n, min: sorted[0], max: sorted.at(-1),
     median: (sorted[Math.floor((n-1)/2)] + sorted[Math.floor(n/2)]) / 2 };
 }
 
@@ -116,7 +117,7 @@ async function washington(slug, id) {
       if (!result.found) return;
       if (!networks.has(result.network)) {
         networks.set(result.network, result.rows.filter(row => row.basis === 'negotiated').flatMap(row => row.prices.map(price => ({
-          price, code, name: row.name, city: row.city, state: 'WA', network: result.network,
+          price, code, kind:'negotiated', name: row.name, city: row.city, state: 'WA', network: result.network,
           detail: [row.basis, row.role, row.mode].filter(Boolean).join(' · '),
         }))));
       }
@@ -126,7 +127,8 @@ async function washington(slug, id) {
     const all = [...networks.values()].flat();
     return plan => plan ? byPlan.get(plan) || [] : all;
   }
-  return { plans, async read(code) {
+  return { plans, async read(code, filter) {
+    if (filter && filter !== 'negotiated') return () => null;
     if (!code) {
       const data = await ranges(id + '/all');
       const read = plan => {
@@ -159,27 +161,30 @@ export async function county(area, index, zip) {
     if (!file.startsWith('benchmarks/')) schedules.push(prices(file).then(parse));
   }
   const sources = (await Promise.all(schedules)).flat().filter(d => !d.benchmarkOnly &&
-    !d.facilityOnly && (!d.zips || !zip || d.zips.includes(zip)));
+    (!d.zips || !zip || d.zips.includes(zip)));
   const cache = new Map();
-  return { plans, async read(code) {
+  return { plans, async read(code, filter) {
     const matches = sources.flatMap(d => (code ? [code] : Object.keys(d.related || {}))
-      .filter(c => index.codes[c] && d.related?.[c] && !isFeeSchedule(d,c) && !/^D\d{4}/.test(c))
-      .map(code => ({d,code})));
-    const groups = await Promise.all(matches.map(async ({d,code}) => {
+      .map(code => ({d, code, kind:priceType(d,code)}))
+      .filter(m => index.codes[m.code] && m.kind && (!filter || m.kind === filter)));
+    const groups = await Promise.all(matches.map(async ({d,code,kind}) => {
       const file = groupFile(d,id);
       if (!cache.has(file)) cache.set(file, prices(file).catch(error => {
         cache.delete(file);
         throw error;
       }));
-      return { d, values: rates([{
-        records: groupRecords(await cache.get(file),d), state: region, network: d.carrier,
+      return { d, kind, values: rates([{
+        records: groupRecords(await cache.get(file),d), state: region, network: d.carrier, kind,
       }], code, index.codes) };
     }));
     const results = new Map();
     return plan => {
       const matching = groups.filter(({d}) => !plan || applies(d,plan));
       const key = matching.map(({d}) => sources.indexOf(d)).join(',');
-      if (!results.has(key)) results.set(key, summary(matching.flatMap(group => group.values)));
+      if (!results.has(key)) {
+        const kind = Object.keys(priceTypes).find(k => matching.some(g => g.kind === k && g.values.length));
+        results.set(key, summary(matching.flatMap(g => g.kind === kind ? g.values : [])));
+      }
       return results.get(key);
     };
   }};

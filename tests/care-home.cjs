@@ -144,8 +144,9 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     assert.deepEqual(await read(),all);
     assert.equal(await page.inputValue('#procedure'),'');
     assert.match(await page.innerText('#caption'),/All services/i);
-    const published = await page.evaluate(async () =>
-      (await fetch('/releases/care-2026.12.23.1/US/all.json')).json());
+    const tables = await page.evaluate(async () =>
+      (await fetch('/releases/care-2026.12.23.2/US/all.json')).json());
+    const published = tables.negotiated;
     const formatted = x => [x.low,x.mid,x.high].map(v => (v/100).toLocaleString('en-US',
       {style:'currency',currency:'USD',minimumFractionDigits:v%100 ? 2 : 0}));
     assert.deepEqual(all,formatted(published.US));
@@ -170,7 +171,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.waitForSelector('#plot:visible');
     await page.waitForSelector('#national-map:visible');
     assert.equal(await page.locator('#national-map path[data-state]').count(),51);
-    assert.equal(await page.locator('#national-map .covered').count(),Object.keys(published).length-1);
+    assert.equal(await page.locator('#national-map .covered').count(),51);
     // Kaiser files wrap provider groups in a regional key. All four markets
     // disappeared when the homepage read that wrapper as a flat schedule.
     for (const state of ['CO','HI','MD','DC']) {
@@ -192,9 +193,48 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.click('#map-back');
     await page.click('#popular button[value=""]');
     await page.waitForSelector('#plot:visible');
+    for (const state of ['CT','ME','NH','MA']) {
+      await page.selectOption('#map-state',state);
+      await page.waitForSelector('#plot:visible');
+      assert.deepEqual(await read(),formatted(tables.fee[state]));
+      assert.match(await page.innerText('#caption'),/Fee schedule/i);
+      assert.equal(await page.getAttribute('#national-map .chosen','data-kind'),'fee');
+      assert.equal(await page.innerText('#quotes button:not(.out) strong'),'Fee schedule');
+      assert.match(await page.innerText('#providers'),/Fee schedule/i);
+    }
+    await page.selectOption('#price-type','facility');
+    await page.waitForSelector('#sample:text("160 rates")');
+    assert.deepEqual(await read(),formatted(tables.facility.MA));
+    assert.match(await page.innerText('#providers'),/Facility only/i);
+    await page.selectOption('#map-county','25005');
+    await page.waitForSelector('#sample:text("Bristol County")');
+    assert.match(await page.innerText('#caption'),/Facility only/i);
+    await page.click('#plan');
+    await choosePlan('31779MA0110001','2026');
+    await page.waitForSelector('#plot:visible');
+    await page.selectOption('#price-type','fee');
+    await page.waitForSelector('#sample:text("No matching prices")');
+    assert.equal(await page.inputValue('#map-county'),'25005');
+    assert.match(await page.innerText('#context'),/31779MA0110001/);
+    await page.selectOption('#price-type','');
+    await page.waitForSelector('#plot:visible');
+    assert.match(await page.innerText('#caption'),/Facility only/i);
+    await page.fill('#procedure','MS-DRG-768-HOSP');
+    await page.press('#procedure','Enter');
+    await page.waitForSelector('#plot:visible');
+    assert.match(await page.innerText('#caption'),/MS-DRG-768-HOSP/);
+    await page.click('#popular button[value=""]');
+    await clearPlan();
+    await page.selectOption('#price-type','fee');
+    await page.waitForSelector('#plot:visible');
+    assert.match(await page.innerText('#providers'),/Fee schedule/i);
+    await page.click('#map-back');
     await page.selectOption('#map-state','CT');
-    await page.waitForSelector('#sample:text("No matching published rates")');
+    await page.selectOption('#price-type','negotiated');
+    await page.waitForSelector('#sample:text("No matching")');
     assert.equal(await page.isVisible('#plot'),false);
+    await page.selectOption('#price-type','');
+    await page.waitForSelector('#plot:visible');
     await page.click('#national-map path[data-state="WA"]');
     assert.equal(await page.inputValue('#map-state'),'WA');
     assert.equal(await page.locator('#map-county option').count(),40);
@@ -357,7 +397,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     assert.deepEqual(await read(),filtered);
     assert.match(await page.innerText('#person option:checked'),/Alex/);
     await page.selectOption('#person','1');
-    await page.waitForSelector('#sample:text("No matching negotiated prices")');
+    await page.waitForSelector('#sample:text("No matching prices")');
     assert.equal(await page.isVisible('#plot'),false);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),360);
     await page.selectOption('#person','');

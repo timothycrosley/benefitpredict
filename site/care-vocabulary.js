@@ -28,7 +28,7 @@ export function careVocabulary(catalog, labels) {
     entries.set(code,entry);
     return entry;
   }
-  const supported = new Set([...Object.keys(catalog).filter(c => /^[A-CE-Z0-9]\d{4}$|^992(03|13)-UC$/.test(c)),
+  const supported = new Set([...Object.keys(catalog).filter(c => /^[A-CE-Z0-9]\d{4}$|^992(03|13)-UC$|^(?:MS-DRG-\d+|\d{5})-(?:ASC|HOSP)$/.test(c)),
     ...Object.keys(extra)]);
   function search(value) {
     const parts = value.trim().split(/\s+/).map(normalize).filter(Boolean);

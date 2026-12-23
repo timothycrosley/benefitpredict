@@ -2,9 +2,8 @@
 // No remote requests, raw disclosures or plan-level duplication.
 import {readFileSync, writeSync} from 'node:fs';
 import {exampleSources} from '../site/app/benchmarks.js';
-import {groupFile, groupRecords} from '../site/care-groups.js';
+import {groupFile, groupRecords, priceType} from '../site/care-groups.js';
 import {groupRows} from '../site/us/group-prices.mjs';
-import {isFeeSchedule} from '../site/us/examples.mjs';
 
 const read = path => readFileSync(new URL('../site/' + path, import.meta.url),'utf8');
 const prices = path => JSON.parse(read('us/prices/' + path + '.json'));
@@ -16,14 +15,14 @@ for (const line of read('zip-areas.txt').trim().split('\n')) {
   for (const [file, parse] of exampleSources(index, county)) {
     if (file.startsWith('benchmarks/')) continue;
     for (const d of parse(prices(file))) {
-      if (d.benchmarkOnly || d.facilityOnly) continue;
       let records;
       for (const code of Object.keys(index.codes)) {
-        if (!d.related?.[code] || isFeeSchedule(d,code) || /^D\d{4}/.test(code)) continue;
+        const kind = priceType(d,code);
+        if (!kind) continue;
         records ??= groupRecords(prices(groupFile(d,county)),d);
         const rows = groupRows(records,code,index.codes);
         if (rows.length) writeSync(1,rows.map(({price,name,city,postal}) =>
-          JSON.stringify({state,county,code,network:d.carrier,price,name,city,postal})+'\n').join(''));
+          JSON.stringify({kind,state,county,code,network:d.carrier,price,name,city,postal})+'\n').join(''));
       }
     }
   }

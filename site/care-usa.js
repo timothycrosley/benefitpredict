@@ -66,6 +66,7 @@ export function drawUSA(svg, ranges, selected, describe, choose, hover) {
   for (const [code,path] of Object.entries(outlines)) {
     const state = shape(svg,'path',{d:path,'data-state':code});
     state.classList.toggle('covered',!!ranges?.[code]);
+    if (ranges?.[code]) state.dataset.kind = ranges[code].kind;
     state.classList.toggle('chosen',code === selected);
     shape(state,'title',{}).textContent = describe(code);
     state.onclick = () => choose(code);
@@ -97,6 +98,7 @@ export function drawUSA(svg, ranges, selected, describe, choose, hover) {
 // a dedicated county layer, loaded only when the visitor requests more detail.
 export function drawState(svg, code, areas, examples, choose, hover, name, range, money) {
   const path = shape(svg,'path',{d:outlines[code],'data-state':code,class:'chosen'});
+  if (range) path.dataset.kind = range.kind;
   const box = path.getBBox();
   const countiesAvailable = code === 'WA';
   const scale = Math.min((countiesAvailable ? 550 : 275)/box.width, 290/box.height);
@@ -119,7 +121,7 @@ export function drawState(svg, code, areas, examples, choose, hover, name, range
     }
     label(73,name,30);
     if (range) {
-      label(111,range.count.toLocaleString('en-US') + ' negotiated rates',19);
+      label(111,range.count.toLocaleString('en-US') + (range.kind === 'derived' ? ' estimates' : ' rates'),19);
       label(165,'Median',20);
       label(204,money(range.mid/100),39);
       label(260,money(range.low/100) + ' – ' + money(range.high/100),21);

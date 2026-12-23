@@ -121,7 +121,7 @@ export function planPicker(areas, load, apply) {
         status.textContent = 'No plans listed for this location. Try another ZIP or county.';
         return;
       }
-      const read = await book.read(original.code).catch(() => null);
+      const read = await book.read(original.code,original.kind).catch(() => null);
       if (current !== generation) return;
       prices.disabled = !read;
       $('plan-retry').hidden = !!read;

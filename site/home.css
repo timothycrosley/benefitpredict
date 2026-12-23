@@ -308,7 +308,7 @@ h1 { text-wrap: balance; }
 .scale {cursor:crosshair;touch-action:pan-y}
 #marker {position:absolute;top:0;bottom:-6px;width:2px;background:#ffe0a6;box-shadow:0 0 10px #ffcf83}
 #marker::after {content:'';position:absolute;bottom:0;left:-4px;width:10px;height:10px;background:#ffe0a6;border-radius:50%}
-#quotes {position:absolute;inset:0 0 auto;height:clamp(650px,82vh,835px);overflow:hidden;pointer-events:none;
+#quotes {position:absolute;inset:0 0 auto;height:clamp(695px,82vh,835px);overflow:hidden;pointer-events:none;
   --offset:clamp(0px,calc((100vw - 1110px)/10),30px)}
 #quotes button {position:absolute;pointer-events:auto;text-align:left;
   width:clamp(156px,15vw,220px);padding:9px 12px;background:transparent;color:#a8e9d5;
@@ -396,7 +396,7 @@ h1 { text-wrap: balance; }
   text-anchor:middle;dominant-baseline:central;font-weight:600}
 .towns .mapPrice {pointer-events:all;cursor:pointer}
 .towns .mapPrice text {fill:white;stroke:none}
-#rate-map circle {cursor:pointer;stroke:white;stroke-width:2;fill:#087767}
+#rate-map circle {cursor:pointer;stroke:#074e49;stroke-width:2;fill:var(--price-color,#087767)}
 #rate-map circle:is(:hover,.picked) {fill:#ffb44d;stroke:#073936;stroke-width:3}
 .towns .mapPrice:hover rect {fill:#0a806c}
 .mapTools {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -415,8 +415,18 @@ h1 { text-wrap: balance; }
   border-radius:16px;overflow:hidden;touch-action:manipulation;user-select:none}
 #national-map.zoomed path[data-state] {cursor:default}
 #national-map path {fill:#f5f5e9;stroke:#7ea9a0;stroke-width:1;stroke-linejoin:round;cursor:pointer}
-#national-map path.covered {fill:#89daba}
-#national-map path:is(:hover,.chosen) {fill:#ffcf83;stroke:#815b16}
+#care [data-kind=negotiated], #care[data-kind=negotiated] {--price-color:#89daba}
+#care [data-kind=fee], #care[data-kind=fee] {--price-color:#ffca7a}
+#care [data-kind=facility], #care[data-kind=facility] {--price-color:#c6a1f4}
+#care [data-kind=derived], #care[data-kind=derived] {--price-color:#f596a4}
+#price-legend {display:flex;gap:6px 16px;flex-wrap:wrap;justify-content:center;font-size:.82rem}
+#price-legend span::before {content:"";display:inline-block;width:.75em;height:.75em;margin-right:6px;border-radius:50%;background:var(--price-color)}
+#quotes strong::after {content:none}
+#quotes strong {display:block;color:var(--price-color);font-size:.7rem;font-weight:600}
+#care #caption {color:var(--price-color,var(--mint))}
+#national-map path.covered,#national-map path[data-kind] {fill:var(--price-color,#89daba)}
+#national-map path[data-kind].chosen {stroke:#153d39;stroke-width:2.5}
+#national-map path:hover {stroke:#153d39;stroke-width:2;filter:brightness(1.08)}
 #national-map text {pointer-events:none;dominant-baseline:central;text-anchor:middle;font-weight:650;fill:white}
 #national-map .inset {font-size:13px;fill:#255550;pointer-events:none}
 #national-map g {cursor:pointer}

@@ -7,8 +7,8 @@
     <meta name="description" content="Compare marketplace plans and estimate procedure costs using published negotiated rates. Save a supported plan for quick offline estimates at the doctor’s office.">
     <link rel="canonical" href="https://benefitpredict.org/">
     <link rel="icon" href="./wa/king/mark.svg">
-    <link rel="stylesheet" href="./home.css?v=0d19e5e6f2">
-    <script defer src="./home.js?v=947bb7323c"></script>
+    <link rel="stylesheet" href="./home.css?v=229eb4b010">
+    <script defer src="./home.js?v=6115f60c0f"></script>
   </head>
   <body>
     <header>
@@ -28,7 +28,7 @@
       <section id="care" aria-label="Care price explorer" hidden>
         <div class="explorer">
           <h1>What care do you <em>need?</em></h1>
-          <p>Explore negotiated prices. Add your location and plan to narrow the range.</p>
+          <p>Explore published prices. Add your location and plan to narrow the range.</p>
           <form id="lookup" autocomplete="off">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
             <input id="procedure" type="search" aria-label="Search care or billing code" placeholder="Search care or billing code">
@@ -40,6 +40,7 @@
           </div>
           <div class="refine">
             <select id="person" aria-label="Saved household or custom search" hidden></select>
+            <select id="price-type" aria-label="Price type"><option value="">Price type · Auto</option></select>
             <select id="map-state" aria-label="State"></select>
             <select id="map-county" aria-label="County"></select>
             <div class="place">
@@ -77,11 +78,12 @@
               <span>Show map</span>
             </button>
           </div>
-          <section id="price-view" aria-label="Map of negotiated prices" hidden>
+          <section id="price-view" aria-label="Map of published prices" hidden>
             <div class="map-fields">
               <select id="map-point" aria-label="Filter provider list by map area"></select>
             </div>
-            <svg id="national-map" hidden role="img" aria-label="US negotiated price ranges. Choose a state or open the comparison list below." viewBox="0 0 620 340"></svg>
+            <div id="price-legend" aria-label="Price types"></div>
+            <svg id="national-map" hidden role="img" aria-label="US price ranges. Choose a state or open the comparison list below." viewBox="0 0 620 340"></svg>
             <div id="map-canvas" hidden>
               <svg id="rate-map" role="img" aria-label="Matching prices by area. Use the area list to select a marker." viewBox="0 0 640 335"></svg>
             </div>
@@ -144,14 +146,14 @@
             <p id="rate-source"></p>
             <p id="rate-caution"></p>
             <div id="rate-references"></div>
-            <p class="caution">This rate is before insurance. A published rate does not confirm that the provider offers the service. Check availability, network and additional fees.</p>
+            <p class="caution">This amount is before insurance. A published rate does not confirm that the provider offers the service. Check availability, network and additional fees.</p>
             <button id="compare-rate"></button>
           </dialog>
           <details id="method"><summary>How prices are calculated</summary>
             <p>Min, median and max use all matching published rates in this explorer. The chart uses a logarithmic scale so large outliers stay visible alongside lower rates. The provider list and local markers can show fewer examples. Filtering those examples leaves the overall range unchanged.</p>
-            <p>Washington uses records marked negotiated in the released billing code data. Other states use available provider group rates for supported services, excluding fee schedules and facility-only files. Coverage varies by state. Missing rates do not mean care is unavailable.</p>
+            <p>Auto shows one price type per location or plan. It uses negotiated rates first, then published fee schedules, facility-only charges or derived estimates, in that order. Choose a price type to compare the same kind of data across states. Washington uses records marked negotiated in the released billing code data. Coverage varies by state. Missing rates do not mean care is unavailable.</p>
             <p>All services combines different procedures, drugs and billing units. Its median describes the records, not the likely cost of a visit. Select one service to compare like prices. Shared plan networks count once. The overview map uses simplified 2025 Census boundaries.</p>
-            <p>These are negotiated amounts before insurance pays its share. They can include different billing roles. Other services and facility fees may cost extra. Confirm coverage and network status with your insurer.</p>
+            <p>Prices are shown before insurance pays its share. They can include different billing roles. Other services and facility fees may cost extra. Confirm coverage and network status with your insurer.</p>
             <a href="./sources/">View sources →</a>
           </details>
         </div>

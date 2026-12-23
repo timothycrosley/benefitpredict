@@ -1,4 +1,5 @@
-import { drawUSA, drawState } from './care-usa.js?v=82d55fb437';
+import { priceTypes } from './care-groups.js?v=3cdbe3469d';
+import { drawUSA, drawState } from './care-usa.js?v=87d063ec83';
 import { drawCounty } from './us/county-map.mjs?v=5998ee2c0a';
 import { waJson } from './wa/data-base.js?v=6d6d09de78';
 
@@ -68,13 +69,13 @@ export function priceView(areas, money, refresh, highlight, locate, serviceTitle
   function describe(code, short = false) {
     const range = regions?.[code];
     const name = short ? code : names.get(code);
-    return name + (range ? ' · ' + money(range.low/100) + '–' + money(range.high/100) : ' · No matching rates');
+    return name + (range ? (short ? '' : ' · ' + priceTypes[range.kind]) + ' · ' + money(range.low/100) + '–' + money(range.high/100) : ' · No matching rates');
   }
   function markNational(code) {
     status.textContent = zoomed && !local ? describe(zoomed) :
       code ? describe(code) : state.value ?
       'Choose a county in ' + names.get(state.value) + ' for local prices and plans.' :
-      'Select a state for its range. Double-click to zoom in. Green states have matching rates.';
+      'Select a state for its range. Double-click to zoom in. Colors show the price type for each state.';
   }
   // The first click replaces the paths and may remove a price callout.
   // Remember its location on the stable SVG instead of relying on the old node.
@@ -114,9 +115,17 @@ export function priceView(areas, money, refresh, highlight, locate, serviceTitle
   }
   function overview() {
     national.removeAttribute('hidden');
+    const kinds = new Set((zoomed ? [regions?.[zoomed]] : Object.values(regions || {})).map(r => r?.kind));
+    for (const [kind, label] of Object.entries(priceTypes)) {
+      if (!kinds.has(kind)) continue;
+      const swatch = document.createElement('span');
+      swatch.dataset.kind = kind;
+      swatch.textContent = label;
+      $('price-legend').append(swatch);
+    }
     national.classList.toggle('zoomed', !!zoomed);
     if (zoomed) {
-      national.setAttribute('aria-label', names.get(zoomed) + ' · negotiated prices');
+      national.setAttribute('aria-label', names.get(zoomed) + ' · published prices');
       const examples = new Map(samples.map(area => {
         const row = rows.find(r => r.county === area[3]);
         return [area[3], {label:exampleLabel(area), price:money(row.price)}];
@@ -132,7 +141,7 @@ export function priceView(areas, money, refresh, highlight, locate, serviceTitle
         note.append(guide);
       }
     } else {
-      national.setAttribute('aria-label','US negotiated price ranges. Choose a state or open the comparison list below.');
+      national.setAttribute('aria-label','US price ranges. Choose a state or open the comparison list below.');
       drawUSA(national,regions,state.value,describe,chooseState,markNational);
     }
     markNational();
@@ -172,8 +181,8 @@ export function priceView(areas, money, refresh, highlight, locate, serviceTitle
     for (const item of pins.values()) item.dot?.classList.toggle('picked',pin === item);
     if (!pins.size) return;
     const unit = sampled ? 'example' : 'rate';
-    status.textContent = pin ? pin.text + ' · ' + serviceTitle(pin.rows[0].code) + ' · ' + pin.rows.length + ' ' + unit + (pin.rows.length === 1 ? '' : 's') :
-      (sampled ? 'Example prices' : 'Lowest by area') + ' · Select a price or dot to filter the list.';
+    status.textContent = priceTypes[rows[0].kind] + ' · ' + (pin ? pin.text + ' · ' + serviceTitle(pin.rows[0].code) + ' · ' + pin.rows.length + ' ' + unit + (pin.rows.length === 1 ? '' : 's') :
+      (sampled ? 'Example prices' : 'Lowest by area') + ' · Select a price or dot to filter the list.');
   }
   function choose(key) {
     if (focusedPin && focusedPin !== key) {
@@ -191,6 +200,7 @@ export function priceView(areas, money, refresh, highlight, locate, serviceTitle
     generation++;
     national.setAttribute('hidden','');
     national.replaceChildren();
+    $('price-legend').replaceChildren();
     pins = new Map();
     picker.replaceChildren();
     picker.hidden = canvas.hidden = true;

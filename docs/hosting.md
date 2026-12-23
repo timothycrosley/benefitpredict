@@ -18,7 +18,7 @@ See [GitHub Pages limits](https://docs.github.com/en/pages/getting-started-with-
 
 ## Care explorer range files
 
-The local candidate uses the R2 prefix `releases/care-2026.12.23.1/US/`.
+The local candidate uses the R2 prefix `releases/care-2026.12.23.2/US/`.
 Build it with the project Python environment, Node 22 and DuckDB. Verify the
 data volume first and use a fresh staging directory there. Supply the released
 WA 2026.12.16.2 directory containing the three Parquet files. Keep the
@@ -26,7 +26,7 @@ corresponding website code shards available for WA single-service searches.
 
 ```sh
 python3 scripts/care_ranges.py "$WA_PARQUET" "$STAGE"
-ln -s "$STAGE" build/care-ranges-20261223
+ln -s "$STAGE" build/care-ranges-types
 python3 scripts/wa_site_r2.py serve --codes "$WA_CODE_WEBSITE"
 ```
 
@@ -35,17 +35,21 @@ and DuckDB scratch files must stay private. The build does not publish.
 Keep generated data outside Pages and Git. Use a new version for a new
 snapshot and validate it before changing the homepage or local proxy paths.
 
-- `all.json` and each `<code>.json` contain US and state counts, minimum,
+- `all.json` and each `<code>.json` group records by price type, then by
+  US or state. Each group contains a count, minimum,
   median, maximum, histogram and provider examples. Amounts are cents.
   Histogram keys are the floor of eight times the base-10 logarithm of
   cents. The example rows include a witness for each endpoint.
 - `<WA county FIPS>/all.json` groups Washington by network and maps
   year and plan ID to that network. Single-code requests use WA code shards.
   Other counties use their existing public provider group files locally.
-- The build uses WA amounts marked negotiated and eligible public provider
-  group records from other states. It omits fee schedules, benchmarks and
-  facility-only files. The underlying sets of covered codes differ by state.
-  Comparisons across services include different billing units.
+- WA uses amounts marked negotiated. Other states use provider group records
+  classified by `site/care-groups.js` for both the builder and the browser.
+  Each range uses one type. Automatic selection prefers `negotiated`, then
+  `fee`, `facility` and `derived` independently for each scope. Explicit
+  filters never fall back. Only verified inpatient or outpatient sources
+  qualify for facility prices. Benchmark-only sources remain excluded.
+  Covered codes vary by state and billing units vary by service.
 
 ### Care search and labels
 

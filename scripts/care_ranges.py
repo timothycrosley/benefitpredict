@@ -49,12 +49,12 @@ def build(wa, stage):
         db.read_parquet(str(wa / (name + '.parquet'))).create_view(name)
     db.execute("""create table evidence as
       select row_number() over () as id, * from (
-        select state, county, code, network, price, name, city, postal
+        select state, county, code, network, price, name, city, postal, kind
         from read_json(?, format='newline_delimited', columns={
           state:'VARCHAR',county:'VARCHAR',code:'VARCHAR',network:'VARCHAR',price:'BIGINT',
-          name:'VARCHAR',city:'VARCHAR',postal:'VARCHAR'})
+          name:'VARCHAR',city:'VARCHAR',postal:'VARCHAR',kind:'VARCHAR'})
         union all
-        select 'WA', fips, code, network, unnest(cents), provider, city, ''
+        select 'WA', fips, code, network, unnest(cents), provider, city, '', 'negotiated'
         from prices join providers using(county,provider_id) join counties using(county)
         where basis='negotiated' and not regexp_matches(code,'^D[0-9]{4}')
       ) t where price>0""", [str(groups)])
@@ -67,18 +67,19 @@ def build(wa, stage):
     outputs = {}
     for scope in ['state', "'US'"]:
         for service, condition in [("'all'", 'true'), ('code', 'code in (select code from searchable)')]:
-            for region, code, *stats in aggregate(db, scope + ', ' + service, condition):
-                outputs.setdefault(code, {})[region] = stats
+            for kind, region, code, *stats in aggregate(db, 'kind, ' + scope + ', ' + service, condition):
+                outputs.setdefault((code, kind), {})[region] = stats
     for scope in ['network', "'all'"]:
         for county, network, *stats in aggregate(db, 'county, ' + scope, "state='WA'"):
-            outputs.setdefault(county + '/all', {})[network] = stats
+            outputs.setdefault((county + '/all', None), {})[network] = stats
     ids = {i for result in outputs.values() for stats in result.values()
            for i in [stats[-3], stats[-2], *stats[-1]]}
     db.execute("create table wanted as select unnest(?::BIGINT[]) as id", [list(ids)])
     records = db.execute("select * from evidence semi join wanted using(id)")
     fields = [col[0] for col in records.description][1:]
     witnesses = {i: dict(zip(fields, values)) for i, *values in records.fetchall()}
-    for key, result in outputs.items():
+    files = {}
+    for (key, kind), result in outputs.items():
         payload = {scope: pack(stats, witnesses) for scope, stats in result.items()}
         if 'US' in payload:
             us = payload['US']
@@ -90,10 +91,15 @@ def build(wa, stage):
             payload['plans'] = {str(year) + '/' + plan: network for year, plan, network in
                 db.execute('select year,plan_id,network from plans join counties using(county) where fips=?',
                            [key[:5]]).fetchall()}
+        if kind:
+            files.setdefault(key, {})[kind] = payload
+        else:
+            files[key] = payload
+    for key, payload in files.items():
         target = out / (key + '.json')
         target.parent.mkdir(exist_ok=True)
         target.write_text(json.dumps(payload, separators=(',', ':'), allow_nan=False))
-    print(len(outputs), 'objects, US count and endpoints in cents', outputs['all']['US'][:4])
+    print(len(files), 'objects', {k: v['US']['count'] for k, v in files['all'].items()})
 
 
 if __name__ == '__main__':
