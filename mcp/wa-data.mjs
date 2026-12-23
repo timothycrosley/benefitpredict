@@ -1,5 +1,5 @@
 /**
- * Universal Washington data loader for BenefitPredict's WA LLM/MCP server.
+ * Adapter for Washington service books and county code partitions.
  * Works in both Node.js (local filesystem or R2 HTTPS) and Cloudflare Workers (R2 HTTPS).
  * Uses only standard Web APIs (fetch, DecompressionStream) plus optional dynamic node:fs in Node.
  */
