@@ -2,6 +2,21 @@
 
 The current batch processes audited source archives in descending order of 2027 projected Marketplace member months per state. Each digest enters normalization once. Shared inputs are applied to each eligible market separately. The Washington release is preserved. This batch does not change the site, trigger a refresh or update a live release pointer.
 
+## December input volume
+
+The completed national normalization batch processed over 2.9 TB of pricing data across 12,363 distinct source files. This measures expanded input, with decimal units. The stored files occupied 577,653,680,022 bytes. Neither number describes the size of a public download.
+
+The lower bound comes from joining completed digests from `scripts.national_progress` to the original archive metadata. Count each digest once, even if its data serves several states or was processed again for the expanded lookup.
+
+| Input format | Files | Expanded bytes counted |
+| --- | ---: | ---: |
+| Zstandard | 8,830 | 1,384,310,350,669 |
+| Gzip | 3,201 | 1,374,705,885,419 |
+| ZIP | 332 | 216,528,759,657 |
+| Total | 12,363 | 2,975,544,995,745 |
+
+For Zstandard use the original served size from the archive catalog after matching the stored size. For ZIP sum the uncompressed sizes of JSON members. For gzip use the final member’s ISIZE field. That field wraps at 2³² bytes and omits earlier members, so this method can undercount large inputs.
+
 ## Expanded lookup release
 
 The December 23 [coverage report](pricing-breadth.md) describes the expansion from 85 estimator codes to a much broader lookup. The baseline steps below reproduce the original December 20 candidates. Stop using the baseline publisher once the lookup release is active. The expanded publisher refuses to replace an unexpected public revision.

@@ -159,6 +159,11 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     const tables = await page.evaluate(async () =>
       (await fetch('/releases/care-2026.12.23.4/US/all.json')).json());
     const published = tables.negotiated;
+    const millions = n => Math.floor(n / 1e6);
+    assert.equal(await page.innerText('.price-stats strong:first-of-type >> nth=0'),
+      millions(Object.values(tables).reduce((sum,t) => sum + t.US.count,0)) + 'M+');
+    assert.ok((await page.innerText('.explorer h1 + p')).includes(millions(published.US.count) + ' million'));
+    assert.ok(await page.isHidden('#local-comparison'));
     const formatted = x => [x.low,x.mid,x.high].map(v => (v/100).toLocaleString('en-US',
       {style:'currency',currency:'USD',minimumFractionDigits:v%100 ? 2 : 0}));
     assert.deepEqual(all,formatted(published.US));
@@ -332,6 +337,12 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     assert.equal(await page.isEnabled('#price-view [aria-label="Zoom out"]'), true);
     await page.click('#price-view [aria-label="Fit all matches"]');
     const local = await read();
+    const pair = page.locator('#local-comparison');
+    assert.match(await pair.innerText(),/Knee MRI.*\$129.51 apart/);
+    assert.equal(await pair.locator('button').count(),2);
+    await pair.locator('button').first().click();
+    assert.equal(await page.innerText('#rate-price'),'$450.70');
+    await page.keyboard.press('Escape');
     assert.deepEqual(local,['$121.11','$398.94','$1,039.54']);
     assert.notDeepEqual(local, initial);
     await page.click('#plan');

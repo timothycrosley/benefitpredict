@@ -117,7 +117,7 @@ document.getElementById('filter').hidden = false;
 search.addEventListener('input', update);
 update();
 document.getElementById('care').hidden = false;
-import('./care-home.js?v=d386ba623c').then(({ start }) => start({ loadAreas, customized })).catch(() => {
+import('./care-home.js?v=3376423aa5').then(({ start }) => start({ loadAreas, customized })).catch(() => {
   document.getElementById('care').hidden = true;
 });
 
@@ -238,4 +238,15 @@ for (const video of offlineHelp.querySelectorAll('video[data-clip]')) {
     }
     video.play().catch(() => {}); // Native controls remain available.
   });
+}
+
+const stats = document.querySelector('.price-stats');
+if (stats && 'IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const observer = new IntersectionObserver(entries => {
+    if (entries.some(entry => entry.isIntersecting)) {
+      stats.classList.add('entered');
+      observer.disconnect();
+    }
+  });
+  observer.observe(stats);
 }

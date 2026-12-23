@@ -1,9 +1,10 @@
+import { localComparison } from './care-comparison.js?v=d23ea7a0d8';
 import { benefitKey, planShare } from './care-share.js?v=b099ce9b65';
 import { priceTypes, selectRanges } from './care-groups.js?v=bd24d6a997';
 import { planPicker, matchingAreas } from './care-plans.js?v=000919659e';
 import { careVocabulary } from './care-vocabulary.js?v=d97bec81f4';
-import { priceView } from './care-map.js?v=80569b07af';
-import { catalog, county, households, label, ranges, unpack } from './care-rates.js?v=a78d5d2c0c';
+import { priceView } from './care-map.js?v=6ab4b19850';
+import { catalog, county, households, label, ranges, unpack } from './care-rates.js?v=a847bb9cbf';
 
 const $ = id => document.getElementById(id);
 const money = value => value.toLocaleString('en-US', {style:'currency', currency:'USD',
@@ -203,6 +204,29 @@ function explore(vocab, select, areas, locate) {
     if (row) $('marker').style.left = fraction(row.price)*100+'%';
     $('hint').textContent = row ? [priceLabel(row),data.mixed && title(row.code),row.name,placeName(row)].filter(Boolean).join(' · ') : prompt;
   }
+  function showComparison(rows) {
+    const box = $('local-comparison');
+    const pair = localComparison(rows);
+    box.hidden = !pair;
+    box.replaceChildren();
+    if (!pair) return;
+    const {low,high,count} = pair;
+    const difference = Math.round((high.price-low.price)*100)/100;
+    const network = networkName(low);
+    const service = quickNames.get(low.code) || vocab.info(low.code).name;
+    box.append(element('strong', service + ' · ' + money(difference) + ' apart'),
+      element('p', [low.code, network || 'Same network', low.role, low.modifier,
+        (high.price/low.price).toFixed(1) + '× the lower rate'].filter(Boolean).join(' · ')));
+    for (const row of [low,high]) {
+      const button = element('button','');
+      button.type = 'button';
+      button.append(element('span',[row.name,row.city].filter(Boolean).join(' · ')),element('b',money(row.price)));
+      button.onclick = () => inspect(row);
+      box.append(button);
+    }
+    box.append(element('small','Two examples near the 25th and 75th percentiles among ' + count +
+      ' practices in this county. Rates are before insurance. Your share may differ.'));
+  }
   function inspect(row) {
     const info = vocab.info(row.code);
     $('rate-service').textContent = priceTypes[row.kind] + ' · ' + info.title;
@@ -352,6 +376,7 @@ function explore(vocab, select, areas, locate) {
     regions:regions => map.update([],regions),
     clear(area, region) {
       map.start(area, region);
+      $('local-comparison').hidden = true;
       $('scope-note').textContent = '';
       $('benefit-field').hidden = true;
       $('share-note').hidden = true;
@@ -417,6 +442,7 @@ function explore(vocab, select, areas, locate) {
             'No share estimate is available for these prices.';
         }
       }
+      if (!mixed && requested.area) showComparison(result.rows);
       $('options').hidden = false;
       filter.value = '';
       $('hint').hidden = false;

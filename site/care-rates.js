@@ -161,6 +161,7 @@ async function washington(slug, id) {
       if (!networks.has(result.network)) {
         networks.set(result.network, result.rows.filter(row => row.basis === 'negotiated').flatMap(row => row.prices.map(price => ({
           price, code, kind:'negotiated', name: row.name, city: row.city, state: 'WA', network: result.network,
+          county:id, pid:row.pid, role:row.role, modifier:row.mode, snapshot:result.meta?.date,
           detail: [row.basis, row.role, row.mode].filter(Boolean).join(' · '),
         }))));
       }
@@ -254,6 +255,7 @@ export async function county(area, zip) {
       if (!groups.has(kind)) groups.set(kind, []);
       for (const amount of cents) groups.get(kind).push({
         price:amount/100, code, kind, network, name, city, state:region, county, detail, schedule,
+        pid, role, modifier, snapshot:date,
       });
     }
     const results = new Map();

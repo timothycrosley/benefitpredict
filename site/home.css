@@ -611,3 +611,27 @@ h1 { text-wrap: balance; }
 #household-members a {flex:1;padding:12px 0;overflow-wrap:anywhere}
 #household-members button {cursor:pointer;background:none;color:var(--muted);font-size:1.4rem;width:40px;height:40px;border:0;border-radius:50%}
 #household-members button:is(:hover,:focus-visible) {background:#ffe2df;color:#931b17}
+
+.explorer h1 + p strong {color:var(--mint);font-weight:650}
+.price-stats {background:#092827;color:#b8d8d1;border-top:1px solid #305351}
+.price-stats .wrap {display:grid;grid-template-columns:repeat(4,1fr);padding:32px 0;text-align:center;font-size:.88rem;row-gap:24px}
+.price-stats .wrap > div {padding:0 8px;border-inline-start:1px solid #315453}
+.price-stats .wrap > div:first-child {border:none}
+.price-stats strong {display:block;color:#94f4d0;font:500 clamp(2rem,3.4vw,3.2rem)/1.1 Georgia,serif;letter-spacing:-.03em;margin-bottom:6px}
+@media(max-width:700px){
+  .price-stats .wrap {grid-template-columns:repeat(2,1fr);font-size:.8rem}
+  .price-stats .wrap > div:nth-child(3) {border:none}
+}
+@keyframes stats-arrive {from {opacity:0;transform:translateY(14px)} to {opacity:1;transform:none}}
+@media(prefers-reduced-motion:no-preference){
+  .price-stats.entered .wrap > div {animation:stats-arrive .55s ease-out backwards}
+  .price-stats.entered .wrap > div:nth-child(2) {animation-delay:.08s}
+  .price-stats.entered .wrap > div:nth-child(3) {animation-delay:.16s}
+  .price-stats.entered .wrap > div:nth-child(4) {animation-delay:.24s}
+}
+#local-comparison {max-width:610px;margin:18px auto;padding:16px 20px;border:1px solid #54827a;border-radius:16px;background:#062c2cbb;text-align:left}
+#local-comparison strong {color:#ffcf83;font:1.35rem/1.25 Georgia,serif}
+#local-comparison p,#local-comparison small {display:block;color:#c0dcd7;font-size:.83rem;margin:6px 0;overflow-wrap:anywhere}
+#care #local-comparison button {display:flex;justify-content:space-between;align-items:center;gap:12px;border:0;border-top:1px solid #38635e;background:none;color:white;width:100%;padding:10px 0;text-align:left;font-size:.94rem;overflow-wrap:anywhere}
+#local-comparison button b {color:var(--mint);white-space:nowrap}
+#local-comparison button:hover span {text-decoration:underline}

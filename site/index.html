@@ -7,8 +7,8 @@
     <meta name="description" content="Compare marketplace plans and estimate procedure costs using published negotiated rates. Save a supported plan for quick offline estimates at the doctor’s office.">
     <link rel="canonical" href="https://benefitpredict.org/">
     <link rel="icon" href="./wa/king/mark.svg">
-    <link rel="stylesheet" href="./home.css?v=b879b0f1a9">
-    <script defer src="./home.js?v=c58417fc13"></script>
+    <link rel="stylesheet" href="./home.css?v=06eda441c6">
+    <script defer src="./home.js?v=938e68630d"></script>
   </head>
   <body>
     <header>
@@ -36,7 +36,7 @@
       <section id="care" aria-label="Care price explorer" hidden>
         <div class="explorer">
           <h1>What care do you <em>need?</em></h1>
-          <p>Explore published prices. Add your location and plan to narrow the range.</p>
+          <p>Explore over <strong>245 million negotiated rates</strong>. Add your location and plan to see what care might cost.</p>
           <form id="lookup" autocomplete="off">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
             <input id="procedure" type="search" aria-label="Search care or billing code" placeholder="Search care or billing code">
@@ -84,6 +84,7 @@
             <span><b>What might care cost?</b> Estimate your household’s costs for the year, then check your share whenever you need care.</span>
             <span>Compare plans ↓</span>
           </a>
+          <section id="local-comparison" aria-label="Local price comparison" hidden></section>
           <div class="map-header">
             <button id="map-toggle" aria-controls="price-view" aria-expanded="false">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15m6-12v15"/></svg>
@@ -169,13 +170,23 @@
             <button id="compare-rate"></button>
           </dialog>
           <details id="method"><summary>How prices are calculated</summary>
+            <p><b>National totals.</b> The 574 million published amounts include negotiated rates, fee schedules, facility charges and derived estimates. One disclosure record can contain several amounts. The chart shows just the selected price type.</p>
             <p><b>Reading the chart.</b> Min and max are the lowest and highest matching amounts. The middle value (Estimate or Median) is the median of all matching amounts. The median reflects published prices. It does not account for how often patients receive each service. The chart uses a logarithmic scale to keep widely different prices visible.</p>
+            <p><b>Local comparisons.</b> For a single code, we compare negotiated rates within the same county, network, billing role and available modifier and date information. We use the largest group with at least five practices reporting one clear price each. We show two examples near the lower and upper quartiles when the higher price is at least 20% greater. These examples do not predict savings.</p>
             <p><b>Comparing locations.</b> Auto picks one price type separately for the US, each state, county and plan. It tries negotiated rates first, then fee schedules, facility charges and derived estimates. Select a price type to compare the same kind of price across locations. Washington includes only amounts marked negotiated.</p>
             <p><b>Dates and networks.</b> Without a plan filter, the range can include networks from both 2026 and 2027. Choosing a plan uses its year to find the matching network. The published amounts may be older. Plans that share a network don’t multiply its prices. An inferred match is a likely link between a plan and a network. Confirm participation with the insurer.</p>
             <p><b>Map and examples.</b> The provider list and map may show a sample. Filtering those examples leaves the full range unchanged. Pins show approximate areas. Confirm the office address with the provider. An unmarked area may still have prices. The overview map uses simplified 2025 Census boundaries.</p>
             <p><b>Your share.</b> Choose a saved household member with a supported plan to estimate one billing unit at each price. Each estimate starts from that member’s saved spending, or $0 if none was entered. Check the benefit category before relying on the estimate. The chart assumes in-network care. Marking a place out of network models the full listed amount for that member’s examples. Actual charges may differ, and other services or facility fees can add to the bill.</p>
             <a href="./sources/">View sources →</a>
           </details>
+        </div>
+      </section>
+      <section class="price-stats" aria-label="US price coverage">
+        <div class="wrap">
+          <div><strong>574M+</strong>Published price amounts</div>
+          <div><strong>20,742</strong>Codes in downloads</div>
+          <div><strong>2,316</strong>County areas with prices</div>
+          <div><strong>50 + DC</strong>US coverage</div>
         </div>
       </section>
       <div class="hero" id="insurance" tabindex="-1">
@@ -323,6 +334,7 @@
           <div class="data-invite data-tools" id="data-exports">
             <div>
               <h3>Download the data</h3>
+              <p>In December 2026, we processed <b>over 2.9 TB of pricing data</b> from 12,363 files. The <a href="https://github.com/timothycrosley/benefitpredict/blob/main/docs/national-processing.md">processing notes ↗</a> explain how we turned those disclosures into searchable prices.</p>
               <p>Browse Parquet files of plans, providers and prices for all 50 states and DC, plus a <a href="https://huggingface.co/datasets/benefitpredict/rates/tree/main/medicaid">Medicaid document directory ↗</a> for states outside Washington. Available years and services vary by state. The <a href="https://github.com/timothycrosley/benefitpredict/blob/main/docs/rates-dataset.md">dataset guide ↗</a> explains coverage and includes a sample SQL query.</p>
             </div>
             <a class="dataset-link" href="https://huggingface.co/datasets/benefitpredict/rates">
