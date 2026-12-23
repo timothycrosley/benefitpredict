@@ -111,7 +111,6 @@ footer { border-top: 1px solid var(--line); padding: 18px 0 32px; }
 .overview { background: #0a413e; color: white; padding: 24px 0; }
 .overview h2 { font-size: .84rem; text-transform: uppercase; letter-spacing: .1em; color: #8de5c7; margin: 0; }
 .overview dl { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:22px 14px; margin:22px 0; }
-.overview dl div:nth-child(-n+4) dd { color:#94f4d0; }
 dl div { display: flex; flex-direction: column-reverse; justify-content: end; }
 .overview dt { font-size: .94rem; color: #dbf2ea; }
 dd { margin: 0; font: 500 clamp(1.9rem,3vw,2.65rem)/1.2 Georgia,serif; }
