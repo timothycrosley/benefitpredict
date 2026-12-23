@@ -17,9 +17,21 @@
     article {padding:1rem 0;border-top:1px solid #ccdcd9}
     article h3,article p {margin:0 0 .25rem;overflow-wrap:anywhere}
     article strong {float:right;margin-left:1rem}
-    #file {overflow-wrap:anywhere}
+    #file,article details {overflow-wrap:anywhere}
+    article summary {cursor:pointer;color:#075c57}
     footer,#file,article p {font-size:.92rem}
     footer {margin-top:2rem}
+    #finder {padding:1rem;background:#f1f7f6;border-radius:1rem}
+    #finder h2 {margin:0 0 .75rem}
+    #finder input {width:100%;box-sizing:border-box}
+    #plans {max-height:23rem;overflow:auto}
+    #plans button {width:100%;text-align:left;background:white;color:#075c57;margin:.25rem 0;overflow-wrap:anywhere}
+    #plans button:hover,#plans button:focus-visible {border-color:#075c57}
+    #plans span {display:block;font-size:.9rem;color:#415353}
+    #chosen {overflow-wrap:anywhere}
+    #filters [hidden],form [hidden],[hidden] {display:none!important}
+    #network {width:100%}
+    #networkLabel {grid-column:1/-1}
   </style>
   <script type="module" src="./providers.js"></script>
 </head>
@@ -30,12 +42,21 @@
   </div></header>
   <div class="banner"><div class="wrap">
     <div class="eyebrow">Washington · Workplace pilot · October 2026 release</div>
-    <h1>Provider prices by network</h1>
+    <h1>Workplace provider prices</h1>
   </div></div>
   <main class="wrap">
     <p>Look up a single billing unit at Washington billing organizations. These disclosures are separate from Marketplace estimates. A network can include Washington providers even if its plans are sold elsewhere.</p>
+    <div id="finder">
+      <h2>Find your employer plan</h2>
+      <label>Employer or plan sponsor<input type="search" id="employer" autocomplete="off" placeholder="Try Boeing or Starbucks"></label>
+      <p id="hint" role="status">Search stays in this browser. The index covers Aetna and Cigna plus a few Anthem and BCBS records. UnitedHealthcare is available by network only.</p>
+      <div id="plans"></div>
+      <button type="button" id="nextPlans" hidden>More plans</button>
+      <p id="chosen" hidden></p>
+      <button type="button" id="clearPlan" hidden>Clear and browse by network</button>
+    </div>
     <form>
-      <label>Insurer<select id="payer">
+      <label id="payerLabel">Insurer<select id="payer">
         <option value="cigna">Cigna</option><option value="aetna">Aetna</option>
         <option value="anthem">Anthem</option><option value="bcbs">BCBS</option>
         <option value="uhc">UnitedHealthcare</option>
@@ -45,16 +66,17 @@
     </form>
     <div id="filters" hidden>
       <label>County<select id="county"></select></label>
-      <label>Network or file<input type="search" id="search" placeholder="Filter networks"></label>
-      <label>Source network<select id="network"></select></label>
+      <label id="searchLabel">Network or file<input type="search" id="search" placeholder="Filter networks"></label>
+      <label id="networkLabel">Source network<select id="network"></select></label>
       <label>Provider or city<input type="search" id="clinic" placeholder="Filter providers"></label>
     </div>
+    <button type="button" id="compareFiles" hidden>Compare linked files</button>
     <p id="file"></p>
     <p id="status" role="status"></p>
     <section aria-label="Provider prices"></section>
     <button hidden id="more">Show more</button>
     <footer>
-      <p>Match the source file to your plan before relying on a rate. Networks are sorted by the number of available rates. Billing groups may span several offices. A price cannot confirm participation, service availability or your share of the bill.</p>
+      <p>Check the sponsor, plan and network against your benefit documents. An employer ID can cover multiple plans. These files do not confirm enrollment or a specific benefit design. Networks are sorted by the number of available rates. Billing groups may span several offices. A price cannot confirm participation, service availability or your share of the bill.</p>
       <p>BenefitPredict filtered and grouped <a href="https://huggingface.co/ratecommons">RateCommons</a> disclosures under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. CPT is a registered trademark of the American Medical Association.</p>
     </footer>
   </main>

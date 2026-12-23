@@ -32,7 +32,11 @@ class Preview(BaseHTTPRequestHandler):
             r"(providers|codes|networks|MS-DRG-[0-9]{3}|[A-Z0-9]{5})\.json\.gz",
             path,
         )
-        if provider:
+        if path == "/wa/workplace/plans.json.gz":
+            compressed = True
+            file = ROOT / "employers/plans.json.gz"
+            mime = "application/json"
+        elif provider:
             compressed = True
             file = ROOT / "provider/candidate/r2" / path[1:]
             mime = "application/json"

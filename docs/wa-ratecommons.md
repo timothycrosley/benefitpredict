@@ -84,3 +84,45 @@ or employer-specific benefit mapping was made. Exact source network sets
 control which prices apply. Overlapping file networks are not unique plans.
 Review network eligibility, source labels and the descriptor deny list
 before any release. The pilot is local only.
+
+## Employer lookup on December 23, 2026
+
+The local provider page loads build/rc/employers/plans.json.gz on the
+first employer search. The browser matches text locally. Only the user
+chooses a plan. The resulting provider filter intersects its exact source
+IDs with the payer's priced networks, then with each requested code and
+county. When a disclosure links several files, choose one explicitly or
+compare them side by side in the results. No fallback to another plan,
+insurer-wide price, or nearest county is allowed in employer mode.
+
+The builder checks all 15,416 network identifiers against the pinned
+serving and release tables, source file membership, local Parquet price
+routes and website network IDs. Employer evidence links 5,746 of these
+to 71,372 group plan records across 48,757 distinct sponsor IDs. There
+are 29,510 multi-file records. Counts describe disclosure records, not
+unique benefit designs, Washington employers or individual enrollments.
+
+* Aetna uses the [October manifest](https://huggingface.co/datasets/ratecommons/raw-manifests/blob/bbbba01f1b7dac5ec2b150936a947bec5709fed1/entries/2026-10-21/aetna.jsonl.gz).
+  Require a single table of contents by brand, employer ID and complete
+  plan name. Its filename supplies the sponsor label. Check the network
+  file URL and the exact full plan name against the serving table.
+* Cigna uses the [October insurer index](https://huggingface.co/datasets/ratecommons/raw-manifests/blob/bbbba01f1b7dac5ec2b150936a947bec5709fed1/manifests/2026-10-21/cigna/2026-10-01_cigna-health-life-insurance-company_index.json.gz).
+  Match reporting groups to exact file locations. Ignore only the
+  signing parameters on Cigna's known CloudFront host. Drop ambiguous URLs.
+* Other insurers require explicit group sponsor and plan metadata in a
+  single-file network header. This found four Anthem and nine BCBS records.
+  UnitedHealthcare has no qualifying records here. Its October Microsoft
+  indexes returned BlobArchived. December files cannot validate October rates.
+
+The browser shows the final four digits of the sponsor ID as a hint.
+Sponsor IDs are not unique plan identifiers. Exact source links are
+evidence of disclosed rates only. A disclosure may list other plans or
+networks, and the WA filter describes provider locations, not enrollment.
+Check plan documents and provider participation independently.
+
+Run PYTHONPATH=src python -B -m scripts.rc_employers --download with the
+existing provider snapshot and retained checksum manifests. This fetches
+only the pinned metadata. Run the local preview as above, then run
+node tests/rc-employers.cjs and node tests/rc-providers.cjs. The audit
+is build/rc/employers/audit.json. The index adds 1,205,102 compressed
+bytes outside the original candidate. Do not upload it with the pilot.

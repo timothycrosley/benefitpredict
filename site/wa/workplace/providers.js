@@ -18,24 +18,138 @@ async function read(payer,key) {
   return data;
 }
 
+const form = document.querySelector("form");
+const intro = $("hint").textContent;
+const payers = Object.fromEntries([...$("payer").options].map(o=>[o.value,o.text]));
+let selectedPlan = null;
+let catalogPromise, searchTimer;
+let results = [];
+const normalize = value => value.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+
+async function catalog() {
+  const response = await fetch("./plans.json.gz",{credentials:"omit"});
+  if (!response.ok) throw Error("Employer index unavailable");
+  const data = await response.json();
+  const plans = [];
+  for (const [payer,[ids,records]] of Object.entries(data)) {
+    for (const [sponsor,name,suffix,links] of records) {
+      const sources = links.map(index=>ids[index]);
+      if (!sources.length || sources.some(s=>!s)) throw Error("Incomplete plan");
+      const product = name.replace(/([A-Z]{2,})(?=[A-Z][a-z])/g,"$1 ");
+      const description = payers[payer]+" · "+product+" · Sponsor ID ends in "+suffix;
+      plans.push({payer,sponsor,sources,description,
+        text:normalize(sponsor+" "+description),employer:normalize(sponsor)});
+    }
+  }
+  return plans;
+}
+
+function choose(plan) {
+  reset();
+  selectedPlan = plan;
+  $("plans").replaceChildren();
+  $("nextPlans").hidden = true;
+  $("chosen").hidden = false;
+  $("chosen").textContent = plan.sponsor+" · "+plan.description;
+  $("hint").textContent = plan.sources.length > 1
+    ? "This plan lists several files. Enter a code to compare linked files or select your network."
+    : "Prices are limited to the file linked to this plan.";
+  $("payer").value = plan.payer;
+  $("payerLabel").hidden = $("searchLabel").hidden = true;
+  form.hidden = false;
+  $("code").focus();
+  if ($("code").value.trim()) form.requestSubmit();
+}
+
+function showPlans() {
+  const start = $("plans").childElementCount;
+  for (const plan of results.slice(start,start+20)) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = plan.sponsor;
+    const info = document.createElement("span");
+    info.textContent = plan.description+" · "+plan.sources.length+
+      (plan.sources.length===1 ? " file" : " files")+" · "+plan.sources[0].slice(0,8);
+    button.append(info);
+    button.onclick = () => choose(plan);
+    $("plans").append(button);
+  }
+  $("nextPlans").hidden = $("plans").childElementCount >= results.length;
+}
+
+function searchEmployer() {
+  reset();
+  const current = version;
+  selectedPlan = null;
+  clearTimeout(searchTimer);
+  $("plans").replaceChildren();
+  $("chosen").hidden = $("nextPlans").hidden = true;
+  $("payerLabel").hidden = $("searchLabel").hidden = false;
+  const query = normalize($("employer").value);
+  form.hidden = Boolean(query);
+  $("clearPlan").hidden = !query;
+  $("hint").textContent = query ? "Enter at least two characters." : intro;
+  if (query.length < 2) return;
+  $("hint").textContent = "Searching plan disclosures…";
+  searchTimer = setTimeout(async () => {
+    try {
+      const data = await (catalogPromise ??= catalog());
+      if (version !== current) return;
+      const words = query.split(" ");
+      results = data.filter(plan=>words.every(w=>plan.text.includes(w)));
+      results.sort((a,b)=>Number(b.employer.startsWith(query))-Number(a.employer.startsWith(query)) ||
+        a.sponsor.localeCompare(b.sponsor));
+      $("hint").textContent = results.length ?
+        results.length+" matching plan records. Select the sponsor and plan shown in your benefits documents." :
+        "No linked employer plan found. Check the legal sponsor name or browse by network. UnitedHealthcare has no verified employer links here.";
+      showPlans();
+    } catch {
+      catalogPromise = null;
+      if (version === current) $("hint").textContent = "Couldn’t load the local employer index. Please try again.";
+    }
+  },150);
+}
+$("employer").oninput = searchEmployer;
+$("nextPlans").onclick = showPlans;
+$("clearPlan").onclick = () => {
+  $("employer").value = "";
+  searchEmployer();
+  $("employer").focus();
+};
+
 function reset() {
   version++;
-  $("filters").hidden = $("more").hidden = true;
+  $("compareFiles").hidden = $("filters").hidden = $("more").hidden = true;
   $("status").textContent = $("file").textContent = "";
   section.replaceChildren();
 }
 
+let comparing = false;
+$("compareFiles").onclick = () => {
+  $("network").value = "";
+  comparing = true;
+  render();
+};
 function render(limit = 30) {
   shown = limit;
   section.replaceChildren();
   $("more").hidden = true;
   const choice = networks.find(([id]) => String(id) === $("network").value);
   $("file").textContent = choice ? "Source file · " + choice[3] : "";
-  if (!choice) {
+  if (choice) comparing = false;
+  const compare = selectedPlan && comparing && !$("compareFiles").hidden;
+  if (selectedPlan && !choice && !compare) {
+    $("status").textContent = $("network").options.length > 1
+      ? "Choose your network or compare linked files."
+      : "No qualifying prices for this plan in this county.";
+    return;
+  }
+  if (!choice && !compare) {
     $("status").textContent = "No matching network. Try a different filter.";
     return;
   }
-  const bit = 1n << BigInt(choice[0]);
+  if (compare) $("file").textContent = "Showing all files linked to this plan with rates in the selected county. Expand each price to check its source.";
+  const bit = compare ? networks.reduce((m,[id])=>m | (1n<<BigInt(id)),0n) : 1n << BigInt(choice[0]);
   const term = $("clinic").value.trim().toLowerCase();
   const matches = rows.filter(([route,pid]) => {
     const [county,name,city] = providers[pid];
@@ -44,7 +158,7 @@ function render(limit = 30) {
   }).sort((a,b) => a[5]-b[5]);
   $("status").textContent = matches.length.toLocaleString("en-US") + " rates for " + code +
     " in " + $("county").value + " County · lowest price first";
-  for (const [,pid,basis,role,modifier,cents] of matches.slice(0,limit)) {
+  for (const [route,pid,basis,role,modifier,cents] of matches.slice(0,limit)) {
     const [,name,city,offices] = providers[pid];
     const card = document.createElement("article");
     const price = document.createElement("strong");
@@ -55,6 +169,19 @@ function render(limit = 30) {
     detail.textContent = [city,offices>1 ? offices+" offices" : "",basis,role,
       modifier === "-" ? "" : "Modifier "+modifier].filter(Boolean).join(" · ");
     card.append(price,title,detail);
+    if (compare) {
+      const files = networks.filter(([id])=>masks[route] & (1n<<BigInt(id)));
+      const details = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.textContent = files.length === 1 ? "1 source file" : files.length+" source files";
+      details.append(summary);
+      for (const [,source,,file] of files) {
+        const line = document.createElement("p");
+        line.textContent = source.slice(0,8)+" · "+file;
+        details.append(line);
+      }
+      card.append(details);
+    }
     section.append(card);
   }
   $("more").hidden = matches.length <= limit;
@@ -66,6 +193,7 @@ function selectNetworks() {
   for (const [route,pid] of rows) {
     if (providers[pid][0] === $("county").value) counts.set(route,(counts.get(route)||0)+1);
   }
+  comparing = false;
   const previous = $("network").value;
   const options = [];
   for (const [id,source,label,file] of networks) {
@@ -81,7 +209,12 @@ function selectNetworks() {
   }
   options.sort((a,b)=>b.count-a.count);
   $("network").replaceChildren(...options.map(o=>o.option));
-  if (previous && options.some(o=>o.option.value===previous)) $("network").value = previous;
+  $("compareFiles").hidden = !(selectedPlan && selectedPlan.sources.length > 1 && options.length);
+  if (selectedPlan && selectedPlan.sources.length > 1) {
+    $("network").prepend(new Option("Select your network file",""));
+    $("network").value = "";
+  }
+  if (!selectedPlan && previous && options.some(o=>o.option.value===previous)) $("network").value = previous;
   render();
 }
 
@@ -93,7 +226,7 @@ document.querySelector("form").onsubmit = async event => {
   event.preventDefault();
   reset();
   const current = version;
-  const payer = $("payer").value;
+  const payer = selectedPlan?.payer || $("payer").value;
   const key = $("code").value.trim().toUpperCase();
   if (!/^(?:\d{5}|\d{4}[FTUM]|[A-CE-Z]\d{4}|MS-DRG-\d{3})$/.test(key)) {
     $("status").textContent = "Enter a CPT, non-dental HCPCS or MS-DRG code.";
@@ -112,10 +245,23 @@ document.querySelector("form").onsubmit = async event => {
     [networks,providers,[masks,rows]] = data;
     code = key;
     masks = masks.map(hex=>BigInt("0x"+hex));
+    if (selectedPlan) {
+      networks = networks.filter(([,source])=>selectedPlan.sources.includes(source));
+      if (networks.length !== selectedPlan.sources.length) throw Error("Snapshot mismatch");
+      const allowed = networks.reduce((bits,[id])=>bits | (1n << BigInt(id)),0n);
+      rows = rows.filter(([route])=>masks[route] & allowed);
+      if (!rows.length) {
+        $("status").textContent = "No qualifying prices for "+key+" under this plan in Washington.";
+        return;
+      }
+    }
     const counties = [...new Set(rows.map(r=>providers[r[1]][0]))].sort();
     const selected = $("county").value || "King";
     $("county").replaceChildren(...counties.map(c=>new Option(c,c)));
-    if (counties.includes(selected)) $("county").value = selected;
+    if (selectedPlan && !counties.includes(selected)) {
+      $("county").prepend(new Option(selected,selected));
+    }
+    if (selectedPlan || counties.includes(selected)) $("county").value = selected;
     $("network").replaceChildren();
     $("search").value = $("clinic").value = "";
     $("filters").hidden = false;
