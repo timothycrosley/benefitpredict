@@ -240,7 +240,7 @@ for (const video of offlineHelp.querySelectorAll('video[data-clip]')) {
   });
 }
 
-const stats = document.querySelector('.price-stats');
+const stats = document.querySelector('.overview dl');
 if (stats && 'IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
   const observer = new IntersectionObserver(entries => {
     if (entries.some(entry => entry.isIntersecting)) {

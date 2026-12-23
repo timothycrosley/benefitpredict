@@ -160,7 +160,9 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
       (await fetch('/releases/care-2026.12.23.4/US/all.json')).json());
     const published = tables.negotiated;
     const millions = n => Math.floor(n / 1e6);
-    assert.equal(await page.innerText('.price-stats strong:first-of-type >> nth=0'),
+    assert.equal(await page.locator('.price-stats').count(),0);
+    assert.equal(await page.locator('.overview dl dd').count(),8);
+    assert.equal(await page.innerText('.overview dl div:first-child dd'),
       millions(Object.values(tables).reduce((sum,t) => sum + t.US.count,0)) + 'M+');
     assert.ok((await page.innerText('.explorer h1 + p')).includes(millions(published.US.count) + ' million'));
     assert.ok(await page.isHidden('#local-comparison'));
