@@ -99,7 +99,10 @@ search.addEventListener('keydown', async event => {
 document.getElementById('filter').hidden = false;
 search.addEventListener('input', update);
 update();
-if (!location.hash && document.activeElement === document.body) search.focus({ preventScroll: true });
+document.getElementById('care').hidden = false;
+import('./care-home.js?v=f0129000ac').then(({ start }) => start({ loadAreas, customized })).catch(() => {
+  document.getElementById('care').hidden = true;
+});
 
 // Washington auto-saves even an untouched starter household. Only offer to
 // resume if the household, coverage, expected care or estimate was customized.

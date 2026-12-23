@@ -8,7 +8,7 @@ import { billSplitBar, spendingJourney } from '../wa/king/visuals.js?v=6fa2d576a
 import { marketplaceRelease, countyCatalog, requestScope } from '../app/releases.js?v=f735d09798';
 import { priceSearch } from '../app/price-search.js?v=e5eb2f1a56';
 import { guessBenefitRow } from '../wa/king/code-lookup.js?v=cd3201b405';
-import { catalogHousehold } from '../app/catalog-household.js?v=b267b60f14';
+import { catalogHousehold } from '../app/catalog-household.js?v=d03cf73e08';
 import { savingAllowed } from '../app/privacy.js?v=297f80c86f';
 import { loadMedicaid, showMedicaid } from './medicaid.mjs?v=a5725c52f1';
 import { householdPanel } from './household.js?v=1158673b84';
@@ -392,6 +392,7 @@ function selectPlan(id) {
     bill();
   }
   chosenPlan = id;
+  editor.selectPlan(id, yearNow);
   mode('plan');
   $('modes').scrollIntoView({ block: 'start' });
   $('modes').querySelector('[data-mode=plan]').focus({ preventScroll: true });

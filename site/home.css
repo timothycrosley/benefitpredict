@@ -166,3 +166,104 @@ h1 { text-wrap: balance; }
 #resume a { text-wrap: balance; text-align: center; }
 #resume details a { background: transparent; color: var(--brand); }
 #resume a:hover, #resume summary:hover { text-decoration: underline; }
+
+#insurance h2 { font: 500 clamp(2rem,4vw,3.25rem)/1.08 Georgia,serif; letter-spacing:-.035em; margin:12px 0 18px }
+#care {
+  --mint:#8ff5cb;
+  background:radial-gradient(ellipse at 50% 65%,#12534c,transparent 65%),#072f30;
+  color:#f4fff9; position:relative; isolation:isolate; color-scheme:dark;
+  padding:clamp(48px,6vw,88px) 0 56px;
+}
+#care [hidden] {display:none}
+#care :focus-visible {outline-color:#ffcc75}
+.explorer {width:min(92%,720px); margin:auto; text-align:center}
+.explorer h1 {font-size:clamp(2.65rem,5.5vw,4.9rem); margin:0 0 14px}
+.explorer em, #county-link, #method a {color:var(--mint)}
+.explorer p {color:#c0dcd7; margin:auto; text-wrap:balance}
+#care button,#care select {font:inherit; cursor:pointer}
+#lookup {display:flex; margin:32px auto 16px; align-items:center; padding:7px 8px 7px 22px;
+  background:white; border-radius:19px; max-width:610px; position:relative; box-shadow:0 12px 35px #001b1c55}
+#lookup svg {width:25px; fill:none; stroke:#28645f; stroke-width:2; flex:none}
+#care input {color:#123d38; color-scheme:light; background:white; min-width:0; width:100%; max-width:none}
+#procedure {font-size:1.22rem; border:none}
+#procedure:focus-visible {outline:none}
+#lookup:focus-within {box-shadow:0 0 0 3px #8ff5cb66,0 12px 35px #001b1c55}
+#lookup>button {background:var(--mint);border:none;border-radius:13px;color:#083c35;font-size:1.7rem;width:52px;height:52px;flex:none}
+#popular,.refine {display:flex; justify-content:center; flex-wrap:wrap; gap:8px}
+#popular button,.refine button,.refine select {background:#0d403e;color:#e5faf4;border:1px solid #50807a;border-radius:24px;padding:8px 14px}
+#popular button {font-size:.85rem; padding:6px 13px}
+#popular button[aria-pressed=true],#popular button:hover,.refine button:hover,.refine select:enabled:hover {color:var(--mint);border-color:var(--mint);background:#16534c}
+.refine {margin:28px 0 0; font-size:.93rem}
+.refine select,.place {max-width:min(100%,320px); min-width:0}
+.refine select {text-overflow:ellipsis}
+.refine select:disabled {cursor:default; opacity:.75}
+.place {position:relative}
+#locations,#matches {z-index:3;position:absolute;top:calc(100% + 8px); left:50%; transform:translateX(-50%);width:100%;
+  max-height:300px;overflow:auto;text-align:left;background:white;color:#123d38;border-radius:15px;
+  box-shadow:0 15px 40px #00181866;padding:10px; font-size:1rem}
+#locations {width:min(88vw,330px)}
+#counties button,#matches button {display:block; width:100%; padding:11px; text-align:left; background:white; border:0; border-radius:8px; color:#143e39}
+#counties button:hover,#matches button:hover {background:#def5ed}
+#context:not(:empty) {margin-top:12px; font-size:.9rem}
+#result {margin:36px auto 10px;max-width:590px;min-height:197px}
+#caption {font-size:.85rem;letter-spacing:.06em;font-weight:650;color:var(--mint);text-transform:uppercase}
+.values {display:grid;grid-template-columns:1fr auto 1fr; align-items:end;margin:17px 0 8px;font-size:.88rem;color:#c0dcd7}
+.values b {display:block; font-size:clamp(1.15rem,3vw,1.95rem);color:white;letter-spacing:-.04em;line-height:1.25}
+.values div:first-child {text-align:left}
+.values div:last-child {text-align:right}
+.values div:nth-child(2) b {color:#ffcf83;font-size:clamp(1.65rem,4vw,2.9rem)}
+.scale {position:relative; height:48px; margin:0 6px 20px;border-bottom:2px solid #5a8881}
+#distribution {display:flex;align-items:end;gap:2px;height:100%}
+#distribution i {flex:1; background:linear-gradient(#8ff5cbbd,#8ff5cb36); border-radius:5px 5px 0 0; animation:rise .55s both;transform-origin:bottom}
+#interval,.scale>i {position:absolute;transition:left .65s,right .65s; background:var(--mint)}
+#interval {left:var(--min);right:calc(100% - var(--max));height:4px;bottom:-3px}
+#interval:before,#interval:after {content:'';position:absolute;top:-7px;width:4px;height:18px;background:var(--mint);border-radius:4px}
+#interval:before {left:-2px}
+#interval:after {right:-2px}
+.scale>i {left:var(--median);transform:translateX(-50%);bottom:-10px;width:18px;height:18px;border:3px solid #14413b;background:#ffcf83;border-radius:100%;box-shadow:0 0 15px #ffd186aa}
+#sample,#method {font-size:.875rem;color:#c0dcd7}
+#method summary {margin:auto;cursor:pointer;text-decoration:underline;text-underline-offset:4px}
+#method p {margin:12px auto}
+#quotes {position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:-1;
+  mask-image:linear-gradient(90deg,black,black 12%,transparent 28% 72%,black 88%,black)}
+#quotes span {position:absolute;color:#8fead0; opacity:.42;font-variant-numeric:tabular-nums;
+  animation:fly .7s var(--delay) both, drift 3s 1s ease-in-out forwards}
+#quotes span.out {animation:fly .48s var(--delay) reverse both}
+@keyframes rise {from{transform:scaleY(0)}}
+@keyframes fly {from{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(30deg) scale(.5)}}
+@keyframes drift {to{translate:0 -12px}}
+@media(max-width:940px) {
+  #quotes {opacity:.4;mask-image:linear-gradient(90deg,black,transparent 15% 85%,black)}
+  .place {position:static}
+  .refine {position:relative}
+}
+@media(max-width:600px) {
+  #care {padding:36px 0}
+  .explorer h1 {font-size:clamp(2rem,9vw,3.15rem)}
+  .explorer>p {font-size:.92rem}
+  #popular button {font-size:.78rem;padding:7px 9px}
+  #popular {display:grid;grid-template-columns:repeat(2, minmax(0, 132px))}
+  #lookup {margin:22px auto 12px;padding-left:14px}
+  #procedure {font-size:1rem;padding:10px}
+  #lookup>button {width:44px;height:44px}
+  #result {margin-top:28px}
+  #caption {font-size:.75rem}
+  .values b {font-size:4.5vw}
+  .values div:nth-child(2) b {font-size:6vw}
+  #distribution {gap:1px}
+  #quotes {opacity:.32; mask-image:linear-gradient(180deg,black,transparent 20% 68%,black)}
+  #quotes span {font-size:.85rem!important}
+  .bar {font-size:.78rem}
+}
+@media(prefers-reduced-motion:reduce) {
+  #care * {animation:none!important;transition:none!important}
+  #quotes span.out {display:none}
+}
+
+@media(min-width:941px) and (max-height:850px) {
+  #care {padding:36px 0}
+  .explorer h1 {font-size:3.75rem}
+  #lookup {margin-top:22px}
+  .refine {margin-top:18px}
+  #result {margin-top:22px}
+}

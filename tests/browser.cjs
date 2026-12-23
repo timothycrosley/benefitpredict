@@ -768,7 +768,7 @@ async function exercise(browser, width, colorScheme) {
       const home = await browser.newPage({viewport:{width,height:800}, colorScheme});
       home.setDefaultTimeout(6000);
       await home.goto(origin);
-      await home.waitForSelector("#search:focus");
+      await home.waitForSelector("#procedure:focus");
       await home.addScriptTag({path:axe});
       assert.equal(await home.locator("#markets a").count(),51);
       assert.equal(await home.locator(".tiles a").count(),51);

@@ -3,24 +3,67 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>BenefitPredict · Marketplace plan and care cost estimates</title>
+    <title>BenefitPredict · Care prices and marketplace plans</title>
     <meta name="description" content="Compare marketplace plans and estimate procedure costs using published negotiated rates. Save a supported plan for quick offline estimates at the doctor’s office.">
     <link rel="canonical" href="https://benefitpredict.org/">
     <link rel="icon" href="./wa/king/mark.svg">
-    <link rel="stylesheet" href="./home.css?v=f0c1c4e89e">
-    <script defer src="./home.js?v=bb5e9b4252"></script>
+    <link rel="stylesheet" href="./home.css?v=0b9b689da0">
+    <script defer src="./home.js?v=0fda88a23e"></script>
   </head>
   <body>
     <header><div class="wrap bar">
       <div class="brand"><img src="./wa/king/mark.svg" width="34" height="34" alt="">BenefitPredict</div>
-      <a href="https://github.com/timothycrosley/benefitpredict">Open source ↗</a>
+      <a href="#insurance">Household &amp; plans ↓</a>
     </div></header>
     <main>
-      <div class="hero">
+      <section id="care" aria-label="Care price explorer" hidden>
+        <div id="quotes" aria-hidden="true"></div>
+        <div class="explorer">
+          <h1>What care do you <em>need?</em></h1>
+          <p>Explore negotiated prices. Add your location and plan to narrow the range.</p>
+          <form id="lookup" autocomplete="off">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+            <input id="procedure" type="search" aria-label="Search care or billing code" placeholder="Search care or billing code">
+            <button aria-label="Show matching care">→</button>
+            <div id="matches" hidden></div>
+          </form>
+          <div id="popular">
+            <button value="73721">Knee MRI</button><button value="99213">Doctor visit</button><button value="85025">Blood count</button><button value="71046">Chest X-ray</button>
+          </div>
+          <div class="refine">
+            <select id="person" aria-label="Saved household or custom search" hidden></select>
+            <div class="place">
+              <button id="where" aria-expanded="false" aria-controls="locations">＋ Add location</button>
+              <div id="locations" hidden>
+                <input type="search" id="area" placeholder="ZIP or county name" aria-label="ZIP or county name" autocomplete="off">
+                <div id="counties"></div>
+              </div>
+            </div>
+            <select id="plan" aria-label="Health plan" disabled><option>＋ Add plan</option></select>
+          </div>
+          <p id="context"></p>
+          <div id="result" aria-live="polite">
+            <div id="caption">Loading negotiated prices…</div>
+            <div id="plot" hidden>
+              <div class="values"><div>Min<b></b></div><div>Estimate<b></b></div><div>Max<b></b></div></div>
+              <div class="scale" aria-hidden="true"><div id="distribution"></div><div id="interval"></div><i></i></div>
+            </div>
+            <p id="sample"></p>
+            <a id="county-link" hidden>Open the county calculator →</a>
+          </div>
+          <details id="method"><summary>How prices are calculated</summary>
+            <p>The starting sample uses provider groups from five counties in Alabama, California, Florida, North Carolina and Tennessee. It illustrates available prices and does not represent a national average. Choose a county for local rates.</p>
+            <p>Min and max are the lowest and highest matching rates. The estimate is the median. Each matching provider group or clinic rate counts once per network. A plan filters by its associated network, which may be shared with other plans. The chart keeps the wider range for comparison. Local prices can fall outside the starting sample.</p>
+            <p>These are negotiated amounts before insurance pays its share. They can include different billing roles. Other services and facility fees may cost extra. Confirm coverage and network status with your insurer.</p>
+            <a href="./sources/">View sources →</a>
+          </details>
+        </div>
+      </section>
+      <div class="hero" id="insurance">
         <div class="wrap intro">
           <div class="copy">
           <p class="kicker">US health insurance marketplace</p>
-          <h1>What could your care cost?</h1>
+          <h2>Set up household insurance or shop for plans</h2>
           <p>Compare marketplace plans for the year. Save your plan to your phone for <b>quick cost estimates, even offline</b> at the doctor’s office.</p>
           <div id="resume" hidden></div>
           <div id="filter" hidden>

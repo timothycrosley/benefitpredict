@@ -21,6 +21,7 @@ export function catalogHousehold({ app, household, refresh, restore, customSize,
     automatic: true, description: 'Save household details for this county only. The file excludes estimates and bill details.',
   });
   const transfer = householdTransfer($('transfer-household'), app.launch);
+  let selectedPlan;
   let active = 0, people = [], key, temporary, market, busy = false;
   const input = id => $(id).dispatchEvent(new Event('input', { bubbles: true }));
   const ages = () => people.map(p => p.age);
@@ -30,6 +31,7 @@ export function catalogHousehold({ app, household, refresh, restore, customSize,
     if (!key || temporary || busy || !people.length || !ages().every(validAge)) return;
     try {
       writeHousehold(key, {
+        selectedPlan,
         people: people.map(({ name, age, pregnant, choice }) => ({ name, age, pregnant, choice })),
         income: $('income').value, size: customSize() ? $('size').value : '',
       });
@@ -40,12 +42,14 @@ export function catalogHousehold({ app, household, refresh, restore, customSize,
     active = 0;
     transfer.reset();
     people = [];
+    selectedPlan = undefined;
     key = null;
     $('member-editor').hidden = $('household-bar').hidden = $('toggle-hero').hidden = true;
     $('modal').close();
   }
 
   async function open(state, county, preview) {
+    selectedPlan = undefined;
     market = state;
     temporary = preview;
     key = 'benefitpredict.household.' + state + '.' + county;
@@ -56,6 +60,9 @@ export function catalogHousehold({ app, household, refresh, restore, customSize,
       const data = JSON.parse(localStorage.getItem(key));
       if (!Array.isArray(data?.people) || !data.people.length || data.people.length > 99 ||
           !data.people.every(p => validAge(p?.age))) return;
+      const plan = data.selectedPlan;
+      if (plan?.kind === 'market' && typeof plan.id === 'string' && [2026, 2027].includes(plan.year))
+        selectedPlan = { kind: 'market', id: plan.id, year: plan.year };
       people = data.people.map(p => ({
         age: p.age, name: typeof p.name === 'string' ? p.name.slice(0, 40) : '',
         choice: Object.hasOwn(labels, p.choice) ? p.choice : undefined,
@@ -145,7 +152,10 @@ export function catalogHousehold({ app, household, refresh, restore, customSize,
   function privacy() {
     $('remember').checked = savingAllowed();
     $('saveLocal').hidden = !$('remember').checked;
-    if (!$('remember').checked) temporary = true;
+    if (!$('remember').checked) {
+      temporary = true;
+      selectedPlan = undefined;
+    }
     transfer.update();
     savedControls();
   }
@@ -223,5 +233,13 @@ export function catalogHousehold({ app, household, refresh, restore, customSize,
     } catch { $('market-help').textContent = 'Setup unavailable. You can still edit each person below.'; }
     finally { $('open-wizard').disabled = false; }
   };
-  return { draw, reset, open, clear() { if (key) localStorage.removeItem(key); } };
+  function selectPlan(id, year) {
+    if (temporary || !savingAllowed()) return;
+    selectedPlan = { kind: 'market', id, year };
+    save();
+  }
+  return { draw, reset, open, selectPlan, clear() {
+    selectedPlan = undefined;
+    if (key) localStorage.removeItem(key);
+  } };
 }
