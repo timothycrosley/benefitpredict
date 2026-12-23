@@ -1,4 +1,4 @@
-"""Compute private, source-local practice rates using Washington service rules."""
+"""Compute the December estimator baseline. The full lookup adds broad_roster and broad_release."""
 
 import json
 import re
@@ -14,6 +14,8 @@ from scripts.wa_storage import ROOT, data_directory, reservation
 
 PREVIOUS = ROOT / "compact/national-practices-20261220"
 BASE = ROOT / "compact/national-practices-20261220-both"
+# This frozen subset reproduces the prices and practice IDs in the original
+# release. The extension validates the remaining codes against wa_lookup.rules.
 CODES = sorted(c for c in wa.ALLCAT if re.fullmatch("[0-9]{5}|[A-CE-Z][0-9]{4}", c))
 
 

@@ -187,7 +187,7 @@ def link_tables(db, state):
     return sorted({h for _, h, _, _ in links})
 
 
-def assemble(db, state, target, scan):
+def existing_practices(db, state, scan):
     q = db.execute
     hashes = link_tables(db, state)
     if not hashes:
@@ -198,6 +198,11 @@ def assemble(db, state, target, scan):
        from read_parquet(?,filename=true)""",
         [files],
     )
+    screen_practices(db, state, scan)
+
+
+def screen_practices(db, state, scan):
+    q = db.execute
     if state == "CA":
         q(
             """delete from raw where
@@ -205,6 +210,27 @@ def assemble(db, state, target, scan):
           (digest=? and county in (from unnest(?)))""",
             [KAISER_SC, SOUTH_CA, KAISER_NC, [*SOUTH_CA, "06107"]],
         )
+    practice_labels(db, scan)
+    q("""create temp table local_rates as
+        with r as (select network,county,org,city,provider,code,role,modifier,basis,cents,
+           snapshot,scope,size,digest from raw join files using(digest) join names using(practice)
+           semi join plans using(network,county)
+           where cents>=20 and regexp_matches(city,'[A-Za-z]') and not regexp_matches(city,'[0-9@]')
+           qualify snapshot=max(snapshot) over(partition by network,county,org,code,role,modifier,basis)),
+        presence as (select *,max(size) over(partition by county,org) peak from r)
+        select * from presence where peak<20 or size*10>=peak""")
+    q("""create temp table screened as
+        with units as (select *,median(cents) over(partition by code,role,modifier,basis) midpoint
+          from local_rates)
+        select * exclude(midpoint) from units where cents between midpoint/5 and midpoint*3""")
+    q("""create temp table providers as select county,org,
+          (row_number() over(partition by county order by org)-1)::int provider_id,
+          mode(provider order by provider) provider,mode(city order by city) city
+          from screened group by county,org""")
+
+
+def practice_labels(db, scan):
+    q = db.execute
     q("create temp table names(practice varchar, provider varchar)")
     names = []
     for (raw,) in q("select distinct practice from raw order by practice").fetchall():
@@ -222,22 +248,11 @@ def assemble(db, state, target, scan):
         names.append((raw, name))
     if names:
         db.executemany("insert into names values(?,?)", names)
-    q("""create temp table local_rates as
-        with r as (select network,county,org,city,provider,code,role,modifier,basis,cents,
-           snapshot,scope,size,digest from raw join files using(digest) join names using(practice)
-           semi join plans using(network,county)
-           where cents>=20 and regexp_matches(city,'[A-Za-z]') and not regexp_matches(city,'[0-9@]')
-           qualify snapshot=max(snapshot) over(partition by network,county,org,code,role,modifier,basis)),
-        presence as (select *,max(size) over(partition by county,org) peak from r)
-        select * from presence where peak<20 or size*10>=peak""")
-    q("""create temp table screened as
-        with units as (select *,median(cents) over(partition by code,role,modifier,basis) midpoint
-          from local_rates)
-        select * exclude(midpoint) from units where cents between midpoint/5 and midpoint*3""")
-    q("""create temp table providers as select county,org,
-          (row_number() over(partition by county order by org)-1)::int provider_id,
-          mode(provider order by provider) provider,mode(city order by city) city
-          from screened group by county,org""")
+
+
+def assemble(db, state, target, scan):
+    q = db.execute
+    existing_practices(db, state, scan)
     q("""create temp table prices as
          select code,network,county,provider_id,basis,role,modifier,
            list(distinct cents order by cents) cents, snapshot,
