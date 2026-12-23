@@ -24,15 +24,26 @@ function element(tag, text) {
 const placeName = row => [row.city, row.state].filter(Boolean).join(', ');
 const locationText = row => [placeName(row), row.postal].filter(Boolean).join(' ');
 const rowKey = row => JSON.stringify([row.code, row.name, locationText(row), row.network, row.price, row.detail]);
-function scatter(rows, title, inspect) {
+function clearQuotes(narrowing) {
   const field = $('quotes');
-  for (const node of field.querySelectorAll('button:not(.out)')) {
+  const animate = narrowing && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  for (const node of [...field.children]) {
+    if (!animate || node.classList.contains('out')) {
+      node.remove();
+      continue;
+    }
     node.inert = true;
     node.classList.add('out');
-    setTimeout(() => node.remove(), 750);
+    node.onanimationend = () => node.remove();
+    setTimeout(() => node.remove(), 900);
   }
+  field.classList.toggle('narrowing', narrowing);
+}
+
+function scatter(rows, title, inspect) {
+  const field = $('quotes');
   field.scrollLeft = 0;
-  field.hidden = !rows.length && !field.children.length;
+  field.hidden = false;
   rows.forEach((row, slot) => {
     const node = document.createElement('button');
     node.type = 'button';
@@ -43,6 +54,10 @@ function scatter(rows, title, inspect) {
     node.onclick = () => inspect(row);
     const side = slot % 2 ? 'right' : 'left';
     const line = Math.floor(slot/2);
+    node.classList.toggle('right', side === 'right');
+    node.classList.toggle('last-line', slot >= rows.length - 2);
+    node.style.gridArea = '1 / ' + (slot + 1);
+    node.style.setProperty('--tilt', slot%2 ? '18deg' : '-18deg');
     node.style[side] = 'calc(1vw + ' + (slot*7 % 5) + ' * var(--offset))';
     node.style.top = (4 + line * 100 / Math.ceil(rows.length/2) + slot%2 * 3) + '%';
     node.style.setProperty('--dx', slot%2 ? '30vw' : '-30vw');
@@ -227,18 +242,20 @@ function explore(vocab, select, areas, locate) {
     button.onclick = () => focusRate([data.rows[0], nearest(data.median), data.rows.at(-1)][i],
       ['low','near','high'][i]);
   });
+  let depth = 0;
   motion();
   return {
     regions:regions => map.update([],regions),
-    clear(area, region) {
+    clear(area, region, nextDepth) {
       map.start(area, region);
       $('scope-note').textContent = '';
       $('hint').hidden = true;
       $('options').hidden = true;
       if (dialog.open) dialog.close();
-      scatter([],title,inspect);
+      clearQuotes(nextDepth >= depth && $('quotes').childElementCount > 0);
+      depth = nextDepth;
     },
-    show(result, base, local, filtered, mixed, regions) {
+    show(result, base, local, mixed, regions) {
       data = {...result,mixed};
       $('provider-label').textContent = data.count > data.rows.length ? 'Provider examples' : 'Provider prices';
       $('middle').textContent = mixed ? 'Median' : 'Estimate';
@@ -255,7 +272,7 @@ function explore(vocab, select, areas, locate) {
       map.update(data.rows,regions,data.count > data.rows.length);
       order.value = 'low';
       order.onchange();
-      const count = Math.min(data.rows.length, filtered ? 6 : result === base ? 12 : 10);
+      const count = Math.min(data.rows.length, 12 - depth * 2);
       const quotes = Array.from({length:count}, (_,i) =>
         data.rows[Math.floor((i+Math.random())*data.rows.length/count)]);
       $('quotes').setAttribute('aria-label',mixed ? 'Sample prices for different procedures' : 'Matching provider prices');
@@ -319,7 +336,8 @@ export async function start({loadAreas, customized}) {
     const current = ++revision;
     const requested = profile || custom;
     const region = requested.state;
-    view.clear(area, region);
+    const depth = Number(!!code) + (area ? 2 : region ? 1 : 0) + Number(!!requested.id);
+    view.clear(area, region, depth);
     $('county-link').hidden = true;
     $('caption').textContent = (code ? title(code) : 'All services') + ' · Negotiated prices';
     $('context').textContent = '';
@@ -361,7 +379,7 @@ export async function start({loadAreas, customized}) {
         data = selected ? read(selected) : local;
       }
       if (!data) return empty('No matching negotiated prices. Try another service, location or plan.');
-      view.show(data, base, local, !!requested.id, !code, regions);
+      view.show(data, base, local, !code, regions);
       if (code) {
         const info = vocab.info(code);
         $('scope-note').textContent = [info.unit && 'Billing unit · ' + info.unit, info.summary].filter(Boolean).join(' — ');

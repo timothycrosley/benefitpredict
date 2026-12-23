@@ -25,6 +25,30 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await seasonal.reload();
     assert.ok(await notice.isHidden());
     await seasonal.close();
+    for (const width of [1280, 390]) {
+      const motion = await browser.newPage({viewport:{width,height:850}, reducedMotion:'no-preference'});
+      await motion.goto(origin);
+      await motion.waitForSelector('#plot:visible');
+      const field = motion.locator('#quotes');
+      await field.evaluate(el => {
+        el.addEventListener('animationstart', e => {
+          if (e.target.matches('button.out')) el.dataset.exit = e.animationName;
+        });
+      });
+      const examples = field.locator('button:not(.out)');
+      const count = await examples.count();
+      await motion.click('#popular button[value="73721"]');
+      await motion.waitForSelector('#quotes[data-exit] button:not(.out)', {state:'attached'});
+      assert.equal(await field.getAttribute('data-exit'),width > 1099 ? 'discard' : 'slide-out');
+      assert.ok(await examples.count() < count);
+      assert.equal(await examples.first().evaluate(el => getComputedStyle(el).animationName),'settle');
+      await motion.fill('#procedure','');
+      await motion.waitForSelector('#quotes:not(.narrowing) button', {state:'attached'});
+      assert.equal(await examples.count(),count);
+      assert.equal(await examples.first().evaluate(el => getComputedStyle(el).animationName),
+        width > 1099 ? 'fly' : 'slide-in');
+      await motion.close();
+    }
     await page.goto(origin);
     await page.waitForSelector('#plot:visible');
     const read = () => page.locator('#plot b').allInnerTexts();

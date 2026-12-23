@@ -255,6 +255,13 @@ h1 { text-wrap: balance; }
 #method summary {margin:auto;cursor:pointer;text-decoration:underline;text-underline-offset:4px}
 #method p {margin:12px auto}
 @keyframes rise {from{transform:scaleY(0)}}
+@keyframes discard {
+  0% {opacity:1;transform:none}
+  24% {opacity:1;transform:translateX(calc(var(--dx) * -.04)) scale(1.06)}
+  62% {opacity:.9}
+  100% {opacity:0;transform:translate(var(--dx),calc(var(--dy) * .55)) rotate(var(--tilt)) scale(.7)}
+}
+@keyframes settle {from {opacity:0} to {opacity:1}}
 @keyframes fly {from{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(30deg) scale(.5)}}
 
 @media(max-width:940px) {
@@ -300,8 +307,10 @@ h1 { text-wrap: balance; }
   width:clamp(156px,15vw,220px);padding:9px 12px;background:transparent;color:#a8e9d5;
   border-radius:13px;border:1px solid transparent;transition:translate .18s ease-out,background .22s,scale .22s,border-color .22s;
   animation:fly .62s var(--delay) both}
-#quotes button.out {animation:fly .48s var(--delay) reverse both;pointer-events:none}
-#quotes button:nth-child(even) {text-align:right}
+#quotes.narrowing button:not(.out) {animation:settle .32s both}
+#quotes.narrowing:has(.out) button:not(.out) {animation-delay:.46s}
+#quotes button.out {animation:discard .64s ease-in var(--delay) both;pointer-events:none}
+#quotes button.right {text-align:right}
 #quotes :is(b,span,small,em) {display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 #quotes b {font-size:1.36rem;letter-spacing:-.035em;font-weight:550;line-height:1.25;color:#76cbb0}
 #quotes span {font-size:.88rem}
@@ -310,9 +319,9 @@ h1 { text-wrap: balance; }
 #quotes button:is(:hover,:focus-visible) {background:#124846;border-color:#6fb8ab;scale:1.04;z-index:2;box-shadow:0 10px 22px #001e2066}
 #quotes button:is(:hover,:focus-visible) b {color:#ffcf83}
 #quotes button:is(:hover,:focus-visible) em {display:block;white-space:normal;line-height:1.25;overflow-wrap:anywhere}
-#quotes button:nth-child(even):is(:hover,:focus-visible) {transform-origin:right}
-#quotes button:nth-child(odd):is(:hover,:focus-visible) {transform-origin:left}
-#quotes button:nth-last-child(-n+2) {top:auto!important;bottom:2%}
+#quotes button.right:is(:hover,:focus-visible) {transform-origin:right}
+#quotes button:not(.right):is(:hover,:focus-visible) {transform-origin:left}
+#quotes button.last-line {top:auto!important;bottom:2%}
 #quotes button:is(:hover,:focus-visible) em {max-height:3.75em;overflow:hidden}
 #result {scroll-margin-top:24px}
 #options {margin:0 auto 22px;max-width:610px;text-align:left}
@@ -340,11 +349,14 @@ h1 { text-wrap: balance; }
 #rate-detail .caution {margin:18px auto;font-size:.9rem}
 #compare-rate {background:var(--mint);color:#072f30;padding:12px 18px;border:0;border-radius:12px}
 @media(max-width:1099px) {
-  #quotes {position:static;display:flex;pointer-events:auto;overflow:auto;height:auto;gap:10px;margin:16px auto;max-width:610px;scroll-snap-type:x proximity}
-  #quotes button,#quotes button:nth-child(even) {position:static;flex:0 0 152px;text-align:left;scroll-snap-align:start;
-    background:#0a3635;border-color:#34645f;animation:none;scale:1}
-  #quotes button.out,#quotes button:is(:hover,:focus-visible) em {display:none}
-  #quotes:not(:has(button:not(.out))) {display:none}
+  #quotes {position:static;display:grid;grid-auto-columns:152px;pointer-events:auto;overflow:auto hidden;height:auto;gap:10px;margin:16px auto;max-width:610px;scroll-snap-type:x proximity}
+  #quotes button,#quotes button.right {position:static;width:152px;text-align:left;scroll-snap-align:start;
+    background:#0a3635;border-color:#34645f;animation:slide-in .5s ease-out var(--delay) both;scale:1}
+  @keyframes slide-in {from {opacity:0;transform:translateY(80%)}}
+  @keyframes slide-out {to {opacity:0;transform:translateY(-110%) rotate(var(--tilt))}}
+  #quotes button.out {animation:slide-out .48s ease-in var(--delay) both}
+  #quotes button:is(:hover,:focus-visible) em {display:none}
+  #quotes:empty {display:none}
   #quotes button:focus-visible {outline-offset:-4px}
   #quotes b {font-size:1.15rem}
   #hint {font-size:.82rem}
