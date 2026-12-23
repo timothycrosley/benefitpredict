@@ -10,7 +10,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
   async function openPage(options) {
     const page = await browser.newPage(options);
     if (process.env.BP_PUBLIC_CARE) {
-      await page.route('**/releases/**', async route => {
+      await page.context().route('**/releases/**', async route => {
         const url = new URL(route.request().url());
         if (url.origin !== origin || !/^\/releases\/(care-|marketplace-(bundle|prices)-|wa-\d|medicare-)/.test(url.pathname)) {
           return route.fallback();
