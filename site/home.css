@@ -228,12 +228,12 @@ h1 { text-wrap: balance; }
 .refine select {text-overflow:ellipsis}
 .refine select:disabled {cursor:default; opacity:.75}
 .place {position:relative}
-#locations,#matches {z-index:3;position:absolute;top:calc(100% + 8px); left:50%; transform:translateX(-50%);width:100%;
+#locations,#lookup #matches {z-index:3;position:absolute;top:calc(100% + 8px); left:50%; transform:translateX(-50%);width:100%;
   max-height:300px;overflow:auto;text-align:left;background:white;color:#123d38;border-radius:15px;
   box-shadow:0 15px 40px #00181866;padding:10px; font-size:1rem}
 #locations {width:min(88vw,330px)}
-#counties button,#matches button {display:block; width:100%; padding:11px; text-align:left; background:white; border:0; border-radius:8px; color:#143e39}
-#counties button:hover,#matches button:hover {background:#def5ed}
+#counties button,#lookup #matches button {display:block; width:100%; padding:11px; text-align:left; background:white; border:0; border-radius:8px; color:#143e39}
+#counties button:hover,#lookup #matches button:hover {background:#def5ed}
 #context:not(:empty) {margin-top:12px; font-size:.9rem}
 #result {margin:36px auto 10px;max-width:590px;min-height:197px}
 #caption {font-size:.85rem;letter-spacing:.06em;font-weight:650;color:var(--mint);text-transform:uppercase}

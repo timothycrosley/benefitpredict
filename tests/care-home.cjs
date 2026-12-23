@@ -81,6 +81,9 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
       assert.equal(motion.url(),origin+'/');
       assert.equal(await motion.inputValue('#procedure'),'');
       await motion.goto(origin+'/sources/');
+      await motion.click('#loadDirectory');
+      await motion.waitForSelector('#matches:text("Showing")');
+      assert.equal(await motion.locator('#matches').evaluate(el => getComputedStyle(el).position),'static');
       await motion.click('#guide summary:first-of-type');
       for (const colorScheme of ['light','dark']) {
         await motion.emulateMedia({colorScheme});
