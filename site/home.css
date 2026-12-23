@@ -26,6 +26,24 @@ a { color: var(--brand); text-underline-offset: 3px; }
 header { background: var(--card); }
 .bar, .brand { display: flex; align-items: center; gap: 8px; }
 .bar { justify-content: space-between; min-height: 68px; font-weight: 650; font-size: .875rem; }
+.bar nav {display:flex;align-items:center;gap:20px}
+.bar nav a {text-decoration:none}
+.bar nav a:hover {text-decoration:underline}
+.source-link {border:1px solid var(--line);padding:8px 13px;border-radius:22px}
+.source-link:hover {background:var(--tint)}
+@media(max-width:540px) {
+  .bar nav {gap:10px}
+  .bar nav span {display:none}
+  .bar nav a:first-child {text-transform:capitalize}
+  .source-link {padding:7px 8px}
+}
+@media(max-width:365px) {
+  .bar nav {gap:6px}
+  .bar .brand {font-size:.92rem;gap:4px}
+  .bar .brand img {width:25px;height:25px}
+  .bar .source-link {padding-inline:5px}
+  .bar nav {font-size:.73rem}
+}
 .brand { font-size: clamp(1rem, 4vw, 1.25rem); }
 .hero { padding: clamp(26px, 4vw, 52px) 0; background: linear-gradient(115deg, var(--tint) 42%, var(--bg)); border-bottom: 1px solid var(--line); }
 .kicker { color: var(--brand); font-size: .78rem; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; }
@@ -236,7 +254,7 @@ h1 { text-wrap: balance; }
   .explorer h1 {font-size:clamp(2rem,9vw,3.15rem)}
   .explorer>p {font-size:.92rem}
   #popular button {font-size:.78rem;padding:7px 9px}
-  #popular {display:grid;grid-template-columns:repeat(2, minmax(0, 132px))}
+  #popular {max-width:360px;margin:auto}
   #lookup {margin:22px auto 12px;padding-left:14px}
   #procedure {font-size:1rem;padding:10px}
   #lookup>button {width:44px;height:44px}
@@ -401,7 +419,6 @@ h1 { text-wrap: balance; }
 #map-note details[open] {max-height:290px;overflow:auto}
 #care #map-note details button {width:95%;text-align:left}
 @media(max-width:520px) {
-  #popular button:first-child {grid-column:1/-1;justify-self:center}
   .values button:last-child b {font-size:3.95vw}
 }
 
@@ -460,3 +477,17 @@ h1 { text-wrap: balance; }
 #plan-picker[open] {display:flex;flex-direction:column}
 #plan-picker[open] > :not(#plan-results) {flex:none}
 #plan-picker[open] #plan-results:not(:empty) {min-height:140px;max-height:46dvh}
+
+#compare-household {display:flex;align-items:center;justify-content:space-between;gap:14px;
+  max-width:610px;margin:20px auto 16px;padding:14px 16px;text-decoration:none;
+  border:1px solid #41766c;background:#104a43;color:#d4eae5;border-radius:17px;text-align:left;font-size:.86rem}
+#compare-household span:first-child {display:block}
+#compare-household b {display:block;font:normal 1.4rem/1.25 Georgia,serif;color:white;margin-bottom:2px}
+#compare-household span:last-child {flex:none;border-radius:24px;padding:10px 15px;background:var(--mint);color:#073932;font-weight:650}
+#compare-household:hover {border-color:var(--mint)}
+#compare-household:hover span:last-child {background:#b3ffde}
+#local-setup:not([hidden]) {display:inline-block;margin-top:16px;font-weight:650;text-wrap:balance}
+@media(max-width:540px) {
+  #compare-household {display:block;text-align:center;padding:12px;text-wrap:balance}
+  #compare-household span:last-child {display:inline-block;margin-top:9px;padding:8px 16px}
+}

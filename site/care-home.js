@@ -414,6 +414,13 @@ export async function start({loadAreas, customized}) {
     close();
     const query = profile || custom;
     area = query.area;
+    const setup = $('local-setup');
+    setup.hidden = !area && !query.state;
+    if (!setup.hidden) {
+      const path = area ? area[0] : query.state.toLowerCase();
+      setup.href = './' + path + '/';
+      setup.textContent = 'Compare plans in ' + (area ? label(area) : query.state) + ' →';
+    }
     $('where').textContent = query.zip || 'ZIP or county';
     plan.textContent = query.id || query.unavailable ? 'Change plan ▾' : '＋ Add plan';
     plan.removeAttribute('title');

@@ -7,13 +7,16 @@
     <meta name="description" content="Compare marketplace plans and estimate procedure costs using published negotiated rates. Save a supported plan for quick offline estimates at the doctor’s office.">
     <link rel="canonical" href="https://benefitpredict.org/">
     <link rel="icon" href="./wa/king/mark.svg">
-    <link rel="stylesheet" href="./home.css?v=ea7526399d">
-    <script defer src="./home.js?v=dc3829cf19"></script>
+    <link rel="stylesheet" href="./home.css?v=8fc66368e6">
+    <script defer src="./home.js?v=3645f6e251"></script>
   </head>
   <body>
     <header><div class="wrap bar">
       <div class="brand"><img src="./wa/king/mark.svg" width="34" height="34" alt="">BenefitPredict</div>
-      <a href="#insurance">Household &amp; plans ↓</a>
+      <nav aria-label="Main">
+        <a href="#insurance"><span>Household &amp; </span>plans ↓</a>
+        <a class="source-link" href="https://github.com/timothycrosley/benefitpredict">Open source ↗</a>
+      </nav>
     </div></header>
     <main>
       <section id="care" aria-label="Care price explorer" hidden>
@@ -57,6 +60,10 @@
             <p id="scope-note"></p>
             <a id="county-link" hidden>Open the county calculator →</a>
           </div>
+          <a id="compare-household" href="#insurance">
+            <span><b>What would you pay?</b>Set up your household to estimate your share.</span>
+            <span>Compare plans ↓</span>
+          </a>
           <div class="map-header">
             <p id="hint">Select a price on the chart to find the closest rates.</p>
             <button id="map-toggle" aria-controls="price-view" aria-expanded="false">
@@ -142,12 +149,13 @@
           </details>
         </div>
       </section>
-      <div class="hero" id="insurance">
+      <div class="hero" id="insurance" tabindex="-1">
         <div class="wrap intro">
           <div class="copy">
           <p class="kicker">US health insurance marketplace</p>
           <h2>Set up household insurance or shop for plans</h2>
           <p>Compare marketplace plans for the year. Save your plan to your phone for <b>quick cost estimates, even offline</b> at the doctor’s office.</p>
+          <a id="local-setup" hidden></a>
           <div id="resume" hidden></div>
           <div id="filter" hidden>
             <label for="search">Find your state or ZIP code</label>
