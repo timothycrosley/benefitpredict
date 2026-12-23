@@ -29,6 +29,10 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
       const motion = await browser.newPage({viewport:{width,height:850}, reducedMotion:'no-preference'});
       await motion.goto(origin);
       await motion.waitForSelector('#plot:visible');
+      const highlight = motion.locator('.explorer h1 + p strong');
+      assert.deepEqual(await highlight.evaluate(el => [
+        getComputedStyle(el).display, getComputedStyle(el,'::after').content
+      ]), ['inline','none']);
       const field = motion.locator('#quotes');
       await field.evaluate(el => {
         el.addEventListener('animationstart', e => {

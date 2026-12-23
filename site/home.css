@@ -71,8 +71,8 @@ h2 { margin: 28px 0 4px; font-size: 1.4rem; }
 ul { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px; margin: 14px 0 34px; }
 li a { display: block; height: 100%; padding: 16px 18px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); text-decoration: none; }
 li a:hover, li a:focus-visible { background: var(--tint); border-color: var(--brand); }
-strong { display: flex; justify-content: space-between; font-size: 1.08rem; margin-bottom: 4px; }
-strong::after { content: "→"; }
+#markets strong { display: flex; justify-content: space-between; font-size: 1.08rem; margin-bottom: 4px; }
+#markets strong::after { content: "→"; }
 footer { border-top: 1px solid var(--line); padding: 18px 0 32px; }
 
 .intro { display: grid; grid-template-columns: 4fr 5fr; gap: 5%; align-items: center; }
@@ -281,7 +281,7 @@ h1 { text-wrap: balance; }
 @media(max-width:600px) {
   #care {padding:36px 0}
   .explorer h1 {font-size:clamp(2rem,9vw,3.15rem)}
-  .explorer>p {font-size:.92rem}
+  .explorer>p {font-size:clamp(.875rem,4.3vw,.92rem)}
   #popular button {font-size:.78rem;padding:7px 9px}
   #popular {max-width:360px;margin:auto}
   #lookup {margin:22px auto 12px;padding-left:14px}
