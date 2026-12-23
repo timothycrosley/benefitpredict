@@ -487,9 +487,15 @@ async function releases(browser) {
     assert.equal(url.search, '');
     seen.push(url.pathname);
     const [, , revision, state, name] = url.pathname.split('/');
-    const file = revision.startsWith('marketplace-bundle-') ? 'build/national-handoff.json' :
+    // The split preview also loads national static files from this origin.
+    // The local preview server serves those independently of the pricing mirror.
+    if (!revision.startsWith('marketplace-')) {
+      const response = await route.fetch({ url: origin + url.pathname });
+      return route.fulfill({ response, headers: { 'access-control-allow-origin': '*' } });
+    }
+    const file = revision.startsWith('marketplace-bundle-') ? 'build/broad23/candidate.json' :
       revision.startsWith('marketplace-prices-') ?
-        path.join(mirror, 'national-prices-20261220', revision.split('.').at(-1), state, 'web', name) :
+        path.join(mirror, 'broad-20261223', 'public', state, name) :
         path.join(mirror, url.pathname.slice('/releases/'.length));
     const body = corrupt ? Buffer.from('{}') : await fs.readFile(file);
     await route.fulfill({ body, headers: { 'access-control-allow-origin': '*' } });
@@ -502,6 +508,7 @@ async function releases(browser) {
   await page.click('[data-mode=estimate]');
   await page.selectOption('#billPlan', '47501TX0040003');
   await page.click('#unit-prices summary');
+  await page.waitForFunction(() => document.querySelector('#unit-status').textContent.includes('14,942'));
   await page.fill('#unit-query', '99213');
   await page.click('#unit-search');
   await page.waitForSelector('[data-code-pid]');
@@ -512,6 +519,20 @@ async function releases(browser) {
   assert.ok(Number(price) > 0);
   assert.equal(Number(await page.inputValue('#allowed')), Number(price));
   assert.match(await page.innerText('#rateUsed'), /participation unverified/);
+  // A unit outside the original estimator catalog must reach the bill, and
+  // a shared block must not disclose the query in its URL.
+  await page.fill('#unit-query', 'J1745');
+  await page.click('#unit-search');
+  await page.waitForSelector('[data-code-pid]');
+  assert.match(await page.innerText('#unit-status'), /Exact plan ID/);
+  await page.click('[data-code-pid]');
+  const expandedPrice = Number(await page.inputValue('#unit-value'));
+  assert.ok(expandedPrice > 0);
+  await page.click('#unit-apply');
+  assert.equal(Number(await page.inputValue('#allowed')), expandedPrice);
+  assert.match(await page.innerText('#rateUsed'), /J1745/);
+  assert.ok(seen.some(p => /\/TX\/part-\d+\.json\.gz$/.test(p)));
+  assert.ok(!seen.some(p => p.includes('J1745')));
   assert.ok(!seen.some(p => p.includes('47501TX0040003')));
   await page.selectOption('#state', 'IL');
   await page.waitForSelector('#county:enabled', { state: 'attached' });

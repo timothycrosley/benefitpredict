@@ -129,7 +129,7 @@ details p { max-width: 90ch; margin-top: 10px; font-size: .94rem; }
   .copy > p:not(.kicker) { font-size: 1rem; }
   dl { grid-template-columns: repeat(2, 1fr); }
   dt { font-size: .83rem; }
-  dl div:last-child { grid-column: span 2; }
+  dl div:last-child:nth-child(odd) { grid-column: span 2; }
 }
 h1 { text-wrap: balance; }
 @media (min-width: 881px) and (max-width: 1040px) {

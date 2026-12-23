@@ -23,9 +23,13 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Hydrate WA R2 data cache for local browser server
         run: python3 scripts/wa_site_r2.py hydrate
+      - name: Build and check the national split
+        run: |
+          python3 scripts/us_static_r2.py pack browser
+          node tests/us-static-browser.cjs browser
       - name: Exercise the static site
         run: |
-          python3 scripts/wa_site_r2.py serve --port 8123 &
+          python3 scripts/wa_site_r2.py serve --port 8123 --national browser &
           server=$!
           trap 'kill "$server"' EXIT
           curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:8123/ > /dev/null

@@ -1,8 +1,8 @@
-import { priceTypes, selectRanges } from './care-groups.js?v=3cdbe3469d';
+import { priceTypes, selectRanges } from './care-groups.js?v=bd24d6a997';
 import { planPicker, matchingAreas } from './care-plans.js?v=3e439d5bf1';
-import { careVocabulary } from './care-vocabulary.js?v=86ef140a55';
-import { priceView } from './care-map.js?v=d1d9fbdcdc';
-import { catalog, county, households, label, ranges, unpack } from './care-rates.js?v=26af6e6751';
+import { careVocabulary } from './care-vocabulary.js?v=a27efc9949';
+import { priceView } from './care-map.js?v=754adbf216';
+import { catalog, county, households, label, ranges, unpack } from './care-rates.js?v=dc3a049f56';
 
 const $ = id => document.getElementById(id);
 const money = value => value.toLocaleString('en-US', {style:'currency', currency:'USD',
@@ -24,6 +24,7 @@ function element(tag, text) {
 
 const placeName = row => [row.city, row.state].filter(Boolean).join(', ');
 const locationText = row => [placeName(row), row.postal].filter(Boolean).join(' ');
+const networkName = row => /^[a-f0-9]{20}$/.test(row.network) ? '' : row.network === 'uhc' ? 'UnitedHealthcare' : row.network;
 const rowKey = row => JSON.stringify([row.kind, row.code, row.name, locationText(row), row.network, row.price, row.detail]);
 
 // Reserve a fixed position for each surviving price. A filter can remove
@@ -174,7 +175,7 @@ function explore(vocab, select, areas, locate) {
     $('rate-heading').textContent = row.name;
     $('rate-location').textContent = locationText(row);
     $('rate-price').textContent = money(row.price);
-    $('rate-source').textContent = [row.network === 'uhc' ? 'UnitedHealthcare' : row.network, row.detail].filter(Boolean).join(' · ');
+    $('rate-source').textContent = [networkName(row), row.detail].filter(Boolean).join(' · ');
     const same = !data.mixed || !vocab.supports(row.code);
     $('compare-rate').textContent = same ? 'Compare similar prices' : 'Explore this procedure';
     $('compare-rate').onclick = () => {
@@ -215,7 +216,7 @@ function explore(vocab, select, areas, locate) {
     for (const row of matches.slice(0,limit)) {
       const button = document.createElement('button');
       const label = element('span',row.name);
-      label.append(element('small',[data.mixed && title(row.code),locationText(row),priceTypes[row.kind],row.network,row.detail].filter(Boolean).join(' · ')));
+      label.append(element('small',[data.mixed && title(row.code),locationText(row),priceTypes[row.kind],networkName(row),row.detail].filter(Boolean).join(' · ')));
       button.append(label,element('b',money(row.price)));
       button.classList.toggle('picked',row === selected);
       button.setAttribute('aria-haspopup','dialog');
@@ -395,16 +396,14 @@ export async function start({loadAreas, customized}) {
     $('sample').textContent = 'Checking prices…';
     $('plot').style.visibility = 'hidden';
     try {
-      const bucket = vocab.bucket(code);
-      const [object, book] = await Promise.all([ranges(bucket ? 'WA-' + bucket : code || 'all').catch(() => null), market]);
-      const tables = bucket ? (object?.[code] && {negotiated:{US:object[code], WA:object[code]}}) : object;
+      const [tables, book] = await Promise.all([ranges(code || 'all').catch(() => null), market]);
       const regions = tables && selectRanges(tables,filter);
       if (revision !== current) return;
       if (!regions && !area) return empty('Price ranges unavailable. Retry or choose a county for local prices.');
       const matchesCode = row => !code || row.code === code;
       let base = unpack(regions?.US, matchesCode);
       let local = base, data = base;
-      let scope = area ? label(area) : bucket ? 'Washington only' : 'United States';
+      let scope = area ? label(area) : 'United States';
       if (region) {
         scope = $('map-state').selectedOptions[0].text;
         data = local = unpack(regions[region], row => row.state === region && matchesCode(row));
@@ -428,6 +427,8 @@ export async function start({loadAreas, customized}) {
           return empty('Saved plan unavailable here. Choose a custom search to explore other plans.');
         const read = await book.read(code,filter);
         if (revision !== current) return;
+        if (selected?.evidence && selected.evidence !== 'exact')
+          $('context').textContent += ' · Inferred match (' + selected.evidence + ')';
         local = read();
         data = selected ? read(selected) : local;
       }
@@ -512,7 +513,7 @@ export async function start({loadAreas, customized}) {
     plan.textContent = query.id || query.unavailable ? 'Change plan ▾' : '＋ Add plan';
     plan.removeAttribute('title');
     plan.removeAttribute('aria-label');
-    market = existing || (area && county(area,index,query.zip));
+    market = existing || (area && county(area,query.zip));
     update();
   }
   function useCustom(query, existing) {
@@ -546,7 +547,7 @@ export async function start({loadAreas, customized}) {
   $('area').onkeydown = e => {
     if (e.key === 'Enter' && $('counties').children.length === 2) $('counties').lastElementChild.click();
   };
-  const openPlans = planPicker(areas,(area,zip) => county(area,index,zip),useCustom);
+  const openPlans = planPicker(areas,(area,zip) => county(area,zip),useCustom);
   plan.onclick = () => {
     close();
     openPlans({...(profile || custom), market, code, kind:kind.value, service:(code ? title(code) : 'All services') + ' · ' + kind.selectedOptions[0].text});

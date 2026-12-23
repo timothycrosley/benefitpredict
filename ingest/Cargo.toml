@@ -1,8 +1,13 @@
 [package]
 name = "benefitpredict-ingest"
+default-run = "benefitpredict-ingest"
 version = "0.1.0"
 edition = "2021"
 description = "High-speed streaming Transparency in Coverage (TiC) MRF-to-Parquet ingestor"
+
+[[bin]]
+name = "benefitpredict-breadth"
+path = "src/breadth.rs"
 
 [dependencies]
 anyhow = "1"
@@ -13,6 +18,7 @@ parquet = { version = "53", default-features = false, features = ["arrow", "zstd
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 zip = { version = "2", default-features = false, features = ["deflate"] }
+zstd = "0.13"
 
 [profile.release]
 opt-level = 3

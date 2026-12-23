@@ -13,7 +13,7 @@ export function careVocabulary(catalog, labels) {
     if (entries.has(code)) return entries.get(code);
     const concept = getProcedureInfo(code);
     const drug = labels?.drugs[code];
-    const group = extra[code] && labels.groups[extra[code][0]];
+    const group = labels?.groups[extra[code]];
     const legacy = catalog[code]?.[1]?.split(' · ')[0];
     const name = concept?.name || drug?.[0] || legacy || group || 'Medical service';
     const category = !concept && !drug && !legacy;
@@ -28,8 +28,8 @@ export function careVocabulary(catalog, labels) {
     entries.set(code,entry);
     return entry;
   }
-  const supported = new Set([...Object.keys(catalog).filter(c => /^[A-CE-Z0-9]\d{4}$|^992(03|13)-UC$|^(?:MS-DRG-\d+|\d{5})-(?:ASC|HOSP)$/.test(c)),
-    ...Object.keys(extra)]);
+  const supported = new Set(labels ? Object.keys(extra) :
+    Object.keys(catalog).filter(c => /^[A-CE-Z0-9]\d{4}$/.test(c)));
   function search(value) {
     const parts = value.trim().split(/\s+/).map(normalize).filter(Boolean);
     const query = parts.join('');
@@ -45,5 +45,5 @@ export function careVocabulary(catalog, labels) {
     }
     return matches.sort((a,b) => a.score-b.score).slice(0,8).map(m => m.entry);
   }
-  return {info, search, supports:code => supported.has(code), bucket:code => extra[code]?.[1]};
+  return {info, search, supports:code => supported.has(code)};
 }

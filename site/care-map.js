@@ -1,6 +1,7 @@
-import { priceTypes } from './care-groups.js?v=3cdbe3469d';
+import { json } from './care-rates.js?v=dc3a049f56';
+import { priceTypes } from './care-groups.js?v=bd24d6a997';
 import { drawUSA, drawState } from './care-usa.js?v=87d063ec83';
-import { drawCounty } from './us/county-map.mjs?v=5998ee2c0a';
+import { drawCounty } from './us/county-map.mjs?v=1a56bec1d3';
 import { waJson } from './wa/data-base.js?v=6d6d09de78';
 
 const $ = id => document.getElementById(id);
@@ -42,15 +43,28 @@ async function washington(slug) {
 
 async function geography(area) {
   if (area[0].startsWith('wa/')) return washington(area[0].slice(3));
-  async function load(folder) {
-    const response = await fetch('./us/' + folder + '/' + area[3] + '.json');
-    if (!response.ok) throw Error('Map unavailable');
-    return response.json();
-  }
-  const [{points,border},layers] = await Promise.all([
-    load('prices/maps'), load('basemaps').catch(() => null),
+  const load = folder => json(folder + '/' + area[3]);
+  const [layers, directory] = await Promise.all([
+    load('basemaps').catch(() => null), load('places').catch(() => null),
   ]);
-  return { key:row => row.postal, point:key => points[key], border, layers };
+  // Public provider tables give city and county only. Average distinct
+  // directory coordinates in the county, falling back to named town centers.
+  const cities = new Map();
+  for (const site of directory?.sites || []) {
+    const city = cityKey(site[3]), xy = site[7];
+    if (!city || !valid(xy)) continue;
+    if (!cities.has(city)) cities.set(city, new Map());
+    cities.get(city).set(xy.join(','), xy);
+  }
+  const points = new Map();
+  for (const [key, locations] of cities) {
+    const coords = [...locations.values()];
+    points.set(key, [0,1].map(i => coords.reduce((sum,p) => sum+p[i],0)/coords.length));
+  }
+  for (const [name, lat, lon] of layers?.towns || []) {
+    if (!points.has(cityKey(name))) points.set(cityKey(name), [lat,lon]);
+  }
+  return { key:row => cityKey(row.city), point:key => points.get(key), layers };
 }
 
 export function priceView(areas, money, refresh, highlight, locate, serviceTitle) {
@@ -237,7 +251,7 @@ export function priceView(areas, money, refresh, highlight, locate, serviceTitle
         const key = geo.key(row), xy = geo.point(key);
         if (!key || !valid(xy)) { skipped++; continue; }
         if (!pins.has(key)) {
-          const name = wa ? row.city : [row.city,key].filter(Boolean).join(' ');
+          const name = row.city;
           pins.set(key,{ key, xy, rows:[], text:name + (sampled ? ' · ' : ' · from ') + money(row.price) });
         }
         pins.get(key).rows.push(row);
@@ -256,7 +270,7 @@ export function priceView(areas, money, refresh, highlight, locate, serviceTitle
       for (const pin of visible.reverse()) {
         const dot = pin.dot = marker(pin.xy,{r:8});
         dot.dataset.amount = money(pin.rows[0].price);
-        if (wa) dot.dataset.place = pin.rows[0].city;
+        dot.dataset.place = pin.rows[0].city;
         const title = shape('title', {});
         title.textContent = pin.text + ' · ' + serviceTitle(pin.rows[0].code);
         dot.append(title);
@@ -272,7 +286,7 @@ export function priceView(areas, money, refresh, highlight, locate, serviceTitle
       showPin();
       if (focused) refresh(focused.rows[0]);
       note.textContent = (wa ? 'Approximate city centers based on clinic ZIPs.' :
-        'Approximate ZIP centers. Billing addresses may differ from care locations.') +
+        'Approximate city centers based on local directories and town locations.') +
         ' Confirm the service location with the provider.' +
         (skipped ? ' ' + skipped + ' rates without coordinates remain in the list.' : '');
     } catch {

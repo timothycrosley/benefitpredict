@@ -2,15 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { priceType, selectRanges } from '../site/care-groups.js';
 
-test('classify each service in a mixed schedule and exclude unsupported sources', () => {
-  const mixed = {related:{99213:[1],99214:[2]},feeCodes:['99213']};
-  assert.equal(priceType(mixed,'99213'),'fee');
-  assert.equal(priceType(mixed,'99214'),'negotiated');
-  assert.equal(priceType({...mixed,benchmarkOnly:true},'99213'),null);
-  assert.equal(priceType({...mixed,facilityOnly:true},'99214'),null);
-  assert.equal(priceType({...mixed,facilityOnly:true,inpatientVerified:true},'99214'),'facility');
-  assert.equal(priceType({...mixed,derived:true},'99214'),'derived');
-  assert.equal(priceType(mixed,'85025'),null);
+test('keep fee schedules and derived prices separate even for facility rows', () => {
+  assert.equal(priceType('fee schedule','facility'),'fee');
+  assert.equal(priceType('negotiated','primary'),'negotiated');
+  assert.equal(priceType('negotiated','facility'),'facility');
+  assert.equal(priceType('derived','facility'),'derived');
+  assert.equal(priceType('unspecified','primary'),null);
 });
 
 test('choose one type per geography and never substitute when explicitly filtered', () => {

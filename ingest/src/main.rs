@@ -8,6 +8,8 @@
 //!                             negotiated_type, negotiated_rate, modifiers)
 //!   - rate_providers.parquet (rate_group_id, provider_group_id)
 
+mod standard;
+
 use anyhow::{Context, Result};
 use arrow::array::{Float64Builder, Int64Builder, StringBuilder};
 use arrow::datatypes::{DataType, Field, Schema};
@@ -32,6 +34,10 @@ const BATCH_SIZE: usize = 65_536;
 #[derive(Parser, Debug)]
 #[command(name = "benefitpredict-ingest", about = "Stream TiC MRF JSON/GZ/ZIP into Zstd Parquet tables")]
 struct Args {
+    /// Validate a single standard document before normalization.
+    #[arg(long)]
+    standard: bool,
+
     /// Path to input .json, .json.gz, or .json.zip MRF file
     #[arg(short, long)]
     input: PathBuf,
@@ -679,8 +685,24 @@ fn ingest_reader<R: Read>(reader: R, state: &mut IngestState) -> Result<()> {
     Ok(())
 }
 
+fn compressed_input(path: &Path, ext: &str) -> Result<Box<dyn Read>> {
+    let file = File::open(path).with_context(|| format!("open {path:?}"))?;
+    match ext {
+        "gz" => Ok(Box::new(MultiGzDecoder::new(BufReader::with_capacity(1024 * 1024, file)))),
+        "zst" => Ok(Box::new(zstd::stream::read::Decoder::new(file)?)),
+        _ => anyhow::bail!("--standard requires one .gz or .zst document"),
+    }
+}
+
 fn main() -> Result<()> {
     let args = Args::parse();
+    let ext = args.input.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
+    if args.standard {
+        // Validate before opening any output files. The Python adapter retries
+        // nonstandard documents through the canonical member converter.
+        standard::check(compressed_input(&args.input, &ext)?)
+            .context("standard input preflight")?;
+    }
     fs::create_dir_all(&args.out_dir)?;
 
     let code_filter = args.codes.map(|s| {
@@ -707,26 +729,18 @@ fn main() -> Result<()> {
         started: Instant::now(),
     };
 
-    let ext = args
-        .input
-        .extension()
-        .and_then(|e| e.to_str())
-        .unwrap_or("")
-        .to_lowercase();
-
-    let file = File::open(&args.input).with_context(|| format!("open {:?}", args.input))?;
     match ext.as_str() {
-        "gz" => {
-            let gz = MultiGzDecoder::new(BufReader::with_capacity(1024 * 1024, file));
-            ingest_reader(gz, &mut state)?;
+        "gz" | "zst" => {
+            ingest_reader(compressed_input(&args.input, &ext)?, &mut state)?;
         }
         "zip" => {
+            let file = File::open(&args.input)?;
             let mut archive = ZipArchive::new(file)?;
             let entry = archive.by_index(0)?;
             ingest_reader(entry, &mut state)?;
         }
         _ => {
-            ingest_reader(file, &mut state)?;
+            ingest_reader(File::open(&args.input)?, &mut state)?;
         }
     }
 

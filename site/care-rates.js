@@ -1,15 +1,14 @@
 import { waJson } from './wa/data-base.js?v=6d6d09de78';
-import { exampleSources } from './app/benchmarks.js?v=e0047e8257';
+import { marketplaceRelease } from './app/releases.js?v=2725c542c5';
 import { hasSupplement } from './us/compare.mjs';
-import { applies } from './us/examples.mjs?v=294e257d72';
-import { groupFile, groupRecords, priceType, priceTypes } from './care-groups.js?v=3cdbe3469d';
-import { groupRows } from './us/group-prices.mjs';
+import { priceType, priceTypes } from './care-groups.js?v=bd24d6a997';
+import { staticURL } from './us/static-data.mjs?v=723789dc03';
 import { savingAllowed } from './app/privacy.js?v=297f80c86f';
 import { decode, storageKey } from './us/saved.mjs?v=4';
 import { quick } from './wa/king/examples.js?v=20261218t';
 
-async function json(path) {
-  const response = await fetch('./us/' + path + '.json');
+export async function json(path) {
+  const response = await fetch(new URL(staticURL(path + '.json'), new URL('./us/', location.href)));
   if (!response.ok) throw Error('Unavailable schedule');
   return response.json();
 }
@@ -22,7 +21,7 @@ const objects = new Map();
 export function ranges(key) {
   if (!objects.has(key)) {
     const host = ['localhost','127.0.0.1'].includes(location.hostname) ? '' : 'https://data.benefitpredict.org';
-    const path = '/releases/care-2026.12.23.2/US/' + key + '.json';
+    const path = '/releases/care-2026.12.23.3/US/' + key + '.json';
     objects.set(key, fetch(host + path).then(response => {
       if (!response.ok) throw Error('Range unavailable');
       return response.json();
@@ -40,12 +39,6 @@ export function unpack(record, includes) {
   const rows = record.rows.map(row => ({...row,kind,price:row.price/100})).sort((a,b) => a.price-b.price);
   return {rows, kind, includes, count:record.count, min:record.low/100, median:record.mid/100,
     max:record.high/100, bins:record.bins};
-}
-
-export function rates(groups, code, codes) {
-  return groups.flatMap(({records,state,network,county,kind}) => groupRows(records, code, codes).map(row => ({
-    ...row, price: row.price / 100, state, network, county, code, kind,
-  })));
 }
 
 export function summary(values) {
@@ -132,8 +125,8 @@ async function washington(slug, id) {
     if (!code) {
       const data = await ranges(id + '/all');
       const read = plan => {
-        const network = plan ? data.plans[plan.year + '/' + plan.id] : 'all';
-        return unpack(data[network], row => row.county === id && (!plan || row.network === network));
+        const network = plan ? data.plans[plan.year + '/' + plan.id]?.[0] : 'all';
+        return unpack(data[network]?.negotiated, row => row.county === id && (!plan || row.network === network));
       };
       return read;
     }
@@ -146,7 +139,7 @@ async function washington(slug, id) {
   }};
 }
 
-export async function county(area, index, zip) {
+export async function county(area, zip) {
   const [state, slug] = area[0].split('/');
   if (state === 'wa') return washington(slug,area[3]);
   const region = state.toUpperCase(), id = area[3];
@@ -156,34 +149,47 @@ export async function county(area, index, zip) {
   const books = await Promise.all(files.map(file => json('data/' + file)));
   const plans = books.flatMap(book => book.plans.filter(p => !zip || !p.zips || p.zips.includes(zip))
     .map(p => ({ ...p, year: book.year })));
-  const schedules = [];
-  for (const [file, parse] of exampleSources(index, id)) {
-    if (!file.startsWith('benchmarks/')) schedules.push(prices(file).then(parse));
+  const data = await ranges(id + '/all');
+  for (const plan of plans) {
+    const match = data.plans[plan.year + '/' + plan.id];
+    if (match) [plan.rateNetwork, plan.evidence] = match;
   }
-  const sources = (await Promise.all(schedules)).flat().filter(d => !d.benchmarkOnly &&
-    (!d.zips || !zip || d.zips.includes(zip)));
-  const cache = new Map();
+  const release = marketplaceRelease((url, options) =>
+    fetch(['localhost', '127.0.0.1'].includes(location.hostname) ? new URL(url).pathname : url, options));
   return { plans, async read(code, filter) {
-    const matches = sources.flatMap(d => (code ? [code] : Object.keys(d.related || {}))
-      .map(code => ({d, code, kind:priceType(d,code)}))
-      .filter(m => index.codes[m.code] && m.kind && (!filter || m.kind === filter)));
-    const groups = await Promise.all(matches.map(async ({d,code,kind}) => {
-      const file = groupFile(d,id);
-      if (!cache.has(file)) cache.set(file, prices(file).catch(error => {
-        cache.delete(file);
-        throw error;
-      }));
-      return { d, kind, values: rates([{
-        records: groupRecords(await cache.get(file),d), state: region, network: d.carrier, kind,
-      }], code, index.codes) };
-    }));
+    const kinds = filter ? [filter] : Object.keys(priceTypes);
+    if (!code) return plan => {
+      const network = plan ? plan.rateNetwork : 'all';
+      const table = data[network];
+      const kind = kinds.find(k => table?.[k]);
+      return kind ? unpack({...table[kind], kind}, row =>
+        row.county === id && (!plan || row.network === network)) : null;
+    };
+    const { providers, rows } = await release.procedure(region, code);
+    const names = new Map(providers.filter(p => p.county === id).map(p => [p.provider_id, p]));
+    const groups = new Map();
+    for (const [network, county, pid, basis, role, modifier, cents, date, scope] of rows) {
+      if (county !== id) continue;
+      const kind = priceType(basis,role);
+      if (!kinds.includes(kind)) continue;
+      const { provider:name, city } = names.get(pid);
+      const detail = [role,modifier,scope,date].filter(Boolean).join(' · ');
+      if (!groups.has(kind)) groups.set(kind, []);
+      for (const amount of cents) groups.get(kind).push({
+        price:amount/100, code, kind, network, name, city, state:region, county, detail,
+      });
+    }
     const results = new Map();
     return plan => {
-      const matching = groups.filter(({d}) => !plan || applies(d,plan));
-      const key = matching.map(({d}) => sources.indexOf(d)).join(',');
+      const key = plan ? plan.rateNetwork : 'all';
       if (!results.has(key)) {
-        const kind = Object.keys(priceTypes).find(k => matching.some(g => g.kind === k && g.values.length));
-        results.set(key, summary(matching.flatMap(g => g.kind === kind ? g.values : [])));
+        let result = null;
+        for (const kind of kinds) {
+          const values = groups.get(kind) || [];
+          result = summary(plan ? values.filter(row => row.network === key) : values);
+          if (result) break;
+        }
+        results.set(key, result);
       }
       return results.get(key);
     };

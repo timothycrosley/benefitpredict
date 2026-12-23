@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {careVocabulary} from '../site/care-vocabulary.js';
 
 const labels = {
-  codes:{J3391:[0,'AD'], J0586:[0,'A0'], J9999:[0,'B1']},
+  codes:{J3391:0, J0586:0, J9999:0},
   groups:['Medication administered by a provider'],
   drugs:{J0586:['Dysport','per 5 units']},
   source:'https://www.cms.gov/medicare/payment/part-b-drugs/asp-pricing-files'
