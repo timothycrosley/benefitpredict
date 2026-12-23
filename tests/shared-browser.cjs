@@ -487,6 +487,12 @@ async function releases(browser) {
     assert.equal(url.search, '');
     seen.push(url.pathname);
     const [, , revision, state, name] = url.pathname.split('/');
+    // The split preview also loads national static files from this origin.
+    // The local preview server serves those independently of the pricing mirror.
+    if (!revision.startsWith('marketplace-')) {
+      const response = await route.fetch({ url: origin + url.pathname });
+      return route.fulfill({ response, headers: { 'access-control-allow-origin': '*' } });
+    }
     const file = revision.startsWith('marketplace-bundle-') ? 'build/broad23/candidate.json' :
       revision.startsWith('marketplace-prices-') ?
         path.join(mirror, 'broad-20261223', 'public', state, name) :
