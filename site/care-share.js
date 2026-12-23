@@ -1,3 +1,4 @@
+import { progressFor } from './app/member-progress.js?v=80a4d1029c';
 import * as engine from './wa/king/engine.js?v=82503d48a6';
 import { familyStanding } from './wa/king/family.js?v=050f6d3559';
 import { cleanProgress, personProgressForYear } from './wa/king/people.js?v=3ec325017c';
@@ -32,8 +33,8 @@ export function memberTerms(person, selected, people, wa, tiers) {
     return { csr:selected.csr, balances, age:person.age, tiers };
   }
   return {
-    variant: selected.variant,
-    members: people.filter(p => p && (!p.choice || p.choice === 'market')).length,
+    variant: selected.variant, progressByYear: person.progressByYear, year: selected.year,
+    members: people.filter(p => p && (p.choice ? p.choice === 'market' : !(p.age >= 65))).length,
   };
 }
 
@@ -74,8 +75,12 @@ export function planShare(plan, terms = {}) {
     if (book.limits?.[service]?.excluded || book.benefits[service] === 'Not covered')
       return { service, owe:price, excluded:true };
     if (!book.benefits[service]) return null;
-    const result = estimateCare(book,[{service,allowed:price}],0,0,members);
-    return result && { service, owe:result.owe, deductible:result.parts[0].deductible };
+    const balance = progressFor(terms, terms.year, book, service);
+    const paid = balance.paid ?? 0;
+    if (balance.independent && paid && balance.met == null) return null;
+    const met = balance.met ?? paid;
+    const result = estimateCare(book,[{service,allowed:price}],met,paid,members,balance.prior);
+    return result && { service, paid, met, owe:result.owe, deductible:result.parts[0].deductible };
   }
   // A calculator item may represent a bundle or a fill. Its total must
   // stay separate from the explorer's individual billing-unit distribution.

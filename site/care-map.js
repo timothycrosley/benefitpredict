@@ -1,4 +1,4 @@
-import { json } from './care-rates.js?v=f6ba413b0e';
+import { json } from './care-rates.js?v=c180e59259';
 import { priceTypes } from './care-groups.js?v=bd24d6a997';
 import { drawUSA, drawState } from './care-usa.js?v=87d063ec83';
 import { drawCounty } from './us/county-map.mjs?v=1a56bec1d3';

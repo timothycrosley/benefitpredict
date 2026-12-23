@@ -5243,6 +5243,11 @@ try {
   if (document.body.classList.contains("household-app") && raw && localSave) $("toggle-hero").click();
   window.addEventListener("storage", e => {
     if (e.key === OPT_OUT || e.key === null) remember = savingAllowed();
+    if (e.key === STORE && remember && !temporaryLink && savingAllowed()) {
+      remember = false;
+      $("status").hidden = false;
+      $("status").textContent = "Household changed in another tab. Reload before saving more edits.";
+    }
     if (!remember || e.key === null || (e.key === rateStore && !e.newValue)) requestedRates.clear();
   });
   for (const event of ["online", "offline"]) window.addEventListener(event, () => {

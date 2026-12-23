@@ -117,7 +117,7 @@ document.getElementById('filter').hidden = false;
 search.addEventListener('input', update);
 update();
 document.getElementById('care').hidden = false;
-import('./care-home.js?v=c7383d5bb9').then(({ start }) => start({ loadAreas, customized })).catch(() => {
+import('./care-home.js?v=2519a13d6c').then(({ start }) => start({ loadAreas, customized })).catch(() => {
   document.getElementById('care').hidden = true;
 });
 
@@ -195,6 +195,7 @@ async function showSaved() {
   }
   resume.hidden = false;
 }
+window.addEventListener('household-change', showSaved);
 window.addEventListener('storage', showSaved);
 window.addEventListener('pageshow', showSaved);
 

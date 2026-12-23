@@ -46,7 +46,7 @@ header { background: var(--card); }
 @media(max-width:540px) {
   .bar nav {gap:10px}
   .bar nav span {display:none}
-  .bar nav a:first-child {text-transform:capitalize}
+  .bar nav #setup-link {text-transform:capitalize}
   .source-link {padding:7px 8px}
 }
 @media(max-width:365px) {
@@ -597,3 +597,17 @@ h1 { text-wrap: balance; }
 #plan-visit p {margin:4px auto;font-size:.88rem}
 #care.visit-only :is(.map-header,#price-view,#map-back,#price-type) {display:none}
 #change-benefit {background:none;border:0;color:var(--mint);text-decoration:underline;padding:4px 0}
+
+.bar {position:relative}
+#household-menu summary {font-size:inherit;cursor:pointer;color:var(--brand);padding:10px 0}
+#household-menu > div {
+  position:absolute;right:0;top:calc(100% - 5px);z-index:100;
+  width:min(390px,100%);max-height:65vh;overflow:auto;overscroll-behavior:contain;
+  padding:16px;background:var(--card);border:1px solid var(--line);
+  border-radius:16px;box-shadow:0 12px 40px #001d1933;font-size:.9rem;
+}
+#household-members {margin:8px 0 14px;border-bottom:1px solid var(--line)}
+#household-members div {display:flex;align-items:center;gap:8px;border-top:1px solid var(--line)}
+#household-members a {flex:1;padding:12px 0;overflow-wrap:anywhere}
+#household-members button {cursor:pointer;background:none;color:var(--muted);font-size:1.4rem;width:40px;height:40px;border:0;border-radius:50%}
+#household-members button:is(:hover,:focus-visible) {background:#ffe2df;color:#931b17}

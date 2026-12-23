@@ -7,8 +7,8 @@
     <meta name="description" content="Compare marketplace plans and estimate procedure costs using published negotiated rates. Save a supported plan for quick offline estimates at the doctor’s office.">
     <link rel="canonical" href="https://benefitpredict.org/">
     <link rel="icon" href="./wa/king/mark.svg">
-    <link rel="stylesheet" href="./home.css?v=2451131a3a">
-    <script defer src="./home.js?v=8372ed34d7"></script>
+    <link rel="stylesheet" href="./home.css?v=b879b0f1a9">
+    <script defer src="./home.js?v=79807b47ab"></script>
   </head>
   <body>
     <header>
@@ -20,7 +20,15 @@
       <div class="wrap bar">
       <a class="brand" href="./" aria-label="BenefitPredict home"><img src="./wa/king/mark.svg" width="34" height="34" alt="">BenefitPredict</a>
       <nav aria-label="Main">
-        <a href="#insurance"><span>Household &amp; </span>plans ↓</a>
+        <a id="setup-link" href="#insurance"><span>Household &amp; </span>plans ↓</a>
+        <details id="household-menu" hidden>
+          <summary>Household</summary>
+          <div>
+            <strong>Edit a household member</strong>
+            <div id="household-members"></div>
+            <a href="#insurance">Set up a household or compare plans ↓</a>
+          </div>
+        </details>
         <a class="source-link" href="https://github.com/timothycrosley/benefitpredict">Open source ↗</a>
       </nav>
     </div></header>

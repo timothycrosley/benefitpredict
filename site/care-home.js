@@ -1,9 +1,9 @@
-import { benefitKey, planShare } from './care-share.js?v=30215d8626';
+import { benefitKey, planShare } from './care-share.js?v=b099ce9b65';
 import { priceTypes, selectRanges } from './care-groups.js?v=bd24d6a997';
 import { planPicker, matchingAreas } from './care-plans.js?v=3e439d5bf1';
 import { careVocabulary } from './care-vocabulary.js?v=d97bec81f4';
-import { priceView } from './care-map.js?v=afa9d78abb';
-import { catalog, county, households, label, ranges, unpack } from './care-rates.js?v=f6ba413b0e';
+import { priceView } from './care-map.js?v=5afe7ad8ae';
+import { catalog, county, households, label, ranges, unpack } from './care-rates.js?v=c180e59259';
 
 const $ = id => document.getElementById(id);
 const money = value => value.toLocaleString('en-US', {style:'currency', currency:'USD',
@@ -404,7 +404,8 @@ function explore(vocab, select, areas, locate) {
             line.className = 'share';
             button.append(line);
           });
-          const progress = (share.paid || share.family) ? money(share.paid) + ' paid · ' + money(share.met) + ' deductible met' :
+          const paid = median.paid ?? share.paid;
+          const progress = (paid || median.met || share.family) ? money(paid) + ' paid · ' + money(median.met ?? share.met) + ' deductible met' :
             'Assumes $0 spent this year';
           note.textContent = median.limit ? median.service + ' · Visit limit reached. Full price shown.' :
             median.excluded ? median.service + ' · Plan excludes this benefit. Full price shown.' :
@@ -738,8 +739,55 @@ export async function start({loadAreas, customized}) {
     openPlans({...(profile || custom), market, code, kind:kind.value, service:(code ? title(code) : 'All services') + ' · ' + kind.selectedOptions[0].text});
   };
   person.onchange = () => { profile = profiles[person.value]; locate(); };
+  const menu = $('household-menu');
+  function editMember(event, member) {
+    if (!member.update(false)) {
+      event.preventDefault();
+      restore();
+    }
+  }
+  $('household-link').onclick = event => editMember(event, profile);
+  function householdMenu() {
+    const members = profiles.filter(p => !p.shortlist);
+    menu.hidden = !members.length;
+    $('setup-link').hidden = !!members.length;
+    const list = $('household-members');
+    list.replaceChildren();
+    for (const member of members) {
+      const row = element('div');
+      const edit = element('a', member.name);
+      edit.href = './' + member.area[0] + '/';
+      edit.onclick = event => editMember(event, member);
+      const remove = element('button','×');
+      remove.type = 'button';
+      remove.setAttribute('aria-label','Remove ' + member.name);
+      remove.onclick = () => {
+        const warning = member.last ? 'This is the last member. This will delete this county’s saved household and plan from this browser.' :
+          'This will delete their saved details and spending progress from this browser.';
+        if (!confirm('Remove ' + member.name + '?\n\n' + warning + ' Other counties will stay unchanged.')) return;
+        if (member.update(true)) window.dispatchEvent(new Event('household-change'));
+        restore();
+        if (menu.hidden) {
+          menu.open = false;
+          $('setup-link').focus();
+        } else menu.querySelector('summary').focus();
+      };
+      row.append(edit, remove);
+      list.append(row);
+    }
+  }
+  document.addEventListener('click', event => {
+    if (!event.composedPath().includes(menu) || event.target.closest('a')) menu.open = false;
+  });
+  menu.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      menu.open = false;
+      menu.querySelector('summary').focus();
+    }
+  });
   function restore() {
     profiles = households(areas,customized);
+    householdMenu();
     person.hidden = !profiles.length;
     person.replaceChildren(new Option('Custom search',''), ...profiles.map((p,i) => new Option(p.name,i)));
     const first = profiles.findIndex(p => !p.shortlist);

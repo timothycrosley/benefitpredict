@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {progressFor} from '../site/app/member-progress.js';
 import {memberTerms, planShare} from '../site/care-share.js';
 
 const wa = {design:'base', designs:{base:{
@@ -61,4 +62,30 @@ test('price the visit and facility together without changing the single-code est
   assert.equal(result.allowed,800);
   assert.equal(result.owe,150);
   assert.equal(share.estimate('10000',300,'surgery').owe,50);
+});
+
+test('national spending follows the person, year and plan across estimates', () => {
+  const book = {id:'A', benefits:{'Primary care':'$25',Imaging:'20% after deductible'},ded:[500],max:[3000]};
+  const alex = {}, taylor = {};
+  progressFor(alex,2027,book,'Primary care').save(600,450,0);
+  const quote = (p, year, id) => planShare({...book,id},memberTerms(p,{id,year},[p],false)).estimate('73721',150);
+  assert.equal(quote(alex,2027,'A').owe,70);
+  assert.equal(quote(alex,2026,'A').owe,150);
+  assert.equal(quote(alex,2027,'B').owe,150);
+  assert.equal(quote(taylor,2027,'A').owe,150);
+  progressFor(alex,2027,book,'Primary care').save(3000,500,0);
+  assert.equal(quote(alex,2027,'A').owe,0);
+});
+
+test('separate prescription limits stay separate and qualifying visits use plan pools', () => {
+  const p = {}, book = {id:'A',ded:[500,200],max:[3000,600],earlyCopay:10};
+  const balance = service => progressFor(p,2027,book,service);
+  balance('Primary care').save(350,250,2);
+  assert.equal(balance('Urgent care').prior,2);
+  assert.equal(balance('Generic drugs').paid,null);
+  balance('Generic drugs').save(120,90,0);
+  assert.equal(balance('Preferred drugs').met,90);
+  assert.equal(balance('Imaging').met,250);
+  assert.equal(balance('Imaging').prior,0);
+  assert.equal(balance('Primary care').paid,350);
 });

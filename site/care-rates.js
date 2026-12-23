@@ -1,10 +1,11 @@
-import { memberTerms } from './care-share.js?v=30215d8626';
+import { activePregnancies, marketplacePeople } from './wa/king/people.js?v=3ec325017c';
+import { memberTerms } from './care-share.js?v=b099ce9b65';
 import { waJson } from './wa/data-base.js?v=6d6d09de78';
 import { marketplaceRelease } from './app/releases.js?v=2725c542c5';
 import { hasSupplement, attachHistorical, attachRetail } from './us/compare.mjs';
 import { priceType, priceTypes } from './care-groups.js?v=bd24d6a997';
 import { staticURL } from './us/static-data.mjs?v=723789dc03';
-import { savingAllowed } from './app/privacy.js?v=297f80c86f';
+import { savingAllowed, writeHousehold } from './app/privacy.js?v=297f80c86f';
 import { decode, storageKey } from './us/saved.mjs?v=4';
 import { quick, extraServices } from './wa/king/examples.js?v=8831ecc9ed';
 import { searchServices } from './wa/king/care-search.js?v=a5c820fc0e';
@@ -54,6 +55,47 @@ export function summary(values) {
 
 export const label = area => area[1] + ', ' + area[0].slice(0,2).toUpperCase();
 
+// Never apply a stale index to a household another tab has edited.
+function updateMember(key, raw, index, wa, remove) {
+  try {
+    if (!savingAllowed() || localStorage.getItem(key) !== raw) {
+      alert('Saved details changed. Review the refreshed household before continuing.');
+      return false;
+    }
+    const data = JSON.parse(raw);
+    const people = data.people;
+    if (remove && people.length === 1) {
+      localStorage.removeItem(key);
+      return true;
+    }
+    const active = wa ? people.find(p => p.id === data.activePersonId) : people[data.activeMember ?? 0];
+    let next = people[index];
+    if (remove) {
+      if (Number(data.size) === people.length) data.size = people.length - 1;
+      people.splice(index, 1);
+      next = people.includes(active) ? active : people[0];
+    }
+    if (wa) {
+      data.activePersonId = next.id;
+      if (next !== active) {
+        data.care = next.care || {};
+        data.keep = next.keep || [];
+        data.grouping = next.careGrouping;
+        data.mine = {};
+        delete data.apple;
+      }
+      if (remove) {
+        data.ages = marketplacePeople(people).map(p => p.age).join(', ');
+        data.pregnancy = activePregnancies(people)[0];
+      }
+    } else data.activeMember = people.indexOf(next);
+    return writeHousehold(key, data);
+  } catch {
+    alert('Could not update this household. Check browser storage settings.');
+    return false;
+  }
+}
+
 export function households(areas, customized) {
   if (!savingAllowed()) return [];
   const profiles = [];
@@ -68,20 +110,26 @@ export function households(areas, customized) {
       'benefitpredict.household.' + state.toUpperCase() + '.' + area[3];
     if (!keys.has(key) && !(area[0] === 'wa/king' && keys.has('benefitpredict.v2')) &&
         saved?.county !== area[3]) continue;
-    let data;
+    const source = !keys.has(key) && area[0] === 'wa/king' ? 'benefitpredict.v2' : key;
+    let data, raw;
     try {
-      data = JSON.parse(localStorage.getItem(key) ??
-        (area[0] === 'wa/king' ? localStorage.getItem('benefitpredict.v2') : null));
+      raw = localStorage.getItem(source);
+      data = JSON.parse(raw);
     } catch { continue; }
     const comparison = saved?.county === area[3] && saved.state === state.toUpperCase() ? saved : null;
     const people = Array.isArray(data?.people) && (!wa || customized(data, quick['Mostly healthy'])) ? data.people : [];
     for (const [i, p] of people.entries()) {
       if (!p) continue;
       // National plan selection is shared by the household's marketplace members.
-      const selected = wa ? p.selectedPlan : (!p.choice || p.choice === 'market') && data.selectedPlan;
+      const market = p.choice ? p.choice === 'market' : !(p.age >= 65);
+      const selected = wa ? p.selectedPlan : market && data.selectedPlan;
       const id = selected?.kind === 'market' && (!p.coverage || p.coverage === 'market') ? selected.id : null;
-      profiles.push({ area, name: (p.name || 'Person ' + (i+1)) + ' · ' + label(area),
-        id, terms:id ? memberTerms(p,selected,people,wa,data.tier) : undefined, year: selected?.year || data.year || 2027, active: p.id != null && p.id === data.activePersonId,
+      profiles.push({ area, last: people.length === 1,
+        update: remove => updateMember(source, raw, i, wa, remove),
+        name: (p.name || 'Person ' + (i+1)) + ' · ' + label(area),
+        id, terms:id ? memberTerms(p,selected,people,wa,data.tier) : undefined,
+        year: selected?.year || data.year || 2027,
+        active: wa ? p.id != null && p.id === data.activePersonId : data.activeMember === i,
         unavailable: !!selected && !id });
     }
     // A comparison shortlist isn't an enrollment or a per-person assignment.
