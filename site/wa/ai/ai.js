@@ -13,6 +13,12 @@ function activate(id) {
   }
 }
 
+function openLocalSetup() {
+  if (location.hash === "#local-mcp") activate("local");
+}
+openLocalSetup();
+window.addEventListener("hashchange", openLocalSetup);
+
 for (const tab of tabs) {
   tab.addEventListener("click", () => activate(tab.dataset.aiTab));
 }

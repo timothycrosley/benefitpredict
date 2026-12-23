@@ -167,14 +167,15 @@ h1 { text-wrap: balance; }
   color: #dbf2ea; font-size: .94rem;
 }
 .data-invite p { max-width: 75ch; }
-#data-exports { scroll-margin-top: 20px; }
-#data-exports h3 { margin: 0 0 6px; font-size: 1.2rem; color: white; }
-#data-exports p { max-width: 65ch; margin: 0; }
-#data-exports .dataset-link {
+.overview .data-tools { scroll-margin-top: 20px; }
+.overview .data-tools h3 { margin: 0 0 6px; font-size: 1.2rem; color: white; }
+.overview .data-tools p { max-width: 65ch; margin: 0; }
+.overview .data-tools .dataset-link {
   display: inline-flex; align-items: center; gap: 8px; padding: 12px 16px;
   color: #073936; background: #8de5c7; border-radius: 12px; text-decoration: none;
 }
-#data-exports .dataset-link:hover { background: #b5f5df; }
+.overview .data-tools p + p { margin-top: 8px; }
+.overview .data-tools .dataset-link:hover { background: #b5f5df; }
 .data-invite a { color: white; font-weight: 650; }
 .data-invite a:focus-visible { outline-color: white; }
 .copy b { color: var(--ink); }

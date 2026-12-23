@@ -9,7 +9,7 @@
   <link rel="icon" href="../king/mark.svg">
   <link rel="stylesheet" href="../king/styles.css">
   <link rel="stylesheet" href="../county.css">
-  <link rel="stylesheet" href="./ai.css">
+  <link rel="stylesheet" href="./ai.css?v=bfb357f5f4">
 </head>
 <body class="state">
   <header class="top"><div class="wrap">
@@ -80,7 +80,7 @@
       <h2 id="connect-h">Two ways to connect your AI</h2>
       <p class="small muted">Use <strong><code>/wa/llms.txt</code></strong> directly in any web AI chat with zero setup, or run the <strong>local MCP server</strong> on your own machine for exact engine calculations and full local privacy.</p>
 
-      <div class="ai-tabs" role="tablist" aria-label="AI setup instructions">
+      <div id="local-mcp" class="ai-tabs" role="tablist" aria-label="AI setup instructions">
         <button type="button" class="chip" role="tab" data-ai-tab="url" aria-pressed="true" aria-selected="true">Paste URL (No setup)</button>
         <button type="button" class="chip" role="tab" data-ai-tab="local" aria-pressed="false" aria-selected="false">Local LLMs (Full privacy)</button>
         <button type="button" class="chip" role="tab" data-ai-tab="claude" aria-pressed="false" aria-selected="false">Claude Desktop &amp; Code</button>
@@ -224,6 +224,6 @@ curl -X POST http://127.0.0.1:8787/api/tool/estimate_care_cost \
     <a href="../king/terms.html">Terms</a> · <a href="https://github.com/timothycrosley/benefitpredict">Open source</a>
     <p class="project-credit">Made in Seattle by <a href="https://timothycrosley.com">Timothy Crosley</a>. <a href="https://github.com/timothycrosley/benefitpredict/fork">Fork the project</a>.</p>
   </footer>
-  <script type="module" src="./ai.js"></script>
+  <script type="module" src="./ai.js?v=3b6c0cc515"></script>
 </body>
 </html>
