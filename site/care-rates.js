@@ -33,10 +33,10 @@ export function ranges(key) {
   return objects.get(key);
 }
 
-export function unpack(record) {
+export function unpack(record, includes) {
   if (!record) return null;
   const rows = record.rows.map(row => ({...row,price:row.price/100})).sort((a,b) => a.price-b.price);
-  return {rows, count:record.count, min:record.low/100, median:record.mid/100,
+  return {rows, includes, count:record.count, min:record.low/100, median:record.mid/100,
     max:record.high/100, bins:record.bins};
 }
 
@@ -128,7 +128,10 @@ async function washington(slug, id) {
   return { plans, async read(code) {
     if (!code) {
       const data = await ranges(id + '/all');
-      const read = plan => unpack(data[plan ? data.plans[plan.year + '/' + plan.id] : 'all']);
+      const read = plan => {
+        const network = plan ? data.plans[plan.year + '/' + plan.id] : 'all';
+        return unpack(data[network], row => row.county === id && (!plan || row.network === network));
+      };
       return read;
     }
     if (!byCode.has(code)) byCode.set(code, billingRates(code).catch(error => {

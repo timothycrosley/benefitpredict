@@ -1,7 +1,7 @@
 import { planPicker, matchingAreas } from './care-plans.js?v=315604ea66';
 import { careVocabulary } from './care-vocabulary.js?v=b005eea401';
 import { priceView } from './care-map.js?v=f9d5244a4f';
-import { catalog, county, households, label, ranges, unpack } from './care-rates.js?v=c3b3e90bdd';
+import { catalog, county, households, label, ranges, unpack } from './care-rates.js?v=ce02350877';
 
 const $ = id => document.getElementById(id);
 const money = value => value.toLocaleString('en-US', {style:'currency', currency:'USD',
@@ -24,47 +24,88 @@ function element(tag, text) {
 const placeName = row => [row.city, row.state].filter(Boolean).join(', ');
 const locationText = row => [placeName(row), row.postal].filter(Boolean).join(' ');
 const rowKey = row => JSON.stringify([row.code, row.name, locationText(row), row.network, row.price, row.detail]);
-function clearQuotes(narrowing) {
-  const field = $('quotes');
-  const animate = narrowing && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-  for (const node of [...field.children]) {
-    if (!animate || node.classList.contains('out')) {
-      node.remove();
-      continue;
-    }
-    node.inert = true;
-    node.classList.add('out');
-    node.onanimationend = () => node.remove();
-    setTimeout(() => node.remove(), 900);
-  }
-  field.classList.toggle('narrowing', narrowing);
-}
 
-function scatter(rows, title, inspect) {
+// Reserve a fixed position for each surviving price. A filter can remove
+// examples and introduce new ones in the same update.
+function quoteField(title, inspect) {
   const field = $('quotes');
-  field.scrollLeft = 0;
-  field.hidden = false;
-  rows.forEach((row, slot) => {
+  const cards = new Map();
+  function add(row, slot, delay) {
     const node = document.createElement('button');
     node.type = 'button';
-    const name = title(row.code).split(' · ')[0];
-    node.append(element('b',money(row.price)), element('span',name),
+    node.append(element('b',money(row.price)), element('span',title(row.code).split(' · ')[0]),
       element('small',placeName(row)), element('em',row.name + ' · ' + row.code));
     node.setAttribute('aria-haspopup','dialog');
-    node.onclick = () => inspect(row);
     const side = slot % 2 ? 'right' : 'left';
-    const line = Math.floor(slot/2);
     node.classList.toggle('right', side === 'right');
-    node.classList.toggle('last-line', slot >= rows.length - 2);
-    node.style.gridArea = '1 / ' + (slot + 1);
+    node.classList.toggle('last-line', slot >= 10);
     node.style.setProperty('--tilt', slot%2 ? '18deg' : '-18deg');
     node.style[side] = 'calc(1vw + ' + (slot*7 % 5) + ' * var(--offset))';
-    node.style.top = (4 + line * 100 / Math.ceil(rows.length/2) + slot%2 * 3) + '%';
+    node.style.top = (4 + Math.floor(slot/2) * 100 / 6 + slot%2 * 3) + '%';
     node.style.setProperty('--dx', slot%2 ? '30vw' : '-30vw');
     node.style.setProperty('--dy', (slot*41%80-40)+'vh');
     node.style.setProperty('--delay', slot*73%210+'ms');
+    node.style.setProperty('--wait', delay + 'ms');
+    const card = {node, slot, row};
+    node.onclick = () => inspect(card.row);
+    cards.set(rowKey(row), card);
     field.append(node);
-  });
+  }
+
+  function update(rows, limit) {
+    const candidates = new Map();
+    for (const row of rows) candidates.set(rowKey(row), row);
+    const slots = new Set([0,1,6,7,10,11,4,5,8,9,2,3]);
+    const animate = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let exits = 0;
+    for (const [key, card] of cards) {
+      if (candidates.has(key)) {
+        card.row = candidates.get(key);
+        candidates.delete(key);
+        slots.delete(card.slot);
+        continue;
+      }
+      cards.delete(key);
+      const {node} = card;
+      if (!animate) {
+        node.remove();
+        continue;
+      }
+      exits++;
+      node.inert = true;
+      node.classList.add('out');
+      node.onanimationend = () => node.remove();
+      setTimeout(() => node.remove(), 900);
+    }
+    if (!cards.size) field.scrollLeft = 0;
+    const pool = [...candidates.values()];
+    const count = Math.min(pool.length, limit - cards.size);
+    const free = slots.values();
+    for (let i = 0; i < count; i++) {
+      const start = Math.floor(i * pool.length / count);
+      const end = Math.floor((i+1) * pool.length / count);
+      const row = pool[start + Math.floor(Math.random() * (end-start))];
+      add(row, free.next().value, exits ? 350 : 0);
+    }
+    let column = 1;
+    for (const {node} of cards.values()) node.style.gridArea = '1 / ' + column++;
+    field.inert = false;
+  }
+
+  // Published ranges for different scopes have independent provider samples.
+  // Keep known matches in the explorable list without changing range statistics.
+  function includeMatches(result) {
+    if (!result.includes || result.rows.length >= result.count) return result.rows;
+    const keys = new Set(result.rows.map(rowKey));
+    const rows = result.rows.slice();
+    for (const {row} of cards.values()) {
+      if (rows.length >= result.count) break;
+      if (row.county && result.includes(row) && !keys.has(rowKey(row)) &&
+          row.price >= result.min && row.price <= result.max) rows.push(row);
+    }
+    return rows.sort((a,b) => a.price-b.price);
+  }
+  return {update, includeMatches};
 }
 
 // Move nearby quotes gently, keeping their click targets within reach.
@@ -242,21 +283,21 @@ function explore(vocab, select, areas, locate) {
     button.onclick = () => focusRate([data.rows[0], nearest(data.median), data.rows.at(-1)][i],
       ['low','near','high'][i]);
   });
-  let depth = 0;
+  const quotes = quoteField(title, inspect);
   motion();
   return {
     regions:regions => map.update([],regions),
-    clear(area, region, nextDepth) {
+    clear(area, region) {
       map.start(area, region);
       $('scope-note').textContent = '';
       $('hint').hidden = true;
       $('options').hidden = true;
       if (dialog.open) dialog.close();
-      clearQuotes(nextDepth >= depth && $('quotes').childElementCount > 0);
-      depth = nextDepth;
+      $('quotes').inert = true;
     },
-    show(result, base, local, mixed, regions) {
-      data = {...result,mixed};
+    empty:() => quotes.update([], 0),
+    show(result, base, local, mixed, regions, depth) {
+      data = {...result, rows:quotes.includeMatches(result), mixed};
       $('provider-label').textContent = data.count > data.rows.length ? 'Provider examples' : 'Provider prices';
       $('middle').textContent = mixed ? 'Median' : 'Estimate';
       $('scope-note').textContent = mixed ? 'Across procedures, drugs and billing units. Choose a service for a cost estimate.' : '';
@@ -272,11 +313,8 @@ function explore(vocab, select, areas, locate) {
       map.update(data.rows,regions,data.count > data.rows.length);
       order.value = 'low';
       order.onchange();
-      const count = Math.min(data.rows.length, 12 - depth * 2);
-      const quotes = Array.from({length:count}, (_,i) =>
-        data.rows[Math.floor((i+Math.random())*data.rows.length/count)]);
       $('quotes').setAttribute('aria-label',mixed ? 'Sample prices for different procedures' : 'Matching provider prices');
-      scatter(quotes,title,inspect);
+      quotes.update(data.rows, 12 - depth * 2);
     },
   };
 }
@@ -325,6 +363,7 @@ export async function start({loadAreas, customized}) {
     $('where').setAttribute('aria-expanded', 'false');
   }
   function empty(message) {
+    view.empty();
     $('plot').hidden = true;
     $('sample').textContent = message;
     if (area) {
@@ -337,7 +376,7 @@ export async function start({loadAreas, customized}) {
     const requested = profile || custom;
     const region = requested.state;
     const depth = Number(!!code) + (area ? 2 : region ? 1 : 0) + Number(!!requested.id);
-    view.clear(area, region, depth);
+    view.clear(area, region);
     $('county-link').hidden = true;
     $('caption').textContent = (code ? title(code) : 'All services') + ' · Negotiated prices';
     $('context').textContent = '';
@@ -349,12 +388,13 @@ export async function start({loadAreas, customized}) {
       const regions = bucket ? (object?.[code] && {US:object[code], WA:object[code]}) : object;
       if (revision !== current) return;
       if (!regions && !area) return empty('Price ranges unavailable. Retry or choose a county for local prices.');
-      const base = unpack(regions?.US);
+      const matchesCode = row => !code || row.code === code;
+      const base = unpack(regions?.US, matchesCode);
       let local = base, data = base;
       let scope = area ? label(area) : bucket ? 'Washington only' : 'United States';
       if (region) {
         scope = $('map-state').selectedOptions[0].text;
-        data = local = unpack(regions[region]);
+        data = local = unpack(regions[region], row => row.state === region && matchesCode(row));
         if (!data) {
           view.regions(regions);
           return empty('No matching published rates for ' + scope + '. Choose another state or service.');
@@ -379,7 +419,7 @@ export async function start({loadAreas, customized}) {
         data = selected ? read(selected) : local;
       }
       if (!data) return empty('No matching negotiated prices. Try another service, location or plan.');
-      view.show(data, base, local, !code, regions);
+      view.show(data, base, local, !code, regions, depth);
       if (code) {
         const info = vocab.info(code);
         $('scope-note').textContent = [info.unit && 'Billing unit · ' + info.unit, info.summary].filter(Boolean).join(' — ');

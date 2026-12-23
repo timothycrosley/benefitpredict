@@ -37,16 +37,31 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
       });
       const examples = field.locator('button:not(.out)');
       const count = await examples.count();
+      const arrival = width > 1099 ? 'fly' : 'slide-in';
+      // Choose the state of a visible example. State and US samples differ,
+      // but that provider's card should survive both changes in place.
+      const kept = await examples.first().elementHandle();
+      const state = (await kept.evaluate(el => el.querySelector('small').textContent)).split(', ').pop();
+      await kept.evaluate(el => { window.keptAnimation = el.getAnimations()[0]; });
+      await motion.selectOption('#map-state',state);
+      await motion.waitForSelector('#plot:visible');
+      assert.ok(await kept.evaluate(el => el.isConnected && !el.inert));
+      assert.equal(await kept.evaluate(el => el.getAnimations()[0] === window.keptAnimation),true);
+      await motion.click('#map-back');
+      await motion.waitForSelector('#sample:text("United States")');
+      assert.ok(await kept.evaluate(el => el.isConnected && !el.inert));
+      assert.equal(await examples.count(),count);
+      await motion.waitForSelector('#quotes .out', {state:'detached'});
+      await field.evaluate(el => delete el.dataset.exit);
       await motion.click('#popular button[value="73721"]');
       await motion.waitForSelector('#quotes[data-exit] button:not(.out)', {state:'attached'});
       assert.equal(await field.getAttribute('data-exit'),width > 1099 ? 'discard' : 'slide-out');
       assert.ok(await examples.count() < count);
-      assert.equal(await examples.first().evaluate(el => getComputedStyle(el).animationName),'settle');
+      assert.equal(await examples.first().evaluate(el => getComputedStyle(el).animationName),arrival);
       await motion.fill('#procedure','');
-      await motion.waitForSelector('#quotes:not(.narrowing) button', {state:'attached'});
+      await motion.waitForSelector('#quotes button:not(.out):nth-last-child(12)', {state:'attached'});
       assert.equal(await examples.count(),count);
-      assert.equal(await examples.first().evaluate(el => getComputedStyle(el).animationName),
-        width > 1099 ? 'fly' : 'slide-in');
+      assert.equal(await examples.last().evaluate(el => getComputedStyle(el).animationName),arrival);
       await motion.close();
     }
     await page.goto(origin);

@@ -261,7 +261,6 @@ h1 { text-wrap: balance; }
   62% {opacity:.9}
   100% {opacity:0;transform:translate(var(--dx),calc(var(--dy) * .55)) rotate(var(--tilt)) scale(.7)}
 }
-@keyframes settle {from {opacity:0} to {opacity:1}}
 @keyframes fly {from{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(30deg) scale(.5)}}
 
 @media(max-width:940px) {
@@ -306,9 +305,7 @@ h1 { text-wrap: balance; }
 #quotes button {position:absolute;pointer-events:auto;text-align:left;
   width:clamp(156px,15vw,220px);padding:9px 12px;background:transparent;color:#a8e9d5;
   border-radius:13px;border:1px solid transparent;transition:translate .18s ease-out,background .22s,scale .22s,border-color .22s;
-  animation:fly .62s var(--delay) both}
-#quotes.narrowing button:not(.out) {animation:settle .32s both}
-#quotes.narrowing:has(.out) button:not(.out) {animation-delay:.46s}
+  animation:fly .72s cubic-bezier(.18,.72,.25,1) calc(var(--wait) + var(--delay)) both}
 #quotes button.out {animation:discard .64s ease-in var(--delay) both;pointer-events:none}
 #quotes button.right {text-align:right}
 #quotes :is(b,span,small,em) {display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
@@ -351,7 +348,7 @@ h1 { text-wrap: balance; }
 @media(max-width:1099px) {
   #quotes {position:static;display:grid;grid-auto-columns:152px;pointer-events:auto;overflow:auto hidden;height:auto;gap:10px;margin:16px auto;max-width:610px;scroll-snap-type:x proximity}
   #quotes button,#quotes button.right {position:static;width:152px;text-align:left;scroll-snap-align:start;
-    background:#0a3635;border-color:#34645f;animation:slide-in .5s ease-out var(--delay) both;scale:1}
+    background:#0a3635;border-color:#34645f;animation:slide-in .55s ease-out calc(var(--wait) + var(--delay)) both;scale:1}
   @keyframes slide-in {from {opacity:0;transform:translateY(80%)}}
   @keyframes slide-out {to {opacity:0;transform:translateY(-110%) rotate(var(--tilt))}}
   #quotes button.out {animation:slide-out .48s ease-in var(--delay) both}
