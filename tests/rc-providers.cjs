@@ -9,7 +9,7 @@ const assert = require("node:assert/strict");
       const page = await browser.newPage({viewport: {width, height: 850}});
       const errors = [];
       page.on("pageerror", e => errors.push(e.message));
-      await page.goto("http://127.0.0.1:8137/wa/workplace/providers.html");
+      await page.goto("http://127.0.0.1:"+(process.env.RC_PORT||8137)+"/wa/workplace/providers.html");
       for (const payer of ["cigna","uhc","bcbs","anthem","aetna"]) {
         await page.selectOption("#payer",payer);
         await page.fill("#code","99213");

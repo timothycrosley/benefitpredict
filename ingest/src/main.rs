@@ -46,6 +46,11 @@ struct Args {
     #[arg(short, long)]
     out_dir: PathBuf,
 
+    /// Restrict fee-for-service ingestion to a local NPI list (one ID per line).
+    /// External references must precede prices when this option is used.
+    #[arg(long)]
+    npi_list: Option<PathBuf>,
+
     /// Optional comma-separated billing codes to keep (omit to ingest ALL codes)
     #[arg(long)]
     codes: Option<String>,
@@ -445,6 +450,9 @@ impl RateProvidersWriter {
 }
 
 struct IngestState {
+    allowed_npis: Option<std::collections::HashSet<String>>,
+    local_groups: std::collections::HashSet<i64>,
+    refs_seen: bool,
     include_inpatient_drg: bool,
     outpatient_only: bool,
     filter_network: bool,
@@ -494,13 +502,19 @@ impl<'de, 'a> de::DeserializeSeed<'de> for ProviderRefsSeq<'a> {
                             Some(t) => (t.value.0, t.business_name.0),
                             None => (String::new(), String::new()),
                         };
-                        if pg.npi.is_empty() {
+                        if pg.npi.is_empty() && self.0.allowed_npis.is_none() {
                             self.0
                                 .prov_writer
                                 .push(pg_id, &bname, &tin, "")
                                 .map_err(de::Error::custom)?;
                         } else {
                             for npi in pg.npi {
+                                if let Some(ids) = &self.0.allowed_npis {
+                                    if !ids.contains(&npi.0) {
+                                        continue;
+                                    }
+                                    self.0.local_groups.insert(pg_id);
+                                }
                                 if npi.0 == "0" {
                                     continue;
                                 }
@@ -546,6 +560,22 @@ impl<'de, 'a> de::DeserializeSeed<'de> for InNetworkSeq<'a> {
                     }
                     let code_type = item.billing_code_type.0;
                     for mut nr in item.negotiated_rates {
+                        if let Some(ids) = &self.0.allowed_npis {
+                            if item.negotiation_arrangement.0 != "ffs" {
+                                continue;
+                            }
+                            if !nr.provider_references.is_empty() && !self.0.refs_seen {
+                                return Err(de::Error::custom(
+                                    "provider references must precede prices",
+                                ));
+                            }
+                            nr.provider_references
+                                .retain(|id| self.0.local_groups.contains(&id.0));
+                            for pg in &mut nr.provider_groups {
+                                pg.npi.retain(|npi| ids.contains(&npi.0));
+                            }
+                            nr.provider_groups.retain(|pg| !pg.npi.is_empty());
+                        }
                         if self.0.outpatient_only && code_type == "MS-DRG" {
                             if !self.0.include_inpatient_drg || item.negotiation_arrangement.0 != "ffs" {
                                 continue;
@@ -664,6 +694,7 @@ impl<'de, 'a> Visitor<'de> for RootVisitor<'a> {
                 }
                 "provider_references" => {
                     map.next_value_seed(ProviderRefsSeq(self.0))?;
+                    self.0.refs_seen = true;
                 }
                 "in_network" => {
                     map.next_value_seed(InNetworkSeq(self.0))?;
@@ -712,7 +743,20 @@ fn main() -> Result<()> {
             .collect()
     });
 
+    let allowed_npis = args
+        .npi_list
+        .map(fs::read_to_string)
+        .transpose()?
+        .map(|text| {
+            text.lines()
+                .filter(|n| !n.is_empty())
+                .map(str::to_owned)
+                .collect()
+        });
     let mut state = IngestState {
+        allowed_npis,
+        local_groups: Default::default(),
+        refs_seen: false,
         outpatient_only: args.outpatient_only,
         include_inpatient_drg: args.include_inpatient_drg,
         expected_network: args.expected_network,

@@ -341,6 +341,18 @@ def export(db, folder):
           order by code,route,county,pid,basis,role,modifier)
           to '{hf}/prices.parquet' {OPTIONS};
         copy (from routes order by route) to '{hf}/routes.parquet' {OPTIONS}""")
+    emit(
+        db,
+        folder,
+        hf,
+        web,
+        sum(f[2] for f in sources(payer)),
+        (folder / "network_real.parquet").exists(),
+    )
+
+
+def emit(db, folder, hf, web, source_bytes, products):
+    payer = folder.name
     routes = {
         r: int(m, 16) for r, m in db.execute(f"from '{hf}/routes.parquet'").fetchall()
     }
@@ -348,7 +360,7 @@ def export(db, folder):
     for mask in routes.values():
         used |= mask
     active = [n for n in range(used.bit_length()) if used & (1 << n)]
-    label = "product" if (folder / "network_real.parquet").exists() else "file_names[1]"
+    label = "product" if products else "file_names[1]"
     db.execute(
         f"""copy (select net,hex(network_id) source_id, {label} as label, file_names[1] as source_file
         from networks where net in (select unnest(?::integer[])) order by net)
@@ -398,7 +410,7 @@ def export(db, folder):
         "counties": counts[1],
         "physical": physical,
         "logical": logical,
-        "source": sum(f[2] for f in sources(payer)),
+        "source": source_bytes,
     }
     for name, root in [("hf", hf), ("r2", web)]:
         sizes = [file.stat().st_size for file in root.iterdir()]

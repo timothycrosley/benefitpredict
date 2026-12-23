@@ -1,5 +1,6 @@
 """Loopback preview of the WA workplace page and its compressed objects only."""
 
+import os
 import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -10,6 +11,11 @@ from scripts.wa_ratecommons import PREFIX, ROOT
 class Preview(BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.partition("?")[0]
+        if path == "/":
+            self.send_response(302)
+            self.send_header("Location", "/wa/workplace/providers.html")
+            self.end_headers()
+            return
         files = {
             "/wa/workplace/providers.html": (
                 "wa/workplace/providers.html",
@@ -32,9 +38,21 @@ class Preview(BaseHTTPRequestHandler):
             r"(providers|codes|networks|MS-DRG-[0-9]{3}|[A-Z0-9]{5})\.json\.gz",
             path,
         )
-        if path == "/wa/workplace/plans.json.gz":
+        supplement = ROOT / "sync/candidate"
+        december = re.fullmatch(
+            r"/wa/workplace/december/((?:uhc|anthem|bcbs)-dec)/"
+            r"(providers|codes|networks|MS-DRG-[0-9]{3}|[A-Z0-9]{5})[.]json[.]gz",
+            path,
+        )
+        if december:
             compressed = True
-            file = ROOT / "employers/plans.json.gz"
+            file = supplement / "web" / december[1] / (december[2] + ".json.gz")
+            mime = "application/json"
+        elif path == "/wa/workplace/plans.json.gz":
+            compressed = True
+            file = supplement / "plans.json.gz"
+            if not file.exists():
+                file = ROOT / "employers/plans.json.gz"
             mime = "application/json"
         elif provider:
             compressed = True
@@ -61,4 +79,6 @@ class Preview(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    ThreadingHTTPServer(("127.0.0.1", 8137), Preview).serve_forever()
+    ThreadingHTTPServer(
+        ("127.0.0.1", int(os.environ.get("RC_PORT", "8137"))), Preview
+    ).serve_forever()

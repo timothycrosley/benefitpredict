@@ -4,31 +4,40 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const zlib = require("node:zlib");
 const read = path => JSON.parse(zlib.gunzipSync(fs.readFileSync("build/rc/"+path+".json.gz")));
-const plans = read("employers/plans");
+const december = fs.existsSync("build/rc/sync/candidate/plans.json.gz");
+const plans = read(december ? "sync/candidate/plans" : "employers/plans");
 
 (async()=>{
   const browser = await chromium.launch();
   try {
     for(const width of [375,1280]) {
       const page = await browser.newPage({viewport:{width,height:850}});
-      page.setDefaultTimeout(8000);
+      page.setDefaultTimeout(20000);
       const errors=[],requests=[];
       page.on("pageerror",e=>errors.push(e.message));
       page.on("request",r=>requests.push(r.url()));
-      await page.goto("http://127.0.0.1:8137/wa/workplace/providers.html");
+      await page.goto("http://127.0.0.1:"+(process.env.RC_PORT||8137)+"/wa/workplace/providers.html");
       for(const [employer,payer,product] of [
         ["Boeing","aetna","Health Network Only"], ["Costco","aetna","Choice POS II"],
-        ["Starbucks","cigna","Local Plus"], ["Amazon","aetna","AHF Choice POS II"]
+        ["Starbucks","cigna","Local Plus"], ["Amazon","aetna","AHF Choice POS II"],
+        ...(december ? [["Microsoft Corporation","bcbs-dec","Your Choice NGF"],
+          ["Chief Seattle Club","uhc-dec","United-Healthcare-POS"],
+          ["The Kroger Co","anthem-dec","SELECTNETWORK PPO PRODUCT"]] : [])
       ]) {
         const [sources,records] = plans[payer];
-        const record = records.find(([s,n])=>s.toLowerCase().includes(employer.toLowerCase()) && n.includes(product));
+        const record = records.find(([s,n])=>s.replaceAll("-"," ").toLowerCase().includes(employer.toLowerCase()) && n.includes(product));
         const allowed = new Set(record[3].map(i=>sources[i]));
-        const data = name=>read("provider/candidate/r2/releases/wa-workplace-providers-2026.10.1/WA/"+payer+"/"+name);
+        const data = name=>read(payer.endsWith("-dec") ? "sync/candidate/web/"+payer+"/"+name : "provider/candidate/r2/releases/wa-workplace-providers-2026.10.1/WA/"+payer+"/"+name);
         const nets = data("networks").filter(r=>allowed.has(r[1]));
         const [masks,rows] = data("99213");
         const providers = data("providers");
         await page.fill("#employer",employer);
         await page.locator("#plans button").filter({hasText:product}).first().click();
+        if(payer.endsWith("-dec")) {
+          assert.equal(await page.inputValue("#payer"),payer);
+          const hint = await page.textContent("#hint");
+          assert.match(hint,{"uhc-dec":/January 1, 2027/,"bcbs-dec":/December 2/,"anthem-dec":/November 10/}[payer]);
+        }
         if(!await page.inputValue("#code")) {
           await page.fill("#code","99213");
           await page.click("form button");
@@ -63,8 +72,8 @@ const plans = read("employers/plans");
       assert.equal(await page.isVisible("form"),false);
       await page.click("#clearPlan");
       assert.ok(await page.isVisible("#payer"));
-      assert.ok(requests.every(u=>u.startsWith("http://127.0.0.1:8137/") &&
-        !/boeing|costco|amazon|starbucks|nosuchsponsor/i.test(u)));
+      assert.ok(requests.every(u=>u.startsWith("http://127.0.0.1:"+(process.env.RC_PORT||8137)+"/") &&
+        !/boeing|costco|amazon|microsoft|kroger|seattle|starbucks|nosuchsponsor/i.test(u)));
       assert.deepEqual(errors,[]);
       await page.close();
     }

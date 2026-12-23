@@ -9,14 +9,14 @@ from itertools import groupby
 from scripts.rc_providers import BASE, BILLING, HF, OUT, REVS, WEB, connect, stream
 
 
-def verify(db, payer):
-    hf = HF / payer
-    web = WEB / payer
+def verify(db, payer, base=BASE, hf_root=HF, web_root=WEB):
+    hf = hf_root / payer
+    web = web_root / payer
 
     def read(name):
         return json.loads(gzip.decompress((web / (name + ".json.gz")).read_bytes()))
 
-    report = json.loads((BASE / payer / "report.json").read_text())
+    report = json.loads((base / payer / "report.json").read_text())
     for key, folder in (("hf", hf), ("r2", web)):
         sizes = [p.stat().st_size for p in folder.iterdir()]
         if report[key] != {

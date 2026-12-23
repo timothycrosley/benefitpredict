@@ -9,7 +9,7 @@ let networks, providers, masks, rows, code, shown;
 const cache = new Map();
 
 async function read(payer,key) {
-  const path = root + payer + "/" + key + ".json.gz";
+  const path = (payer.endsWith("-dec") ? "./december/" : root) + payer + "/" + key + ".json.gz";
   if (cache.has(path)) return cache.get(path);
   const response = await fetch(path,{credentials:"omit"});
   if (!response.ok) throw Error("Data unavailable");
@@ -20,6 +20,17 @@ async function read(payer,key) {
 
 const form = document.querySelector("form");
 const intro = $("hint").textContent;
+const notes = {
+  "uhc-dec":"Confirm dates with your plan. UnitedHealthcare’s December index is dated January 1, 2027 and links to December 1, 2026 rates.",
+  "bcbs-dec":"Premera Blue Cross index and rates dated December 2, 2026.",
+  "anthem-dec":"Anthem’s December 1, 2026 index links to November 10 and 15 Washington BlueCard files. Check whether your plan uses this access network."
+};
+if (local) {
+  for (const [id,name] of Object.entries({"uhc-dec":"UnitedHealthcare · Dec 2026 (check dates)",
+      "bcbs-dec":"BCBS · Premera · Dec 2026","anthem-dec":"Anthem · WA BlueCard · Dec 2026"})) {
+    $("payer").add(new Option(name,id));
+  }
+}
 const payers = Object.fromEntries([...$("payer").options].map(o=>[o.value,o.text]));
 let selectedPlan = null;
 let catalogPromise, searchTimer;
@@ -36,7 +47,7 @@ async function catalog() {
       const sources = links.map(index=>ids[index]);
       if (!sources.length || sources.some(s=>!s)) throw Error("Incomplete plan");
       const product = name.replace(/([A-Z]{2,})(?=[A-Z][a-z])/g,"$1 ");
-      const description = payers[payer]+" · "+product+" · Sponsor ID ends in "+suffix;
+      const description = payers[payer]+(notes[payer] ? "" : " · Oct 2026")+" · "+product+" · Sponsor ID ends in "+suffix;
       plans.push({payer,sponsor,sources,description,
         text:normalize(sponsor+" "+description),employer:normalize(sponsor)});
     }
@@ -54,6 +65,7 @@ function choose(plan) {
   $("hint").textContent = plan.sources.length > 1
     ? "This plan lists several files. Enter a code to compare linked files or select your network."
     : "Prices are limited to the file linked to this plan.";
+  if (notes[plan.payer]) $("hint").textContent += " "+notes[plan.payer];
   $("payer").value = plan.payer;
   $("payerLabel").hidden = $("searchLabel").hidden = true;
   form.hidden = false;
@@ -98,10 +110,10 @@ function searchEmployer() {
       const words = query.split(" ");
       results = data.filter(plan=>words.every(w=>plan.text.includes(w)));
       results.sort((a,b)=>Number(b.employer.startsWith(query))-Number(a.employer.startsWith(query)) ||
-        a.sponsor.localeCompare(b.sponsor));
+        a.sponsor.localeCompare(b.sponsor) || Number(a.payer==="anthem-dec")-Number(b.payer==="anthem-dec"));
       $("hint").textContent = results.length ?
         results.length+" matching plan records. Select the sponsor and plan shown in your benefits documents." :
-        "No linked employer plan found. Check the legal sponsor name or browse by network. UnitedHealthcare has no verified employer links here.";
+        "No linked employer plan found. Check the legal sponsor name or browse by network.";
       showPlans();
     } catch {
       catalogPromise = null;
@@ -218,7 +230,11 @@ function selectNetworks() {
   render();
 }
 
-$("payer").onchange = $("code").oninput = reset;
+$("code").oninput = reset;
+$("payer").onchange = () => {
+  reset();
+  $("hint").textContent = notes[$("payer").value] || "October 2026 network files.";
+};
 $("search").oninput = $("county").onchange = selectNetworks;
 $("network").onchange = $("clinic").oninput = () => render();
 $("more").onclick = () => render(shown+30);

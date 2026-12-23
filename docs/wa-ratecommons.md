@@ -126,3 +126,52 @@ only the pinned metadata. Run the local preview as above, then run
 node tests/rc-employers.cjs and node tests/rc-providers.cjs. The audit
 is build/rc/employers/audit.json. The index adds 1,205,102 compressed
 bytes outside the original candidate. Do not upload it with the pilot.
+
+## December 2026 employer supplement
+
+The local preview overlays a new catalog and isolated December objects under
+build/rc/sync/candidate. The October packages remain unchanged. Each source
+key hashes its filename and SHA-256. Prices are screened, NPI-weighted
+billing organization medians. A linked file can cover several benefit
+designs. Only the plan document and insurer can establish which applies.
+
+* Premera Blue Cross uses 567 sponsor tables and seven selected WA and
+  Microsoft fee schedules. All 2,823 group links matched both the table
+  and the file catalog by full EIN and exact plan name. Individual and
+  non-EIN entries are excluded.
+* UnitedHealthcare uses a targeted search of the December 2 RateCommons
+  manifest for Washington place and employer names. The names select
+  candidate tables only. Each link requires the exact rate URL in the
+  group reporting structure and the manifest. All 37 December 1 tables
+  have January 1, 2027 headers. Confirm dates before relying on those links.
+* Anthem's December 1 table connects group products to Washington BlueCard
+  access files dated November 10 and 15. These employers may be based
+  anywhere. Require the exact WA filename and description, all four parts
+  for the split file and matching size and strong object tag on each host.
+  The scanner restricts labels to selected medical products. Coverage of
+  the overall BCBS system is partial.
+
+Use the approved SSD and the existing WA registry and October employer
+snapshot. From this checkout with PYTHONPATH=src, run these modules in
+order with python -B -m. The URLs are historical and some may expire.
+Retain the cached metadata and audits. Do not reuse a completed directory
+for another month.
+
+```
+scripts.rc_december indexes
+scripts.rc_december prepare
+scripts.rc_december rates
+scripts.rc_bluecard
+scripts.rc_december normalize
+scripts.rc_direct_prices
+scripts.rc_dec_pack bcbs
+scripts.rc_dec_pack anthem
+scripts.rc_dec_pack uhc
+scripts.rc_dec_pack catalog
+scripts.wa_ratecommons_preview
+```
+
+The preview binds only to loopback on port 8137 by default. RC_PORT
+overrides the port for both preview and browser tests. RC_INGEST can
+point to the compiled binary to run the NPI scope test. No deployment
+commands are part of the supplement.
