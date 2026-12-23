@@ -1,6 +1,6 @@
 import { placeRow } from '../app/directory.js?v=3d8dafae8a';
-import { clinicCatalog } from './rates.js?v=8109e68eab';
-import { priceMap } from './price-map.js?v=e91d7a969e';
+import { clinicCatalog } from './rates.js?v=32b9123861';
+import { priceMap } from './price-map.js?v=9deb24a213';
 import { distanceFilter, distanceLabel } from './distance.mjs?v=ecc22de711';
 
 const get = (id) => document.getElementById('clinic' + id);

@@ -302,8 +302,21 @@ def serve(port: int = 8123, codes: Path | None = None, national: str | None = No
     # Optional public mirrors for offline browser tests. Expose only the
     # published relative paths, never arbitrary siblings of a staging folder.
     extras = {
+        "/releases/care-2026.12.23.4/US/": (
+            ROOT / "build/care-scoped/US", r"(all|[A-Z0-9-]+|[0-9]{5}/all)\.json"
+        ),
         "/releases/medicare-2027.1/US/": (ROOT / "build/medicare-2027.1/US", r"(fees|care)\.json"),
     }
+    bundle = ROOT / "build/broad-bundle/index.json"
+    if bundle.is_file():
+        extras["/releases/marketplace-bundle-2026.12.20.7a76eb3e1b14a81b/"] = (
+            bundle.parent, r"index\.json"
+        )
+        for state, entry in json.loads(bundle.read_bytes())["states"].items():
+            if re.fullmatch("[A-Z]{2}", state):
+                extras["/" + entry["prices"].removesuffix("index.json")] = (
+                    ROOT / "build/broad-public" / state, r"index\.json|(?:providers|part-[0-9]+)\.json\.gz"
+                )
     pages = ROOT / "site"
     if national:
         if not re.fullmatch(r"[A-Za-z0-9_-]+", national):
@@ -322,7 +335,47 @@ def serve(port: int = 8123, codes: Path | None = None, national: str | None = No
         )
 
     class Handler(SimpleHTTPRequestHandler):
+        def tutorial(self):
+            # Only the two demo exports, never the capture directory or setup data.
+            path = self.path.split("?", 1)[0]
+            if not re.fullmatch(r"/tutorials/(iPhone-only|Computer-to-iPhone)\.(mp4|webm|vtt)", path):
+                return False
+            target = ROOT / "build/iphone" / path.rsplit("/", 1)[1]
+            if not target.is_file() or target.is_symlink():
+                self.send_error(404)
+                return True
+            size = target.stat().st_size
+            start, end = 0, size - 1
+            # Safari probes the first bytes before starting playback.
+            part = re.fullmatch(r"bytes=(\d+)-(\d*)", self.headers.get("Range", ""))
+            if part:
+                start = int(part[1])
+                end = min(end, int(part[2] or end))
+                if start > end:
+                    self.send_response(416)
+                    self.send_header("Content-Range", f"bytes */{size}")
+                    self.end_headers()
+                    return True
+            self.send_response(206 if part else 200)
+            if part:
+                self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("Content-Type", self.guess_type(path))
+            self.send_header("Content-Length", str(end - start + 1))
+            self.end_headers()
+            if self.command == "GET":
+                with target.open("rb") as stream:
+                    stream.seek(start)
+                    self.wfile.write(stream.read(end - start + 1))
+            return True
+
+        def do_HEAD(self):
+            if not self.tutorial():
+                super().do_HEAD()
+
         def do_GET(self):
+            if self.tutorial():
+                return
             path_only = self.path.split("?", 1)[0]
             for base, (directory, allowed) in extras.items():
                 if path_only.startswith(base):

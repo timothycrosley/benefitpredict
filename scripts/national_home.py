@@ -53,13 +53,35 @@ def target(code):
     return f"./{code.lower()}/"
 
 
+def pricing_coverage(markets):
+    # Plan availability and local pricing evidence are separate audits.
+    breadth = (ROOT / "docs/pricing-breadth.md").read_text()
+    linked = {}
+    counties = {}
+    for line in breadth.splitlines():
+        fields = [v.strip() for v in line.strip("|").split("|")]
+        if len(fields) == 7 and fields[0] in markets:
+            counties[fields[0]] = number(fields[5])
+            linked[fields[0]] = fields[4] != "—" and number(fields[4]) > 0
+    if linked.keys() != markets.keys():
+        raise ValueError("Expected pricing coverage for all 50 states and DC")
+    return linked, sum(counties.values())
+
+
 def directory(report):
+    markets = coverage(report)
+    linked, _ = pricing_coverage(markets)
     items = []
-    for code, row in sorted(coverage(report).items(), key=lambda pair: pair[1][0]):
+    for code, row in sorted(markets.items(), key=lambda pair: pair[1][0]):
         url = target(code)
+        description_text = row[4].replace(
+            "No verified network matches", "No verified doctor or pharmacy directory matches"
+        )
+        marker = "" if linked[code] else " data-historical-prices"
+        note = "" if linked[code] else " · No prices linked to 2027 plans"
         items.append(
-            f'        <li data-code="{code}"><a href="{url}"><strong>{escape(row[0])}</strong>'
-            f"<span>{escape(row[4])}</span></a></li>"
+            f'        <li data-code="{code}"{marker}><a href="{url}"><strong>{escape(row[0])}</strong>'
+            f"<span>{escape(description_text)}{note}</span></a></li>"
         )
     return "\n".join(items)
 
@@ -110,28 +132,37 @@ def overview(report):
     def count(index):
         return sum(number(row[index]) for row in rows.values() if row[index] != "—")
 
+    _, priced_counties = pricing_coverage(rows)
     metrics = [
-        (8, "County areas"),
-        (9, "Marketplace plans"),
-        (10, "Plans with drug lists"),
-        (16, "Clinician listings"),
-        (14, "Pharmacy registrations"),
+        ("Published price amounts", "574M+"),
+        ("Codes in price downloads", "20,742"),
+        ("County areas with prices", f"{priced_counties:,}"),
+        ("US coverage", "50 + DC"),
+        ("Marketplace plans", f"{count(9):,}"),
+        ("Plans with drug lists", f"{count(10):,}"),
+        ("Clinician listings", f"{count(16):,}"),
+        ("Pharmacy registrations", f"{count(14):,}"),
     ]
     stats = "".join(
-        f"<div><dt>{title}</dt><dd>{count(index):,}</dd></div>"
-        for index, title in metrics
+        f"<div><dt>{title}</dt><dd>{value}</dd></div>" for title, value in metrics
     )
-    stats += "<div><dt>Billing codes with prices</dt><dd>20,742</dd></div>"
+    plans_2027 = sum(number(row[9]) for row in rows.values() if row[7] == "2027")
     return (
         f"<dl>{stats}</dl>\n"
         "<details><summary>What’s included in these counts?</summary>"
-        "<p>Each billing code counts once across all states, DC and available years. "
-        "Prices depend on the plan, county and billing unit. "
+        f"<p>As of December 23, 2026, {priced_counties:,} of {count(8):,} county areas have published prices. "
+        "The total includes negotiated rates, fee schedules, facility charges and derived estimates. "
+        "A single record can contain several amounts.</p>"
+        "<p>The public downloads contain 20,742 distinct billing codes "
+        "across all markets and years. The price explorer includes 19,805. The other 937 appear only in "
+        "Washington and have no negotiated amounts in this release. "
         '<a href="https://github.com/timothycrosley/benefitpredict/blob/main/docs/pricing-breadth.md">'
         "See pricing coverage by state ↗</a></p>"
-        "<p>Each state contributes its displayed plan year (2026 or 2027). "
-        "Plans are counted once per state, even when offered in several counties. "
-        "Some plans require a personal quote.</p>"
+        f"<p>Of {plans_2027:,} listed 2027 plans, 3,474 have at least one local price somewhere they’re offered. "
+        "This includes inferred network matches. A plan may have prices in one county or for one service only.</p>"
+        "<p>The plan total counts each plan once per state or DC in the year shown on the map. "
+        "It includes 2026 reference plans and plans that require a personal quote. "
+        f"Drug list totals include partial and historical lists. {count(11):,} plans have complete 2027 lists.</p>"
         "<p>Directory totals exclude Washington’s separate directories. "
         f"{count(17):,} clinician listings and {count(15):,} pharmacy registrations "
         "have a match to at least one plan. Listings can repeat across locations. "

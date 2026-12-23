@@ -2,6 +2,23 @@
 if (/^#(?:%7b|about-h$|quality$|contribute$)/i.test(location.hash)) {
   location.replace('./wa/king/' + location.hash);
 }
+// National reminder only. Individual state deadlines may be earlier.
+// https://content.govdelivery.com/accounts/USCMSHIM/bulletins/4367295
+const enrollmentStart = Date.parse('2026-11-01T00:00:00-04:00');
+const enrollmentEnd = Date.parse('2027-02-01T05:00:00-05:00');
+let enrollmentTimer;
+function updateEnrollmentNotice() {
+  clearTimeout(enrollmentTimer);
+  const now = Date.now();
+  document.getElementById('enrollment-notice').hidden = now < enrollmentStart || now >= enrollmentEnd;
+  if (now < enrollmentEnd) {
+    const next = now < enrollmentStart ? enrollmentStart : enrollmentEnd;
+    enrollmentTimer = setTimeout(updateEnrollmentNotice, Math.min(next - now, 86400000));
+  }
+}
+updateEnrollmentNotice();
+window.addEventListener('pageshow', updateEnrollmentNotice);
+
 const search = document.getElementById('search');
 const states = [...document.querySelectorAll('#markets li')];
 const tiles = [...document.querySelectorAll('.tiles a')];
@@ -99,7 +116,10 @@ search.addEventListener('keydown', async event => {
 document.getElementById('filter').hidden = false;
 search.addEventListener('input', update);
 update();
-if (!location.hash && document.activeElement === document.body) search.focus({ preventScroll: true });
+document.getElementById('care').hidden = false;
+import('./care-home.js?v=3376423aa5').then(({ start }) => start({ loadAreas, customized })).catch(() => {
+  document.getElementById('care').hidden = true;
+});
 
 // Washington auto-saves even an untouched starter household. Only offer to
 // resume if the household, coverage, expected care or estimate was customized.
@@ -175,5 +195,88 @@ async function showSaved() {
   }
   resume.hidden = false;
 }
+window.addEventListener('household-change', showSaved);
 window.addEventListener('storage', showSaved);
 window.addEventListener('pageshow', showSaved);
+
+// Discover the captioned tutorials from the small WebVTT files. Leave
+// media requests to the player after the visitor chooses a walkthrough.
+const offlineHelp = document.querySelector('.offline');
+for (const video of offlineHelp.querySelectorAll('video[data-clip]')) {
+  const row = video.closest('details');
+  const release = ['localhost', '127.0.0.1'].includes(location.hostname)
+    ? '.' : 'https://data.benefitpredict.org/releases/care-2026.12.23.4';
+  const base = release + '/tutorials/' + video.dataset.clip;
+  video.crossOrigin = 'anonymous';
+  const format = video.canPlayType('video/mp4; codecs="avc1.64001f"') ? 'mp4' : 'webm';
+  const url = base + '.' + format;
+  offlineHelp.addEventListener('toggle', async () => {
+    if (!offlineHelp.open) {
+      video.pause();
+    } else if (row.hidden) {
+      try {
+        const response = await fetch(base + '.vtt');
+        if (response.ok && (await response.text()).startsWith('WEBVTT')) {
+          row.hidden = row.parentElement.hidden = false;
+        }
+      } catch { /* Written instructions work without media. */ }
+    }
+  });
+  video.addEventListener('error', () => {
+    video.hidden = true;
+    const note = document.createElement('p');
+    note.textContent = 'Video unavailable. Follow the written steps above.';
+    row.append(note);
+  }, {once:true});
+  row.addEventListener('toggle', () => {
+    if (!row.open || !offlineHelp.open) return video.pause();
+    if (!video.src) {
+      video.src = url;
+      const captions = document.createElement('track');
+      captions.kind = 'captions';
+      captions.srclang = 'en';
+      captions.label = 'English';
+      captions.src = base + '.vtt';
+      video.append(captions);
+    }
+    video.play().catch(() => {}); // Native controls remain available.
+  });
+}
+
+// Keep the published totals in the HTML and animate each visible row once.
+const stats = document.querySelector('.overview dl');
+if (stats && 'IntersectionObserver' in window) {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const numbers = new Intl.NumberFormat('en-US');
+  const observer = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      const item = entry.target;
+      observer.unobserve(item);
+      if (reduced.matches) continue;
+
+      const value = item.querySelector('dd');
+      const total = value.textContent;
+      const match = total.match(/^([\d,]+)(.*)$/);
+      if (!match) continue;
+      const end = Number(match[1].replaceAll(',', ''));
+      const suffix = match[2]; // Keep M+ and + DC visible throughout.
+      const start = performance.now();
+      value.setAttribute('aria-label', total);
+      item.classList.add('entered');
+      function count(now) {
+        const progress = Math.max(0, (now - start) / 1400);
+        if (progress >= 1 || reduced.matches) {
+          value.textContent = total;
+          value.removeAttribute('aria-label');
+          return;
+        }
+        const eased = 1 - (1 - progress) ** 3;
+        value.textContent = numbers.format(Math.floor(end * eased)) + suffix;
+        requestAnimationFrame(count);
+      }
+      count(start);
+    }
+  });
+  for (const item of stats.children) observer.observe(item);
+}

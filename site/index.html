@@ -3,25 +3,191 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>BenefitPredict · Marketplace plan and care cost estimates</title>
+    <title>BenefitPredict · Care prices and marketplace plans</title>
     <meta name="description" content="Compare marketplace plans and estimate procedure costs using published negotiated rates. Save a supported plan for quick offline estimates at the doctor’s office.">
     <link rel="canonical" href="https://benefitpredict.org/">
     <link rel="icon" href="./wa/king/mark.svg">
-    <link rel="stylesheet" href="./home.css?v=8755c26855">
-    <script defer src="./home.js?v=bb5e9b4252"></script>
+    <link rel="stylesheet" href="./home.css?v=e9695831eb">
+    <script defer src="./home.js?v=b1ec00fbd9"></script>
   </head>
   <body>
-    <header><div class="wrap bar">
-      <div class="brand"><img src="./wa/king/mark.svg" width="34" height="34" alt="">BenefitPredict</div>
-      <a href="https://github.com/timothycrosley/benefitpredict">Open source ↗</a>
+    <header>
+      <a id="enrollment-notice" href="#insurance" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5"/></svg>
+        <span>2027 open enrollment may still be available.</span>
+        <b>Compare plans for your household ↓</b>
+      </a>
+      <div class="wrap bar">
+      <a class="brand" href="./" aria-label="BenefitPredict home"><img src="./wa/king/mark.svg" width="34" height="34" alt="">BenefitPredict</a>
+      <nav aria-label="Main">
+        <a id="setup-link" href="#insurance"><span>Household &amp; </span>plans ↓</a>
+        <details id="household-menu" hidden>
+          <summary>Household</summary>
+          <div>
+            <strong>Edit a household member</strong>
+            <div id="household-members"></div>
+            <a href="#insurance">Set up a household or compare plans ↓</a>
+          </div>
+        </details>
+        <a class="source-link" href="https://github.com/timothycrosley/benefitpredict">Open source ↗</a>
+      </nav>
     </div></header>
     <main>
-      <div class="hero">
+      <section id="care" aria-label="Care price explorer" hidden>
+        <div class="explorer">
+          <h1>What care do you <em>need?</em></h1>
+          <p>Explore over <strong>245 million negotiated rates</strong>.<br>Filter by location and insurance plan.</p>
+          <form id="lookup" autocomplete="off">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+            <input id="procedure" type="search" aria-label="Search care or billing code" placeholder="Search care or billing code">
+            <button aria-label="Show matching care">→</button>
+            <div id="matches" hidden></div>
+          </form>
+          <div id="popular">
+            <button value="">All services</button><button value="73721">Knee MRI</button><button value="99213">Doctor visit</button><button value="85025">Blood count</button><button value="71046">Chest X-ray</button>
+          </div>
+          <div class="refine">
+            <select id="person" aria-label="Saved household or custom search" hidden></select>
+            <select id="price-type" aria-label="Price type"><option value="">Price type · Auto</option></select>
+            <select id="map-state" aria-label="State"></select>
+            <select id="map-county" aria-label="County"></select>
+            <div class="place">
+              <button id="where" aria-expanded="false" aria-controls="locations">ZIP or county</button>
+              <div id="locations" hidden>
+                <input type="search" id="area" placeholder="ZIP or county name" aria-label="ZIP or county name" autocomplete="off">
+                <div id="counties"></div>
+              </div>
+            </div>
+            <button id="plan" aria-haspopup="dialog" aria-controls="plan-picker">＋ Add plan</button>
+          </div>
+          <p id="context"></p>
+          <div id="result" aria-live="polite">
+            <div id="plan-visit" hidden></div>
+            <div id="caption">Loading published prices…</div>
+            <div id="plot" hidden>
+              <div class="values">
+                <button>Min<b></b></button><button><span id="middle">Median</span><b></b></button><button>Max<b></b></button>
+              </div>
+              <div class="scale" role="slider" tabindex="0" aria-label="Explore rates by price" aria-describedby="hint">
+                <div id="distribution"></div><div id="interval"></div><i></i><span id="marker" hidden></span>
+              </div>
+            </div>
+            <p id="hint">Select a price on the chart to find the closest rates.</p>
+            <p id="sample"></p>
+            <label id="benefit-field" hidden>Plan benefit <select id="care-benefit"></select></label>
+            <p id="share-note" hidden></p>
+            <p id="scope-note"></p>
+            <a id="county-link" hidden>Open the county calculator →</a>
+          </div>
+          <a id="household-link" hidden>Open my household calculator →</a>
+          <a id="compare-household" href="#insurance">
+            <span><b>What might care cost?</b> Estimate your household’s costs for the year, then check your share whenever you need care.</span>
+            <span>Compare plans ↓</span>
+          </a>
+          <section id="local-comparison" aria-label="Local price comparison" hidden></section>
+          <div class="map-header">
+            <button id="map-toggle" aria-controls="price-view" aria-expanded="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15m6-12v15"/></svg>
+              <span>Show map</span>
+            </button>
+          </div>
+          <section id="price-view" aria-label="Map of published prices" hidden>
+            <div class="map-fields">
+              <select id="map-point" aria-label="Filter provider list by map area"></select>
+            </div>
+            <div id="price-legend" role="group" aria-label="Price types"></div>
+            <svg id="national-map" hidden role="img" aria-label="US price ranges. Choose a state or open the comparison list below." viewBox="0 0 620 340"></svg>
+            <div id="map-canvas" hidden>
+              <svg id="rate-map" role="img" aria-label="Matching prices by area. Use the area list to select a marker." viewBox="0 0 640 335"></svg>
+            </div>
+            <button id="map-focus" type="button" hidden></button>
+            <p id="map-status" role="status"></p>
+            <p id="map-note"></p>
+          </section>
+          <button id="map-back" hidden>← United States</button>
+          <div id="quotes" role="group" aria-label="Explore published prices"></div>
+          <section id="options" hidden aria-label="Provider prices">
+            <div class="list-tools">
+              <h2 id="provider-label">Provider examples</h2>
+              <select id="order" aria-label="Order provider prices">
+                <option value="low">Lowest first</option>
+                <option value="high">Highest first</option>
+                <option value="near">Closest to estimate</option>
+              </select>
+            </div>
+            <p id="network-help" hidden>Open a price to see your estimated share or mark a place out of network.</p>
+            <input type="search" id="provider-filter" placeholder="Filter by provider, city or network" aria-label="Filter by provider, city or network" autocomplete="off">
+            <div id="providers"></div>
+            <button id="more-rates">Show more rates ↓</button>
+          </section>
+          <dialog id="plan-picker" aria-labelledby="plan-heading">
+            <button id="plan-close" aria-label="Close plan picker">×</button>
+            <h2 id="plan-heading">Find your plan</h2>
+            <div id="plan-location">
+              <p>Marketplace plans vary by county. Find yours to see local plans and prices.</p>
+              <input id="plan-place" type="search" placeholder="ZIP or county name" aria-label="Plan ZIP or county name" autocomplete="off">
+              <select id="plan-state" aria-label="Filter counties by state"></select>
+            </div>
+            <div id="plan-controls" hidden>
+              <button id="plan-change"></button>
+              <div id="plan-fields">
+                <input id="plan-search" type="search" placeholder="Insurer, plan name or ID" aria-label="Search by insurer, plan name or ID" autocomplete="off">
+                <div class="plan-filters">
+                  <select id="plan-issuer" aria-label="Filter by insurer"></select>
+                  <select id="plan-year" aria-label="Filter by plan year"></select>
+                  <select id="plan-metal" aria-label="Filter by metal tier"></select>
+                </div>
+                <label><input type="checkbox" id="plan-priced"> Only plans with prices</label>
+                <p id="plan-for"></p>
+              </div>
+              <button id="plan-clear" hidden>Remove plan filter</button>
+              <button id="plan-retry" hidden>Retry</button>
+            </div>
+            <div class="plan-summary">
+              <span id="plan-status" role="status"></span>
+              <button id="plan-reset" hidden>Reset filters</button>
+            </div>
+            <div id="plan-results"></div>
+          </dialog>
+          <dialog id="rate-detail" aria-labelledby="rate-heading">
+            <button id="dismiss" aria-label="Close rate details">×</button>
+            <p id="rate-service"></p>
+            <p id="rate-summary"></p>
+            <h2 id="rate-heading"></h2>
+            <p id="rate-location"></p>
+            <div id="rate-price"></div>
+            <div id="rate-unit"></div>
+            <section id="member-quote" hidden>
+              <div id="member-amount" aria-live="polite"></div>
+              <p id="member-rule"></p>
+              <button type="button" id="change-benefit">Change plan benefit</button>
+              <label><input id="outside" type="checkbox"> Treat this place as out of network</label>
+            </section>
+            <p id="rate-source"></p>
+            <p id="rate-caution"></p>
+            <div id="rate-references"></div>
+            <p class="caution">The posted price is before insurance. A published rate does not confirm that the provider offers the service. Check availability, network and additional fees.</p>
+            <button id="compare-rate"></button>
+          </dialog>
+          <details id="method"><summary>How prices are calculated</summary>
+            <p><b>National totals.</b> The 574 million published amounts include negotiated rates, fee schedules, facility charges and derived estimates. One disclosure record can contain several amounts. The chart shows just the selected price type.</p>
+            <p><b>Reading the chart.</b> Min and max are the lowest and highest matching amounts. The middle value (Estimate or Median) is the median of all matching amounts. The median reflects published prices. It does not account for how often patients receive each service. The chart uses a logarithmic scale to keep widely different prices visible.</p>
+            <p><b>Local comparisons.</b> For a single code, we compare negotiated rates within the same county, network, billing role and available modifier and date information. We use the largest group with at least five practices reporting one clear price each. We show two examples near the lower and upper quartiles when the higher price is at least 20% greater. These examples do not predict savings.</p>
+            <p><b>Comparing locations.</b> Auto picks one price type separately for the US, each state, county and plan. It tries negotiated rates first, then fee schedules, facility charges and derived estimates. Select a price type to compare the same kind of price across locations. Washington includes only amounts marked negotiated.</p>
+            <p><b>Dates and networks.</b> Without a plan filter, the range can include networks from both 2026 and 2027. Choosing a plan uses its year to find the matching network. The published amounts may be older. Plans that share a network don’t multiply its prices. An inferred match is a likely link between a plan and a network. Confirm participation with the insurer.</p>
+            <p><b>Map and examples.</b> The provider list and map may show a sample. Filtering those examples leaves the full range unchanged. Pins show approximate areas. Confirm the office address with the provider. An unmarked area may still have prices. The overview map uses simplified 2025 Census boundaries.</p>
+            <p><b>Your share.</b> Choose a saved household member with a supported plan to estimate one billing unit at each price. Each estimate starts from that member’s saved spending, or $0 if none was entered. Check the benefit category before relying on the estimate. The chart assumes in-network care. Marking a place out of network models the full listed amount for that member’s examples. Actual charges may differ, and other services or facility fees can add to the bill.</p>
+            <a href="./sources/">View sources →</a>
+          </details>
+        </div>
+      </section>
+      <div class="hero" id="insurance" tabindex="-1">
         <div class="wrap intro">
           <div class="copy">
           <p class="kicker">US health insurance marketplace</p>
-          <h1>What could your care cost?</h1>
-          <p>Compare marketplace plans for the year. Save your plan to your phone for <b>quick cost estimates, even offline</b> at the doctor’s office.</p>
+          <h2>Set up household insurance or shop for plans</h2>
+          <p>Compare marketplace plans for the year. Save a supported plan to your phone for <b>quick cost estimates, even offline</b> at the doctor’s office.</p>
+          <a id="local-setup" hidden></a>
           <div id="resume" hidden></div>
           <div id="filter" hidden>
             <label for="search">Find your state or ZIP code</label>
@@ -30,8 +196,20 @@
           </div>
           <details class="offline">
             <summary><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M12 6v8m-3-3 3 3 3-3m-4 7h2"/></svg>How to use BenefitPredict offline</summary>
-            <p><b>In Washington</b>, select a plan while connected. On the plan overview, choose <b>Save for offline use</b> to save estimates and care maps for one person or your whole household. Reopen the same county in this browser. New workplace rate lookups need internet.</p>
-            <p>In other states, choose your state and county, open the <b>Estimate</b> tab, then pick a plan. Where available, expand <b>Use this plan offline</b> to save it on your device or download a file.</p>
+            <p>While online, choose your state and county and select a plan. Save it on the device you’ll bring to your appointment.</p>
+            <p><b>Most states</b> · On the <b>Estimate</b> tab, expand <b>Use this plan offline</b> where available. Save the plan on this device or download a file to import on your phone.</p>
+            <p><b>Washington</b> · On the plan overview, choose <b>Save for offline use</b> to save estimates and care maps for one person or your whole household. Reopen the same county in this browser. New workplace rate lookups need internet.</p>
+            <div class="tutorials" hidden>
+              <b>Watch iPhone setup in Washington</b>
+              <details name="iphone-setup" hidden>
+                <summary>Start on your iPhone <small>0:56</small></summary>
+                <video controls playsinline preload="none" aria-label="Save a plan in Safari on iPhone" data-clip="iPhone-only"></video>
+              </details>
+              <details name="iphone-setup" hidden>
+                <summary>Transfer from a computer by QR code <small>1:26</small></summary>
+                <video controls playsinline preload="none" aria-label="Scan QR codes to transfer a plan to iPhone" data-clip="Computer-to-iPhone"></video>
+              </details>
+            </div>
             <p>At your appointment, search by procedure name or billing code. Your phone can estimate your share from saved prices and plan rules without a connection. Where plan rules are missing, you can still see available provider prices. Save again to refresh prices.</p>
             <a href="./offline/">Open saved plans or import a file →</a>
           </details>
@@ -127,14 +305,14 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 4 18 4 18 0V5M3 12c0 4 18 4 18 0"/></svg>
               Free, independent and open source
             </h2>
-            <p>No ads, no tracking, no money from insurers or brokers. Our <a href="./sources/">transparency report</a> and <a href="https://github.com/timothycrosley/benefitpredict">source code</a> show how to reproduce the comparisons from public data.</p>
+            <p>No ads, no tracking, no money from insurers or brokers. Our <a href="./sources/">transparency report</a> and <a href="https://github.com/timothycrosley/benefitpredict">source code</a> show how we compare plans. You can also <a href="#data-exports">download the public data</a>.</p>
           </div>
           <div>
             <h2>
               <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v3"/></svg>
               Private calculations
             </h2>
-            <p>Calculations run in your browser. No account required. <a href="./terms.html">Privacy details</a> explain saved comparisons, shared links and hosting logs.</p>
+            <p>Calculations run in your browser without an account. This browser remembers household details and spending by default. Open Privacy in a county calculator to turn off saving and clear saved details. <a href="./terms.html">Privacy details</a> explain saved comparisons, shared links and hosting logs.</p>
           </div>
         </div>
       </section>
@@ -142,18 +320,37 @@
         <div class="wrap">
           <div class="data-heading"><h2>Public data at a glance</h2><a href="./sources/">Full data transparency →</a></div>
           <!-- overview -->
-<dl><div><dt>County areas</dt><dd>3,143</dd></div><div><dt>Marketplace plans</dt><dd>6,244</dd></div><div><dt>Plans with drug lists</dt><dd>5,452</dd></div><div><dt>Clinician listings</dt><dd>3,420,665</dd></div><div><dt>Pharmacy registrations</dt><dd>86,387</dd></div><div><dt>Billing codes with prices</dt><dd>20,742</dd></div></dl>
-<details><summary>What’s included in these counts?</summary><p>Each billing code counts once across all states, DC and available years. Prices depend on the plan, county and billing unit. <a href="https://github.com/timothycrosley/benefitpredict/blob/main/docs/pricing-breadth.md">See pricing coverage by state ↗</a></p><p>Each state contributes its displayed plan year (2026 or 2027). Plans are counted once per state, even when offered in several counties. Some plans require a personal quote.</p><p>Directory totals exclude Washington’s separate directories. 723,272 clinician listings and 36,289 pharmacy registrations have a match to at least one plan. Listings can repeat across locations. A missing match leaves participation unknown. <a href="https://github.com/timothycrosley/benefitpredict/blob/main/docs/us-coverage.md">Coverage report ↗</a></p></details>
+<dl><div><dt>Published price amounts</dt><dd>574M+</dd></div><div><dt>Codes in price downloads</dt><dd>20,742</dd></div><div><dt>County areas with prices</dt><dd>2,316</dd></div><div><dt>US coverage</dt><dd>50 + DC</dd></div><div><dt>Marketplace plans</dt><dd>6,244</dd></div><div><dt>Plans with drug lists</dt><dd>5,452</dd></div><div><dt>Clinician listings</dt><dd>3,420,665</dd></div><div><dt>Pharmacy registrations</dt><dd>86,387</dd></div></dl>
+<details><summary>What’s included in these counts?</summary><p>As of December 23, 2026, 2,316 of 3,143 county areas have published prices. The total includes negotiated rates, fee schedules, facility charges and derived estimates. A single record can contain several amounts.</p><p>The public downloads contain 20,742 distinct billing codes across all markets and years. The price explorer includes 19,805. The other 937 appear only in Washington and have no negotiated amounts in this release. <a href="https://github.com/timothycrosley/benefitpredict/blob/main/docs/pricing-breadth.md">See pricing coverage by state ↗</a></p><p>Of 5,384 listed 2027 plans, 3,474 have at least one local price somewhere they’re offered. This includes inferred network matches. A plan may have prices in one county or for one service only.</p><p>The plan total counts each plan once per state or DC in the year shown on the map. It includes 2026 reference plans and plans that require a personal quote. Drug list totals include partial and historical lists. 4,930 plans have complete 2027 lists.</p><p>Directory totals exclude Washington’s separate directories. 723,272 clinician listings and 36,289 pharmacy registrations have a match to at least one plan. Listings can repeat across locations. A missing match leaves participation unknown. <a href="https://github.com/timothycrosley/benefitpredict/blob/main/docs/us-coverage.md">Coverage report ↗</a></p></details>
         <!-- /overview -->
+          <div class="data-invite data-tools" id="data-exports">
+            <div>
+              <h3>Download the data</h3>
+              <p>In December 2026, we processed <b>over 2.9 TB of pricing data</b> from 12,363 files. The <a href="https://github.com/timothycrosley/benefitpredict/blob/main/docs/national-processing.md">processing notes ↗</a> explain how we turned those disclosures into searchable prices.</p>
+              <p>Browse Parquet files of plans, providers and prices for all 50 states and DC, plus a <a href="https://huggingface.co/datasets/benefitpredict/rates/tree/main/medicaid">Medicaid document directory ↗</a> for states outside Washington. Available years and services vary by state. The <a href="https://github.com/timothycrosley/benefitpredict/blob/main/docs/rates-dataset.md">dataset guide ↗</a> explains coverage and includes a sample SQL query.</p>
+            </div>
+            <a class="dataset-link" href="https://huggingface.co/datasets/benefitpredict/rates">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+              View on Hugging Face ↗
+            </a>
+          </div>
+          <div class="data-invite data-tools" id="ai-tools">
+            <div>
+              <h3>Explore plans and care costs with AI</h3>
+              <p>Compare plans, check drug coverage or look up local prices in all 50 states and DC. Share the <a href="./llms.txt">national llms.txt guide</a> with an assistant that can open links, or <a href="./ai/#local-mcp">connect your assistant to a local MCP server</a>.</p>
+              <p>Cloud assistants can see your questions and results. For private use, choose a local assistant and model with the server in offline mode.</p>
+            </div>
+            <a class="dataset-link" href="./ai/">AI setup and example prompts →</a>
+          </div>
           <div class="data-invite">
-            <p>We’re still collecting and checking data across the US. Coverage varies by state and county.</p>
+            <p>Know of a public price file, provider directory or plan document we’re missing?</p>
             <a href="https://github.com/timothycrosley/benefitpredict/issues/new?template=data-source.yml">Suggest a public data source on GitHub ↗</a>
           </div>
         </div>
       </section>
       <div class="wrap">
         <h2 id="title">Choose your state</h2>
-        <p class="note">Coverage varies by county. Drug list counts show how many plans have a complete list on file. A missing network match leaves participation unknown.</p>
+        <p class="note">Coverage varies by county. Drug list counts here show complete 2027 lists. Doctor and pharmacy matches come from directories. A published price alone doesn’t confirm network participation.</p>
         <p id="count" role="status"></p>
         <ul id="markets" aria-labelledby="title">
         <!-- states -->
@@ -161,26 +358,26 @@
         <li data-code="AK"><a href="./ak/"><strong>Alaska</strong><span>2027 premiums · 12 of 12 drug lists · Doctor and pharmacy matches</span></a></li>
         <li data-code="AZ"><a href="./az/"><strong>Arizona</strong><span>2027 premiums · 140 of 140 drug lists · Doctor and pharmacy matches</span></a></li>
         <li data-code="AR"><a href="./ar/"><strong>Arkansas</strong><span>2027 premiums · 38 of 38 drug lists · Doctor and pharmacy matches</span></a></li>
-        <li data-code="CA"><a href="./ca/"><strong>California</strong><span>2027 premiums · 157 of 213 drug lists · No verified network matches</span></a></li>
+        <li data-code="CA"><a href="./ca/"><strong>California</strong><span>2027 premiums · 157 of 213 drug lists · No verified doctor or pharmacy directory matches</span></a></li>
         <li data-code="CO"><a href="./co/"><strong>Colorado</strong><span>2027 · 148 plans · County estimates and personal quotes</span></a></li>
-        <li data-code="CT"><a href="./ct/"><strong>Connecticut</strong><span>2027 estimates · 2026 plans for reference</span></a></li>
+        <li data-code="CT" data-historical-prices><a href="./ct/"><strong>Connecticut</strong><span>2027 estimates · 2026 plans for reference · No prices linked to 2027 plans</span></a></li>
         <li data-code="DE"><a href="./de/"><strong>Delaware</strong><span>2027 premiums · 29 of 29 drug lists · Doctor and pharmacy matches</span></a></li>
-        <li data-code="DC"><a href="./dc/"><strong>District of Columbia</strong><span>2027 · CareFirst premiums · Kaiser estimates and quotes</span></a></li>
+        <li data-code="DC" data-historical-prices><a href="./dc/"><strong>District of Columbia</strong><span>2027 · CareFirst premiums · Kaiser estimates and quotes · No prices linked to 2027 plans</span></a></li>
         <li data-code="FL"><a href="./fl/"><strong>Florida</strong><span>2027 premiums · 373 of 373 drug lists · Doctor and pharmacy matches</span></a></li>
         <li data-code="GA"><a href="./ga/"><strong>Georgia</strong><span>2027 premiums · 216 of 216 drug lists · Doctor and pharmacy matches</span></a></li>
         <li data-code="HI"><a href="./hi/"><strong>Hawaii</strong><span>2027 premiums · 16 of 16 drug lists · Doctor matches</span></a></li>
         <li data-code="ID"><a href="./id/"><strong>Idaho</strong><span>2027 · 143 plans · Estimated premiums from state rate examples</span></a></li>
-        <li data-code="IL"><a href="./il/"><strong>Illinois</strong><span>2027 estimates · 2026 plans for reference</span></a></li>
+        <li data-code="IL" data-historical-prices><a href="./il/"><strong>Illinois</strong><span>2027 estimates · 2026 plans for reference · No prices linked to 2027 plans</span></a></li>
         <li data-code="IN"><a href="./in/"><strong>Indiana</strong><span>2027 premiums · 55 of 55 drug lists · Doctor and pharmacy matches</span></a></li>
         <li data-code="IA"><a href="./ia/"><strong>Iowa</strong><span>2027 premiums · 71 of 71 drug lists · Doctor and pharmacy matches</span></a></li>
         <li data-code="KS"><a href="./ks/"><strong>Kansas</strong><span>2027 premiums · 57 of 57 drug lists · Doctor and pharmacy matches</span></a></li>
-        <li data-code="KY"><a href="./ky/"><strong>Kentucky</strong><span>2027 estimates · 2026 plans for reference</span></a></li>
+        <li data-code="KY" data-historical-prices><a href="./ky/"><strong>Kentucky</strong><span>2027 estimates · 2026 plans for reference · No prices linked to 2027 plans</span></a></li>
         <li data-code="LA"><a href="./la/"><strong>Louisiana</strong><span>2027 premiums · 105 of 105 drug lists · Doctor and pharmacy matches</span></a></li>
-        <li data-code="ME"><a href="./me/"><strong>Maine</strong><span>2027 estimates · 2026 plans for reference</span></a></li>
-        <li data-code="MD"><a href="./md/"><strong>Maryland</strong><span>2027 premiums · 47 of 47 drug lists · No verified network matches</span></a></li>
-        <li data-code="MA"><a href="./ma/"><strong>Massachusetts</strong><span>2027 estimates · 2026 plans for reference</span></a></li>
+        <li data-code="ME" data-historical-prices><a href="./me/"><strong>Maine</strong><span>2027 estimates · 2026 plans for reference · No prices linked to 2027 plans</span></a></li>
+        <li data-code="MD" data-historical-prices><a href="./md/"><strong>Maryland</strong><span>2027 premiums · 47 of 47 drug lists · No verified doctor or pharmacy directory matches · No prices linked to 2027 plans</span></a></li>
+        <li data-code="MA" data-historical-prices><a href="./ma/"><strong>Massachusetts</strong><span>2027 estimates · 2026 plans for reference · No prices linked to 2027 plans</span></a></li>
         <li data-code="MI"><a href="./mi/"><strong>Michigan</strong><span>2027 premiums · 143 of 143 drug lists · Doctor and pharmacy matches</span></a></li>
-        <li data-code="MN"><a href="./mn/"><strong>Minnesota</strong><span>2027 estimates · 2026 plans for reference</span></a></li>
+        <li data-code="MN" data-historical-prices><a href="./mn/"><strong>Minnesota</strong><span>2027 estimates · 2026 plans for reference · No prices linked to 2027 plans</span></a></li>
         <li data-code="MS"><a href="./ms/"><strong>Mississippi</strong><span>2027 premiums · 43 of 43 drug lists · Doctor and pharmacy matches</span></a></li>
         <li data-code="MO"><a href="./mo/"><strong>Missouri</strong><span>2027 premiums · 98 of 98 drug lists · Doctor and pharmacy matches</span></a></li>
         <li data-code="MT"><a href="./mt/"><strong>Montana</strong><span>2027 premiums · 73 of 73 drug lists · Doctor and pharmacy matches</span></a></li>
@@ -188,7 +385,7 @@
         <li data-code="NV"><a href="./nv/"><strong>Nevada</strong><span>2027 premiums · 97 of 110 drug lists · Doctor and pharmacy matches</span></a></li>
         <li data-code="NH"><a href="./nh/"><strong>New Hampshire</strong><span>2027 premiums · 28 of 28 drug lists · Doctor and pharmacy matches</span></a></li>
         <li data-code="NJ"><a href="./nj/"><strong>New Jersey</strong><span>2027 premiums · 28 of 40 drug lists · Doctor and pharmacy matches</span></a></li>
-        <li data-code="NM"><a href="./nm/"><strong>New Mexico</strong><span>2027 estimates · 2026 plans for reference</span></a></li>
+        <li data-code="NM" data-historical-prices><a href="./nm/"><strong>New Mexico</strong><span>2027 estimates · 2026 plans for reference · No prices linked to 2027 plans</span></a></li>
         <li data-code="NY"><a href="./ny/"><strong>New York</strong><span>2027 household rates · County availability provisional</span></a></li>
         <li data-code="NC"><a href="./nc/"><strong>North Carolina</strong><span>2027 premiums · 251 of 251 drug lists · Doctor and pharmacy matches</span></a></li>
         <li data-code="ND"><a href="./nd/"><strong>North Dakota</strong><span>2027 premiums · 46 of 46 drug lists · Doctor and pharmacy matches</span></a></li>
@@ -202,8 +399,8 @@
         <li data-code="TN"><a href="./tn/"><strong>Tennessee</strong><span>2027 premiums · 176 of 176 drug lists · Doctor and pharmacy matches</span></a></li>
         <li data-code="TX"><a href="./tx/"><strong>Texas</strong><span>2027 premiums · 895 of 907 drug lists · Doctor and pharmacy matches</span></a></li>
         <li data-code="UT"><a href="./ut/"><strong>Utah</strong><span>2027 premiums · 49 of 49 drug lists · Doctor and pharmacy matches</span></a></li>
-        <li data-code="VT"><a href="./vt/"><strong>Vermont</strong><span>2027 household rates · Excludes catastrophic plans</span></a></li>
-        <li data-code="VA"><a href="./va/"><strong>Virginia</strong><span>2027 estimates · 2026 plans for reference</span></a></li>
+        <li data-code="VT" data-historical-prices><a href="./vt/"><strong>Vermont</strong><span>2027 household rates · Excludes catastrophic plans · No prices linked to 2027 plans</span></a></li>
+        <li data-code="VA" data-historical-prices><a href="./va/"><strong>Virginia</strong><span>2027 estimates · 2026 plans for reference · No prices linked to 2027 plans</span></a></li>
         <li data-code="WA"><a href="./wa/"><strong>Washington</strong><span>2027 plans, premiums and clinic prices · Washington calculator</span></a></li>
         <li data-code="WV"><a href="./wv/"><strong>West Virginia</strong><span>2027 premiums · 20 of 20 drug lists · Doctor and pharmacy matches</span></a></li>
         <li data-code="WI"><a href="./wi/"><strong>Wisconsin</strong><span>2027 premiums · 273 of 279 drug lists · Doctor and pharmacy matches</span></a></li>

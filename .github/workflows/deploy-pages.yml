@@ -51,7 +51,9 @@ jobs:
       - name: Rebuild the data transparency directory
         run: python3 scripts/source_directory.py
       - name: Check frozen snapshot, verify public R2 release and build Pages
-        run: python3 scripts/us_static_r2.py pack deploy --published
+        run: |
+          python3 -m scripts.care_publish --published
+          python3 scripts/us_static_r2.py pack deploy --published
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload static site artifact

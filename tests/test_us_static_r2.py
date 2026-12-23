@@ -20,6 +20,7 @@ def candidate():
             target = site / "us" / name
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(b"{}")
+        (site / "index.html").write_bytes(b"<body>")
         (site / "us/index.html").write_bytes(split.BODY)
         version, raw = split.manifest(site)
         split.stage(site, output, version, raw)
@@ -32,6 +33,7 @@ def test_split_keeps_modules_and_legacy_prices(candidate):
     assert (site / "us/index.html").read_bytes() == split.BODY
     pages = output / "pages/us"
     assert version in (pages / "index.html").read_text()
+    assert version in (pages.parent / "index.html").read_text()
     for name in ["places/groups.mjs", "rx/tiers.mjs", "data/states.json"]:
         assert (pages / name).is_file()
     for name in ["rx/2027/RI.json", "prices/index.json", "data/RI.json"]:

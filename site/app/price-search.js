@@ -1,5 +1,5 @@
 import { getProcedureInfo, parseCodeQuery, renderCodeClinics, searchIndex } from '../wa/king/code-lookup.js?v=cd3201b405';
-import { requestScope } from './releases.js?v=6483686ffb';
+import { requestScope } from './releases.js?v=ff26027fa4';
 
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const $ = id => document.getElementById(id);

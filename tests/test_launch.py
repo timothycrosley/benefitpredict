@@ -49,6 +49,17 @@ def test_state_map_and_totals():
         assert tiles(report).count(f'href="{url}"') == 1
 
 
+def test_homepage_pricing_snapshot():
+    pricing = Path("docs/pricing-breadth.md").read_text()
+    html = overview(Path("docs/us-coverage.md").read_text())
+    total = re.search(r"contain ([0-9,]+) distinct codes", pricing)[1]
+    linked, plans = re.search(r"([0-9,]+) of ([0-9,]+) listed 2027 plan IDs", pricing).groups()
+    assert f"Of {plans} listed 2027 plans, {linked} have at least one local price" in html
+    assert f"Codes in price downloads</dt><dd>{total}</dd>" in html
+    indexed, excluded = re.search(r"explorer includes ([0-9,]+)\. The other ([0-9,]+)", html).groups()
+    assert int(indexed.replace(",", "")) + int(excluded.replace(",", "")) == int(total.replace(",", ""))
+
+
 def test_cost_estimates_avoid_promises():
     county_slugs = {wa_county_slug(name) for name in COUNTIES}
     counties = [p for p in (SITE / "wa").glob("*/index.html") if p.parent.name in county_slugs]

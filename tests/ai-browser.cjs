@@ -9,7 +9,20 @@ const origin = process.env.TEST_ORIGIN || "http://127.0.0.1:8123";
     page.setDefaultTimeout(20000);
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.goto(origin + "/ai/");
+    await page.goto(origin + "/");
+    const tools = page.locator("#ai-tools");
+    assert.match(await tools.innerText(), /all 50 states and DC/);
+    assert.equal(await tools.locator('a[href$="llms.txt"]').getAttribute("href"), "./llms.txt");
+    const directory = await page.request.get(origin + "/llms.txt");
+    assert(directory.ok());
+    assert((await directory.text()).includes("/dc/llms.txt"));
+    await tools.locator('a[href$="#local-mcp"]').click();
+    await page.waitForURL(origin + "/ai/#local-mcp");
+    await page.locator('[data-ai-panel="local"]').waitFor({ state: "visible" });
+    assert(await page.locator("#local-mcp").evaluate(el => el.getBoundingClientRect().top < innerHeight));
+    await page.goBack();
+    await tools.locator(".dataset-link").click();
+    await page.waitForURL(origin + "/ai/");
     assert.equal(await page.locator("#ai-market option").count(), 52);
     for (const [state, route] of [
       ["wa", "/wa/king/"],

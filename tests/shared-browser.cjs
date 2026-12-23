@@ -388,6 +388,9 @@ async function exercise(browser) {
   assert.equal(await page.inputValue('#coveredAges'), '40, 9');
   await page.reload();
   await page.waitForSelector('#member-editor:visible');
+  // Reload restores the last edited person, including an unnamed dependent.
+  assert.equal(await page.inputValue('#person-age'), '9');
+  await page.locator('#people-tabs .person-tab').first().click();
   assert.equal(await page.inputValue('#person-name'), 'Local123');
   assert.equal(await page.inputValue('#income'), '48123');
   assert.equal(await page.inputValue('#coveredAges'), '40, 9');

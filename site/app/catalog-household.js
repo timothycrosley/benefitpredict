@@ -15,12 +15,13 @@ const label = (p, i) => p.name?.trim() || 'Person ' + (i + 1);
 // ages and coverage assignments together when a person is removed.
 export function catalogHousehold({ app, household, refresh, restore, customSize, showPlans, examples, applyCare, savedControls }) {
   $('privacy-controls').outerHTML = privacyControls({
-    description: 'Names, ages, income and coverage stay in this browser for this county.',
+    description: 'Names, ages, income, coverage and spending progress stay in this browser for this county.',
   });
   $('transfer-slot').outerHTML = transferPanel({
     automatic: true, description: 'Save household details for this county only. The file excludes estimates and bill details.',
   });
   const transfer = householdTransfer($('transfer-household'), app.launch);
+  let selectedPlan;
   let active = 0, people = [], key, temporary, market, busy = false;
   const input = id => $(id).dispatchEvent(new Event('input', { bubbles: true }));
   const ages = () => people.map(p => p.age);
@@ -30,7 +31,8 @@ export function catalogHousehold({ app, household, refresh, restore, customSize,
     if (!key || temporary || busy || !people.length || !ages().every(validAge)) return;
     try {
       writeHousehold(key, {
-        people: people.map(({ name, age, pregnant, choice }) => ({ name, age, pregnant, choice })),
+        selectedPlan, activeMember: active,
+        people: people.map(({ name, age, pregnant, choice, progressByYear }) => ({ name, age, pregnant, choice, progressByYear })),
         income: $('income').value, size: customSize() ? $('size').value : '',
       });
     } catch { $('saveStatus').textContent = 'Browser storage is unavailable.'; }
@@ -40,12 +42,14 @@ export function catalogHousehold({ app, household, refresh, restore, customSize,
     active = 0;
     transfer.reset();
     people = [];
+    selectedPlan = undefined;
     key = null;
     $('member-editor').hidden = $('household-bar').hidden = $('toggle-hero').hidden = true;
     $('modal').close();
   }
 
   async function open(state, county, preview) {
+    selectedPlan = undefined;
     market = state;
     temporary = preview;
     key = 'benefitpredict.household.' + state + '.' + county;
@@ -56,7 +60,12 @@ export function catalogHousehold({ app, household, refresh, restore, customSize,
       const data = JSON.parse(localStorage.getItem(key));
       if (!Array.isArray(data?.people) || !data.people.length || data.people.length > 99 ||
           !data.people.every(p => validAge(p?.age))) return;
+      const plan = data.selectedPlan;
+      if (plan?.kind === 'market' && typeof plan.id === 'string' && [2026, 2027].includes(plan.year))
+        selectedPlan = { kind: 'market', id: plan.id, year: plan.year, variant: plan.variant };
+      active = Number.isInteger(data.activeMember) && data.people[data.activeMember] ? data.activeMember : 0;
       people = data.people.map(p => ({
+        progressByYear: p.progressByYear && typeof p.progressByYear === 'object' ? p.progressByYear : {},
         age: p.age, name: typeof p.name === 'string' ? p.name.slice(0, 40) : '',
         choice: Object.hasOwn(labels, p.choice) ? p.choice : undefined,
         pregnant: ['now', 'ended'].includes(p.pregnant) ? p.pregnant : 'none',
@@ -68,7 +77,7 @@ export function catalogHousehold({ app, household, refresh, restore, customSize,
   function draw(members, records, year, federal) {
     if (!members || !members.length || !members.every(m => validAge(m.age))) return;
     people = members.map((member, i) => ({
-      ...member, id: 'member-' + i, name: people[i]?.name || '',
+      ...member, progressByYear: people[i]?.progressByYear || {}, id: 'member-' + i, name: people[i]?.name || '',
       pregnant: member.age >= 19 ? people[i]?.pregnant || 'none' : 'none',
       choice: records[i]?.choice,
     }));
@@ -117,6 +126,7 @@ export function catalogHousehold({ app, household, refresh, restore, customSize,
       if (index(id) < 0) return;
       active = index(id);
       refresh();
+      save();
       $('person-name').focus();
     },
     rename() { refresh(); save(); },
@@ -145,13 +155,20 @@ export function catalogHousehold({ app, household, refresh, restore, customSize,
   function privacy() {
     $('remember').checked = savingAllowed();
     $('saveLocal').hidden = !$('remember').checked;
-    if (!$('remember').checked) temporary = true;
+    if (!$('remember').checked) {
+      temporary = true;
+      selectedPlan = undefined;
+    }
     transfer.update();
     savedControls();
   }
   privacy();
   window.addEventListener('storage', e => {
     if (!e.key || e.key === OPT_OUT) privacy();
+    if (key && e.key === key && !temporary && savingAllowed()) {
+      temporary = true;
+      $('saveStatus').textContent = 'Household changed in another tab. Reload before saving more edits.';
+    }
   });
   bindPrivacy(() => {
     try {
@@ -223,5 +240,37 @@ export function catalogHousehold({ app, household, refresh, restore, customSize,
     } catch { $('market-help').textContent = 'Setup unavailable. You can still edit each person below.'; }
     finally { $('open-wizard').disabled = false; }
   };
-  return { draw, reset, open, clear() { if (key) localStorage.removeItem(key); } };
+  function selectPlan(id, year, variant) {
+    if (temporary || !savingAllowed()) return;
+    selectedPlan = { kind: 'market', id, year, variant };
+    save();
+  }
+  const picker = document.createElement('select');
+  picker.id = 'spending-member';
+  const field = document.createElement('label');
+  field.className = 'field';
+  field.append('Spending for', picker);
+  $('paid').closest('.field').before(field);
+  picker.onchange = () => {
+    active = Number(picker.value);
+    refresh();
+    save();
+  };
+  function spendingMember() {
+    const insured = people.filter(p => p.coverage === 'market');
+    const member = insured.includes(current()) ? current() : insured[0];
+    const options = insured.map(p => new Option(label(p,p.i), people.indexOf(p)));
+    if (options.length !== picker.length || options.some((o,i) =>
+        o.value !== picker.options[i].value || o.text !== picker.options[i].text))
+      picker.replaceChildren(...options);
+    picker.value = String(people.indexOf(member));
+    field.hidden = people.length < 2 || !member;
+    return member;
+  }
+  function clear() {
+    selectedPlan = undefined;
+    if (key) localStorage.removeItem(key);
+  }
+  return { draw, reset, open, selectPlan, spendingMember, save, clear,
+    savedPlan: year => selectedPlan?.year === year ? selectedPlan.id : null };
 }

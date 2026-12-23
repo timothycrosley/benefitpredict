@@ -13,6 +13,12 @@ function activate(id) {
   }
 }
 
+function openLocalSetup() {
+  activate(location.hash === "#local-mcp" ? "local" : "url");
+}
+openLocalSetup();
+window.addEventListener("hashchange", openLocalSetup);
+
 for (const tab of tabs) {
   tab.addEventListener("click", () => activate(tab.dataset.aiTab));
 }
@@ -41,7 +47,6 @@ for (const btn of document.querySelectorAll("[data-copy-target]")) {
   });
 }
 
-activate("url");
 for (const [index, tab] of tabs.entries()) {
   const id = tab.dataset.aiTab;
   const panel = panels.find((p) => p.dataset.aiPanel === id);

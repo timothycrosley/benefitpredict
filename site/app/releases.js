@@ -168,6 +168,20 @@ export function marketplaceRelease(fetchImpl = fetch) {
       data.columns.join(',') === COLUMNS && Object.keys(data.codes).length === entry.codes);
     return data;
   }
+  // The explorer can show all networks in a county before a plan is chosen.
+  async function procedure(state, code, signal) {
+    const info = await index(state, signal);
+    if (!Object.hasOwn(info.codes, code)) return { providers: [], rows: [] };
+    const { entry } = await manifest(state, signal);
+    const prefix = entry.prices.slice(0, -10);
+    const [count, digest] = info.tables.providers;
+    const [providers, rows] = await Promise.all([
+      read(prefix + 'providers.json.gz', digest, signal),
+      procedureRows(info, code, (name, hash) => read(prefix + name + '.json.gz', hash, signal, 'procedure')),
+    ]);
+    check(Array.isArray(providers) && providers.length === count && count > 0);
+    return { providers, rows };
+  }
   async function lookup({ state, county, year, planId, code, zip }, signal) {
     const data = await catalog(state, signal);
     const { key, catalog: book } = countyCatalog(data, state, county, year);
@@ -186,12 +200,8 @@ export function marketplaceRelease(fetchImpl = fetch) {
     const plans = await table('plans', info.tables.plans);
     if (!plans.some(p => p.county === county && p.plan_id === planId && p.year === year && p.network))
       return { code, found: false, reason: 'no-network' };
-    const [providers, rows] = await Promise.all([
-      table('providers', info.tables.providers),
-      procedureRows(info, code, (name, digest) =>
-        read(entry.prices.slice(0, -10) + name + '.json.gz', digest, signal, 'procedure')),
-    ]);
+    const { providers, rows } = await procedure(state, code, signal);
     return joinPrices({ plans, providers, rows, county, planId, year, code, catalogKey: key });
   }
-  return { select, manifest, catalog, index, lookup };
+  return { select, manifest, catalog, index, lookup, procedure };
 }

@@ -19,7 +19,7 @@ function background(code) {
   return backgrounds.get(code);
 }
 
-export function drawCounty(svg, border, points, code) {
+export function drawCounty(svg, border, points, code, layers = background(code)) {
   svg.replaceChildren();
   const lat = points.map((p) => p[0]);
   // Keep Aleutian locations on the same side of the date line.
@@ -128,11 +128,15 @@ export function drawCounty(svg, border, points, code) {
       const price = dot.dataset.amount;
       if (!price) continue;
       const [x, y] = screen(point);
-      const width = price.length * font * 0.62 + 12;
+      const caption = dot.dataset.place ? dot.dataset.place + ' · ' + price : price;
+      const width = caption.length * font * 0.62 + 12;
       if (x < 0 || y < 0 || x > 640 || y > 335) continue;
-      for (const direction of [-1, 1]) {
-        const top = y + direction * (font * 0.75 + 15) - font * 0.75;
-        const left = x - width / 2;
+      const offsets = [[0, -1], [0, 1]];
+      if (dot.dataset.place) offsets.push([-1, 0], [1, 0], [-1,-1], [1,-1], [-1,1], [1,1]);
+      for (const [dx, dy] of offsets) {
+        const top = y + dy * (font * 0.75 + 15) - font * 0.75;
+        const center = x + dx * (width / 2 + 15);
+        const left = center - width / 2;
         if (
           left < 3 ||
           left + width > 637 ||
@@ -141,10 +145,13 @@ export function drawCounty(svg, border, points, code) {
           busy.some(([l, t, r, b]) => l < left + width && r > left && t < top + font * 1.5 && b > top)
         )
           continue;
+        if (dx) shape('line', {x1:x, y1:y, x2:x+dx*18, y2:top+font*.75, stroke:'#074e49', 'stroke-width':2}, labels);
         const badge = shape('g', { class: 'mapPrice' }, labels);
         shape('rect', { x: left, y: top, width, height: font * 1.5, rx: 6, fill: '#074e49' }, badge);
-        shape('text', { x, y: top + font * 0.75, 'font-size': font }, badge).textContent = price;
+        shape('text', { x:center, y: top + font * 0.75, 'font-size': font }, badge).textContent = caption;
         badge.onclick = dot.onclick;
+        badge.onpointerenter = dot.onpointerenter;
+        badge.onpointerleave = dot.onpointerleave;
         busy.push([left - 3, top - 3, left + width + 3, top + font * 1.5 + 3]);
         break;
       }
@@ -226,7 +233,7 @@ export function drawCounty(svg, border, points, code) {
     drag = null;
   };
   render();
-  background(code).then((data) => {
+  Promise.resolve(layers).then((data) => {
     if (layer.parentNode !== svg) return;
     if (data) paint(data);
     controls.lastElementChild.textContent = data

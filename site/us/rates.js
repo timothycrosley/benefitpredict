@@ -482,7 +482,7 @@ function groupSearch(fips, matches, use, quote, data) {
     if (!mapBox.hidden && !draw) {
       mapBox.textContent = 'Loading county map…';
       try {
-        const [m, geography] = await Promise.all([import('./price-map.js?v=e91d7a969e'), load('maps/' + fips)]);
+        const [m, geography] = await Promise.all([import('./price-map.js?v=9deb24a213'), load('maps/' + fips)]);
         draw = m.priceMap(mapBox, geography, reset, money, readOnly ? 'reference' : 'price', data.inpatientVerified, fips);
       } catch {
         mapBox.textContent = 'Map unavailable. Search by ZIP above or close and reopen the map to retry.';
