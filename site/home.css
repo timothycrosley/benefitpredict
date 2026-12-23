@@ -503,3 +503,11 @@ h1 { text-wrap: balance; }
   #compare-household {display:block;text-align:center;padding:12px;text-wrap:balance}
   #compare-household span:last-child {display:inline-block;margin-top:9px;padding:8px 16px}
 }
+
+.tutorials { margin: 16px 0; padding: 14px; border-radius: 12px; background: var(--tint); }
+.tutorials > b { display: block; margin-bottom: 6px; }
+.tutorials details { border-top: 1px solid var(--line); }
+.tutorials summary small { margin-left: auto; color: var(--muted); }
+.offline .tutorials summary::after { content: "▶"; font-size: .8rem; }
+.offline .tutorials details[open] summary::after { content: "−"; }
+.tutorials video { display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: 8px; background: #072e34; margin-bottom: 10px; }

@@ -197,3 +197,37 @@ async function showSaved() {
 }
 window.addEventListener('storage', showSaved);
 window.addEventListener('pageshow', showSaved);
+
+// Check availability only after the visitor opens the written instructions.
+const offlineHelp = document.querySelector('.offline');
+for (const video of offlineHelp.querySelectorAll('video[data-clip]')) {
+  const row = video.closest('details');
+  const base = './tutorials/' + video.dataset.clip;
+  const format = video.canPlayType('video/mp4; codecs="avc1.64001f"') ? 'mp4' : 'webm';
+  const url = base + '.' + format;
+  offlineHelp.addEventListener('toggle', async () => {
+    if (!offlineHelp.open) {
+      video.pause();
+    } else if (row.hidden) {
+      try {
+        const response = await fetch(url, { method: 'HEAD' });
+        if (response.ok && response.headers.get('content-type')?.startsWith('video/' + format)) {
+          row.hidden = row.parentElement.hidden = false;
+        }
+      } catch { /* Written instructions work without media. */ }
+    }
+  });
+  row.addEventListener('toggle', () => {
+    if (!row.open || !offlineHelp.open) return video.pause();
+    if (!video.src) {
+      video.src = url;
+      const captions = document.createElement('track');
+      captions.kind = 'captions';
+      captions.srclang = 'en';
+      captions.label = 'English';
+      captions.src = base + '.vtt';
+      video.append(captions);
+    }
+    video.play().catch(() => {}); // Native controls remain available.
+  });
+}
