@@ -1,10 +1,11 @@
+import { staticData } from './static-data.mjs?v=723789dc03';
 import { distanceFields } from '../app/directory.js?v=3d8dafae8a';
 
 // ZIP centers are estimates. Never send a typed ZIP or a search term to a server.
 let cached;
 function centers(county) {
   if (cached?.county !== county) {
-    const request = fetch('./places/centers/' + county + '.json')
+    const request = staticData('places/centers/' + county + '.json')
       .then((r) => {
         if (!r.ok) throw new Error('Missing ZIP centers');
         return r.json();

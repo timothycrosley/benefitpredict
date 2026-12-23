@@ -115,10 +115,7 @@ def _refresh_version_hashes() -> None:
     site = SITE_WA.parent
     assets = sorted([
         *SITE_WA.rglob("*"), *(site / "app").glob("*.js"),
-        *((site / "us" / file) for file in (
-            "index.html", "national.js", "household.js", "clinic.js", "compare.mjs", "standards.js", "benchmarks.mjs",
-            "price-map.js", "medicaid.mjs", "eligibility.mjs", "rx.js", "rates.js", "places.js", "distance.mjs",
-        )),
+        site / "us/index.html", *(site / "us").glob("*.js"), *(site / "us").glob("*.mjs"),
     ])
     for _ in range(16):
         changed = False
@@ -292,7 +289,7 @@ def hydrate() -> None:
     print(f"Hydrated {len(missing)} files into {STAGE_DIR}")
 
 
-def serve(port: int = 8123, codes: Path | None = None) -> None:
+def serve(port: int = 8123, codes: Path | None = None, national: str | None = None) -> None:
     """Serve site/ locally and map /releases/<version>/WA/ -> build/wa-site-r2/WA/."""
     import functools
     from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -307,6 +304,18 @@ def serve(port: int = 8123, codes: Path | None = None) -> None:
     extras = {
         "/releases/medicare-2027.1/US/": (ROOT / "build/medicare-2027.1/US", r"(fees|care)\.json"),
     }
+    pages = ROOT / "site"
+    if national:
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", national):
+            raise ValueError("Invalid national build name")
+        root = ROOT / "build/us-static" / national
+        pages = root / "pages"
+        version, = (root / "r2/releases").iterdir()
+        if not re.fullmatch(r"us-static-[0-9a-f]{64}", version.name):
+            raise ValueError("Invalid static release")
+        extras[f"/releases/{version.name}/us/"] = (
+            version / "us", r"(?:basemaps|places|rx|prices|data)/(?:[\w-]+/)*[\w-]+\.json"
+        )
     if codes:
         extras["/releases/wa-2026.12.16.2/WA/"] = (
             codes, r"(index|[a-z-]+/(plans|part-[a-p]))\.json\.gz"
@@ -358,7 +367,7 @@ def serve(port: int = 8123, codes: Path | None = None) -> None:
             return super().do_GET()
 
     print(f"Serving http://127.0.0.1:{port}/ (with local {prefix})", flush=True)
-    ThreadingHTTPServer(("127.0.0.1", port), functools.partial(Handler, directory=str(ROOT / "site"))).serve_forever()
+    ThreadingHTTPServer(("127.0.0.1", port), functools.partial(Handler, directory=str(pages))).serve_forever()
 
 
 def main() -> None:
@@ -372,6 +381,7 @@ def main() -> None:
     sub.add_parser("hydrate")
     p_srv = sub.add_parser("serve")
     p_srv.add_argument("--port", type=int, default=8123)
+    p_srv.add_argument("--national", help="Serve a verified build/us-static candidate")
     p_srv.add_argument("--codes", type=Path, help="Local wa-2026.12.16.2 public website directory")
     args = ap.parse_args()
     if args.cmd == "pack":
@@ -383,7 +393,7 @@ def main() -> None:
     elif args.cmd == "hydrate":
         hydrate()
     elif args.cmd == "serve":
-        serve(args.port, args.codes)
+        serve(args.port, args.codes, args.national)
 
 
 if __name__ == "__main__":

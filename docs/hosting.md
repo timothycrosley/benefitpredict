@@ -1,6 +1,6 @@
 # Publishing during the data freeze
 
-The launch snapshot is close to the GitHub Pages size limit. Keep new datasets, rate refreshes and generated import caches out of the repository and the published site. UI and documentation changes can ship independently. The national import is paused. The Washington review workflow is manual and produces downloadable artifacts only.
+The frozen checkout includes the old launch snapshot. The Pages workflow packages a smaller site after checking the public R2 release. Keep new datasets, rate refreshes and generated import caches out of the repository and the published site. UI and documentation changes can ship independently. The national import is paused. The Washington review workflow is manual and produces downloadable artifacts only.
 
 Run `python3 scripts/check_pages.py` with Python 3.11 or newer from the repository root. The same check runs on pull requests and after the source index rebuild before Pages upload.
 
@@ -8,10 +8,74 @@ Run `python3 scripts/check_pages.py` with Python 3.11 or newer from the reposito
 - The project budget is 1,068,000,000 bytes of files, just above the last successful snapshot. It is a stopgap. GitHub documents a 1 GB site limit and a soft monthly bandwidth limit of 100 GB. The local check cannot guarantee that GitHub will accept an artifact.
 - If the check fails, review the affected files before publishing. Keep candidate snapshots as temporary artifacts until the storage migration is tested.
 
-## Before changing hosting
+## National static release
 
-A Cloudflare proxy could reduce origin traffic. HTML and JSON require explicit cache rules. Keep short lifetimes for entry pages and changing JSON. Test HTTPS, custom-domain validation, cache invalidation and byte-range requests for Washington map tiles. A proxy does not reduce the size of the published site.
+Build the source directory before packing. Its scanner reads the national
+JSON and links to GitHub source files. The full checkout also supplies
+the audit scripts, test_launch.py map completeness checks, test_national.py
+county and formulary checks, state drug tests, national.test.mjs and
+national-browser.cjs. This keeps existing tests and the source directory
+independent of new R2 downloads. The Git checkout remains large.
 
-For a durable fix, publish immutable, versioned snapshots in object storage such as R2. Keep a small release manifest in Git. Validate checksums and the county, ZIP, mapping and offline workflows against a staging domain before switching the manifest. Retain the prior snapshot for rollback. Keep household details out of requests. Enable scheduled imports only after the new storage and release path are verified.
+| Data under site/us | JSON files on R2 | Bytes | Browser readers |
+| --- | ---: | ---: | --- |
+| basemaps | 3,104 | 142,487,684 | county-map.mjs draws Census layers for both map views |
+| places | 17,890 | 229,715,243 | places.js loads directories, distance.mjs and zip-picker.mjs load county ZIP centers |
+| rx | 375 | 76,204,276 | rx.js reads formularies, fill-price.mjs reads products, national.js reads retail references |
+| data | 1,735 | 352,064,338 | national.js loads the older catalog if the primary marketplace release cannot be verified |
+| prices | 13,902 | 156,790,019 | national.js, rates.js, standards.js and catalog-offline.js load examples, schedules and reference prices |
 
-See [GitHub Pages limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) and [Cloudflare cache defaults](https://developers.cloudflare.com/cache/concepts/default-cache-behavior/).
+Keep data/states.json, places/groups.mjs, places/facilities.mjs and
+rx/tiers.mjs on Pages. Washington PMTiles and range requests are unaffected.
+National county downloads include local price examples. They do not promise
+offline map, directory or formulary access. New and earlier catalogs share
+the R2 origin. The earlier catalog can cover a missing or invalid primary
+release but cannot protect an online visitor from a full R2 outage.
+A saved county copy remains available offline. Keep legacy schedules until
+replacement evidence covers the same estimates and offline workflows.
+
+### Build and verify
+
+Run from the repository root with the WA test cache and Playwright available.
+Use a fresh name for each build. These commands work without R2 credentials.
+
+```sh
+python3 scripts/us_static_r2.py pack review
+node tests/us-static-browser.cjs review
+python3 scripts/wa_site_r2.py serve --port 8123 --national review
+```
+
+Run the browser suites from .github/workflows/browser.yml against that server.
+The packer first enforces the frozen checkout checksum. Under
+`build/us-static/review/`, only `pages/` is for Pages.
+The sibling `r2/releases/us-static-<digest>/` contains the public JSON
+and a manifest. The digest is SHA-256 over the manifest bytes. Each entry
+records a byte count and SHA-256. Verification checks both inventories and
+every file against the source, including the calculator release pin.
+
+The calculator template carries the pin and county entry pages reuse its body.
+The browser requests immutable HTTPS URLs without credentials, referrer or
+redirects. The static files are verified at release time. The browser still
+verifies the primary marketplace catalog and code prices on each uncached
+load. Localhost uses the test server's release mirror. The smoke test
+intercepts both production origins and simulates failure of the primary catalog.
+
+### Publication and rollback
+
+After owner authorization, run the publisher with the shared R2 configuration.
+It conditions writes on absent keys, reads each object back, checks its
+contents and metadata, and writes the manifest last. Rerunning the command
+resumes an interrupted upload. Omit `--upload` for read-only bucket verification.
+
+```sh
+uv run --with boto3 python -m scripts.us_static_publish review --upload
+python3 scripts/us_static_r2.py verify review --published
+```
+
+The deploy job requires the public manifest to match the locally generated
+one and checks CORS, MIME type and immutable caching. It needs no R2 keys.
+Keep prior objects for cached clients. For a site rollback, redeploy the
+previous verified Pages artifact or revert the migration on a reviewed branch
+and run the full pre-merge checks. The last bundled deployment was
+[run 51168722159](https://github.com/timothycrosley/benefitpredict/actions/runs/51168722159)
+from commit `d701a7bf0`. Do not remove the static release during rollback.

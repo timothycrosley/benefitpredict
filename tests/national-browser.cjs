@@ -366,7 +366,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     assert.match(await page.textContent('#directoryNote'), /does not confirm that every doctor/);
     assert.match(await page.textContent('#sites'), /listing this practice group/);
     assert.deepEqual(
-      urls.filter((u) => u.endsWith('/groups.json')).map((u) => new URL(u).pathname),
+      urls.filter((u) => u.endsWith('/groups.json')).map((u) => new URL(u).pathname.replace(/^\/releases\/us-static-[a-f0-9]{64}\//, '/')),
       ['/us/places/48201/groups.json'],
     );
     await audit();

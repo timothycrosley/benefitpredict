@@ -1,5 +1,6 @@
+import { staticData } from './static-data.mjs?v=723789dc03';
 import { exampleSources } from '../app/benchmarks.js?v=e0047e8257';
-import { distanceFilter, distanceLabel } from './distance.mjs?v=9678f6e1e2';
+import { distanceFilter, distanceLabel } from './distance.mjs?v=ecc22de711';
 import { groupRows } from './group-prices.mjs';
 import {
   applies,
@@ -37,7 +38,7 @@ export function serviceGroups(services) {
 }
 
 async function load(file) {
-  const response = await fetch('./prices/' + file + '.json');
+  const response = await staticData('prices/' + file + '.json');
   if (!response.ok) throw new Error('Rate reference unavailable');
   return response.json();
 }
@@ -481,7 +482,7 @@ function groupSearch(fips, matches, use, quote, data) {
     if (!mapBox.hidden && !draw) {
       mapBox.textContent = 'Loading county map…';
       try {
-        const [m, geography] = await Promise.all([import('./price-map.js?v=55309c9652'), load('maps/' + fips)]);
+        const [m, geography] = await Promise.all([import('./price-map.js?v=e91d7a969e'), load('maps/' + fips)]);
         draw = m.priceMap(mapBox, geography, reset, money, readOnly ? 'reference' : 'price', data.inpatientVerified, fips);
       } catch {
         mapBox.textContent = 'Map unavailable. Search by ZIP above or close and reopen the map to retry.';
