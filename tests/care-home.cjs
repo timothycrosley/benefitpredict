@@ -451,6 +451,33 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     assert.equal(await page.evaluate(k => localStorage.getItem(k), key),saved);
     assert.ok(await page.isVisible('#compare-household'));
     assert.equal(await page.locator('.values .share').count(),0);
+    // The plan service book treats a home sleep study as a diagnostic test.
+    await page.evaluate(k => localStorage.setItem(k,JSON.stringify({people:[{
+      name:'Riley',selectedPlan:{kind:'market',year:2026,id:'38498WA0320010'}
+    }]})),key);
+    await page.reload();
+    await page.waitForSelector('#context:text("Using saved plan")');
+    await page.fill('#procedure','95806');
+    await page.press('#procedure','Enter');
+    await page.waitForSelector('.values .share');
+    assert.equal(await page.inputValue('#care-benefit'),'xray');
+    await page.fill('#provider-filter','Optum Care Washington');
+    await page.click('#providers button:first-child');
+    assert.match(await page.innerText('#rate-location'),/Bothell/);
+    assert.equal(await page.innerText('#rate-price'),'$216.79');
+    assert.equal(await page.innerText('#member-amount'),'You pay ≈ $30');
+    await page.click('#change-benefit');
+    await page.selectOption('#care-benefit','specialist');
+    await page.waitForSelector('#share-note:text("Specialist")');
+    await page.fill('#procedure','Ozempic');
+    await page.click('#matches button:text("Ozempic 1 mg weekly")');
+    await page.waitForSelector('#plan-visit:visible');
+    assert.match(await page.innerText('#plan-visit'),/You pay ≈ .60/);
+    assert.ok(await page.isHidden('#plot'));
+    await page.click('#popular button[value="73721"]');
+    await page.waitForSelector('#plot:visible');
+    assert.ok(await page.isHidden('#plan-visit'));
+    assert.equal(await page.inputValue('#care-benefit'),'imaging');
     await page.evaluate(() => localStorage.setItem('benefitpredict.no_remember','1'));
     await page.reload();
     await page.waitForSelector('#plot:visible');

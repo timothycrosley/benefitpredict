@@ -1,12 +1,13 @@
-import { memberTerms } from './care-share.js?v=1fcb517575';
+import { memberTerms } from './care-share.js?v=30215d8626';
 import { waJson } from './wa/data-base.js?v=6d6d09de78';
 import { marketplaceRelease } from './app/releases.js?v=2725c542c5';
-import { hasSupplement } from './us/compare.mjs';
+import { hasSupplement, attachHistorical, attachRetail } from './us/compare.mjs';
 import { priceType, priceTypes } from './care-groups.js?v=bd24d6a997';
 import { staticURL } from './us/static-data.mjs?v=723789dc03';
 import { savingAllowed } from './app/privacy.js?v=297f80c86f';
 import { decode, storageKey } from './us/saved.mjs?v=4';
-import { quick } from './wa/king/examples.js?v=20261218t';
+import { quick, extraServices } from './wa/king/examples.js?v=8831ecc9ed';
+import { searchServices } from './wa/king/care-search.js?v=a5c820fc0e';
 
 export async function json(path) {
   const response = await fetch(new URL(staticURL(path + '.json'), new URL('./us/', location.href)));
@@ -80,7 +81,7 @@ export function households(areas, customized) {
       const selected = wa ? p.selectedPlan : (!p.choice || p.choice === 'market') && data.selectedPlan;
       const id = selected?.kind === 'market' && (!p.coverage || p.coverage === 'market') ? selected.id : null;
       profiles.push({ area, name: (p.name || 'Person ' + (i+1)) + ' · ' + label(area),
-        id, terms:id ? memberTerms(p,selected,people,wa) : undefined, year: selected?.year || data.year || 2027, active: p.id != null && p.id === data.activePersonId,
+        id, terms:id ? memberTerms(p,selected,people,wa,data.tier) : undefined, year: selected?.year || data.year || 2027, active: p.id != null && p.id === data.activePersonId,
         unavailable: !!selected && !id });
     }
     // A comparison shortlist isn't an enrollment or a per-person assignment.
@@ -121,7 +122,19 @@ async function washington(slug, id) {
     const all = [...networks.values()].flat();
     return plan => plan ? byPlan.get(plan) || [] : all;
   }
-  return { plans, async read(code, filter) {
+  let catalog;
+  async function careCatalog() {
+    const [care,cash] = await Promise.all([load('services'),waJson('data/cash-prices.json').catch(() => null)]);
+    for (const drug of care.drugs) {
+      if (!drug.cash && cash?.drugs?.[drug.id]) drug.cash = cash.drugs[drug.id].cash;
+    }
+    const items = [...care.services,...extraServices.filter(x => !care.services.some(s => s.id === x.id)),...care.drugs];
+    for (const it of items) {
+      if (it.id === 'freeze') it.name = 'Premalignant skin spot freeze';
+    }
+    return {facility:care.facility, search:q => searchServices(q,'',items,care.groups)};
+  }
+  return { plans, care:() => catalog ??= careCatalog().catch(() => null), async read(code, filter) {
     if (filter && filter !== 'negotiated') return () => null;
     if (!code) {
       const data = await ranges(id + '/all');
@@ -148,6 +161,17 @@ export async function county(area, zip) {
   const files = [region + '/' + directory[id][2]];
   if (hasSupplement(region)) files.push(region + '27/' + id);
   const books = await Promise.all(files.map(file => json('data/' + file)));
+  // Use the same supplementary benefits as the national bill calculator.
+  if (['IL','NM','KY','MN'].includes(region)) {
+    const history = await fetch('./us/standards/' + region + '2026.json')
+      .then(r => r.ok ? r.json() : null).catch(() => null);
+    for (const book of books) for (const plan of book.plans) attachHistorical(plan,history,book.year);
+  }
+  if (['FL','OH','AL','LA','MT','NC','NH','OK','TX','WY'].includes(region)) {
+    const retail = await json('rx/retail/' + region + '2027').catch(() => null);
+    for (const book of books) if (book.year === 2027 && (retail || region === 'OH'))
+      for (const plan of book.plans) attachRetail(plan,retail);
+  }
   const plans = books.flatMap(book => book.plans.filter(p => !zip || !p.zips || p.zips.includes(zip))
     .map(p => ({ ...p, year: book.year })));
   const data = await ranges(id + '/all');

@@ -589,3 +589,11 @@ h1 { text-wrap: balance; }
   .values button:last-child .share {margin-left:auto}
   #providers .with-share {max-width:38%;overflow-wrap:anywhere}
 }
+#benefit-field {display:flex;align-items:center;justify-content:center;gap:9px;margin:10px auto 5px;color:var(--mint);font-size:.87rem}
+#care-benefit {color:white;background:#104a43;border:1px solid #50807a;max-width:65%;padding:7px 10px;border-radius:12px;text-overflow:ellipsis}
+#plan-visit {margin:0 auto 16px;padding:16px;background:#104a43;border-radius:16px;border:1px solid #50807a}
+#plan-visit strong {color:var(--mint)}
+#plan-visit b {display:block;color:#ffcf83;font-size:1.65rem}
+#plan-visit p {margin:4px auto;font-size:.88rem}
+#care.visit-only :is(.map-header,#price-view,#map-back,#price-type) {display:none}
+#change-benefit {background:none;border:0;color:var(--mint);text-decoration:underline;padding:4px 0}

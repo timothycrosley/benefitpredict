@@ -13,7 +13,7 @@ test('prices are independent alternatives using saved balances for this member a
   const p = person(950);
   p.progressByYear[2026] = {paid:2500};
   const share = planShare(wa,memberTerms(p,plan,[p],true));
-  assert.deepEqual(share.estimate('73721',300),{owe:100,deductible:50,service:'Imaging'});
+  assert.deepEqual(share.estimate('73721',300),{owe:100,deductible:50,service:'Advanced imaging'});
   assert.equal(share.estimate('73721',300).owe,100);
   assert.equal(share.estimate('99213',90).owe,0);
   assert.equal(share.estimate('99213',90).owe,0);
@@ -38,4 +38,27 @@ test('national plan variants, exclusions and missing rules', () => {
   assert.equal(planShare(base,{variant:'unknown'}).estimate('99213',150),null);
   assert.equal(planShare(base).estimate('73721',350).owe,350);
   assert.equal(planShare(base).estimate('85025',150),null);
+});
+
+test('use explicit benefit mappings before code ranges and allow plan-specific corrections', () => {
+  const design = {...wa.designs.base,rules:{xray:{copay:30},specialist:{copay:55},pt:{copay:20}},visits:{pt:5}};
+  const plan = {...wa,designs:{base:design}};
+  const share = planShare(plan,{balances:[{visits:{pt:5}}]});
+  assert.equal(share.estimate('95806',216.79).owe,30);
+  assert.equal(share.estimate('95810',500).owe,30);
+  assert.equal(share.estimate('95806',216.79,'specialist').owe,55);
+  assert.equal(share.estimate('99395',150).owe,0);
+  assert.equal(share.estimate('97110',110).limit,true);
+  assert.equal(share.estimate('97110',110).owe,110);
+  assert.equal(share.estimate('J3391',9000),null);
+});
+
+test('price the visit and facility together without changing the single-code estimate', () => {
+  const design = {...wa.designs.base,rules:{surgery:{copay:50},facility:{copay:100}}};
+  const share = planShare({...wa,designs:{base:design}});
+  const item = {id:'example',benefit:'surgery',facility:'clinic',price:300};
+  const result = share.visit(item,{clinic:{typical:500}});
+  assert.equal(result.allowed,800);
+  assert.equal(result.owe,150);
+  assert.equal(share.estimate('10000',300,'surgery').owe,50);
 });

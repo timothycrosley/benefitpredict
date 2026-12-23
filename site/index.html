@@ -7,8 +7,8 @@
     <meta name="description" content="Compare marketplace plans and estimate procedure costs using published negotiated rates. Save a supported plan for quick offline estimates at the doctor’s office.">
     <link rel="canonical" href="https://benefitpredict.org/">
     <link rel="icon" href="./wa/king/mark.svg">
-    <link rel="stylesheet" href="./home.css?v=57b832adfe">
-    <script defer src="./home.js?v=15062dcb5d"></script>
+    <link rel="stylesheet" href="./home.css?v=2451131a3a">
+    <script defer src="./home.js?v=8372ed34d7"></script>
   </head>
   <body>
     <header>
@@ -54,6 +54,7 @@
           </div>
           <p id="context"></p>
           <div id="result" aria-live="polite">
+            <div id="plan-visit" hidden></div>
             <div id="caption">Loading negotiated prices…</div>
             <div id="plot" hidden>
               <div class="values">
@@ -65,6 +66,7 @@
             </div>
             <p id="hint">Select a price on the chart to find the closest rates.</p>
             <p id="sample"></p>
+            <label id="benefit-field" hidden>Plan benefit <select id="care-benefit"></select></label>
             <p id="share-note" hidden></p>
             <p id="scope-note"></p>
             <a id="county-link" hidden>Open the county calculator →</a>
@@ -149,6 +151,7 @@
             <section id="member-quote" hidden>
               <div id="member-amount" aria-live="polite"></div>
               <p id="member-rule"></p>
+              <button type="button" id="change-benefit">Change plan benefit</button>
               <label><input id="outside" type="checkbox"> Treat this place as out of network</label>
             </section>
             <p id="rate-source"></p>

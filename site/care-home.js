@@ -1,9 +1,9 @@
-import { planShare } from './care-share.js?v=1fcb517575';
+import { benefitKey, planShare } from './care-share.js?v=30215d8626';
 import { priceTypes, selectRanges } from './care-groups.js?v=bd24d6a997';
 import { planPicker, matchingAreas } from './care-plans.js?v=3e439d5bf1';
 import { careVocabulary } from './care-vocabulary.js?v=d97bec81f4';
-import { priceView } from './care-map.js?v=6c7c965c68';
-import { catalog, county, households, label, ranges, unpack } from './care-rates.js?v=6cf618396b';
+import { priceView } from './care-map.js?v=afa9d78abb';
+import { catalog, county, households, label, ranges, unpack } from './care-rates.js?v=f6ba413b0e';
 
 const $ = id => document.getElementById(id);
 const money = value => value.toLocaleString('en-US', {style:'currency', currency:'USD',
@@ -145,15 +145,15 @@ function explore(vocab, select, areas, locate) {
   const filter = $('provider-filter'), order = $('order'), dialog = $('rate-detail');
   // Network status is a local scenario for this member and billing location.
   // Absence from a price file never establishes out-of-network status.
-  let member, share;
+  let member, share, benefit;
   const outside = new Set();
   const place = row => JSON.stringify([row.state,row.name,row.city,row.network]);
   const outsidePlan = row => !row.schedule && outside.has(place(row));
   function quote(row) {
     if (!share) return null;
     if (outsidePlan(row)) return {owe:row.price, outside:true};
-    if (!['negotiated','fee'].includes(row.kind)) return null;
-    return share.estimate(row.code,row.price);
+    if (row.kind === 'derived') return null;
+    return share.estimate(row.code,row.price,benefit || (row.kind === 'facility' ? 'facility' : ''));
   }
   function priceLabel(row) {
     const result = quote(row);
@@ -165,7 +165,15 @@ function explore(vocab, select, areas, locate) {
     if (!share) return;
     const result = quote(row);
     $('member-amount').textContent = result ? 'You pay ≈ ' + money(result.owe) : 'Your share is unavailable';
-    $('member-rule').textContent = !result ? 'Check your plan’s benefit for this billing unit.' :
+    const change = $('change-benefit');
+    change.hidden = $('benefit-field').hidden;
+    change.onclick = () => {
+      dialog.close();
+      $('care-benefit').focus();
+    };
+    $('member-rule').textContent = !result ? (change.hidden ? 'Check your plan’s benefit for this billing unit.' :
+      'Choose how your plan bills this service to estimate your share.') :
+      result.limit ? result.service + ' · Saved visits have reached the plan limit.' :
       result.outside ? 'Full listed price for this out-of-network scenario. The provider may charge a different amount.' :
       result.excluded ? result.service + ' · Your plan lists this service as excluded.' :
       result.service + ' · Assumes in-network care. ' + money(result.deductible) + ' toward your deductible and ' +
@@ -345,6 +353,7 @@ function explore(vocab, select, areas, locate) {
     clear(area, region) {
       map.start(area, region);
       $('scope-note').textContent = '';
+      $('benefit-field').hidden = true;
       $('share-note').hidden = true;
       $('share-note').textContent = '';
       $('member-quote').hidden = true;
@@ -358,8 +367,9 @@ function explore(vocab, select, areas, locate) {
       $('quotes').inert = true;
     },
     empty:() => quotes.update([], 0),
-    show(result, base, local, code, regions, depth, requested, selectedPlan) {
+    show(result, base, local, code, regions, depth, requested, selectedPlan, override) {
       const mixed = !code;
+      benefit = mixed ? '' : override || (result.kind === 'facility' ? 'facility' : benefitKey(code));
       if (member !== requested) outside.clear();
       member = requested;
       share = selectedPlan && requested.terms ? planShare(selectedPlan, requested.terms) : null;
@@ -378,23 +388,32 @@ function explore(vocab, select, areas, locate) {
         const note = $('share-note');
         note.hidden = false;
         $('network-help').hidden = !data.rows.some(row => !row.schedule);
-        const median = !mixed && ['negotiated','fee'].includes(data.kind) && share.estimate(code,data.median);
+        if (!mixed && data.kind !== 'derived' && share.options.length) {
+          $('benefit-field').hidden = false;
+          const select = $('care-benefit');
+          select.replaceChildren(new Option('Choose benefit…',''),
+            ...share.options.map(([key,label]) => new Option(label,key)));
+          select.value = share.options.some(([key]) => key === benefit) ? benefit : '';
+        }
+        const median = !mixed && data.kind !== 'derived' && share.estimate(code,data.median,benefit);
         if (median) {
           const rates = [data.min,data.median,data.max];
           chart.querySelectorAll('button').forEach((button,i) => {
-            const estimate = share.estimate(code,rates[i]);
+            const estimate = share.estimate(code,rates[i],benefit);
             const line = element('span','You pay ≈ ' + money(estimate.owe));
             line.className = 'share';
             button.append(line);
           });
           const progress = (share.paid || share.family) ? money(share.paid) + ' paid · ' + money(share.met) + ' deductible met' :
             'Assumes $0 spent this year';
-          note.textContent = median.excluded ? median.service + ' · Plan excludes this benefit. Full price shown.' :
+          note.textContent = median.limit ? median.service + ' · Visit limit reached. Full price shown.' :
+            median.excluded ? median.service + ' · Plan excludes this benefit. Full price shown.' :
             median.service + ' · In-network estimate · ' + progress +
               (share.family ? ' · Includes family balances.' : '.');
         } else {
           note.textContent = mixed ? 'Choose one service to estimate your share with this plan.' :
-            'Your share is unavailable for this billing unit. Check the benefit with your plan.';
+            data.kind !== 'derived' && share.options.length ? 'Choose how your plan bills this service to estimate your share.' :
+            'No share estimate is available for these prices.';
         }
       }
       $('options').hidden = false;
@@ -449,7 +468,35 @@ export async function start({loadAreas, customized}) {
     if (query.area && $('result').getBoundingClientRect().top < 0)
       document.querySelector('.refine').scrollIntoView({block:'start'});
   });
-  let custom = {};
+  let custom = {}, care, item, override;
+  $('care-benefit').onchange = () => {
+    override = $('care-benefit').value;
+    item = null;
+    update();
+  };
+  function showVisit(selected) {
+    const result = planShare(selected,profile.terms).visit(item,care.facility);
+    const panel = $('plan-visit');
+    panel.hidden = false;
+    panel.replaceChildren(element('strong',item.name + ' · Plan calculator'));
+    if (!result) {
+      panel.append(element('p','No estimate is available for this service.'));
+      return;
+    }
+    panel.append(element('p','Estimated price ' + money(result.allowed) + ' per ' + (item.per || 'service')),
+      element('b','You pay ≈ ' + money(result.owe)));
+    const notes = ['Typical in-network estimate', money(result.deductible) + ' toward your deductible'];
+    if (result.claims.length > 1) notes.push(result.claims.length + ' billing components');
+    if (result.claims.some(c => c.why === 'visitLimit')) notes.push('Visit limit reached');
+    if (result.found?.out) notes.push('Outside the plan’s drug list');
+    if (result.found?.tier) notes.push('Drug tier ' + result.found.tier);
+    if (result.found?.pa) notes.push('Prior approval required');
+    if (result.found?.st) notes.push('Step therapy');
+    if (result.found?.ql) notes.push('Quantity limit');
+    if (result.found && result.found.tier == null && !result.found.out) notes.push('Confirm drug coverage and tier');
+    panel.append(element('p',notes.join(' · ')));
+    if (item.note) panel.append(element('p',item.note));
+  }
   const kind = $('price-type');
   for (const [value,label] of Object.entries(priceTypes)) kind.add(new Option(label,value));
   kind.onchange = update;
@@ -476,7 +523,10 @@ export async function start({loadAreas, customized}) {
   async function update() {
     const current = ++revision;
     const filter = kind.value;
-    const service = code ? title(code) : 'All services';
+    const service = code ? title(code) : item?.name || 'All services';
+    $('plan-visit').hidden = true;
+    $('plan-visit').replaceChildren();
+    $('care').classList.toggle('visit-only', Boolean(item && !code));
     const missing = 'No matching prices. Try another price type, service, location or plan.';
     delete $('care').dataset.kind;
     const requested = profile || custom;
@@ -494,7 +544,7 @@ export async function start({loadAreas, customized}) {
     $('sample').textContent = 'Checking prices…';
     $('plot').style.visibility = 'hidden';
     try {
-      const [tables, book] = await Promise.all([ranges(code || 'all').catch(() => null), market]);
+      const [tables, book] = await Promise.all([item && !code ? null : ranges(code || 'all').catch(() => null), market]);
       const regions = tables && selectRanges(tables,filter);
       if (revision !== current) return;
       if (!regions && !area) return unavailable('Price ranges unavailable. Choose a county for local prices or try again.');
@@ -523,6 +573,16 @@ export async function start({loadAreas, customized}) {
           'Using saved household location · ' + label(area);
         if (requested.unavailable || (requested.id && !selected))
           return empty('Saved plan unavailable here. Choose a custom search to explore other plans.');
+        if (item && selected && profile?.terms) {
+          showVisit(selected);
+          if (!code) {
+            view.empty();
+            $('plot').hidden = true;
+            $('caption').textContent = '';
+            $('sample').textContent = 'Plan estimate only · ' + label(area);
+            return;
+          }
+        }
         const read = await book.read(code,filter);
         if (revision !== current) return;
         if (selected?.evidence && selected.evidence !== 'exact')
@@ -540,7 +600,7 @@ export async function start({loadAreas, customized}) {
       if (local?.kind !== data.kind) local = data;
       $('caption').textContent = service + ' · ' + priceTypes[data.kind];
       $('care').dataset.kind = data.kind;
-      view.show(data, base, local, code, regions, depth, requested, selected);
+      view.show(data, base, local, code, regions, depth, requested, selected, override);
       if (code) {
         const info = vocab.info(code);
         $('scope-note').textContent = [info.unit && 'Billing unit · ' + info.unit, info.summary].filter(Boolean).join(' — ');
@@ -563,12 +623,14 @@ export async function start({loadAreas, customized}) {
       unavailable('Prices could not load.');
     }
   }
-  function select(next) {
+  function select(next, service = null) {
     close();
+    item = service;
+    override = item?.benefit;
     code = next;
-    input.value = code ? quickNames.get(code) || title(code).split(' · ')[0] : '';
+    input.value = item?.name || (code ? quickNames.get(code) || title(code).split(' · ')[0] : '');
     if ($('matches').contains(document.activeElement)) input.focus({preventScroll:true});
-    for (const b of $('popular').children) b.setAttribute('aria-pressed', b.value === code);
+    for (const b of $('popular').children) b.setAttribute('aria-pressed', !item && b.value === code);
     update();
   }
   function suggest() {
@@ -576,14 +638,21 @@ export async function start({loadAreas, customized}) {
     if (!normalize(input.value)) return;
     const box = $('matches');
     box.replaceChildren();
-    for (const entry of vocab.search(input.value)) {
-      choice(box,entry.title,() => select(entry.code));
+    const entries = vocab.search(input.value);
+    const services = care?.search(input.value).slice(0,5) || [];
+    const addCode = entry => choice(box,entry.title,() => select(entry.code));
+    if (entries.length && (normalize(entries[0].code) === normalize(input.value) ||
+        !services.some(s => normalize(s.name).startsWith(normalize(input.value))))) addCode(entries.shift());
+    for (const service of services) {
+      const single = service.codes?.length === 1 ? service.codes[0] : '';
+      choice(box, service.name + ' · Plan estimate', () => select(vocab.supports(single) ? single : '',service));
     }
+    entries.forEach(addCode);
     if (!box.children.length) box.textContent = 'No match. Try a billing code or one of the examples.';
     box.hidden = false;
   }
   input.oninput = () => {
-    if (!input.value && code) select('');
+    if (!input.value && (code || item)) select('');
     else suggest();
   };
   input.onclick = () => { input.select(); suggest(); };
@@ -604,6 +673,11 @@ export async function start({loadAreas, customized}) {
   function locate(existing) {
     close();
     const query = profile || custom;
+    if (item) {
+      input.value = code ? title(code).split(' · ')[0] : '';
+      for (const b of $('popular').children) b.setAttribute('aria-pressed',b.value === code);
+    }
+    care = item = override = null;
     area = query.area;
     const setup = $('local-setup');
     setup.hidden = !area && !query.state;
@@ -618,6 +692,13 @@ export async function start({loadAreas, customized}) {
     plan.removeAttribute('title');
     plan.removeAttribute('aria-label');
     market = existing || (area && county(area,query.zip));
+    if (profile?.terms && area?.[0].startsWith('wa/')) {
+      market.then(book => book.care()).then(catalog => {
+        if (profile !== query) return;
+        care = catalog;
+        if (!$('matches').hidden && document.activeElement === input) suggest();
+      }).catch(() => {});
+    }
     update();
   }
   function useCustom(query, existing) {
@@ -677,7 +758,7 @@ export async function start({loadAreas, customized}) {
     if (!e.key || e.key.startsWith('benefitpredict.')) restore();
   });
   window.addEventListener('pageshow', e => { if (e.persisted) restore(); });
-  for (const b of $('popular').children) b.setAttribute('aria-pressed', b.value === code);
+  for (const b of $('popular').children) b.setAttribute('aria-pressed', !item && b.value === code);
   restore();
   if (!location.hash && document.activeElement === document.body) {
     input.focus({preventScroll:true});
