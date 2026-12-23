@@ -327,3 +327,39 @@ h1 { text-wrap: balance; }
 @media(prefers-reduced-motion:reduce) {
   #quotes button.out {display:none}
 }
+
+#care #map-toggle,#care .mapTools button,#care .map-fields select {
+  color:#ccfff0;border:1px solid #50807a;background:#103e3b;border-radius:12px;padding:9px 12px;
+  font-size:.86rem;min-height:40px;min-width:0;max-width:100%;text-overflow:ellipsis}
+#care #map-toggle {display:flex;align-items:center;gap:7px;border-radius:24px;margin-left:auto}
+#map-toggle svg {width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}
+#care #map-toggle[aria-expanded=true],#care .mapTools button:enabled:hover {background:var(--mint);color:#083c35}
+#price-view {margin:14px auto}
+.map-fields {display:flex;gap:8px;flex-wrap:wrap}
+.map-fields select {flex:1 1 215px}
+#rate-map {display:block;width:100%;height:auto;margin:10px auto;border-radius:16px;
+  overflow:hidden;touch-action:none;cursor:grab;background:#c9e6f2}
+#rate-map:active {cursor:grabbing}
+.terrain,.towns {pointer-events:none}
+.terrain .land {fill:#f2f0e5;stroke:#c7d4cb;stroke-width:1}
+.terrain .county {fill:#dceede;stroke:#779f92;stroke-width:1.5}
+.terrain .roads {fill:none;stroke:white;stroke-width:2}
+.terrain .highways {fill:none;stroke:#fac478;stroke-width:2.5}
+.towns text {fill:#234941;stroke:#fff;stroke-width:4px;paint-order:stroke;stroke-linejoin:round;
+  text-anchor:middle;dominant-baseline:central;font-weight:600}
+.towns .mapPrice {pointer-events:all;cursor:pointer}
+.towns .mapPrice text {fill:white;stroke:none}
+#rate-map circle {cursor:pointer;stroke:white;stroke-width:2;fill:#087767}
+#rate-map circle:is(:hover,.picked) {fill:#ffb44d;stroke:#073936;stroke-width:3}
+.towns .mapPrice:hover rect {fill:#0a806c}
+.mapTools {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#care .mapTools button {min-width:40px;padding:6px 10px}
+#care .mapTools button:disabled {opacity:.55;cursor:default}
+.mapTools span {font-size:.75rem;margin-left:auto;color:#bad5d1}
+#map-status {color:#ffda9e;font-size:.93rem;margin:12px 0 4px}
+#map-note {font-size:.82rem;margin:0}
+@media(max-width:520px){
+  #care #order {max-width:none;width:100%}
+  #care #map-toggle {font-size:.8rem}
+  .mapTools span {font-size:.68rem}
+}

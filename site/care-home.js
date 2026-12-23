@@ -1,4 +1,5 @@
-import { catalog, county, households, label, rates, starter, summary } from './care-rates.js?v=c8ae9a8e80';
+import { priceView } from './care-map.js?v=74ec6e9066';
+import { catalog, county, households, label, rates, starter, summary } from './care-rates.js?v=ab1af48b63';
 
 const $ = id => document.getElementById(id);
 const money = value => value.toLocaleString('en-US', {style:'currency', currency:'USD',
@@ -90,10 +91,17 @@ function motion() {
   $('care').addEventListener('pointerleave', move);
 }
 
-function explore(title, select) {
+function explore(title, select, areas) {
   const chart = $('plot'), scale = chart.querySelector('.scale');
   const filter = $('provider-filter'), order = $('order'), dialog = $('rate-detail');
   let data, fraction, low, high, target, selected, cursor, limit;
+  const map = priceView(areas, money, row => {
+    selected = row;
+    limit = 5;
+    if (row) setCursor(row);
+    mark(row);
+    list();
+  }, mark);
   const prompt = 'Select a price on the chart to find the closest rates.';
   function mark(row) {
     $('marker').hidden = !row;
@@ -126,12 +134,13 @@ function explore(title, select) {
     if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close();
   };
 
-  function list() {
+  function list(updateMap = false) {
     const q = normalize(filter.value);
     const filtered = data.rows.filter(row => !q ||
       normalize([row.name,placeName(row),row.network,row.postal].join(' ')).includes(q));
     // Collapse identical visible entries only in the list, never the distribution.
-    const unique = new Map(filtered.map(row => [rowKey(row),row]));
+    if (updateMap) map.update(filtered);
+    const unique = new Map(map.filter(filtered).map(row => [rowKey(row),row]));
     if (selected && unique.has(rowKey(selected))) unique.set(rowKey(selected),selected);
     const matches = [...unique.values()];
     if (order.value === 'high') matches.reverse();
@@ -148,14 +157,14 @@ function explore(title, select) {
       button.append(label,element('b',money(row.price)));
       button.classList.toggle('picked',row === selected);
       button.setAttribute('aria-haspopup','dialog');
-      button.onpointerenter = button.onfocus = () => mark(row);
-      button.onpointerleave = button.onblur = () => mark(selected);
+      button.onpointerenter = button.onfocus = () => { mark(row); map.hover(row); };
+      button.onpointerleave = button.onblur = () => { mark(selected); map.hover(); };
       button.onclick = () => inspect(row);
       providers.append(button);
     }
     $('more-rates').hidden = matches.length <= limit;
   }
-  filter.oninput = () => { limit = 5; list(); };
+  filter.oninput = () => { limit = 5; selected = null; mark(null); list(true); };
   $('more-rates').onclick = () => {
     const first = limit;
     limit += 10;
@@ -172,7 +181,11 @@ function explore(title, select) {
     target = row.price;
     order.value = sort;
     order.options[2].textContent = 'Near ' + money(target);
-    filter.value = '';
+    if (filter.value) {
+      filter.value = '';
+      map.update(data.rows);
+    }
+    map.unselect(row);
     limit = 5;
     setCursor(row);
     mark(row);
@@ -213,11 +226,12 @@ function explore(title, select) {
   motion();
   return {
     clear() {
+      map.clear();
       $('options').hidden = true;
       if (dialog.open) dialog.close();
       scatter([],title,inspect);
     },
-    show(result, base, local, filtered, mixed) {
+    show(result, base, local, filtered, mixed, area) {
       data = result;
       low = Math.min(data.min, base?.min ?? data.min, local.min);
       high = Math.max(data.max, base?.max ?? data.max, local.max);
@@ -227,6 +241,8 @@ function explore(title, select) {
       plot(data,fraction);
       $('options').hidden = false;
       filter.value = '';
+      map.start(area);
+      map.update(data.rows);
       order.value = 'low';
       order.onchange();
       const count = Math.min(data.rows.length, filtered ? 6 : data === base ? 12 : 10);
@@ -264,7 +280,7 @@ export async function start({loadAreas, customized}) {
   const items = Object.entries(index.codes).filter(([code]) => /^\d{5}$/.test(code));
   const title = code => code === '99213' ? 'Doctor visit · 99213' : index.codes[code][1];
   let code = '73721', profiles, profile, area, market, revision = 0;
-  const view = explore(title,select);
+  const view = explore(title,select,areas);
   let custom = {}, browsing = true;
   function close() {
     $('matches').hidden = $('locations').hidden = true;
@@ -324,7 +340,7 @@ export async function start({loadAreas, customized}) {
       }
       if (!data) return empty('No matching negotiated prices. Try another service, location or plan.');
       const mixed = browsing && !area ? examples(items,groups,index.codes) : null;
-      view.show(data, base, local, !!requested.id, mixed);
+      view.show(data, base, local, !!requested.id, mixed, area);
       $('sample').textContent = data.sorted.length.toLocaleString('en-US') +
         (data.sorted.length === 1 ? ' rate' : ' rates') + ' · ' + (area ? label(area) : 'Multi-state sample') +
         ' · Before insurance';

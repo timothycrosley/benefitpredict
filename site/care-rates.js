@@ -24,13 +24,13 @@ const sample = [
 ];
 export async function starter() {
   const files = await Promise.allSettled(sample.map(async ([path,state,network]) =>
-    ({ records: await prices(path), state, network })));
+    ({ records: await prices(path), state, network, county: path.slice(-5) })));
   return files.flatMap(f => f.value || []);
 }
 
 export function rates(groups, code, codes) {
-  return groups.flatMap(({records,state,network}) => groupRows(records, code, codes).map(row => ({
-    ...row, price: row.price / 100, state, network, code,
+  return groups.flatMap(({records,state,network,county}) => groupRows(records, code, codes).map(row => ({
+    ...row, price: row.price / 100, state, network, county, code,
   })));
 }
 
