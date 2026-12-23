@@ -1,12 +1,14 @@
-"""Run downstream practice pricing and prepare complete private state candidates.
+"""Prepare private state candidates or build the expanded lookup from a verified baseline.
 
-This command does not publish. Use --follow for the single active normalization
-batch. An incomplete or failed file remains visible in the progress report.
+Use --follow for the original estimator normalization batch. Use --lookup-reader
+on the retained December inputs for the full search release. Neither mode publishes.
 """
 
 import argparse
 import json
 import re
+import subprocess
+import sys
 import time
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -86,7 +88,33 @@ def run(follow):
         time.sleep(90)
 
 
+def lookup(reader):
+    """Run each bounded phase separately so its memory is returned to the OS."""
+    if not reader.is_file():
+        raise FileNotFoundError(reader)
+    for module, *options in [
+        ("national_breadth",),
+        ("broad_roster",),
+        ("broad_roster", "--reader", str(reader.resolve())),
+        ("broad_release",),
+        ("broad_web",),
+        ("broad_verify",),
+        ("broad_coverage",),
+    ]:
+        subprocess.run(
+            [sys.executable, "-B", "-m", "scripts." + module, *options], check=True
+        )
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--follow", action="store_true")
-    run(parser.parse_args().follow)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--follow", action="store_true")
+    mode.add_argument(
+        "--lookup-reader", type=Path, help="Path to benefitpredict-breadth"
+    )
+    args = parser.parse_args()
+    if args.lookup_reader:
+        lookup(args.lookup_reader)
+    else:
+        run(args.follow)

@@ -10,11 +10,17 @@ Compare Marketplace plan terms, look up insurer-disclosed amounts and find Medic
 
 ## Marketplace coverage outside Washington
 
-The files cover 3,104 county or equivalent areas across 50 markets. The 2027 catalogs contain 123,693 county and plan combinations. Of those, 54,720 have at least one local price with an accepted network link. That includes inferred links. Another 35,948 lack an accepted network link and 33,025 have a link without a qualifying local price. An absent price is unknown. These counts do not measure enrollment or guarantee a price for a particular service.
+The files cover 3,104 county or equivalent areas across 50 markets. The 2027 catalogs contain 123,693 county and plan combinations. Of those, 57,407 have at least one local price with an accepted network link. That includes inferred links. Another 35,948 lack an accepted network link and 30,338 have a link without a qualifying local price. An absent price is unknown. These counts do not measure enrollment or guarantee a price for a particular service.
 
 - CT, IL, KY, MA, ME, MN, NM and VA have only 2026 catalogs in this release.
 - DC, MD and VT have 2027 plan rows but no matching 2027 local price evidence. Their tables include historical evidence.
-- The other 39 markets have some 2027 price evidence. The number of distinct billing codes per market ranges from 4 to 85 across all years. Washington uses a separate, broader code set.
+- The other 39 markets have some 2027 price evidence. Across all available years, the 50 markets range from 114 to 17,249 distinct billing codes. New Jersey has prices in only one county.
+
+### December 23 expansion
+
+All 51 markets together contain 20,742 distinct billing codes and 548,324,303 practice price rows across all available years. Each code is counted once nationwide. A row can contain multiple amounts. The new processing applies Washington’s specialty and setting rules beyond the household estimator examples, keeping the December 20 plan offerings and Washington’s December 16 tables unchanged. Look up individual codes rather than treating different codes in a category as interchangeable.
+
+[View pricing coverage by market](https://github.com/timothycrosley/benefitpredict/blob/main/docs/pricing-breadth.md), including the number of codes linked to at least one 2027 plan. A statewide count does not imply that a particular plan, county or provider has those prices.
 
 ### Joining the tables
 

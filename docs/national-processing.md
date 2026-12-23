@@ -2,7 +2,26 @@
 
 The current batch processes audited source archives in descending order of 2027 projected Marketplace member months per state. Each digest enters normalization once. Shared inputs are applied to each eligible market separately. The Washington release is preserved. This batch does not change the site, trigger a refresh or update a live release pointer.
 
-## Local processing
+## Expanded lookup release
+
+The December 23 [coverage report](pricing-breadth.md) describes the expansion from 85 estimator codes to a much broader lookup. The baseline steps below reproduce the original December 20 candidates. Stop using the baseline publisher once the lookup release is active. The expanded publisher refuses to replace an unexpected public revision.
+
+Use the verified project volume and retained December inputs. The full lookup runs locally. It needs the earlier handoff and candidate folders, the normalized tables, the registry, source inventories, descriptor scanner and the three public Washington tables from the pinned December release under `compact/broad-20261223/published-WA`. It requires the local release environment, including the offline PyArrow environment for tiny tables. With the volume and free space checks complete, build `benefitpredict-breadth` using the locked Rust manifest with its Cargo target directory on the data SSD. Run the following from the project root.
+
+```bash
+.venv/bin/python -B -m scripts.national_pipeline --lookup-reader /mnt/benefitpredict/cache/broad-cargo/release/benefitpredict-breadth
+```
+
+* `national_breadth` verifies county, plan and network routing. It limits each disclosure to its accepted plan counties. The manifest pins 10,399 unique source files.
+* `broad_roster` derives settings, modifiers and practitioner taxonomies from Washington’s rules. The streaming reader checks provider and rate groups within each file, including group zero. Duplicate roster members count once. Price bases remain separate. The input and rule hashes are tied to this release. Use fresh work and release directories when changing the rules, registry or inputs.
+* `broad_release` uses the existing network and county restrictions, including the California regions. It selects the newest disclosure for each unit, screens outliers and preserves all prior price rows and practice identifiers. The tables under `staging/broad-20261223/release` use the original schema, Zstandard and dictionary encoding. California’s three tables use 311 MB, Texas uses 43 MB and the earlier compact Washington build used about 60 MB. The website never downloads these tables.
+* `broad_web` produces the immutable state index, plan and directory tables and compressed price blocks from the sorted Parquet. In `blocks-1`, each code points to a display group. Each `parts` entry is a row count and block number. The block digest protects a JSON object keyed by exact code. The client reads one requested code from that object and checks its row count. Small codes can share a file. A single code is never split.
+* `broad_verify` compares every decompressed code and price with the Parquet in order, checks both companion tables and emits a local candidate bundle. `broad_coverage` calculates the table in the coverage report. For local browser verification, set `BP_RELEASE_MIRROR=/mnt/benefitpredict/staging` when running `tests/shared-browser.cjs` against the preview server. This extra path requires the verified mirror. CI runs the other shared scenarios without it.
+* Only after approval, `broad_publish --upload` writes immutable R2 objects and verifies each read-back. The bundle is last. `broad_hf --upload` requires matching R2 receipts and an exact public bundle before changing the public revision in one commit. It preserves all plan catalogs, the Washington tables, Medicaid and the private repository. `broad_hf --verify` compares the public inventory anonymously. The website must pin the same bundle digest and pass the complete pre-merge suite.
+
+These are release-specific tools. Keep scheduled refreshes paused.
+
+## Baseline processing
 
 Run modules from the project root with the project Python environment on the verified host. The storage guard verifies the project SSD and reserves scratch. Inputs under ignored build directories include the December 19 price audit, December 20 reconciliation, corrections and expansion review. Large results remain on the project SSD.
 
@@ -23,7 +42,7 @@ Use the county FIPS and provider ID to look up practice names and cities. Use co
 
 Run `scripts.national_publish ABSOLUTE_CANDIDATE_PATH` without an upload option for independent read-back. The verifier checks the input inventory, catalog links, source joins, provider keys, storage encoding, price order and all web rows. With publication authorization, `--upload` checks Pages, verifies private staging, creates immutable R2 objects, checks each remote body and writes the state index last. No site cutover occurs.
 
-## Public Hugging Face release
+## Original public Hugging Face release
 
 The [December release](https://huggingface.co/datasets/benefitpredict/rates/tree/2877ba590e1c6fde083f5aea45184802f3109763) adds 49 states and DC to the existing Washington repository. It includes the Medicaid document directory for those 50 markets. The [dataset guide](rates-dataset.md) describes the schemas, coverage gaps and an example query. Each state table has a separate viewer configuration. Washington keeps its original tables and viewer configurations.
 

@@ -121,9 +121,14 @@ def overview(report):
         f"<div><dt>{title}</dt><dd>{count(index):,}</dd></div>"
         for index, title in metrics
     )
+    stats += "<div><dt>Billing codes with prices</dt><dd>20,742</dd></div>"
     return (
         f"<dl>{stats}</dl>\n"
         "<details><summary>What’s included in these counts?</summary>"
+        "<p>Each billing code counts once across all states, DC and available years. "
+        "Prices depend on the plan, county and billing unit. "
+        '<a href="https://github.com/timothycrosley/benefitpredict/blob/main/docs/pricing-breadth.md">'
+        "See pricing coverage by state ↗</a></p>"
         "<p>Each state contributes its displayed plan year (2026 or 2027). "
         "Plans are counted once per state, even when offered in several counties. "
         "Some plans require a personal quote.</p>"
