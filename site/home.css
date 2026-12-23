@@ -220,11 +220,11 @@ h1 { text-wrap: balance; }
 .explorer em, #county-link, #method a {color:var(--mint)}
 .explorer p {color:#c0dcd7; margin:auto; text-wrap:balance}
 #care button,#care select {font:inherit; cursor:pointer}
-#lookup {display:flex; margin:32px auto 16px; align-items:center; padding:7px 8px 7px 22px;
+#lookup {display:flex; flex-wrap:wrap; margin:32px auto 16px; align-items:center; padding:7px 8px 7px 22px;
   background:white; border-radius:19px; max-width:610px; position:relative; box-shadow:0 12px 35px #001b1c55}
 #lookup svg {width:25px; fill:none; stroke:#28645f; stroke-width:2; flex:none}
 #care input {color:#123d38; color-scheme:light; background:white; min-width:0; width:100%; max-width:none}
-#procedure {font-size:1.22rem; border:none}
+#care #procedure {flex:1 1 0; font-size:1.22rem; border:none}
 #procedure:focus-visible {outline:none}
 #lookup:focus-within {box-shadow:0 0 0 3px #8ff5cb66,0 12px 35px #001b1c55}
 #lookup>button {background:var(--mint);border:none;border-radius:13px;color:#083c35;font-size:1.7rem;width:52px;height:52px;flex:none}
@@ -237,9 +237,11 @@ h1 { text-wrap: balance; }
 .refine select {text-overflow:ellipsis}
 .refine select:disabled {cursor:default; opacity:.75}
 .place {position:relative}
-#locations,#lookup #matches {z-index:3;position:absolute;top:calc(100% + 8px); left:50%; transform:translateX(-50%);width:100%;
+#locations {z-index:3;position:absolute;top:calc(100% + 8px); left:50%; transform:translateX(-50%);width:100%;
   max-height:300px;overflow:auto;text-align:left;background:white;color:#123d38;border-radius:15px;
   box-shadow:0 15px 40px #00181866;padding:10px; font-size:1rem}
+#lookup #matches {flex:0 0 100%;max-height:min(32vh,260px);overflow:auto;text-align:left;
+  padding:6px 0 0;margin-top:7px;border-top:1px solid #d0e2dd;color:#123d38}
 #locations {width:min(88vw,330px)}
 #counties button,#lookup #matches button {display:block; width:100%; padding:11px; text-align:left; background:white; border:0; border-radius:8px; color:#143e39}
 #counties button:hover,#lookup #matches button:hover {background:#def5ed}
@@ -260,6 +262,7 @@ h1 { text-wrap: balance; }
 #interval:before {left:-2px}
 #interval:after {right:-2px}
 .scale>i {left:var(--median);transform:translateX(-50%);bottom:-10px;width:18px;height:18px;border:3px solid #14413b;background:#ffcf83;border-radius:100%;box-shadow:0 0 15px #ffd186aa}
+#sample,#scope-note {max-width:none}
 #sample,#method {font-size:.875rem;color:#c0dcd7}
 #method summary {margin:auto;cursor:pointer;text-decoration:underline;text-underline-offset:4px}
 #method p {margin:12px auto}
@@ -283,7 +286,7 @@ h1 { text-wrap: balance; }
   #popular button {font-size:.78rem;padding:7px 9px}
   #popular {max-width:360px;margin:auto}
   #lookup {margin:22px auto 12px;padding-left:14px}
-  #procedure {font-size:1rem;padding:10px}
+  #care #procedure {font-size:1rem;padding:10px}
   #lookup>button {width:44px;height:44px}
   #result {margin-top:28px}
   #caption {font-size:.75rem}
@@ -296,12 +299,18 @@ h1 { text-wrap: balance; }
   #care * {animation:none!important;transition:none!important}
 }
 
-@media(min-width:941px) and (max-height:850px) {
-  #care {padding:36px 0}
-  .explorer h1 {font-size:3.75rem}
-  #lookup {margin-top:22px}
-  .refine {margin-top:18px}
-  #result {margin-top:22px}
+@media(min-width:760px) and (max-height:900px) {
+  #care {padding:clamp(18px,calc(15vh - 96px),36px) 0 36px}
+  .explorer h1 {font-size:clamp(3rem,7vh,3.75rem);margin-bottom:6px}
+  #lookup {margin:14px auto 10px;padding-block:4px}
+  .refine {margin-top:12px}
+  #result {margin-top:18px}
+  #caption {font-size:.8rem;letter-spacing:.025em}
+  .values {margin:8px auto 4px}
+  #care #compare-household {margin-top:10px;padding:9px 14px}
+  #care:has(#plan[title]) h1 + p {display:none}
+  #care #context:not(:empty) {margin-top:6px}
+  #care .explorer #context:not(:empty) + #result {margin-top:10px}
 }
 
 .values button {border:0;background:none;color:inherit;padding:0}
@@ -355,11 +364,13 @@ h1 { text-wrap: balance; }
 #rate-detail .caution {margin:18px auto;font-size:.9rem}
 #compare-rate {background:var(--mint);color:#072f30;padding:12px 18px;border:0;border-radius:12px}
 @media(max-width:1099px) {
-  #quotes {position:static;display:grid;grid-auto-columns:152px;pointer-events:auto;overflow:auto hidden;height:auto;gap:10px;margin:16px auto;max-width:610px;scroll-snap-type:x proximity}
-  #quotes button,#quotes button.right {position:static;width:152px;text-align:left;scroll-snap-align:start;
+  #quotes {position:static;display:grid;grid-auto-columns:190px;scrollbar-width:none;pointer-events:auto;overflow:auto hidden;height:auto;gap:10px;margin:16px auto;max-width:610px;scroll-snap-type:x proximity}
+  #quotes button,#quotes button.right {position:static;width:190px;text-align:left;scroll-snap-align:start;
     background:#0a3635;border-color:#34645f;animation:slide-in .55s ease-out calc(var(--wait) + var(--delay)) both;scale:1}
   @keyframes slide-in {from {opacity:0;transform:translateY(80%)}}
   @keyframes slide-out {to {opacity:0;transform:translateY(-110%) rotate(var(--tilt))}}
+  #quotes::-webkit-scrollbar {display:none}
+  #quotes :is(span,small) {white-space:normal;overflow-wrap:anywhere;line-height:1.25}
   #quotes button.out {animation:slide-out .48s ease-in var(--delay) both}
   #quotes button:is(:hover,:focus-visible) em {display:none}
   #quotes:empty {display:none}
@@ -444,11 +455,12 @@ h1 { text-wrap: balance; }
 .refine {scroll-margin-top:16px;align-items:center}
 #care .refine select {max-width:min(100%,205px)}
 .map-header {display:flex;align-items:center;gap:8px;max-width:610px;margin:auto}
-.map-header #hint {margin:0;min-width:0;white-space:normal;overflow-wrap:anywhere;text-align:left}
-/* Keep the map stationary as hovering or selecting a marker changes the hint. */
-.map-header:has(+ #price-view:not([hidden])) #hint {
-  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
-  line-height:1.35;height:2.7em;
+#care #sample button {background:none;border:0;color:var(--mint);text-decoration:underline;padding:4px 8px}
+#care #context:not(:empty) + #result {margin-top:16px}
+#care .refine select {field-sizing:content}
+@media(min-width:521px) {
+  #care .refine :is(select,button) {padding-inline:10px}
+  #care .refine :is(#map-state,#map-county) {max-width:155px}
 }
 .map-header #map-toggle {flex:none}
 #price-view {max-width:610px}
@@ -460,6 +472,15 @@ h1 { text-wrap: balance; }
 @media(max-width:520px) {
   #care .refine select:not(#person),.refine .place {width:calc(50% - 4px)}
   #where {width:100%}
+  #care .refine:has(#map-county:not([hidden])) :is(#where,#plan) {font-size:.85rem;padding-inline:6px;min-height:40px}
+  #care .refine #map-county:not([hidden]) {flex:1;width:auto;font-size:.85rem}
+  #care #map-county:not([hidden]) ~ .place {width:64px}
+  #care #map-county:not([hidden]) ~ #plan {width:108px}
+  #care #context:not(:empty) {font-size:.82rem;margin-top:7px}
+  #care:has(#plan[title]) h1 + p {display:none}
+  #care:has(#plan[title]) #lookup {margin-top:14px}
+  #care:has(#plan[title]) {padding-top:22px}
+  #care:has(#plan[title]) .refine {margin-top:14px}
   #care .refine select {padding-inline:8px}
 }
 
@@ -547,4 +568,4 @@ h1 { text-wrap: balance; }
 .tutorials summary small { margin-left: auto; color: var(--muted); }
 .offline .tutorials summary::after { content: "▶"; font-size: .8rem; }
 .offline .tutorials details[open] summary::after { content: "−"; }
-.tutorials video { display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: 8px; background: #072e34; margin-bottom: 10px; }
+.tutorials video:not([hidden]) { display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: 8px; background: #072e34; margin-bottom: 10px; }

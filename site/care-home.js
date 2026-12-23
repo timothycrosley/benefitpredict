@@ -1,8 +1,8 @@
 import { priceTypes, selectRanges } from './care-groups.js?v=bd24d6a997';
 import { planPicker, matchingAreas } from './care-plans.js?v=3e439d5bf1';
-import { careVocabulary } from './care-vocabulary.js?v=a27efc9949';
-import { priceView } from './care-map.js?v=754adbf216';
-import { catalog, county, households, label, ranges, unpack } from './care-rates.js?v=dc3a049f56';
+import { careVocabulary } from './care-vocabulary.js?v=d97bec81f4';
+import { priceView } from './care-map.js?v=2947992637';
+import { catalog, county, households, label, ranges, unpack } from './care-rates.js?v=1490ea37b5';
 
 const $ = id => document.getElementById(id);
 const money = value => value.toLocaleString('en-US', {style:'currency', currency:'USD',
@@ -22,6 +22,7 @@ function element(tag, text) {
   return node;
 }
 
+const quickNames = new Map([...$('popular').children].map(button => [button.value,button.textContent]));
 const placeName = row => [row.city, row.state].filter(Boolean).join(', ');
 const locationText = row => [placeName(row), row.postal].filter(Boolean).join(' ');
 const networkName = row => /^[a-f0-9]{20}$/.test(row.network) ? '' : row.network === 'uhc' ? 'UnitedHealthcare' : row.network;
@@ -35,8 +36,9 @@ function quoteField(title, inspect) {
   function add(row, slot, delay) {
     const node = document.createElement('button');
     node.type = 'button';
-    node.append(element('b',money(row.price)), element('span',title(row.code).split(' · ')[0]),
+    node.append(element('b',money(row.price)), element('span',quickNames.get(row.code) || title(row.code).split(' · ')[0]),
       element('small',placeName(row)), element('em',row.name + ' · ' + row.code));
+    node.title = title(row.code) + ' · ' + placeName(row);
     node.dataset.kind = row.kind;
     node.append(element('strong', priceTypes[row.kind]));
     node.setAttribute('aria-haspopup','dialog');
@@ -257,7 +259,7 @@ function explore(vocab, select, areas, locate) {
   order.onchange = () => {
     selected = null;
     target = data.median;
-    order.options[2].textContent = 'Closest to estimate';
+    order.options[2].textContent = 'Closest to ' + $('middle').textContent.toLowerCase();
     limit = 5;
     setCursor(data.rows[Math.floor(data.rows.length/2)]);
     mark(null);
@@ -300,10 +302,11 @@ function explore(vocab, select, areas, locate) {
       $('quotes').inert = true;
     },
     empty:() => quotes.update([], 0),
-    show(result, base, local, mixed, regions, depth) {
+    show(result, base, local, mixed, regions, depth, planSelected) {
       data = {...result, rows:quotes.includeMatches(result), mixed};
-      $('provider-label').textContent = data.count > data.rows.length ? 'Provider examples' : 'Provider prices';
-      $('middle').textContent = mixed ? 'Median' : 'Estimate';
+      $('provider-label').textContent = data.rows.some(row => row.schedule) ? 'Published prices' :
+        data.count > data.rows.length ? 'Billing examples' : 'Provider prices';
+      $('middle').textContent = mixed || planSelected ? 'Median' : 'Estimate';
       $('scope-note').textContent = mixed ? 'Across procedures, drugs and billing units. Choose a service for a cost estimate.' : '';
       low = Math.min(data.min, base?.min ?? data.min, local.min);
       high = Math.max(data.max, base?.max ?? data.max, local.max);
@@ -380,6 +383,13 @@ export async function start({loadAreas, customized}) {
       $('county-link').hidden = false;
     }
   }
+  function unavailable(message) {
+    empty(message);
+    choice($('sample'),'Retry',() => {
+      if (area) market = county(area,(profile || custom).zip);
+      update();
+    });
+  }
   async function update() {
     const current = ++revision;
     const filter = kind.value;
@@ -399,7 +409,7 @@ export async function start({loadAreas, customized}) {
       const [tables, book] = await Promise.all([ranges(code || 'all').catch(() => null), market]);
       const regions = tables && selectRanges(tables,filter);
       if (revision !== current) return;
-      if (!regions && !area) return empty('Price ranges unavailable. Retry or choose a county for local prices.');
+      if (!regions && !area) return unavailable('Price ranges unavailable. Choose a county for local prices or try again.');
       const matchesCode = row => !code || row.code === code;
       let base = unpack(regions?.US, matchesCode);
       let local = base, data = base;
@@ -415,7 +425,7 @@ export async function start({loadAreas, customized}) {
       if (area) {
         const selected = book.plans.find(p => p.id === requested.id && p.year === requested.year);
         if (selected) {
-          plan.textContent = selected.issuer + ' · ' + selected.name + ' ▾';
+          plan.textContent = 'Change plan ▾';
           plan.title = [selected.year,selected.issuer,selected.name,selected.id].join(' · ');
           plan.setAttribute('aria-label','Change plan · ' + plan.title);
           if (!profile) $('context').textContent = plan.title;
@@ -442,7 +452,7 @@ export async function start({loadAreas, customized}) {
       if (local?.kind !== data.kind) local = data;
       $('caption').textContent = service + ' · ' + priceTypes[data.kind];
       $('care').dataset.kind = data.kind;
-      view.show(data, base, local, !code, regions, depth);
+      view.show(data, base, local, !code, regions, depth, !!requested.id);
       if (code) {
         const info = vocab.info(code);
         $('scope-note').textContent = [info.unit && 'Billing unit · ' + info.unit, info.summary].filter(Boolean).join(' — ');
@@ -452,25 +462,29 @@ export async function start({loadAreas, customized}) {
         facility:'Negotiated facility charge only. Clinicians may bill separately.',
         derived:'Calculated estimates from reporting data. Actual rates may differ.',
       };
+      if (data.rows.some(row => row.schedule))
+        $('scope-note').textContent += ' Network prices don’t confirm service availability at a particular office.';
       if (guidance[data.kind]) $('scope-note').textContent = [guidance[data.kind], $('scope-note').textContent].filter(Boolean).join(' ');
       const unit = data.kind === 'derived' ? 'estimate' : 'rate';
       $('sample').textContent = data.count.toLocaleString('en-US') + ' ' + unit +
-        (data.count === 1 ? '' : 's') + ' · ' + scope + ' · Before insurance';
+        (data.count === 1 ? '' : 's') + ' · ' + scope +
+        (requested.id ? ' · Plan prices before deductibles, copays or coinsurance' : ' · Before insurance');
     } catch {
       if (revision !== current) return;
-      empty('Prices could not load. Try selecting your location again.');
+      unavailable('Prices could not load.');
     }
   }
   function select(next) {
     close();
     code = next;
-    input.value = code ? title(code).split(' · ')[0] : '';
+    input.value = code ? quickNames.get(code) || title(code).split(' · ')[0] : '';
     if ($('matches').contains(document.activeElement)) input.focus({preventScroll:true});
     for (const b of $('popular').children) b.setAttribute('aria-pressed', b.value === code);
     update();
   }
   function suggest() {
     close();
+    if (!normalize(input.value)) return;
     const box = $('matches');
     box.replaceChildren();
     for (const entry of vocab.search(input.value)) {
@@ -509,7 +523,8 @@ export async function start({loadAreas, customized}) {
       setup.href = './' + path + '/';
       setup.textContent = 'Compare plans in ' + (area ? label(area) : query.state) + ' →';
     }
-    $('where').textContent = query.zip || 'ZIP or county';
+    $('where').textContent = query.zip || (area || query.state ? 'ZIP' : 'ZIP or county');
+    $('where').setAttribute('aria-label', query.zip ? 'Change ZIP ' + query.zip : 'Search ZIP or county');
     plan.textContent = query.id || query.unavailable ? 'Change plan ▾' : '＋ Add plan';
     plan.removeAttribute('title');
     plan.removeAttribute('aria-label');

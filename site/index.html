@@ -7,8 +7,8 @@
     <meta name="description" content="Compare marketplace plans and estimate procedure costs using published negotiated rates. Save a supported plan for quick offline estimates at the doctor’s office.">
     <link rel="canonical" href="https://benefitpredict.org/">
     <link rel="icon" href="./wa/king/mark.svg">
-    <link rel="stylesheet" href="./home.css?v=f6db451efe">
-    <script defer src="./home.js?v=08fdcbb65e"></script>
+    <link rel="stylesheet" href="./home.css?v=93cfb69a03">
+    <script defer src="./home.js?v=5cfc4ea482"></script>
   </head>
   <body>
     <header>
@@ -63,6 +63,7 @@
                 <div id="distribution"></div><div id="interval"></div><i></i><span id="marker" hidden></span>
               </div>
             </div>
+            <p id="hint">Select a price on the chart to find the closest rates.</p>
             <p id="sample"></p>
             <p id="scope-note"></p>
             <a id="county-link" hidden>Open the county calculator →</a>
@@ -72,7 +73,6 @@
             <span>Compare plans ↓</span>
           </a>
           <div class="map-header">
-            <p id="hint">Select a price on the chart to find the closest rates.</p>
             <button id="map-toggle" aria-controls="price-view" aria-expanded="false">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15m6-12v15"/></svg>
               <span>Show map</span>
@@ -173,7 +173,9 @@
           </div>
           <details class="offline">
             <summary><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M12 6v8m-3-3 3 3 3-3m-4 7h2"/></svg>How to use BenefitPredict offline</summary>
-            <p><b>In Washington</b>, select a plan while connected. On the plan overview, choose <b>Save for offline use</b> to save estimates and care maps for one person or your whole household. Reopen the same county in this browser. New workplace rate lookups need internet.</p>
+            <p>While online, choose your state and county and select a plan. Save it on the device you’ll bring to your appointment.</p>
+            <p><b>Most states</b> · On the <b>Estimate</b> tab, expand <b>Use this plan offline</b> where available. Save the plan on this device or download a file to import on your phone.</p>
+            <p><b>Washington</b> · On the plan overview, choose <b>Save for offline use</b> to save estimates and care maps for one person or your whole household. Reopen the same county in this browser. New workplace rate lookups need internet.</p>
             <div class="tutorials" hidden>
               <b>Watch iPhone setup in Washington</b>
               <details name="iphone-setup" hidden>
@@ -185,7 +187,6 @@
                 <video controls playsinline preload="none" aria-label="Scan QR codes to transfer a plan to iPhone" data-clip="Computer-to-iPhone"></video>
               </details>
             </div>
-            <p>In other states, choose your state and county, open the <b>Estimate</b> tab, then pick a plan. Where available, expand <b>Use this plan offline</b> to save it on your device or download a file.</p>
             <p>At your appointment, search by procedure name or billing code. Your phone can estimate your share from saved prices and plan rules without a connection. Where plan rules are missing, you can still see available provider prices. Save again to refresh prices.</p>
             <a href="./offline/">Open saved plans or import a file →</a>
           </details>

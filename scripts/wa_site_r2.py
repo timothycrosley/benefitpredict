@@ -302,8 +302,8 @@ def serve(port: int = 8123, codes: Path | None = None, national: str | None = No
     # Optional public mirrors for offline browser tests. Expose only the
     # published relative paths, never arbitrary siblings of a staging folder.
     extras = {
-        "/releases/care-2026.12.23.3/US/": (
-            ROOT / "build/care-breadth/US", r"(all|[A-Z0-9-]+|[0-9]{5}/all)\.json"
+        "/releases/care-2026.12.23.4/US/": (
+            ROOT / "build/care-scoped/US", r"(all|[A-Z0-9-]+|[0-9]{5}/all)\.json"
         ),
         "/releases/medicare-2027.1/US/": (ROOT / "build/medicare-2027.1/US", r"(fees|care)\.json"),
     }

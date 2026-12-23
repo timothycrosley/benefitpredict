@@ -57,10 +57,12 @@ def build(wa, release, stage):
         select split_part(filename,'/',-2) as state, county, code, network, provider_id,
             unnest(cents) as price, case when basis='fee schedule' then 'fee'
             when basis='derived' then 'derived' when role='facility' then 'facility'
-            else 'negotiated' end as kind from prices
+            else 'negotiated' end as kind,
+            scope='provider scope unverified' or basis='fee schedule' as schedule
+        from prices
         where basis in ('fee schedule','derived','negotiated')
         union all
-        select 'WA', fips, code, network, provider_id, unnest(cents), 'negotiated'
+        select 'WA', fips, code, network, provider_id, unnest(cents), 'negotiated', false
         from wa_prices join counties using(county) where basis='negotiated'
       ) t where price>0 and not regexp_matches(code,'^D[0-9]{4}')""")
     print(db.execute("select kind,count(*) from evidence group by kind").fetchall())
@@ -100,10 +102,15 @@ def export(db, stage):
 
     # Resolve names only for the retained examples, after computing statistics.
     witnesses = {}
-    for i, state, county, code, network, price, kind, name, city in rows("""
-        select id,state,county,code,network,price,kind,provider,city from examples"""):
+    for i, state, county, code, network, price, kind, name, city, schedule in rows("""
+        select id,state,county,code,network,price,kind,provider,city,schedule from examples"""):
+        # A directory entry does not tie a network schedule to a service location.
+        if schedule:
+            name, city = ('Network fee schedule' if kind == 'fee' else 'Network price'), ''
         witnesses[i] = dict(state=state, county=county, code=code, network=network,
                             price=price, kind=kind, name=name, city=city)
+        if schedule:
+            witnesses[i]['schedule'] = True
     print(len(witnesses), 'examples')
     summaries = rows("""
         select 'all' as code,kind,'US' as state,* exclude(kind) from nation

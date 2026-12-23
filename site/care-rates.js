@@ -21,7 +21,7 @@ const objects = new Map();
 export function ranges(key) {
   if (!objects.has(key)) {
     const host = ['localhost','127.0.0.1'].includes(location.hostname) ? '' : 'https://data.benefitpredict.org';
-    const path = '/releases/care-2026.12.23.3/US/' + key + '.json';
+    const path = '/releases/care-2026.12.23.4/US/' + key + '.json';
     objects.set(key, fetch(host + path).then(response => {
       if (!response.ok) throw Error('Range unavailable');
       return response.json();
@@ -172,11 +172,15 @@ export async function county(area, zip) {
       if (county !== id) continue;
       const kind = priceType(basis,role);
       if (!kinds.includes(kind)) continue;
-      const { provider:name, city } = names.get(pid);
+      // A schedule or an unverified provider link is not a service location.
+      // Retain every amount in the distribution, but omit directory pins.
+      const schedule = kind === 'fee' || scope === 'provider scope unverified';
+      const { provider:name, city } = schedule ?
+        {provider:kind === 'fee' ? 'Network fee schedule' : 'Network price', city:''} : names.get(pid);
       const detail = [role,modifier,scope,date].filter(Boolean).join(' · ');
       if (!groups.has(kind)) groups.set(kind, []);
       for (const amount of cents) groups.get(kind).push({
-        price:amount/100, code, kind, network, name, city, state:region, county, detail,
+        price:amount/100, code, kind, network, name, city, state:region, county, detail, schedule,
       });
     }
     const results = new Map();

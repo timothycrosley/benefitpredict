@@ -82,7 +82,7 @@ from commit `d701a7bf0`. Do not remove the static release during rollback.
 
 ## Care explorer range files
 
-The local candidate uses the R2 prefix `releases/care-2026.12.23.3/US/`.
+The local candidate uses the R2 prefix `releases/care-2026.12.23.4/US/`.
 Use DuckDB, verify the data volume and choose a fresh staging path on it.
 Use the WA 2026.12.16.2 Parquet and website code release. For the other
 49 states and DC, use the [expanded release](pricing-breadth.md). Check the
@@ -95,7 +95,7 @@ Use the bundle index pinned in `site/app/releases.js` for `$BUNDLE`.
 ```sh
 python3 scripts/care_ranges.py --wa "$WA_PARQUET" --release "$RELEASE" --stage "$STAGE"
 python3 -m scripts.care_labels "$PUBLIC" "$WA_CODE_WEBSITE/index.json.gz" "$CROSSWALK_ZIP" "$DENY_JSON" "$STAGE/US"
-ln -s "$STAGE" build/care-breadth
+ln -s "$STAGE" build/care-scoped
 ln -s "$PUBLIC" build/broad-public
 mkdir -p build/broad-bundle
 cp "$BUNDLE" build/broad-bundle/index.json
@@ -110,7 +110,9 @@ build does not publish. Use a new version for a new snapshot.
   US or state. Each group contains the count, minimum, median, maximum,
   histogram and provider examples. Amounts are cents. Histogram keys are
   the floor of eight times the base-10 logarithm of cents. The example
-  rows include a witness for each endpoint.
+  rows include a witness for each endpoint. Fee schedules and prices with
+  unverified provider scope keep their amounts and county. The explorer
+  labels these as network examples and omits provider names and city pins.
 - `<county FIPS>/all.json` groups rates by network and maps year and plan
   ID to a network and match evidence. County searches for one code read
   WA code shards or verified marketplace procedure blocks. The browser

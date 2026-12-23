@@ -32,3 +32,13 @@ test('missing supplemental data preserves known labels without offering missing 
   assert.equal(vocab.supports('J3391'),false);
   assert.equal(vocab.info('J3391').name,'Lenmeldy gene therapy');
 });
+
+test('common searches prioritize distinct names and still allow exact codes', () => {
+  const codes = {85025:0,35001:1,35002:1,35003:1,35004:1,35005:1,35006:1,35007:1,35008:1,35009:1,82947:2};
+  const vocab = careVocabulary({}, {...labels, codes, groups:['Lab tests','Blood vessel repair','Blood glucose']});
+  const results = vocab.search('blood');
+  assert.equal(results[0].code,'85025');
+  assert.ok(results.slice(0,3).some(entry => entry.code === '82947'));
+  assert.equal(vocab.search('35009')[0].code,'35009');
+  assert.deepEqual(vocab.search(''),[]);
+});

@@ -117,7 +117,7 @@ document.getElementById('filter').hidden = false;
 search.addEventListener('input', update);
 update();
 document.getElementById('care').hidden = false;
-import('./care-home.js?v=d00e4d8eb4').then(({ start }) => start({ loadAreas, customized })).catch(() => {
+import('./care-home.js?v=db4629f182').then(({ start }) => start({ loadAreas, customized })).catch(() => {
   document.getElementById('care').hidden = true;
 });
 
@@ -198,7 +198,8 @@ async function showSaved() {
 window.addEventListener('storage', showSaved);
 window.addEventListener('pageshow', showSaved);
 
-// Check availability only after the visitor opens the written instructions.
+// Discover the captioned tutorials from the small WebVTT files. Leave
+// media requests to the player after the visitor chooses a walkthrough.
 const offlineHelp = document.querySelector('.offline');
 for (const video of offlineHelp.querySelectorAll('video[data-clip]')) {
   const row = video.closest('details');
@@ -210,13 +211,19 @@ for (const video of offlineHelp.querySelectorAll('video[data-clip]')) {
       video.pause();
     } else if (row.hidden) {
       try {
-        const response = await fetch(url, { method: 'HEAD' });
-        if (response.ok && response.headers.get('content-type')?.startsWith('video/' + format)) {
+        const response = await fetch(base + '.vtt');
+        if (response.ok && (await response.text()).startsWith('WEBVTT')) {
           row.hidden = row.parentElement.hidden = false;
         }
       } catch { /* Written instructions work without media. */ }
     }
   });
+  video.addEventListener('error', () => {
+    video.hidden = true;
+    const note = document.createElement('p');
+    note.textContent = 'Video unavailable. Follow the written steps above.';
+    row.append(note);
+  }, {once:true});
   row.addEventListener('toggle', () => {
     if (!row.open || !offlineHelp.open) return video.pause();
     if (!video.src) {
