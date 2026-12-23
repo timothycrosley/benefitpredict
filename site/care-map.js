@@ -1,4 +1,4 @@
-import { drawUSA } from './care-usa.js?v=e6be0b3582';
+import { drawUSA, drawState } from './care-usa.js?v=82d55fb437';
 import { drawCounty } from './us/county-map.mjs?v=5998ee2c0a';
 import { waJson } from './wa/data-base.js?v=6d6d09de78';
 
@@ -59,7 +59,8 @@ export function priceView(areas, money, refresh, highlight, locate, serviceTitle
   let local, rows = [], generation = 0, preference, cached, cachedCode, geo;
   let pins = new Map();
   const national = $('national-map'), state = $('map-state'), back = $('map-back');
-  let samples = [], regions, sampled = false;
+  const focus = $('map-focus');
+  let samples = [], regions, sampled = false, zoomed = '', lastHit, focusedPin;
   const names = new Map([...document.querySelectorAll('#markets li')].map(li =>
     [li.dataset.code.toUpperCase(),li.querySelector('strong').textContent]));
   state.replaceChildren(new Option('United States',''), ...Array.from(names,([id,name]) => new Option(name,id)));
@@ -70,10 +71,37 @@ export function priceView(areas, money, refresh, highlight, locate, serviceTitle
     return name + (range ? ' · ' + money(range.low/100) + '–' + money(range.high/100) : ' · No matching rates');
   }
   function markNational(code) {
-    status.textContent = code ? describe(code) : state.value ?
+    status.textContent = zoomed && !local ? describe(zoomed) :
+      code ? describe(code) : state.value ?
       'Choose a county in ' + names.get(state.value) + ' for local prices and plans.' :
-      'Select a state to see its range. Green states have matching rates.';
+      'Select a state for its range. Double-click to zoom in. Green states have matching rates.';
   }
+  // The first click replaces the paths and may remove a price callout.
+  // Remember its location on the stable SVG instead of relying on the old node.
+  national.addEventListener('click', event => {
+    if (zoomed) return;
+    const {clientX:x, clientY:y, timeStamp:time} = event;
+    const target = event.target.closest('[data-state],[data-region]');
+    if (lastHit && time-lastHit.time < 500 && state.value === lastHit.code &&
+        Math.hypot(x-lastHit.x,y-lastHit.y) < 12) {
+      event.stopPropagation();
+      zoomed = lastHit.code;
+      lastHit = null;
+      draw();
+      return;
+    }
+    lastHit = target ? {x,y,time,code:target.dataset.state || target.dataset.region} : null;
+  }, true);
+  focus.onclick = () => {
+    lastHit = null;
+    if (local) {
+      zoomed = state.value;
+      chooseState(zoomed);
+    } else {
+      zoomed = zoomed ? '' : state.value;
+      draw();
+    }
+  };
   function chooseState(code) {
     locate({state:code});
   }
@@ -81,9 +109,32 @@ export function priceView(areas, money, refresh, highlight, locate, serviceTitle
     const area = areas.find(a => a[3] === id);
     if (area) locate({area});
   }
+  function exampleLabel(area) {
+    return area[1] + ' · example ' + money(rows.find(r => r.county === area[3]).price);
+  }
   function overview() {
     national.removeAttribute('hidden');
-    drawUSA(national,regions,state.value,describe,chooseState,markNational);
+    national.classList.toggle('zoomed', !!zoomed);
+    if (zoomed) {
+      national.setAttribute('aria-label', names.get(zoomed) + ' · negotiated prices');
+      const examples = new Map(samples.map(area => {
+        const row = rows.find(r => r.county === area[3]);
+        return [area[3], {label:exampleLabel(area), price:money(row.price)}];
+      }));
+      drawState(national, zoomed, areas.filter(a => a[0].startsWith(zoomed.toLowerCase()+'/')),
+        examples, chooseCounty, text => {
+          if (text) status.textContent = text;
+          else markNational();
+        }, names.get(zoomed), regions?.[zoomed], money);
+      if (zoomed === 'WA') {
+        const guide = document.createElement('div');
+        guide.textContent = 'Select a county for local results. Green counties show sample prices.';
+        note.append(guide);
+      }
+    } else {
+      national.setAttribute('aria-label','US negotiated price ranges. Choose a state or open the comparison list below.');
+      drawUSA(national,regions,state.value,describe,chooseState,markNational);
+    }
     markNational();
     if (!state.value) {
       const entries = [...names.keys()].filter(code => regions?.[code]);
@@ -104,7 +155,7 @@ export function priceView(areas, money, refresh, highlight, locate, serviceTitle
     for (const area of samples.slice(0,5)) {
       const row = rows.find(r => r.county === area[3]);
       const button = document.createElement('button');
-      button.textContent = area[1] + ' · example ' + money(row.price);
+      button.textContent = exampleLabel(area);
       button.onclick = () => chooseCounty(area[3]);
       button.onpointerenter = button.onfocus = () => highlight(row);
       button.onpointerleave = button.onblur = () => highlight();
@@ -118,13 +169,20 @@ export function priceView(areas, money, refresh, highlight, locate, serviceTitle
     return pins.get(picker.value);
   }
   function showPin(pin = selection()) {
-    for (const item of pins.values()) item.dot.classList.toggle('picked',pin === item);
+    for (const item of pins.values()) item.dot?.classList.toggle('picked',pin === item);
     if (!pins.size) return;
     const unit = sampled ? 'example' : 'rate';
     status.textContent = pin ? pin.text + ' · ' + serviceTitle(pin.rows[0].code) + ' · ' + pin.rows.length + ' ' + unit + (pin.rows.length === 1 ? '' : 's') :
       (sampled ? 'Example prices' : 'Lowest by area') + ' · Select a price or dot to filter the list.';
   }
   function choose(key) {
+    if (focusedPin && focusedPin !== key) {
+      focusedPin = '';
+      const pending = draw();
+      const current = generation;
+      pending.then(() => { if (current === generation) choose(key); });
+      return;
+    }
     picker.value = key;
     showPin();
     refresh(selection()?.rows[0]);
@@ -142,6 +200,8 @@ export function priceView(areas, money, refresh, highlight, locate, serviceTitle
   async function draw() {
     reset();
     if (panel.hidden) return;
+    focus.hidden = !state.value;
+    focus.textContent = local ? '← ' + names.get(state.value) : zoomed ? 'Show US map' : 'Zoom into ' + names.get(state.value);
     if (!local) {
       overview();
       return;
@@ -179,19 +239,28 @@ export function priceView(areas, money, refresh, highlight, locate, serviceTitle
       picker.hidden = canvas.hidden = false;
       const items = [...pins.values()];
       picker.replaceChildren(new Option('All areas · ' + area[1],''), ...items.map(pin => new Option(pin.text,pin.key)));
-      const {marker,shape} = drawCounty(svg, geo.border || [], items.map(pin => pin.xy), code, geo.layers);
-      for (const pin of items.reverse()) {
+      const focused = pins.get(focusedPin);
+      const visible = focused ? [focused] : items;
+      if (focused) picker.value = focused.key;
+      const {marker,shape} = drawCounty(svg, geo.border || [], visible.map(pin => pin.xy), code, geo.layers);
+      for (const pin of visible.reverse()) {
         const dot = pin.dot = marker(pin.xy,{r:8});
         dot.dataset.amount = money(pin.rows[0].price);
         if (wa) dot.dataset.place = pin.rows[0].city;
         const title = shape('title', {});
         title.textContent = pin.text + ' · ' + serviceTitle(pin.rows[0].code);
         dot.append(title);
-        dot.onclick = () => choose(selection() === pin ? '' : pin.key);
+        dot.onclick = event => {
+          if (event.detail === 2) {
+            focusedPin = pin.key;
+            draw();
+          } else choose(selection() === pin ? '' : pin.key);
+        };
         dot.onpointerenter = () => { showPin(pin); highlight(pin.rows[0]); };
         dot.onpointerleave = () => { showPin(); highlight(selection()?.rows[0]); };
       }
       showPin();
+      if (focused) refresh(focused.rows[0]);
       note.textContent = (wa ? 'Approximate city centers based on clinic ZIPs.' :
         'Approximate ZIP centers. Billing addresses may differ from care locations.') +
         ' Confirm the service location with the provider.' +
@@ -223,11 +292,14 @@ export function priceView(areas, money, refresh, highlight, locate, serviceTitle
       const choices = state.value ? areas.filter(a => a[0].startsWith(state.value.toLowerCase()+'/')) : [];
       county.replaceChildren(new Option('Choose county',''), ...choices.map(a => new Option(a[1],a[3])));
       county.value = area?.[3] || '';
+      if (state.value !== zoomed) zoomed = '';
+      if (local || !state.value) lastHit = null;
       county.hidden = back.hidden = !state.value;
       open(preference ?? true);
       this.update([]);
     },
     update(matches, summaries = regions, examples = sampled) {
+      focusedPin = '';
       sampled = examples;
       regions = summaries;
       rows = matches;
@@ -239,6 +311,10 @@ export function priceView(areas, money, refresh, highlight, locate, serviceTitle
       return selection()?.rows.slice() ?? matches;
     },
     unselect() {
+      if (focusedPin) {
+        focusedPin = '';
+        draw();
+      }
       picker.value = '';
       showPin();
     },

@@ -404,24 +404,33 @@ h1 { text-wrap: balance; }
 }
 
 #national-map {display:block;width:100%;height:auto;margin:10px auto;background:#cae8ef;
-  border-radius:16px;overflow:hidden}
+  border-radius:16px;overflow:hidden;touch-action:manipulation;user-select:none}
+#national-map.zoomed path[data-state] {cursor:default}
 #national-map path {fill:#f5f5e9;stroke:#7ea9a0;stroke-width:1;stroke-linejoin:round;cursor:pointer}
 #national-map path.covered {fill:#89daba}
 #national-map path:is(:hover,.chosen) {fill:#ffcf83;stroke:#815b16}
-#national-map text {pointer-events:none;dominant-baseline:central;text-anchor:middle;font-size:17px;font-weight:650;fill:white}
+#national-map text {pointer-events:none;dominant-baseline:central;text-anchor:middle;font-weight:650;fill:white}
 #national-map .inset {font-size:13px;fill:#255550;pointer-events:none}
 #national-map g {cursor:pointer}
+#national-map .state-prices {pointer-events:none}
+#national-map .state-prices text {fill:#094441}
+#national-map g:not(.state-prices) text {font-size:17px}
 #national-map g rect {fill:#09554e}
 #national-map g line {stroke:#09554e;stroke-width:2;pointer-events:none}
 #national-map g circle {fill:#09554e;stroke:#fff;stroke-width:2}
 #national-map g:is(:hover,.picked) :is(rect,circle) {fill:#ffcf83;stroke:#80551a;stroke-width:1}
 #national-map g:is(:hover,.picked) text {fill:#103632}
-#care #map-back {padding:9px 12px;border:1px solid #50807a;border-radius:12px;color:var(--mint);background:#103e3b;font-size:.86rem}
-#care #map-back:hover {border-color:var(--mint)}
+#care :is(#map-back,#map-focus) {padding:9px 12px;border:1px solid #50807a;border-radius:12px;color:var(--mint);background:#103e3b;font-size:.86rem}
+#care :is(#map-back,#map-focus):hover {border-color:var(--mint)}
 .refine {scroll-margin-top:16px;align-items:center}
 #care .refine select {max-width:min(100%,205px)}
 .map-header {display:flex;align-items:center;gap:8px;max-width:610px;margin:auto}
 .map-header #hint {margin:0;min-width:0;white-space:normal;overflow-wrap:anywhere;text-align:left}
+/* Keep the map stationary as hovering or selecting a marker changes the hint. */
+.map-header:has(+ #price-view:not([hidden])) #hint {
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+  line-height:1.35;height:2.7em;
+}
 .map-header #map-toggle {flex:none}
 #price-view {max-width:610px}
 #price-view:has(#map-canvas[hidden]) .map-fields {display:none}

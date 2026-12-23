@@ -92,3 +92,75 @@ export function drawUSA(svg, ranges, selected, describe, choose, hover) {
     button.onpointerleave = () => hover();
   }
 }
+
+// Keep the national projection for the zoom transition. Washington also has
+// a dedicated county layer, loaded only when the visitor requests more detail.
+export function drawState(svg, code, areas, examples, choose, hover, name, range, money) {
+  const path = shape(svg,'path',{d:outlines[code],'data-state':code,class:'chosen'});
+  const box = path.getBBox();
+  const countiesAvailable = code === 'WA';
+  const scale = Math.min((countiesAvailable ? 550 : 275)/box.width, 290/box.height);
+  const transform = 'translate(' + (countiesAvailable ? 310 : 165) + 'px,170px) scale(' + scale + ') translate(' +
+    -(box.x+box.width/2) + 'px,' + -(box.y+box.height/2) + 'px)';
+  path.style.transform = transform;
+  path.setAttribute('vector-effect','non-scaling-stroke');
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    path.animate([{transform:'none'},{transform}],{duration:380,easing:'ease-out'});
+  }
+  if (!countiesAvailable) {
+    const panel = shape(svg,'g',{class:'state-prices'});
+    function label(y, text, size) {
+      const item = shape(panel,'text',{x:460,y,'font-size':size});
+      item.textContent = text;
+      if (item.getComputedTextLength() > 270) {
+        item.setAttribute('textLength',270);
+        item.setAttribute('lengthAdjust','spacingAndGlyphs');
+      }
+    }
+    label(73,name,30);
+    if (range) {
+      label(111,range.count.toLocaleString('en-US') + ' negotiated rates',19);
+      label(165,'Median',20);
+      label(204,money(range.mid/100),39);
+      label(260,money(range.low/100) + ' – ' + money(range.high/100),21);
+    } else label(155,'No matching rates',22);
+    return;
+  }
+  import('./wa/geography.js').then(async ({default:counties}) => {
+    await Promise.allSettled(path.getAnimations().map(animation => animation.finished));
+    if (path.parentNode !== svg) return;
+    const group = shape(svg,'g',{transform:'translate(68 10) scale(.605)'});
+    for (const area of areas) {
+      const county = counties[area[0].split('/')[1]];
+      if (!county) continue;
+      const id = area[3];
+      const node = shape(group,'path',{d:county.path,'data-county':id});
+      node.classList.toggle('covered',examples.has(id));
+      const name = examples.get(id)?.label || area[1];
+      shape(node,'title',{}).textContent = name;
+      node.onpointerenter = () => hover(name);
+      node.onpointerleave = () => hover();
+      node.onclick = () => choose(id);
+    }
+    if (!group.childElementCount) return;
+    path.remove();
+    const labels = shape(svg,'g',{class:'county-prices'});
+    const placed = [];
+    for (const node of group.children) {
+      const example = examples.get(node.dataset.county);
+      if (!example) continue;
+      const box = node.getBBox();
+      const x = 68 + .605*(box.x+box.width/2), y = 10 + .605*(box.y+box.height/2);
+      const width = example.price.length*10+13;
+      if (x < width/2 || x+width/2 > 620 || y < 16 || y > 324 ||
+          placed.some(p => Math.abs(p.x-x) < (p.width+width)/2+5 && Math.abs(p.y-y) < 32)) continue;
+      placed.push({x,y,width});
+      const badge = shape(labels,'rect',{x:x-width/2,y:y-14,width,height:28,rx:7});
+      badge.dataset.area = node.dataset.county;
+      badge.onclick = node.onclick;
+      badge.onpointerenter = node.onpointerenter;
+      badge.onpointerleave = node.onpointerleave;
+      shape(labels,'text',{x,y}).textContent = example.price;
+    }
+  }).catch(() => {}); // The state outline and county selector remain usable.
+}

@@ -1,6 +1,6 @@
 import { planPicker, matchingAreas } from './care-plans.js?v=315604ea66';
 import { careVocabulary } from './care-vocabulary.js?v=b005eea401';
-import { priceView } from './care-map.js?v=f9d5244a4f';
+import { priceView } from './care-map.js?v=0871cc7c89';
 import { catalog, county, households, label, ranges, unpack } from './care-rates.js?v=ce02350877';
 
 const $ = id => document.getElementById(id);
@@ -355,7 +355,9 @@ export async function start({loadAreas, customized}) {
   let code = '', profiles, profile, area, market, revision = 0;
   const view = explore(vocab,select,areas,query => {
     useCustom(query);
-    if ($('result').getBoundingClientRect().top < 0) document.querySelector('.refine').scrollIntoView({block:'start'});
+    // Keep the map under the pointer between clicks, even when the chart is above the viewport.
+    if (query.area && $('result').getBoundingClientRect().top < 0)
+      document.querySelector('.refine').scrollIntoView({block:'start'});
   });
   let custom = {};
   function close() {
