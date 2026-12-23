@@ -74,6 +74,20 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
       assert.equal(await motion.locator('#national-map path').count(),39);
       await motion.click('#map-back');
       assert.equal(await motion.inputValue('#map-state'),'');
+      await motion.click('#popular button[value="73721"]');
+      await motion.click('#compare-household');
+      await Promise.all([motion.waitForEvent('domcontentloaded'), motion.click('header .brand')]);
+      await motion.waitForSelector('#plot:visible');
+      assert.equal(motion.url(),origin+'/');
+      assert.equal(await motion.inputValue('#procedure'),'');
+      await motion.goto(origin+'/sources/');
+      await motion.click('#guide summary:first-of-type');
+      for (const colorScheme of ['light','dark']) {
+        await motion.emulateMedia({colorScheme});
+        const colors = await motion.locator('#guide dt a').evaluateAll(links =>
+          [...new Set(links.map(link => getComputedStyle(link).color))]);
+        assert.deepEqual(colors,[await motion.locator('#guide summary').first().evaluate(el => getComputedStyle(el).color)]);
+      }
       await motion.close();
     }
     await page.goto(origin);

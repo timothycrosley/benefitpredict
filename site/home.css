@@ -56,7 +56,7 @@ header { background: var(--card); }
   .bar .source-link {padding-inline:5px}
   .bar nav {font-size:.73rem}
 }
-.brand { font-size: clamp(1rem, 4vw, 1.25rem); }
+.brand { color: var(--ink); text-decoration: none; font-size: clamp(1rem, 4vw, 1.25rem); }
 .hero { padding: clamp(26px, 4vw, 52px) 0; background: linear-gradient(115deg, var(--tint) 42%, var(--bg)); border-bottom: 1px solid var(--line); }
 .kicker { color: var(--brand); font-size: .78rem; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; }
 h1 { font: 500 clamp(2.3rem, 5vw, 4.1rem)/1.06 Georgia, serif; letter-spacing: -.035em; margin: 12px 0; }
@@ -112,12 +112,12 @@ footer { border-top: 1px solid var(--line); padding: 18px 0 32px; }
 .overview h2 { font-size: .84rem; text-transform: uppercase; letter-spacing: .1em; color: #8de5c7; margin: 0; }
 dl { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 14px; margin: 14px 0 18px; }
 dl div { display: flex; flex-direction: column-reverse; justify-content: end; }
-dt { font-size: .94rem; color: #dbf2ea; }
+.overview dt { font-size: .94rem; color: #dbf2ea; }
 dd { margin: 0; font: 500 clamp(1.9rem,3vw,2.65rem)/1.2 Georgia,serif; }
 summary { font-size: .9rem; color: #afead8; cursor: pointer; width: fit-content; }
 summary:focus-visible, details a:focus-visible { outline-color: white; }
 details p { max-width: 90ch; margin-top: 10px; font-size: .94rem; }
-details a { color: white; }
+:is(.overview, #care) details a { color: white; }
 @media (max-width: 880px) {
   .intro { grid-template-columns: 1fr; gap: 24px; max-width: 600px; }
   .copy > p:not(.kicker), input { max-width: none; width: 100%; }
