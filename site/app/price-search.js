@@ -1,5 +1,5 @@
 import { getProcedureInfo, parseCodeQuery, renderCodeClinics, searchIndex } from '../wa/king/code-lookup.js?v=cd3201b405';
-import { requestScope } from './releases.js?v=f735d09798';
+import { requestScope } from './releases.js?v=2d7f668b35';
 
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const $ = id => document.getElementById(id);
@@ -7,6 +7,9 @@ const usd = value => money.format(value);
 const categories = {
   pcp: 'Primary care', specialist: 'Specialist', lab: 'Lab tests', imaging: 'Imaging',
   mental: 'Outpatient mental health', er: 'Emergency room', xray: 'X-rays',
+  dme: 'Medical equipment', inpatient: 'Inpatient hospital stay',
+  pt: 'Rehabilitative PT and OT', chiro: 'Chiropractic care', acupuncture: 'Acupuncture',
+  surgery: 'Outpatient surgery professional fee',
 };
 
 // Reuse the procedure vocabulary and provider list from the service books.
@@ -66,6 +69,12 @@ export function priceSearch(client, context, apply) {
   function suggest() {
     reset();
     if (!index) return;
+    if (!query.value.trim()) {
+      const count = Object.keys(index.codes).length.toLocaleString('en-US');
+      status.textContent = count + ' billing codes with prices across all available years in ' +
+        index.state + '. Results depend on your plan, year and county.';
+      return;
+    }
     const choices = searchIndex(index, query.value, { limit: 8 });
     for (const { code, name } of choices) {
       const button = document.createElement('button');

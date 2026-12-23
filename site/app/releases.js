@@ -1,7 +1,7 @@
 // Public immutable release graph. Validate the compressed bytes before parsing.
 // URLs contain only publisher keys. Plan IDs, ZIPs and search text stay local.
-export const BUNDLE = 'releases/marketplace-bundle-2026.12.20.57692a76aba0196f/index.json';
-const PIN = '57692a76aba0196fe578583707a4719515528a2be8fcf14a8cea2ec212160624';
+export const BUNDLE = 'releases/marketplace-bundle-2026.12.20.7a76eb3e1b14a81b/index.json';
+const PIN = '7a76eb3e1b14a81be2586305d2f21ef875715398b6f675632d3492bf30c5db65';
 const CATALOG = 'marketplace-2026.12.20.1';
 const ORIGIN = 'https://data.benefitpredict.org/';
 const COLUMNS = 'network,county,provider_id,basis,role,modifier,cents,snapshot,scope,sources';
@@ -97,6 +97,24 @@ export function joinPrices({ plans, providers, rows, county, planId, year, code,
   };
 }
 
+// Multiple codes can share one signed-off file. Only return rows belonging
+// to the requested code, even if another code in the file uses the same plan.
+export async function procedureRows(info, code, read) {
+  if (info.format === undefined) {
+    const [count, digest] = info.codes[code];
+    const rows = await read(code, digest);
+    check(Array.isArray(rows) && rows.length === count && count > 0);
+    return rows;
+  }
+  check(info.format === 'blocks-1' && Array.isArray(info.parts?.[code]));
+  const [count, block] = info.parts[code];
+  check(Number.isSafeInteger(count) && count > 0 && Number.isSafeInteger(block) &&
+    block >= 0 && hash(info.blocks?.[block]));
+  const data = await read('part-' + block, info.blocks[block]);
+  check(data && Object.hasOwn(data, code) && Array.isArray(data[code]) && data[code].length === count);
+  return data[code];
+}
+
 export function marketplaceRelease(fetchImpl = fetch) {
   // Bound the decoded cache to one market and the latest procedure. Never
   // cache errors or share a pending request between two cancellation scopes.
@@ -169,7 +187,9 @@ export function marketplaceRelease(fetchImpl = fetch) {
     if (!plans.some(p => p.county === county && p.plan_id === planId && p.year === year && p.network))
       return { code, found: false, reason: 'no-network' };
     const [providers, rows] = await Promise.all([
-      table('providers', info.tables.providers), table(code, info.codes[code], 'procedure'),
+      table('providers', info.tables.providers),
+      procedureRows(info, code, (name, digest) =>
+        read(entry.prices.slice(0, -10) + name + '.json.gz', digest, signal, 'procedure')),
     ]);
     return joinPrices({ plans, providers, rows, county, planId, year, code, catalogKey: key });
   }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
-import { countyCatalog, joinPrices, requestScope, verified } from '../site/app/releases.js';
+import { countyCatalog, joinPrices, procedureRows, requestScope, verified } from '../site/app/releases.js';
 import { premiumFor, povertyGuideline, benchmarkCredit } from '../site/app/engine.js';
 import { setRemember, savingAllowed, writeHousehold, OPT_OUT } from '../site/app/privacy.js';
 import { fullPremium } from '../site/wa/king/engine.js';
@@ -52,6 +52,28 @@ test('price joins never fall through to another year, county, network or invalid
   }
   assert.throws(() => joinPrices({ ...input, providers: [] }));
   assert.throws(() => joinPrices({ ...input, plans: [plan, plan] }));
+});
+
+test('the expanded index isolates one code per search and rejects missing or truncated blocks', async () => {
+  const digest = 'f'.repeat(64);
+  const data = { J1234: [[1]], 'MS-DRG-788': [[2], [3]] };
+  const info = { format: 'blocks-1', parts: { J1234: [1, 0], 'MS-DRG-788': [2, 0] }, blocks: [digest] };
+  for (const code of Object.keys(data)) {
+    const rows = await procedureRows(info, code, async (file, checksum) => {
+      assert.equal(file, 'part-0');
+      assert.equal(checksum, digest);
+      return data;
+    });
+    assert.deepEqual(rows, data[code]);
+  }
+  for (const invalid of [{}, { J1234: [] }, { J1234: [[], []] }])
+    await assert.rejects(procedureRows(info, 'J1234', async () => invalid));
+  for (const index of [-1, 2, '0', '../']) {
+    const bad = { ...info, parts: { J1234: [1, index] } };
+    await assert.rejects(procedureRows(bad, 'J1234', () => assert.fail()), /Unexpected/);
+  }
+  const prior = { codes: { J1234: [1, digest] } };
+  assert.deepEqual(await procedureRows(prior, 'J1234', () => data.J1234), data.J1234);
 });
 
 test('a location change invalidates a verified cached response and corrupt files fail closed', async () => {
