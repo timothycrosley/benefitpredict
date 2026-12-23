@@ -1,4 +1,4 @@
-import { catalog, county, households, label, rates, starter, summary } from './care-rates.js?v=0dfde5fe9d';
+import { catalog, county, households, label, rates, starter, summary } from './care-rates.js?v=8f1920f18b';
 
 const $ = id => document.getElementById(id);
 const money = value => value.toLocaleString('en-US', {style:'currency', currency:'USD',
@@ -117,13 +117,19 @@ export async function start({loadAreas, customized}) {
           return empty('Saved plan unavailable here. Choose a custom search to explore other plans.');
         const read = await book.read(code);
         if (revision !== current) return;
-        // Identify plans with prices without changing the user's selection.
-        const available = new Map();
+        // Keep option values stable when a new service changes the grouping.
+        const options = Array.from(plan.options).slice(1);
+        const withPrices = document.createElement('optgroup');
+        const withoutPrices = document.createElement('optgroup');
+        withPrices.label = 'With prices for ' + code;
+        withoutPrices.label = 'No published match for ' + code;
         for (const [i,p] of plans.entries()) {
-          const key = p.carrier || p.id + p.year;
-          if (!available.has(key)) available.set(key, read(p).length > 0);
-          if (!available.get(key)) plan.options[i+1].textContent += ' · No rates';
+          (read(p).length ? withPrices : withoutPrices).append(options[i]);
         }
+        for (const group of [withPrices, withoutPrices]) {
+          if (group.children.length) plan.append(group);
+        }
+        plan.value = selected ? String(plans.indexOf(selected)) : '';
         local = summary(read());
         data = selected ? summary(read(selected)) : local;
       }

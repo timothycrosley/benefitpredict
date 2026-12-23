@@ -82,11 +82,36 @@ async function washington(slug) {
   const plans = Object.entries(books).flatMap(([year, book]) => (book.plans || []).map(p => ({
     ...p, year: +year, issuer: meta.carriers.find(c => c.id === p.carrier)?.name || p.carrier,
   })));
-  let bundle;
+  let bundle, reader;
+  const byCode = new Map();
+  async function billingRates(code) {
+    const { createCodeReader } = await import('./wa/king/code-lookup.js?v=cd3201b405');
+    reader ??= createCodeReader({ local: ['localhost', '127.0.0.1'].includes(location.hostname) });
+    // The county calculator shares one plan book and one shard across all
+    // these lookups. Match each plan by year and ID, never by carrier alone.
+    const networks = new Map(), byPlan = new Map();
+    await Promise.all(plans.map(async plan => {
+      const result = await reader.lookup(slug, plan.id, plan.year, code);
+      if (!result.found) return;
+      if (!networks.has(result.network)) {
+        networks.set(result.network, result.rows.flatMap(row => row.prices));
+      }
+      byPlan.set(plan, networks.get(result.network));
+    }));
+    // A shared network contributes once even if many plans use it.
+    const all = [...networks.values()].flat();
+    return plan => plan ? byPlan.get(plan) || [] : all;
+  }
   return { plans, async read(code) {
     const service = services.find(s => s.codes?.length === 1 && s.codes[0] === code &&
       !['virtual','psych'].includes(s.id));
-    if (!service) return () => [];
+    if (!service) {
+      if (!byCode.has(code)) byCode.set(code, billingRates(code).catch(error => {
+        byCode.delete(code);
+        throw error;
+      }));
+      return byCode.get(code);
+    }
     bundle ??= load('clinic-prices').catch(error => { bundle = null; throw error; });
     const rows = (await bundle)[service.id] || [];
     // First column is the clinic ID. Last column is a separate BlueCard reference.

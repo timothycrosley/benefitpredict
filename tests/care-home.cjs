@@ -29,6 +29,35 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.selectOption('#plan','');
     await page.waitForSelector('#plot:visible');
     assert.deepEqual(await read(),local);
+    // 87880 is searchable but missing from WA's preset service book. Two
+    // plans sharing a network must not double its weight in the county median.
+    const files = {
+      index: { codes: {87880:'micro'}, groups: {micro:{part:'part-n'}},
+        networks: {a:{}, b:{}} },
+      'king/plans': {2027:{plans:[
+        {id:'61836WA0050008', network:'a'}, {id:'61836WA0050016', network:'a'},
+        {id:'53732WA0790024', network:'b'},
+      ]}, providers:[['Example','Seattle',1]]},
+      'king/part-n': {87880:[
+        [0,'a','negotiated','lab','',[1000,1500]],
+        [0,'b','negotiated','lab','',[3000]],
+      ]},
+    };
+    for (const [path, json] of Object.entries(files)) {
+      await page.route('**/releases/wa-2026.12.16.2/WA/' + path + '.json.gz', route => route.fulfill({json}));
+    }
+    await page.fill('#procedure','strep');
+    await page.press('#procedure','Enter');
+    await page.waitForSelector('#sample:text("3 rates")');
+    assert.deepEqual(await read(), ['$10','$15','$30']);
+    assert.equal(await page.locator('#plan optgroup').first().locator('option').count(),3);
+    await page.selectOption('#plan','0');
+    await page.waitForSelector('#sample:text("2 rates")');
+    assert.deepEqual(await read(), ['$10','$12.50','$15']);
+    await page.selectOption('#plan','');
+    await page.waitForSelector('#sample:text("3 rates")');
+    await page.click('#popular button[value="73721"]');
+    await page.waitForSelector('#plot:visible');
     await page.click('#where');
     await page.click('#counties button:first-child');
     assert.deepEqual(await read(),initial);

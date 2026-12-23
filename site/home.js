@@ -100,7 +100,7 @@ document.getElementById('filter').hidden = false;
 search.addEventListener('input', update);
 update();
 document.getElementById('care').hidden = false;
-import('./care-home.js?v=f0129000ac').then(({ start }) => start({ loadAreas, customized })).catch(() => {
+import('./care-home.js?v=69c83e6478').then(({ start }) => start({ loadAreas, customized })).catch(() => {
   document.getElementById('care').hidden = true;
 });
 
