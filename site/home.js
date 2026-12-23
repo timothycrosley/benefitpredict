@@ -204,7 +204,10 @@ window.addEventListener('pageshow', showSaved);
 const offlineHelp = document.querySelector('.offline');
 for (const video of offlineHelp.querySelectorAll('video[data-clip]')) {
   const row = video.closest('details');
-  const base = './tutorials/' + video.dataset.clip;
+  const release = ['localhost', '127.0.0.1'].includes(location.hostname)
+    ? '.' : 'https://data.benefitpredict.org/releases/care-2026.12.23.4';
+  const base = release + '/tutorials/' + video.dataset.clip;
+  video.crossOrigin = 'anonymous';
   const format = video.canPlayType('video/mp4; codecs="avc1.64001f"') ? 'mp4' : 'webm';
   const url = base + '.' + format;
   offlineHelp.addEventListener('toggle', async () => {

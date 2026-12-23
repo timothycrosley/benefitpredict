@@ -82,7 +82,7 @@ from commit `d701a7bf0`. Do not remove the static release during rollback.
 
 ## Care explorer range files
 
-The local candidate uses the R2 prefix `releases/care-2026.12.23.4/US/`.
+The care explorer uses the R2 prefix `releases/care-2026.12.23.4/US/`.
 Use DuckDB, verify the data volume and choose a fresh staging path on it.
 Use the WA 2026.12.16.2 Parquet and website code release. For the other
 49 states and DC, use the [expanded release](pricing-breadth.md). Check the
@@ -139,3 +139,18 @@ unambiguous Level II mappings. It skips ambiguous products, unrecognized
 units and restricted wording. Keep original clinical explanations and
 source links in `src/benefitpredict/procedure_vocab.py`, then regenerate
 the shared vocabulary with `scripts/build_procedure_vocab.py --require-scanner`.
+
+### Care homepage and offline tutorials
+
+The homepage reads versioned care summaries and tutorial media from R2.
+Keep the release paths in `site/care-rates.js`, `site/home.js`, the local server
+and `scripts/care_publish.py` in sync. Use a fresh prefix for each release.
+After validating the public summaries under `build/care-scoped/US` and both
+captioned walkthroughs under `build/iphone`, run `python3 -m scripts.care_publish`
+to check the inventory against the pinned SHA-256. For a new release, review the
+file set and pin the new digest before publication. Only with publication approval, run
+`uv run --with boto3 python -m scripts.care_publish --upload`. This writes the
+completion manifest after reading back every object. Run `python3 -m scripts.care_publish --published` before deploying.
+Pages checks this public manifest, sample summaries, media and captions.
+For browser checks without local care and pricing mirrors, use
+`BP_PUBLIC_CARE=1 node tests/care-home.cjs` against the local split server.

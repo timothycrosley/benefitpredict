@@ -5,12 +5,33 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
 
 (async () => {
   const browser = await chromium.launch({executablePath: process.env.CHROME_BIN});
+  // CI has the static split and WA site cache, but no private build mirrors.
+  const cache = new Map();
+  async function openPage(options) {
+    const page = await browser.newPage(options);
+    if (process.env.BP_PUBLIC_CARE) {
+      await page.route('**/releases/**', async route => {
+        const url = new URL(route.request().url());
+        if (url.origin !== origin || !/^\/releases\/(care-|marketplace-(bundle|prices)-|wa-\d|medicare-)/.test(url.pathname)) {
+          return route.fallback();
+        }
+        if (!cache.has(url.pathname)) {
+          cache.set(url.pathname, fetch('https://data.benefitpredict.org' + url.pathname).then(async response => ({
+            status: response.status, contentType: response.headers.get('content-type'),
+            body: Buffer.from(await response.arrayBuffer())
+          })));
+        }
+        await route.fulfill(await cache.get(url.pathname));
+      });
+    }
+    return page;
+  }
   try {
-    const page = await browser.newPage({viewport: {width: 360, height: 800}, reducedMotion: 'reduce'});
-    page.setDefaultTimeout(8000);
+    const page = await openPage({viewport: {width: 360, height: 800}, reducedMotion: 'reduce'});
+    page.setDefaultTimeout(process.env.BP_PUBLIC_CARE ? 30000 : 8000);
     const errors = [];
     page.on('pageerror', error => errors.push(error));
-    const seasonal = await browser.newPage({viewport:{width:320,height:720}});
+    const seasonal = await openPage({viewport:{width:320,height:720}});
     await seasonal.clock.install({time:new Date('2027-02-01T09:59:00Z')});
     await seasonal.goto(origin);
     const notice = seasonal.locator('#enrollment-notice');
@@ -26,7 +47,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     assert.ok(await notice.isHidden());
     await seasonal.close();
     for (const width of [1280, 390]) {
-      const motion = await browser.newPage({viewport:{width,height:850}, reducedMotion:'no-preference'});
+      const motion = await openPage({viewport:{width,height:850}, reducedMotion:'no-preference'});
       await motion.goto(origin);
       await motion.waitForSelector('#plot:visible');
       const highlight = motion.locator('.explorer h1 + p strong');
