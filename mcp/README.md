@@ -1,77 +1,76 @@
-# BenefitPredict Washington (WA) MCP & LLM Integration
+# BenefitPredict nationwide MCP and JSON API
 
-Connect an AI assistant — **locally for full privacy** or by pasting `https://benefitpredict.org/wa/llms.txt` directly into any web AI chat — to BenefitPredict's Washington State health plan and negotiated care cost data.
+One local server exposes 12 tools for all 50 states and DC. See the [national AI directory](https://benefitpredict.org/llms.txt) and [connection examples](https://benefitpredict.org/ai/). State guides and tool schemas come from the same registry.
 
-Zero hosting cost and zero external npm dependencies (uses Node.js 22+ built-ins and `site/wa/king/engine.js` directly).
+## Start locally
 
-## What an LLM can do (Washington State)
+Use a full Git checkout and Node.js 22.12 or newer. No npm install, API key or account is required. Run one command from the repository root.
 
-- **Pick a WA health plan:** Compare 2027 & 2026 marketplace plans in any of Washington's 39 counties, calculate estimated federal APTC tax credits, Silver CSR tiers, Cascade Care Savings, and Apple Health eligibility, rank plans by total yearly cost (premiums + expected care), check prescription drug coverage (tiers, PA/ST/QL), and compare Apple Health managed care plans.
-- **Estimate care costs under a plan:** Calculate estimated out-of-pocket costs ("before your EOB") for medical services, prescriptions, or CPT/HCPCS/MS-DRG billing codes accounting for your deductible and OOP progress, find local clinic negotiated prices, and compare hospital price transparency files.
-
-## Run locally for full privacy (with a local LLM + `--offline` data)
-
-When you run the server in `--offline` mode with local WA data and pair it with a **local LLM** (Ollama, LM Studio, Open WebUI, Jan, Goose, etc.), neither your prompts nor any data fetches leave your computer.
-
-> **Privacy note on default local mode (without `--offline`):** Calculations still run locally and your household income, ages, and medications are never sent to BenefitPredict, but on-demand fetches of public county JSON or billing-code shard files from `data.benefitpredict.org` can reveal which county or code shard was requested.
-
-### 1. Local MCP stdio mode (Claude Desktop, Cursor, Goose, LM Studio)
-
-```bash
-node mcp/wa-server.mjs --stdio
+```sh
+node mcp/server.mjs --stdio
+node mcp/server.mjs --http --port 8787
 ```
 
-For completely offline execution (zero outbound network requests), hydrate the WA site dataset once and pass `--offline`:
+A stdio client such as Claude Desktop, Cursor, LM Studio or Goose can launch the process directly. Replace the absolute path.
 
-```bash
-python3 scripts/wa_site_r2.py hydrate
-node mcp/wa-server.mjs --stdio --offline --data-dir build/wa-site-r2/WA
+```json
+{
+  "mcpServers": {
+    "benefitpredict": {
+      "command": "node",
+      "args": ["/absolute/path/to/benefitpredict/mcp/server.mjs", "--stdio"]
+    }
+  }
+}
 ```
 
-`wa_site_r2.py hydrate` populates the WA site dataset (plans, subsidies, services, drugs, clinics, hospitals, Apple Health). Arbitrary billing-code lookup (`lookup_billing_code`) uses the separate WA code-price dataset; pass `--codes-dir <path>` (or `BP_WA_CODES_DIR`) as well if you need offline billing-code lookups.
+With HTTP, point a Streamable HTTP client to `http://127.0.0.1:8787/mcp`. Keep the loopback binding. The local server has no authentication. For plain JSON, `GET /health` reports releases and `GET /api/tools` returns all schemas. Use `POST /api/tool/{name}` for a direct call.
 
-### 2. Local Streamable HTTP MCP + JSON API mode (Open WebUI, local apps, curl)
-
-```bash
-node mcp/wa-server.mjs --http --port 8787
+```sh
+curl -H 'Content-Type: application/json' -d '{"state":"WA","zip":"98101"}' http://127.0.0.1:8787/api/tool/list_counties
+curl -H 'Content-Type: application/json' -d '{"state":"TX","county":"48201","year":2027,"ages":[35],"limit":3}' http://127.0.0.1:8787/api/tool/rank_plans
+curl -H 'Content-Type: application/json' -d '{"state":"DC","county":"11001"}' http://127.0.0.1:8787/api/tool/compare_medicaid
 ```
 
-Endpoints exposed:
-- `POST http://127.0.0.1:8787/mcp` — MCP Streamable HTTP (JSON-RPC 2.0)
-- `GET  http://127.0.0.1:8787/api/tools` — Tool catalog & JSON Schemas
-- `POST http://127.0.0.1:8787/api/tool/{name}` — Direct plain-JSON tool execution
-- `GET  http://127.0.0.1:8787/health` — Health check
+## Privacy and offline data
 
-Example `curl` call:
+The default server calculates locally and retrieves published data on demand. Requests can reveal your IP, market, county or a block of codes. The server does not add household inputs, plan IDs or search strings to requests. A cloud assistant can see everything you tell it and the tool results. For private work use a local model and client with network features disabled and prefetch public inputs first.
 
-```bash
-curl -X POST http://127.0.0.1:8787/api/tool/rank_wa_plans \
-  -H 'content-type: application/json' \
-  -d '{"county":"King","ages":[35],"income":55000,"care":[{"id":"pcp","qty":2},{"id":"therapy","qty":12}],"limit":5}'
+```sh
+node mcp/download.mjs --state TX --release-dir build/mcp
+node mcp/download.mjs --state WA --county King --release-dir build/mcp
+node mcp/server.mjs --stdio --offline --release-dir build/mcp
 ```
 
-## Available WA Tools (12)
+Repeat the download per market. Omit `--county` for all of Washington. Other markets use statewide bundles. Allow space for large statewide pricing files. Desktop clients need absolute paths. `BP_RELEASE_DIR` and `BP_OFFLINE=1` also work. The server refuses network requests in offline mode. A missing price file can leave the search index unavailable or a lookup incomplete. Refresh downloads after checking out new release pins.
+
+The checkout contains public ZIPs, example prices, drug data, standards and program guides. The downloader checks the same Marketplace bundle and file hashes as the site. Washington uses the manifest tree digest for service books and a pinned index for code prices. The WA code publisher has no individual county partition hashes. The downloader checks gzip integrity, parses each partition and checks index membership. Keep local copies trusted.
+
+## Shared tools
+
+Pass a two-letter `state` and use `list_counties` to choose the county and available years. Except for that first tool, pass `county` as a name, slug or five-digit FIPS string. Keep leading zeros and case in identifiers. Use `zip` where rating areas or service areas require it.
 
 | Tool | Purpose |
 | --- | --- |
-| `list_wa_counties` | List all 39 WA counties or map a WA ZIP code to its county & cities |
-| `check_financial_help` | Estimate WA FPL %, benchmark Silver premium, APTC, CSR, Cascade Care Savings & Apple Health eligibility |
-| `list_wa_plans` | List 2027/2026 WA marketplace plans in a county with net premiums and key benefits |
-| `rank_wa_plans` | Rank WA plans by total yearly cost (premiums + expected care) |
-| `get_plan_details` | Full benefit breakdown, virtual care, and CMS star/survey ratings for one WA plan |
-| `check_drug_coverage` | Check formulary tier, PA/ST/QL, and coverage across WA plans for a prescription |
-| `compare_apple_health` | Compare WA Apple Health (Medicaid) plans, extra benefits, PA rules, and PDL |
-| `search_care_and_drugs` | Search WA services, drugs, and the published billing code index |
-| `estimate_care_cost` | Estimate out-of-pocket cost for services/drugs under a WA plan given deductible/OOP progress |
-| `lookup_billing_code` | Look up WA negotiated rates for a CPT/HCPCS/MS-DRG code (+ optional plan OOP estimate) |
-| `find_clinic_prices` | Find local WA clinics and negotiated prices for a service |
-| `compare_hospital_prices` | Search published WA hospital price transparency files |
+| `list_counties` | Counties, ZIP matches and available years |
+| `check_financial_help` | Market-specific 2027 savings and public assistance screening |
+| `list_plans` | Local offers, premiums and filters |
+| `rank_plans` | Premiums and modeled cost sharing for a household care basket |
+| `get_plan_details` | Filed benefits and available references |
+| `search_care_and_drugs` | Service IDs, products and published billing codes |
+| `estimate_care_cost` | Plan-specific patient costs with deductible and out-of-pocket progress |
+| `lookup_billing_code` | Price distributions by network and billing unit |
+| `find_clinic_prices` | Practices with published prices |
+| `compare_hospital_prices` | Hospital disclosures and inpatient rate evidence where available |
+| `check_drug_coverage` | Formulary tiers and restrictions |
+| `compare_medicaid` | Local program options, Apple Health and handbook evidence |
 
-## Hosted Cloudflare Worker (optional)
+Only use IDs returned for the selected market. Confirm year, service, network, formulation, allowed amount and benefit category before using a price. Use `ages` for Marketplace shoppers and `household_size` for the tax household. Specific options such as Cascade Care, state assistance, town-level rosters, hospital cash prices, settings, price ranges and substitutions depend on the local rules and evidence. Historical 2026 offers use full premiums. Missing terms, unpriced plans and absent evidence must stay unknown. Results are estimates. Check benefits, eligibility and participation with the insurer, program or exchange.
 
-`mcp/worker.mjs` and `mcp/wrangler.toml` expose the exact same `/mcp`, `/api/tools`, and `/api/tool/{name}` endpoints on Cloudflare Workers reading directly from public R2 (`data.benefitpredict.org`), with observability logging disabled (`enabled = false`). Deploy only with owner approval.
+## Compatibility and maintenance
 
-## Notices
+The original `node mcp/wa-server.mjs` command uses the shared registry with a WA default and preserves the legacy advertised names. The new server accepts `list_wa_counties`, `list_wa_plans`, `rank_wa_plans` and `compare_apple_health` as Washington aliases. Existing `--data-dir` and `--codes-dir` options and `BP_WA_DATA_DIR` and `BP_WA_CODES_DIR` remain available for local WA files. The optional Worker entry point uses the same registry. GitHub Pages hosts only the guides and website. It does not deploy a remote MCP endpoint.
 
-- Estimates only. Verify plan details, networks, and savings at [Washington Healthplanfinder](https://www.wahealthplanfinder.org/).
-- CPT is a registered trademark of the American Medical Association. Only CPT code numbers are published; AMA descriptor text and CDT dental codes are excluded.
+Run `node scripts/ai_guides.mjs` after updating the registry or data pins. Use `node scripts/ai_guides.mjs --check` to verify generated pages, then `node --test tests/*mcp.test.mjs` with the WA site cache hydrated. The national CI fixture uses real county catalogs with controlled network and provider rows.
+
+CPT is a registered trademark of the American Medical Association. Only code numbers are published. AMA descriptors and CDT dental codes are excluded.

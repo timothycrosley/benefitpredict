@@ -1,19 +1,19 @@
 /**
  * Dependency-free Model Context Protocol (MCP) JSON-RPC 2.0 + Streamable HTTP
- * and RateCommons-style JSON Tool API handler for BenefitPredict WA.
+ * and RateCommons-style JSON Tool API handler for BenefitPredict.
  *
  * Endpoints:
  *   POST /mcp              - MCP Streamable HTTP (JSON-RPC 2.0)
  *   GET  /mcp              - MCP server discovery info
- *   GET  /api/tools        - List all WA tools + JSON Schemas
- *   POST /api/tool/:name   - Execute a single WA tool with JSON body
+ *   GET  /api/tools        - List all tools + JSON Schemas
+ *   POST /api/tool/:name   - Execute one tool with JSON body
  *   GET  /health           - Health check
  *   GET  /                 - Server info & links
  */
 
 export const SERVER_INFO = {
-  name: "benefitpredict-wa",
-  version: "0.1.0",
+  name: "benefitpredict",
+  version: "1.0.0",
 };
 
 export const SUPPORTED_PROTOCOL_VERSIONS = ["2025-03-26", "2024-11-05"];
@@ -109,9 +109,12 @@ export async function handleJsonRpcMessage(msg, toolset) {
           capabilities: {
             tools: { listChanged: false },
           },
-          serverInfo: SERVER_INFO,
+          serverInfo: toolset.legacy ? { ...SERVER_INFO, name: "benefitpredict-wa" } : SERVER_INFO,
           instructions:
-            "BenefitPredict Washington (WA) health plan and care cost assistant. Use these tools to compare 2027/2026 WA marketplace plans, calculate subsidies/Cascade Care Savings, compare Apple Health plans, and estimate out-of-pocket medical and prescription costs using published WA negotiated rates. Always remind users that results are estimates only and to confirm with Washington Healthplanfinder or their insurer. CPT is a registered trademark of the American Medical Association.",
+            (toolset.legacy
+              ? "Use list_wa_counties to start in Washington. "
+              : "Use list_counties with a two-letter state or DC first. ") +
+            "Confirm county, year and ZIP where necessary. Compare only locally available plans, costs and Medicaid options. Label historical and inferred evidence. Missing prices are unknown. Do not solicit identifying details. Estimates require confirmation with the plan or exchange.",
         });
   }
 
@@ -165,9 +168,10 @@ export async function handleJsonRpcMessage(msg, toolset) {
  */
 export async function handleHttpRequest(request, toolset, store, options = {}) {
   const mode = options.mode === "public" ? "public" : "local";
-  const maxBodyBytes = Number.isInteger(options.maxBodyBytes) && options.maxBodyBytes > 0
-    ? options.maxBodyBytes
-    : MAX_BODY_BYTES;
+  const maxBodyBytes =
+    Number.isInteger(options.maxBodyBytes) && options.maxBodyBytes > 0
+      ? options.maxBodyBytes
+      : MAX_BODY_BYTES;
 
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, "") || "/";
@@ -192,10 +196,12 @@ export async function handleHttpRequest(request, toolset, store, options = {}) {
     return jsonResponse(
       {
         ok: true,
-        service: SERVER_INFO.name,
+        service: toolset.legacy ? "benefitpredict-wa" : SERVER_INFO.name,
         version: SERVER_INFO.version,
-        state: "WA",
+        state: toolset.legacy ? "WA" : undefined,
+        states: toolset.states,
         tools: toolset.tools.length,
+        marketplace_bundle: store?.bundle,
         site_release: store?.siteVersion || null,
         code_release: store?.codeVersion || null,
       },
@@ -208,9 +214,10 @@ export async function handleHttpRequest(request, toolset, store, options = {}) {
     return jsonResponse(
       {
         ok: true,
-        name: "BenefitPredict Washington (WA) MCP & JSON Tool API",
+        name: "BenefitPredict nationwide MCP & JSON Tool API",
         version: SERVER_INFO.version,
-        state: "WA",
+        state: toolset.legacy ? "WA" : undefined,
+        states: toolset.states,
         auth_required: false,
         endpoints: {
           mcp: "/mcp",
@@ -218,8 +225,9 @@ export async function handleHttpRequest(request, toolset, store, options = {}) {
           tool_call: "/api/tool/{name}",
           health: "/health",
         },
-        docs: "https://benefitpredict.org/wa/ai/",
-        privacy: "No account or API key required. For full privacy, run this server locally with --offline data and a local LLM.",
+        docs: "https://benefitpredict.org/ai/",
+        privacy:
+          "No account or API key required. For full privacy, run this server locally with --offline data and a local LLM.",
         tools: toolset.tools.map((t) => t.name),
       },
       200,
@@ -232,7 +240,8 @@ export async function handleHttpRequest(request, toolset, store, options = {}) {
     return jsonResponse(
       {
         ok: true,
-        state: "WA",
+        state: toolset.legacy ? "WA" : undefined,
+        states: toolset.states,
         count: toolset.tools.length,
         tools: toolset.listSchemas(),
       },
@@ -246,7 +255,11 @@ export async function handleHttpRequest(request, toolset, store, options = {}) {
     const name = decodeURIComponent(path.slice("/api/tool/".length));
     const { tooLarge, text } = await readBoundedText(request, maxBodyBytes);
     if (tooLarge) {
-      return jsonResponse({ ok: false, error: `Request body exceeds ${maxBodyBytes} byte limit.` }, 413, cors);
+      return jsonResponse(
+        { ok: false, error: `Request body exceeds ${maxBodyBytes} byte limit.` },
+        413,
+        cors,
+      );
     }
     let args = {};
     try {
@@ -270,7 +283,8 @@ export async function handleHttpRequest(request, toolset, store, options = {}) {
       return jsonResponse(
         {
           ok: false,
-          error: "Method Not Allowed. Server-initiated SSE streams are not enabled; send JSON-RPC 2.0 POST requests to /mcp.",
+          error:
+            "Method Not Allowed. Server-initiated SSE streams are not enabled; send JSON-RPC 2.0 POST requests to /mcp.",
         },
         405,
         { ...cors, allow: "POST, DELETE, OPTIONS" },
@@ -282,7 +296,11 @@ export async function handleHttpRequest(request, toolset, store, options = {}) {
     if (method === "POST") {
       const { tooLarge, text } = await readBoundedText(request, maxBodyBytes);
       if (tooLarge) {
-        return jsonResponse(rpcError(null, -32600, `Request body exceeds ${maxBodyBytes} byte limit.`), 413, cors);
+        return jsonResponse(
+          rpcError(null, -32600, `Request body exceeds ${maxBodyBytes} byte limit.`),
+          413,
+          cors,
+        );
       }
       let payload;
       try {

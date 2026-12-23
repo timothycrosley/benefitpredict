@@ -167,7 +167,7 @@ def area_pages():
         if code == "WA":
             continue
         areas = json.loads((site / f"us/data/{code}.json").read_text())
-        seen = set()
+        seen = {"ai"}  # Reserved for the shared AI guide.
         for fips, (name, *_) in [("", [state]), *areas.items()]:
             slug = ""
             if fips:

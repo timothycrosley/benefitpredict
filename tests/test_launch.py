@@ -138,13 +138,18 @@ def test_national_basemap_coverage():
 
 def test_local_county_entry_points():
     for state in json.loads((SITE / "us/data/states.json").read_bytes()):
+        root = SITE / state.lower()
+        # Each market owns one non-county route for its shared AI guide.
+        guide = root / "ai" / "index.html"
+        assert f'href="/{state.lower()}/llms.txt"' in guide.read_text()
+        assert (root / "llms.txt").is_file()
         if state == "WA":
             continue
-        root = SITE / state.lower()
         assert f'data-state="{state}"' in (root / "index.html").read_text()
         areas = json.loads((SITE / f"us/data/{state}.json").read_bytes())
         entries = [
             re.search(r'data-county="(\d{5})"', path.read_text())[1]
             for path in root.glob("*/index.html")
+            if path != guide
         ]
         assert sorted(entries) == sorted(areas)

@@ -23,6 +23,10 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Hydrate WA R2 data cache for local browser server
         run: python3 scripts/wa_site_r2.py hydrate
+      - name: Verify AI guides and all 51 MCP markets
+        run: |
+          node scripts/ai_guides.mjs --check
+          node --test tests/wa-mcp.test.mjs tests/nationwide-mcp.test.mjs
       - name: Build and check the national split
         run: |
           python3 scripts/us_static_r2.py pack browser
@@ -39,3 +43,4 @@ jobs:
           node tests/offline-browser.cjs
           # The optional release-byte checks also run locally with BP_RELEASE_MIRROR.
           node tests/shared-browser.cjs
+          node tests/ai-browser.cjs

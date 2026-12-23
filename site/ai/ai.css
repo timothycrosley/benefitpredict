@@ -101,3 +101,17 @@
   font-size: 14px;
   margin-top: 12px;
 }
+.ai-market { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 18px 0 2px; }
+.ai-market select { max-width: 100%; min-height: 42px; padding: 6px 12px; color: var(--ink); background: var(--panel); border: 1px solid var(--field); border-radius: 8px; font: inherit; }
+.ai-tabs [aria-selected="true"] { color: var(--on-brand); background: var(--brand); }
+.ai-page .panel { min-width: 0; margin-bottom: 18px; }
+.ai-page .ai-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); margin-bottom: 0; }
+.ai-page code, .ai-page p { overflow-wrap: anywhere; }
+.ai-page .ai-code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ai-tools { overflow-x: auto; }
+@media (max-width: 560px) {
+  .ai-page .ai-code { padding: 54px 12px 14px; }
+  .ai-tool-table { font-size: 13px; }
+  .ai-tool-table code { font-size: 12px; }
+  .ai-tool-table th, .ai-tool-table td { padding: 9px 5px; }
+}

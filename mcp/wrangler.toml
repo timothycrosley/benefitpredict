@@ -1,4 +1,4 @@
-# Cloudflare Worker configuration for the BenefitPredict Washington (WA) MCP & JSON API.
+# Cloudflare Worker configuration for the BenefitPredict nationwide MCP & JSON API.
 # Deploy only after owner approval: `npx wrangler deploy -c mcp/wrangler.toml`
 name = "benefitpredict-wa-mcp"
 main = "worker.mjs"
