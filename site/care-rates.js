@@ -16,22 +16,30 @@ const prices = file => json('prices/' + file);
 export const catalog = () => prices('index');
 
 // Fixed public sample keeps first load bounded and independent of search text.
-const sample = ['groups/01073', 'groups/12009', 'groups/37063', 'networks/groups/BCBSTNS/47037',
-  'networks/groups/BSCAPPO/06085'];
+const sample = [
+  ['groups/01073','AL','Ambetter'], ['groups/12009','FL','Ambetter'],
+  ['groups/37063','NC','Ambetter'],
+  ['networks/groups/BCBSTNS/47037','TN','BlueCross BlueShield of Tennessee · Network S'],
+  ['networks/groups/BSCAPPO/06085','CA','Blue Shield of California · PPO'],
+];
 export async function starter() {
-  const files = await Promise.allSettled(sample.map(prices));
+  const files = await Promise.allSettled(sample.map(async ([path,state,network]) =>
+    ({ records: await prices(path), state, network })));
   return files.flatMap(f => f.value || []);
 }
 
 export function rates(groups, code, codes) {
-  return groups.flatMap(g => groupRows(g, code, codes).map(row => row.price / 100));
+  return groups.flatMap(({records,state,network}) => groupRows(records, code, codes).map(row => ({
+    ...row, price: row.price / 100, state, network, code,
+  })));
 }
 
 export function summary(values) {
-  const sorted = values.filter(v => Number.isFinite(v) && v > 0).sort((a,b) => a-b);
+  const rows = values.filter(r => Number.isFinite(r.price) && r.price > 0).sort((a,b) => a.price-b.price);
+  const sorted = rows.map(r => r.price);
   const n = sorted.length;
   if (!n) return null;
-  return { sorted, min: sorted[0], max: sorted.at(-1),
+  return { rows, sorted, min: sorted[0], max: sorted.at(-1),
     median: (sorted[Math.floor((n-1)/2)] + sorted[Math.floor(n/2)]) / 2 };
 }
 
@@ -94,7 +102,10 @@ async function washington(slug) {
       const result = await reader.lookup(slug, plan.id, plan.year, code);
       if (!result.found) return;
       if (!networks.has(result.network)) {
-        networks.set(result.network, result.rows.flatMap(row => row.prices));
+        networks.set(result.network, result.rows.flatMap(row => row.prices.map(price => ({
+          price, code, name: row.name, city: row.city, state: 'WA', network: result.network,
+          detail: [row.basis, row.role, row.mode].filter(Boolean).join(' · '),
+        }))));
       }
       byPlan.set(plan, networks.get(result.network));
     }));
@@ -112,11 +123,16 @@ async function washington(slug) {
       }));
       return byCode.get(code);
     }
-    bundle ??= load('clinic-prices').catch(error => { bundle = null; throw error; });
-    const rows = (await bundle)[service.id] || [];
+    bundle ??= Promise.all([load('clinic-prices'), load('clinics')]).catch(error => { bundle = null; throw error; });
+    const [prices, clinics] = await bundle;
+    const rows = prices[service.id] || [];
     // First column is the clinic ID. Last column is a separate BlueCard reference.
-    return plan => rows.flatMap(row => meta.carriers.flatMap((c,i) =>
-      (!plan || c.id === plan.carrier) && row[i+1] > 0 ? [row[i+1]] : []));
+    const networks = new Map(meta.carriers.map((carrier,i) => [carrier.id, rows.flatMap(row => {
+      if (!(row[i+1] > 0)) return [];
+      const clinic = clinics[row[0]];
+      return [{ price: row[i+1], code, name: clinic.n, city: clinic.c, state: 'WA', network: carrier.name }];
+    })]));
+    return plan => plan ? networks.get(plan.carrier) || [] : [...networks.values()].flat();
   }};
 }
 
@@ -146,7 +162,9 @@ export async function county(area, index, zip) {
         cache.delete(prefix);
         throw error;
       }));
-      return { d, values: rates([await cache.get(prefix)], code, index.codes) };
+      return { d, values: rates([{
+        records: await cache.get(prefix), state: region, network: d.carrier,
+      }], code, index.codes) };
     }));
     return plan => groups.flatMap(({d, values}) => !plan || applies(d, plan) ? values : []);
   }};

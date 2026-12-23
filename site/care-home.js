@@ -1,4 +1,4 @@
-import { catalog, county, households, label, rates, starter, summary } from './care-rates.js?v=8f1920f18b';
+import { catalog, county, households, label, rates, starter, summary } from './care-rates.js?v=c8ae9a8e80';
 
 const $ = id => document.getElementById(id);
 const money = value => value.toLocaleString('en-US', {style:'currency', currency:'USD',
@@ -15,42 +15,231 @@ function choice(parent, name, action) {
   parent.append(button);
 }
 
-function scatter(sorted, count) {
+function element(tag, text) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  return node;
+}
+
+const placeName = row => [row.city, row.state].filter(Boolean).join(', ');
+const locationText = row => [placeName(row), row.postal].filter(Boolean).join(' ');
+const rowKey = row => JSON.stringify([row.name, locationText(row), row.network, row.price, row.detail]);
+const pick = rows => rows[Math.floor(Math.random() * rows.length)];
+
+function examples(items, groups, codes) {
+  // Choose procedures first so high-volume codes don't crowd out the rest.
+  const pool = items.filter(([, [,name]]) => name.length <= 30);
+  const rows = [];
+  while (pool.length && rows.length < 12) {
+    const [[code]] = pool.splice(Math.floor(Math.random() * pool.length), 1);
+    const row = pick(rates(groups, code, codes));
+    if (row) rows.push(row);
+  }
+  return rows;
+}
+
+function scatter(rows, title, inspect) {
   const field = $('quotes');
-  const next = new Set();
-  const distinct = [...new Set(sorted)];
-  const size = Math.min(count, distinct.length);
-  for (let i=0; i<size; i++) next.add(money(distinct[Math.floor((i+.5)*distinct.length/size)]));
-  for (const node of field.querySelectorAll('span:not(.out)')) {
-    if (next.delete(node.textContent)) continue;
+  for (const node of field.querySelectorAll('button:not(.out)')) {
+    node.inert = true;
     node.classList.add('out');
     setTimeout(() => node.remove(), 750);
   }
-  const used = new Set([...field.querySelectorAll('span:not(.out)')].map(n => +n.dataset.slot));
-  let slot = 0;
-  for (const price of next) {
-    while (used.has(slot)) slot++;
-    const node = document.createElement('span');
-    node.dataset.slot = slot;
-    node.textContent = price;
+  field.scrollLeft = 0;
+  field.hidden = !rows.length && !field.children.length;
+  rows.forEach((row, slot) => {
+    const node = document.createElement('button');
+    node.type = 'button';
+    const name = title(row.code).split(' · ')[0];
+    node.append(element('b',money(row.price)), element('span',name),
+      element('small',placeName(row)), element('em',row.name));
+    node.setAttribute('aria-haspopup','dialog');
+    node.onclick = () => inspect(row);
     const side = slot % 2 ? 'right' : 'left';
-    const row = Math.floor(slot/2);
-    node.style[side] = (2 + (slot*37 % 15)) + '%';
-    node.style.top = (6 + ((row*7 % 12)*7.5) + slot%2*3) + '%';
-    node.style.setProperty('--dx', slot%2 ? '35vw' : '-35vw');
+    const line = Math.floor(slot/2);
+    node.style[side] = 'calc(1vw + ' + (slot*7 % 5) + ' * var(--offset))';
+    node.style.top = (4 + line * 100 / Math.ceil(rows.length/2) + slot%2 * 3) + '%';
+    node.style.setProperty('--dx', slot%2 ? '30vw' : '-30vw');
     node.style.setProperty('--dy', (slot*41%80-40)+'vh');
-    node.style.setProperty('--delay', slot*73%240+'ms');
-    node.style.fontSize = (14 + slot*7%15)+'px';
+    node.style.setProperty('--delay', slot*73%210+'ms');
     field.append(node);
-    slot++;
-  }
+  });
 }
 
-function plot(data, base, local, filtered) {
+// Move nearby quotes gently, keeping their click targets within reach.
+function motion() {
+  const field = $('quotes');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce), (max-width: 1099px)');
+  let frame;
+  function move(event) {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      const buttons = [...field.querySelectorAll('button:not(.out)')];
+      const boxes = buttons.map(button => button.getBoundingClientRect());
+      buttons.forEach((button,i) => {
+        const rect = boxes[i];
+        const dx = event.clientX - rect.left - rect.width/2;
+        const dy = event.clientY - rect.top - rect.height/2;
+        const factor = event.type === 'pointerleave' || reduce.matches ? 0 :
+          .17 * Math.max(0, 1 - Math.hypot(dx,dy)/240);
+        button.style.translate = dx * factor + 'px ' + dy * factor + 'px';
+      });
+    });
+  }
+  $('care').addEventListener('pointermove', move);
+  $('care').addEventListener('pointerleave', move);
+}
+
+function explore(title, select) {
+  const chart = $('plot'), scale = chart.querySelector('.scale');
+  const filter = $('provider-filter'), order = $('order'), dialog = $('rate-detail');
+  let data, fraction, low, high, target, selected, cursor, limit;
+  const prompt = 'Select a price on the chart to find the closest rates.';
+  function mark(row) {
+    $('marker').hidden = !row;
+    if (row) $('marker').style.left = fraction(row.price)*100+'%';
+    $('hint').textContent = row ? [money(row.price),row.name,placeName(row)].join(' · ') : prompt;
+  }
+  function inspect(row) {
+    $('rate-service').textContent = title(row.code);
+    $('rate-heading').textContent = row.name;
+    $('rate-location').textContent = locationText(row);
+    $('rate-price').textContent = money(row.price);
+    $('rate-source').textContent = [row.network, row.detail].filter(Boolean).join(' · ');
+    const same = data.rows.includes(row);
+    $('compare-rate').textContent = same ? 'Compare similar prices' : 'Explore this procedure';
+    $('compare-rate').onclick = () => {
+      dialog.close();
+      // Mixed examples come from the unfiltered sample. Re-select the
+      // matching record after switching the overview to that procedure.
+      if (!same) select(row.code);
+      const match = same ? row : data.rows.find(other => rowKey(other) === rowKey(row));
+      if (match) focusRate(match);
+      scale.focus({preventScroll:true});
+      $('result').scrollIntoView({block:'start'});
+    };
+    dialog.showModal();
+  }
+  $('dismiss').onclick = () => dialog.close();
+  dialog.onclick = e => {
+    const r = dialog.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close();
+  };
+
+  function list() {
+    const q = normalize(filter.value);
+    const filtered = data.rows.filter(row => !q ||
+      normalize([row.name,placeName(row),row.network,row.postal].join(' ')).includes(q));
+    // Collapse identical visible entries only in the list, never the distribution.
+    const unique = new Map(filtered.map(row => [rowKey(row),row]));
+    if (selected && unique.has(rowKey(selected))) unique.set(rowKey(selected),selected);
+    const matches = [...unique.values()];
+    if (order.value === 'high') matches.reverse();
+    if (order.value === 'near') matches.sort((a,b) =>
+      Number(b === selected) - Number(a === selected) ||
+      Math.abs(a.price-target) - Math.abs(b.price-target));
+    const providers = $('providers');
+    providers.replaceChildren();
+    if (!matches.length) providers.textContent = 'No matches. Try a different city or provider.';
+    for (const row of matches.slice(0,limit)) {
+      const button = document.createElement('button');
+      const label = element('span',row.name);
+      label.append(element('small',[locationText(row),row.network,row.detail].filter(Boolean).join(' · ')));
+      button.append(label,element('b',money(row.price)));
+      button.classList.toggle('picked',row === selected);
+      button.setAttribute('aria-haspopup','dialog');
+      button.onpointerenter = button.onfocus = () => mark(row);
+      button.onpointerleave = button.onblur = () => mark(selected);
+      button.onclick = () => inspect(row);
+      providers.append(button);
+    }
+    $('more-rates').hidden = matches.length <= limit;
+  }
+  filter.oninput = () => { limit = 5; list(); };
+  $('more-rates').onclick = () => {
+    const first = limit;
+    limit += 10;
+    list();
+    $('providers').children[first]?.focus({preventScroll:true});
+  };
+  function setCursor(row) {
+    cursor = data.rows.indexOf(row);
+    scale.setAttribute('aria-valuenow',cursor);
+    scale.setAttribute('aria-valuetext',money(row.price) + ' · ' + row.name);
+  }
+  function focusRate(row, sort = 'near') {
+    selected = row;
+    target = row.price;
+    order.value = sort;
+    order.options[2].textContent = 'Near ' + money(target);
+    filter.value = '';
+    limit = 5;
+    setCursor(row);
+    mark(row);
+    list();
+  }
+  order.onchange = () => {
+    selected = null;
+    target = data.median;
+    order.options[2].textContent = 'Closest to estimate';
+    limit = 5;
+    setCursor(data.rows[Math.floor(data.rows.length/2)]);
+    mark(null);
+    list();
+  };
+  function nearest(value) {
+    return data.rows.reduce((best,row) =>
+      Math.abs(row.price-value) < Math.abs(best.price-value) ? row : best);
+  }
+  function atPointer(e) {
+    const rect = scale.getBoundingClientRect();
+    return nearest(low + (high-low)*(e.clientX-rect.left)/rect.width);
+  }
+  scale.onpointermove = e => mark(atPointer(e));
+  scale.onpointerleave = () => mark(selected);
+  scale.onclick = e => focusRate(atPointer(e));
+  scale.onkeydown = e => {
+    const last = data.rows.length-1;
+    const next = {Home:0, End:last, ArrowLeft:cursor-1, ArrowDown:cursor-1,
+      ArrowRight:cursor+1, ArrowUp:cursor+1}[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    focusRate(data.rows[Math.max(0, Math.min(last,next))]);
+  };
+  chart.querySelectorAll('button').forEach((button,i) => {
+    button.onclick = () => focusRate([data.rows[0], nearest(data.median), data.rows.at(-1)][i],
+      ['low','near','high'][i]);
+  });
+  motion();
+  return {
+    clear() {
+      $('options').hidden = true;
+      if (dialog.open) dialog.close();
+      scatter([],title,inspect);
+    },
+    show(result, base, local, filtered, mixed) {
+      data = result;
+      low = Math.min(data.min, base?.min ?? data.min, local.min);
+      high = Math.max(data.max, base?.max ?? data.max, local.max);
+      fraction = value => high === low ? .5 : (value-low)/(high-low);
+      scale.setAttribute('aria-valuemin',0);
+      scale.setAttribute('aria-valuemax',data.rows.length-1);
+      plot(data,fraction);
+      $('options').hidden = false;
+      filter.value = '';
+      order.value = 'low';
+      order.onchange();
+      const count = Math.min(data.rows.length, filtered ? 6 : data === base ? 12 : 10);
+      const quotes = mixed || Array.from({length:count}, (_,i) =>
+        data.rows[Math.floor((i+Math.random())*data.rows.length/count)]);
+      $('quotes').setAttribute('aria-label',mixed ? 'Sample prices for different procedures' : 'Matching provider prices');
+      scatter(quotes,title,inspect);
+    },
+  };
+}
+
+function plot(data, fraction) {
   const {sorted, min, median, max} = data;
-  const low = Math.min(min, base?.min ?? min, local.min);
-  const high = Math.max(max, base?.max ?? max, local.max);
-  const fraction = value => high === low ? .5 : (value-low)/(high-low);
   const chart = $('plot');
   chart.hidden = false;
   chart.querySelectorAll('b').forEach((node,i) => node.textContent = money([min,median,max][i]));
@@ -63,7 +252,6 @@ function plot(data, base, local, filtered) {
     bar.style.height = Math.sqrt(n/peak)*100+'%';
     return bar;
   }));
-  scatter(sorted, filtered ? 8 : data === base ? 24 : 16);
 }
 
 export async function start({loadAreas, customized}) {
@@ -76,7 +264,8 @@ export async function start({loadAreas, customized}) {
   const items = Object.entries(index.codes).filter(([code]) => /^\d{5}$/.test(code));
   const title = code => code === '99213' ? 'Doctor visit · 99213' : index.codes[code][1];
   let code = '73721', profiles, profile, area, market, revision = 0;
-  let custom = {};
+  const view = explore(title,select);
+  let custom = {}, browsing = true;
   function close() {
     $('matches').hidden = $('locations').hidden = true;
     $('where').setAttribute('aria-expanded', 'false');
@@ -88,10 +277,10 @@ export async function start({loadAreas, customized}) {
       $('county-link').href = './' + area[0] + '/';
       $('county-link').hidden = false;
     }
-    scatter([],0);
   }
   async function update() {
     const current = ++revision;
+    view.clear();
     $('county-link').hidden = true;
     const base = summary(rates(groups, code, index.codes));
     $('caption').textContent = title(code) + ' · Negotiated price';
@@ -134,7 +323,8 @@ export async function start({loadAreas, customized}) {
         data = selected ? summary(read(selected)) : local;
       }
       if (!data) return empty('No matching negotiated prices. Try another service, location or plan.');
-      plot(data, base, local, !!requested.id);
+      const mixed = browsing && !area ? examples(items,groups,index.codes) : null;
+      view.show(data, base, local, !!requested.id, mixed);
       $('sample').textContent = data.sorted.length.toLocaleString('en-US') +
         (data.sorted.length === 1 ? ' rate' : ' rates') + ' · ' + (area ? label(area) : 'Multi-state sample') +
         ' · Before insurance';
@@ -146,6 +336,7 @@ export async function start({loadAreas, customized}) {
   }
   function select(next) {
     close();
+    browsing = false;
     code = next;
     input.value = title(code).split(' · ')[0];
     if ($('matches').contains(document.activeElement)) input.focus({preventScroll:true});

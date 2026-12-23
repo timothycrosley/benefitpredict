@@ -7,8 +7,8 @@
     <meta name="description" content="Compare marketplace plans and estimate procedure costs using published negotiated rates. Save a supported plan for quick offline estimates at the doctor’s office.">
     <link rel="canonical" href="https://benefitpredict.org/">
     <link rel="icon" href="./wa/king/mark.svg">
-    <link rel="stylesheet" href="./home.css?v=0b9b689da0">
-    <script defer src="./home.js?v=0ad18aca50"></script>
+    <link rel="stylesheet" href="./home.css?v=22d74849ff">
+    <script defer src="./home.js?v=b77f2a2de1"></script>
   </head>
   <body>
     <header><div class="wrap bar">
@@ -17,7 +17,6 @@
     </div></header>
     <main>
       <section id="care" aria-label="Care price explorer" hidden>
-        <div id="quotes" aria-hidden="true"></div>
         <div class="explorer">
           <h1>What care do you <em>need?</em></h1>
           <p>Explore negotiated prices. Add your location and plan to narrow the range.</p>
@@ -45,12 +44,41 @@
           <div id="result" aria-live="polite">
             <div id="caption">Loading negotiated prices…</div>
             <div id="plot" hidden>
-              <div class="values"><div>Min<b></b></div><div>Estimate<b></b></div><div>Max<b></b></div></div>
-              <div class="scale" aria-hidden="true"><div id="distribution"></div><div id="interval"></div><i></i></div>
+              <div class="values">
+                <button>Min<b></b></button><button>Estimate<b></b></button><button>Max<b></b></button>
+              </div>
+              <div class="scale" role="slider" tabindex="0" aria-label="Explore rates by price" aria-describedby="hint">
+                <div id="distribution"></div><div id="interval"></div><i></i><span id="marker" hidden></span>
+              </div>
             </div>
             <p id="sample"></p>
             <a id="county-link" hidden>Open the county calculator →</a>
           </div>
+          <div id="quotes" role="group" aria-label="Explore published prices"></div>
+          <section id="options" hidden aria-label="Provider prices">
+            <p id="hint">Select a price on the chart to find the closest rates.</p>
+            <div class="list-tools">
+              <h2>Provider prices</h2>
+              <select id="order" aria-label="Order provider prices">
+                <option value="low">Lowest first</option>
+                <option value="high">Highest first</option>
+                <option value="near">Closest to estimate</option>
+              </select>
+            </div>
+            <input type="search" id="provider-filter" placeholder="Filter by provider, city or network" aria-label="Filter by provider, city or network" autocomplete="off">
+            <div id="providers"></div>
+            <button id="more-rates">Show more rates ↓</button>
+          </section>
+          <dialog id="rate-detail" aria-labelledby="rate-heading">
+            <button id="dismiss" aria-label="Close rate details">×</button>
+            <p id="rate-service"></p>
+            <h2 id="rate-heading"></h2>
+            <p id="rate-location"></p>
+            <div id="rate-price"></div>
+            <p id="rate-source"></p>
+            <p class="caution">Negotiated rate before insurance. Confirm the location, network and any additional fees before booking.</p>
+            <button id="compare-rate"></button>
+          </dialog>
           <details id="method"><summary>How prices are calculated</summary>
             <p>The starting sample uses provider groups from five counties in Alabama, California, Florida, North Carolina and Tennessee. It illustrates available prices and does not represent a national average. Choose a county for local rates.</p>
             <p>Min and max are the lowest and highest matching rates. The estimate is the median. Each matching provider group or clinic rate counts once per network. A plan filters by its associated network, which may be shared with other plans. The chart keeps the wider range for comparison. Local prices can fall outside the starting sample.</p>
