@@ -2,6 +2,23 @@
 if (/^#(?:%7b|about-h$|quality$|contribute$)/i.test(location.hash)) {
   location.replace('./wa/king/' + location.hash);
 }
+// National reminder only. Individual state deadlines may be earlier.
+// https://content.govdelivery.com/accounts/USCMSHIM/bulletins/4367295
+const enrollmentStart = Date.parse('2026-11-01T00:00:00-04:00');
+const enrollmentEnd = Date.parse('2027-02-01T05:00:00-05:00');
+let enrollmentTimer;
+function updateEnrollmentNotice() {
+  clearTimeout(enrollmentTimer);
+  const now = Date.now();
+  document.getElementById('enrollment-notice').hidden = now < enrollmentStart || now >= enrollmentEnd;
+  if (now < enrollmentEnd) {
+    const next = now < enrollmentStart ? enrollmentStart : enrollmentEnd;
+    enrollmentTimer = setTimeout(updateEnrollmentNotice, Math.min(next - now, 86400000));
+  }
+}
+updateEnrollmentNotice();
+window.addEventListener('pageshow', updateEnrollmentNotice);
+
 const search = document.getElementById('search');
 const states = [...document.querySelectorAll('#markets li')];
 const tiles = [...document.querySelectorAll('.tiles a')];
