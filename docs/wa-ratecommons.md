@@ -175,3 +175,65 @@ The preview binds only to loopback on port 8137 by default. RC_PORT
 overrides the port for both preview and browser tests. RC_INGEST can
 point to the compiled binary to run the NPI scope test. No deployment
 commands are part of the supplement.
+
+### Local WA measurements
+
+The December files yielded 94,000,150 network-specific prices stored as
+25,990,953 rows after combining identical amounts. They take 37,656,088
+bytes of Parquet and 109,274,855 bytes of browser data. The merged index
+is 3,751,431 bytes, replacing the prior 1,205,102-byte index in the preview.
+The supplement has 40 UnitedHealthcare records, 1,340 Premera records
+(two whitespace duplicates removed) and 157,955 Anthem access records.
+One of 16 UnitedHealthcare files had drug codes only and another yielded
+no qualifying prices. No rate is inferred for either file.
+
+## U.S. workplace network pilot
+
+The local root now opens /us/workplace/ when the national report exists.
+The WA employer page remains at /wa/workplace/providers.html. No employer
+selection is needed for the network lookup.
+
+Use the three retained UnitedHealthcare December files and the NPPES
+registry in staging/national-providers-20261220. From this checkout,
+run the following after building the December WA supplement.
+
+```
+PYTHONPATH=src python -B -m scripts.rc_us normalize
+PYTHONPATH=src python -B -m scripts.rc_us build
+PYTHONPATH=src python -B -m scripts.wa_ratecommons_preview
+```
+
+With the preview running, use node tests/rc-us.cjs. The small fixture in
+tests/test_rc_us.py exercises separate source scopes, exact dollar amounts,
+place, specialty and modifier restrictions without needing real disclosures.
+
+* Read each original file again with a national NPI list and require the
+  provider reference to name Choice-Plus, Select-Plus or Core explicitly.
+  Check the source digest against its WA audit. Keep provider groups local
+  to that file. Use the registry location, billing group name and relevant
+  taxonomy prefixes. Registry addresses may differ from service sites.
+* The first pass selects 61 CPT numbers. Include only unmodified professional
+  fee-for-service dollar rates labeled negotiated. Retain the matched place
+  of service or the payer's custom CSTM-00 indicator. These are single-unit
+  prices. Multiple reported rates can coexist. No fallback across networks,
+  averaged prices, CPT descriptors, individual identifiers or tax IDs are
+  included in the browser data.
+* Write per-state providers and prices, plus a network file with source
+  hashes. Share identical price rows via a three-bit mask. Expand every
+  mask for an exact comparison against the screened rows and check gzip
+  objects on readback. The report is build/rc/us-workplace/candidate/report.json.
+* The UI flags prices below one fifth or above five times the median within
+  network, state, code and setting when at least 20 rows exist. This heuristic
+  flags 46,442 rows. Opt in to inspect them. No cost estimate is calculated
+  on flagged rows. An unusually high or low rate is not proof of an error.
+* Optional estimates use a flat copay with the deductible waived, or the
+  remaining deductible followed by coinsurance on the balance. The entered
+  remaining out-of-pocket limit caps the estimate. State, network and
+  benefit fields use the existing household privacy controls. Search terms
+  and benefit amounts stay in the browser.
+
+The first run yielded 7,885,383 network-specific amounts from 2,945,142
+stored rows and 201,718 billing group/location records across 2,173 county
+codes. Each of the 51 jurisdictions has 59 to 61 codes per network. Parquet
+uses 12,705,461 bytes and web files use 13,669,736 bytes. These counts
+describe observed prices in the pilot, not the carrier's complete directory.

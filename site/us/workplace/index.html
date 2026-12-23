@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Workplace network prices · BenefitPredict</title>
+  <link rel="icon" href="../../wa/king/mark.svg">
+  <link rel="stylesheet" href="../../wa/king/styles.css">
+  <style>
+    .wrap{max-width:1000px}
+    main{padding:1.6rem 0 4rem}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr));gap:1rem;align-items:end}
+    label{display:grid;gap:.4rem;min-width:0}
+    input,select,button{font:inherit;color:inherit;background:white;padding:.75rem;border:1px solid #849595;border-radius:.6rem;min-width:0;width:100%;box-sizing:border-box}
+    button{cursor:pointer;background:#075c57;color:white;font-weight:650}
+    button:disabled{opacity:.65}
+    summary{cursor:pointer;color:#075c57;font-weight:650}
+    details{margin:1.1rem 0;border-radius:.85rem;background:#eef6f4;padding:1rem}
+    details .grid{margin-top:1rem}
+    article{display:flex;gap:1rem;justify-content:space-between;padding:1.1rem 0;border-top:1px solid #cddad9}
+    article div{min-width:0;overflow-wrap:anywhere}
+    article div:last-child{text-align:right;min-width:8rem}
+    article h3,article p{margin:0 0 .25rem}
+    .warning{color:#88451f;font-weight:650}
+    article strong{font-size:1.28rem;color:#075c57}
+    article small{display:block}
+    .check{display:flex;align-items:center}
+    .check input{width:auto}
+    .quiet,article p,footer{font-size:.92rem;color:#455a61}
+    #status{font-weight:650}
+    #more,#remove{width:auto}
+    [hidden]{display:none!important}
+    @media(max-width:490px){article{display:block}article div:last-child{text-align:left;margin-top:.6rem}}
+  </style>
+  <script type="module" src="./prices.js"></script>
+</head>
+<body>
+  <header class="top"><div class="wrap">
+    <p class="brand"><img src="../../wa/king/mark.svg" width="34" height="34" alt=""> BenefitPredict</p>
+    <a href="../../wa/workplace/providers.html">WA employer search</a>
+  </div></header>
+  <div class="banner"><div class="wrap">
+    <div class="eyebrow">Workplace coverage · Local pilot · December 2026</div>
+    <h1>Compare prices in your network</h1>
+    <p>Use the UnitedHealthcare network name on your card. Choose where you’ll get care and the billing code your provider gave you.</p>
+  </div></div>
+  <main class="wrap">
+    <form id="lookup" class="grid">
+      <label>Network<select id="network" required><option value="">Select a network</option></select></label>
+      <label>State or district<select id="state" required><option value="">Choose a state</option></select></label>
+      <label>Billing code<select id="code" required><option value="">Choose a code</option></select></label>
+      <button id="submit" disabled>Find rates</button>
+    </form>
+    <details id="benefits">
+      <summary>Estimate my share · optional</summary>
+      <p class="quiet">Choose the rule for this service. For coinsurance, you pay the remaining deductible first. A fixed copay assumes the deductible is waived. Estimates apply to one covered unit and exclude other bills.</p>
+      <div class="grid">
+        <label>Cost sharing<select id="rule"><option value="none">Rates only</option><option value="percent">Deductible + coinsurance</option><option value="fixed">Fixed copay</option></select></label>
+        <label hidden>Deductible left ($)<input id="deductible" type="number" min="0" step=".01" required></label>
+        <label hidden>Coinsurance (%)<input id="percent" type="number" min="0" max="100" step=".01" required></label>
+        <label hidden>Copay ($)<input id="copay" type="number" min="0" step=".01" required></label>
+        <label hidden>Out-of-pocket limit left ($)<input id="cap" type="number" min="0" step=".01" placeholder="Optional"></label>
+      </div>
+      <p id="advice" aria-live="polite"></p>
+    </details>
+    <div id="refine" class="grid" hidden>
+      <label>Billing group, city or ZIP<input id="filter" type="search" autocomplete="off"></label>
+      <label>Place of service<select id="place"></select></label>
+    </div>
+    <label class="check" id="review" hidden><input id="unusual" type="checkbox"><span id="explanation"></span></label>
+    <p id="status" role="status">Loading network availability…</p>
+    <section id="prices" aria-label="Negotiated prices"></section>
+    <button id="more" hidden>Show more rates</button>
+    <footer>
+      <p>United HealthCare Services, Inc. · December 1, 2026 in-network disclosures · Professional charges only. Facility charges, modifiers and additional services may change your total. A custom setting uses the insurer’s own place code. Confirm the setting, network participation and benefits before care.</p>
+      <p>Locations come from the provider registry. Billing groups can span multiple offices. Several rates may apply to the same group. Missing prices do not establish coverage or availability. Marketplace estimates are separate. CPT is a registered trademark of the American Medical Association.</p>
+      <details><summary>Privacy</summary>
+        <p>Benefit details stay in this browser. Turning off saving clears saved household details across BenefitPredict on this device.</p>
+        <label class="check"><input type="checkbox" id="remember"> Remember my details on this device</label>
+        <button id="remove">Remove saved details</button>
+        <p id="saved" role="status"></p>
+      </details>
+    </footer>
+  </main>
+</body>
+</html>

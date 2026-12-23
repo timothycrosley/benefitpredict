@@ -1,4 +1,4 @@
-"""Loopback preview of the WA workplace page and its compressed objects only."""
+"""Loopback preview of the workplace pages and its compressed objects only."""
 
 import os
 import re
@@ -13,10 +13,18 @@ class Preview(BaseHTTPRequestHandler):
         path = self.path.partition("?")[0]
         if path == "/":
             self.send_response(302)
-            self.send_header("Location", "/wa/workplace/providers.html")
+            self.send_header(
+                "Location",
+                "/us/workplace/"
+                if (ROOT / "us-workplace/candidate/report.json").is_file()
+                else "/wa/workplace/providers.html",
+            )
             self.end_headers()
             return
         files = {
+            "/us/workplace/": ("us/workplace/index.html", "text/html"),
+            "/us/workplace/prices.js": ("us/workplace/prices.js", "text/javascript"),
+            "/app/privacy.js": ("app/privacy.js", "text/javascript"),
             "/wa/workplace/providers.html": (
                 "wa/workplace/providers.html",
                 "text/html",
@@ -44,7 +52,15 @@ class Preview(BaseHTTPRequestHandler):
             r"(providers|codes|networks|MS-DRG-[0-9]{3}|[A-Z0-9]{5})[.]json[.]gz",
             path,
         )
-        if december:
+        us = re.fullmatch(
+            r"/us/workplace/data/(index|[A-Z]{2}/(?:providers|[0-9]{5}))[.]json[.]gz",
+            path,
+        )
+        if us:
+            compressed = True
+            file = ROOT / "us-workplace/candidate/web" / (us[1] + ".json.gz")
+            mime = "application/json"
+        elif december:
             compressed = True
             file = supplement / "web" / december[1] / (december[2] + ".json.gz")
             mime = "application/json"

@@ -102,7 +102,7 @@ test('opt-out purges both household formats without touching unrelated keys', t 
     }
   });
   for (const [key] of original) Object.defineProperty(globalThis, key, { value: store(), configurable: true });
-  for (const k of ['benefitpredict.wa.king.v2', 'benefitpredict.household.TX.48201', 'benefitpredict.us.comparison.v1']) {
+  for (const k of ['benefitpredict.wa.king.v2', 'benefitpredict.household.TX.48201', 'benefitpredict.us.comparison.v1', 'benefitpredict.workplace.v1']) {
     assert.ok(writeHousehold(k, { people: [{ age: 8, noFederal: true }] }));
     assert.doesNotMatch(localStorage[k], /noFederal/);
   }
