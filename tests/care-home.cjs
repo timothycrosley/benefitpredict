@@ -55,38 +55,47 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
         getComputedStyle(el).display, getComputedStyle(el,'::after').content
       ]), ['inline','none']);
       const field = motion.locator('#quotes');
-      await field.evaluate(el => {
-        el.addEventListener('animationstart', e => {
-          if (e.target.matches('button.out')) el.dataset.exit = e.animationName;
+      if (width < 1100) {
+        assert.ok(await field.isHidden());
+        await motion.click('#popular button[value="73721"]');
+        await motion.waitForSelector('#providers button:visible');
+        assert.ok(await field.isHidden());
+        await motion.fill('#procedure','');
+        await motion.waitForSelector('#plot:visible');
+      } else {
+        assert.ok(await field.isVisible());
+        await field.evaluate(el => {
+          el.addEventListener('animationstart', e => {
+            if (e.target.matches('button.out')) el.dataset.exit = e.animationName;
+          });
         });
-      });
-      const examples = field.locator('button:not(.out)');
-      const count = await examples.count();
-      const arrival = width > 1099 ? 'fly' : 'slide-in';
-      // Choose the state of a visible example. State and US samples differ,
-      // but that provider's card should survive both changes in place.
-      const kept = await examples.first().elementHandle();
-      const state = (await kept.evaluate(el => el.querySelector('small').textContent)).split(', ').pop();
-      await kept.evaluate(el => { window.keptAnimation = el.getAnimations()[0]; });
-      await motion.selectOption('#map-state',state);
-      await motion.waitForSelector('#plot:visible');
-      assert.ok(await kept.evaluate(el => el.isConnected && !el.inert));
-      assert.equal(await kept.evaluate(el => el.getAnimations()[0] === window.keptAnimation),true);
-      await motion.click('#map-back');
-      await motion.waitForSelector('#sample:text("United States")');
-      assert.ok(await kept.evaluate(el => el.isConnected && !el.inert));
-      assert.equal(await examples.count(),count);
-      await motion.waitForSelector('#quotes .out', {state:'detached'});
-      await field.evaluate(el => delete el.dataset.exit);
-      await motion.click('#popular button[value="73721"]');
-      await motion.waitForSelector('#quotes[data-exit] button:not(.out)', {state:'attached'});
-      assert.equal(await field.getAttribute('data-exit'),width > 1099 ? 'discard' : 'slide-out');
-      assert.ok(await examples.count() < count);
-      assert.equal(await examples.first().evaluate(el => getComputedStyle(el).animationName),arrival);
-      await motion.fill('#procedure','');
-      await motion.waitForSelector('#quotes button:not(.out):nth-last-child(12)', {state:'attached'});
-      assert.equal(await examples.count(),count);
-      assert.equal(await examples.last().evaluate(el => getComputedStyle(el).animationName),arrival);
+        const examples = field.locator('button:not(.out)');
+        const count = await examples.count();
+        // Choose the state of a visible example. State and US samples differ,
+        // but that provider's card should survive both changes in place.
+        const kept = await examples.first().elementHandle();
+        const state = (await kept.evaluate(el => el.querySelector('small').textContent)).split(', ').pop();
+        await kept.evaluate(el => { window.keptAnimation = el.getAnimations()[0]; });
+        await motion.selectOption('#map-state',state);
+        await motion.waitForSelector('#plot:visible');
+        assert.ok(await kept.evaluate(el => el.isConnected && !el.inert));
+        assert.equal(await kept.evaluate(el => el.getAnimations()[0] === window.keptAnimation),true);
+        await motion.click('#map-back');
+        await motion.waitForSelector('#sample:text("United States")');
+        assert.ok(await kept.evaluate(el => el.isConnected && !el.inert));
+        assert.equal(await examples.count(),count);
+        await motion.waitForSelector('#quotes .out', {state:'detached'});
+        await field.evaluate(el => delete el.dataset.exit);
+        await motion.click('#popular button[value="73721"]');
+        await motion.waitForSelector('#quotes[data-exit] button:not(.out)', {state:'attached'});
+        assert.equal(await field.getAttribute('data-exit'),'discard');
+        assert.ok(await examples.count() < count);
+        assert.equal(await examples.first().evaluate(el => getComputedStyle(el).animationName),'fly');
+        await motion.fill('#procedure','');
+        await motion.waitForSelector('#quotes button:not(.out):nth-last-child(12)', {state:'attached'});
+        assert.equal(await examples.count(),count);
+        assert.equal(await examples.last().evaluate(el => getComputedStyle(el).animationName),'fly');
+      }
       await motion.dblclick('#national-map [data-region="TX"] rect');
       await motion.waitForSelector('#national-map.zoomed .state-prices');
       assert.equal(await motion.inputValue('#map-state'),'TX');
@@ -334,6 +343,9 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.waitForSelector('#national-map:visible');
     await page.waitForSelector('#plot:visible');
     assert.deepEqual(await read(),all);
+    await page.setViewportSize({width:1099,height:800});
+    assert.ok(await page.isHidden('#quotes'));
+    await page.setViewportSize({width:1100,height:800});
     const examples = page.locator('#quotes button:not(.out)');
     assert.ok(new Set(await examples.locator('span').allTextContents()).size > 1);
     const example = examples.first();
@@ -343,6 +355,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     assert.equal(await page.innerText('#rate-price'), price);
     assert.ok((await page.innerText('#rate-location')).includes(place));
     await page.click('#compare-rate');
+    await page.setViewportSize({width:360,height:800});
     await page.waitForSelector('#plot:visible');
     await page.click('#popular button[value="73721"]');
     await page.waitForSelector('#sample:text("United States")');

@@ -85,7 +85,6 @@ function quoteField(title, inspect) {
       node.onanimationend = () => node.remove();
       setTimeout(() => node.remove(), 900);
     }
-    if (!cards.size) field.scrollLeft = 0;
     const pool = [...candidates.values()];
     const count = Math.min(pool.length, limit - cards.size);
     const free = slots.values();
@@ -95,8 +94,6 @@ function quoteField(title, inspect) {
       const row = pool[start + Math.floor(Math.random() * (end-start))];
       add(row, free.next().value, exits ? 350 : 0);
     }
-    let column = 1;
-    for (const {node} of cards.values()) node.style.gridArea = '1 / ' + column++;
     field.inert = false;
   }
 
