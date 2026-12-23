@@ -240,13 +240,40 @@ for (const video of offlineHelp.querySelectorAll('video[data-clip]')) {
   });
 }
 
+// Keep the published totals in the HTML and animate each visible row once.
 const stats = document.querySelector('.overview dl');
-if (stats && 'IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+if (stats && 'IntersectionObserver' in window) {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const numbers = new Intl.NumberFormat('en-US');
   const observer = new IntersectionObserver(entries => {
-    if (entries.some(entry => entry.isIntersecting)) {
-      stats.classList.add('entered');
-      observer.disconnect();
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      const item = entry.target;
+      observer.unobserve(item);
+      if (reduced.matches) continue;
+
+      const value = item.querySelector('dd');
+      const total = value.textContent;
+      const match = total.match(/^([\d,]+)(.*)$/);
+      if (!match) continue;
+      const end = Number(match[1].replaceAll(',', ''));
+      const suffix = match[2]; // Keep M+ and + DC visible throughout.
+      const start = performance.now();
+      value.setAttribute('aria-label', total);
+      item.classList.add('entered');
+      function count(now) {
+        const progress = Math.max(0, (now - start) / 1400);
+        if (progress >= 1 || reduced.matches) {
+          value.textContent = total;
+          value.removeAttribute('aria-label');
+          return;
+        }
+        const eased = 1 - (1 - progress) ** 3;
+        value.textContent = numbers.format(Math.floor(end * eased)) + suffix;
+        requestAnimationFrame(count);
+      }
+      count(start);
     }
   });
-  observer.observe(stats);
+  for (const item of stats.children) observer.observe(item);
 }
