@@ -145,7 +145,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     assert.equal(await page.inputValue('#procedure'),'');
     assert.match(await page.innerText('#caption'),/All services/i);
     const published = await page.evaluate(async () =>
-      (await fetch('/releases/care-2026.12.22.1/US/all.json')).json());
+      (await fetch('/releases/care-2026.12.23.1/US/all.json')).json());
     const formatted = x => [x.low,x.mid,x.high].map(v => (v/100).toLocaleString('en-US',
       {style:'currency',currency:'USD',minimumFractionDigits:v%100 ? 2 : 0}));
     assert.deepEqual(all,formatted(published.US));
@@ -171,7 +171,28 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.waitForSelector('#national-map:visible');
     assert.equal(await page.locator('#national-map path[data-state]').count(),51);
     assert.equal(await page.locator('#national-map .covered').count(),Object.keys(published).length-1);
-    await page.selectOption('#map-state','DC');
+    // Kaiser files wrap provider groups in a regional key. All four markets
+    // disappeared when the homepage read that wrapper as a flat schedule.
+    for (const state of ['CO','HI','MD','DC']) {
+      await page.selectOption('#map-state',state);
+      await page.waitForSelector('#plot:visible');
+      assert.ok(published[state].count > 0);
+      assert.deepEqual(await read(),formatted(published[state]));
+      assert.match(await page.innerText('#providers'),/Kaiser Permanente/);
+    }
+    await page.selectOption('#map-county','11001');
+    await page.waitForSelector('#sample:text("1,835 rates")');
+    assert.deepEqual(await read(),formatted(published.DC));
+    await page.click('#plan');
+    await choosePlan('94506DC0390001','2026');
+    await page.waitForSelector('#sample:text("1,835 rates")');
+    await page.click('#popular button[value="99213"]');
+    await page.waitForSelector('#sample:text("60 rates")');
+    assert.match(await page.innerText('#providers'),/Kaiser Permanente/);
+    await page.click('#map-back');
+    await page.click('#popular button[value=""]');
+    await page.waitForSelector('#plot:visible');
+    await page.selectOption('#map-state','CT');
     await page.waitForSelector('#sample:text("No matching published rates")');
     assert.equal(await page.isVisible('#plot'),false);
     await page.click('#national-map path[data-state="WA"]');

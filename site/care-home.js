@@ -1,7 +1,7 @@
 import { planPicker, matchingAreas } from './care-plans.js?v=315604ea66';
 import { careVocabulary } from './care-vocabulary.js?v=b005eea401';
 import { priceView } from './care-map.js?v=0871cc7c89';
-import { catalog, county, households, label, ranges, unpack } from './care-rates.js?v=ce02350877';
+import { catalog, county, households, label, ranges, unpack } from './care-rates.js?v=694530d9f6';
 
 const $ = id => document.getElementById(id);
 const money = value => value.toLocaleString('en-US', {style:'currency', currency:'USD',

@@ -2,6 +2,7 @@ import { waJson } from './wa/data-base.js?v=6d6d09de78';
 import { exampleSources } from './app/benchmarks.js?v=e0047e8257';
 import { hasSupplement } from './us/compare.mjs';
 import { applies, isFeeSchedule } from './us/examples.mjs?v=294e257d72';
+import { groupFile, groupRecords } from './care-groups.js?v=49ddffe741';
 import { groupRows } from './us/group-prices.mjs';
 import { savingAllowed } from './app/privacy.js?v=297f80c86f';
 import { decode, storageKey } from './us/saved.mjs?v=4';
@@ -21,7 +22,7 @@ const objects = new Map();
 export function ranges(key) {
   if (!objects.has(key)) {
     const host = ['localhost','127.0.0.1'].includes(location.hostname) ? '' : 'https://data.benefitpredict.org';
-    const path = '/releases/care-2026.12.22.1/US/' + key + '.json';
+    const path = '/releases/care-2026.12.23.1/US/' + key + '.json';
     objects.set(key, fetch(host + path).then(response => {
       if (!response.ok) throw Error('Range unavailable');
       return response.json();
@@ -165,14 +166,13 @@ export async function county(area, index, zip) {
       .filter(c => index.codes[c] && d.related?.[c] && !isFeeSchedule(d,c) && !/^D\d{4}/.test(c))
       .map(code => ({d,code})));
     const groups = await Promise.all(matches.map(async ({d,code}) => {
-      const prefix = d.schedule ? 'networks/groups/' + d.schedule + '/' :
-        (d.carrier === 'Moda Health' ? 'moda/' : d.region ? 'kaiser/' : '') + 'groups/';
-      if (!cache.has(prefix)) cache.set(prefix, prices(prefix + id).catch(error => {
-        cache.delete(prefix);
+      const file = groupFile(d,id);
+      if (!cache.has(file)) cache.set(file, prices(file).catch(error => {
+        cache.delete(file);
         throw error;
       }));
       return { d, values: rates([{
-        records: await cache.get(prefix), state: region, network: d.carrier,
+        records: groupRecords(await cache.get(file),d), state: region, network: d.carrier,
       }], code, index.codes) };
     }));
     const results = new Map();

@@ -18,7 +18,7 @@ See [GitHub Pages limits](https://docs.github.com/en/pages/getting-started-with-
 
 ## Care explorer range files
 
-The local candidate uses the R2 prefix `releases/care-2026.12.22.1/US/`.
+The local candidate uses the R2 prefix `releases/care-2026.12.23.1/US/`.
 Build it with the project Python environment, Node 22 and DuckDB. Verify the
 data volume first and use a fresh staging directory there. Supply the released
 WA 2026.12.16.2 directory containing the three Parquet files. Keep the
@@ -26,7 +26,7 @@ corresponding website code shards available for WA single-service searches.
 
 ```sh
 python3 scripts/care_ranges.py "$WA_PARQUET" "$STAGE"
-ln -s "$STAGE" build/care-ranges
+ln -s "$STAGE" build/care-ranges-20261223
 python3 scripts/wa_site_r2.py serve --codes "$WA_CODE_WEBSITE"
 ```
 
