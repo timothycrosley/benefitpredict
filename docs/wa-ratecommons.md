@@ -276,16 +276,72 @@ python -B -m scripts.rc_national build
 python -B -m scripts.rc_national compact
 python -B -m scripts.rc_national coverage
 python -B -m scripts.rc_national summary
+```
+
+The 664 RateCommons inputs total 114,160,575,145 bytes. The compact
+Parquet package including indexes and audit reports totals 3,767,361,587
+bytes. Use the following step to generate the browser files.
+
+### Static nationwide workplace candidate
+
+The local website reads only gzip JSON for rates. The separate workplace
+object tree is under build/rc/static-workplace/r2/us/workplace/data.
+It includes the December pilot and an expanded directory for October.
+Keep the whole tree outside Pages and Git. No publication step is included.
+For eventual object serving, preserve Content-Type application/json and
+Content-Encoding gzip. The preview uses same-origin paths on loopback.
+
+| Component | Compressed bytes |
+| --- | ---: |
+| Aetna | 5,704,470,737 |
+| UnitedHealthcare | 3,743,055,279 |
+| Cigna | 2,917,908,638 |
+| BCBS | 1,176,478,697 |
+| December UnitedHealthcare pilot | 13,669,736 |
+| Total across 41,374 objects | 13,555,583,087 |
+
+The 37,807 October price blocks have a median size of 291,623 bytes.
+The 95th percentile is 814,933 bytes and the largest is 12,775,769
+bytes. Individual lookups also use the insurer catalog, state index
+and state provider directory. Some high-volume codes can take more time
+and memory to load on a phone.
+
+The packer uses the Marketplace pattern of roughly 40,000 rows or 512
+codes per gzip block and keeps each code together. Each carrier catalog
+lists codes, labels, disclosure metadata and rate formats. A state index
+maps codes to part numbers. Each code stores lists of delta-coded office
+IDs, disclosure bitsets encoded as shift.hex and flat tuples of list ID,
+bitset ID, format ID and cents. The browser selects exact disclosure bits
+and unions matches for identical office, format and amount. No household
+values are used in file requests.
+
+Start with the existing national compact package and December web pilot,
+a fresh static-workplace directory on the validated SSD, DuckDB, Node 22,
+a C++20 compiler and zlib. Allow about 34 GB extra for temporary numeric
+exports. Run from the isolated checkout with the project environment active.
+
+```bash
+set -e
+export PYTHONPATH=src
+python -B -m scripts.rc_static pilot
+g++ -O3 -std=c++20 -pthread scripts/rc_pack.cpp -lz -o build/rc/static-workplace/pack
+for payer in cigna uhc bcbs aetna; do
+    python -B -m scripts.rc_static export "$payer"
+    python -B -m scripts.rc_static pack "$payer"
+    python -B -m scripts.rc_static verify "$payer"
+done
+python -B -m scripts.rc_static report
+(cd build/rc/static-workplace && sha256sum -c --quiet SHA256SUMS)
+python -B -m scripts.rc_static reference
 python -B -m scripts.wa_ratecommons_preview
 ```
 
-Run node tests/rc-national.cjs with the server running. The local server
-also needs the existing December pilot for the state list and original
-three networks. The October lookup reads only the compact directory.
-The 664 RateCommons inputs total 114,160,575,145 bytes. The final package
-including indexes and audit reports totals 3,767,361,587 bytes. Scratch
-and raw inputs are separate. Browser responses are compressed on demand
-over loopback. This build does not create a static R2 mirror.
+Run node tests/rc-national.cjs with the server running. Verification checks
+every block, index, provider ID, rate format and source mask. It compares
+99213 location counts against the compact build across 204 carrier and
+jurisdiction combinations. The browser test uses independent DuckDB
+reference results for 16 selections including empty matches. The report,
+checksums, compiler output and reference results stay outside r2.
 
 ### Price and network checks
 

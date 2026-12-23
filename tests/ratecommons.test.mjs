@@ -108,3 +108,19 @@ test("renderWorkplaceEob renders both raw negotiated rate and benefit-adjusted e
   assert.match(withBenefits, /You could owe/);
   assert.match(withBenefits, /\$80\.00/);
 });
+test("static workplace blocks combine overlapping offices only within a price and selected disclosures", async () => {
+  const { decode } = await import("../site/us/workplace/blocks.js");
+  const slice = [
+    [[0, 2], [2, 1]],
+    ["0.1", "6208.4", "0.8"],
+    [0,0,7,100, 1,1,7,100, 1,2,7,100, 0,1,8,100, 0,1,7,200],
+  ];
+  const result = decode(slice, [[1], [6211], [5]]);
+  assert.deepEqual(result.sources, [[1], [6211]]);
+  const high = 1n << 6210n;
+  assert.deepEqual(result.records.map(([pid,[n],fmt,cents])=>[pid,result.links[n],fmt,cents]), [
+    [0,1n,7,100], [0,high,8,100], [2,1n|high,7,100], [2,high,8,100],
+    [3,high,7,100], [0,high,7,200], [2,high,7,200],
+  ]);
+  assert.deepEqual(decode(slice, [[5]]).records, []);
+});

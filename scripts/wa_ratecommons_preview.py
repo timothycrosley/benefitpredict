@@ -23,6 +23,7 @@ class Preview(BaseHTTPRequestHandler):
             return
         files = {
             "/us/workplace/": ("us/workplace/index.html", "text/html"),
+            "/us/workplace/blocks.js": ("us/workplace/blocks.js", "text/javascript"),
             "/us/workplace/prices.js": ("us/workplace/prices.js", "text/javascript"),
             "/app/privacy.js": ("app/privacy.js", "text/javascript"),
             "/wa/workplace/providers.html": (
@@ -57,27 +58,12 @@ class Preview(BaseHTTPRequestHandler):
             path,
         )
         expanded = re.fullmatch(
-            r"/us/workplace/data/expanded/(aetna|bcbs|cigna|uhc)/(?:index|([A-Z]{2})/([A-Z0-9]{5}|MS-DRG-[0-9]{3})/([0-9]{1,5}))[.]json[.]gz",
+            r"/us/workplace/data/expanded/(aetna|bcbs|cigna|uhc)/(?:index|[A-Z]{2}/(?:index|providers|part-[0-9]+))[.]json[.]gz",
             path,
         )
-        if expanded:
-            from scripts.rc_lookup import payload
-
-            k, state, code, index = expanded.groups()
-            try:
-                body = payload(k, state, code, int(index or 0))
-            except ValueError, FileNotFoundError:
-                return self.send_error(404)
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Encoding", "gzip")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-            return
-        if us:
+        if us or expanded:
             compressed = True
-            file = ROOT / "us-workplace/candidate/web" / (us[1] + ".json.gz")
+            file = ROOT / "static-workplace/r2" / path[1:]
             mime = "application/json"
         elif december:
             compressed = True

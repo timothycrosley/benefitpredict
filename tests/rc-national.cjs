@@ -1,6 +1,9 @@
 // Run with the compact national pilot and the loopback preview server.
 const {chromium} = require("playwright");
 const assert = require("node:assert/strict");
+const { readFileSync } = require("node:fs");
+const { gunzipSync } = require("node:zlib");
+const read = path => JSON.parse(gunzipSync(readFileSync("build/rc/static-workplace/"+path+".json.gz")));
 const base = "http://127.0.0.1:"+(process.env.RC_PORT||8137);
 const cases = [
   ["cigna","NATIONAL OAP","WA"],
@@ -9,6 +12,32 @@ const cases = [
   ["uhc","UnitedHealthcare Choice Plus","NY"],
 ];
 (async()=>{
+  const {decode} = await import("../site/us/workplace/blocks.js");
+  for (const [payer,network,state] of cases) {
+    if(process.argv.length>2&&!process.argv.includes(payer)) continue;
+    const root = "r2/us/workplace/data/expanded/"+payer+"/";
+    const [,names,files,terms] = read(root+"index");
+    const index = read(root+state+"/index"), offices = read(root+state+"/providers");
+    for (const code of ["99213","80053","MS-DRG-470","J1100"]) {
+      const reference = read("work/reference/"+[payer,state,code].join("-"));
+      if (!Object.hasOwn(index,code)) {
+        assert.deepEqual(reference,[]);
+        continue;
+      }
+      const slice = read(root+state+"/part-"+index[code])[code];
+      const result = decode(slice,files[names.indexOf(network)]);
+      const [sources=[],links={},formats=[],rows=[]] = reference;
+      assert.deepEqual(result.sources,sources);
+      assert.deepEqual(terms.filter(t=>result.formats.has(t[0])),formats.sort((a,b)=>a[0]-b[0]));
+      assert.equal(result.records.length,rows.length);
+      for (const [i,[pid,[id],fmt,cents]] of result.records.entries()) {
+        const row = rows[i];
+        assert.deepEqual([...offices[pid],fmt,cents],row.slice(0,5));
+        assert.equal(result.links[id].toString(16),links[row[5][0]]);
+      }
+      console.log("Verified",payer,state,code,rows.length);
+    }
+  }
   const browser=await chromium.launch();
   try {
     for(const width of [375,1280]) {
@@ -27,9 +56,10 @@ const cases = [
         await page.selectOption("#network",network);
         await page.selectOption("#state",state);
         await page.fill("#billing","99213");
-        const response=page.waitForResponse(r=>r.url().includes("/expanded/"+payer+"/"+state+"/99213/"));
+        const response=page.waitForResponse(r=>r.url().includes("/expanded/"+payer+"/"+state+"/part-"));
         await page.click("#submit");
-        const [sources,links,terms,prices]=await (await page.request.get((await response).url())).json();
+        assert.equal((await response).headers()["content-encoding"],"gzip");
+        const [sources,links,terms,prices]=read("work/reference/"+payer+"-"+state+"-99213");
         await page.waitForSelector("article strong");
         assert.ok(terms.length && prices.length);
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);

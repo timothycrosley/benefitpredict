@@ -1,3 +1,4 @@
+import { decode } from "./blocks.js";
 import { savingAllowed, setRemember, writeHousehold, removeHouseholds } from "../../app/privacy.js";
 
 const $ = id => document.getElementById(id);
@@ -16,6 +17,7 @@ const text = (type,content) => {
 let catalog, version = 0, records = [], providers = [], limit = 30;
 const expanded = () => $("payer").value!=="pilot";
 const billing = () => expanded() ? $("billing").value.trim().toUpperCase() : $("code").value;
+let disclosures, terms;
 let networkNames = [], codeList = [], formats = new Map(), files = new Map(), linked = {};
 const status = message => { $("status").textContent = message; };
 
@@ -183,13 +185,24 @@ $("lookup").onsubmit = async event => {
   status("Loading rates…");
   try {
     if (expanded()) {
-      const response = await data(["expanded",$("payer").value,state,code,networkNames.indexOf(network)].join("/"));
+      const folder = ["expanded",$("payer").value,state].join("/")+"/";
+      const index = await data(folder+"index");
       if (version!==token) return;
-      if (!response.length) return status("No qualifying price for this network, state and code.");
-      const [sources,links,terms,prices] = response;
-      linked = Object.fromEntries(Object.entries(links).map(([id,hex])=>[id,BigInt("0x"+hex)]));
+      const missing = "No qualifying price for this network, state and code.";
+      if (!Object.hasOwn(index,code)) return status(missing);
+      const [directory,block] = await Promise.all([
+        data(folder+"providers"),data(folder+"part-"+index[code])
+      ]);
+      if (version!==token) return;
+      const result = decode(block[code],disclosures[networkNames.indexOf(network)]);
+      const {sources} = result;
+      if (!sources.length) return status(missing);
+      providers = directory;
+      records = result.records;
+      linked = result.links;
       files = new Map(sources.map(s=>[s[0],s]));
       for (const [id,basis,cls,setting,mods,places] of terms) {
+        if (!result.formats.has(id)) continue;
         const place = places.split(",").length>3 ? "Multiple places" : labels[places] || places;
         formats.set(id,{basis,places,title:[cls,setting,place,mods && "Modifier "+mods].filter(Boolean).join(" · ")});
       }
@@ -198,8 +211,6 @@ $("lookup").onsubmit = async event => {
       $("notice").textContent = sources.length>1
         ? "Comparing "+sources.length+" disclosure files under this network label. Contracts can differ. Check the source before using a rate."
         : "One matching disclosure. Expand a provider to check the source.";
-      providers = prices.map(r=>r.slice(0,3));
-      records = prices.map((r,i)=>[i,r[5],r[3],r[4]]);
     } else {
       const [directory,rows] = await Promise.all([data(state+"/providers"),data(state+"/"+code)]);
       if (version!==token) return;
@@ -256,7 +267,7 @@ async function reload(selected) {
     if (expanded()) {
       const response = await data("expanded/"+$("payer").value+"/index");
       if (request!==loadId) return;
-      [codeList,networks] = response;
+      [codeList,networks,disclosures,terms] = response;
       suggest();
     }
     networkNames = networks;
