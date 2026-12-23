@@ -7,7 +7,7 @@
     <meta name="description" content="Compare marketplace plans and estimate procedure costs using published negotiated rates. Save a supported plan for quick offline estimates at the doctor’s office.">
     <link rel="canonical" href="https://benefitpredict.org/">
     <link rel="icon" href="./wa/king/mark.svg">
-    <link rel="stylesheet" href="./home.css?v=1662cbf829">
+    <link rel="stylesheet" href="./home.css?v=0d19e5e6f2">
     <script defer src="./home.js?v=c70402b1ee"></script>
   </head>
   <body>
@@ -279,7 +279,7 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 4 18 4 18 0V5M3 12c0 4 18 4 18 0"/></svg>
               Free, independent and open source
             </h2>
-            <p>No ads, no tracking, no money from insurers or brokers. Our <a href="./sources/">transparency report</a> and <a href="https://github.com/timothycrosley/benefitpredict">source code</a> show how to reproduce the comparisons from public data.</p>
+            <p>No ads, no tracking, no money from insurers or brokers. Our <a href="./sources/">transparency report</a> and <a href="https://github.com/timothycrosley/benefitpredict">source code</a> show how we compare plans. You can also <a href="#data-exports">download the public data</a>.</p>
           </div>
           <div>
             <h2>
@@ -297,6 +297,16 @@
 <dl><div><dt>County areas</dt><dd>3,143</dd></div><div><dt>Marketplace plans</dt><dd>6,244</dd></div><div><dt>Plans with drug lists</dt><dd>5,452</dd></div><div><dt>Clinician listings</dt><dd>3,420,665</dd></div><div><dt>Pharmacy registrations</dt><dd>86,387</dd></div></dl>
 <details><summary>What’s included in these counts?</summary><p>Each state contributes its displayed plan year (2026 or 2027). Plans are counted once per state, even when offered in several counties. Some plans require a personal quote.</p><p>Directory totals exclude Washington’s separate directories. 723,272 clinician listings and 36,289 pharmacy registrations have a match to at least one plan. Listings can repeat across locations. A missing match leaves participation unknown. <a href="https://github.com/timothycrosley/benefitpredict/blob/main/docs/us-coverage.md">Coverage report ↗</a></p></details>
         <!-- /overview -->
+          <div class="data-invite" id="data-exports">
+            <div>
+              <h3>Download the data</h3>
+              <p>Browse Parquet files of plans, providers and prices for all 50 states and DC, plus a <a href="https://huggingface.co/datasets/benefitpredict/rates/tree/main/medicaid">Medicaid document directory ↗</a> for states outside Washington. Available years and services vary by state. The <a href="https://github.com/timothycrosley/benefitpredict/blob/main/docs/rates-dataset.md">dataset guide ↗</a> explains coverage and includes a sample SQL query.</p>
+            </div>
+            <a class="dataset-link" href="https://huggingface.co/datasets/benefitpredict/rates">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+              View on Hugging Face ↗
+            </a>
+          </div>
           <div class="data-invite">
             <p>We’re still collecting and checking data across the US. Coverage varies by state and county.</p>
             <a href="https://github.com/timothycrosley/benefitpredict/issues/new?template=data-source.yml">Suggest a public data source on GitHub ↗</a>
