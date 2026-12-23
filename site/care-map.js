@@ -52,7 +52,7 @@ async function geography(area) {
   return { key:row => row.postal, point:key => points[key], border, layers };
 }
 
-export function priceView(areas, money, refresh, highlight, locate) {
+export function priceView(areas, money, refresh, highlight, locate, serviceTitle) {
   const toggle = $('map-toggle'), panel = $('price-view'), county = $('map-county');
   const picker = $('map-point'), canvas = $('map-canvas'), svg = $('rate-map');
   const status = $('map-status'), note = $('map-note');
@@ -90,7 +90,7 @@ export function priceView(areas, money, refresh, highlight, locate) {
       if (!entries.length) return;
       const details = document.createElement('details');
       const summary = document.createElement('summary');
-      summary.textContent = 'Compare all ' + entries.length + ' state ranges';
+      summary.textContent = entries.length === 1 ? 'See the available state range' : 'Compare all ' + entries.length + ' state ranges';
       details.append(summary);
       for (const code of entries) {
         const button = document.createElement('button');
@@ -121,7 +121,7 @@ export function priceView(areas, money, refresh, highlight, locate) {
     for (const item of pins.values()) item.dot.classList.toggle('picked',pin === item);
     if (!pins.size) return;
     const unit = sampled ? 'example' : 'rate';
-    status.textContent = pin ? pin.text + ' · ' + pin.rows.length + ' ' + unit + (pin.rows.length === 1 ? '' : 's') :
+    status.textContent = pin ? pin.text + ' · ' + serviceTitle(pin.rows[0].code) + ' · ' + pin.rows.length + ' ' + unit + (pin.rows.length === 1 ? '' : 's') :
       (sampled ? 'Example prices' : 'Lowest by area') + ' · Select a price or dot to filter the list.';
   }
   function choose(key) {
@@ -185,7 +185,7 @@ export function priceView(areas, money, refresh, highlight, locate) {
         dot.dataset.amount = money(pin.rows[0].price);
         if (wa) dot.dataset.place = pin.rows[0].city;
         const title = shape('title', {});
-        title.textContent = pin.text;
+        title.textContent = pin.text + ' · ' + serviceTitle(pin.rows[0].code);
         dot.append(title);
         dot.onclick = () => choose(selection() === pin ? '' : pin.key);
         dot.onpointerenter = () => { showPin(pin); highlight(pin.rows[0]); };

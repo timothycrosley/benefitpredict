@@ -23,3 +23,19 @@ def test_extremes_survive_sampling_and_median_includes_every_rate():
     assert us['mid'] == 501
     assert us['high'] == 90000000
     assert sum(us['bins'].values()) == 1001
+
+
+def test_drug_facts_require_one_product_and_unit_and_ignore_descriptor_text():
+    from scripts.care_labels import drug_facts
+
+    rows = [
+        ['J1234', 'unused descriptor', '', '', 'Example', '5 MG'],
+        ['J1234', 'another descriptor', '', '', 'Example', '5 MG'],
+        ['J2345', '', '', '', 'Example', '1 ML'],
+        ['J2345', '', '', '', 'Other', '1 ML'],
+        ['J3456', '', '', '', 'Example', '1 MG'],
+        ['J3456', '', '', '', 'Example', '2 MG'],
+        ['D1234', '', '', '', 'Excluded', '1 MG'],
+        ['12345', '', '', '', 'Excluded', '1 MG'],
+    ]
+    assert drug_facts(rows) == {'J1234': ['Example', 'per 5 mg']}

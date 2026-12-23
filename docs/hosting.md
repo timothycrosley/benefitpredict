@@ -46,3 +46,24 @@ snapshot and validate it before changing the homepage or local proxy paths.
   group records from other states. It omits fee schedules, benchmarks and
   facility-only files. The underlying sets of covered codes differ by state.
   Comparisons across services include different billing units.
+
+### Care search and labels
+
+After the range build, run the following once in the same candidate. Use the
+WA code website index from the same release as the Parquet and the private
+scanner dictionary for that release. The CMS input is the pinned
+[October 2026 ASP crosswalk](https://www.cms.gov/files/zip/october-2026-ndc-hcpcs-crosswalk-final.zip).
+
+```sh
+python3 -m scripts.care_labels "$WA_PARQUET" "$WA_CODE_WEBSITE/index.json.gz" "$CROSSWALK_ZIP" "$DENY_JSON" "$STAGE/US"
+```
+
+`LABELS.json` maps supplemental codes to WA service groups and the 256
+`WA-XX.json` price files. Each price file contains complete summaries for
+its codes and sampled provider records. These additional codes have only
+Washington evidence. The national catalog retains its own price files.
+The CMS import reads only product names and numeric billing units for
+unambiguous Level II mappings. It skips ambiguous products, unrecognized
+units and restricted wording. Keep original clinical explanations and
+source links in `src/benefitpredict/procedure_vocab.py`, then regenerate
+the shared vocabulary with `scripts/build_procedure_vocab.py --require-scanner`.

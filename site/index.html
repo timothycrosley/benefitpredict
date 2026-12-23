@@ -7,8 +7,8 @@
     <meta name="description" content="Compare marketplace plans and estimate procedure costs using published negotiated rates. Save a supported plan for quick offline estimates at the doctor’s office.">
     <link rel="canonical" href="https://benefitpredict.org/">
     <link rel="icon" href="./wa/king/mark.svg">
-    <link rel="stylesheet" href="./home.css?v=099a3ff4d0">
-    <script defer src="./home.js?v=efa58eb678"></script>
+    <link rel="stylesheet" href="./home.css?v=e127601543">
+    <script defer src="./home.js?v=18038ec4e2"></script>
   </head>
   <body>
     <header><div class="wrap bar">
@@ -93,11 +93,15 @@
           <dialog id="rate-detail" aria-labelledby="rate-heading">
             <button id="dismiss" aria-label="Close rate details">×</button>
             <p id="rate-service"></p>
+            <p id="rate-summary"></p>
             <h2 id="rate-heading"></h2>
             <p id="rate-location"></p>
             <div id="rate-price"></div>
+            <div id="rate-unit"></div>
             <p id="rate-source"></p>
-            <p class="caution">Negotiated rate before insurance. Confirm the location, network and any additional fees before booking.</p>
+            <p id="rate-caution"></p>
+            <div id="rate-references"></div>
+            <p class="caution">This rate is before insurance. A published rate does not confirm that the provider offers the service. Check availability, network and additional fees.</p>
             <button id="compare-rate"></button>
           </dialog>
           <details id="method"><summary>How prices are calculated</summary>

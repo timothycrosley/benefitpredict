@@ -1,13 +1,11 @@
-import { priceView } from './care-map.js?v=b1018a8c60';
-import { catalog, county, households, label, ranges, unpack } from './care-rates.js?v=140e3c1b8e';
+import { careVocabulary } from './care-vocabulary.js?v=b005eea401';
+import { priceView } from './care-map.js?v=f9d5244a4f';
+import { catalog, county, households, label, ranges, unpack } from './care-rates.js?v=c3b3e90bdd';
 
 const $ = id => document.getElementById(id);
 const money = value => value.toLocaleString('en-US', {style:'currency', currency:'USD',
   minimumFractionDigits: value % 1 ? 2 : 0});
 const normalize = s => s.toLowerCase().replace(/[^a-z0-9]/g, '');
-const aliases = {99213:'doctor visit primary care pcp checkup', 90834:'counseling mental health',
-  85025:'cbc blood test', 80061:'cholesterol', 83036:'diabetes', 73721:'knee scan'};
-
 function choice(parent, name, action) {
   const button = document.createElement('button');
   button.type = 'button';
@@ -39,7 +37,7 @@ function scatter(rows, title, inspect) {
     node.type = 'button';
     const name = title(row.code).split(' · ')[0];
     node.append(element('b',money(row.price)), element('span',name),
-      element('small',placeName(row)), element('em',row.name));
+      element('small',placeName(row)), element('em',row.name + ' · ' + row.code));
     node.setAttribute('aria-haspopup','dialog');
     node.onclick = () => inspect(row);
     const side = slot % 2 ? 'right' : 'left';
@@ -77,7 +75,8 @@ function motion() {
   $('care').addEventListener('pointerleave', move);
 }
 
-function explore(title, select, areas, locate) {
+function explore(vocab, select, areas, locate) {
+  const title = code => vocab.info(code).title;
   const chart = $('plot'), scale = chart.querySelector('.scale');
   const filter = $('provider-filter'), order = $('order'), dialog = $('rate-detail');
   let data, fraction, low, high, target, selected, cursor, limit;
@@ -87,7 +86,7 @@ function explore(title, select, areas, locate) {
     if (row) setCursor(row);
     mark(row);
     list();
-  }, mark, locate);
+  }, mark, locate, title);
   const prompt = 'Pick a price to find similar rates.';
   function mark(row) {
     $('marker').hidden = !row;
@@ -95,12 +94,28 @@ function explore(title, select, areas, locate) {
     $('hint').textContent = row ? [money(row.price),data.mixed && title(row.code),row.name,placeName(row)].filter(Boolean).join(' · ') : prompt;
   }
   function inspect(row) {
-    $('rate-service').textContent = title(row.code);
+    const info = vocab.info(row.code);
+    $('rate-service').textContent = info.title;
+    $('rate-summary').textContent = info.summary;
+    $('rate-unit').textContent = info.unit;
+    $('rate-caution').textContent = info.caution || '';
+    const sources = $('rate-references');
+    sources.replaceChildren();
+    for (const url of info.sources) {
+      if (!/^https:\/\/www\.(cms|fda)\.gov\//.test(url)) continue;
+      const link = element('a',url.includes('fda.gov') ? 'FDA treatment information' : 'CMS billing reference');
+      link.href = url.endsWith('.zip') ? 'https://www.cms.gov/medicare/payment/part-b-drugs/asp-pricing-files' : url;
+      if (url.endsWith('.zip')) link.textContent = 'CMS drug crosswalk · October 2026';
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      sources.append(link);
+    }
+    if (!sources.children.length) sources.textContent = info.category ? 'BenefitPredict service group' : 'BenefitPredict service guide';
     $('rate-heading').textContent = row.name;
     $('rate-location').textContent = locationText(row);
     $('rate-price').textContent = money(row.price);
-    $('rate-source').textContent = [row.network, row.detail].filter(Boolean).join(' · ');
-    const same = !data.mixed || title(row.code) === row.code;
+    $('rate-source').textContent = [row.network === 'uhc' ? 'UnitedHealthcare' : row.network, row.detail].filter(Boolean).join(' · ');
+    const same = !data.mixed || !vocab.supports(row.code);
     $('compare-rate').textContent = same ? 'Compare similar prices' : 'Explore this procedure';
     $('compare-rate').onclick = () => {
       dialog.close();
@@ -124,7 +139,7 @@ function explore(title, select, areas, locate) {
   function list(updateMap = false) {
     const q = normalize(filter.value);
     const filtered = data.rows.filter(row => !q ||
-      normalize([row.name,placeName(row),row.network,row.postal,title(row.code)].join(' ')).includes(q));
+      normalize([row.name,placeName(row),row.network,row.postal,vocab.info(row.code).terms].join(' ')).includes(q));
     // Collapse identical visible entries only in the list, never the distribution.
     if (updateMap) map.update(filtered);
     const unique = new Map(map.filter(filtered).map(row => [rowKey(row),row]));
@@ -272,15 +287,17 @@ function plot(data, fraction) {
 
 export async function start({loadAreas, customized}) {
   const input = $('procedure'), plan = $('plan'), person = $('person');
-  const [index, areas] = await Promise.all([catalog(), loadAreas().catch(() => [])]);
+  const [index, areas, labels] = await Promise.all([
+    catalog(), loadAreas().catch(() => []), ranges('LABELS').catch(() => null),
+  ]);
   if (!areas.length) {
     $('where').textContent = 'Locations unavailable';
     $('where').disabled = true;
   }
-  const items = Object.entries(index.codes).filter(([code]) => /^\d{5}$/.test(code));
-  const title = code => code === '99213' ? 'Doctor visit · 99213' : index.codes[code]?.[1] || code;
+  const vocab = careVocabulary(index.codes,labels);
+  const title = code => vocab.info(code).title;
   let code = '', profiles, profile, area, market, revision = 0;
-  const view = explore(title,select,areas,query => {
+  const view = explore(vocab,select,areas,query => {
     useCustom(query);
     if ($('result').getBoundingClientRect().top < 0) document.querySelector('.refine').scrollIntoView({block:'start'});
   });
@@ -308,12 +325,14 @@ export async function start({loadAreas, customized}) {
     $('sample').textContent = 'Checking prices…';
     $('plot').style.visibility = 'hidden';
     try {
-      const [regions, book] = await Promise.all([ranges(code || 'all').catch(() => null), market]);
+      const bucket = vocab.bucket(code);
+      const [object, book] = await Promise.all([ranges(bucket ? 'WA-' + bucket : code || 'all').catch(() => null), market]);
+      const regions = bucket ? (object?.[code] && {US:object[code], WA:object[code]}) : object;
       if (revision !== current) return;
       if (!regions && !area) return empty('Price ranges unavailable. Retry or choose a county for local prices.');
       const base = unpack(regions?.US);
       let local = base, data = base;
-      let scope = area ? label(area) : 'United States';
+      let scope = area ? label(area) : bucket ? 'Washington only' : 'United States';
       if (region) {
         scope = $('map-state').selectedOptions[0].text;
         data = local = unpack(regions[region]);
@@ -354,6 +373,10 @@ export async function start({loadAreas, customized}) {
       }
       if (!data) return empty('No matching negotiated prices. Try another service, location or plan.');
       view.show(data, base, local, !!requested.id, !code, regions);
+      if (code) {
+        const info = vocab.info(code);
+        $('scope-note').textContent = [info.unit && 'Billing unit · ' + info.unit, info.summary].filter(Boolean).join(' — ');
+      }
       $('sample').textContent = data.count.toLocaleString('en-US') +
         (data.count === 1 ? ' rate' : ' rates') + ' · ' + scope + ' · Before insurance';
     } catch {
@@ -374,10 +397,8 @@ export async function start({loadAreas, customized}) {
     close();
     const box = $('matches');
     box.replaceChildren();
-    const tokens = input.value.trim().split(/\s+/).map(normalize);
-    for (const [id, [category,name]] of items.filter(([id,[category,name]]) =>
-      tokens.every(t => normalize([name,category,aliases[id] || ''].join(' ')).includes(t))).slice(0,8)) {
-      choice(box, category + ' · ' + name, () => select(id));
+    for (const entry of vocab.search(input.value)) {
+      choice(box,entry.title,() => select(entry.code));
     }
     if (!box.children.length) box.textContent = 'No match. Try a billing code or one of the examples.';
     box.hidden = false;

@@ -40,6 +40,8 @@ def build_rows() -> list[dict[str, object]]:
             "row": c.benefit_row,
             "sys": c.system,
         }
+        if c.sources:
+            row["sources"] = list(c.sources)
         if c.billing_unit:
             row["unit"] = c.billing_unit
         if c.price_scope:

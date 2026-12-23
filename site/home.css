@@ -404,3 +404,15 @@ h1 { text-wrap: balance; }
   #popular button:first-child {grid-column:1/-1;justify-self:center}
   .values button:last-child b {font-size:3.95vw}
 }
+
+#rate-detail #rate-service {font-size:1.13rem;font-weight:600;overflow-wrap:anywhere}
+#rate-detail #rate-summary:not(:empty),#rate-detail #rate-caution:not(:empty) {margin-top:10px}
+#rate-detail #rate-price {font-size:clamp(1.65rem,7vw,2.6rem)}
+#rate-unit {color:#ffcf83;margin-bottom:8px}
+#rate-references {display:flex;gap:6px 16px;flex-wrap:wrap;font-size:.85rem;color:#bad5d1;margin-top:14px}
+#rate-references a {color:var(--mint)}
+@media(max-width:520px) {
+  #rate-detail {padding:20px;font-size:.91rem}
+  #rate-heading {font-size:1.45rem;margin-top:12px}
+  #rate-detail .caution {font-size:.82rem;margin:12px auto}
+}

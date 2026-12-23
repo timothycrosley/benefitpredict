@@ -36,6 +36,7 @@ class ProcedureConcept:
     priority: int = 0
     review_status: str = "pending"
     review_evidence: str = ""
+    sources: tuple[str, ...] = ()
 
 
 def _p(
@@ -55,6 +56,7 @@ def _p(
     priority: int = 0,
     review_status: str = "pending",
     review_evidence: str = "",
+    sources: tuple[str, ...] = (),
 ) -> ProcedureConcept:
     code_tuple = (codes,) if isinstance(codes, str) else tuple(codes)
     return ProcedureConcept(
@@ -74,6 +76,7 @@ def _p(
         priority=priority,
         review_status=review_status,
         review_evidence=review_evidence,
+        sources=sources,
     )
 
 
@@ -2508,6 +2511,24 @@ VOCABULARY: tuple[ProcedureConcept, ...] = (
     # ------------------------------------------------------------------
     # CMS Public-Domain HCPCS Level II: DME, CPAP, supplies & drugs
     # ------------------------------------------------------------------
+    _p(
+        "lenmeldy",
+        "Lenmeldy gene therapy",
+        "Gene therapy",
+        "A one-time treatment for children with certain forms of metachromatic leukodystrophy (MLD), "
+        "an inherited disease that damages nerves.",
+        "J3391",
+        aliases=("atidarsagene autotemcel", "MLD", "stem cell therapy", "gene therapy"),
+        system="HCPCS",
+        billing_unit="per treatment",
+        price_scope="gene therapy product",
+        caution="The rate may exclude hospital care and other services needed for treatment.",
+        review_evidence="CMS 2025 first-quarter coding decision, page 9, and FDA Lenmeldy approval",
+        sources=(
+            "https://www.cms.gov/files/document/2025-hcpcs-application-summary-quarter-1-2025-drugs-and-biologicals.pdf#page=9",
+            "https://www.fda.gov/vaccines-blood-biologics/cellular-gene-therapy-products/lenmeldy",
+        ),
+    ),
     _p(
         "cpap-machine-rental",
         "CPAP machine (monthly rental)",

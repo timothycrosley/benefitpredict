@@ -1,7 +1,7 @@
 // On-demand billing code lookup from the published WA R2 release (wa-2026.12.16.2).
 // Pure helpers and renderers are exported so unit tests can run them in Node.
 import { contrastCompatible, extractContrastQualifier, fuzzyTokenMatch, searchText } from "./care-search.js?v=a5c820fc0e";
-import { PROCEDURE_VOCAB, getProcedureInfo } from "./procedure-vocab.js?v=fe48c07e68";
+import { PROCEDURE_VOCAB, getProcedureInfo } from "./procedure-vocab.js?v=aaef42116a";
 
 export { getProcedureInfo };
 

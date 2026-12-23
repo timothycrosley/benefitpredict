@@ -105,7 +105,7 @@ async function washington(slug, id) {
   let reader;
   const byCode = new Map();
   async function billingRates(code) {
-    const { createCodeReader } = await import('./wa/king/code-lookup.js?v=cd3201b405');
+    const { createCodeReader } = await import('./wa/king/code-lookup.js?v=fcca0a6772');
     reader ??= createCodeReader({ local: ['localhost', '127.0.0.1'].includes(location.hostname) });
     // The county calculator shares one plan book and one shard across all
     // these lookups. Match each plan by year and ID, never by carrier alone.
