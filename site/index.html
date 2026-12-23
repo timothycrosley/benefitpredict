@@ -7,8 +7,8 @@
     <meta name="description" content="Compare marketplace plans and estimate procedure costs using published negotiated rates. Save a supported plan for quick offline estimates at the doctor’s office.">
     <link rel="canonical" href="https://benefitpredict.org/">
     <link rel="icon" href="./wa/king/mark.svg">
-    <link rel="stylesheet" href="./home.css?v=e127601543">
-    <script defer src="./home.js?v=18038ec4e2"></script>
+    <link rel="stylesheet" href="./home.css?v=ea7526399d">
+    <script defer src="./home.js?v=dc3829cf19"></script>
   </head>
   <body>
     <header><div class="wrap bar">
@@ -40,7 +40,7 @@
                 <div id="counties"></div>
               </div>
             </div>
-            <select id="plan" aria-label="Health plan" disabled><option>＋ Add plan</option></select>
+            <button id="plan" aria-haspopup="dialog" aria-controls="plan-picker">＋ Add plan</button>
           </div>
           <p id="context"></p>
           <div id="result" aria-live="polite">
@@ -90,6 +90,35 @@
             <div id="providers"></div>
             <button id="more-rates">Show more rates ↓</button>
           </section>
+          <dialog id="plan-picker" aria-labelledby="plan-heading">
+            <button id="plan-close" aria-label="Close plan picker">×</button>
+            <h2 id="plan-heading">Find your plan</h2>
+            <div id="plan-location">
+              <p>Marketplace plans vary by county. Find yours to see local plans and prices.</p>
+              <input id="plan-place" type="search" placeholder="ZIP or county name" aria-label="Plan ZIP or county name" autocomplete="off">
+              <select id="plan-state" aria-label="Filter counties by state"></select>
+            </div>
+            <div id="plan-controls" hidden>
+              <button id="plan-change"></button>
+              <div id="plan-fields">
+                <input id="plan-search" type="search" placeholder="Insurer, plan name or ID" aria-label="Search by insurer, plan name or ID" autocomplete="off">
+                <div class="plan-filters">
+                  <select id="plan-issuer" aria-label="Filter by insurer"></select>
+                  <select id="plan-year" aria-label="Filter by plan year"></select>
+                  <select id="plan-metal" aria-label="Filter by metal tier"></select>
+                </div>
+                <label><input type="checkbox" id="plan-priced"> Only plans with prices</label>
+                <p id="plan-for"></p>
+              </div>
+              <button id="plan-clear" hidden>Remove plan filter</button>
+              <button id="plan-retry" hidden>Retry</button>
+            </div>
+            <div class="plan-summary">
+              <span id="plan-status" role="status"></span>
+              <button id="plan-reset" hidden>Reset filters</button>
+            </div>
+            <div id="plan-results"></div>
+          </dialog>
           <dialog id="rate-detail" aria-labelledby="rate-heading">
             <button id="dismiss" aria-label="Close rate details">×</button>
             <p id="rate-service"></p>

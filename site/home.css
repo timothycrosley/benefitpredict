@@ -416,3 +416,47 @@ h1 { text-wrap: balance; }
   #rate-heading {font-size:1.45rem;margin-top:12px}
   #rate-detail .caution {font-size:.82rem;margin:12px auto}
 }
+
+/* Marketplace plan finder */
+#plan {max-width:min(100%,235px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#plan[title] {border-color:var(--mint);color:var(--mint)}
+#plan-picker {position:relative;margin:auto;width:min(94vw,560px);max-height:90dvh;padding:24px;
+  color:white;background:#103e3b;text-align:left;border:1px solid #588f85;border-radius:22px;overscroll-behavior:contain}
+#plan-picker::backdrop {background:#001c20b8;backdrop-filter:blur(4px)}
+#plan-picker h2 {margin:0 32px 8px 0;font:normal 1.9rem/1.14 Georgia,serif}
+#plan-picker p {text-wrap:initial;font-size:.92rem}
+#plan-picker button {border:0;background:none;color:var(--mint);padding:6px 0}
+#plan-picker button:hover {text-decoration:underline}
+#plan-picker #plan-close {position:absolute;top:12px;right:12px;width:40px;height:40px;font-size:1.6rem;line-height:1;color:white}
+#plan-picker :is(input[type=search],select) {font-size:1rem;margin:12px 0 0;width:100%;min-width:0}
+#plan-picker select {background:#0b3331;color:white;border:1px solid #59817b;border-radius:10px;padding:10px;text-overflow:ellipsis}
+.plan-filters {display:grid;grid-template-columns:1.55fr 1fr 1fr;gap:8px}
+#plan-picker #plan-priced {margin:0;width:18px;height:18px;accent-color:#137363}
+#plan-picker label {display:flex;align-items:center;gap:8px;cursor:pointer;margin:14px 0 2px}
+#plan-picker #plan-for {font-size:.83rem;overflow-wrap:anywhere}
+.plan-summary {display:flex;align-items:center;justify-content:space-between;gap:10px;color:#ffda9e;margin-top:12px;font-size:.9rem}
+#plan-reset {flex:none}
+#plan-results:not(:empty) {margin-top:10px;overflow:auto;overscroll-behavior:contain;
+  border-block:1px solid #47726c;scrollbar-color:#63938a #103e3b}
+#plan-picker #plan-results button {display:block;width:100%;padding:13px 10px;text-align:left;color:white;
+  border-bottom:1px solid #35645e;overflow-wrap:anywhere;outline-offset:-3px}
+#plan-picker #plan-results button:is(:hover,:focus-visible,[aria-current]) {background:#19554d;text-decoration:none}
+#plan-results :is(strong,span,small) {display:block}
+#plan-results strong {margin:2px 0;line-height:1.3}
+#plan-results :is(span,small) {color:#bddbd6;font-size:.85rem}
+#plan-results .has-price {color:var(--mint)}
+@media(max-width:520px) {
+  #plan {width:calc(50% - 4px)}
+  #plan-picker {padding:17px}
+  #plan-picker h2 {font-size:1.55rem}
+  #plan-picker select {padding:9px 4px}
+  .plan-filters {grid-template-columns:1fr 1fr;gap:0 8px}
+  #plan-issuer {grid-column:1/-1}
+  #plan-picker .plan-filters select {margin-top:7px}
+  #plan-picker .plan-summary {font-size:.82rem}
+}
+#plan-results strong::after {content:none}
+#plan-picker:has(#plan-fields:not([hidden])):has(#plan-controls:not([hidden])) {height:min(90dvh,760px)}
+#plan-picker[open] {display:flex;flex-direction:column}
+#plan-picker[open] > :not(#plan-results) {flex:none}
+#plan-picker[open] #plan-results:not(:empty) {min-height:140px;max-height:46dvh}

@@ -1,3 +1,4 @@
+import { planPicker, matchingAreas } from './care-plans.js?v=315604ea66';
 import { careVocabulary } from './care-vocabulary.js?v=b005eea401';
 import { priceView } from './care-map.js?v=f9d5244a4f';
 import { catalog, county, households, label, ranges, unpack } from './care-rates.js?v=c3b3e90bdd';
@@ -342,12 +343,13 @@ export async function start({loadAreas, customized}) {
         }
       }
       if (area) {
-        const plans = book.plans.sort((a,b) => b.year-a.year || String(a.issuer).localeCompare(String(b.issuer)));
-        const selected = plans.find(p => p.id === requested.id && p.year === requested.year);
-        plan.replaceChildren(new Option('All local plans',''), ...plans.map((p,i) =>
-          new Option([p.year, p.issuer, p.name, p.id].join(' · '), i)));
-        plan.value = selected ? String(plans.indexOf(selected)) : '';
-        plan.disabled = !plans.length;
+        const selected = book.plans.find(p => p.id === requested.id && p.year === requested.year);
+        if (selected) {
+          plan.textContent = selected.issuer + ' · ' + selected.name + ' ▾';
+          plan.title = [selected.year,selected.issuer,selected.name,selected.id].join(' · ');
+          plan.setAttribute('aria-label','Change plan · ' + plan.title);
+          if (!profile) $('context').textContent = plan.title;
+        }
         if (profile) $('context').textContent = selected ?
           (profile.shortlist ? 'Using comparison · ' : 'Using saved plan · ') + selected.issuer + ' ' + selected.name + ' (' + selected.year + ')' :
           'Using saved household location · ' + label(area);
@@ -355,19 +357,6 @@ export async function start({loadAreas, customized}) {
           return empty('Saved plan unavailable here. Choose a custom search to explore other plans.');
         const read = await book.read(code);
         if (revision !== current) return;
-        // Keep option values stable when a new service changes the grouping.
-        const options = Array.from(plan.options).slice(1);
-        const withPrices = document.createElement('optgroup');
-        const withoutPrices = document.createElement('optgroup');
-        withPrices.label = code ? 'With prices for ' + code : 'With prices';
-        withoutPrices.label = code ? 'No published match for ' + code : 'No published match';
-        for (const [i,p] of plans.entries()) {
-          (read(p) ? withPrices : withoutPrices).append(options[i]);
-        }
-        for (const group of [withPrices, withoutPrices]) {
-          if (group.children.length) plan.append(group);
-        }
-        plan.value = selected ? String(plans.indexOf(selected)) : '';
         local = read();
         data = selected ? read(selected) : local;
       }
@@ -381,7 +370,6 @@ export async function start({loadAreas, customized}) {
         (data.count === 1 ? ' rate' : ' rates') + ' · ' + scope + ' · Before insurance';
     } catch {
       if (revision !== current) return;
-      if (area && plan.disabled) plan.replaceChildren(new Option('Plans unavailable',''));
       empty('Prices could not load. Try selecting your location again.');
     }
   }
@@ -422,21 +410,22 @@ export async function start({loadAreas, customized}) {
     else select('');
   };
   for (const b of $('popular').children) b.onclick = () => select(b.value);
-  function locate() {
+  function locate(existing) {
     close();
     const query = profile || custom;
     area = query.area;
     $('where').textContent = query.zip || 'ZIP or county';
-    plan.disabled = true;
-    plan.replaceChildren(new Option(area ? 'Loading plans…' : '＋ Add plan',''));
-    market = area && county(area,index,query.zip);
+    plan.textContent = query.id || query.unavailable ? 'Change plan ▾' : '＋ Add plan';
+    plan.removeAttribute('title');
+    plan.removeAttribute('aria-label');
+    market = existing || (area && county(area,index,query.zip));
     update();
   }
-  function useCustom(query) {
+  function useCustom(query, existing) {
     profile = null;
     person.value = '';
     custom = query;
-    locate();
+    locate(existing);
   }
   function locations() {
     const list = $('counties');
@@ -445,8 +434,7 @@ export async function start({loadAreas, customized}) {
     choice(list, 'All locations', () => useCustom({}));
     if (!q) return;
     const numeric = /^\d/.test(q);
-    const found = areas.filter(a => numeric ? a[2].split(' ').includes(q) :
-      normalize(label(a)).includes(normalize(q))).slice(0,10);
+    const found = matchingAreas(areas,q).slice(0,10);
     for (const a of found) choice(list,label(a),() => useCustom({area:a,zip:numeric?q:undefined}));
     if (!found.length) list.append('Enter a five-digit ZIP or county name.');
   }
@@ -464,14 +452,10 @@ export async function start({loadAreas, customized}) {
   $('area').onkeydown = e => {
     if (e.key === 'Enter' && $('counties').children.length === 2) $('counties').lastElementChild.click();
   };
-  plan.onchange = async () => {
-    const current = revision;
-    const selected = (await market).plans[plan.value];
-    if (current !== revision) return;
-    custom = {area, zip:(profile || custom).zip, id:selected?.id, year:selected?.year};
-    profile = null;
-    person.value = '';
-    update();
+  const openPlans = planPicker(areas,(area,zip) => county(area,index,zip),useCustom);
+  plan.onclick = () => {
+    close();
+    openPlans({...(profile || custom), market, code, service:code ? title(code) : 'All services'});
   };
   person.onchange = () => { profile = profiles[person.value]; locate(); };
   function restore() {
