@@ -1,6 +1,6 @@
 import { benefitKey, planShare } from './care-share.js?v=b099ce9b65';
 import { priceTypes, selectRanges } from './care-groups.js?v=bd24d6a997';
-import { planPicker, matchingAreas } from './care-plans.js?v=3e439d5bf1';
+import { planPicker, matchingAreas } from './care-plans.js?v=000919659e';
 import { careVocabulary } from './care-vocabulary.js?v=d97bec81f4';
 import { priceView } from './care-map.js?v=80569b07af';
 import { catalog, county, households, label, ranges, unpack } from './care-rates.js?v=a78d5d2c0c';
@@ -460,6 +460,8 @@ export async function start({loadAreas, customized}) {
     $('where').textContent = 'Locations unavailable';
     $('where').disabled = true;
   }
+  const historical = new Set(Array.from(document.querySelectorAll('#markets [data-historical-prices]'),
+    row => row.dataset.code));
   const vocab = careVocabulary(index.codes,labels);
   const title = code => vocab.info(code).title;
   let code = '', profiles, profile, area, market, revision = 0;
@@ -532,6 +534,9 @@ export async function start({loadAreas, customized}) {
     delete $('care').dataset.kind;
     const requested = profile || custom;
     const region = requested.state;
+    const state = area ? area[0].slice(0,2).toUpperCase() : region;
+    const yearNote = requested.year === 2026 && requested.id ? 'Historical 2026 plan' :
+      historical.has(state) ? 'Historical prices only · No local prices linked to 2027 plans in ' + state : '';
     let selected;
     const usingHousehold = Boolean(profile?.terms);
     $('compare-household').hidden = usingHousehold;
@@ -541,7 +546,7 @@ export async function start({loadAreas, customized}) {
     view.clear(area, region);
     $('county-link').hidden = true;
     $('caption').textContent = service + ' · ' + (priceTypes[filter] || 'Automatic price type');
-    $('context').textContent = '';
+    $('context').textContent = yearNote;
     $('sample').textContent = 'Checking prices…';
     $('plot').style.visibility = 'hidden';
     try {
@@ -572,6 +577,7 @@ export async function start({loadAreas, customized}) {
         if (profile) $('context').textContent = selected ?
           (profile.shortlist ? 'Using comparison · ' : 'Using saved plan · ') + selected.issuer + ' ' + selected.name + ' (' + selected.year + ')' :
           'Using saved household location · ' + label(area);
+        if (yearNote && (selected || profile)) $('context').textContent += ' · ' + yearNote;
         if (requested.unavailable || (requested.id && !selected))
           return empty('Saved plan unavailable here. Choose a custom search to explore other plans.');
         if (item && selected && profile?.terms) {

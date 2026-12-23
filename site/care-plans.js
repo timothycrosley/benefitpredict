@@ -85,7 +85,7 @@ export function planPicker(areas, load, apply) {
       const name = document.createElement('strong');
       name.textContent = plan.name;
       const detail = document.createElement('span');
-      detail.textContent = [plan.year,plan.issuer,plan.metal].filter(Boolean).join(' · ');
+      detail.textContent = [plan.year === 2026 ? '2026 reference' : plan.year,plan.issuer,plan.metal].filter(Boolean).join(' · ');
       const id = document.createElement('small');
       id.textContent = [plan.id,plan.network].filter(Boolean).join(' · ');
       const badge = document.createElement('small');

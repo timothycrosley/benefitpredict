@@ -188,7 +188,9 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     const service = async code => page.evaluate(async code =>
       (await fetch('/releases/care-2026.12.23.4/US/' + code + '.json')).json(),code);
     const labels = await service('LABELS');
-    assert.ok(Object.keys(labels.codes).length > 19000);
+    const indexed = Object.keys(labels.codes).length;
+    assert.ok(indexed > 19000);
+    assert.ok((await page.textContent('.overview details')).includes(indexed.toLocaleString('en-US')));
     const gene = (await service('J3391')).negotiated;
     assert.ok(gene.US.count > gene.WA.count);
     await page.fill('#procedure','J3391');
@@ -200,6 +202,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     for (const state of ['CA','TX','CO','HI','MD','DC']) {
       await page.selectOption('#map-state',state);
       await page.waitForSelector('#plot:visible');
+      assert.equal((await page.innerText('#context')).includes('Historical prices only'),['MD','DC'].includes(state));
       assert.ok(published[state].count > 0);
       assert.deepEqual(await read(),formatted(published[state]));
     }
@@ -209,6 +212,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.click('#plan');
     await choosePlan('94506DC0390001','2026');
     await page.waitForSelector('#plot:visible');
+    assert.match(await page.innerText('#context'), /Historical 2026 plan/);
     const dc = await service('11001/all');
     const network = dc.plans['2026/94506DC0390001'][0];
     assert.deepEqual(await read(),formatted(dc[network].negotiated));
@@ -222,6 +226,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
       await page.selectOption('#map-state',state);
       await page.waitForSelector('#plot:visible');
       assert.deepEqual(await read(),formatted(published[state]));
+      assert.equal((await page.innerText('#context')).includes('Historical prices only'),state !== 'NH');
       await page.selectOption('#price-type','fee');
       await page.waitForSelector('#plot:visible');
       assert.deepEqual(await read(),formatted(tables.fee[state]));
