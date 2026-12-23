@@ -16,6 +16,7 @@ counts equal the release audit; the audit's spot checks round-trip.
 """
 
 import csv
+import hashlib
 import json
 import sys
 from collections import Counter
@@ -173,7 +174,13 @@ def verify(w, audit, out, up, card, q):
         if not expected or expected != actual:
             raise ValueError(f"spot check {c} {code}")
     scan.file("README.md", card.read_bytes())
+    def digest(path):
+        with path.open("rb") as stream:
+            return hashlib.file_digest(stream, "sha256").hexdigest()
+
     summary = dict(
+        archive=digest(release / "WA.zip"),
+        tables={f.name: digest(f) for f in up.glob("*.parquet")},
         plans=q("select year,count(*),count(distinct plan_id) from plans group by year order by year").fetchall(),
         prices=q("select count(*),sum(len(cents)),count(distinct code),count(distinct network) from prices").fetchone(),
         providers=q("select count(*) from providers").fetchone()[0],

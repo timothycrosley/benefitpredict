@@ -11,6 +11,7 @@ from scripts.national_breadth import STAGE, WORK
 from scripts.national_catalog import encode
 from scripts.national_public import PUBLIC, STAGING, check_public, inventory, match
 from scripts.national_verify import require
+from scripts.national_release import hashfile
 from scripts.wa_storage import reservation
 
 BASE = "2877ba590e1c6fde083f5aea45184802f3109763"
@@ -83,6 +84,13 @@ def files(manifest, prior, old_card):
 
 
 def r2_verified(body):
+    from scripts.care_publish import active, check_public
+
+    pin = active()
+    require(pin["bundle"] == sha(body), "homepage bundle")
+    for name, digest in pin["tables"].items():
+        require(hashfile(WORK / "published-WA" / name) == digest, "homepage WA " + name)
+    check_public(pin)
     require((REPORT / "bundle.json").read_bytes() == body, "R2 bundle")
     for state, entry in json.loads(body)["states"].items():
         require((REPORT / state).read_bytes() == encode(entry), "R2 receipt " + state)

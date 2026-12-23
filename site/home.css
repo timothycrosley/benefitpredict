@@ -363,18 +363,7 @@ h1 { text-wrap: balance; }
 #rate-detail .caution {margin:18px auto;font-size:.9rem}
 #compare-rate {background:var(--mint);color:#072f30;padding:12px 18px;border:0;border-radius:12px}
 @media(max-width:1099px) {
-  #quotes {position:static;display:grid;grid-auto-columns:190px;scrollbar-width:none;pointer-events:auto;overflow:auto hidden;height:auto;gap:10px;margin:16px auto;max-width:610px;scroll-snap-type:x proximity}
-  #quotes button,#quotes button.right {position:static;width:190px;text-align:left;scroll-snap-align:start;
-    background:#0a3635;border-color:#34645f;animation:slide-in .55s ease-out calc(var(--wait) + var(--delay)) both;scale:1}
-  @keyframes slide-in {from {opacity:0;transform:translateY(80%)}}
-  @keyframes slide-out {to {opacity:0;transform:translateY(-110%) rotate(var(--tilt))}}
-  #quotes::-webkit-scrollbar {display:none}
-  #quotes :is(span,small) {white-space:normal;overflow-wrap:anywhere;line-height:1.25}
-  #quotes button.out {animation:slide-out .48s ease-in var(--delay) both}
-  #quotes button:is(:hover,:focus-visible) em {display:none}
-  #quotes:empty {display:none}
-  #quotes button:focus-visible {outline-offset:-4px}
-  #quotes b {font-size:1.15rem}
+  #quotes {display:none}
   #hint {font-size:.82rem}
 }
 @media(max-width:520px) {

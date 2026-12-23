@@ -82,6 +82,24 @@ def build(wa, release, stage):
        union all select 'WA', fips, provider_id, provider, city from wa_providers join counties using(county)
        ) p using(state,county,provider_id)""")
     export(db, stage)
+    (stage / "stats.json").write_text(json.dumps(coverage(db)))
+    db.close()
+
+
+def coverage(db):
+    # Count all downloadable codes, including WA amounts outside the explorer.
+    db.execute("""create temp view published as
+        select split_part(filename,'/',-2) as state,county,network,code from prices
+        union all select 'WA',county,network,code from wa_prices""")
+    codes = db.execute("select count(distinct code) from published").fetchone()[0]
+    db.execute("create temp table places as select distinct state,county,network from published")
+    counties = db.execute("select count(distinct (state,county)) from places").fetchone()[0]
+    matches = db.execute("""select state, count(distinct plan_id) from (
+        select split_part(filename,'/',-2) as state,county,network,plan_id from plans where year=2027
+        union all select 'WA',county,network,plan_id from wa_plans where year=2027
+        ) semi join places using(state,county,network) group by state""").fetchall()
+    return dict(codes=codes, counties=counties, markets=sorted(s for s, _ in matches),
+                linked=sum(n for _, n in matches))
 
 
 def export(db, stage):

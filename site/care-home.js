@@ -3,8 +3,8 @@ import { benefitKey, planShare } from './care-share.js?v=b099ce9b65';
 import { priceTypes, selectRanges } from './care-groups.js?v=bd24d6a997';
 import { planPicker, matchingAreas } from './care-plans.js?v=000919659e';
 import { careVocabulary } from './care-vocabulary.js?v=d97bec81f4';
-import { priceView } from './care-map.js?v=6ab4b19850';
-import { catalog, county, households, label, ranges, unpack } from './care-rates.js?v=a847bb9cbf';
+import { priceView } from './care-map.js?v=becdb19a3e';
+import { catalog, county, households, label, ranges, unpack } from './care-rates.js?v=70b06a85ae';
 
 const $ = id => document.getElementById(id);
 const money = value => value.toLocaleString('en-US', {style:'currency', currency:'USD',
@@ -85,7 +85,6 @@ function quoteField(title, inspect) {
       node.onanimationend = () => node.remove();
       setTimeout(() => node.remove(), 900);
     }
-    if (!cards.size) field.scrollLeft = 0;
     const pool = [...candidates.values()];
     const count = Math.min(pool.length, limit - cards.size);
     const free = slots.values();
@@ -95,8 +94,6 @@ function quoteField(title, inspect) {
       const row = pool[start + Math.floor(Math.random() * (end-start))];
       add(row, free.next().value, exits ? 350 : 0);
     }
-    let column = 1;
-    for (const {node} of cards.values()) node.style.gridArea = '1 / ' + column++;
     field.inert = false;
   }
 

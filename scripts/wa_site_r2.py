@@ -301,15 +301,16 @@ def serve(port: int = 8123, codes: Path | None = None, national: str | None = No
 
     # Optional public mirrors for offline browser tests. Expose only the
     # published relative paths, never arbitrary siblings of a staging folder.
+    care = json.loads((Path(__file__).with_name("care_release.json")).read_bytes())
     extras = {
-        "/releases/care-2026.12.23.4/US/": (
+        f"/releases/{care['version']}/US/": (
             ROOT / "build/care-scoped/US", r"(all|[A-Z0-9-]+|[0-9]{5}/all)\.json"
         ),
         "/releases/medicare-2027.1/US/": (ROOT / "build/medicare-2027.1/US", r"(fees|care)\.json"),
     }
     bundle = ROOT / "build/broad-bundle/index.json"
     if bundle.is_file():
-        extras["/releases/marketplace-bundle-2026.12.20.7a76eb3e1b14a81b/"] = (
+        extras[f"/releases/marketplace-bundle-2026.12.20.{care['bundle'][:16]}/"] = (
             bundle.parent, r"index\.json"
         )
         for state, entry in json.loads(bundle.read_bytes())["states"].items():
@@ -330,7 +331,7 @@ def serve(port: int = 8123, codes: Path | None = None, national: str | None = No
             version / "us", r"(?:basemaps|places|rx|prices|data)/(?:[\w-]+/)*[\w-]+\.json"
         )
     if codes:
-        extras["/releases/wa-2026.12.16.2/WA/"] = (
+        extras[f"/releases/{care['wa']}/WA/"] = (
             codes, r"(index|[a-z-]+/(plans|part-[a-p]))\.json\.gz"
         )
 
@@ -435,7 +436,7 @@ def main() -> None:
     p_srv = sub.add_parser("serve")
     p_srv.add_argument("--port", type=int, default=8123)
     p_srv.add_argument("--national", help="Serve a verified build/us-static candidate")
-    p_srv.add_argument("--codes", type=Path, help="Local wa-2026.12.16.2 public website directory")
+    p_srv.add_argument("--codes", type=Path, help="Local WA code website directory for the active release")
     args = ap.parse_args()
     if args.cmd == "pack":
         pack(args.version)

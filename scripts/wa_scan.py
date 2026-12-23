@@ -5,8 +5,6 @@ import json
 import re
 import unicodedata
 
-from scripts import wa_lookup as wa
-
 CODE = re.compile(
     r"(?<![a-z0-9])(?:[0-9]{5}|[0-9]{4}[ftum]|d[0-9]{4}|cpt|cdt)(?![a-z0-9])",
     re.IGNORECASE,
@@ -23,6 +21,8 @@ def clean(text):
 
 
 def terms(db):
+    from scripts import wa_lookup as wa
+
     result = set()
     for source in wa.scope()[1].values():
         p = wa.paths(source) / "prices.parquet"
