@@ -1,6 +1,7 @@
+import { staticData } from './static-data.mjs?v=35b11a55ed';
 import { pharmacyLink } from './pharmacy-finders.mjs';
-import { distanceFilter, distanceLabel } from './distance.mjs?v=9678f6e1e2';
-import { drawCounty } from './county-map.mjs?v=bd499ddbfc';
+import { distanceFilter, distanceLabel } from './distance.mjs?v=738e00ce22';
+import { drawCounty } from './county-map.mjs?v=80b3cfeee7';
 // Local-only directory. Nothing typed in the search box is sent to a provider.
 import groupCounties from './places/groups.mjs';
 import facilityCounties from './places/facilities.mjs';
@@ -110,7 +111,7 @@ function node(tag, text) {
   return el;
 }
 async function read(path) {
-  const r = await fetch('./places/' + path + '.json');
+  const r = await staticData('places/' + path + '.json');
   if (!r.ok) throw new Error('Unavailable');
   return r.json();
 }

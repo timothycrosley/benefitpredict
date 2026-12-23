@@ -1,10 +1,11 @@
+import { staticData } from './static-data.mjs?v=35b11a55ed';
 // Both directory and price maps use the same local Census layers. Never send
 // a ZIP, provider query or selected point to an external tile service.
 const backgrounds = new Map();
 const views = new WeakMap();
 function background(code) {
   if (!backgrounds.has(code)) {
-    const request = fetch('./basemaps/' + code + '.json')
+    const request = staticData('basemaps/' + code + '.json')
       .then((response) => {
         if (!response.ok) throw Error('Map layer unavailable');
         return response.json();

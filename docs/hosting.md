@@ -15,3 +15,59 @@ A Cloudflare proxy could reduce origin traffic. HTML and JSON require explicit c
 For a durable fix, publish immutable, versioned snapshots in object storage such as R2. Keep a small release manifest in Git. Validate checksums and the county, ZIP, mapping and offline workflows against a staging domain before switching the manifest. Retain the prior snapshot for rollback. Keep household details out of requests. Enable scheduled imports only after the new storage and release path are verified.
 
 See [GitHub Pages limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) and [Cloudflare cache defaults](https://developers.cloudflare.com/cache/concepts/default-cache-behavior/).
+
+## National static data candidate
+
+The first migration separates the Pages artifact from the full checkout.
+The deploy workflow still publishes the original site. No new CI downloads
+are needed. Run these commands from the repository root with the existing
+Washington test cache and Playwright available. Use a fresh name for each build.
+
+```sh
+python3 scripts/us_static_r2.py pack review
+python3 scripts/us_static_r2.py verify review
+node tests/us-static-browser.cjs review
+```
+
+The packer runs the original Pages freeze check, then writes only under
+`build/us-static/review/`. The `pages/` directory is the candidate site.
+The sibling `r2/releases/us-static-<digest>/` directory contains a manifest
+and public JSON files with their original paths. The digest is SHA-256 over
+the manifest bytes. Each entry records the byte count and SHA-256 of one file.
+Verification reconstructs the expected split from the frozen source, checks
+both inventories and compares every file, including the calculator release pin.
+
+| Data under site/us | JSON files | Bytes | Browser readers |
+| --- | ---: | ---: | --- |
+| basemaps | 3,104 | 142,487,684 | county-map.mjs draws Census layers for both map views |
+| places | 17,890 | 229,715,243 | places.js loads directories, distance.mjs and zip-picker.mjs load county ZIP centers |
+| rx | 375 | 76,204,276 | rx.js reads formularies, fill-price.mjs reads products, national.js reads retail references |
+
+These basemaps are JSON. Washington PMTiles and range requests are unaffected.
+Keep places/groups.mjs, places/facilities.mjs and rx/tiers.mjs on Pages.
+The offline shell imports tier data. National county downloads still use
+bundled price examples and do not promise offline map, directory or formulary access.
+The catalog fallback and legacy visit estimates remain unchanged.
+
+Build the source directory **before** packing. Its scanner reads all national
+JSON and its project references link to GitHub source files. The checkout
+also supplies national report and audit scripts, test_launch.py map completeness
+checks, test_national.py county and formulary checks, state drug tests
+(test_ri, test_nevada_rx and test_wellpoint), national.test.mjs and
+national-browser.cjs. Keep these inputs in Git for this phase. Removing them
+later requires a separate plan for broad audit coverage and source links.
+
+Only the candidate calculator body carries the release pin. County entry
+pages copy that body. The browser uses immutable HTTPS URLs with no cookies,
+referrer or redirects. Integrity checks run at staging time. The browser
+does not hash each response. The Chromium smoke test intercepts both origins
+locally and exercises county entry, maps, distance controls and drug search.
+It does not establish live CORS behavior or offline service worker behavior.
+
+Before cutover, obtain approval for publication, verify every hosted object
+against the manifest, check JSON MIME types, immutable caching and CORS from
+the site origin, and run the full browser suites including offline workflows.
+The national browser suite currently asserts same-origin URLs and needs a
+candidate-aware allowlist for that run. Check older cached clients during
+transition. Retain the prior full artifact for rollback. Only after validation
+and approval should the deploy job package the verified pages directory.

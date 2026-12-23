@@ -1,5 +1,5 @@
-import { offerPrice } from './fill-price.mjs';
-import { searchRows } from './nm-retail.mjs';
+import { offerPrice } from './fill-price.mjs?v=f38b9e09c5';
+import { searchRows } from './nm-retail.mjs?v=7979173660';
 import { estimateVisit } from './compare.mjs';
 
 const brands = ['Preferred brand drugs', 'Non-preferred brand drugs'];

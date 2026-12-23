@@ -1,6 +1,6 @@
 import { comparisonRange, drawQuoteRanges } from '../app/plan-view.js?v=d539f4e797';
 import { withSurgeryCenters } from './examples.mjs';
-import { priceCatalog, offerPrice } from './fill-price.mjs';
+import { priceCatalog, offerPrice } from './fill-price.mjs?v=f38b9e09c5';
 import { premiumFor } from './compare.mjs';
 import { designCosts, sampleChoices } from './design-costs.mjs';
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
@@ -559,7 +559,7 @@ export async function show(box, fips, county, state, serviceArea) {
         : 'Loading January 2027 Illinois drug lists…';
       try {
         const [mod, response, catalog] = await Promise.all([
-          import('./design-retail.mjs'),
+          import('./design-retail.mjs?v=bc8f61827e'),
           fetch('./standards/' + state + '2027-retail.json'),
           priceCatalog(),
         ]);
@@ -641,7 +641,7 @@ export async function show(box, fips, county, state, serviceArea) {
       content.textContent = 'Loading 2027 BCBS listings…';
       try {
         const [mod, response, catalog] = await Promise.all([
-          import('./nm-retail.mjs'),
+          import('./nm-retail.mjs?v=7979173660'),
           fetch('./standards/NM2027-retail.json'),
           priceCatalog(),
         ]);

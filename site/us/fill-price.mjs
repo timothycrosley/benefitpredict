@@ -1,8 +1,9 @@
+import { staticData } from './static-data.mjs?v=35b11a55ed';
 // The same catalog request for every medicine. Never send the search or
 // quantity, and allow a manual quote even if the catalog can't load.
 let request;
 export function priceCatalog() {
-  return (request ??= fetch('./rx/products.json')
+  return (request ??= staticData('rx/products.json')
     .then((response) => {
       if (!response.ok) throw new Error();
       return response.json();
