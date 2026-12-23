@@ -5,6 +5,7 @@ import hashlib
 import json
 import re
 import shutil
+import urllib.request
 from pathlib import Path
 
 if __package__:
@@ -14,7 +15,7 @@ else:
 
 SITE = check_pages.SITE
 BUILD = SITE.parent / "build/us-static"
-REMOTE = re.compile(r"us/(basemaps|places|rx)/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.json")
+REMOTE = re.compile(r"us/(?!data/states\.json$)(basemaps|places|rx|data|prices)/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.json")
 BODY = b'<body data-source="catalog">'
 
 
@@ -34,7 +35,7 @@ def manifest(site):
         if REMOTE.fullmatch(name):
             data = (site / name).read_bytes()
             entries[name] = [len(data), hashlib.sha256(data).hexdigest()]
-    if {name.split("/")[1] for name in entries} != {"places", "basemaps", "rx"}:
+    if {name.split("/")[1] for name in entries} != {"places", "basemaps", "rx", "data", "prices"}:
         raise ValueError("Incomplete national data")
     raw = json.dumps(entries, sort_keys=True, separators=(",", ":")).encode()
     return "us-static-" + hashlib.sha256(raw).hexdigest(), raw
@@ -85,10 +86,25 @@ def verify(site, output, version, raw):
     print(f"R2: {len(entries):,} objects, {sum(item[0] for item in entries.values()):,} bytes plus manifest")
 
 
+def check_public(version, raw):
+    # The publisher writes this completion marker only after reading back every object.
+    url = f"https://data.benefitpredict.org/releases/{version}/manifest.json"
+    origin = "https://benefitpredict.org"
+    request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0", "Origin": origin})
+    with urllib.request.urlopen(request, timeout=60) as response:
+        if (response.url != url or response.headers.get_content_type() != "application/json"
+                or response.headers.get("Access-Control-Allow-Origin") not in (origin, "*")
+                or "immutable" not in response.headers.get("Cache-Control", "")
+                or response.read(len(raw) + 1) != raw):
+            raise ValueError("Published national manifest mismatch")
+    print("Verified public release manifest")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["pack", "verify"])
     parser.add_argument("name", help="Fresh candidate name under build/us-static/")
+    parser.add_argument("--published", action="store_true", help="Require the public R2 completion marker")
     args = parser.parse_args()
     if not re.fullmatch(r"[A-Za-z0-9_-]+", args.name):
         parser.error("Invalid candidate name")
@@ -98,3 +114,5 @@ if __name__ == "__main__":
     if args.action == "pack":
         stage(SITE, output, version, raw)
     verify(SITE, output, version, raw)
+    if args.published:
+        check_public(version, raw)

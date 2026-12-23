@@ -15,7 +15,7 @@ def candidate():
         output = Path(directory) / "candidate"
         for name in (
             "basemaps/06037.json", "places/06037/index.json", "places/groups.mjs",
-            "rx/2027/RI.json", "rx/tiers.mjs", "prices/index.json", "data/states.json",
+            "rx/2027/RI.json", "rx/tiers.mjs", "prices/index.json", "data/states.json", "data/RI.json",
         ):
             target = site / "us" / name
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -32,9 +32,10 @@ def test_split_keeps_modules_and_legacy_prices(candidate):
     assert (site / "us/index.html").read_bytes() == split.BODY
     pages = output / "pages/us"
     assert version in (pages / "index.html").read_text()
-    for name in ["places/groups.mjs", "rx/tiers.mjs", "prices/index.json", "data/states.json"]:
+    for name in ["places/groups.mjs", "rx/tiers.mjs", "data/states.json"]:
         assert (pages / name).is_file()
-    assert not (pages / "rx/2027/RI.json").exists()
+    for name in ["rx/2027/RI.json", "prices/index.json", "data/RI.json"]:
+        assert not (pages / name).exists()
     with pytest.raises(FileExistsError):
         split.stage(site, output, version, raw)
 
@@ -56,3 +57,71 @@ def test_split_rejects_drift(candidate, problem):
         (release / "manifest.json").write_bytes(b"{}")
     with pytest.raises(ValueError):
         split.verify(*candidate)
+
+
+def test_publish_resumes_without_replacing_existing_keys(candidate, monkeypatch):
+    from io import BytesIO
+    from unittest.mock import Mock
+    from scripts import us_static_publish as publisher
+
+    site, output, version, raw = candidate
+    monkeypatch.setattr(split, "BUILD", output.parent)
+    monkeypatch.setattr(split, "SITE", site)
+    monkeypatch.setattr(split.check_pages, "check", lambda root: None)
+    prefix = f"releases/{version}/"
+    stored = {prefix + "us/data/RI.json": b"{}"}
+    storage = Mock()
+    monkeypatch.setattr(publisher.r2_publish, "client", lambda: storage)
+    storage.get_paginator.return_value.paginate.side_effect = lambda **kwargs: [
+        {"Contents": [{"Key": key} for key in stored]}
+    ]
+
+    def save(**kwargs):
+        assert kwargs["IfNoneMatch"] == "*"
+        assert kwargs["Key"] not in stored
+        stored[kwargs["Key"]] = kwargs["Body"]
+
+    def get(**kwargs):
+        return {
+            "Body": BytesIO(stored[kwargs["Key"]]),
+            "ContentType": "application/json",
+            "CacheControl": "public, max-age=31536000, immutable",
+        }
+
+    storage.put_object.side_effect = save
+    storage.get_object.side_effect = get
+    stored[prefix + "us/data/RI.json"] = b"[]"
+    with pytest.raises(ValueError, match="Content mismatch"):
+        publisher.publish(output.name, True)
+    assert prefix + "manifest.json" not in stored
+    stored[prefix + "us/data/RI.json"] = b"{}"
+    publisher.publish(output.name, True)
+    assert list(stored)[-1] == prefix + "manifest.json"
+    assert stored[prefix + "manifest.json"] == raw
+    storage.put_object.reset_mock()
+    publisher.publish(output.name, False)
+    storage.put_object.assert_not_called()
+
+
+@pytest.mark.parametrize("problem", [None, "cache", "cors", "body", "type", "redirect"])
+def test_deploy_requires_published_release(candidate, monkeypatch, problem):
+    from email.message import Message
+    from io import BytesIO
+
+    _, _, version, raw = candidate
+    response = BytesIO(b"{}" if problem == "body" else raw)
+    response.url = f"https://data.benefitpredict.org/releases/{version}/manifest.json"
+    if problem == "redirect":
+        response.url += "/other"
+    response.headers = Message()
+    response.headers["Content-Type"] = "text/html" if problem == "type" else "application/json"
+    if problem != "cors":
+        response.headers["Access-Control-Allow-Origin"] = "https://benefitpredict.org"
+    if problem != "cache":
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    monkeypatch.setattr(split.urllib.request, "urlopen", lambda *args, **kwargs: response)
+    if problem:
+        with pytest.raises(ValueError, match="manifest mismatch"):
+            split.check_public(version, raw)
+    else:
+        split.check_public(version, raw)

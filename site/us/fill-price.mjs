@@ -1,4 +1,4 @@
-import { staticData } from './static-data.mjs?v=35b11a55ed';
+import { staticData } from './static-data.mjs?v=723789dc03';
 // The same catalog request for every medicine. Never send the search or
 // quantity, and allow a manual quote even if the catalog can't load.
 let request;

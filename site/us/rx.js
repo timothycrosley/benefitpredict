@@ -1,7 +1,7 @@
-import { staticData } from './static-data.mjs?v=35b11a55ed';
+import { staticData } from './static-data.mjs?v=723789dc03';
 import { medicineMatches, drugRule } from '../app/tools.js?v=d30a0f4496';
 import { pharmacyLink } from './pharmacy-finders.mjs';
-import { priceCatalog, fillPrice } from './fill-price.mjs?v=f38b9e09c5';
+import { priceCatalog, fillPrice } from './fill-price.mjs?v=ebc1c2bd29';
 import {
   displayDrugTier,
   ageCopayWaiver,

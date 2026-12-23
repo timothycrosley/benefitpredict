@@ -49,14 +49,14 @@ jobs:
         run: python3 scripts/wa_site_r2.py hydrate
       - name: Rebuild the data transparency directory
         run: python3 scripts/source_directory.py
-      - name: Check published data freeze and site size
-        run: python3 scripts/check_pages.py
+      - name: Check frozen snapshot, verify public R2 release and build Pages
+        run: python3 scripts/us_static_r2.py pack deploy --published
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload static site artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: "./site"
+          path: "./build/us-static/deploy/pages"
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4

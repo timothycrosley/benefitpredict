@@ -241,7 +241,7 @@ export async function show(slot, code, fips, exchange) {
       if (!panel.open || content.querySelector('select')) return;
       content.textContent = 'Loading ' + issuer + ' plans…';
       try {
-        const mod = await import('./standards.js?v=79d2db9bd1');
+        const mod = await import('./standards.js?v=17d5f6ee05');
         await mod.show(content, fips, null, code, { carriers: county.carriers, zip: get('carrierZip') });
       } catch {
         content.textContent = 'Unable to load ' + issuer + ' plans. Close and reopen to retry.';

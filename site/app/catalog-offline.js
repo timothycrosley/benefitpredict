@@ -1,3 +1,4 @@
+import { staticURL } from '../us/static-data.mjs?v=723789dc03';
 import { exampleSources, surveyURL } from './benchmarks.js?v=e0047e8257';
 import videoMarkets from '../us/video/markets.mjs';
 import { guideURL } from './guides.js?v=a59285f344';
@@ -24,7 +25,8 @@ async function download({ state, county, year, scope, signal, file, mirror, prog
   const url = path => new URL(path, base).href;
   const queue = new Set([scope, url('area.js'), url('index.html'), url('data/states.json'),
     guideURL(state), url('landscapes/' + state + '.svg'), url('/offline/icon-192.png'), url('/offline/icon-512.png')]);
-  queue.add(url('prices/index.json'));
+  const dataURL = path => url(staticURL(path));
+  queue.add(dataURL('prices/index.json'));
   if (videoMarkets.includes(state + year)) queue.add(url('video/' + state + year + '.json'));
   async function asset(link) {
     const response = await fetch(link, settings);
@@ -34,7 +36,7 @@ async function download({ state, county, year, scope, signal, file, mirror, prog
       if (link === scope) {
         if (doc.documentElement.dataset.state !== state || doc.documentElement.dataset.county !== county)
           throw Error();
-      } else if (!doc.querySelector('#workspace')) throw Error();
+      } else if (!doc.querySelector('#workspace') || doc.body.dataset.usRelease !== document.body.dataset.usRelease) throw Error();
       for (const el of doc.querySelectorAll('script[src],link[rel=stylesheet],link[rel=icon]')) {
         const target = new URL(el.getAttribute('src') || el.getAttribute('href'), base);
         if (target.origin !== location.origin || (target.search && !/^\?v=[0-9a-f]+$/.test(target.search)))
@@ -48,12 +50,12 @@ async function download({ state, county, year, scope, signal, file, mirror, prog
       }
     } else if (path.endsWith('.json')) {
       const data = await response.clone().json();
-      if (path === '/us/prices/index.json') {
-        for (const key of exampleSources(data, county).keys()) queue.add(url('prices/' + key + '.json'));
+      if (link === dataURL('prices/index.json')) {
+        for (const key of exampleSources(data, county).keys()) queue.add(dataURL('prices/' + key + '.json'));
       }
       if (path.endsWith('/states.json') && !data[state]) throw Error();
       if (path.endsWith('/' + state + '.json') && !data[county]) throw Error();
-      if (file && path === '/us/data/' + file + '.json' &&
+      if (file && link === dataURL('data/' + file + '.json') &&
           (data.year !== year || !Array.isArray(data.plans) || !data.plans.length)) throw Error();
     }
     await put(link, response);
@@ -62,8 +64,8 @@ async function download({ state, county, year, scope, signal, file, mirror, prog
     if (mirror) {
       // CI and local development read the frozen site catalog.
       if (!/^[A-Z]{2}(?:27)?\/[a-zA-Z0-9_-]+$/.test(file)) throw Error();
-      queue.add(url('data/' + state + '.json'));
-      queue.add(url('data/' + file + '.json'));
+      queue.add(dataURL('data/' + state + '.json'));
+      queue.add(dataURL('data/' + file + '.json'));
     } else {
       // Use the same digest and join checks as the live calculator. A failed
       // verification must not advance the installed copy.

@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve('build/us-static', process.argv[2] || 'review');
-const origin = 'http://127.0.0.1:8123';
+const origin = 'https://benefitpredict.org';
 const r2 = 'https://data.benefitpredict.org';
 
 (async () => {
@@ -19,15 +19,21 @@ const r2 = 'https://data.benefitpredict.org';
       const url = new URL(request.url());
       const key = url.pathname;
       if (url.origin === r2) {
+        // Exercise the older catalog with the primary bundle unavailable.
+        if (key.startsWith('/releases/marketplace-bundle-')) return route.abort();
+        if (/^\/releases\/wa-site-[\d.]+\/WA\/king\/data\/meps.json$/.test(key)) {
+          return route.fulfill({ path: 'build/wa-site-r2/WA/king/data/meps.json',
+            headers: { 'Access-Control-Allow-Origin': origin } });
+        }
         seen.push(key);
-        if (!/^\/releases\/us-static-[a-f0-9]{64}\/us\/(places|basemaps|rx)\/[\w/-]+\.json$/.test(key)
+        if (!/^\/releases\/us-static-[a-f0-9]{64}\/us\/(places|basemaps|rx|prices|data)\/[\w/-]+\.json$/.test(key)
             || url.search || request.headers().referer || request.headers().cookie) {
           errors.push('Unexpected release request');
           return route.abort();
         }
         return route.fulfill({ path: path.join(root, 'r2', key), headers: { 'Access-Control-Allow-Origin': origin } });
       }
-      if (url.origin !== origin || /^\/us\/(places|basemaps|rx)\/.*\.json$/.test(key)) {
+      if (url.origin !== origin || key !== '/us/data/states.json' && /^\/us\/(places|basemaps|rx|prices|data)\/.*\.json$/.test(key)) {
         errors.push('Unexpected origin or bundled data request');
         return route.abort();
       }
@@ -38,6 +44,7 @@ const r2 = 'https://data.benefitpredict.org';
       return route.fulfill({ path: file });
     });
     await page.goto(origin + '/ca/los-angeles/#90012');
+    await page.waitForSelector('#release-note:visible');
     await page.click('#cards article:first-child .plan > summary');
     await page.click('#cards article:first-child button[aria-label^="Find care for"]');
     await page.click('#directoryNote button');
@@ -50,7 +57,7 @@ const r2 = 'https://data.benefitpredict.org';
     await page.fill('#drug', 'pantoprazole 20mg');
     await page.waitForSelector('#drugChoices button');
     assert.match(await page.textContent('#drugChoices'), /pantoprazole/i);
-    for (const category of ['places/centers', 'basemaps', 'rx']) {
+    for (const category of ['places/centers', 'basemaps', 'rx', 'prices', 'data']) {
       assert.ok(seen.some(key => key.includes('/us/' + category + '/')), category);
     }
     assert.ok(seen.every(key => !/90024|90012|02903|pantoprazole/i.test(key)));
