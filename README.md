@@ -12,6 +12,8 @@ Use the [Python rates library](python/README.md) to query county summaries and b
 
 Download the [public data on Hugging Face](https://huggingface.co/datasets/benefitpredict/rates) for state plan, provider and pricing tables and a Medicaid document directory. The [dataset guide](docs/rates-dataset.md) explains differences in coverage and includes a DuckDB query for Harris County, Texas.
 
+[Use the data with an AI assistant](https://benefitpredict.org/ai/) or [run the local MCP server](mcp/README.md) for all 50 states and DC.
+
 ## Run locally
 
 The snapshot is included. From the repository root, run this command and open [localhost:8123](http://localhost:8123/).

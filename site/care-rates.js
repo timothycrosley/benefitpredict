@@ -1,7 +1,7 @@
 import { activePregnancies, marketplacePeople } from './wa/king/people.js?v=3ec325017c';
 import { memberTerms } from './care-share.js?v=b099ce9b65';
 import { waJson } from './wa/data-base.js?v=6d6d09de78';
-import { marketplaceRelease } from './app/releases.js?v=2725c542c5';
+import { marketplaceRelease } from './app/releases.js?v=ff26027fa4';
 import { hasSupplement, attachHistorical, attachRetail } from './us/compare.mjs';
 import { priceType, priceTypes } from './care-groups.js?v=bd24d6a997';
 import { staticURL } from './us/static-data.mjs?v=723789dc03';

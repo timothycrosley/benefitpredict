@@ -3,12 +3,12 @@ import { staticData } from './static-data.mjs?v=723789dc03';
 import { surveyURL } from '../app/benchmarks.js?v=e0047e8257';
 import { careRows, exampleGuide, surveyGroup, visitScenarios, careGroups, careSearch, quantityControl, rewardSettings, careSummary } from '../app/care.js?v=2dc920f099';
 import { planSummary, planGuides, benefitDisclosure, benefitRows, comparisonRow, comparisonTable, bindComparison } from '../app/secondary.js?v=b512baefb7';
-import { offlineControls } from '../app/catalog-offline.js?v=afa4d03b5b';
+import { offlineControls } from '../app/catalog-offline.js?v=8fb66577f6';
 import { stateOptions, routeInput, countyRoute } from '../app/location.js?v=ca7a05b4ab';
 import { rankingOptions, featuredCosts, featuredPlan, comparisonRange, comparisonScales, planControls, estimatePlan, planListing, claimHeader, claimLines, planShare, amountOwed, priorityOptions } from "../app/plan-view.js?v=d539f4e797";
 import { billSplitBar, spendingJourney } from '../wa/king/visuals.js?v=6fa2d576a9';
-import { marketplaceRelease, countyCatalog, requestScope } from '../app/releases.js?v=2725c542c5';
-import { priceSearch } from '../app/price-search.js?v=487eb29cd4';
+import { marketplaceRelease, countyCatalog, requestScope } from '../app/releases.js?v=ff26027fa4';
+import { priceSearch } from '../app/price-search.js?v=5272e3c2e5';
 import { guessBenefitRow } from '../wa/king/code-lookup.js?v=cd3201b405';
 import { catalogHousehold } from '../app/catalog-household.js?v=32839750ff';
 import { savingAllowed } from '../app/privacy.js?v=297f80c86f';
@@ -4191,6 +4191,7 @@ async function selectCounty(postal = '', guide) {
 }
 
 async function selectState(wanted, historical = false, postal = '') {
+  $('ai-guide').href = state.value ? '/' + state.value.toLowerCase() + '/ai/' : '/ai/';
   archive = hasSupplement(state.value) && historical;
   const current = ++request;
   signal = navigation.start();

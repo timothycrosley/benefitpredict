@@ -1,0 +1,38 @@
+### Key JSON Files to Fetch
+
+1. **ZIP to County lookup:**
+   `@SITE@data/zip-counties.json`
+   Maps 5-digit WA ZIP string -> County name (e.g. `"98101": "King"`).
+
+2. **County Health Plans & Benefit Designs (2026 & 2027):**
+   `@SITE@{county}/data/plans.json`
+   - Top-level keys: `"2026"`, `"2027"`.
+   - Each year has `plans` (array) and `designs` (object keyed by design ID).
+   - Each plan has: `id` (HIOS ID), `carrier`, `name`, `metal` (`Bronze`, `Silver`, `Gold`, `Catastrophic`), `standard` (Cascade Care standard plan boolean), `offExchange`, `design` (key into `designs`), `csr` (`"standard"` or `"limits"` for Silver CSR variants), `state_aid` (Cascade Care Savings eligibility), `drugs` (formulary key), `virtual` (telehealth info), and `premiums` (array of 51 monthly premiums for ages 14 through 64; clamp age to [14, 64] and index `age - 14`).
+   - Each design has: `deductible`, `rx_deductible` (optional), `oop_max`, `family` (optional family limits), `first` (optional first-visit copay offers), `visits` (annual visit limits), and `rules` (object mapping benefit keys like `pcp`, `specialist`, `mental`, `urgent`, `er`, `lab`, `xray`, `imaging`, `pt`, `chiro`, `surgery`, `inpatient`, `facility`, `rx1`–`rx4` to `{copay, ded}` or `{coins, ded}`).
+
+3. **County Services, Negotiated Medians & Curated Prescription Drugs:**
+   `@SITE@{county}/data/services.json`
+   - `services`: array of `{id, name, group, benefit, codes, price: {carrier_id: {mid, low, high, n}}, facility, hospital, cash}`.
+   - `drugs`: array of `{id, name, benefit, price, cash, insulin, on: {formulary_key: code}}`.
+     In `on`: `"-"` = not listed; `"1"`–`"4"` = tier (`"0"` = $0 preventive); suffixes `"p"` = prior auth, `"s"` = step therapy, `"q"` = quantity limit, `"a"` = age limit.
+   - `facility`: pooled institutional facility fees (`er`, `birth`, `csection`, etc.).
+
+4. **County Carriers & Metadata:**
+   `@SITE@{county}/data/meta.json`
+   Lists `carriers` in exact column order used by `clinic-prices.json`.
+
+5. **County CMS Quality Stars & Member Surveys:**
+   `@SITE@{county}/data/marketplace.json`
+
+6. **County Hospital Price Transparency Files:**
+   `@SITE@{county}/data/hospital-prices.json`
+
+7. **Washington Apple Health (Medicaid) Plans & Preferred Drug List:**
+   - `@SITE@apple-health/plans.json`
+   - `@SITE@apple-health/pdl.json`
+
+8. **Arbitrary CPT / HCPCS / MS-DRG Billing Code Lookup (Gzipped JSON):**
+   - Index: `@CODE@index.json.gz`
+   - County plans & providers: `@CODE@{county}/plans.json.gz`
+   - Code shard: `@CODE@{county}/{part}.json.gz` (from `index.groups[index.codes[code]].part`).

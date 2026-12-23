@@ -1,7 +1,7 @@
 // Public immutable release graph. Validate the compressed bytes before parsing.
 // URLs contain only publisher keys. Plan IDs, ZIPs and search text stay local.
 export const BUNDLE = 'releases/marketplace-bundle-2026.12.20.7a76eb3e1b14a81b/index.json';
-const PIN = '7a76eb3e1b14a81be2586305d2f21ef875715398b6f675632d3492bf30c5db65';
+export const PIN = '7a76eb3e1b14a81be2586305d2f21ef875715398b6f675632d3492bf30c5db65';
 const CATALOG = 'marketplace-2026.12.20.1';
 const ORIGIN = 'https://data.benefitpredict.org/';
 const COLUMNS = 'network,county,provider_id,basis,role,modifier,cents,snapshot,scope,sources';
@@ -83,7 +83,7 @@ export function joinPrices({ plans, providers, rows, county, planId, year, code,
     const prices = amounts.map(n => n / 100).sort((a, b) => a - b);
     // One provider can have several distinct modifiers and billing roles.
     local.push({
-      pid: local.length, name: provider.provider, city: provider.city, basis, role, scope,
+      pid: local.length, name: provider.provider, city: provider.city, basis, role, modifier, snapshot, scope,
       mode: [role, modifier, scope, snapshot].filter(Boolean).join(' · '),
       prices, minPrice: prices[0], maxPrice: prices.at(-1),
       spread: prices.at(-1) > 1.3 * prices[0],
@@ -203,5 +203,5 @@ export function marketplaceRelease(fetchImpl = fetch) {
     const { providers, rows } = await procedure(state, code, signal);
     return joinPrices({ plans, providers, rows, county, planId, year, code, catalogKey: key });
   }
-  return { select, catalog, index, lookup, procedure };
+  return { select, manifest, catalog, index, lookup, procedure };
 }

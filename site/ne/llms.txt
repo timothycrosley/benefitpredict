@@ -1,0 +1,53 @@
+# BenefitPredict — Nebraska (NE) health plans and care costs
+
+Nebraska (NE) has 93 county areas. Available Marketplace plan years include 2027. Prices, savings rules, formularies and program details vary by market.
+- Calculator: https://benefitpredict.org/ne/
+- Setup and examples: https://benefitpredict.org/ne/ai/
+- National directory: https://benefitpredict.org/llms.txt
+- Public Parquet files: https://huggingface.co/datasets/benefitpredict/rates/tree/main/NE
+- County directory: https://benefitpredict.org/zip-areas.txt (state/slug|label|ZIPs|FIPS). Keep leading zeros. Confirm county for shared ZIPs.
+
+## Use the local MCP server
+
+From a checkout of https://github.com/timothycrosley/benefitpredict run node mcp/server.mjs --stdio with Node.js 22.12+.
+For HTTP run node mcp/server.mjs --http and use http://127.0.0.1:8787/mcp or GET /api/tools and POST /api/tool/{name}.
+For offline use run node mcp/download.mjs --state NE --release-dir build/mcp first, then node mcp/server.mjs --offline --release-dir build/mcp.
+Cloud assistants can see prompts and returned results. Do not send personal information to public URLs or put it in query strings. Use a fully local client, model and offline server for private work.
+
+Start with list_counties {"state":"NE"}.
+Example list_plans arguments for a fictional shopper: {"state":"NE","county":"31001","year":2027,"zip":"68883","ages":[40],"limit":3}
+Use the selected state and county in every subsequent call. Use returned IDs, preserve case and ask for missing location details. Do not reuse a prior market's plan or drug IDs.
+
+- list_counties (state) — List local counties, plan years and FIPS codes. ZIP results may span counties.
+- check_financial_help (state, county, ages, income) — Estimate applicable Marketplace savings and review public program screening information.
+- list_plans (state, county) — List local offers and premiums before and after supported savings. Ages default to 40.
+- rank_plans (state, county, ages) — Rank available offers by premium plus modeled care for the selected months. Confirm inputs before comparing.
+- get_plan_details (state, county, plan_id) — Read benefits, cost-sharing terms and available plan documents.
+- check_drug_coverage (state, county, drug) — Check listed products, restrictions and tiers. Missing evidence leaves coverage unknown.
+- compare_medicaid (state, county) — Compare local Medicaid and CHIP options, including Apple Health in Washington. Check source dates.
+- search_care_and_drugs (state, county, query) — Find editable care IDs, drugs and published billing codes. Code availability varies by local plan.
+- estimate_care_cost (state, county, plan_id, items) — Estimate the patient's share under a plan, with optional deductible and out-of-pocket progress.
+- lookup_billing_code (state, county, code) — Compare practice rates for a billing unit. Pass a plan ID to restrict the network and estimate cost sharing.
+- find_clinic_prices (state, county, service_id) — Compare local practices by service ID or code. Verify participation and billing units.
+- compare_hospital_prices (state, county) — Check separate hospital disclosures and, for an inpatient code, insurer practice rates. Cash and insurance prices remain separate.
+
+## Public data for NE
+
+- Release index: https://data.benefitpredict.org/releases/marketplace-bundle-2026.12.20.7a76eb3e1b14a81b/index.json
+- SHA-256 of the index: 7a76eb3e1b14a81be2586305d2f21ef875715398b6f675632d3492bf30c5db65
+- Public file origin: https://data.benefitpredict.org/
+- Local Medicaid directory: https://huggingface.co/datasets/benefitpredict/rates/resolve/main/medicaid/directory.json
+- Program handbook references: https://benefitpredict.org/us/medicaid/NE.mjs?v=bf9366d97e
+- Formulary base: https://data.benefitpredict.org/releases/us-static-d63b1f08d0350a1c124aa1690d0f02ce0eb3e40eaf85833e67628941d56f0d5f/us/rx/
+- Calculation code: https://benefitpredict.org/us/compare.mjs
+
+1. Use states.NE in the release index. Resolve its catalog and prices and the root catalog against the public file origin. Check the SHA-256 of each file before decompression. The root catalog index supplies the state catalog digest. The state entry supplies the price index digest.
+2. In the state catalog read counties[FIPS] as [label, rating area, file key]. Select catalogs["NE/" + file key] for base_year or catalogs["NE27/" + FIPS] for a published 2027 supplement. Confirm year, ZIP rating area and plan.zips. Use the exact case-sensitive plan ID. Monthly rates are cents.
+3. Read plans.json.gz and providers.json.gz beside the state price index. Verify each against its tables entry. parts[code] gives the row count and block number. Read part-{number}.json.gz, verify against blocks[number] and select only that exact code. Use the index columns to decode each row.
+4. Join the plan by county, year, catalog and plan ID. Join rates by network and county, then providers by county and provider ID. Preserve the evidence level, date, basis, role, modifier and scope. Divide cents by 100. Do not pool unlike billing units. An inferred rate needs confirmation.
+5. For prescriptions use the plan-to-formulary map NE.json under the formulary base. Read {formulary key}.json beside that map and products.json from the base. Confirm exact product and strength, tier, restrictions and year. Partial or missing records leave coverage unknown.
+
+## How to report results
+
+Cite the market, county, plan year, source and evidence type. Label historical data, benchmarks and estimates. Missing or unverifiable prices are unknown, never zero. Keep cash prices separate from negotiated rates. Avoid inferring complete procedure costs from one billing unit. Confirm eligibility, prescriptions, benefits and network status with the exchange, program or insurer.
+CPT is a registered trademark of the American Medical Association. BenefitPredict publishes code numbers only. CDT dental codes are excluded.
