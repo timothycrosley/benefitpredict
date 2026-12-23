@@ -1,4 +1,5 @@
 """Loopback preview of the WA workplace page and its compressed objects only."""
+
 import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -10,13 +11,32 @@ class Preview(BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.partition("?")[0]
         files = {
+            "/wa/workplace/providers.html": (
+                "wa/workplace/providers.html",
+                "text/html",
+            ),
+            "/wa/workplace/providers.js": (
+                "wa/workplace/providers.js",
+                "text/javascript",
+            ),
             "/wa/workplace/": ("wa/workplace/index.html", "text/html"),
             "/wa/workplace/lookup.js": ("wa/workplace/lookup.js", "text/javascript"),
             "/wa/king/styles.css": ("wa/king/styles.css", "text/css"),
             "/wa/king/mark.svg": ("wa/king/mark.svg", "image/svg+xml"),
         }
-        compressed = re.fullmatch(rf"/{re.escape(PREFIX)}/(index|[A-Z0-9][0-9])\.json\.gz", path)
-        if compressed:
+        compressed = re.fullmatch(
+            rf"/{re.escape(PREFIX)}/(index|[A-Z0-9][0-9])\.json\.gz", path
+        )
+        provider = re.fullmatch(
+            r"/releases/wa-workplace-providers-2026\.10\.1/WA/(aetna|bcbs|anthem|cigna|uhc)/"
+            r"(providers|codes|networks|MS-DRG-[0-9]{3}|[A-Z0-9]{5})\.json\.gz",
+            path,
+        )
+        if provider:
+            compressed = True
+            file = ROOT / "provider/candidate/r2" / path[1:]
+            mime = "application/json"
+        elif compressed:
             file = ROOT / "candidate/r2" / path[1:]
             mime = "application/json"
         elif path in files:

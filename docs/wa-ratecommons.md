@@ -39,3 +39,48 @@ Each two-character bucket maps a code to arrays of network ID, basis
 (0 negotiated, 1 fee schedule), group count and three quartiles in cents.
 The largest object is 7,345 bytes. These totals exclude service metadata,
 version history and HTTP headers. Do not put data files on Pages.
+
+## Five-insurer provider pilot
+
+Open /wa/workplace/providers.html on the same loopback preview server.
+The [provider dataset card](wa-rc-providers-card.md) describes the joins.
+All data lives outside Pages under build/rc/provider on the verified SSD.
+The older Cigna distribution above remains separate.
+
+For a fresh, empty provider staging tree use the project environment with
+PYTHONPATH=src and the same local registry and WA ZIP correction files
+as the current Marketplace builder. Run the following commands in order.
+
+```sh
+python -B -m scripts.rc_sources
+python -B -m scripts.rc_batch
+python -B -m scripts.rc_verify
+python -B -m unittest tests.test_rc_providers tests.test_wa_ratecommons
+```
+
+The batch waits for required source files, skips completed payer reports
+and resumes intermediate files within an unchanged input snapshot.
+Use a fresh location for a new snapshot or changed filtering rules.
+After successful verification remove only this run's downloaded source
+Parquet and scratch work directories. Keep manifests, reports, logs and
+candidate. Run the preview with python -B -m scripts.wa_ratecommons_preview
+and test with node tests/rc-providers.cjs using Playwright.
+
+The December 22 local run read 88,485,015,212 source bytes across 288
+files. It produced 31,455,832 stored rows across 16,517 codes and all
+39 counties. The Parquet tree including its card is 51,566,451 bytes.
+The separate R2 tree is 153,606,326 bytes across 73,238 objects. Serve
+the latter with gzip content encoding, JSON content type and site CORS.
+Each code object stores a local table of hexadecimal network masks followed
+by rows of mask index, provider ID, basis, specialty, modifier and cents.
+The preview caches the provider directory, network list and code list
+per payer. Verify from the candidate directory with sha256sum -c SHA256SUMS.
+
+The provider match uses Marketplace practice naming, county corrections,
+specialty and place rules, modifier and billing class ranks, weighted
+medians and King versus rest-of-state outlier screens. Roster naming and
+eligibility use each payer's WA partition. No cross-payer roster comparison
+or employer-specific benefit mapping was made. Exact source network sets
+control which prices apply. Overlapping file networks are not unique plans.
+Review network eligibility, source labels and the descriptor deny list
+before any release. The pilot is local only.

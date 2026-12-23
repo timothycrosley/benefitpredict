@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Washington workplace provider prices · BenefitPredict</title>
+  <link rel="icon" href="../king/mark.svg">
+  <link rel="stylesheet" href="../king/styles.css">
+  <style>
+    .wrap {max-width: 920px}
+    main {padding-block: 1rem 3rem}
+    form, #filters {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr)); align-items:end;gap:1rem;margin-block:1.4rem}
+    #filters[hidden],button[hidden]{display:none}
+    label {display:grid;gap:.4rem;min-width:0}
+    input,select,button {font:inherit;padding:.7rem;border-radius:.6rem;border:1px solid #85949d;background:white;min-width:0;max-width:100%}
+    button {background:#075c57;color:white;cursor:pointer}
+    article {padding:1rem 0;border-top:1px solid #ccdcd9}
+    article h3,article p {margin:0 0 .25rem;overflow-wrap:anywhere}
+    article strong {float:right;margin-left:1rem}
+    #file {overflow-wrap:anywhere}
+    footer,#file,article p {font-size:.92rem}
+    footer {margin-top:2rem}
+  </style>
+  <script type="module" src="./providers.js"></script>
+</head>
+<body>
+  <header class="top"><div class="wrap">
+    <p class="brand"><a href="../../"><img src="../king/mark.svg" width="34" height="34" alt="">BenefitPredict</a></p>
+    <a href="./">Cigna benchmarks</a>
+  </div></header>
+  <div class="banner"><div class="wrap">
+    <div class="eyebrow">Washington · Workplace pilot · October 2026 release</div>
+    <h1>Provider prices by network</h1>
+  </div></div>
+  <main class="wrap">
+    <p>Look up a single billing unit at Washington billing organizations. These disclosures are separate from Marketplace estimates. A network can include Washington providers even if its plans are sold elsewhere.</p>
+    <form>
+      <label>Insurer<select id="payer">
+        <option value="cigna">Cigna</option><option value="aetna">Aetna</option>
+        <option value="anthem">Anthem</option><option value="bcbs">BCBS</option>
+        <option value="uhc">UnitedHealthcare</option>
+      </select></label>
+      <label>Billing code<input required id="code" maxlength="10" placeholder="Try 99213" autocomplete="off" autocapitalize="characters"></label>
+      <button>Find rates</button>
+    </form>
+    <div id="filters" hidden>
+      <label>County<select id="county"></select></label>
+      <label>Network or file<input type="search" id="search" placeholder="Filter networks"></label>
+      <label>Source network<select id="network"></select></label>
+      <label>Provider or city<input type="search" id="clinic" placeholder="Filter providers"></label>
+    </div>
+    <p id="file"></p>
+    <p id="status" role="status"></p>
+    <section aria-label="Provider prices"></section>
+    <button hidden id="more">Show more</button>
+    <footer>
+      <p>Match the source file to your plan before relying on a rate. Networks are sorted by the number of available rates. Billing groups may span several offices. A price cannot confirm participation, service availability or your share of the bill.</p>
+      <p>BenefitPredict filtered and grouped <a href="https://huggingface.co/ratecommons">RateCommons</a> disclosures under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. CPT is a registered trademark of the American Medical Association.</p>
+    </footer>
+  </main>
+</body>
+</html>
