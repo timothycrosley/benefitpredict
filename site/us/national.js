@@ -4160,6 +4160,7 @@ async function selectCounty(postal = '', guide) {
 }
 
 async function selectState(wanted, historical = false, postal = '') {
+  $('ai-guide').href = state.value ? '/' + state.value.toLowerCase() + '/ai/' : '/ai/';
   archive = hasSupplement(state.value) && historical;
   const current = ++request;
   signal = navigation.start();

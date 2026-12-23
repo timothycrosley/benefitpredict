@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { readFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { createStore, marketYears, STATES } from "../mcp/data.mjs";
 import { createTools } from "../mcp/tools.mjs";
@@ -104,9 +105,9 @@ test("Reject unsafe requests and fail closed when offline evidence is missing", 
 
 // Use the checked-in county catalogs and Medicaid guides in CI. Replace
 // only transport and negotiated rows with controlled test evidence.
-async function fixture(state) {
+async function fixture(state, sample) {
   const s = offline();
-  const county = state === "WA" ? await s.resolve(state, "King") : (await s.counties(state))[0];
+  const county = await s.resolve(state, sample.county);
   const { fips } = county;
   const [year] = marketYears(state);
   const args = { state, county: fips, year };
@@ -175,7 +176,11 @@ async function fixture(state) {
 
 for (const state of STATES)
   test("All 12 shared tools in " + state, async () => {
-    const { args, tools, code } = await fixture(state);
+    const guide = await readFile("site/" + state.toLowerCase() + "/llms.txt", "utf8");
+    const sample = JSON.parse(guide.match(/fictional shopper: (.*)/)[1]);
+    assert.equal(sample.state, state);
+    const { args, tools, code } = await fixture(state, sample);
+    assert((await tools.call("list_plans", sample)).total_matching > 0);
     const seen = new Set();
     async function run(name, input) {
       seen.add(name);

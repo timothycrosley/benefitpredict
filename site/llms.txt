@@ -1,0 +1,93 @@
+# BenefitPredict — US health plans and care costs
+
+Choose a state or DC above. Examples use Harris County, TX. 2026 plans are historical. Prices, savings rules, formularies and program details vary by market.
+- Calculator: https://benefitpredict.org/
+- Setup and examples: https://benefitpredict.org/ai/
+- National directory: https://benefitpredict.org/llms.txt
+- Public Parquet files: https://huggingface.co/datasets/benefitpredict/rates
+- County directory: https://benefitpredict.org/zip-areas.txt (state/slug|label|ZIPs|FIPS). Keep leading zeros. Confirm county for shared ZIPs.
+
+## Use the local MCP server
+
+From a checkout of https://github.com/timothycrosley/benefitpredict run node mcp/server.mjs --stdio with Node.js 22.12+.
+For HTTP run node mcp/server.mjs --http and use http://127.0.0.1:8787/mcp or GET /api/tools and POST /api/tool/{name}.
+For offline use run node mcp/download.mjs --state TX --release-dir build/mcp first, then node mcp/server.mjs --offline --release-dir build/mcp.
+Cloud assistants can see prompts and returned results. Do not send personal information to public URLs or put it in query strings. Use a fully local client, model and offline server for private work.
+
+Start with list_counties {"state":"TX"}.
+Example list_plans arguments for a fictional shopper: {"state":"TX","county":"48201","year":2027,"zip":"77002","ages":[40],"limit":3}
+Use the selected state and county in every subsequent call. Use returned IDs, preserve case and ask for missing location details. Do not reuse a prior market's plan or drug IDs.
+
+- list_counties (state) — List local counties, plan years and FIPS codes. ZIP results may span counties.
+- check_financial_help (state, county, ages, income) — Estimate applicable Marketplace savings and review public program screening information.
+- list_plans (state, county) — List local offers and premiums before and after supported savings. Ages default to 40.
+- rank_plans (state, county, ages) — Rank available offers by premium plus modeled care for the selected months. Confirm inputs before comparing.
+- get_plan_details (state, county, plan_id) — Read benefits, cost-sharing terms and available plan documents.
+- check_drug_coverage (state, county, drug) — Check listed products, restrictions and tiers. Missing evidence leaves coverage unknown.
+- compare_medicaid (state, county) — Compare local Medicaid and CHIP options, including Apple Health in Washington. Check source dates.
+- search_care_and_drugs (state, county, query) — Find editable care IDs, drugs and published billing codes. Code availability varies by local plan.
+- estimate_care_cost (state, county, plan_id, items) — Estimate the patient's share under a plan, with optional deductible and out-of-pocket progress.
+- lookup_billing_code (state, county, code) — Compare practice rates for a billing unit. Pass a plan ID to restrict the network and estimate cost sharing.
+- find_clinic_prices (state, county, service_id) — Compare local practices by service ID or code. Verify participation and billing units.
+- compare_hospital_prices (state, county) — Check separate hospital disclosures and, for an inpatient code, insurer practice rates. Cash and insurance prices remain separate.
+
+## State and DC guides
+
+- [Alabama (AL)](https://benefitpredict.org/al/llms.txt) — 2027
+- [Alaska (AK)](https://benefitpredict.org/ak/llms.txt) — 2027
+- [Arizona (AZ)](https://benefitpredict.org/az/llms.txt) — 2027
+- [Arkansas (AR)](https://benefitpredict.org/ar/llms.txt) — 2027
+- [California (CA)](https://benefitpredict.org/ca/llms.txt) — 2027, 2026
+- [Colorado (CO)](https://benefitpredict.org/co/llms.txt) — 2027, 2026
+- [Connecticut (CT)](https://benefitpredict.org/ct/llms.txt) — 2026
+- [Delaware (DE)](https://benefitpredict.org/de/llms.txt) — 2027
+- [District of Columbia (DC)](https://benefitpredict.org/dc/llms.txt) — 2027, 2026
+- [Florida (FL)](https://benefitpredict.org/fl/llms.txt) — 2027
+- [Georgia (GA)](https://benefitpredict.org/ga/llms.txt) — 2027, 2026
+- [Hawaii (HI)](https://benefitpredict.org/hi/llms.txt) — 2027
+- [Idaho (ID)](https://benefitpredict.org/id/llms.txt) — 2027, 2026
+- [Illinois (IL)](https://benefitpredict.org/il/llms.txt) — 2026
+- [Indiana (IN)](https://benefitpredict.org/in/llms.txt) — 2027
+- [Iowa (IA)](https://benefitpredict.org/ia/llms.txt) — 2027
+- [Kansas (KS)](https://benefitpredict.org/ks/llms.txt) — 2027
+- [Kentucky (KY)](https://benefitpredict.org/ky/llms.txt) — 2026
+- [Louisiana (LA)](https://benefitpredict.org/la/llms.txt) — 2027
+- [Maine (ME)](https://benefitpredict.org/me/llms.txt) — 2026
+- [Maryland (MD)](https://benefitpredict.org/md/llms.txt) — 2027, 2026
+- [Massachusetts (MA)](https://benefitpredict.org/ma/llms.txt) — 2026
+- [Michigan (MI)](https://benefitpredict.org/mi/llms.txt) — 2027
+- [Minnesota (MN)](https://benefitpredict.org/mn/llms.txt) — 2026
+- [Mississippi (MS)](https://benefitpredict.org/ms/llms.txt) — 2027
+- [Missouri (MO)](https://benefitpredict.org/mo/llms.txt) — 2027
+- [Montana (MT)](https://benefitpredict.org/mt/llms.txt) — 2027
+- [Nebraska (NE)](https://benefitpredict.org/ne/llms.txt) — 2027
+- [Nevada (NV)](https://benefitpredict.org/nv/llms.txt) — 2027, 2026
+- [New Hampshire (NH)](https://benefitpredict.org/nh/llms.txt) — 2027
+- [New Jersey (NJ)](https://benefitpredict.org/nj/llms.txt) — 2027, 2026
+- [New Mexico (NM)](https://benefitpredict.org/nm/llms.txt) — 2026
+- [New York (NY)](https://benefitpredict.org/ny/llms.txt) — 2027, 2026
+- [North Carolina (NC)](https://benefitpredict.org/nc/llms.txt) — 2027
+- [North Dakota (ND)](https://benefitpredict.org/nd/llms.txt) — 2027
+- [Ohio (OH)](https://benefitpredict.org/oh/llms.txt) — 2027
+- [Oklahoma (OK)](https://benefitpredict.org/ok/llms.txt) — 2027
+- [Oregon (OR)](https://benefitpredict.org/or/llms.txt) — 2027, 2026
+- [Pennsylvania (PA)](https://benefitpredict.org/pa/llms.txt) — 2027, 2026
+- [Rhode Island (RI)](https://benefitpredict.org/ri/llms.txt) — 2027, 2026
+- [South Carolina (SC)](https://benefitpredict.org/sc/llms.txt) — 2027
+- [South Dakota (SD)](https://benefitpredict.org/sd/llms.txt) — 2027
+- [Tennessee (TN)](https://benefitpredict.org/tn/llms.txt) — 2027
+- [Texas (TX)](https://benefitpredict.org/tx/llms.txt) — 2027
+- [Utah (UT)](https://benefitpredict.org/ut/llms.txt) — 2027
+- [Vermont (VT)](https://benefitpredict.org/vt/llms.txt) — 2027, 2026
+- [Virginia (VA)](https://benefitpredict.org/va/llms.txt) — 2026
+- [Washington (WA)](https://benefitpredict.org/wa/llms.txt) — 2027, 2026
+- [West Virginia (WV)](https://benefitpredict.org/wv/llms.txt) — 2027
+- [Wisconsin (WI)](https://benefitpredict.org/wi/llms.txt) — 2027
+- [Wyoming (WY)](https://benefitpredict.org/wy/llms.txt) — 2027
+
+Choose the guide for the user's market before reading raw files. The data layouts differ. Local tools handle both layouts.
+
+## How to report results
+
+Cite the market, county, plan year, source and evidence type. Label historical data, benchmarks and estimates. Missing or unverifiable prices are unknown, never zero. Keep cash prices separate from negotiated rates. Avoid inferring complete procedure costs from one billing unit. Confirm eligibility, prescriptions, benefits and network status with the exchange, program or insurer.
+CPT is a registered trademark of the American Medical Association. BenefitPredict publishes code numbers only. CDT dental codes are excluded.

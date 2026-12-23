@@ -9,7 +9,7 @@ import { hasSupplement } from "../site/us/compare.mjs";
 
 export const STATES = Object.keys(states).sort();
 export const ORIGIN = "https://data.benefitpredict.org/";
-const STATIC = "us-static-d63b1f08d0350a1c124aa1690d0f02ce0eb3e40eaf85833e67628941d56f0d5f";
+export const STATIC = "us-static-d63b1f08d0350a1c124aa1690d0f02ce0eb3e40eaf85833e67628941d56f0d5f";
 const local = import.meta.url?.startsWith("file:");
 
 function safe(key) {
