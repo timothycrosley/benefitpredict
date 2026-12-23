@@ -195,7 +195,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     assert.equal(await page.inputValue('#procedure'),'');
     assert.match(await page.innerText('#caption'),/All services/i);
     const tables = await page.evaluate(async () =>
-      (await fetch('/releases/care-2026.12.23.4/US/all.json')).json());
+      (await fetch('/releases/' + document.documentElement.dataset.careRelease + '/US/all.json')).json());
     const published = tables.negotiated;
     const millions = n => Math.floor(n / 1e6);
     assert.equal(await page.locator('.price-stats').count(),0);
@@ -231,7 +231,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     assert.equal(await page.locator('#national-map .covered').count(),51);
     // New national coverage includes services formerly routed exclusively to WA.
     const service = async code => page.evaluate(async code =>
-      (await fetch('/releases/care-2026.12.23.4/US/' + code + '.json')).json(),code);
+      (await fetch('/releases/' + document.documentElement.dataset.careRelease + '/US/' + code + '.json')).json(),code);
     const labels = await service('LABELS');
     const indexed = Object.keys(labels.codes).length;
     assert.ok(indexed > 19000);
@@ -416,7 +416,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
       ]},
     };
     for (const [path, json] of Object.entries(files)) {
-      await page.route('**/releases/wa-2026.12.16.2/WA/' + path + '.json.gz', route => route.fulfill({json}));
+      await page.route('**/releases/' + require('../scripts/care_release.json').wa + '/WA/' + path + '.json.gz', route => route.fulfill({json}));
     }
     await page.click('#where');
     await page.fill('#area','98101');

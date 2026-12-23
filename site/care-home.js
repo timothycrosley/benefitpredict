@@ -3,8 +3,8 @@ import { benefitKey, planShare } from './care-share.js?v=b099ce9b65';
 import { priceTypes, selectRanges } from './care-groups.js?v=bd24d6a997';
 import { planPicker, matchingAreas } from './care-plans.js?v=000919659e';
 import { careVocabulary } from './care-vocabulary.js?v=d97bec81f4';
-import { priceView } from './care-map.js?v=6ab4b19850';
-import { catalog, county, households, label, ranges, unpack } from './care-rates.js?v=a847bb9cbf';
+import { priceView } from './care-map.js?v=becdb19a3e';
+import { catalog, county, households, label, ranges, unpack } from './care-rates.js?v=70b06a85ae';
 
 const $ = id => document.getElementById(id);
 const money = value => value.toLocaleString('en-US', {style:'currency', currency:'USD',

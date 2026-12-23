@@ -24,7 +24,7 @@ const objects = new Map();
 export function ranges(key) {
   if (!objects.has(key)) {
     const host = ['localhost','127.0.0.1'].includes(location.hostname) ? '' : 'https://data.benefitpredict.org';
-    const path = '/releases/care-2026.12.23.4/US/' + key + '.json';
+    const path = '/releases/' + document.documentElement.dataset.careRelease + '/US/' + key + '.json';
     objects.set(key, fetch(host + path).then(response => {
       if (!response.ok) throw Error('Range unavailable');
       return response.json();

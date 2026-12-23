@@ -175,13 +175,17 @@ def main():
         if missing:
             time.sleep(15)
         pending = missing
-    if args.states:
+    if args.states and set(args.states) != set(root["states"]):
         return
     body = encode(root)
     key = "releases/marketplace-bundle-2026.12.20." + sha(body)[:16] + "/index.json"
     if args.upload:
+        from scripts.care_refresh import record, refresh
+
+        pin = refresh(body)
         put(c, key, body)
         public(key, sha(body))
+        record(pin)
         (REPORT / "bundle.json").write_bytes(body)
     print(key, sha(body), flush=True)
 

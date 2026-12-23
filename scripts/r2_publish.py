@@ -70,7 +70,7 @@ def publish(source: Path, version: str, name: str, *, upload=False):
 RELEASE_TYPES = {".json.gz": "application/gzip", ".html": "text/html; charset=utf-8"}
 
 
-def release(website: Path, version: str, *, upload=False):
+def release(website: Path, version: str, *, upload=False, wa_export=None):
     """Upload a checked release website tree to releases/<version>/WA/.
 
     Every .json.gz must decompress to valid JSON; only the release's own
@@ -101,15 +101,32 @@ def release(website: Path, version: str, *, upload=False):
         return
     from concurrent.futures import ThreadPoolExecutor
 
+    if wa_export is None:
+        raise ValueError("Full WA uploads require --wa-export from scripts.wa_hf")
+    from scripts.broad_publish import REPORT
+    from scripts.care_refresh import refresh, record
+    from botocore.exceptions import ClientError
+
+    if not re.fullmatch(r"wa-[0-9]+(?:[.][0-9]+)+", version):
+        raise ValueError("Expected a versioned WA pricing release")
+    pin = refresh((REPORT / "bundle.json").read_bytes(), washington=(version, website, wa_export))
     c = client()
 
     def put(item):
         key, body, kind = item
-        c.put_object(Bucket=BUCKET, Key=key, Body=body, IfNoneMatch="*", ContentType=kind,
-                     CacheControl="public, max-age=31536000, immutable")
+        try:
+            c.put_object(Bucket=BUCKET, Key=key, Body=body, IfNoneMatch="*", ContentType=kind,
+                         CacheControl="public, max-age=31536000, immutable")
+        except ClientError as exc:
+            if exc.response["ResponseMetadata"]["HTTPStatusCode"] != 412:
+                raise
+        result = c.get_object(Bucket=BUCKET, Key=key)
+        if result["Body"].read() != body or result["ContentType"] != kind:
+            raise ValueError("WA read-back mismatch " + key)
 
     with ThreadPoolExecutor(8) as pool:
         list(pool.map(put, plan))
+    record(pin)
     print("Uploaded", len(plan), "objects")
 
 
@@ -125,16 +142,19 @@ def main():
     rel = commands.add_parser("release", help="Preview or upload a checked WA release website tree")
     rel.add_argument("website", type=Path)
     rel.add_argument("version", help="Release name such as wa-2026.12.16.1")
+    rel.add_argument("--wa-export", type=Path, help="Verified scripts.wa_hf output directory")
     rel.add_argument("--upload", action="store_true", help="Publish publicly after owner approval")
     args = parser.parse_args()
     if args.command == "check":
         result = client().list_objects_v2(Bucket=BUCKET, MaxKeys=1)
         print(BUCKET, "accessible,", "nonempty" if result["KeyCount"] else "empty")
     elif args.command == "release":
-        release(args.website, args.version, upload=args.upload)
+        release(args.website, args.version, upload=args.upload, wa_export=args.wa_export)
     else:
         publish(args.source, args.version, args.name, upload=args.upload)
 
 
 if __name__ == "__main__":
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     main()

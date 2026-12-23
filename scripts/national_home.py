@@ -53,32 +53,21 @@ def target(code):
     return f"./{code.lower()}/"
 
 
-def pricing_coverage(markets):
-    # Plan availability and local pricing evidence are separate audits.
-    breadth = (ROOT / "docs/pricing-breadth.md").read_text()
-    linked = {}
-    counties = {}
-    for line in breadth.splitlines():
-        fields = [v.strip() for v in line.strip("|").split("|")]
-        if len(fields) == 7 and fields[0] in markets:
-            counties[fields[0]] = number(fields[5])
-            linked[fields[0]] = fields[4] != "—" and number(fields[4]) > 0
-    if linked.keys() != markets.keys():
-        raise ValueError("Expected pricing coverage for all 50 states and DC")
-    return linked, sum(counties.values())
+def release():
+    return json.loads((ROOT / "scripts/care_release.json").read_bytes())
 
 
-def directory(report):
+def directory(report, pin=None):
     markets = coverage(report)
-    linked, _ = pricing_coverage(markets)
+    linked = (pin or release())["stats"]["markets"]
     items = []
     for code, row in sorted(markets.items(), key=lambda pair: pair[1][0]):
         url = target(code)
         description_text = row[4].replace(
             "No verified network matches", "No verified doctor or pharmacy directory matches"
         )
-        marker = "" if linked[code] else " data-historical-prices"
-        note = "" if linked[code] else " · No prices linked to 2027 plans"
+        marker = "" if code in linked else " data-historical-prices"
+        note = "" if code in linked else " · No prices linked to 2027 plans"
         items.append(
             f'        <li data-code="{code}"{marker}><a href="{url}"><strong>{escape(row[0])}</strong>'
             f"<span>{escape(description_text)}{note}</span></a></li>"
@@ -126,16 +115,18 @@ def tiles(report):
     return "\n".join(links)
 
 
-def overview(report):
+def overview(report, pin=None):
     rows = coverage(report)
 
     def count(index):
         return sum(number(row[index]) for row in rows.values() if row[index] != "—")
 
-    _, priced_counties = pricing_coverage(rows)
+    stats = (pin or release())["stats"]
+    priced_counties = stats["counties"]
+    codes, indexed = stats["codes"], stats["indexed"]
     metrics = [
-        ("Published price amounts", "574M+"),
-        ("Codes in price downloads", "20,742"),
+        ("Published price amounts", f"{stats['total'] // 1_000_000}M+"),
+        ("Codes in price downloads", f"{codes:,}"),
         ("County areas with prices", f"{priced_counties:,}"),
         ("US coverage", "50 + DC"),
         ("Marketplace plans", f"{count(9):,}"),
@@ -143,22 +134,22 @@ def overview(report):
         ("Clinician listings", f"{count(16):,}"),
         ("Pharmacy registrations", f"{count(14):,}"),
     ]
-    stats = "".join(
+    counters = "".join(
         f"<div><dt>{title}</dt><dd>{value}</dd></div>" for title, value in metrics
     )
     plans_2027 = sum(number(row[9]) for row in rows.values() if row[7] == "2027")
     return (
-        f"<dl>{stats}</dl>\n"
+        f"<dl>{counters}</dl>\n"
         "<details><summary>What’s included in these counts?</summary>"
-        f"<p>As of December 23, 2026, {priced_counties:,} of {count(8):,} county areas have published prices. "
+        f"<p>In this release, {priced_counties:,} of {count(8):,} county areas have published prices. "
         "The total includes negotiated rates, fee schedules, facility charges and derived estimates. "
         "A single record can contain several amounts.</p>"
-        "<p>The public downloads contain 20,742 distinct billing codes "
-        "across all markets and years. The price explorer includes 19,805. The other 937 appear only in "
-        "Washington and have no negotiated amounts in this release. "
+        f"<p>The public downloads contain {codes:,} distinct billing codes "
+        f"across all markets and years. The price explorer includes {indexed:,}. The other {codes-indexed:,} "
+        "have no eligible amounts in the explorer. "
         '<a href="https://github.com/timothycrosley/benefitpredict/blob/main/docs/pricing-breadth.md">'
         "See pricing coverage by state ↗</a></p>"
-        f"<p>Of {plans_2027:,} listed 2027 plans, 3,474 have at least one local price somewhere they’re offered. "
+        f"<p>Of {plans_2027:,} listed 2027 plans, {stats['linked']:,} have at least one local price somewhere they’re offered. "
         "This includes inferred network matches. A plan may have prices in one county or for one service only.</p>"
         "<p>The plan total counts each plan once per state or DC in the year shown on the map. "
         "It includes 2026 reference plans and plans that require a personal quote. "
@@ -228,20 +219,32 @@ def area_pages():
             )
 
 
+def render(html, pin):
+    report = (ROOT / "docs/us-coverage.md").read_text()
+    for section, content in [
+        ("states", directory(report, pin)),
+        ("tiles", tiles(report)),
+        ("overview", overview(report, pin)),
+    ]:
+        start, end = f"<!-- {section} -->", f"<!-- /{section} -->"
+        before, rest = html.split(start)
+        _, after = rest.split(end)
+        html = before + start + "\n" + content + "\n        " + end + after
+    stats = pin["stats"]
+    for pattern, value in [
+        (r'data-care-release="[^"]+"', f'data-care-release="{pin["version"]}"'),
+        (r'[0-9]+ million negotiated rates', f'{stats["negotiated"] // 1_000_000} million negotiated rates'),
+        (r'[0-9]+ million published amounts', f'{stats["total"] // 1_000_000} million published amounts'),
+    ]:
+        html, n = re.subn(pattern, value, html)
+        if n != 1:
+            raise ValueError("Missing or duplicate homepage field " + pattern)
+    return html
+
+
 if __name__ == "__main__":
     area_pages()
     home = ROOT / "site/index.html"
-    html = home.read_text()
-    report = (ROOT / "docs/us-coverage.md").read_text()
-    for section, render in [
-        ("states", directory),
-        ("tiles", tiles),
-        ("overview", overview),
-    ]:
-        start, end = f"<!-- {section} -->", f"<!-- /{section} -->"
-        before, content = html.split(start)
-        _, after = content.split(end)
-        html = before + start + "\n" + render(report) + "\n        " + end + after
-    home.write_text(html)
+    home.write_text(render(home.read_text(), release()))
     calculator = ROOT / "site/us/index.html"
     calculator.write_text(version_assets(calculator))
