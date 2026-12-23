@@ -15,3 +15,34 @@ A Cloudflare proxy could reduce origin traffic. HTML and JSON require explicit c
 For a durable fix, publish immutable, versioned snapshots in object storage such as R2. Keep a small release manifest in Git. Validate checksums and the county, ZIP, mapping and offline workflows against a staging domain before switching the manifest. Retain the prior snapshot for rollback. Keep household details out of requests. Enable scheduled imports only after the new storage and release path are verified.
 
 See [GitHub Pages limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) and [Cloudflare cache defaults](https://developers.cloudflare.com/cache/concepts/default-cache-behavior/).
+
+## Care explorer range files
+
+The local candidate uses the R2 prefix `releases/care-2026.12.22.1/US/`.
+Build it with the project Python environment, Node 22 and DuckDB. Verify the
+data volume first and use a fresh staging directory there. Supply the released
+WA 2026.12.16.2 directory containing the three Parquet files. Keep the
+corresponding website code shards available for WA single-service searches.
+
+```sh
+python3 scripts/care_ranges.py "$WA_PARQUET" "$STAGE"
+ln -s "$STAGE" build/care-ranges
+python3 scripts/wa_site_r2.py serve --codes "$WA_CODE_WEBSITE"
+```
+
+Only `$STAGE/US/` contains candidate JSON. The intermediate provider rows
+and DuckDB scratch files must stay private. The build does not publish.
+Keep generated data outside Pages and Git. Use a new version for a new
+snapshot and validate it before changing the homepage or local proxy paths.
+
+- `all.json` and each `<code>.json` contain US and state counts, minimum,
+  median, maximum, histogram and provider examples. Amounts are cents.
+  Histogram keys are the floor of eight times the base-10 logarithm of
+  cents. The example rows include a witness for each endpoint.
+- `<WA county FIPS>/all.json` groups Washington by network and maps
+  year and plan ID to that network. Single-code requests use WA code shards.
+  Other counties use their existing public provider group files locally.
+- The build uses WA amounts marked negotiated and eligible public provider
+  group records from other states. It omits fee schedules, benchmarks and
+  facility-only files. The underlying sets of covered codes differ by state.
+  Comparisons across services include different billing units.

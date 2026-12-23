@@ -1,4 +1,4 @@
-import { drawUSA } from './care-usa.js?v=242ad9d9e4';
+import { drawUSA } from './care-usa.js?v=e6be0b3582';
 import { drawCounty } from './us/county-map.mjs?v=5998ee2c0a';
 import { waJson } from './wa/data-base.js?v=6d6d09de78';
 
@@ -59,19 +59,21 @@ export function priceView(areas, money, refresh, highlight, locate) {
   let local, rows = [], generation = 0, preference, cached, cachedCode, geo;
   let pins = new Map();
   const national = $('national-map'), state = $('map-state'), back = $('map-back');
-  let samples = [], nationalPins = new Map();
+  let samples = [], regions, sampled = false;
   const names = new Map([...document.querySelectorAll('#markets li')].map(li =>
     [li.dataset.code.toUpperCase(),li.querySelector('strong').textContent]));
   state.replaceChildren(new Option('United States',''), ...Array.from(names,([id,name]) => new Option(name,id)));
 
-  function markNational(row) {
-    for (const [id,pin] of nationalPins) pin.classList.toggle('picked',row?.county === id);
-    const sample = row && samples.find(a => a[3] === row.county);
-    status.textContent = sample ? countyLabel(sample) + ' · ' + money(row.price) :
-      state.value ? 'Choose a county in ' + names.get(state.value) + ' for local prices and plans.' :
-        'Select a state to find care or a price to explore a sample county.';
+  function describe(code, short = false) {
+    const range = regions?.[code];
+    const name = short ? code : names.get(code);
+    return name + (range ? ' · ' + money(range.low/100) + '–' + money(range.high/100) : ' · No matching rates');
   }
-  const countyLabel = a => a[1] + ', ' + a[0].slice(0,2).toUpperCase();
+  function markNational(code) {
+    status.textContent = code ? describe(code) : state.value ?
+      'Choose a county in ' + names.get(state.value) + ' for local prices and plans.' :
+      'Select a state to see its range. Green states have matching rates.';
+  }
   function chooseState(code) {
     locate({state:code});
   }
@@ -81,25 +83,28 @@ export function priceView(areas, money, refresh, highlight, locate) {
   }
   function overview() {
     national.removeAttribute('hidden');
-    nationalPins = drawUSA(national,samples,rows,money,chooseState,chooseCounty,row => {
-      markNational(row);
-      highlight(row);
-    });
-    national.querySelectorAll('path').forEach(path => {
-      path.classList.toggle('chosen',path.dataset.state === state.value);
-      const title = document.createElementNS('http://www.w3.org/2000/svg','title');
-      title.textContent = names.get(path.dataset.state);
-      path.append(title);
-    });
+    drawUSA(national,regions,state.value,describe,chooseState,markNational);
     markNational();
     if (!state.value) {
-      note.textContent = 'Markers show the lowest matching rate in each sample county. Other areas may have local prices. Map based on US Census Bureau boundaries, 2025.';
+      const entries = [...names.keys()].filter(code => regions?.[code]);
+      if (!entries.length) return;
+      const details = document.createElement('details');
+      const summary = document.createElement('summary');
+      summary.textContent = 'Compare all ' + entries.length + ' state ranges';
+      details.append(summary);
+      for (const code of entries) {
+        const button = document.createElement('button');
+        button.textContent = describe(code);
+        button.onclick = () => chooseState(code);
+        details.append(button);
+      }
+      note.append(details);
       return;
     }
-    for (const area of samples) {
+    for (const area of samples.slice(0,5)) {
       const row = rows.find(r => r.county === area[3]);
       const button = document.createElement('button');
-      button.textContent = area[1] + ' · from ' + money(row.price);
+      button.textContent = area[1] + ' · example ' + money(row.price);
       button.onclick = () => chooseCounty(area[3]);
       button.onpointerenter = button.onfocus = () => highlight(row);
       button.onpointerleave = button.onblur = () => highlight();
@@ -115,8 +120,9 @@ export function priceView(areas, money, refresh, highlight, locate) {
   function showPin(pin = selection()) {
     for (const item of pins.values()) item.dot.classList.toggle('picked',pin === item);
     if (!pins.size) return;
-    status.textContent = pin ? pin.text + ' · ' + pin.rows.length + (pin.rows.length === 1 ? ' rate' : ' rates') :
-      'Lowest by area · Select a price or dot to filter the list.';
+    const unit = sampled ? 'example' : 'rate';
+    status.textContent = pin ? pin.text + ' · ' + pin.rows.length + ' ' + unit + (pin.rows.length === 1 ? '' : 's') :
+      (sampled ? 'Example prices' : 'Lowest by area') + ' · Select a price or dot to filter the list.';
   }
   function choose(key) {
     picker.value = key;
@@ -127,7 +133,6 @@ export function priceView(areas, money, refresh, highlight, locate) {
     generation++;
     national.setAttribute('hidden','');
     national.replaceChildren();
-    nationalPins.clear();
     pins = new Map();
     picker.replaceChildren();
     picker.hidden = canvas.hidden = true;
@@ -142,7 +147,7 @@ export function priceView(areas, money, refresh, highlight, locate) {
       return;
     }
     if (!rows.length) {
-      status.textContent = 'No prices match the filter.';
+      status.textContent = $('provider-filter').value ? 'No prices match the filter.' : '';
       return;
     }
     const current = generation;
@@ -163,7 +168,7 @@ export function priceView(areas, money, refresh, highlight, locate) {
         if (!key || !valid(xy)) { skipped++; continue; }
         if (!pins.has(key)) {
           const name = wa ? row.city : [row.city,key].filter(Boolean).join(' ');
-          pins.set(key,{ key, xy, rows:[], text:name + ' · from ' + money(row.price) });
+          pins.set(key,{ key, xy, rows:[], text:name + (sampled ? ' · ' : ' · from ') + money(row.price) });
         }
         pins.get(key).rows.push(row);
       }
@@ -212,6 +217,7 @@ export function priceView(areas, money, refresh, highlight, locate) {
   picker.onchange = () => choose(picker.value);
   return {
     start(area, region) {
+      regions = null;
       local = area;
       state.value = area ? area[0].slice(0,2).toUpperCase() : region || '';
       const choices = state.value ? areas.filter(a => a[0].startsWith(state.value.toLowerCase()+'/')) : [];
@@ -221,7 +227,9 @@ export function priceView(areas, money, refresh, highlight, locate) {
       open(preference ?? true);
       this.update([]);
     },
-    update(matches) {
+    update(matches, summaries = regions, examples = sampled) {
+      sampled = examples;
+      regions = summaries;
       rows = matches;
       const ids = new Set(rows.map(row => row.county));
       samples = local ? [] : areas.filter(a => ids.has(a[3]));
@@ -235,7 +243,7 @@ export function priceView(areas, money, refresh, highlight, locate) {
       showPin();
     },
     hover(row) {
-      if (!national.hasAttribute('hidden')) markNational(row);
+      if (!national.hasAttribute('hidden')) markNational(row?.state);
       if (pins.size) showPin(row ? pins.get(geo.key(row)) : selection());
     },
   };

@@ -15,17 +15,29 @@ async function json(path) {
 const prices = file => json('prices/' + file);
 export const catalog = () => prices('index');
 
-// Fixed public sample keeps first load bounded and independent of search text.
-const sample = [
-  ['groups/01073','AL','Ambetter'], ['groups/12009','FL','Ambetter'],
-  ['groups/37063','NC','Ambetter'],
-  ['networks/groups/BCBSTNS/47037','TN','BlueCross BlueShield of Tennessee · Network S'],
-  ['networks/groups/BSCAPPO/06085','CA','Blue Shield of California · PPO'],
-];
-export async function starter() {
-  const files = await Promise.allSettled(sample.map(async ([path,state,network]) =>
-    ({ records: await prices(path), state, network, county: path.slice(-5) })));
-  return files.flatMap(f => f.value || []);
+// One immutable object per service, shared across the US and state views.
+// Never infer the range from the short list of example providers.
+const objects = new Map();
+export function ranges(key) {
+  if (!objects.has(key)) {
+    const host = ['localhost','127.0.0.1'].includes(location.hostname) ? '' : 'https://data.benefitpredict.org';
+    const path = '/releases/care-2026.12.22.1/US/' + key + '.json';
+    objects.set(key, fetch(host + path).then(response => {
+      if (!response.ok) throw Error('Range unavailable');
+      return response.json();
+    }).catch(error => {
+      objects.delete(key);
+      throw error;
+    }));
+  }
+  return objects.get(key);
+}
+
+export function unpack(record) {
+  if (!record) return null;
+  const rows = record.rows.map(row => ({...row,price:row.price/100})).sort((a,b) => a.price-b.price);
+  return {rows, count:record.count, min:record.low/100, median:record.mid/100,
+    max:record.high/100, bins:record.bins};
 }
 
 export function rates(groups, code, codes) {
@@ -39,7 +51,7 @@ export function summary(values) {
   const sorted = rows.map(r => r.price);
   const n = sorted.length;
   if (!n) return null;
-  return { rows, sorted, min: sorted[0], max: sorted.at(-1),
+  return { rows, count:n, min: sorted[0], max: sorted.at(-1),
     median: (sorted[Math.floor((n-1)/2)] + sorted[Math.floor(n/2)]) / 2 };
 }
 
@@ -84,13 +96,13 @@ export function households(areas, customized) {
   return profiles.sort((a,b) => Number(!!b.id && !b.shortlist)-Number(!!a.id && !a.shortlist) || Number(b.active)-Number(a.active));
 }
 
-async function washington(slug) {
+async function washington(slug, id) {
   const load = name => waJson(slug + '/data/' + name + '.json');
-  const [books, meta, { services }] = await Promise.all(['plans','meta','services'].map(load));
+  const [books, meta] = await Promise.all(['plans','meta'].map(load));
   const plans = Object.entries(books).flatMap(([year, book]) => (book.plans || []).map(p => ({
     ...p, year: +year, issuer: meta.carriers.find(c => c.id === p.carrier)?.name || p.carrier,
   })));
-  let bundle, reader;
+  let reader;
   const byCode = new Map();
   async function billingRates(code) {
     const { createCodeReader } = await import('./wa/king/code-lookup.js?v=cd3201b405');
@@ -102,7 +114,7 @@ async function washington(slug) {
       const result = await reader.lookup(slug, plan.id, plan.year, code);
       if (!result.found) return;
       if (!networks.has(result.network)) {
-        networks.set(result.network, result.rows.flatMap(row => row.prices.map(price => ({
+        networks.set(result.network, result.rows.filter(row => row.basis === 'negotiated').flatMap(row => row.prices.map(price => ({
           price, code, name: row.name, city: row.city, state: 'WA', network: result.network,
           detail: [row.basis, row.role, row.mode].filter(Boolean).join(' · '),
         }))));
@@ -114,31 +126,23 @@ async function washington(slug) {
     return plan => plan ? byPlan.get(plan) || [] : all;
   }
   return { plans, async read(code) {
-    const service = services.find(s => s.codes?.length === 1 && s.codes[0] === code &&
-      !['virtual','psych'].includes(s.id));
-    if (!service) {
-      if (!byCode.has(code)) byCode.set(code, billingRates(code).catch(error => {
-        byCode.delete(code);
-        throw error;
-      }));
-      return byCode.get(code);
+    if (!code) {
+      const data = await ranges(id + '/all');
+      const read = plan => unpack(data[plan ? data.plans[plan.year + '/' + plan.id] : 'all']);
+      return read;
     }
-    bundle ??= Promise.all([load('clinic-prices'), load('clinics')]).catch(error => { bundle = null; throw error; });
-    const [prices, clinics] = await bundle;
-    const rows = prices[service.id] || [];
-    // First column is the clinic ID. Last column is a separate BlueCard reference.
-    const networks = new Map(meta.carriers.map((carrier,i) => [carrier.id, rows.flatMap(row => {
-      if (!(row[i+1] > 0)) return [];
-      const clinic = clinics[row[0]];
-      return [{ price: row[i+1], code, name: clinic.n, city: clinic.c, state: 'WA', network: carrier.name }];
-    })]));
-    return plan => plan ? networks.get(plan.carrier) || [] : [...networks.values()].flat();
+    if (!byCode.has(code)) byCode.set(code, billingRates(code).catch(error => {
+      byCode.delete(code);
+      throw error;
+    }));
+    const read = await byCode.get(code);
+    return plan => summary(read(plan));
   }};
 }
 
 export async function county(area, index, zip) {
   const [state, slug] = area[0].split('/');
-  if (state === 'wa') return washington(slug);
+  if (state === 'wa') return washington(slug,area[3]);
   const region = state.toUpperCase(), id = area[3];
   const directory = await json('data/' + region);
   const files = [region + '/' + directory[id][2]];
@@ -154,8 +158,10 @@ export async function county(area, index, zip) {
     !d.facilityOnly && (!d.zips || !zip || d.zips.includes(zip)));
   const cache = new Map();
   return { plans, async read(code) {
-    const matches = sources.filter(d => d.related?.[code] && !isFeeSchedule(d, code));
-    const groups = await Promise.all(matches.map(async d => {
+    const matches = sources.flatMap(d => (code ? [code] : Object.keys(d.related || {}))
+      .filter(c => index.codes[c] && d.related?.[c] && !isFeeSchedule(d,c) && !/^D\d{4}/.test(c))
+      .map(code => ({d,code})));
+    const groups = await Promise.all(matches.map(async ({d,code}) => {
       const prefix = d.schedule ? 'networks/groups/' + d.schedule + '/' :
         (d.carrier === 'Moda Health' ? 'moda/' : d.region ? 'kaiser/' : '') + 'groups/';
       if (!cache.has(prefix)) cache.set(prefix, prices(prefix + id).catch(error => {
@@ -166,31 +172,12 @@ export async function county(area, index, zip) {
         records: await cache.get(prefix), state: region, network: d.carrier,
       }], code, index.codes) };
     }));
-    return plan => groups.flatMap(({d, values}) => !plan || applies(d, plan) ? values : []);
+    const results = new Map();
+    return plan => {
+      const matching = groups.filter(({d}) => !plan || applies(d,plan));
+      const key = matching.map(({d}) => sources.indexOf(d)).join(',');
+      if (!results.has(key)) results.set(key, summary(matching.flatMap(group => group.values)));
+      return results.get(key);
+    };
   }};
-}
-
-// Bound the download per state. Prefer the opening example, then counties
-// with more ZIPs. Use the very same provider evidence as county searches.
-export function stateReader(state, areas, index) {
-  const covered = new Set([...index.counties,...index.networks || [],...index.kaiser || [],...index.moda || []]);
-  const starterId = sample.find(([,region]) => region === state)?.[0].slice(-5);
-  const choices = areas.filter(a => a[0].startsWith(state.toLowerCase() + '/') &&
-    (state === 'WA' || covered.has(a[3]))).sort((a,b) =>
-      Number(b[3] === starterId) - Number(a[3] === starterId) || b[2].length - a[2].length).slice(0,3);
-  const books = new Map();
-  return async code => {
-    const results = await Promise.allSettled(choices.map(async area => {
-      const id = area[3];
-      if (!books.has(id)) books.set(id,county(area,index).catch(error => {
-        books.delete(id);
-        throw error;
-      }));
-      const read = await (await books.get(id)).read(code);
-      return read().map(row => ({...row, county:id}));
-    }));
-    const rows = results.flatMap(result => result.value || []);
-    if (!rows.length && results.some(result => result.status === 'rejected')) throw Error('Sample unavailable');
-    return rows;
-  };
 }

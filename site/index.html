@@ -7,8 +7,8 @@
     <meta name="description" content="Compare marketplace plans and estimate procedure costs using published negotiated rates. Save a supported plan for quick offline estimates at the doctor’s office.">
     <link rel="canonical" href="https://benefitpredict.org/">
     <link rel="icon" href="./wa/king/mark.svg">
-    <link rel="stylesheet" href="./home.css?v=b56b28bb7d">
-    <script defer src="./home.js?v=f4f4b89cd6"></script>
+    <link rel="stylesheet" href="./home.css?v=099a3ff4d0">
+    <script defer src="./home.js?v=efa58eb678"></script>
   </head>
   <body>
     <header><div class="wrap bar">
@@ -27,7 +27,7 @@
             <div id="matches" hidden></div>
           </form>
           <div id="popular">
-            <button value="73721">Knee MRI</button><button value="99213">Doctor visit</button><button value="85025">Blood count</button><button value="71046">Chest X-ray</button>
+            <button value="">All services</button><button value="73721">Knee MRI</button><button value="99213">Doctor visit</button><button value="85025">Blood count</button><button value="71046">Chest X-ray</button>
           </div>
           <div class="refine">
             <select id="person" aria-label="Saved household or custom search" hidden></select>
@@ -47,13 +47,14 @@
             <div id="caption">Loading negotiated prices…</div>
             <div id="plot" hidden>
               <div class="values">
-                <button>Min<b></b></button><button>Estimate<b></b></button><button>Max<b></b></button>
+                <button>Min<b></b></button><button><span id="middle">Median</span><b></b></button><button>Max<b></b></button>
               </div>
               <div class="scale" role="slider" tabindex="0" aria-label="Explore rates by price" aria-describedby="hint">
                 <div id="distribution"></div><div id="interval"></div><i></i><span id="marker" hidden></span>
               </div>
             </div>
             <p id="sample"></p>
+            <p id="scope-note"></p>
             <a id="county-link" hidden>Open the county calculator →</a>
           </div>
           <div class="map-header">
@@ -67,9 +68,9 @@
             <div class="map-fields">
               <select id="map-point" aria-label="Filter provider list by map area"></select>
             </div>
-            <svg id="national-map" hidden role="img" aria-label="United States with lowest sample prices by county. Use the state or county selectors to explore." viewBox="0 0 620 340"></svg>
+            <svg id="national-map" hidden role="img" aria-label="US negotiated price ranges. Choose a state or open the comparison list below." viewBox="0 0 620 340"></svg>
             <div id="map-canvas" hidden>
-              <svg id="rate-map" role="img" aria-label="Lowest matching rates by area. Use the area list to select a marker." viewBox="0 0 640 335"></svg>
+              <svg id="rate-map" role="img" aria-label="Matching prices by area. Use the area list to select a marker." viewBox="0 0 640 335"></svg>
             </div>
             <p id="map-status" role="status"></p>
             <p id="map-note"></p>
@@ -78,7 +79,7 @@
           <div id="quotes" role="group" aria-label="Explore published prices"></div>
           <section id="options" hidden aria-label="Provider prices">
             <div class="list-tools">
-              <h2>Provider prices</h2>
+              <h2 id="provider-label">Provider examples</h2>
               <select id="order" aria-label="Order provider prices">
                 <option value="low">Lowest first</option>
                 <option value="high">Highest first</option>
@@ -100,8 +101,9 @@
             <button id="compare-rate"></button>
           </dialog>
           <details id="method"><summary>How prices are calculated</summary>
-            <p>The starting sample uses provider groups from five counties in Alabama, California, Florida, North Carolina and Tennessee. It illustrates available prices and does not represent a national average. Select a state to sample up to three counties with published data, starting with the example county when available and then those with the most ZIP codes. This sample can miss local rates. Choose a county for local prices and plans.</p>
-            <p>Min and max are the lowest and highest matching rates. The estimate is the median. Each matching provider group or clinic rate counts once per network. A plan filters by its associated network, which may be shared with other plans. The chart keeps the wider range for comparison. Local prices can fall outside the starting sample.</p>
+            <p>Min, median and max use all matching published rates in this explorer. The chart uses a logarithmic scale so large outliers stay visible alongside lower rates. The provider list and local markers can show fewer examples. Filtering those examples leaves the overall range unchanged.</p>
+            <p>Washington uses records marked negotiated in the released billing code data. Other states use available provider group rates for supported services, excluding fee schedules and facility-only files. Coverage varies by state. Missing rates do not mean care is unavailable.</p>
+            <p>All services combines different procedures, drugs and billing units. Its median describes the records, not the likely cost of a visit. Select one service to compare like prices. Shared plan networks count once. The overview map uses simplified 2025 Census boundaries.</p>
             <p>These are negotiated amounts before insurance pays its share. They can include different billing roles. Other services and facility fees may cost extra. Confirm coverage and network status with your insurer.</p>
             <a href="./sources/">View sources →</a>
           </details>

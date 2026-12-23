@@ -55,15 +55,6 @@ const outlines = {
   HI:'M174 296L181 298 185 304 176 310Z M166 289L174 291 170 294Z M151 282L155 281 156 286Z M139 278L143 276 142 281Z M161 286L166 287 163 289Z',
 };
 
-// County centers and separate label anchors keep neighboring prices legible.
-const anchors = {
-  '06085':[60,151,100,113],
-  '47037':[388,192,346,149],
-  '01073':[390,224,316,251],
-  '37063':[464,183,537,160],
-  '12009':[461,278,530,302],
-};
-
 function shape(parent, tag, attrs) {
   const node = document.createElementNS('http://www.w3.org/2000/svg',tag);
   for (const [key,value] of Object.entries(attrs)) node.setAttribute(key,value);
@@ -71,38 +62,33 @@ function shape(parent, tag, attrs) {
   return node;
 }
 
-export function drawUSA(svg, choices, rows, money, chooseState, chooseCounty, hover) {
-  const rates = new Map();
-  for (const row of rows) {
-    if (!rates.has(row.county)) rates.set(row.county, row);
-  }
-  const states = new Map();
+export function drawUSA(svg, ranges, selected, describe, choose, hover) {
   for (const [code,path] of Object.entries(outlines)) {
     const state = shape(svg,'path',{d:path,'data-state':code});
-    state.onclick = () => chooseState(code);
-    states.set(code,state);
+    state.classList.toggle('covered',!!ranges?.[code]);
+    state.classList.toggle('chosen',code === selected);
+    shape(state,'title',{}).textContent = describe(code);
+    state.onclick = () => choose(code);
+    state.onpointerenter = () => hover(code);
+    state.onpointerleave = () => hover();
   }
   for (const [code,x,y] of [['AK',80,323],['HI',163,323]]) {
     shape(svg,'text',{x,y,class:'inset'}).textContent = code;
   }
-  const pins = new Map();
-  for (const area of choices) {
-    const id = area[3], row = rates.get(id);
-    if (!row || !anchors[id]) continue;
-    const [x,y,left,top] = anchors[id];
-    states.get(row.state).classList.add('sample-state');
-    const button = shape(svg,'g',{'data-county':id});
-    shape(button,'title',{}).textContent = area[1] + ', ' + row.state + ' · from ' + money(row.price);
+  if (selected) return;
+  // A few callouts leave room to select other states. Every covered state
+  // has its complete range in the state list and on pointer hover.
+  for (const [code,x,y,left,top] of [['CA',74,154,103,113],['TX',261,238,241,200],['NY',473,95,461,48]]) {
+    if (!ranges?.[code]) continue;
+    const button = shape(svg,'g',{'data-region':code});
+    const text = describe(code,true);
     shape(button,'line',{x1:x,y1:y,x2:left,y2:top});
     shape(button,'circle',{cx:x,cy:y,r:6});
-    const text = row.state + ' · ' + money(row.price);
-    const width = Math.max(106,text.length*10 + 12);
+    const width = text.length*9 + 17;
     shape(button,'rect',{x:left-width/2,y:top-15,width,height:30,rx:8});
     shape(button,'text',{x:left,y:top}).textContent = text;
-    button.onclick = () => chooseCounty(id);
-    button.onpointerenter = () => hover(row);
+    button.onclick = () => choose(code);
+    button.onpointerenter = () => hover(code);
     button.onpointerleave = () => hover();
-    pins.set(id,button);
   }
-  return pins;
 }

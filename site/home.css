@@ -367,7 +367,7 @@ h1 { text-wrap: balance; }
 #national-map {display:block;width:100%;height:auto;margin:10px auto;background:#cae8ef;
   border-radius:16px;overflow:hidden}
 #national-map path {fill:#f5f5e9;stroke:#7ea9a0;stroke-width:1;stroke-linejoin:round;cursor:pointer}
-#national-map path.sample-state {fill:#89daba}
+#national-map path.covered {fill:#89daba}
 #national-map path:is(:hover,.chosen) {fill:#ffcf83;stroke:#815b16}
 #national-map text {pointer-events:none;dominant-baseline:central;text-anchor:middle;font-size:17px;font-weight:650;fill:white}
 #national-map .inset {font-size:13px;fill:#255550;pointer-events:none}
@@ -394,4 +394,13 @@ h1 { text-wrap: balance; }
   #care .refine select:not(#person),.refine .place {width:calc(50% - 4px)}
   #where {width:100%}
   #care .refine select {padding-inline:8px}
+}
+
+#scope-note:not(:empty) {font-size:.78rem;margin-top:4px}
+#map-note summary {cursor:pointer;color:var(--mint);padding:8px}
+#map-note details[open] {max-height:290px;overflow:auto}
+#care #map-note details button {width:95%;text-align:left}
+@media(max-width:520px) {
+  #popular button:first-child {grid-column:1/-1;justify-self:center}
+  .values button:last-child b {font-size:3.95vw}
 }
