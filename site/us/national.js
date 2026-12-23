@@ -9,7 +9,7 @@ import { billSplitBar, spendingJourney } from '../wa/king/visuals.js?v=6fa2d576a
 import { marketplaceRelease, countyCatalog, requestScope } from '../app/releases.js?v=2725c542c5';
 import { priceSearch } from '../app/price-search.js?v=487eb29cd4';
 import { guessBenefitRow } from '../wa/king/code-lookup.js?v=cd3201b405';
-import { catalogHousehold } from '../app/catalog-household.js?v=d03cf73e08';
+import { catalogHousehold } from '../app/catalog-household.js?v=e58d284ce8';
 import { savingAllowed } from '../app/privacy.js?v=297f80c86f';
 import { loadMedicaid, showMedicaid } from './medicaid.mjs?v=a5725c52f1';
 import { householdPanel } from './household.js?v=1158673b84';
@@ -384,7 +384,8 @@ $('kind').addEventListener('change',()=>placeTab($('kind').value));
 // opens its overview, with the very same spending and offline controls
 // used by the estimator. No private information is added to the URL.
 function selectPlan(id) {
-  if (!id || !priced.some(row => row.plan.id === id)) return;
+  const selected = priced.find(row => row.plan.id === id)?.plan;
+  if (!id || !selected) return;
   if ($('billPlan').value !== id) {
     unitPrices.reset();
     clearQuote();
@@ -393,7 +394,7 @@ function selectPlan(id) {
     bill();
   }
   chosenPlan = id;
-  editor.selectPlan(id, yearNow);
+  editor.selectPlan(id, yearNow, selected.missingReduction ? 'unknown' : selected.suffix);
   mode('plan');
   $('modes').scrollIntoView({ block: 'start' });
   $('modes').querySelector('[data-mode=plan]').focus({ preventScroll: true });

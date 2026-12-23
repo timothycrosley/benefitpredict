@@ -62,7 +62,7 @@ export function catalogHousehold({ app, household, refresh, restore, customSize,
           !data.people.every(p => validAge(p?.age))) return;
       const plan = data.selectedPlan;
       if (plan?.kind === 'market' && typeof plan.id === 'string' && [2026, 2027].includes(plan.year))
-        selectedPlan = { kind: 'market', id: plan.id, year: plan.year };
+        selectedPlan = { kind: 'market', id: plan.id, year: plan.year, variant: plan.variant };
       people = data.people.map(p => ({
         age: p.age, name: typeof p.name === 'string' ? p.name.slice(0, 40) : '',
         choice: Object.hasOwn(labels, p.choice) ? p.choice : undefined,
@@ -233,9 +233,9 @@ export function catalogHousehold({ app, household, refresh, restore, customSize,
     } catch { $('market-help').textContent = 'Setup unavailable. You can still edit each person below.'; }
     finally { $('open-wizard').disabled = false; }
   };
-  function selectPlan(id, year) {
+  function selectPlan(id, year, variant) {
     if (temporary || !savingAllowed()) return;
-    selectedPlan = { kind: 'market', id, year };
+    selectedPlan = { kind: 'market', id, year, variant };
     save();
   }
   return { draw, reset, open, selectPlan, clear() {

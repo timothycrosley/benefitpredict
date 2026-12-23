@@ -117,7 +117,7 @@ document.getElementById('filter').hidden = false;
 search.addEventListener('input', update);
 update();
 document.getElementById('care').hidden = false;
-import('./care-home.js?v=db4629f182').then(({ start }) => start({ loadAreas, customized })).catch(() => {
+import('./care-home.js?v=4cc4c372ce').then(({ start }) => start({ loadAreas, customized })).catch(() => {
   document.getElementById('care').hidden = true;
 });
 

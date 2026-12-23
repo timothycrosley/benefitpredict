@@ -336,6 +336,8 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     assert.match(await page.innerText('#sample'),/before deductibles, copays or coinsurance/);
     assert.equal(await page.innerText('#middle'),'Median');
     assert.equal(await page.innerText('#plan'),'Change plan ▾');
+    assert.equal(await page.locator('.values .share').count(),0);
+    assert.ok(await page.isVisible('#compare-household'));
     assert.ok(await page.evaluate(() => document.querySelector('#hint').getBoundingClientRect().top <
       document.querySelector('#compare-household').getBoundingClientRect().top));
     assert.deepEqual(filtered,['$290.14','$397.58','$594.78']);
@@ -411,7 +413,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     assert.match(await page.innerText('#caption'),/85025/);
     const saved = JSON.stringify({activePersonId:'b', people:[
       {id:'a', name:'Taylor', selectedPlan:{kind:'market',year:2027,id:'12435WA0010001'}},
-      {id:'b', name:'Alex', selectedPlan:{kind:'market',year:2027,id:'61836WA0050008'}},
+      {id:'b', name:'Alex', progressByYear:{2027:{paid:1890,met:1450}}, selectedPlan:{kind:'market',year:2027,id:'61836WA0050008'}},
     ]});
     const key = 'benefitpredict.wa.king.v2';
     await page.evaluate(([k,v]) => localStorage.setItem(k,v), [key,saved]);
@@ -424,6 +426,21 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.waitForSelector('#plot:visible');
     assert.deepEqual(await read(),filtered);
     assert.match(await page.innerText('#person option:checked'),/Alex/);
+    assert.ok(await page.isHidden('#compare-household'));
+    assert.equal(await page.getAttribute('#household-link','href'),'./wa/king/');
+    assert.match(await page.innerText('#share-note'),/1,450 deductible met/);
+    assert.deepEqual(await page.locator('.values .share').allTextContents(),
+      ['You pay ≈ $58.03','You pay ≈ $79.52','You pay ≈ $118.96']);
+    await page.click('#providers button:first-child');
+    assert.equal(await page.innerText('#member-amount'),'You pay ≈ $58.03');
+    await page.check('#outside');
+    assert.equal(await page.innerText('#member-amount'),'You pay ≈ $290.14');
+    await page.click('#dismiss');
+    assert.match(await page.innerText('#providers button:first-child'),/Out of network/);
+    await page.click('#providers button:first-child');
+    await page.uncheck('#outside');
+    assert.equal(await page.innerText('#member-amount'),'You pay ≈ $58.03');
+    await page.click('#dismiss');
     await page.selectOption('#person','1');
     await page.waitForSelector('#sample:text("No matching prices")');
     assert.equal(await page.isVisible('#plot'),false);
@@ -432,6 +449,8 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.waitForSelector('#plot:visible');
     assert.deepEqual(await read(),initial);
     assert.equal(await page.evaluate(k => localStorage.getItem(k), key),saved);
+    assert.ok(await page.isVisible('#compare-household'));
+    assert.equal(await page.locator('.values .share').count(),0);
     await page.evaluate(() => localStorage.setItem('benefitpredict.no_remember','1'));
     await page.reload();
     await page.waitForSelector('#plot:visible');
@@ -444,6 +463,10 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.goto(origin);
     await page.waitForSelector('#context:text("Using saved plan")');
     assert.ok((await page.getAttribute('#plan','title')).includes(plan));
+    assert.ok(await page.isHidden('#compare-household'));
+    await page.click('#popular button[value="99213"]');
+    await page.waitForSelector('.values .share');
+    assert.match(await page.innerText('#share-note'),/Primary care.*Assumes .0 spent/);
     assert.deepEqual(errors,[]);
     console.log('Care homepage filters, households, privacy and plan handoff passed');
   } finally {

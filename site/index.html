@@ -7,8 +7,8 @@
     <meta name="description" content="Compare marketplace plans and estimate procedure costs using published negotiated rates. Save a supported plan for quick offline estimates at the doctor’s office.">
     <link rel="canonical" href="https://benefitpredict.org/">
     <link rel="icon" href="./wa/king/mark.svg">
-    <link rel="stylesheet" href="./home.css?v=93cfb69a03">
-    <script defer src="./home.js?v=5cfc4ea482"></script>
+    <link rel="stylesheet" href="./home.css?v=57b832adfe">
+    <script defer src="./home.js?v=15062dcb5d"></script>
   </head>
   <body>
     <header>
@@ -65,9 +65,11 @@
             </div>
             <p id="hint">Select a price on the chart to find the closest rates.</p>
             <p id="sample"></p>
+            <p id="share-note" hidden></p>
             <p id="scope-note"></p>
             <a id="county-link" hidden>Open the county calculator →</a>
           </div>
+          <a id="household-link" hidden>Open my household calculator →</a>
           <a id="compare-household" href="#insurance">
             <span><b>What would you pay?</b> Estimate your household’s costs for the year, then check your share whenever you need care.</span>
             <span>Compare plans ↓</span>
@@ -102,6 +104,7 @@
                 <option value="near">Closest to estimate</option>
               </select>
             </div>
+            <p id="network-help" hidden>Open a price to see your estimated share or mark a place out of network.</p>
             <input type="search" id="provider-filter" placeholder="Filter by provider, city or network" aria-label="Filter by provider, city or network" autocomplete="off">
             <div id="providers"></div>
             <button id="more-rates">Show more rates ↓</button>
@@ -143,16 +146,22 @@
             <p id="rate-location"></p>
             <div id="rate-price"></div>
             <div id="rate-unit"></div>
+            <section id="member-quote" hidden>
+              <div id="member-amount" aria-live="polite"></div>
+              <p id="member-rule"></p>
+              <label><input id="outside" type="checkbox"> Treat this place as out of network</label>
+            </section>
             <p id="rate-source"></p>
             <p id="rate-caution"></p>
             <div id="rate-references"></div>
-            <p class="caution">This amount is before insurance. A published rate does not confirm that the provider offers the service. Check availability, network and additional fees.</p>
+            <p class="caution">The posted price is before insurance. A published rate does not confirm that the provider offers the service. Check availability, network and additional fees.</p>
             <button id="compare-rate"></button>
           </dialog>
           <details id="method"><summary>How prices are calculated</summary>
             <p>Min, median and max use all matching published rates in this explorer. The chart uses a logarithmic scale so large outliers stay visible alongside lower rates. The provider list and local markers can show fewer examples. Filtering those examples leaves the overall range unchanged.</p>
             <p>Auto shows one price type per location or plan. It uses negotiated rates first, then published fee schedules, facility-only charges or derived estimates, in that order. Choose a price type to compare the same kind of data across states. Washington uses records marked negotiated in the released billing code data. Coverage varies by state. Missing rates do not mean care is unavailable.</p>
             <p>All services combines different procedures, drugs and billing units. Its median describes the records, not the likely cost of a visit. Select one service to compare like prices. Shared plan networks count once. The overview map uses simplified 2025 Census boundaries.</p>
+            <p>With a saved household plan, “You pay” estimates one covered billing unit at each displayed price. Each estimate starts from the same spending balance. The chart assumes in-network care. Open a place to model its full listed price if it’s out of network. That choice applies only to the current member’s examples during this search.</p>
             <p>Prices are shown before insurance pays its share. They can include different billing roles. Other services and facility fees may cost extra. Confirm coverage and network status with your insurer.</p>
             <a href="./sources/">View sources →</a>
           </details>

@@ -1,3 +1,4 @@
+import { memberTerms } from './care-share.js?v=1fcb517575';
 import { waJson } from './wa/data-base.js?v=6d6d09de78';
 import { marketplaceRelease } from './app/releases.js?v=2725c542c5';
 import { hasSupplement } from './us/compare.mjs';
@@ -79,7 +80,7 @@ export function households(areas, customized) {
       const selected = wa ? p.selectedPlan : (!p.choice || p.choice === 'market') && data.selectedPlan;
       const id = selected?.kind === 'market' && (!p.coverage || p.coverage === 'market') ? selected.id : null;
       profiles.push({ area, name: (p.name || 'Person ' + (i+1)) + ' · ' + label(area),
-        id, year: selected?.year || data.year || 2027, active: p.id != null && p.id === data.activePersonId,
+        id, terms:id ? memberTerms(p,selected,people,wa) : undefined, year: selected?.year || data.year || 2027, active: p.id != null && p.id === data.activePersonId,
         unavailable: !!selected && !id });
     }
     // A comparison shortlist isn't an enrollment or a per-person assignment.
@@ -95,7 +96,7 @@ async function washington(slug, id) {
   const load = name => waJson(slug + '/data/' + name + '.json');
   const [books, meta] = await Promise.all(['plans','meta'].map(load));
   const plans = Object.entries(books).flatMap(([year, book]) => (book.plans || []).map(p => ({
-    ...p, year: +year, issuer: meta.carriers.find(c => c.id === p.carrier)?.name || p.carrier,
+    ...p, designs:book.designs, year: +year, issuer: meta.carriers.find(c => c.id === p.carrier)?.name || p.carrier,
   })));
   let reader;
   const byCode = new Map();

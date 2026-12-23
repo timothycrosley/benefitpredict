@@ -1,8 +1,9 @@
+import { planShare } from './care-share.js?v=1fcb517575';
 import { priceTypes, selectRanges } from './care-groups.js?v=bd24d6a997';
 import { planPicker, matchingAreas } from './care-plans.js?v=3e439d5bf1';
 import { careVocabulary } from './care-vocabulary.js?v=d97bec81f4';
-import { priceView } from './care-map.js?v=2947992637';
-import { catalog, county, households, label, ranges, unpack } from './care-rates.js?v=1490ea37b5';
+import { priceView } from './care-map.js?v=6c7c965c68';
+import { catalog, county, households, label, ranges, unpack } from './care-rates.js?v=6cf618396b';
 
 const $ = id => document.getElementById(id);
 const money = value => value.toLocaleString('en-US', {style:'currency', currency:'USD',
@@ -142,6 +143,44 @@ function explore(vocab, select, areas, locate) {
   const title = code => vocab.info(code).title;
   const chart = $('plot'), scale = chart.querySelector('.scale');
   const filter = $('provider-filter'), order = $('order'), dialog = $('rate-detail');
+  // Network status is a local scenario for this member and billing location.
+  // Absence from a price file never establishes out-of-network status.
+  let member, share;
+  const outside = new Set();
+  const place = row => JSON.stringify([row.state,row.name,row.city,row.network]);
+  const outsidePlan = row => !row.schedule && outside.has(place(row));
+  function quote(row) {
+    if (!share) return null;
+    if (outsidePlan(row)) return {owe:row.price, outside:true};
+    if (!['negotiated','fee'].includes(row.kind)) return null;
+    return share.estimate(row.code,row.price);
+  }
+  function priceLabel(row) {
+    const result = quote(row);
+    return money(row.price) + (result ? ' · You pay ' + money(result.owe) : '');
+  }
+  function memberDetail(row) {
+    const box = $('member-quote');
+    box.hidden = !share;
+    if (!share) return;
+    const result = quote(row);
+    $('member-amount').textContent = result ? 'You pay ≈ ' + money(result.owe) : 'Your share is unavailable';
+    $('member-rule').textContent = !result ? 'Check your plan’s benefit for this billing unit.' :
+      result.outside ? 'Full listed price for this out-of-network scenario. The provider may charge a different amount.' :
+      result.excluded ? result.service + ' · Your plan lists this service as excluded.' :
+      result.service + ' · Assumes in-network care. ' + money(result.deductible) + ' toward your deductible and ' +
+        money(Math.max(0,result.owe-result.deductible)) + ' in other cost sharing.';
+    const check = $('outside');
+    check.parentElement.hidden = !!row.schedule;
+    check.checked = outsidePlan(row);
+    check.onchange = () => {
+      if (check.checked) outside.add(place(row));
+      else outside.delete(place(row));
+      memberDetail(row);
+      list();
+      if (selected) mark(selected);
+    };
+  }
   let data, fraction, low, high, target, selected, cursor, limit;
   const map = priceView(areas, money, row => {
     selected = row;
@@ -154,7 +193,7 @@ function explore(vocab, select, areas, locate) {
   function mark(row) {
     $('marker').hidden = !row;
     if (row) $('marker').style.left = fraction(row.price)*100+'%';
-    $('hint').textContent = row ? [money(row.price),data.mixed && title(row.code),row.name,placeName(row)].filter(Boolean).join(' · ') : prompt;
+    $('hint').textContent = row ? [priceLabel(row),data.mixed && title(row.code),row.name,placeName(row)].filter(Boolean).join(' · ') : prompt;
   }
   function inspect(row) {
     const info = vocab.info(row.code);
@@ -177,6 +216,7 @@ function explore(vocab, select, areas, locate) {
     $('rate-heading').textContent = row.name;
     $('rate-location').textContent = locationText(row);
     $('rate-price').textContent = money(row.price);
+    memberDetail(row);
     $('rate-source').textContent = [networkName(row), row.detail].filter(Boolean).join(' · ');
     const same = !data.mixed || !vocab.supports(row.code);
     $('compare-rate').textContent = same ? 'Compare similar prices' : 'Explore this procedure';
@@ -219,7 +259,16 @@ function explore(vocab, select, areas, locate) {
       const button = document.createElement('button');
       const label = element('span',row.name);
       label.append(element('small',[data.mixed && title(row.code),locationText(row),priceTypes[row.kind],networkName(row),row.detail].filter(Boolean).join(' · ')));
-      button.append(label,element('b',money(row.price)));
+      const amount = element('span','');
+      amount.append(element('b',money(row.price)));
+      const result = quote(row);
+      if (result) {
+        amount.className = 'with-share';
+        amount.append(element('small','You pay ≈ ' + money(result.owe)));
+        if (result.outside) label.append(element('small','Out of network · full price'));
+        if (result.excluded) label.append(element('small','Excluded benefit · full price'));
+      }
+      button.append(label,amount);
       button.classList.toggle('picked',row === selected);
       button.setAttribute('aria-haspopup','dialog');
       button.onpointerenter = button.onfocus = () => { mark(row); map.hover(row); };
@@ -239,7 +288,7 @@ function explore(vocab, select, areas, locate) {
   function setCursor(row) {
     cursor = data.rows.indexOf(row);
     scale.setAttribute('aria-valuenow',cursor);
-    scale.setAttribute('aria-valuetext',money(row.price) + ' · ' + row.name);
+    scale.setAttribute('aria-valuetext',priceLabel(row) + ' · ' + row.name);
   }
   function focusRate(row, sort = 'near') {
     selected = row;
@@ -296,17 +345,28 @@ function explore(vocab, select, areas, locate) {
     clear(area, region) {
       map.start(area, region);
       $('scope-note').textContent = '';
+      $('share-note').hidden = true;
+      $('share-note').textContent = '';
+      $('member-quote').hidden = true;
+      $('member-amount').textContent = $('member-rule').textContent = '';
+      $('outside').onchange = null;
+      $('network-help').hidden = true;
+      chart.querySelectorAll('.share').forEach(node => node.remove());
       $('hint').hidden = true;
       $('options').hidden = true;
       if (dialog.open) dialog.close();
       $('quotes').inert = true;
     },
     empty:() => quotes.update([], 0),
-    show(result, base, local, mixed, regions, depth, planSelected) {
+    show(result, base, local, code, regions, depth, requested, selectedPlan) {
+      const mixed = !code;
+      if (member !== requested) outside.clear();
+      member = requested;
+      share = selectedPlan && requested.terms ? planShare(selectedPlan, requested.terms) : null;
       data = {...result, rows:quotes.includeMatches(result), mixed};
       $('provider-label').textContent = data.rows.some(row => row.schedule) ? 'Published prices' :
         data.count > data.rows.length ? 'Billing examples' : 'Provider prices';
-      $('middle').textContent = mixed || planSelected ? 'Median' : 'Estimate';
+      $('middle').textContent = mixed || requested.id ? 'Median' : 'Estimate';
       $('scope-note').textContent = mixed ? 'Across procedures, drugs and billing units. Choose a service for a cost estimate.' : '';
       low = Math.min(data.min, base?.min ?? data.min, local.min);
       high = Math.max(data.max, base?.max ?? data.max, local.max);
@@ -314,6 +374,29 @@ function explore(vocab, select, areas, locate) {
       scale.setAttribute('aria-valuemin',0);
       scale.setAttribute('aria-valuemax',data.rows.length-1);
       plot(data,fraction);
+      if (share) {
+        const note = $('share-note');
+        note.hidden = false;
+        $('network-help').hidden = !data.rows.some(row => !row.schedule);
+        const median = !mixed && ['negotiated','fee'].includes(data.kind) && share.estimate(code,data.median);
+        if (median) {
+          const rates = [data.min,data.median,data.max];
+          chart.querySelectorAll('button').forEach((button,i) => {
+            const estimate = share.estimate(code,rates[i]);
+            const line = element('span','You pay ≈ ' + money(estimate.owe));
+            line.className = 'share';
+            button.append(line);
+          });
+          const progress = (share.paid || share.family) ? money(share.paid) + ' paid · ' + money(share.met) + ' deductible met' :
+            'Assumes $0 spent this year';
+          note.textContent = median.excluded ? median.service + ' · Plan excludes this benefit. Full price shown.' :
+            median.service + ' · In-network estimate · ' + progress +
+              (share.family ? ' · Includes family balances.' : '.');
+        } else {
+          note.textContent = mixed ? 'Choose one service to estimate your share with this plan.' :
+            'Your share is unavailable for this billing unit. Check the benefit with your plan.';
+        }
+      }
       $('options').hidden = false;
       filter.value = '';
       $('hint').hidden = false;
@@ -398,6 +481,11 @@ export async function start({loadAreas, customized}) {
     delete $('care').dataset.kind;
     const requested = profile || custom;
     const region = requested.state;
+    let selected;
+    const usingHousehold = Boolean(profile?.terms);
+    $('compare-household').hidden = usingHousehold;
+    $('household-link').hidden = !usingHousehold;
+    if (usingHousehold) $('household-link').href = './' + area[0] + '/';
     const depth = Number(!!code) + (area ? 2 : region ? 1 : 0) + Number(!!requested.id);
     view.clear(area, region);
     $('county-link').hidden = true;
@@ -423,7 +511,7 @@ export async function start({loadAreas, customized}) {
         }
       }
       if (area) {
-        const selected = book.plans.find(p => p.id === requested.id && p.year === requested.year);
+        selected = book.plans.find(p => p.id === requested.id && p.year === requested.year);
         if (selected) {
           plan.textContent = 'Change plan ▾';
           plan.title = [selected.year,selected.issuer,selected.name,selected.id].join(' · ');
@@ -452,7 +540,7 @@ export async function start({loadAreas, customized}) {
       if (local?.kind !== data.kind) local = data;
       $('caption').textContent = service + ' · ' + priceTypes[data.kind];
       $('care').dataset.kind = data.kind;
-      view.show(data, base, local, !code, regions, depth, !!requested.id);
+      view.show(data, base, local, code, regions, depth, requested, selected);
       if (code) {
         const info = vocab.info(code);
         $('scope-note').textContent = [info.unit && 'Billing unit · ' + info.unit, info.summary].filter(Boolean).join(' — ');
@@ -468,7 +556,8 @@ export async function start({loadAreas, customized}) {
       const unit = data.kind === 'derived' ? 'estimate' : 'rate';
       $('sample').textContent = data.count.toLocaleString('en-US') + ' ' + unit +
         (data.count === 1 ? '' : 's') + ' · ' + scope +
-        (requested.id ? ' · Plan prices before deductibles, copays or coinsurance' : ' · Before insurance');
+        (profile?.terms ? ' · Published prices' :
+          requested.id ? ' · Plan prices before deductibles, copays or coinsurance' : ' · Before insurance');
     } catch {
       if (revision !== current) return;
       unavailable('Prices could not load.');

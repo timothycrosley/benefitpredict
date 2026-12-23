@@ -569,3 +569,23 @@ h1 { text-wrap: balance; }
 .offline .tutorials summary::after { content: "▶"; font-size: .8rem; }
 .offline .tutorials details[open] summary::after { content: "−"; }
 .tutorials video:not([hidden]) { display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: 8px; background: #072e34; margin-bottom: 10px; }
+
+/* Keep the published range visible alongside the household estimate. */
+#household-link {display:inline-block;color:var(--mint);font-weight:600;margin:8px auto 14px}
+#network-help {font-size:.86rem;text-align:left;margin:8px 0}
+#share-note {margin:5px auto;color:var(--mint);font-size:.86rem}
+.values .share {display:block;color:var(--mint);font-size:.9rem;font-weight:600;margin-top:3px}
+#providers .with-share {text-align:right;flex:none}
+#providers .with-share b {color:#c0dcd7;font-size:.9rem;font-weight:500}
+#providers .with-share small {color:var(--mint);font-size:.95rem;font-weight:650}
+#member-quote {padding:14px;margin:15px auto;background:#072f30;border:1px solid #40796c;border-radius:13px}
+#member-amount {color:var(--mint);font-size:1.35rem;font-weight:650}
+#member-rule {font-size:.9rem;margin:6px auto}
+#member-quote label {display:flex;gap:9px;align-items:center;font-size:.9rem;cursor:pointer;padding-top:8px}
+#care #outside {width:18px;height:18px;accent-color:var(--mint);flex:none;margin:0}
+@media(max-width:540px) {
+  .values .share {font-size:.74rem;max-width:26vw;text-wrap:balance;overflow-wrap:anywhere}
+  .values button:nth-child(2) .share {margin-inline:auto}
+  .values button:last-child .share {margin-left:auto}
+  #providers .with-share {max-width:38%;overflow-wrap:anywhere}
+}
