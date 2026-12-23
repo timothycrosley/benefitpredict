@@ -7,8 +7,8 @@
     <meta name="description" content="Compare marketplace plans and estimate procedure costs using published negotiated rates. Save a supported plan for quick offline estimates at the doctor’s office.">
     <link rel="canonical" href="https://benefitpredict.org/">
     <link rel="icon" href="./wa/king/mark.svg">
-    <link rel="stylesheet" href="./home.css?v=e000514c0f">
-    <script defer src="./home.js?v=a4288749ee"></script>
+    <link rel="stylesheet" href="./home.css?v=b56b28bb7d">
+    <script defer src="./home.js?v=f4f4b89cd6"></script>
   </head>
   <body>
     <header><div class="wrap bar">
@@ -31,8 +31,10 @@
           </div>
           <div class="refine">
             <select id="person" aria-label="Saved household or custom search" hidden></select>
+            <select id="map-state" aria-label="State"></select>
+            <select id="map-county" aria-label="County"></select>
             <div class="place">
-              <button id="where" aria-expanded="false" aria-controls="locations">＋ Add location</button>
+              <button id="where" aria-expanded="false" aria-controls="locations">ZIP or county</button>
               <div id="locations" hidden>
                 <input type="search" id="area" placeholder="ZIP or county name" aria-label="ZIP or county name" autocomplete="off">
                 <div id="counties"></div>
@@ -54,15 +56,29 @@
             <p id="sample"></p>
             <a id="county-link" hidden>Open the county calculator →</a>
           </div>
+          <div class="map-header">
+            <p id="hint">Select a price on the chart to find the closest rates.</p>
+            <button id="map-toggle" aria-controls="price-view" aria-expanded="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15m6-12v15"/></svg>
+              <span>Show map</span>
+            </button>
+          </div>
+          <section id="price-view" aria-label="Map of negotiated prices" hidden>
+            <div class="map-fields">
+              <select id="map-point" aria-label="Filter provider list by map area"></select>
+            </div>
+            <svg id="national-map" hidden role="img" aria-label="United States with lowest sample prices by county. Use the state or county selectors to explore." viewBox="0 0 620 340"></svg>
+            <div id="map-canvas" hidden>
+              <svg id="rate-map" role="img" aria-label="Lowest matching rates by area. Use the area list to select a marker." viewBox="0 0 640 335"></svg>
+            </div>
+            <p id="map-status" role="status"></p>
+            <p id="map-note"></p>
+          </section>
+          <button id="map-back" hidden>← United States</button>
           <div id="quotes" role="group" aria-label="Explore published prices"></div>
           <section id="options" hidden aria-label="Provider prices">
-            <p id="hint">Select a price on the chart to find the closest rates.</p>
             <div class="list-tools">
               <h2>Provider prices</h2>
-              <button id="map-toggle" aria-controls="price-view" aria-expanded="false">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15m6-12v15"/></svg>
-                <span>Show map</span>
-              </button>
               <select id="order" aria-label="Order provider prices">
                 <option value="low">Lowest first</option>
                 <option value="high">Highest first</option>
@@ -70,17 +86,6 @@
               </select>
             </div>
             <input type="search" id="provider-filter" placeholder="Filter by provider, city or network" aria-label="Filter by provider, city or network" autocomplete="off">
-            <section id="price-view" aria-label="Map of negotiated prices" hidden>
-              <div class="map-fields">
-                <select id="map-county" aria-label="Sample county to display"></select>
-                <select id="map-point" aria-label="Filter provider list by map area"></select>
-              </div>
-              <div id="map-canvas" hidden>
-                <svg id="rate-map" role="img" aria-label="Lowest matching rates by area. Use the area list to select a marker." viewBox="0 0 640 335"></svg>
-              </div>
-              <p id="map-status" role="status"></p>
-              <p id="map-note"></p>
-            </section>
             <div id="providers"></div>
             <button id="more-rates">Show more rates ↓</button>
           </section>
@@ -95,7 +100,7 @@
             <button id="compare-rate"></button>
           </dialog>
           <details id="method"><summary>How prices are calculated</summary>
-            <p>The starting sample uses provider groups from five counties in Alabama, California, Florida, North Carolina and Tennessee. It illustrates available prices and does not represent a national average. Choose a county for local rates.</p>
+            <p>The starting sample uses provider groups from five counties in Alabama, California, Florida, North Carolina and Tennessee. It illustrates available prices and does not represent a national average. Select a state to sample up to three counties with published data, starting with the example county when available and then those with the most ZIP codes. This sample can miss local rates. Choose a county for local prices and plans.</p>
             <p>Min and max are the lowest and highest matching rates. The estimate is the median. Each matching provider group or clinic rate counts once per network. A plan filters by its associated network, which may be shared with other plans. The chart keeps the wider range for comparison. Local prices can fall outside the starting sample.</p>
             <p>These are negotiated amounts before insurance pays its share. They can include different billing roles. Other services and facility fees may cost extra. Confirm coverage and network status with your insurer.</p>
             <a href="./sources/">View sources →</a>

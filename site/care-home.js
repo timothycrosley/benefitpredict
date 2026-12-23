@@ -1,5 +1,5 @@
-import { priceView } from './care-map.js?v=74ec6e9066';
-import { catalog, county, households, label, rates, starter, summary } from './care-rates.js?v=ab1af48b63';
+import { priceView } from './care-map.js?v=e8b32077fb';
+import { catalog, county, households, label, rates, starter, stateReader, summary } from './care-rates.js?v=4086365503';
 
 const $ = id => document.getElementById(id);
 const money = value => value.toLocaleString('en-US', {style:'currency', currency:'USD',
@@ -91,7 +91,7 @@ function motion() {
   $('care').addEventListener('pointerleave', move);
 }
 
-function explore(title, select, areas) {
+function explore(title, select, areas, locate) {
   const chart = $('plot'), scale = chart.querySelector('.scale');
   const filter = $('provider-filter'), order = $('order'), dialog = $('rate-detail');
   let data, fraction, low, high, target, selected, cursor, limit;
@@ -101,8 +101,8 @@ function explore(title, select, areas) {
     if (row) setCursor(row);
     mark(row);
     list();
-  }, mark);
-  const prompt = 'Select a price on the chart to find the closest rates.';
+  }, mark, locate);
+  const prompt = 'Pick a price to find similar rates.';
   function mark(row) {
     $('marker').hidden = !row;
     if (row) $('marker').style.left = fraction(row.price)*100+'%';
@@ -185,7 +185,7 @@ function explore(title, select, areas) {
       filter.value = '';
       map.update(data.rows);
     }
-    map.unselect(row);
+    map.unselect();
     limit = 5;
     setCursor(row);
     mark(row);
@@ -225,13 +225,14 @@ function explore(title, select, areas) {
   });
   motion();
   return {
-    clear() {
-      map.clear();
+    clear(area, region) {
+      map.start(area, region);
+      $('hint').hidden = true;
       $('options').hidden = true;
       if (dialog.open) dialog.close();
       scatter([],title,inspect);
     },
-    show(result, base, local, filtered, mixed, area) {
+    show(result, base, local, filtered, mixed) {
       data = result;
       low = Math.min(data.min, base?.min ?? data.min, local.min);
       high = Math.max(data.max, base?.max ?? data.max, local.max);
@@ -241,7 +242,7 @@ function explore(title, select, areas) {
       plot(data,fraction);
       $('options').hidden = false;
       filter.value = '';
-      map.start(area);
+      $('hint').hidden = false;
       map.update(data.rows);
       order.value = 'low';
       order.onchange();
@@ -258,6 +259,7 @@ function plot(data, fraction) {
   const {sorted, min, median, max} = data;
   const chart = $('plot');
   chart.hidden = false;
+  chart.style.visibility = '';
   chart.querySelectorAll('b').forEach((node,i) => node.textContent = money([min,median,max][i]));
   for (const [key,val] of Object.entries({min,median,max})) chart.style.setProperty('--'+key, fraction(val)*100+'%');
   const bins = Array(80).fill(0);
@@ -280,7 +282,10 @@ export async function start({loadAreas, customized}) {
   const items = Object.entries(index.codes).filter(([code]) => /^\d{5}$/.test(code));
   const title = code => code === '99213' ? 'Doctor visit · 99213' : index.codes[code][1];
   let code = '73721', profiles, profile, area, market, revision = 0;
-  const view = explore(title,select,areas);
+  const view = explore(title,select,areas,query => {
+    useCustom(query);
+    if ($('result').getBoundingClientRect().top < 0) document.querySelector('.refine').scrollIntoView({block:'start'});
+  });
   let custom = {}, browsing = true;
   function close() {
     $('matches').hidden = $('locations').hidden = true;
@@ -296,17 +301,28 @@ export async function start({loadAreas, customized}) {
   }
   async function update() {
     const current = ++revision;
-    view.clear();
+    const requested = profile || custom;
+    const region = requested.state;
+    view.clear(area, region);
     $('county-link').hidden = true;
     const base = summary(rates(groups, code, index.codes));
     $('caption').textContent = title(code) + ' · Negotiated price';
     $('context').textContent = '';
-    const requested = profile || custom;
     try {
       let data = base, local = base;
+      let scope = area ? label(area) : 'Multi-state sample';
+      if (region) {
+        scope = $('map-state').selectedOptions[0].text + ' sample';
+        $('sample').textContent = 'Checking ' + scope + '…';
+        $('plot').style.visibility = 'hidden';
+        const rows = await market(code);
+        if (revision !== current) return;
+        data = local = summary(rows);
+        if (!data) return empty('No matching rates in the ' + scope + '. Choose a county or another state.');
+      }
       if (area) {
         $('sample').textContent = 'Checking local prices…';
-        $('plot').hidden = true;
+        $('plot').style.visibility = 'hidden';
         const book = await market;
         if (revision !== current) return;
         const plans = book.plans.sort((a,b) => b.year-a.year || String(a.issuer).localeCompare(String(b.issuer)));
@@ -339,14 +355,14 @@ export async function start({loadAreas, customized}) {
         data = selected ? summary(read(selected)) : local;
       }
       if (!data) return empty('No matching negotiated prices. Try another service, location or plan.');
-      const mixed = browsing && !area ? examples(items,groups,index.codes) : null;
-      view.show(data, base, local, !!requested.id, mixed, area);
+      const mixed = browsing && !area && !region ? examples(items,groups,index.codes) : null;
+      view.show(data, base, local, !!requested.id, mixed);
       $('sample').textContent = data.sorted.length.toLocaleString('en-US') +
-        (data.sorted.length === 1 ? ' rate' : ' rates') + ' · ' + (area ? label(area) : 'Multi-state sample') +
+        (data.sorted.length === 1 ? ' rate' : ' rates') + ' · ' + scope +
         ' · Before insurance';
     } catch {
       if (revision !== current) return;
-      if (plan.disabled) plan.replaceChildren(new Option('Plans unavailable',''));
+      if (area && plan.disabled) plan.replaceChildren(new Option('Plans unavailable',''));
       empty('Prices could not load. Try selecting your location again.');
     }
   }
@@ -391,10 +407,10 @@ export async function start({loadAreas, customized}) {
     close();
     const query = profile || custom;
     area = query.area;
-    $('where').textContent = area ? label(area) + ' ▾' : '＋ Add location';
+    $('where').textContent = query.zip || 'ZIP or county';
     plan.disabled = true;
     plan.replaceChildren(new Option(area ? 'Loading plans…' : '＋ Add plan',''));
-    market = area && county(area,index,query.zip);
+    market = area ? county(area,index,query.zip) : query.state && stateReader(query.state,areas,index);
     update();
   }
   function useCustom(query) {

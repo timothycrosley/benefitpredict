@@ -169,3 +169,28 @@ export async function county(area, index, zip) {
     return plan => groups.flatMap(({d, values}) => !plan || applies(d, plan) ? values : []);
   }};
 }
+
+// Bound the download per state. Prefer the opening example, then counties
+// with more ZIPs. Use the very same provider evidence as county searches.
+export function stateReader(state, areas, index) {
+  const covered = new Set([...index.counties,...index.networks || [],...index.kaiser || [],...index.moda || []]);
+  const starterId = sample.find(([,region]) => region === state)?.[0].slice(-5);
+  const choices = areas.filter(a => a[0].startsWith(state.toLowerCase() + '/') &&
+    (state === 'WA' || covered.has(a[3]))).sort((a,b) =>
+      Number(b[3] === starterId) - Number(a[3] === starterId) || b[2].length - a[2].length).slice(0,3);
+  const books = new Map();
+  return async code => {
+    const results = await Promise.allSettled(choices.map(async area => {
+      const id = area[3];
+      if (!books.has(id)) books.set(id,county(area,index).catch(error => {
+        books.delete(id);
+        throw error;
+      }));
+      const read = await (await books.get(id)).read(code);
+      return read().map(row => ({...row, county:id}));
+    }));
+    const rows = results.flatMap(result => result.value || []);
+    if (!rows.length && results.some(result => result.status === 'rejected')) throw Error('Sample unavailable');
+    return rows;
+  };
+}
