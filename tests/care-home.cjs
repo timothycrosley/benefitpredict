@@ -27,6 +27,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     return page;
   }
   try {
+    await require('./home-backup.cjs')(browser, origin);
     const page = await openPage({viewport: {width: 360, height: 800}, reducedMotion: 'reduce'});
     page.setDefaultTimeout(process.env.BP_PUBLIC_CARE ? 30000 : 8000);
     const errors = [];
@@ -618,21 +619,21 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.waitForSelector('#share-note:text("125 paid")');
     const menu = page.locator('#household-menu');
     await menu.locator('summary').click();
-    assert.equal(await menu.locator('button').count(),3);
+    assert.equal(await menu.locator('#household-members button').count(),3);
     const duplicate = menu.getByRole('button',{name:/Remove Alex.*King County/});
     page.once('dialog',dialog => dialog.dismiss());
     await duplicate.click();
-    assert.equal(await menu.locator('button').count(),3);
+    assert.equal(await menu.locator('#household-members button').count(),3);
     page.once('dialog',dialog => {
       assert.match(dialog.message(), /last member/);
       dialog.accept();
     });
     await duplicate.click();
-    assert.equal(await menu.locator('button').count(),2);
+    assert.equal(await menu.locator('#household-members button').count(),2);
     assert.equal(await page.evaluate(() => localStorage.getItem('benefitpredict.wa.king.v2')),null);
     page.once('dialog',dialog => dialog.accept());
     await menu.getByRole('button',{name:/Remove Alex.*Davidson/}).click();
-    assert.equal(await menu.locator('button').count(),1);
+    assert.equal(await menu.locator('#household-members button').count(),1);
     await menu.getByRole('link',{name:/Taylor/}).click();
     await page.waitForSelector('#leader button.secondary');
     assert.equal(await page.inputValue('#person-name'),'Taylor');

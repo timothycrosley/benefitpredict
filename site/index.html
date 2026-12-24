@@ -7,8 +7,8 @@
     <meta name="description" content="Search workplace networks, compare Marketplace plans and estimate procedure costs using published negotiated rates. Save a supported plan for quick offline estimates at the doctor’s office.">
     <link rel="canonical" href="https://benefitpredict.org/">
     <link rel="icon" href="./wa/king/mark.svg">
-    <link rel="stylesheet" href="./home.css?v=aa605ab6a4">
-    <script defer src="./home.js?v=85675d428a"></script>
+    <link rel="stylesheet" href="./home.css?v=f819cabe68">
+    <script defer src="./home.js?v=7a169b6892"></script>
   </head>
   <body>
     <header>
@@ -21,17 +21,37 @@
       <a class="brand" href="./" aria-label="BenefitPredict home"><img src="./wa/king/mark.svg" width="34" height="34" alt="">BenefitPredict</a>
       <nav aria-label="Main">
         <a id="setup-link" href="#insurance"><span>Household &amp; </span>plans ↓</a>
+        <button id="import-households" aria-haspopup="dialog" hidden>Import household</button>
         <details id="household-menu" hidden>
           <summary>Household</summary>
           <div>
             <strong>Edit a household member</strong>
             <div id="household-members"></div>
+            <button id="manage-backups" aria-haspopup="dialog">Export or import households</button>
             <a href="#insurance">Set up a household or compare plans ↓</a>
           </div>
         </details>
         <a class="source-link" href="https://github.com/timothycrosley/benefitpredict">Open source ↗</a>
       </nav>
     </div></header>
+    <dialog id="household-backup" aria-labelledby="backup-title">
+      <form method="dialog"><button aria-label="Close">×</button></form>
+      <h2 id="backup-title">Household backup</h2>
+      <section id="backup-export">
+        <p>Download all households in this menu, including coverage and spending. The federal tax credit eligibility answer is excluded.</p>
+        <p>Save the file and key separately outside this browser. You’ll need both after clearing browser data. Anyone with both can read your details.</p>
+        <button id="export-file">Export households</button>
+        <label hidden>Backup key · copy before closing<input id="backup-key" readonly autocomplete="off"></label>
+      </section>
+      <section id="backup-import">
+        <h3>Import households</h3>
+        <p>Choose a homepage backup to restore households in this browser. We’ll ask before replacing a saved household.</p>
+        <label>Backup file<input id="backup-file" type="file" accept=".bpbackup"></label>
+        <label>Backup key<input id="import-key" type="password" autocomplete="off" spellcheck="false"></label>
+        <button id="restore-file">Import households</button>
+      </section>
+      <p role="status"></p>
+    </dialog>
     <main>
       <section id="care" aria-label="Care price explorer" hidden>
         <div class="explorer">

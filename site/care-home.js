@@ -1,12 +1,13 @@
+import { householdBackup } from './household-backup.js?v=8aba7b49f0';
 import { appendNames, providerLabel } from './us/workplace/providers.js?v=9ac71c2867';
-import { directory, supplement, combinedTables, networkChoices, officeRows, localSummary } from './care-pool.js?v=104355f557';
+import { directory, supplement, combinedTables, networkChoices, officeRows, localSummary } from './care-pool.js?v=37d548a0ff';
 import { localComparison } from './care-comparison.js?v=d23ea7a0d8';
 import { benefitKey, planShare } from './care-share.js?v=b58a8d1537';
 import { priceTypes, selectRanges, unusualRate } from './care-groups.js?v=ea0366f311';
 import { planPicker, matchingAreas } from './care-plans.js?v=000919659e';
 import { careVocabulary } from './care-vocabulary.js?v=d97bec81f4';
-import { priceView } from './care-map.js?v=f7d37a3a8f';
-import { catalog, county, households, label, ranges, unpack } from './care-rates.js?v=b4d8a2abdc';
+import { priceView } from './care-map.js?v=5d1be91179';
+import { catalog, county, households, label, ranges, unpack } from './care-rates.js?v=8ef8ac8c50';
 
 const $ = id => document.getElementById(id);
 const money = value => value.toLocaleString('en-US', {style:'currency', currency:'USD',
@@ -917,6 +918,7 @@ export async function start({loadAreas, customized}) {
     locate();
   };
   const menu = $('household-menu');
+  const backups = householdBackup(areas, restore);
   function editMember(event, member) {
     if (!member.update(false)) {
       event.preventDefault();
@@ -927,6 +929,7 @@ export async function start({loadAreas, customized}) {
   function householdMenu() {
     const members = profiles.filter(p => !p.shortlist);
     menu.hidden = !members.length;
+    backups(members);
     $('setup-link').hidden = !!members.length;
     const list = $('household-members');
     list.replaceChildren();

@@ -4,7 +4,7 @@ import { base, insurers, workplace } from './us/workplace/data.js?v=ad0e3d7c73';
 import { networkArea, rankNetworks } from './us/workplace/locality.js?v=bbd481adbf';
 import { decode } from './us/workplace/blocks.js?v=a907ded136';
 import { priceTypes } from './care-groups.js?v=ea0366f311';
-import { summary } from './care-rates.js?v=b4d8a2abdc';
+import { summary } from './care-rates.js?v=8ef8ac8c50';
 
 const root = '/releases/workplace-home-3d254f4c4e30e3ee6c25cbeaa351b0e7fa391e2525798ddd9b853f68f444fecb/US/';
 const cache = new Map();

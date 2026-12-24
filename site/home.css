@@ -634,3 +634,27 @@ h1 { text-wrap: balance; }
 @media(max-width:600px){.filter-field:has(#network-scope) {width:calc(50% - 4px)} #network-scope {flex:auto}}
 #rate-source details {margin-top:8px}
 #rate-source details span {display:block;overflow-wrap:anywhere;margin-block:6px}
+
+#import-households,#manage-backups,#household-backup button {
+  cursor:pointer;font:inherit;font-weight:650;border:0;color:var(--brand);background:none;padding:10px 0;
+}
+#manage-backups {display:block;margin-bottom:8px}
+:is(#import-households,#manage-backups):hover {text-decoration:underline}
+@media(max-width:460px) {
+  .bar nav:has(#import-households:not([hidden])) .source-link {display:none}
+}
+#household-backup {
+  width:min(92%,460px);padding:22px;color:var(--ink);background:var(--card);
+  border:1px solid var(--line);border-radius:18px;font-size:.94rem;overscroll-behavior:contain;
+}
+#household-backup::backdrop {background:#001d1980}
+#household-backup form {float:right}
+#household-backup form button {font-size:1.6rem;padding:0 8px}
+#household-backup h2,#household-backup h3 {margin:0}
+#household-backup p {margin:10px 0}
+#household-backup label {margin:12px 0}
+#household-backup input {margin-top:4px;padding:10px;width:100%}
+#household-backup section button {background:var(--ink);color:var(--card);padding:10px 16px;border-radius:10px}
+#household-backup section button:disabled {opacity:.6}
+#backup-export {padding-bottom:18px;margin-bottom:18px;border-bottom:1px solid var(--line)}
+#household-backup [role=status] {font-weight:650}
