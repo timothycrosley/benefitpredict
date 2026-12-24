@@ -154,3 +154,5 @@ check needs the approved WA mirror under build/wa-site-r2. The size check
 records nine fresh Node runs in build/engine-wasm/size.json, excluding process
 launch and data downloads. Use `node engine/js/runner.mjs` for v1 JSON Lines
 conformance against the staged module. Rebuild after Rust changes.
+
+For a WA hospital component use `{ service: "imaging", allowedCents: 12000, facilityCents: 94000 }`. The filed hospital rule applies when available. Otherwise the professional charge precedes the separate fee. Do not include the same fee again. A confirmed exclusion with a cash option can use `{ service: "rx1", uncovered: true, allowedCents: 20000, cashCents: 3200 }`. Its charge leaves both ledgers unchanged.

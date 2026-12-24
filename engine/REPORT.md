@@ -31,7 +31,7 @@ For plan 18581WA0140003, gross $896.25 less estimated monthly assistance of $724
 | Feature | Implemented and verified locally | Limits |
 | --- | --- | --- |
 | Premiums and explicit events | CLI, installed native Python and Node WASM passed the same 65 county-years across 50 states and DC | One sample county per available state-year. 2026 and 2027 availability differs. Direct Parquet exercises used WA and DC |
-| Household pricing | Ordered care, individual and family accumulators, aggregate deductibles, separate Rx, prior credits, capped shares, intro visits, explicit insulin and inpatient days | National terms and exclusions can be unresolved. The caller supplies separately billed components in order |
+| Household pricing | Ordered care, individual and family accumulators, aggregate deductibles, separate Rx, prior credits, capped shares, intro visits, explicit insulin, inpatient days, uncovered cash options and WA hospital components | National terms and exclusions can be unresolved. Supply separate components in order or a supported WA facility amount |
 | Assistance | 2027 threshold and policy checks, including WA, CA, MD, RI and VT. Screenings cover all states and DC | No 2026 aid. No 2027 credit model for CO, DC, NY or OR. Some programs are screening only. WA public Parquet omits alternate Silver schedules |
 | Python | Data-only reader plus optional ABI3 extension, estimates, rankings, ordered simulation, workers, Parquet, Pandas, Polars, Arrow | Linux x86-64 Python 3.12 tested. A bare procedure or drug name does not establish a bill |
 | JS and TypeScript | Packed ESM, strict TS 5.9, Node 22, Chromium, explicit pinned loading and offline snapshots. All 39 WA counties exercised for both years | WA network midpoints only on supported direct services. National events require supplied amounts or matching price evidence |
@@ -105,14 +105,14 @@ Open [the local preview](http://127.0.0.1:8124/wa/king/) and select **Experiment
 
 | Gate | Observation |
 | --- | --- |
-| Rust | 24 tests passed including five assistance and eight market tests. Formatting and Clippy clean. Baseline comparisons also retained |
+| Rust | 25 tests passed including five assistance and nine market tests. Formatting and Clippy clean. Baseline comparisons also retained |
 | Finite bounds | 5,151,505 single events, 98,304 ordered sequences. Finite properties, no universal proof |
 | Default conformance | Each interface passed 101,257 requests with seed 20261224. 80,004 share, 15,001 premium, 5,004 total, 1,245 estimate, one batch and two rank cases |
 | Real fixtures | Each interface passed 2,876 expected outcomes. 1,927 care sequences compared, 949 unresolved care cases. 97 missing premiums counted separately |
 | Assistance | 1,245 household cases with 7,242 priced offerings. 627 ratings in 11 local catalogs with 18 unavailable reduced-benefit schedules. Eligibility tables compared to source extraction |
 | Schemas | 32 envelope cases, malformed responses, policy tables and all 2,876 sampled plans |
 | Python | 16 tests passed on both final wheel and clean source installs. Data-only tests exercise missing extension behavior. Example completed in both environments |
-| JS | Six isolated package tests, strict compilation, 22 DC quotes offline in Chromium, 612 repeated insulin comparisons and 43 of 51 complete King visit-basket estimates |
+| JS | Six isolated package tests, strict compilation, 22 DC quotes offline in Chromium, 612 repeated insulin comparisons, 255 hospital and uncovered sequences and 43 of 51 complete King visit-basket estimates |
 | Repository | 551 Node tests passed. Default pytest 501 passed, eight skipped and five subtests passed. Optional native and synthetic reader fixture configuration 509 passed, five subtests passed, zero skips |
 | Site | Pages 983,036,378 of 1,068,000,000 bytes, 285 vocabulary concepts passed scanner, care pins and AI guides passed. Standard four browser suites passed. National split checked 46 local responses and all seven workflow suites passed |
 | Opt-in integrations | Four MCP tests passed. Browser gross premiums agreed for 51 King and 35 Benton plans and all eight tiers on 26 Addison and 73 Queens plans. Worker failure visible, original calculator operational. Scoped accessibility and network-blocked checks passed |
@@ -123,13 +123,13 @@ All counts describe tested inputs only. Tests that require unknown results verif
 
 See [measured workloads](benchmarks/README.md) for versions, sizes, memory, computation, protocol overhead and caveats. In the single-offering 100,000-household workload the median runner times were 152 ms for the compact JavaScript reference, 820 ms Rust CLI, 857 ms Python native and 1,748 ms Node WASM. Output fields differ, with larger explanations in the Rust-backed runners. The later full Python API test priced 51,000 offerings in 1.28 s with two workers. Downloads were excluded.
 
-* build/python-library and build/python-candidate-dist contain the local data wheel (48,324 bytes), native Linux wheel (496,950 bytes) and source archives.
-* build/engine-wasm contains the 147,837-byte npm tarball. WASM occupies 329,328 bytes raw, 131,880 gzip and 110,360 Brotli. Across nine fresh Node runs median initialization was 2.26 ms, first call 1.57 ms, cached initialization 0.064 ms. See build/engine-wasm/size.json.
+* build/python-library and build/python-candidate-dist contain the local data wheel (48,631 bytes), native Linux wheel (498,903 bytes) and source archives.
+* build/engine-wasm contains the 149,966-byte npm tarball. WASM occupies 334,841 bytes raw, 134,070 gzip and 111,701 Brotli. Across nine fresh Node runs median initialization was 2.22 ms, first call 1.48 ms, cached initialization 0.056 ms. See build/engine-wasm/size.json.
 * build/engine-bench contains machine-readable timings. build/engine-browser is a disposable local preview. build/engine-mobile holds generated sources and the host demo. None belong in Git or Pages.
 
 ## Decisions and remaining work
 
-Review the [discrepancy register](conformance/DISCREPANCIES.md) before widening exposure. Continue to require explicit service order, tier, coverage and price inputs wherever the release cannot establish them. Exact plan and provider joins, product-level formulary interpretation, facility grouping, referral and prior authorization checks, detailed state exceptions, optional rewards and non-marketplace workflows need additional evidence or adapter work before full calculator replacement. No new payment, tobacco or eligibility assumptions were added for unknown terms. The goal of complete feature parity with every existing UI workflow remains open.
+Review the [discrepancy register](conformance/DISCREPANCIES.md) before widening exposure. Continue to require explicit service order, tier, coverage and price inputs wherever the release cannot establish them. Exact plan and provider joins, product-level formulary interpretation, automated facility fee discovery, referral and prior authorization checks, detailed state exceptions, optional rewards and non-marketplace workflows need additional evidence or adapter work before full calculator replacement. No new payment, tobacco or eligibility assumptions were added for unknown terms. The goal of complete feature parity with every existing UI workflow remains open.
 
 Keep comparisons local. The opt-in browser panel creates no additional saved household fields or shared URLs. MCP preview requires offline mode. Treat any exported results and request JSON as sensitive. The source data and attribution rules are in the [dataset guide](../docs/rates-dataset.md). BenefitPredict labels and structure use CC BY 4.0. Underlying materials retain their own terms. CPT is a registered trademark of the American Medical Association.
 

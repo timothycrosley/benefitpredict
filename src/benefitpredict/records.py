@@ -93,3 +93,4 @@ class Charge(TypedDict, total=False):
     provenance: dict[str, Any] | None
     uncovered: bool
     estimated_rule: bool
+    hospital: dict[str, Any]

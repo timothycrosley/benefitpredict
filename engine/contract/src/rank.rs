@@ -31,12 +31,16 @@ struct Market {
     care: Vec<Event>,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Event {
     pub service: String,
     #[serde(default)]
     pub insulin: bool,
+    #[serde(default)]
+    pub uncovered: bool,
+    pub cash_cents: Option<u64>,
+    pub facility_cents: Option<u64>,
     #[serde(default)]
     pub member: usize,
     pub allowed_cents: Option<u64>,
@@ -184,7 +188,34 @@ pub(super) fn execute(operation: &str, input: Value) -> Result<Value> {
     }
     let mut count = 0;
     for e in &m.care {
-        count += usize::from(e.count);
+        count += usize::from(e.count) * if e.facility_cents.is_some() { 2 } else { 1 };
+        if let Some(fee) = e.facility_cents {
+            checked(fee)?;
+            if m.state != "WA"
+                || !matches!(
+                    e.service.as_str(),
+                    "lab" | "imaging" | "xray" | "surgery" | "er"
+                )
+                || e.uncovered
+            {
+                return Err(invalid(
+                    "A bundled facility amount requires a supported Washington service",
+                ));
+            }
+        }
+        if let Some(n) = e.cash_cents {
+            checked(n)?;
+            if !e.uncovered {
+                return Err(invalid(
+                    "Cash alternative requires confirmed uncovered care",
+                ));
+            }
+        }
+        if e.uncovered && (e.insulin || e.allowed_cents.is_none()) {
+            return Err(invalid(
+                "Uncovered care requires a confirmed charge and no covered drug override",
+            ));
+        }
         if e.insulin
             && (m.state != "WA"
                 || e.days != 1

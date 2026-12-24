@@ -190,6 +190,14 @@ class PricingTests(unittest.TestCase):
         care = bp.Care(events=[bp.Claim("rx2", allowed=180, insulin=True, count=2)])
         quote = self.wa.estimate("a", self.household, care, year=2027)
         self.assertEqual(quote.care, Decimal("70.00"))
+        cash = bp.Care(events=[bp.Claim("rx2", allowed=180, uncovered=True, cash=25)])
+        excluded = self.wa.estimate("a", self.household, cash, year=2027)
+        self.assertEqual(excluded.care, Decimal("25.00"))
+        self.assertTrue(excluded.breakdown[0]["uncovered"])
+        self.assertIsNone(excluded.worst_case)
+        self.assertEqual(
+            bp.Claim("lab", 100, facility=225)._wire()["facility_cents"], 22500
+        )
         self.assertEqual(quote.breakdown[0]["rule"]["insulin_cap_cents"], 3500)
         with self.assertRaises(bp.EngineError) as caught:
             self.al.rank_plans(

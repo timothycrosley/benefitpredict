@@ -23,6 +23,9 @@ export interface CareEvent {
   allowedCents?: number;
   /** Confirmed covered Washington insulin, one fill per occurrence with an explicit pharmacy tier. */
   insulin?: boolean;
+  uncovered?: boolean;
+  cashCents?: number;
+  facilityCents?: number;
   provenance?: Metadata;
 }
 export type Care = readonly CareEvent[] | Readonly<Record<string, number>>;
@@ -53,6 +56,7 @@ export interface ClaimLine {
   payment?: Payment;
   uncovered?: boolean;
   estimated_rule?: boolean;
+  hospital?: { treatment: string; base_cents: number; facility_cents: number };
   owe_cents: number;
   member_remaining: Metadata;
   family_remaining?: Metadata;

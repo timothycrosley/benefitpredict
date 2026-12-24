@@ -190,49 +190,93 @@ pub(super) fn price(
             } else {
                 &source["provenance"]
             };
+            // Match WA visit ordering. A filed hospital override uses
+            // the greater charge once. Otherwise post both components in
+            // order for EACH occurrence before repeating the visit.
+            let mut primary = amount;
+            let mut extra = None;
+            let mut hospital = None;
+            if let Some(fee) = e.facility_cents {
+                let treatment = if e.service == "er" {
+                    primary = checked(amount + fee)?;
+                    "combined_er"
+                } else if b["hospital"][&e.service].is_object() {
+                    primary = amount.max(fee);
+                    "hospital_override"
+                } else {
+                    let line = Event {
+                        service: "facility".into(),
+                        code: None,
+                        facility_cents: None,
+                        allowed_cents: Some(fee),
+                        ..e.clone()
+                    };
+                    extra = Some((line, fee));
+                    "separate_facility"
+                };
+                hospital =
+                    Some(json!({"treatment":treatment,"base_cents":amount,"facility_cents":fee}));
+            }
             for occurrence in 0..e.count {
-                let c = &mut counters[i];
-                let (terms, rule, service) = if wa {
-                    rules::washington(b, e, c, Cents(amount))?
-                } else {
-                    rules::national(b, d, e, c, &mut visits_left)?
-                };
-                let mut entry = json!({"event":index,"occurrence":occurrence,"member":i,"service":service,"code":e.code,"rule":rule,"allowed_cents":amount,"provenance":provenance});
-                if wa
-                    && b["assumed"]
-                        .as_array()
-                        .is_some_and(|a| a.iter().any(|s| s == service))
+                for (e, amount, is_fee) in std::iter::once((e, primary, false))
+                    .chain(extra.as_ref().map(|(line, n)| (line, *n, true)))
                 {
-                    entry["estimated_rule"] = json!(true);
-                }
-                let owed = if let Some(t) = terms {
-                    let paid = apply_covered(&mut people[i], &mut group, Cents(amount), t)
-                        .map_err(|e| match e {
-                            ClaimError::MissingLimit => {
-                                issue("missing_limit", "Missing spending limit")
-                            }
-                            ClaimError::MissingDeductible => {
-                                issue("missing_deductible", "Missing deductible")
-                            }
-                            ClaimError::InvalidBenefit => error(),
-                        })?;
-                    let s = paid.split;
-                    if let Some(cap) = c.caps.get_mut(service) {
-                        cap.0 -= s.owe.0 - s.deductible.0
+                    let c = &mut counters[i];
+                    let (terms, rule, service) = if e.uncovered {
+                        (
+                            None,
+                            json!({"uncovered":true,"cash_cents":e.cash_cents}),
+                            e.service.as_str(),
+                        )
+                    } else if wa {
+                        rules::washington(b, e, c, Cents(amount))?
+                    } else {
+                        rules::national(b, d, e, c, &mut visits_left)?
+                    };
+                    let mut entry = json!({"event":index,"occurrence":occurrence,"member":i,"service":service,"code":e.code,"rule":rule,"allowed_cents":amount,"provenance":provenance});
+                    if let Some(info) = &hospital {
+                        entry["hospital"] = info.clone();
+                        if is_fee {
+                            entry["provenance"] = json!({"source":"explicit_facility"})
+                        }
                     }
-                    entry["payment"] = json!({"deductible_cents":s.deductible.0,"deductible_credit_cents":paid.deductible_credit.0,"copay_cents":s.copay.0,"coinsurance_cents":s.coinsurance.0,"plan_pays_cents":s.plan_pays.0,"limited":s.limited});
-                    s.owe.0
-                } else {
-                    entry["uncovered"] = json!(true);
-                    amount
-                };
-                entry["owe_cents"] = json!(owed);
-                entry["member_remaining"] = remaining(people[i]);
-                if family {
-                    entry["family_remaining"] = remaining(group)
+                    if wa
+                        && !e.uncovered
+                        && b["assumed"]
+                            .as_array()
+                            .is_some_and(|a| a.iter().any(|s| s == service))
+                    {
+                        entry["estimated_rule"] = json!(true);
+                    }
+                    let owed = if let Some(t) = terms {
+                        let paid = apply_covered(&mut people[i], &mut group, Cents(amount), t)
+                            .map_err(|e| match e {
+                                ClaimError::MissingLimit => {
+                                    issue("missing_limit", "Missing spending limit")
+                                }
+                                ClaimError::MissingDeductible => {
+                                    issue("missing_deductible", "Missing deductible")
+                                }
+                                ClaimError::InvalidBenefit => error(),
+                            })?;
+                        let s = paid.split;
+                        if let Some(cap) = c.caps.get_mut(service) {
+                            cap.0 -= s.owe.0 - s.deductible.0
+                        }
+                        entry["payment"] = json!({"deductible_cents":s.deductible.0,"deductible_credit_cents":paid.deductible_credit.0,"copay_cents":s.copay.0,"coinsurance_cents":s.coinsurance.0,"plan_pays_cents":s.plan_pays.0,"limited":s.limited});
+                        s.owe.0
+                    } else {
+                        entry["uncovered"] = json!(true);
+                        amount.min(e.cash_cents.unwrap_or(amount))
+                    };
+                    entry["owe_cents"] = json!(owed);
+                    entry["member_remaining"] = remaining(people[i]);
+                    if family {
+                        entry["family_remaining"] = remaining(group)
+                    }
+                    breakdown.push(entry);
+                    total = checked(total + owed)?;
                 }
-                breakdown.push(entry);
-                total = checked(total + owed)?;
             }
         }
         Ok(total)

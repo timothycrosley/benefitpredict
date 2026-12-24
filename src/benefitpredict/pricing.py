@@ -139,6 +139,9 @@ class Claim:
     role: str | None = None
     modifier: str | None = None
     insulin: bool = False
+    uncovered: bool = False
+    cash: Money | None = None
+    facility: Money | None = None
 
     def _wire(self) -> Record:
         if (
@@ -148,6 +151,8 @@ class Claim:
             or self.count is None
         ):
             raise ValueError("Supply service, member, days and count")
+        if type(self.uncovered) is not bool:
+            raise ValueError("Use a boolean to confirm uncovered care")
         if type(self.insulin) is not bool:
             raise ValueError("Use a boolean to confirm insulin coverage")
         if self.code is not None and (
@@ -179,6 +184,9 @@ class Claim:
             days=self.days,
             code=self.code,
             insulin=self.insulin or None,
+            uncovered=self.uncovered or None,
+            cash_cents=_cents(self.cash),
+            facility_cents=_cents(self.facility),
             allowed_cents=_cents(self.allowed),
             provenance=_present(
                 provider_id=self.provider_id,

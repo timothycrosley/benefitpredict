@@ -53,7 +53,7 @@ for (const [state, county, zip] of [['DC','11001'], ['TX','48201','77002'], ['CA
 
 // Explicit confirmed tiers only, against live reference claims. Prices are
 // arbitrary test inputs and never inferred from a named drug.
-import { claim, newYear } from '../../../site/wa/king/engine.js';
+import { claim, newYear, visit } from '../../../site/wa/king/engine.js';
 
 const location = { county: 'King', year: 2027, ages: [34] };
 const king = localPlans(snapshot, location);
@@ -97,3 +97,23 @@ assert.equal(longStay.breakdown[0].rule.charged_days,3);
 const assumed = wa.estimate({...dailyLocation,planId:'49831WA1940001',
   care:[{service:'virtual', allowedCents:20000}]});
 assert.equal(assumed.breakdown[0].estimated_rule,true);
+
+// Check the order of professional and facility charges and the WA hospital override.
+let visits = 0;
+for (const service of ['lab','imaging','surgery','xray','er']) {
+  const care = [{service, allowedCents:12000, facilityCents:94000, count:2},
+    {service:'rx1', allowedCents:20000, uncovered:true, cashCents:3200}];
+  for (const quote of wa.rankPlans({...location,care})) {
+    const b = king.plans.find(p=>p.id===quote.id).benefits;
+    const ledger = newYear(b);
+    const lines = () => service === 'er'
+      ? visit(b,ledger,{benefit:service,facility:'er'},120,940)
+      : visit(b,ledger,{benefit:service},120,0,940);
+    const reference = [...lines(), ...lines(), ...visit(b,ledger,{benefit:'rx1',uncovered:true,cash:32},200)];
+    assert.deepEqual(quote.breakdown.map(q=>q.owe_cents),reference.map(q=>Math.round(q.owe*100)),quote.id+' '+service);
+    assert.equal(quote.worst_case_cents,null);
+    assert.equal(quote.breakdown.at(-1).uncovered,true);
+    visits++;
+  }
+}
+console.log('Hospital and uncovered sequences',visits);

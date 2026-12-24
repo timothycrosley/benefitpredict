@@ -29,11 +29,11 @@ function events(care = []) {
   const list = Array.isArray(care) ? care
     : Object.entries(record(care, 'care')).map(([service, count]) => ({ service, count }));
   return list.map(item => {
-    const { service, count, days, member, code, allowedCents, insulin, provenance, ...other } = record(item, 'care event');
+    const { service, count, days, member, code, allowedCents, insulin, provenance, uncovered, cashCents, facilityCents, ...other } = record(item, 'care event');
     ensure(!Object.keys(other).length, 'Unknown event option');
     return {
       service: service === 'primaryCare' ? 'pcp' : service, member, count, days, code,
-      allowed_cents: allowedCents, insulin, provenance,
+      allowed_cents: allowedCents, uncovered, cash_cents: cashCents, facility_cents: facilityCents, insulin, provenance,
     };
   });
 }

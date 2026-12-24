@@ -151,3 +151,35 @@ fn conflicting_price_metadata_and_subcent_rules() {
     m["plans"][0]["benefits"]["rules"]["rx1"]["copay"] = json!(1e-8);
     assert_eq!(call("rank_plans", &m)["result"][0]["status"], "incomplete");
 }
+
+#[test]
+fn hospital_components_and_uncovered_cash() {
+    let mut m = market();
+    m["household"] = json!({"ages":[31]});
+    m["plans"][0]["benefits"] = json!({"oop_max":500,"deductible":200,"rules":{
+ "imaging":{"copay":15,"ded":false},"facility":{"copay":50,"ded":false},
+ "lab":{"copay":10,"ded":false},"er":{"coins":0.1,"ded":false}},
+ "hospital":{"lab":{"coins":0.5,"ded":false}}});
+    m["care"] = json!([
+ {"service":"imaging","allowed_cents":3000,"facility_cents":8000,"count":2},
+ {"service":"lab","allowed_cents":2000,"facility_cents":16000},
+ {"service":"er","allowed_cents":40000,"facility_cents":10000},
+ {"service":"prescription","allowed_cents":30000,"uncovered":true,"cash_cents":10000}]);
+    let result = call("rank_plans", &m);
+    let q = &result["result"][0];
+    let entries = q["breakdown"].as_array().unwrap();
+    let charges: Vec<_> = entries
+        .iter()
+        .map(|x| x["owe_cents"].as_u64().unwrap())
+        .collect();
+    assert_eq!(charges, [1500, 5000, 1500, 5000, 8000, 5000, 10000]);
+    assert_eq!(q["care_cents"], 36000);
+    assert_eq!(q["worst_case_cents"], Value::Null);
+    assert_eq!(entries[6]["member_remaining"]["room_cents"], json!([24000]));
+    assert_eq!(
+        entries[6]["member_remaining"]["deductible_cents"],
+        json!([20000])
+    );
+    m["care"][3]["uncovered"] = json!(false);
+    assert_eq!(call("rank_plans", &m)["error"]["code"], "invalid_input");
+}

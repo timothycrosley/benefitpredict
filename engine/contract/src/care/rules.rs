@@ -54,7 +54,11 @@ pub(super) fn washington<'a>(
             ));
         }
     }
-    let rule = &b["rules"][row];
+    let rule = if e.facility_cents.is_some() && b["hospital"][row].is_object() && row != "er" {
+        &b["hospital"][row]
+    } else {
+        &b["rules"][row]
+    };
     let benefit = match (rule.get("copay"), rule.get("coins")) {
         (Some(n), None) => Benefit::Copay {
             daily: dollars(n).ok_or_else(error)?,
