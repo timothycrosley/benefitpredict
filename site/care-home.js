@@ -1,12 +1,12 @@
 import { appendNames, providerLabel } from './us/workplace/providers.js?v=9ac71c2867';
-import { directory, supplement, combinedTables, networkChoices, officeRows, localSummary } from './care-pool.js?v=104355f557';
+import { directory, supplement, combinedTables, networkChoices, officeRows, localSummary } from './care-pool.js?v=aae647c804';
 import { localComparison } from './care-comparison.js?v=d23ea7a0d8';
 import { benefitKey, planShare } from './care-share.js?v=b58a8d1537';
 import { priceTypes, selectRanges, unusualRate } from './care-groups.js?v=ea0366f311';
 import { planPicker, matchingAreas } from './care-plans.js?v=000919659e';
 import { careVocabulary } from './care-vocabulary.js?v=d97bec81f4';
-import { priceView } from './care-map.js?v=f7d37a3a8f';
-import { catalog, county, households, label, ranges, unpack } from './care-rates.js?v=b4d8a2abdc';
+import { priceView } from './care-map.js?v=8d218fb76f';
+import { catalog, county, households, label, ranges, unpack } from './care-rates.js?v=4547f15209';
 
 const $ = id => document.getElementById(id);
 const money = value => value.toLocaleString('en-US', {style:'currency', currency:'USD',

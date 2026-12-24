@@ -41,8 +41,16 @@ def manifest(site):
     return "us-static-" + hashlib.sha256(raw).hexdigest(), raw
 
 
+def pinned(name):
+    return name in ("us/index.html", "index.html") or bool(re.fullmatch(r"wa/[a-z-]+/index.html", name))
+
+
 def template(site, version, name="us/index.html"):
     page = (site / name).read_bytes()
+    if name.startswith("wa/"):
+        if b'<body id="home"' not in page:
+            return page
+        return page.replace(b'<body id="home"', f'<body id="home" data-us-release="{version}"'.encode(), 1)
     body = BODY if name == "us/index.html" else b"<body>"
     if page.count(body) != 1:
         raise ValueError("Cannot pin the national calculator release")
@@ -56,7 +64,7 @@ def stage(site, output, version, raw):
     for name in files(site):
         target = (release if REMOTE.fullmatch(name) else output / "pages") / name
         target.parent.mkdir(parents=True, exist_ok=True)
-        if name in ("us/index.html", "index.html"):
+        if pinned(name):
             target.write_bytes(template(site, version, name))
         else:
             shutil.copyfile(site / name, target)
@@ -77,7 +85,7 @@ def verify(site, output, version, raw):
         raise ValueError("R2 manifest or object mismatch")
     total = 0
     for name in files(pages):
-        expected = template(site, version, name) if name in ("us/index.html", "index.html") else (site / name).read_bytes()
+        expected = template(site, version, name) if pinned(name) else (site / name).read_bytes()
         if (pages / name).read_bytes() != expected:
             raise ValueError(f"Pages content mismatch: {name}")
         total += len(expected)

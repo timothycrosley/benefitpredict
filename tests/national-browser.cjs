@@ -31,6 +31,13 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
       });
       assert.deepEqual(problems, [0]);
     };
+    async function selectPantoprazole20() {
+      await page.locator('#drugChoices button').filter({ hasText: 'pantoprazole Delayed Release Oral Tablet · All strengths' }).first().click();
+      // Check the requested product wherever plan rules differ by strength.
+      if (await page.locator('#rxStrength').count()) {
+        await page.selectOption('#rxStrength', { label: 'pantoprazole 20 MG Delayed Release Oral Tablet' });
+      }
+    }
     async function openFilters() {
       if (await page.isHidden('#filters-drawer')) await page.click('#toggle-filters');
       assert.equal(await page.getAttribute('#toggle-filters', 'aria-expanded'), 'true');
@@ -1016,11 +1023,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     assert.match(await page.textContent('#drugStatus'), /2027 drug/);
     const jeffRx = page.locator('#drugPlans article').filter({ hasText: '19702PA0010005' });
     await page.fill('#drug', 'pantoprazole 20mg');
-    await page
-      .locator('#drugChoices button')
-      .filter({ hasText: 'pantoprazole Delayed Release Oral Tablet · All strengths' })
-      .first()
-      .click();
+    await selectPantoprazole20();
     await page.fill('#rxPrice', '73');
     assert.match(
       await jeffRx.textContent(),
@@ -1130,11 +1133,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.waitForSelector('#drug:enabled');
     const ghpPlan = page.locator('#drugPlans article').filter({ hasText: '22444PA0010035' });
     await page.fill('#drug', 'pantoprazole 20mg');
-    await page
-      .locator('#drugChoices button')
-      .filter({ hasText: 'pantoprazole Delayed Release Oral Tablet · All strengths' })
-      .first()
-      .click();
+    await selectPantoprazole20();
     await page.fill('#rxPrice', '73');
     assert.match(await ghpPlan.textContent(), /Tier 3.*First fill · \$15.00/s);
     assert.doesNotMatch(await ghpPlan.textContent(), /Preapproval required/);
@@ -1262,11 +1261,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await mode('medicines');
     await page.waitForSelector('#drug:enabled');
     await page.fill('#drug', 'pantoprazole 20mg');
-    await page
-      .locator('#drugChoices button')
-      .filter({ hasText: 'pantoprazole Delayed Release Oral Tablet · All strengths' })
-      .first()
-      .click();
+    await selectPantoprazole20();
     const mdCare = page.locator('#drugPlans article').filter({ hasText: '28137MD0370016' });
     await page.fill('#rxPrice', '100');
     assert.match(await mdCare.textContent(), /Tier 1 · Generic.*First fill · \$20[.]00/);
@@ -1357,10 +1352,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.fill('#drug', 'pantoprazole 20mg');
     await page.waitForSelector('#drugChoices button');
     assert.doesNotMatch(await page.textContent('#drugChoices'), /40 MG/i);
-    await page
-      .locator('#drugChoices button')
-      .filter({ hasText: 'pantoprazole Delayed Release Oral Tablet · All strengths' })
-      .click();
+    await selectPantoprazole20();
     await page.waitForSelector('#rxUnits');
     assert.match(await page.textContent('#drugPlans'), /One-month retail cost sharing/);
     await audit();
@@ -1475,10 +1467,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await mode('medicines');
     await page.waitForSelector('#drug:enabled');
     await page.fill('#drug', 'pantoprazole 20mg');
-    await page
-      .locator('#drugChoices button')
-      .filter({ hasText: 'pantoprazole Delayed Release Oral Tablet · All strengths' })
-      .click();
+    await selectPantoprazole20();
     await page.waitForSelector('#rxTierRxCore');
     const selectRx = page.locator('#drugPlans article').filter({ hasText: '26002ID0010068' });
     assert.match(await selectRx.textContent(), /Possible first fill/);
@@ -1506,7 +1495,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.fill('#drug', 'lisinopril 10mg');
     assert.equal(
       await page.locator('#drugChoices button').first().textContent(),
-      'lisinopril 10 MG Oral Tablet',
+      'lisinopril Oral Tablet · All strengths',
     );
     await page
       .locator('#drugChoices button')
@@ -1549,11 +1538,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await mode('medicines');
     await page.waitForSelector('#drug:enabled');
     await page.fill('#drug', 'pantoprazole 20mg');
-    await page
-      .locator('#drugChoices button')
-      .filter({ hasText: 'pantoprazole Delayed Release Oral Tablet · All strengths' })
-      .first()
-      .click();
+    await selectPantoprazole20();
     const nyDrug = page.locator('#drugPlans article').filter({ hasText: '54235NY0010001' });
     assert.match(
       await nyDrug.textContent(),
@@ -1614,11 +1599,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await mode('medicines');
     await page.waitForSelector('#drug:enabled');
     await page.fill('#drug', 'pantoprazole 20mg');
-    await page
-      .locator('#drugChoices button')
-      .filter({ hasText: /pantoprazole Delayed Release/i })
-      .first()
-      .click();
+    await selectPantoprazole20();
     const vtRx = page.locator('#drugPlans article').filter({ hasText: 'VT27-22' });
     assert.match(await vtRx.textContent(), /Tier 1.*Quantity limit.*60 tabs.*[$]10/);
     assert.equal(
@@ -1769,10 +1750,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await mode('medicines');
     await page.waitForSelector('#drug:enabled');
     await page.fill('#drug', 'pantoprazole 20mg');
-    await page
-      .locator('#drugChoices button')
-      .filter({ hasText: '20 MG Delayed Release Oral Tablet' })
-      .click();
+    await selectPantoprazole20();
     assert.match(await page.textContent('#drugPlans'), /QLC .*4 tabs\/day/);
     assert.match(await page.textContent('#drugPlans'), /Preapproval and step therapy unknown/);
     assert.match(await page.textContent('#drugPlans'), /First-fill estimate available/);
@@ -1856,11 +1834,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await mode('medicines');
     await page.waitForSelector('#drug:enabled');
     await page.fill('#drug', 'pantoprazole 20mg');
-    await page
-      .locator('#drugChoices button')
-      .filter({ hasText: 'pantoprazole Delayed Release Oral Tablet · All strengths' })
-      .first()
-      .click();
+    await selectPantoprazole20();
     const ncBronze = page.locator('#drugPlans article').filter({ hasText: '11512NC0060059' });
     assert.match(await ncBronze.textContent(), /Listed · tier unspecified.*All five tiers/);
     assert.match(await ncBronze.textContent(), /Essential Q \(D\)/);
@@ -1921,11 +1895,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await mode('medicines');
     await page.waitForSelector('#drug:enabled');
     await page.fill('#drug', 'pantoprazole 20mg');
-    await page
-      .locator('#drugChoices button')
-      .filter({ hasText: 'pantoprazole Delayed Release Oral Tablet · All strengths' })
-      .first()
-      .click();
+    await selectPantoprazole20();
     for (const [id, charge] of [
       ['19636LA0220005', '$15 after deductible'],
       ['19636LA0220012', '40% after deductible'],
@@ -1974,11 +1944,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await mode('medicines');
     await page.waitForSelector('#drug:enabled');
     await page.fill('#drug', 'pantoprazole 20mg');
-    await page
-      .locator('#drugChoices button')
-      .filter({ hasText: '20 MG Delayed Release Oral Tablet' })
-      .first()
-      .click();
+    await selectPantoprazole20();
     await page.fill('#rxPrice', '100');
     const fhcpDrug = page.locator('#drugPlans article').filter({ hasText: '56503FL3480008' });
     assert.ok(await fhcpDrug.locator('a.pharmacyFinder').count());
@@ -1990,11 +1956,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await mode('medicines');
     await page.waitForSelector('#drug:enabled');
     await page.fill('#drug', 'pantoprazole 20mg');
-    await page
-      .locator('#drugChoices button')
-      .filter({ hasText: '20 MG Delayed Release Oral Tablet' })
-      .first()
-      .click();
+    await selectPantoprazole20();
     await page.fill('#rxPrice', '100');
     const ohioDrug = page.locator('#drugPlans article').filter({ hasText: '80627OH0250005' });
     assert.match(await ohioDrug.textContent(), /Tier 1B.*30-day retail prices.*First fill · .20.00/);
@@ -2016,11 +1978,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     assert.match(await nhFour.textContent(), /Tier 1.*Core NH 4-tier.*First fill · .15.00/);
     assert.ok(await nhFive.locator('a[href$="HPHC-NH-5T-Comprehensive.pdf#page=4"]').count());
     await page.fill('#drug', 'pantoprazole 20mg');
-    await page
-      .locator('#drugChoices button')
-      .filter({ hasText: '20 MG Delayed Release Oral Tablet' })
-      .first()
-      .click();
+    await selectPantoprazole20();
     await page.fill('#rxPrice', '100');
     const clarity = page.locator('#drugPlans article').filter({ hasText: '13219NH0010001' });
     assert.match(await clarity.textContent(), /Tier 2.*Quantity limit.*1 per 1 day.*First fill · .30.00/);
@@ -2030,11 +1988,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await mode('medicines');
     await page.waitForSelector('#drug:enabled');
     await page.fill('#drug', 'pantoprazole 20mg');
-    await page
-      .locator('#drugChoices button')
-      .filter({ hasText: '20 MG Delayed Release Oral Tablet' })
-      .first()
-      .click();
+    await selectPantoprazole20();
     await page.fill('#rxPrice', '100');
     const tierPlan = page.locator('#drugPlans article').filter({ hasText: '79475WI0550102' });
     assert.match(
@@ -2264,11 +2218,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await mode('medicines');
     await page.waitForSelector('#drug:enabled');
     await page.fill('#drug', 'pantoprazole 20mg');
-    await page
-      .locator('#drugChoices button')
-      .filter({ hasText: 'pantoprazole Delayed Release Oral Tablet · All strengths' })
-      .first()
-      .click();
+    await selectPantoprazole20();
     await page.fill('#rxPrice', '100');
     const kyPlan = page.locator('#drugPlans article').filter({ hasText: '72001KY0020003' });
     assert.match(
@@ -2352,11 +2302,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.waitForSelector('#drug:enabled');
     assert.match(await page.textContent('#drugStatus'), /2026 drug/);
     await page.fill('#drug', 'pantoprazole 20mg');
-    await page
-      .locator('#drugChoices button')
-      .filter({ hasText: 'pantoprazole Delayed Release Oral Tablet · All strengths' })
-      .first()
-      .click();
+    await selectPantoprazole20();
     const nm = page.locator('#drugPlans article').filter({ hasText: '75605NM0390072' });
     assert.match(await nm.textContent(), /PREFERRED-GENERIC.*Quantity limit/);
     await page.fill('#rxPrice', '100');
@@ -2666,11 +2612,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
       await mode('medicines');
       await page.waitForSelector('#drug:enabled');
       await page.fill('#drug', 'pantoprazole 20mg');
-      await page
-        .locator('#drugChoices button')
-        .filter({ hasText: 'pantoprazole Delayed Release Oral Tablet · All strengths' })
-        .first()
-        .click();
+      await selectPantoprazole20();
       await page.fill('#rxPrice', '100');
       const wellmarkDrug = page.locator('#drugPlans article').filter({ hasText: planId });
       assert.ok((await wellmarkDrug.textContent()).includes('First fill · ' + price));
@@ -2704,11 +2646,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await mode('medicines');
     await page.waitForSelector('#drug:enabled');
     await page.fill('#drug', 'pantoprazole 20mg');
-    await page
-      .locator('#drugChoices button')
-      .filter({ hasText: '20 MG Delayed Release Oral Tablet' })
-      .first()
-      .click();
+    await selectPantoprazole20();
     await page.fill('#rxPrice', '100');
     const medicaDrug = page.locator('#drugPlans article').filter({ hasText: '73751ND0140029' });
     assert.match(

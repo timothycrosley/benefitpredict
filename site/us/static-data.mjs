@@ -1,10 +1,9 @@
 // The Pages build pins a release on the calculator body. County entry
 // points reuse that body. A plain checkout keeps its bundled files.
-export function staticURL(path) {
+export function staticURL(path, release = globalThis.document?.body?.dataset.usRelease) {
   if (!/^(basemaps|places|rx|data|prices)\/(?:[\w-]+\/)*[\w-]+\.json$/.test(path)) {
     throw Error('Invalid public data path');
   }
-  const release = globalThis.document?.body?.dataset.usRelease;
   if (!release || path === 'data/states.json') return './' + path;
   if (!/^us-static-[a-f0-9]{64}$/.test(release)) throw Error('Invalid data release');
   const local = ['127.0.0.1', 'localhost'].includes(location.hostname);

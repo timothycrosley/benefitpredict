@@ -1,7 +1,7 @@
 import { placeRow } from '../app/directory.js?v=3d8dafae8a';
-import { clinicCatalog } from './rates.js?v=32b9123861';
-import { priceMap } from './price-map.js?v=9deb24a213';
-import { distanceFilter, distanceLabel } from './distance.mjs?v=ecc22de711';
+import { clinicCatalog } from './rates.js?v=579407e850';
+import { priceMap } from './price-map.js?v=9981ae6f5f';
+import { distanceFilter, distanceLabel } from './distance.mjs?v=44ca4f2e38';
 
 const get = (id) => document.getElementById('clinic' + id);
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });

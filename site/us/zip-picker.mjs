@@ -1,4 +1,4 @@
-import { staticData } from './static-data.mjs?v=723789dc03';
+import { staticData } from './static-data.mjs?v=d024747df9';
 // Plan service areas can be narrower than rating areas. Census ZIP areas
 // help with discovery only, and never decide whether a typed ZIP is accepted.
 export function zipSuggestions(plans, area, centers = {}) {

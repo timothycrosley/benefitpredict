@@ -2,17 +2,17 @@
 
 Using the December 9, 2026 catalog, generic pantoprazole 20 mg and 40 mg move from $11.28 and $11.13 to $11.20 for 30 tablets. The original estimates use $0.04262 and $0.03760 per tablet. The pilot uses their midpoint, $0.04011, then adds the same $10 dispensing fee.
 
-The pilot takes the median unit price across available strengths, weighting each RxNorm product equally. Only single-ingredient tablets and capsules with multiple matching strengths qualify. Brand, release, form and measurement unit stay separate. Exact product selection still determines formulary rules and cash offers. Washington keeps its configured quantities and only uses the pilot when the survey date and original fill price match. Missing catalog or identity data leaves Washington prices unchanged.
+## Hybrid pricing
 
-## Hybrid pilot with a 10% cutoff
+For each eligible family, compare the lowest and highest displayed prices for 30 pills, including the $10 fee. Offer separate strengths for a difference of **at least 10% of the lower price or at least $10**. Both boundaries are inclusive. The test stays fixed when the user edits quantity. Brand, formulation, release and measurement unit stay separate. Only single-ingredient tablets and capsules qualify.
 
-For each eligible family, compare the highest and lowest displayed prices for 30 pills, including the $10 fee. Compare in cents so a gap of exactly 10% of the lower price qualifies. The threshold stays fixed when the user edits quantity. “All strengths” uses the median unit cost. At or above the cutoff the user can also select individual listed strengths at their original prices.
+“All strengths” comes first and uses the median unit cost. Exact selections use the original product price. Keep exact options when coverage differs, a list is incomplete, or Washington has strength-specific cash offers. A shared tier can include different quantity limits. Users can check the exact restrictions by selecting their strength.
 
-Of 669 groups, 444 keep individual choices and 225 combine. Across the 646 products in the combined groups, the median absolute change for 30 pills is $0.26. A percentage cutoff can still hide large dollar differences. Ingrezza 40 mg moves from $8,127.59 to $8,764.46.
+Of 669 national groups, 456 qualify for separate prices and 213 fall below both cutoffs. Across the 609 products in those 213 groups the median absolute change for 30 pills is $0.24. Local formulary differences can expose additional choices. Ingrezza and Absorica now qualify for separate prices.
 
-The King County comparison covers 62 eligible products across 52 plans, with a median absolute annual change of $0.24. None of those 3,224 comparisons changed by $100 or more. These figures only measure the combined groups. Choosing the median for a high-spread group can still change the estimate substantially.
+Washington preserves its exact entries and only offers an aggregate for multiple comparable local listings. The King County catalog contains two such groups, generic pantoprazole and branded Protonix. The four products across 52 plans give 208 comparisons of 12 fills alone with no substitution. The median absolute annual difference is $10.20 overall and $0.84 for the generic. These simulations compare the combined estimate with exact selections, without claims or pharmacy quotes to determine accuracy.
 
-National search uses the original product names as aliases. Shared listings show common tiers where available and flag possible restrictions. The Washington picker combines matching local entries with equal quantities. It marks conflicting coverage as uncertain and omits strength-specific cash offers for the combined entry. The coverage directory and existing exact records remain available. Products without comparable prices retain their existing behavior.
+The Pages build pins the national release on Washington county pages. The offline download includes its catalog and module dependencies. If the catalog is unavailable, matching local entries can still supply the combined ID and a median of their rounded fill prices. This fallback may differ by a cent from the median calculated before rounding.
 
 ## Original experiment without a cutoff
 

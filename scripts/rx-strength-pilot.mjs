@@ -39,13 +39,13 @@ if (process.argv[2]) {
   const pilot = structuredClone(drugs);
   applyWashingtonPrices(pilot, load('rx-identity'), source);
   const monthly = [], annual = [], pantoprazole = [];
-  for (const [i, drug] of pilot.entries()) {
-    if (drug.combined || !drug.strengthCount) continue;
-    const selected = drug.groupedUnder ? pilot.find(d => d.id === drug.groupedUnder) : drug;
-    monthly.push([drugs[i].price, drug.price, drug.name]);
+  for (const drug of drugs) {
+    const selected = pilot.find(d => d.memberIds?.includes(drug.id));
+    if (!selected) continue;
+    monthly.push([drug.price, selected.price, drug.name]);
     for (const plan of plans) {
       const run = item => simulate(plan, designs[plan.design], [{ item, qty: 12 }], { swap: false }).owe;
-      const row = [run(drugs[i]), run(selected), drug.name];
+      const row = [run(drug), run(selected), drug.name];
       annual.push(row);
       if (drug.name.startsWith('Pantoprazole ')) pantoprazole.push(row);
     }

@@ -1,4 +1,4 @@
-import { staticData } from './static-data.mjs?v=723789dc03';
+import { staticData } from './static-data.mjs?v=d024747df9';
 import { distanceFields } from '../app/directory.js?v=3d8dafae8a';
 
 // ZIP centers are estimates. Never send a typed ZIP or a search term to a server.

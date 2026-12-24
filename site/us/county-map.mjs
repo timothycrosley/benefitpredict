@@ -1,4 +1,4 @@
-import { staticData } from './static-data.mjs?v=723789dc03';
+import { staticData } from './static-data.mjs?v=d024747df9';
 // Both directory and price maps use the same local Census layers. Never send
 // a ZIP, provider query or selected point to an external tile service.
 const backgrounds = new Map();

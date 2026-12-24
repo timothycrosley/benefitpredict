@@ -15,13 +15,15 @@ def candidate():
         output = Path(directory) / "candidate"
         for name in (
             "basemaps/06037.json", "places/06037/index.json", "places/groups.mjs",
-            "rx/2027/RI.json", "rx/tiers.mjs", "prices/index.json", "data/states.json", "data/RI.json",
+            "rx/2027/RI.json", "rx/products.json", "rx/tiers.mjs", "prices/index.json", "data/states.json", "data/RI.json",
         ):
             target = site / "us" / name
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(b"{}")
         (site / "index.html").write_bytes(b"<body>")
         (site / "us/index.html").write_bytes(split.BODY)
+        (site / "wa/king").mkdir(parents=True)
+        (site / "wa/king/index.html").write_bytes(b'<body id="home" data-county="King">')
         version, raw = split.manifest(site)
         split.stage(site, output, version, raw)
         yield site, output, version, raw
@@ -34,6 +36,11 @@ def test_split_keeps_modules_and_legacy_prices(candidate):
     pages = output / "pages/us"
     assert version in (pages / "index.html").read_text()
     assert version in (pages.parent / "index.html").read_text()
+    county = (pages.parent / "wa/king/index.html").read_text()
+    assert f'data-us-release="{version}"' in county
+    assert 'data-county="King"' in county
+    assert not (pages / "rx/products.json").exists()
+    assert (output / "r2/releases" / version / "us/rx/products.json").is_file()
     for name in ["places/groups.mjs", "rx/tiers.mjs", "data/states.json"]:
         assert (pages / name).is_file()
     for name in ["rx/2027/RI.json", "prices/index.json", "data/RI.json"]:

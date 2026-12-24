@@ -1,3 +1,4 @@
+import { washingtonCatalogURL } from '../../us/fill-price.mjs?v=1cdfdaae39';
 import { countyWorker, modules, saveQueue, replaceCounty } from '../../app/offline.js?v=b466922e8a';
 import { medicareUrl } from "../../medicare.js?v=82d0c44bb3";
 import { transferControls, cancelInstall } from './household-transfer.js?v=9d56303a08';
@@ -85,7 +86,9 @@ async function download(slug, progress, signal, compare) {
         if (asset.href.startsWith(base.href) ||
             (asset.origin === location.origin && ['/app/entry.js', '/app/layout.css'].includes(asset.pathname))) queue.add(asset.href);
       }
-    } else if (path.endsWith('.js') && !path.includes('/vendor/')) {
+      // Use the release from the downloaded page, even during an upgrade.
+      queue.add(washingtonCatalogURL(doc.body.dataset.usRelease || ''));
+    } else if (/\.m?js$/.test(path) && !path.includes('/vendor/')) {
       // Follow versioned static modules and lazy imports such as Find care.
       const source = await blob.text();
       for (const asset of modules(source, url)) {

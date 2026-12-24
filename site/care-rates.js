@@ -1,11 +1,11 @@
-import { washingtonPilot } from './us/fill-price.mjs';
+import { washingtonPrices } from './us/fill-price.mjs?v=1cdfdaae39';
 import { activePregnancies, marketplacePeople } from './wa/king/people.js?v=d0aac9c7f0';
 import { memberTerms } from './care-share.js?v=b58a8d1537';
 import { waJson } from './wa/data-base.js?v=6d6d09de78';
 import { marketplaceRelease } from './app/releases.js?v=ff26027fa4';
 import { hasSupplement, attachHistorical, attachRetail } from './us/compare.mjs';
 import { priceType, priceTypes } from './care-groups.js?v=ea0366f311';
-import { staticURL } from './us/static-data.mjs?v=723789dc03';
+import { staticURL } from './us/static-data.mjs?v=d024747df9';
 import { savingAllowed, writeHousehold } from './app/privacy.js?v=3e4201b58d';
 import { decode, storageKey } from './us/saved.mjs?v=e3cd7163a0';
 import { quick, extraServices } from './wa/king/examples.js?v=8831ecc9ed';
@@ -182,10 +182,10 @@ async function washington(slug, id) {
   let catalog;
   async function careCatalog() {
     const [care,cash] = await Promise.all([load('services'),waJson('data/cash-prices.json').catch(() => null)]);
-    await load('rx-identity').then(identity => washingtonPilot(care.drugs, identity)).catch(() => {});
     for (const drug of care.drugs) {
       if (!drug.cash && cash?.drugs?.[drug.id]) drug.cash = cash.drugs[drug.id].cash;
     }
+    await washingtonPrices(care.drugs, await load('rx-identity').catch(() => null));
     const items = [...care.services,...extraServices.filter(x => !care.services.some(s => s.id === x.id)),...care.drugs.filter(d => !d.groupedUnder)];
     for (const it of items) {
       if (it.id === 'freeze') it.name = 'Premalignant skin spot freeze';

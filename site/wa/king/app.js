@@ -1,4 +1,4 @@
-import { washingtonPilot } from '../../us/fill-price.mjs';
+import { washingtonPrices } from '../../us/fill-price.mjs?v=1cdfdaae39';
 import { picker, officeSummary } from "../../us/workplace/network.js?v=1e0bf21ab0";
 import { insurers, workplace } from "../../us/workplace/data.js?v=ad0e3d7c73";
 import { exampleGuide, careSearch, quantityControl, rewardSettings, careSummary } from '../../app/care.js?v=2dc920f099';
@@ -37,7 +37,7 @@ import { renderWorkplaceEob, renderWorkplaceWhere, drawWorkplaceOffices } from "
 import { billSplitBar, checklistProgressBar, costCompositionBar, fplThermometer, spendingJourney } from "./visuals.js?v=6fa2d576a9";
 import { openGuidedWizard } from "./wizard.js?v=0bde7a2932";
 import {cleanWatches,watchKey,clinicWatch,codeWatch,rateMoney,increased,changeText} from "./saved-care.js?v=dc01bb74e2";
-import { householdOffline } from "./household-offline.js?v=d06def7680";
+import { householdOffline } from "./household-offline.js?v=3ea75da827";
 import { cancelInstall, receiveInstall } from "./household-transfer.js?v=9d56303a08";
 import { waJson } from "../data-base.js?v=6d6d09de78";
 import { cleanCodeGroupLabel, looksLikeCodeQuery, scoreServices, searchServices } from "./care-search.js?v=a5c820fc0e";
@@ -2983,7 +2983,7 @@ function drawPharmacy(it, plan, design) {
     : "Your insurance cost may change after meeting the deductible or out-of-pocket limit. Cash purchases outside insurance are excluded from both in this estimate.";
   $("where").innerHTML = `<div class="panel">
     <h2>Ways to fill it</h2>
-    ${it.strengthCount ? `<p class="note">Pilot pharmacy estimate uses the median unit cost across ${it.strengthCount} strengths. ${it.combined ? "Coverage may vary by strength. Check the exact rules before filling. Strength-specific cash quotes are omitted." : "Coverage and cash quotes still use your selected strength."}</p>` : ""}
+    ${it.strengthCount ? `<p class="note">The pharmacy estimate uses the median price across ${it.strengthCount} strengths. ${it.combined ? "Coverage may vary by strength. Check the exact rules before filling. Choose an exact strength to see available cash quotes." : "Coverage and cash quotes still use your selected strength."}</p>` : ""}
     ${it.on ? `<button type="button" class="link" data-drug-rules="${it.id}">Compare drug rules across plans</button><br>` : ""}
     <button type="button" class="link" data-guide="pharmacy">Find pharmacies for ${esc(planLabel(plan))}</button>
     <ul class="rows">
@@ -5079,7 +5079,6 @@ try {
     waJson("data/off-exchange.json").catch(() => null),
     waJson("data/cash-prices.json").catch(() => null),
   ]);
-  await washingtonPilot(care.drugs, identity).catch(() => {}); // Offline fallback keeps exact prices.
   pricesLoaded = true;
   if (cashPrices?.drugs) {
     for (const d of care.drugs || []) {
@@ -5091,6 +5090,7 @@ try {
     }
   }
 
+  await washingtonPrices(care.drugs, identity);
   baseCarrierCount = meta.carriers.length;
   if (offExchange) {
     const addedCarriers = new Set();

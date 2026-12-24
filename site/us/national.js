@@ -1,9 +1,9 @@
 import { progressFor } from '../app/member-progress.js?v=80a4d1029c';
-import { staticData } from './static-data.mjs?v=723789dc03';
+import { staticData } from './static-data.mjs?v=d024747df9';
 import { surveyURL } from '../app/benchmarks.js?v=e0047e8257';
 import { careRows, exampleGuide, surveyGroup, visitScenarios, careGroups, careSearch, quantityControl, rewardSettings, careSummary } from '../app/care.js?v=2dc920f099';
 import { planSummary, planGuides, benefitDisclosure, benefitRows, comparisonRow, comparisonTable, bindComparison } from '../app/secondary.js?v=b512baefb7';
-import { offlineControls } from '../app/catalog-offline.js?v=8fb66577f6';
+import { offlineControls } from '../app/catalog-offline.js?v=84f95b1c16';
 import { stateOptions, routeInput, countyRoute } from '../app/location.js?v=ca7a05b4ab';
 import { rankingOptions, featuredCosts, featuredPlan, comparisonRange, comparisonScales, planControls, estimatePlan, planListing, claimHeader, claimLines, planShare, amountOwed, priorityOptions } from "../app/plan-view.js?v=d539f4e797";
 import { billSplitBar, spendingJourney } from '../wa/king/visuals.js?v=6fa2d576a9';
@@ -14,7 +14,7 @@ import { catalogHousehold } from '../app/catalog-household.js?v=9a357f5634';
 import { savingAllowed } from '../app/privacy.js?v=3e4201b58d';
 import { loadMedicaid, showMedicaid } from './medicaid.mjs?v=afff6eb535';
 import { householdPanel } from './household.js?v=1d9562e2f5';
-import { zipPicker } from './zip-picker.mjs?v=a2e301a9c9';
+import { zipPicker } from './zip-picker.mjs?v=128721a0df';
 import { countySearch } from '../counties.js';
 import { guideChoices, guideYears } from '../app/tools.js?v=dac12f5a66';
 import { travelFile, travelTerms } from './travel.mjs';
@@ -349,7 +349,7 @@ function showClinicPrices() {
   $('clinicContents').hidden=true;
   $('clinicEstimate').onclick=()=>mode('estimate');
   $('clinicNotice').textContent='Looking up local prices…';
-  import('./clinic.js?v=3c3ac7422e').then(async m=>{
+  import('./clinic.js?v=5793c3d286').then(async m=>{
     if(current!==request || active!=='directory' || placeKind!=='prices') return;
     await m.start({
       fips:county.value,zip:zip.value.trim(),year:yearNow,
@@ -510,7 +510,7 @@ function mode(id, directoryPlan, fromBill = false, directorySearch) {
     countyNetwork();
   }
   if (id === 'directory')
-    import('./places.js?v=b5efab728a')
+    import('./places.js?v=215ee1ecc6')
       .then((m) => {
         placesModule = m;
         if (active === id && county.value)
@@ -538,7 +538,7 @@ function mode(id, directoryPlan, fromBill = false, directorySearch) {
     $('drugStatus').textContent = 'Check your household details first.';
   }
   if (id === 'medicines')
-    import('./rx.js?v=7431012223')
+    import('./rx.js?v=959a29710c')
       .then(async (m) => {
         rxModule = m;
         if (active !== id || !priced.length) return;
@@ -2922,7 +2922,7 @@ async function offlineSnapshot() {
     Object.entries(p.benefits || {}).filter(([, rule]) => rule === 'Not covered')
   )} : p;
   if (hasReferences(region, p.issuer)) snapshot.hospitalPrices = await supplementalPrices(region, p.issuer);
-  const rates = await import('./rates.js?v=32b9123861');
+  const rates = await import('./rates.js?v=579407e850');
   Object.assign(snapshot, await rates.offlinePrices(region, postal, pricedPlan));
   for (const item of snapshot.services) {
     item.note = [p.benefits[item.service], limitNote(p.limits?.[item.service]), serviceNote(item.service)]
@@ -2946,7 +2946,7 @@ function showRates(initial = false) {
   const fips = county.value;
   const p = priced.find((row) => row.plan.id === $('billPlan').value)?.plan;
   $('rates').hidden = $('priceLookup').hidden = true;
-  import('./rates.js?v=32b9123861')
+  import('./rates.js?v=579407e850')
     .then((m) =>
       m.display(
         county.value,
@@ -3294,7 +3294,7 @@ function priceBill() {
     if (references.dataset.plan === identity) queueMicrotask(() => {
       if (offlineCheck === check) panelReady();
     });
-    else import('./rates.js?v=32b9123861').then(m => m.referencePrices(fips, postal, p, priceOnly)).then(panel => {
+    else import('./rates.js?v=579407e850').then(m => m.referencePrices(fips, postal, p, priceOnly)).then(panel => {
       if (offlineCheck !== check) return;
       references.dataset.plan = identity;
       if (panel) references.replaceChildren(panel);
@@ -3563,7 +3563,7 @@ $('addVisit').onclick = async () => {
     button.disabled = true;
     button.textContent = 'Checking plan prices…';
     try {
-      const rates = await import('./rates.js?v=32b9123861');
+      const rates = await import('./rates.js?v=579407e850');
       await rates.visitRates(county.value, plans, [item]);
     } catch {
       if (current === request) bill();
@@ -3633,7 +3633,7 @@ function loadCurrentPremiums() {
   const code = state.value;
   const slot = element('div', 'Loading 2027 premiums…');
   target.replaceChildren(slot);
-  import('./benchmarks.mjs?v=d6ef663950')
+  import('./benchmarks.mjs?v=a44df833b1')
     .then((m) => m.show(slot, code, fips, exchanges[code]))
     .catch(() => {
       slot.textContent = 'Unable to load 2027 premiums. Close and reopen to retry.';
@@ -3650,7 +3650,7 @@ function loadStandardDesigns() {
   const slot = element('div', 'Loading 2027 information…');
   target.replaceChildren(slot);
   const name = counties[fips][0];
-  import('./standards.js?v=17d5f6ee05')
+  import('./standards.js?v=88c1f2ca89')
     .then((m) => m.show(slot, fips, name, code))
     .catch(() => {
       slot.textContent = 'Unable to load 2027 information. Close and reopen to retry.';
@@ -4037,7 +4037,7 @@ async function selectCounty(postal = '', guide) {
     // One county lookup for the first example, wizard and service picker.
     let pending;
     careChoices = function () {
-      return pending ??= import('./rates.js?v=32b9123861')
+      return pending ??= import('./rates.js?v=579407e850')
         .then(async rates => ({ rates, choices: await rates.presets(id, data.plans, data.year) }))
         .catch(error => {
           pending = null;
@@ -4554,13 +4554,13 @@ async function reopen(s) {
     throw new Error();
   const [matches, presets] = await Promise.all([
     s.providers.length
-      ? import('./places.js?v=b5efab728a').then((m) => m.restoreListings(s.county, plans, s.providers))
+      ? import('./places.js?v=215ee1ecc6').then((m) => m.restoreListings(s.county, plans, s.providers))
       : new Map(),
     s.basket.some((i) => i.preset)
-      ? import('./rates.js?v=32b9123861').then((m) => m.presets(s.county, plans, s.year, true))
+      ? import('./rates.js?v=579407e850').then((m) => m.presets(s.county, plans, s.year, true))
       : [],
     s.medicines.length
-      ? import('./rx.js?v=7431012223').then((m) => {
+      ? import('./rx.js?v=959a29710c').then((m) => {
           rxModule = m;
           return m.start(s.state, s.county, s.year, priced, pinMedicine);
         })
@@ -4617,7 +4617,7 @@ async function reopen(s) {
   );
   const visits = items.filter(item => item.siteQuote || item.rateCode);
   if (visits.length) {
-    const rates = await import('./rates.js?v=32b9123861');
+    const rates = await import('./rates.js?v=579407e850');
     await rates.visitRates(s.county, plans, visits);
   }
   basket = items;

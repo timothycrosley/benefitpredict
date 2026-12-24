@@ -1,7 +1,7 @@
-import { staticData } from './static-data.mjs?v=723789dc03';
+import { staticData } from './static-data.mjs?v=d024747df9';
 import { medicineMatches, drugRule } from '../app/tools.js?v=dac12f5a66';
 import { pharmacyLink } from './pharmacy-finders.mjs';
-import { priceCatalog, fillPrice } from './fill-price.mjs?v=ebc1c2bd29';
+import { priceCatalog, fillPrice } from './fill-price.mjs?v=1cdfdaae39';
 import {
   displayDrugTier,
   ageCopayWaiver,
@@ -46,6 +46,7 @@ export function clear() {
   names = new Set();
   aliases.clear();
   grouped.clear();
+  separate.clear();
   unspecified.clear();
   current = null;
   $('drug').value = '';
@@ -64,8 +65,28 @@ const normalize = (s) =>
 // Changing a drug, quantity, or estimate makes no network request.
 const aliases = new Map();
 const grouped = new Map();
+const separate = new Map();
+
+function rulesFor(plan, label) {
+  return planDrugRules(plan, index.get(plan.id)?.items.get(label), catalog?.products[priceIds.get(label)]?.[0]);
+}
+
+// Resolve lazily for search results, not every product on every local plan.
+function needsStrength(family) {
+  if (!family) return false;
+  if (family.separate) return true;
+  if (!separate.has(family)) {
+    const labels = family.ids.map(id => catalog.products[id][0]);
+    separate.set(family, local.some(({ plan }) => {
+      const rules = labels.map(label => JSON.stringify(rulesFor(plan, label)));
+      return rules.some(rule => rule !== rules[0]);
+    }));
+  }
+  return separate.get(family);
+}
+
 function productFor(name) {
-  const product = catalog?.products[priceIds.get(name)];
+  const product = catalog?.exact[priceIds.get(name)];
   const family = grouped.get(name);
   return family ? [name, family.median, product[2], family.ids.length] : product;
 }
@@ -101,7 +122,7 @@ function editor(name, mapped, outputs) {
     const note = node(
       'p',
       (product[3]
-        ? `Pilot estimate before insurance using the median unit cost across ${product[3]} strengths`
+        ? `Estimate before insurance using the median unit cost across ${product[3]} strengths`
         : 'Approximate price before insurance using the national median cost for this product') +
         ' plus an assumed $10 dispensing fee per fill. Survey dated ' +
         catalog.date +
@@ -289,6 +310,23 @@ function editor(name, mapped, outputs) {
   return form;
 }
 
+function commonRules(rules) {
+  const first = rules[0];
+  if (rules.every(rule => JSON.stringify(rule) === JSON.stringify(first))) return first;
+  if (!first || !rules.every(rule => rule?.length === 1 && rule[0][0] === first[0][0])) return;
+  // Page references are evidence, not a difference in benefits.
+  const notes = rules.map(rule => rule[0][2] || '');
+  const text = notes.map(note => note.replace(/(?: · )?PDF page \d+$/, ''));
+  if (!text.every(note => note === text[0])) return;
+  const pages = [...new Set(notes.flatMap(note => note.match(/PDF page \d+$/) || []))];
+  const flags = [0, 1, 2].map(i => {
+    const values = rules.map(rule => rule[0][1][i]);
+    return values.includes('1') ? '1' : values.includes('?') ? '?' : '0';
+  }).join('');
+  const warning = rules.some(rule => rule[0][1] !== first[0][1]) ? 'Restrictions may vary by strength' : '';
+  return [[first[0][0], flags, [text[0], warning, ...pages].filter(Boolean).join(' · ')]];
+}
+
 export function currentRules(name) {
   // A saved raw label from an earlier release may now have a priced RxNorm name.
   const choices = aliases.get(name);
@@ -297,21 +335,7 @@ export function currentRules(name) {
   const family = grouped.get(name);
   const labels = family ? family.ids.map(id => catalog.products[id][0]) : [name];
   for (const { plan } of local) {
-    const rules = labels.map(label => planDrugRules(plan, index.get(plan.id)?.items.get(label),
-      catalog?.products[priceIds.get(label)]?.[0]));
-    // Never transfer one strength's coverage to another.
-    if (rules.every(rule => JSON.stringify(rule) === JSON.stringify(rules[0]))) {
-      mapped.set(plan.id, rules[0]);
-    } else if (rules.every(rule => rule?.length === 1 && rule[0][0] === rules[0]?.[0]?.[0] &&
-               rule[0][2] === rules[0][0][2])) {
-      // Same tier but different restrictions. Show all potential requirements.
-      const flags = [0, 1, 2].map(i => {
-        const values = rules.map(rule => rule[0][1][i]);
-        return values.includes('1') ? '1' : values.includes('?') ? '?' : '0';
-      }).join('');
-      mapped.set(plan.id, [[rules[0][0][0], flags,
-        [rules[0][0][2], 'Restrictions may vary by strength'].filter(Boolean).join(' · ')]]);
-    } else mapped.set(plan.id, undefined);
+    mapped.set(plan.id, commonRules(labels.map(label => rulesFor(plan, label))));
   }
   return mapped;
 }
@@ -337,15 +361,17 @@ function isPdf(url) {
 function ruleDetail(note, sources) {
   const detail = node('span', ' · ', 'small');
   const text = note.replace(/^Age-based preapproval · /, '');
-  const page = /PDF page (\d+)$/.exec(text);
   const pdfs = sources?.filter((url) => url.startsWith('https://') && isPdf(url));
-  if (page && pdfs?.length === 1) {
+  let offset = 0;
+  if (pdfs?.length === 1) for (const page of text.matchAll(/PDF page (\d+)\b/g)) {
     const link = node('a', 'Drug list, page ' + page[1] + ' ↗');
     link.href = pdfs[0] + '#page=' + page[1];
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
-    detail.append(text.slice(0, page.index), link);
-  } else detail.append(text);
+    detail.append(text.slice(offset, page.index), link);
+    offset = page.index + page[0].length;
+  }
+  detail.append(text.slice(offset));
   return detail;
 }
 function show(name) {
@@ -358,7 +384,7 @@ function show(name) {
   button.onclick = () => pin(name, mapped);
   list.replaceChildren(node('h3', name), button);
   const family = catalog?.families.get(priceIds.get(name));
-  if (family?.separate) {
+  if (needsStrength(family)) {
     const label = node('label', 'Strength for this fill');
     const select = node('select', '');
     select.id = 'rxStrength';
@@ -523,7 +549,9 @@ function show(name) {
       row.append(
         node(
           'p',
-          data?.partial
+          grouped.has(name) && family.ids.some(id => data?.items.has(catalog.products[id][0]))
+            ? 'Coverage differs or is missing for some strengths. Choose your strength above to check the listing.'
+            : data?.partial
             ? 'No match in these changes. Check the full formulary for coverage.'
             : data
               ? 'No exact match. Check other names or formulations.'
@@ -665,7 +693,7 @@ function search() {
   for (const name of direct.sort().concat(otherMatches.sort())) {
     const family = catalog?.families.get(priceIds.get(name));
     if (family) results.add(family.label);
-    if (!family || family.separate) results.add(name);
+    if (!family || needsStrength(family)) results.add(name);
   }
   const matches = [...results];
   const choice = name => ({ label: name, value: name });

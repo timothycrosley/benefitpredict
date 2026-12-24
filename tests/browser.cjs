@@ -932,6 +932,7 @@ async function exercise(browser, width, colorScheme) {
     await page.click("[data-mode=find]");
     await page.waitForSelector(".no-map #map-list [data-row]");
     assert.match(await page.innerText("#map-frame"),/Map unavailable/);
-    console.log("Desktop, mobile, accessibility and data recovery checks passed");
+    await require("./rx-strength-browser.cjs")(browser, origin);
+    console.log("Desktop, mobile, accessibility, prescription and data recovery checks passed");
   } finally { await browser.close(); }
 })().catch(err=>{console.error(err);process.exitCode=1;});

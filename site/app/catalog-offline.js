@@ -1,4 +1,4 @@
-import { staticURL } from '../us/static-data.mjs?v=723789dc03';
+import { staticURL } from '../us/static-data.mjs?v=d024747df9';
 import { exampleSources, surveyURL } from './benchmarks.js?v=e0047e8257';
 import videoMarkets from '../us/video/markets.mjs';
 import { guideURL } from './guides.js?v=a59285f344';
