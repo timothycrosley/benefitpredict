@@ -32,3 +32,19 @@ Run `build/python-candidate-tools/bin/python -I engine/benchmarks/threads.py` af
 For the full public interface, run `BENEFITPREDICT_CACHE="$PWD/build/sdk-test" build/python-candidate-tools/bin/python -I engine/benchmarks/sdk.py` with a cached WA release. The measurement includes county reading, building requests, computing, decoding and materializing Python estimates. On the same machine the cache handle opened in 0.21 ms. Ranking 51 plans each for 1,000 households in batches of 16 took median 1.654 s, 1.283 s and 1.293 s for one, two and four workers respectively. Every ordered plan ID, status and annual cost agreed. More than two workers did not improve this end-to-end measurement.
 
 For arithmetic alone run `cargo run --locked --release --manifest-path engine/Cargo.toml --example claim_bench` with CARGO_TARGET_DIR set as above. Using the single workload, three one-million-call runs returned 13.02, 13.05 and 12.90 ns per claim on the local CPU. The loop verifies accumulated liability and uses optimizer barriers on inputs and outputs. It excludes all market processing, loading, allocation of quotes, foreign calls and JSON.
+
+## Interleaved Python markets
+
+A separate comparison used 64 synthetic households alternating between King
+and Pierce counties in the cached 2027 WA Parquet release. Each had one adult
+aged 24 + (index modulo 25), 1 + (index modulo 12) months of coverage and one
+$150 allowed primary care visit. With one worker and batches of 16, the reader
+at 833ea04c4 loaded 64 markets and made 64 native calls. Grouping within each
+batch and retaining eight recent locations reduced that to two loads and
+eight calls. All 3,506 ordered estimates, including their breakdowns, matched.
+
+Median elapsed time over three local runs fell from 2.675 s to 0.210 s.
+Both measurements include Python result construction and call counters.
+Other tests were running concurrently. The savings depend on repeated
+locations and do not change the JSON protocol or the single-offering
+measurements above.

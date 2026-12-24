@@ -5,11 +5,13 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
-from itertools import groupby, islice
+from functools import lru_cache
+from itertools import islice
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING, Any
@@ -640,6 +642,17 @@ class Simulation:
         self._batch_size = batch_size
 
     def __iter__(self) -> Iterator[Comparison]:
+        # Requests are grouped within one input window. All groups from that
+        # window finish in submission order before any later results arrive.
+        ready: dict[int, Comparison] = {}
+        next_index = 0
+        for comparison in self._comparisons():
+            ready[comparison.index] = comparison
+            while next_index in ready:
+                yield ready.pop(next_index)
+                next_index += 1
+
+    def _comparisons(self) -> Iterator[Comparison]:
         if self._workers == 1:
             for request in self._requests():
                 yield from self._results(request, execute(request[1]))
@@ -651,7 +664,7 @@ class Simulation:
         from concurrent.futures import Future, ThreadPoolExecutor
 
         with ThreadPoolExecutor(max_workers=self._workers) as pool:
-            pending: deque[tuple[tuple[int, Record], Future[Any]]] = deque()
+            pending: deque[tuple[tuple[list[int], Record], Future[Any]]] = deque()
             for request in self._requests():
                 pending.append((request, pool.submit(execute, request[1])))
                 if len(pending) == self._workers:
@@ -662,37 +675,46 @@ class Simulation:
                 yield from self._results(batch, future.result())
 
     @staticmethod
-    def _results(batch: tuple[int, Record], values: Any) -> Iterator[Comparison]:
-        index, request = batch
+    def _results(batch: tuple[list[int], Record], values: Any) -> Iterator[Comparison]:
+        indices, request = batch
         market = request["input"]
         if not isinstance(values, list) or len(values) != len(market["households"]):
             raise EngineError("invalid_response", "Unexpected simulation length")
-        for offset, quotes in enumerate(values):
-            yield Comparison(index + offset, _ranked(quotes, market))
+        for index, quotes in zip(indices, values):
+            yield Comparison(index, _ranked(quotes, market))
 
-    def _requests(self) -> Iterator[tuple[int, Record]]:
-        index = 0
+    def _requests(self) -> Iterator[tuple[list[int], Record]]:
+        # Limit reuse to this iteration, including its care, year and release.
+        @lru_cache(maxsize=8)
+        def market(location: tuple[str, str | None]) -> Record:
+            return _market(self._dataset, location, self._care, self._year)
+
         has_practice = any(c.provider_id is not None for c in self._care.events)
         first_county = None
-        for location, group in groupby(
-            self._households, key=lambda h: _location(self._dataset, h)
-        ):
-            first_county = first_county or location[0]
-            if has_practice and location[0] != first_county:
-                raise ValueError(
-                    "County-scoped provider IDs require separate simulations per county"
-                )
-            market = _market(self._dataset, location, self._care, self._year)
-            while chunk := list(islice(group, self._batch_size)):
+        households = enumerate(self._households)
+        while True:
+            groups: dict[tuple[str, str | None], list[tuple[int, Record]]] = {}
+            for index, household in islice(households, self._batch_size):
+                location = _location(self._dataset, household)
+                first_county = first_county or location[0]
+                if has_practice and location[0] != first_county:
+                    raise ValueError(
+                        "County-scoped provider IDs require separate simulations per county"
+                    )
+                groups.setdefault(location, []).append((index, household._wire()))
+            if not groups:
+                return
+            for location, rows in groups.items():
                 yield (
-                    index,
+                    [i for i, _ in rows],
                     {
                         "schema_version": 1,
                         "operation": "simulate",
-                        "input": dict(market, households=[h._wire() for h in chunk]),
+                        "input": dict(
+                            market(location), households=[h for _, h in rows]
+                        ),
                     },
                 )
-                index += len(chunk)
 
     def records(self) -> Iterator[Record]:
         """Flat results without household inputs or detailed claims."""
@@ -752,7 +774,35 @@ class Simulation:
                     "autoload_known_extensions": False,
                 }
             ) as db:
-                db.read_json(
-                    str(lines), columns=columns, format="newline_delimited"
-                ).to_parquet(str(output))
-            os.link(output, target)
+                if lines.stat().st_size:
+                    table = db.read_json(
+                        str(lines), columns=columns, format="newline_delimited"
+                    )
+                else:
+                    # Keep the same types even when no households or plans matched.
+                    fields = ", ".join(
+                        f'NULL::{kind} AS "{key}"' for key, kind in columns.items()
+                    )
+                    table = db.sql(f"SELECT {fields} WHERE FALSE")
+                table.to_parquet(str(output))
+            _publish_parquet(output, target)
+
+
+def _publish_parquet(output: Path, target: Path) -> None:
+    """Prefer atomic creation. Exclusive copy also refuses concurrent writers."""
+    try:
+        os.link(output, target)
+        return
+    except FileExistsError:
+        raise
+    except (OSError, NotImplementedError):
+        # Some local and network filesystems do not implement hard links.
+        pass
+    with output.open("rb") as source:
+        destination = target.open("xb")
+        try:
+            with destination:
+                shutil.copyfileobj(source, destination)
+        except BaseException:
+            target.unlink(missing_ok=True)
+            raise

@@ -265,6 +265,88 @@ class PricingTests(unittest.TestCase):
                 )
 
     @unittest.skipUnless(NATIVE, "Optional native wheel required")
+    def test_interleaved_locations(self):
+        from benefitpredict import pricing
+
+        houses = [
+            bp.Household(
+                "King" if i % 2 else "53033",
+                [34],
+                months=i + 1,
+                zip_code="98101" if i % 2 else "98102",
+            )
+            for i in range(9)
+        ]
+        expected = [self.wa.rank_plans(h, year=2027) for h in houses]
+        for workers in (1, 2):
+            with (
+                patch.object(self.wa, "_offerings", wraps=self.wa._offerings) as lookup,
+                patch.object(pricing, "execute", wraps=pricing.execute) as execute,
+            ):
+                results = list(
+                    self.wa.simulate(
+                        iter(houses), year=2027, batch_size=4, workers=workers
+                    )
+                )
+                self.assertEqual(lookup.call_count, 2)
+                self.assertEqual(execute.call_count, 5)
+                self.assertEqual([c.index for c in results], list(range(9)))
+                self.assertEqual([c.plans for c in results], expected)
+
+    def test_simulation_cache_scope_and_provider_boundaries(self):
+        houses = [bp.Household("King", [34], zip_code=str(98100 + i)) for i in range(9)]
+        sim = self.wa.simulate(houses + houses[:1], year=2027, batch_size=1)
+        with patch.object(self.wa, "_offerings", wraps=self.wa._offerings) as lookup:
+            list(sim._requests())
+            self.assertEqual(lookup.call_count, 10)
+            next(sim._requests())
+            self.assertEqual(lookup.call_count, 11)
+        care = bp.Care(events=[bp.Claim("pcp", code="99213", provider_id=0)])
+        with self.assertRaisesRegex(ValueError, "County-scoped"):
+            list(
+                self.wa.simulate(
+                    [self.household, bp.Household("Pierce", [34])], care, year=2027
+                )
+            )
+
+    def test_empty_export_and_exclusive_copy(self):
+        with tempfile.TemporaryDirectory(dir=BUILD) as folder:
+            path = Path(folder) / "out.parquet"
+            sim = self.wa.simulate([], year=2027)
+            with patch("os.link", side_effect=PermissionError):
+                sim.to_parquet(path)
+            with duckdb.connect() as db:
+                table = db.read_parquet(str(path))
+                self.assertEqual(table.fetchall(), [])
+                schema = dict(zip(table.columns, map(str, table.types)))
+                self.assertEqual(schema["annual_cost"], "DECIMAL(18,2)")
+                self.assertEqual(schema["issue_codes"], "VARCHAR[]")
+                self.assertEqual(schema["estimated_limits"], "BOOLEAN")
+
+            def competing_writer(source, target):
+                target.write_bytes(b"existing")
+                raise PermissionError
+
+            other = path.with_name("other.parquet")
+            with (
+                patch("os.link", side_effect=competing_writer),
+                self.assertRaises(FileExistsError),
+            ):
+                sim.to_parquet(other)
+            self.assertEqual(other.read_bytes(), b"existing")
+
+    def test_failed_copy_cleans_up(self):
+        with tempfile.TemporaryDirectory(dir=BUILD) as folder:
+            path = Path(folder) / "out.parquet"
+            with (
+                patch("os.link", side_effect=NotImplementedError),
+                patch("shutil.copyfileobj", side_effect=OSError("disk full")),
+                self.assertRaisesRegex(OSError, "disk full"),
+            ):
+                self.wa.simulate([], year=2027).to_parquet(path)
+            self.assertFalse(path.exists())
+
+    @unittest.skipUnless(NATIVE, "Optional native wheel required")
     def test_contract(self):
         req = {
             "schema_version": 1,

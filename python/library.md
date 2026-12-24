@@ -199,15 +199,18 @@ results.to_parquet("results.parquet")
   rules can leave totals unknown (`None`). Verify coverage, participation,
   eligibility and actual costs with the insurer or exchange.
 - `simulate(households, care, year=..., batch_size=32)` lazily yields
-  `Comparison(index, plans)` in input order. Group adjacent households by
-  county and ZIP to reuse loaded plans. Use one county for practice claims.
+  `Comparison(index, plans)` in input order. Each batch groups households by
+  county and ZIP. Each iteration caches the eight most recently used markets.
+  For many locations, grouping inputs by county and ZIP improves reuse. Use one county for practice claims.
   Iterating again recalculates results and requires reusable inputs.
   `records()` yields one flat dictionary per ranked offering.
   `to_pandas()`, `to_polars()` and `to_arrow()` materialize all rows and
   require the respective optional libraries (pandas, polars, pyarrow).
   `to_parquet(path)` uses DuckDB and temporary files in the local destination
   directory. It preserves nulls and exact dollar columns and refuses to
-  overwrite a file. Treat outputs as sensitive.
+  overwrite a file. Empty results produce a typed, zero-row file.
+  On filesystems without hard links, exclusive copying can expose a partial
+  file to readers until the method returns. Treat outputs as sensitive.
 - `bp.request(dataset, household, care, year=..., plan_id=None)` prepares
   a private contract v1 dictionary offline. `bp.execute(request)` calls the
   local engine and returns the unwrapped wire result. Never log, share or

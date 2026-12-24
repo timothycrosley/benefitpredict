@@ -23,13 +23,28 @@ the implementation, coverage and earlier measurements.
 | National MCP compared annual income directly with monthly thresholds | Convert at the guide boundary only. An ended pregnancy no longer adds a baby to the current screen. Supplied deductible progress counts toward prior WA payments in the comparison. National drug scenarios with ambiguous prior balances return an explicit error. |
 | The packed JavaScript client inherited private metadata and accepted any engine version | Keep the checkout private, remove the flag only while staging, require the paired WASM version and test the installed tarball. |
 
+## Release scope and simulation follow-up
+
+The engine matrix runs on pull requests touching the engine, Python SDK
+or its own workflow. Manual runs remain available for changes to reference
+calculators or integration fixtures. The mobile and Blood experiments were
+deferred from the release tree.
+
+Simulation now groups by county and ZIP within bounded input windows and
+reuses eight recently loaded markets per iteration. The [mixed-market
+measurement](benchmarks/README.md#interleaved-python-markets) checked full
+result equality across 3,506 estimates. Export tests cover typed empty files,
+exclusive creation where hard links fail, competing writers and interrupted
+copies. Readers should wait for export completion on filesystems without
+atomic hard links.
+
 ## Verification
 
 * 29 Rust tests, including 5,151,505 bounded events and 98,304 ordered sequences. Formatting, Clippy, policy and schema checks passed.
 * Each of Rust CLI, installed Python native and Node WASM passed 101,257 reference cases and 2,876 sampled market outcomes. The latter include 949 unresolved care cases. See the [coverage table](MARKETS.md) and [reviewed differences](conformance/DISCREPANCIES.md).
-* 2,401 WA offerings agreed across the independent Python and JS catalog adapters. On Linux x86-64 CPython 3.12 the reader passed 13 tests with four expected skips. The matching extra enabled all 17. Both source archives installed together and passed all 17. Strict Twine checks passed for all four distributions.
+* 2,401 WA offerings agreed across the independent Python and JS catalog adapters. On Linux x86-64 CPython 3.12 the reader passed 16 tests with five expected skips. The matching extra enabled all 21. Both source archives installed together and passed all 21. Strict Twine checks passed for all four distributions.
 * Eight isolated npm client tests, TypeScript compilation, Chromium with network blocked, the opt-in site preview and all four required repository browser suites passed.
-* 555 Node tests including the four experimental MCP tests. Default pytest passed 502 with eight expected skips. The local native and synthetic fixture configuration passed 510 with no skips. Pages budget, restricted wording scanner, care pins and AI guides passed.
+* 555 Node tests including the four experimental MCP tests. Default pytest passed 505 with nine expected skips. The local native and synthetic fixture configuration passed 514 with no skips. Pages budget, restricted wording scanner, care pins and AI guides passed.
 * Both workflows passed actionlint. Local workflow checks covered five manual and tag cases plus complete and incomplete synthetic wheel sets. Hosted checks remain outstanding.
 
 ## Remaining release gates
