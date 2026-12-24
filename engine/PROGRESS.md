@@ -16,3 +16,7 @@ See spec/wire.md for the shared v1 boundary. Rust owns calculations and error se
 | Python native and WASM | Pending | Clean installation and SDK tests |
 | Candidate website and MCP | Pending | Explicit opt-in with legacy paths tested |
 | Release gates and benchmarks | Pending | Full local suites on final candidate |
+
+## Household ledgers
+
+After c44aca745, ran cargo test --release --offline --locked --manifest-path engine/Cargo.toml --test bounds -- --nocapture. Three tests passed including 5,151,505 bounded single events and 98,304 ordered family sequences. Finite checks only. The ledgers support shared and separate pharmacy limits, aggregate and embedded deductibles, prior spending and capped shares. Catalog interpretation and cross-interface parity remain separate gates.

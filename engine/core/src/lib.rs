@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 
 mod claims;
+pub mod household;
 pub mod policy;
 pub use claims::{cost_share, Benefit, Claim, CostShare, Deductible, PlanYear};
 
