@@ -116,3 +116,16 @@ fn partial_year_counts_only_new_spending_and_checks_overflow() {
     assert_eq!(estimate(starting, Cents(0), 0, []), None);
     assert_eq!(estimate(starting, Cents(0), 12, [medical(300, -1.)]), None);
 }
+
+#[test]
+fn empty_households_and_zero_day_charges_are_not_free() {
+    assert_eq!(premium_for(&[Some(Cents(1)); 51], &[], 0), None);
+    let mut plan = year();
+    let mut claim = medical(50000, 0.1);
+    claim.benefit = Benefit::Copay {
+        daily: Cents(100),
+        days: 0,
+    };
+    assert_eq!(plan.apply(claim), None);
+    assert_eq!(plan, year());
+}

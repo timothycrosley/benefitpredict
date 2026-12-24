@@ -239,7 +239,7 @@
         "variant": {"enum": [null,"04","05","06","73","87","94"]},
         "benchmark_cents": {"$ref": "#/$defs/amount"}, "guideline_cents": {"$ref": "#/$defs/cents"},
         "fpl_percent": {"type": ["number","null"], "minimum": 0},
-        "no_federal": {"type": "boolean"}, "issues": {"$ref": "#/$defs/issues"},
+        "issues": {"$ref": "#/$defs/issues"},
         "screening": {
           "type": "object", "required": ["members"],
           "properties": {

@@ -183,3 +183,59 @@ fn hospital_components_and_uncovered_cash() {
     m["care"][3]["uncovered"] = json!(false);
     assert_eq!(call("rank_plans", &m)["error"]["code"], "invalid_input");
 }
+
+#[test]
+fn protect_private_answers_and_reject_invalid_market_totals() {
+    let mut m = market();
+    m["household"]["no_federal"] = json!(true);
+    let response = call("rank_plans", &m);
+    assert!(response["result"][0]["assistance"].is_object());
+    assert!(!response.to_string().contains("no_federal"));
+    m["plans"][0]["premiums_cents"] = json!(vec![(1u64 << 53) - 1; 51]);
+    assert_eq!(call("rank_plans", &m)["error"]["code"], "overflow");
+    m["plans"][0]["prices"] = json!({"99213":{"code":"99214","allowed_cents":5000}});
+    assert_eq!(call("rank_plans", &m)["error"]["code"], "invalid_input");
+}
+
+#[test]
+fn limit_expanded_simulation_before_allocating_results() {
+    let mut m = market();
+    m["households"] = json!(vec![
+        m.as_object_mut().unwrap().remove("household").unwrap();
+        11
+    ]);
+    m["care"] = json!([{"service":"pcp","allowed_cents":1,"count":10000}]);
+    assert_eq!(call("simulate", &m)["error"]["code"], "invalid_input");
+}
+
+#[test]
+fn malformed_bytes_do_not_drop_the_next_request() {
+    use std::{
+        io::Write,
+        process::{Command, Stdio},
+    };
+    let mut child = Command::new(env!("CARGO_BIN_EXE_bp-engine"))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut input = child.stdin.take().unwrap();
+    input.write_all(b"\xff\n").unwrap();
+    writeln!(
+        input,
+        "{}",
+        json!({"operation":"rank_plans","schema_version":1,"input":market()})
+    )
+    .unwrap();
+    drop(input);
+    let out = child.wait_with_output().unwrap();
+    assert!(out.status.success());
+    let rows: Vec<Value> = String::from_utf8(out.stdout)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0]["error"]["code"], "invalid_input");
+    assert_eq!(rows[1]["result"][0]["annual_cost_cents"], 61500);
+}

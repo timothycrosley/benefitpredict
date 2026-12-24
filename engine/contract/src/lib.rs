@@ -187,6 +187,10 @@ pub fn execute_json(request: &str) -> String {
 
 /// Resolve a county and ZIP-selected rate band. Mirrors MCP household tier ordering.
 pub fn monthly(plan: &Value, ages: &[u8]) -> Option<u64> {
+    raw_monthly(plan, ages).filter(|n| *n <= JS_MAX)
+}
+
+fn raw_monthly(plan: &Value, ages: &[u8]) -> Option<u64> {
     if !ages_valid(ages) {
         return None;
     }
@@ -207,7 +211,5 @@ pub fn monthly(plan: &Value, ages: &[u8]) -> Option<u64> {
         0
     };
     let rates: Vec<_> = band.iter().map(|v| v.as_u64().map(Cents)).collect();
-    premium_for(&rates, ages, tier)
-        .map(|n| n.0)
-        .filter(|n| *n <= JS_MAX)
+    premium_for(&rates, ages, tier).map(|n| n.0)
 }

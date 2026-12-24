@@ -37,7 +37,7 @@ pub struct CostShare {
 }
 
 /// Price a single event with the applicable deductible and out-of-pocket room.
-/// Return None for invalid coinsurance or amounts outside exact JS cent range.
+/// Reject invalid rates, zero-day copays and charges outside exact JS cent range.
 pub fn cost_share(claim: Claim, remaining: Cents, room: Cents) -> Option<CostShare> {
     let allowed = claim.allowed;
     if allowed.0 > (1 << 53) - 1 {
@@ -52,6 +52,9 @@ pub fn cost_share(claim: Claim, remaining: Cents, room: Cents) -> Option<CostSha
     let space = room.0 - toward.0;
     let (copay, coinsurance, limited) = match claim.benefit {
         Benefit::Copay { daily, days } => {
+            if days == 0 || daily.0 > (1 << 53) - 1 {
+                return None;
+            }
             let amount = daily.0.saturating_mul(days.into()).min(rest);
             (amount.min(space), 0, amount > space)
         }

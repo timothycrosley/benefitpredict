@@ -120,6 +120,7 @@ fn validate_plan(p: &Value, m: &Market) -> Result<()> {
                 || !consistent(price)
                 || !consistent(&price["provenance"])
                 || code.trim().is_empty()
+                || price.get("code").is_some_and(|c| c != code)
                 || price["provenance"].get("code").is_some_and(|c| c != code)
             {
                 return Err(invalid("Price identity conflicts with plan or market"));
@@ -247,6 +248,22 @@ pub(super) fn execute(operation: &str, input: Value) -> Result<Value> {
             checked(n)?;
         }
     }
+    // Bound the cross product before materializing quote and breakdown trees.
+    let offerings = if m.plan_id.is_some() {
+        1
+    } else {
+        m.plans.len()
+    };
+    let households = m.households.as_ref().map_or(1, Vec::len);
+    if households
+        .saturating_mul(offerings.max(1))
+        .saturating_mul(count + 1)
+        > 100_000
+    {
+        return Err(invalid(
+            "Too many quotes and claim lines. Reduce batch size or estimate one plan",
+        ));
+    }
     if let Some(hs) = m.households.take() {
         return hs
             .iter()
@@ -360,6 +377,10 @@ fn rank(m: &Market, h: &Value) -> Result<Value> {
                 .ok_or_else(|| invalid("Invalid eligibility index"))
         })
         .collect::<Result<Vec<_>>>()?;
+    // Eligibility answers are inputs to discounts only. Keep them out of
+    // quote payloads, including responses forwarded by local tool adapters.
+    let mut summary = aid.clone();
+    summary.as_object_mut().unwrap().remove("no_federal");
     let mut quotes = Vec::new();
     for p in plans {
         if m.plan_id.as_ref().is_some_and(|id| p["id"] != *id) {
@@ -375,7 +396,7 @@ fn rank(m: &Market, h: &Value) -> Result<Value> {
             }
             continue;
         }
-        let gross = monthly(p, &rated);
+        let gross = raw_monthly(p, &rated).map(checked).transpose()?;
         // Without assistance we can borrow the original schedule instead of
         // cloning all benefit tables for each household in a simulation.
         let adjusted = (aid["status"] != "not_requested")
@@ -466,7 +487,7 @@ fn rank(m: &Market, h: &Value) -> Result<Value> {
             "estimated_limits":estimated_limits,
             "worst_case_cents":worst,
             "issues":issues,
-            "assistance":aid,
+            "assistance":summary,
             "provenance":provenance});
         quote["breakdown"] = Value::Array(breakdown);
         if m.plan_id.is_some() {

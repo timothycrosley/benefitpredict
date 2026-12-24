@@ -19,6 +19,9 @@ impl Cents {
 /// Price a household using an age band (51), adult-only band (47), household
 /// tier (8) or single-person flat rate (1). Missing required rates stay unknown.
 pub fn premium_for(band: &[Option<Cents>], ages: &[u8], tier: usize) -> Option<Cents> {
+    if ages.is_empty() {
+        return None;
+    }
     match band.len() {
         1 if ages.len() == 1 => band[0],
         8 => band.get(tier).copied().flatten(),
