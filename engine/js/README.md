@@ -11,7 +11,10 @@ standard library (for rustup, run `rustup target add wasm32-unknown-unknown`):
 
 ```sh
 node engine/js/build.mjs
-npm install --ignore-scripts ./build/engine-wasm/benefitpredict-0.2.0-rc.1.tgz
+archive="$PWD/build/engine-wasm/benefitpredict-0.2.0-rc.1.tgz"
+cd "$(mktemp -d)"
+npm init -y
+npm install --ignore-scripts "$archive"
 ```
 
 Use the tarball in a separate consumer project. In an ESM application:
@@ -59,13 +62,18 @@ const ranked = wa.simulate({
 });
 ```
 
-The WA loader attaches typical network amounts for primary care and specialist
-office visits only where the county release reports non-estimated observations
-for that network. Inspect the breakdown provenance. These are service estimates,
+The WA loader attaches typical network amounts for published in-person visits
+(`pcp`, `specialist`, `urgent`, `pt`, `chiro`, `acupuncture`) only where the
+county release reports non-estimated observations for that network. Each
+occurrence uses the full visit amount, including multi-code visit bundles. Inspect the breakdown provenance. These are service estimates,
 not individual provider quotes. A supplied allowed amount takes precedence.
 Coded events and other services, including national care, require an explicit
 amount or an unambiguous plan price keyed by service or code at the wire layer.
-A price alone does not establish benefits. Unsupported assistance, missing
+A price alone does not establish benefits. For a confirmed covered WA insulin
+fill pass an explicit tier and allowed price, for example
+`{ service: "rx2", insulin: true, allowedCents: 18000 }`. Each occurrence is a
+single fill. The engine does not infer insulin status, tier or coverage from
+a label, ingredient or code. Unsupported assistance, missing
 prices and unknown rules can leave a quote incomplete. Inspect `status` and
 `issues` before using totals. A null amount is unavailable. The engine evaluates
 the whole local market before selecting one plan for `estimate`.

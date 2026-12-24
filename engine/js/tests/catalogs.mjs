@@ -50,3 +50,40 @@ for (const [state, county, zip] of [['DC','11001'], ['TX','48201','77002'], ['CA
   }
   console.log(state, county, catalog.year, quotes.length, 'gross premiums matched JS');
 }
+
+// Explicit confirmed tiers only, against live reference claims. Prices are
+// arbitrary test inputs and never inferred from a named drug.
+import { claim, newYear } from '../../../site/wa/king/engine.js';
+
+const location = { county: 'King', year: 2027, ages: [34] };
+const king = localPlans(snapshot, location);
+let matched = 0, unavailable = 0;
+for (const service of ['rx1', 'rx2', 'rx3']) {
+  for (const allowedCents of [0, 999, 3599, 18000]) {
+    const care = [{ service, insulin: true, allowedCents, count: 2 }];
+    const results = wa.rankPlans({ ...location, care });
+    for (const result of results) {
+      const design = king.plans.find(p => p.id === result.id).benefits;
+      if (!design?.rules?.[service]) {
+        assert.equal(result.care_cents, null);
+        unavailable++;
+        continue;
+      }
+      const year = newYear(design);
+      const fill = () => claim(design, year, service, allowedCents / 100, { insulin: true });
+      const expected = Math.round((fill().owe + fill().owe) * 100);
+      assert.equal(result.care_cents, expected, result.id + ' ' + service);
+      assert(result.breakdown.every(line => line.payment.deductible_cents === 0));
+      matched++;
+    }
+  }
+}
+console.log('King confirmed WA tier insulin, two fills', { matched, unavailable });
+for (const event of [{ service: 'pcp', insulin: true }, { service: 'rx1', insulin: true, days: 2 }]) {
+  assert.throws(() => wa.rankPlans({ ...location, care: [event] }), { code: 'invalid_input' });
+}
+const coded = wa.rankPlans({ ...location, care: [{ service: 'pcp', code: '99213' }] });
+assert(coded.every(q => q.issues.some(issue => issue.code === 'missing_price')));
+const overridden = wa.rankPlans({ ...location, care: [{ service: 'pcp', allowedCents: 12500,
+  provenance: { source: 'scenario' } }] });
+assert(overridden.every(q => q.breakdown[0]?.allowed_cents === 12500 && q.breakdown[0].provenance.source === 'scenario'));

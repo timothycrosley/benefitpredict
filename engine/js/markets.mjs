@@ -1,6 +1,9 @@
 import { PIN, marketplaceRelease, verified, countyCatalog } from './release.mjs';
 import { ensure, EngineError } from './wasm.mjs';
 
+// Named in-person visits whose published row defines one billable event.
+// The mid amount for a multi-code visit is the whole published visit amount.
+const DIRECT = ['pcp', 'specialist', 'urgent', 'pt', 'chiro', 'acupuncture'];
 const ORIGIN = 'https://data.benefitpredict.org/';
 const WA_VERSION = 'wa-site-2026.12.21.1';
 const WA_BASE = ORIGIN + 'releases/' + WA_VERSION + '/WA/';
@@ -62,7 +65,7 @@ async function download(state, { county, signal, fetch: get = fetch }) {
         }
         books[key] = await file('plans.json');
         const data = await file('services.json');
-        services[key] = data.services.filter(row => row.id === 'pcp' || row.id === 'specialist');
+        services[key] = data.services.filter(row => DIRECT.includes(row.id));
       }));
     }
     return { state, revision: WA_VERSION, books, services };
@@ -94,16 +97,17 @@ export function cents(value) {
   return amount;
 }
 
-// Only the two named office visits have a 1:1 mapping here. A code alone,
+// Only explicitly named visits have a 1:1 mapping here. A code alone,
 // an estimated fallback or a carrier with a different network is insufficient.
 function pricesFor(services, network) {
   const prices = {};
-  for (const id of ['pcp', 'specialist']) {
+  for (const id of DIRECT) {
     const rows = services.filter(row => row.id === id);
-    if (rows.length !== 1 || rows[0].benefit !== id) continue;
+    if (rows.length !== 1 || rows[0].benefit !== id || rows[0].per !== 'visit' ||
+      rows[0].hospital || rows[0].visitRow || rows[0].facility) continue;
     const { price, codes } = rows[0];
     const quote = price?.[network];
-    if (!quote || quote.est || !(quote.n > 0) || !(quote.mid > 0)) continue;
+    if (!quote || quote.est || !Number.isSafeInteger(quote.n) || quote.n <= 0 || !(quote.mid > 0)) continue;
     prices[id] = {
       allowed_cents: cents(quote.mid),
       provenance: { source: 'services.json', field: 'mid', network, codes, observations: quote.n },

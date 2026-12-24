@@ -78,3 +78,22 @@ test('no release fallback after digest failure, no household fields in URLs', as
   assert.equal(urls.length, 2);
   assert(urls.every(url => url.origin === 'https://data.benefitpredict.org' && !url.search));
 });
+
+test('exact service and network, no estimate or facility fallback', () => {
+  const plans = [{ id: 'sample', carrier: 'a', net: 'b', premiums: [100] }];
+  const book = { 2027: { plans, designs: {} } };
+  const service = { id: 'urgent', benefit: 'urgent', per: 'visit', price: {
+    a: { mid: 80, n: 4 }, b: { mid: 110.5, n: 3 },
+  } };
+  function getPrices(...services) {
+    const wa = fromWashington({ county: 'King', book, revision: 'test', services });
+    return localPlans(wa, { county: 'King', year: 2027 }).plans[0].prices;
+  }
+  assert.equal(getPrices(service).urgent.allowed_cents, 11050);
+  assert.deepEqual(getPrices(service, service), {});
+  assert.deepEqual(getPrices({ ...service, price: { a: service.price.a } }), {});
+  assert.deepEqual(getPrices({ ...service, price: { b: { ...service.price.b, est: true } } }), {});
+  assert.deepEqual(getPrices({ ...service, facility: 'urgent' }), {});
+  assert.deepEqual(getPrices({ ...service, benefit: 'pcp' }), {});
+  assert.deepEqual(getPrices({ ...service, id: 'virtual', benefit: 'virtual' }), {});
+});
