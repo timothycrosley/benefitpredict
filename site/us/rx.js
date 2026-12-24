@@ -45,6 +45,7 @@ export function clear() {
   priceIds = new Map();
   names = new Set();
   aliases.clear();
+  grouped.clear();
   unspecified.clear();
   current = null;
   $('drug').value = '';
@@ -62,12 +63,18 @@ const normalize = (s) =>
 // The same national file loads for every visitor who opens prescriptions.
 // Changing a drug, quantity, or estimate makes no network request.
 const aliases = new Map();
+const grouped = new Map();
+function productFor(name) {
+  const product = catalog?.products[priceIds.get(name)];
+  const family = grouped.get(name);
+  return family ? [name, family.median, product[2], family.ids.length] : product;
+}
 const unspecified = new Set();
 let catalog,
   priceIds = new Map();
 function editor(name, mapped, outputs) {
   const form = node('section', '', 'fillEditor');
-  const product = catalog?.products[priceIds.get(name)];
+  const product = productFor(name);
   const create = (title, value, max, id, step = 1) => {
     const label = node('label', title);
     const input = node('input');
@@ -287,15 +294,29 @@ export function currentRules(name) {
   const choices = aliases.get(name);
   if (!names.has(name) && choices?.size === 1) name = [...choices][0];
   const mapped = new Map();
-  for (const { plan } of local)
-    mapped.set(
-      plan.id,
-      planDrugRules(plan, index.get(plan.id)?.items.get(name), catalog?.products[priceIds.get(name)]?.[0]),
-    );
+  const family = grouped.get(name);
+  const labels = family ? family.ids.map(id => catalog.products[id][0]) : [name];
+  for (const { plan } of local) {
+    const rules = labels.map(label => planDrugRules(plan, index.get(plan.id)?.items.get(label),
+      catalog?.products[priceIds.get(label)]?.[0]));
+    // Never transfer one strength's coverage to another.
+    if (rules.every(rule => JSON.stringify(rule) === JSON.stringify(rules[0]))) {
+      mapped.set(plan.id, rules[0]);
+    } else if (rules.every(rule => rule?.length === 1 && rule[0][0] === rules[0]?.[0]?.[0] &&
+               rule[0][2] === rules[0][0][2])) {
+      // Same tier but different restrictions. Show all potential requirements.
+      const flags = [0, 1, 2].map(i => {
+        const values = rules.map(rule => rule[0][1][i]);
+        return values.includes('1') ? '1' : values.includes('?') ? '?' : '0';
+      }).join('');
+      mapped.set(plan.id, [[rules[0][0][0], flags,
+        [rules[0][0][2], 'Restrictions may vary by strength'].filter(Boolean).join(' · ')]]);
+    } else mapped.set(plan.id, undefined);
+  }
   return mapped;
 }
 export function currentPrice(name, units, pricingUnit, rxCode) {
-  const product = catalog?.products[priceIds.get(name)];
+  const product = productFor(name);
   if (!product || (rxCode && priceIds.get(name) !== rxCode)) return null;
   // Older comparisons supported only whole tablets and capsules.
   if (pricingUnit ? product[2] !== pricingUnit : !['tablet', 'capsule'].includes(product[2])) return null;
@@ -336,6 +357,26 @@ function show(name) {
   const mapped = currentRules(name);
   button.onclick = () => pin(name, mapped);
   list.replaceChildren(node('h3', name), button);
+  const family = catalog?.families.get(priceIds.get(name));
+  if (family?.separate) {
+    const label = node('label', 'Strength for this fill');
+    const select = node('select', '');
+    select.id = 'rxStrength';
+    select.add(new Option('All strengths', family.label));
+    for (const id of family.ids) {
+      const exact = catalog.products[id][0];
+      if (names.has(exact)) select.add(new Option(exact, exact));
+    }
+    select.value = name;
+    select.onchange = () => {
+      show(select.value);
+      $('rxStrength')?.focus();
+    };
+    label.append(select);
+    list.append(label);
+  }
+  if (grouped.has(name))
+    list.append(node('p', 'Showing shared tiers and possible restrictions across priced strengths. Confirm your strength with the insurer.', 'hint'));
   if (unspecified.has(name))
     list.append(
       node(
@@ -558,7 +599,7 @@ function show(name) {
     ),
   );
   if (
-    outputs.some(
+    family || outputs.some(
       ({ plan }) => drugService(plan, mapped.get(plan.id)) || tierDirectory(plan, mapped.get(plan.id)),
     )
   ) {
@@ -573,7 +614,10 @@ function show(name) {
     );
   }
   const sources = new Set();
-  for (const [id, data] of index) if (data.items.has(name)) for (const src of data.sources) sources.add(src);
+  const labels = grouped.has(name) ? family.ids.map(id => catalog.products[id][0]) : [name];
+  for (const data of index.values()) {
+    if (labels.some(label => data.items.has(label))) for (const src of data.sources) sources.add(src);
+  }
   if (sources.size) {
     const evidence = node('details', '');
     evidence.append(node('summary', 'Formulary source files'));
@@ -617,7 +661,13 @@ function search() {
     if (!aliasMatches.has(name) && !matchesWords(name, words)) continue;
     (normalize(name).startsWith(q) ? direct : otherMatches).push(name);
   }
-  const matches = direct.sort().concat(otherMatches.sort());
+  const results = new Set();
+  for (const name of direct.sort().concat(otherMatches.sort())) {
+    const family = catalog?.families.get(priceIds.get(name));
+    if (family) results.add(family.label);
+    if (!family || family.separate) results.add(name);
+  }
+  const matches = [...results];
   const choice = name => ({ label: name, value: name });
   medicineMatches(list, matches.map(choice), show, limit, next => {
     limit = next;
@@ -700,6 +750,14 @@ export async function start(state, county, year, rows, add) {
     }),
   );
   if (token !== version) return;
+  for (const name of names) {
+    const family = catalog?.families.get(priceIds.get(name));
+    if (!family) continue;
+    grouped.set(family.label, family);
+    // Stable catalog reference for restoring a saved benchmark. Coverage
+    // always checks every family member, independent of this reference.
+    priceIds.set(family.label, family.ids[0]);
+  }
   $('drugStatus').textContent = index.size
     ? year +
       ' drug lists matched for ' +

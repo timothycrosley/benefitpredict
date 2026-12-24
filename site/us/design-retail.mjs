@@ -1,4 +1,4 @@
-import { offerPrice } from './fill-price.mjs?v=ebc1c2bd29';
+import { offerPrice, retailChoices, retailPrices } from './fill-price.mjs?v=ebc1c2bd29';
 import { searchRows } from './nm-retail.mjs?v=94cb48c2ca';
 import { estimateVisit } from './compare.mjs';
 
@@ -142,7 +142,7 @@ export function renderRetail(
       status.textContent = '';
       return;
     }
-    const matches = searchRows(data.rows, query, true);
+    let matches = searchRows(data.rows, query, true);
     if (data.urls.IL || data.ambetterUnavailable) {
       const included = new Set(matches);
       for (const [, row] of searchRows(aliases, query, true)) if (!included.has(row)) matches.push(row);
@@ -150,6 +150,7 @@ export function renderRetail(
       for (let i = matches.length - 1; i >= 0; i--)
         if (!Object.keys(matches[i][2]).some((k) => keys.has(k))) matches.splice(i, 1);
     }
+    matches = retailChoices(matches, data.rows, catalog);
     let start = 0;
     function more() {
       for (const row of matches.slice(start, start + 8)) {
@@ -159,7 +160,7 @@ export function renderRetail(
           search.value = row[0];
           status.textContent = '';
           list.replaceChildren();
-          survey = offerPrice(pricing, price, [[row[0], row[1]]], catalog, draw, { el, field, number, link });
+          survey = offerPrice(pricing, price, retailPrices(row), catalog, draw, { el, field, number, link });
           draw();
           search.focus();
         };
@@ -186,12 +187,24 @@ export function renderRetail(
     results.replaceChildren();
     if (!drug) return;
     const row = drug;
-    const resolve = (plan) =>
+    const exact = (plan, row) =>
       data.ambetterUnavailable && plan.drugList === 'IL'
         ? { service: null, warnings: [], reason: 'Ambetter drug listings could not load.' }
         : ky
           ? ambetterCoverage(row)
           : coverage(plan, row);
+    const resolve = plan => {
+      if (!row.family) return exact(plan, row);
+      const entries = row.members.map(member => exact(plan, member));
+      const first = entries[0];
+      if (!row.family.ids.every(id => row.members.some(member => member[1] === id)) ||
+          !entries.every(entry => entry.service === first.service && entry.tier === first.tier)) {
+        return { service: null, warnings: [], reason: 'Check coverage for your strength.' };
+      }
+      return { ...first, page: entries.every(e => e.page === first.page) ? first.page : undefined,
+        note: entries.every(e => e.note === first.note) ? first.note : 'Restrictions vary by strength.',
+        warnings: [...new Set(entries.flatMap(e => e.warnings))] };
+    };
     const plans = visible();
     const add = el('button', 'Add to yearly care', 'secondary');
     add.id = prefix + 'AddFill';

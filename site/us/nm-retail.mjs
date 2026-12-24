@@ -1,4 +1,4 @@
-import { offerPrice } from './fill-price.mjs?v=ebc1c2bd29';
+import { offerPrice, retailChoices, retailPrices } from './fill-price.mjs?v=ebc1c2bd29';
 import { drugService, estimateVisit } from './compare.mjs';
 
 const normalize = (s) =>
@@ -68,21 +68,28 @@ export function annualDrug(plan, rules, confirmed) {
   };
 }
 
+function listingRules(drug, data) {
+  if (!drug.family) return data.rules[drug[2]];
+  const members = drug.members;
+  return drug.family.ids.every(id => members.some(row => row[1] === id)) &&
+    members.every(row => row[2] === members[0][2]) ? data.rules[members[0][2]] : [];
+}
+
 function yearlyEntry(data, drug, plans, variant, update, { el, field, link }) {
-  const [name, code, index] = drug;
+  const [name, code] = drug;
   const confirmed = new Map();
-  const rules = data.rules[index];
+  const rules = listingRules(drug, data);
   const resolve = (plan) => annualDrug(plan, rules, confirmed);
   const note = el('div');
   note.append(
-    el('strong', name + ' · RxNorm ' + code),
+    el('strong', drug.family ? name : name + ' · RxNorm ' + code),
     el(
       'p',
       'This row uses the price copied from the lookup. Edit it here if your price changes. Totals assume approval. Check restrictions and drug exceptions for each plan.',
       'hint',
     ),
   );
-  if (data.pages?.[code])
+  if (data.pages?.[code] && (!drug.family || drug.family.ids.every(id => data.pages[id] === data.pages[code])))
     note.append(
       link(
         'Clear Cost tier · page ' + data.pages[code] + ' ↗',
@@ -154,7 +161,8 @@ export function renderRetail(
       status.textContent = '';
       if (isDrug) choose(null);
       if (normalize(input.value).length < 2) return;
-      const matches = searchRows(rows, input.value, isDrug);
+      let matches = searchRows(rows, input.value, isDrug);
+      if (isDrug) matches = retailChoices(matches, rows, catalog);
       let offset = 0;
       function more() {
         for (const match of matches.slice(offset, offset + 8)) {
@@ -163,7 +171,7 @@ export function renderRetail(
             'button',
             label +
               (isDrug
-                ? ' · RxNorm ' + key
+                ? match.family ? '' : ' · RxNorm ' + key
                 : key === null
                   ? ' · Verify conflicting tiers'
                   : key
@@ -233,7 +241,7 @@ export function renderRetail(
       price.value = '';
       pricing.replaceChildren();
       survey = row
-        ? offerPrice(pricing, price, [[row[0], row[1]]], catalog, draw, { el, link, field, number })
+        ? offerPrice(pricing, price, retailPrices(row), catalog, draw, { el, link, field, number })
         : null;
       draw();
     },
@@ -256,10 +264,10 @@ export function renderRetail(
     results.replaceChildren();
     price.parentElement.hidden = !drug;
     if (!drug) return;
-    const [label, code, index] = drug;
+    const [label, code] = drug;
     const level = pharmacy.selectedOptions[0].textContent;
     results.append(
-      el('strong', label + ' · RxNorm ' + code),
+      el('strong', drug.family ? label : label + ' · RxNorm ' + code),
       el(
         'p',
         variant.value +
@@ -276,7 +284,7 @@ export function renderRetail(
       addFill(yearlyEntry(data, drug, localPlans, variant, update, { el, field, link }), price.value);
     results.append(add);
     if (add.disabled) results.append(el('p', 'Enter the price per fill to add this medicine.', 'hint'));
-    if (data.pages?.[code])
+    if (data.pages?.[code] && (!drug.family || drug.family.ids.every(id => data.pages[id] === data.pages[code])))
       results.append(
         ' ',
         link(
@@ -287,7 +295,7 @@ export function renderRetail(
     for (const plan of plans.filter((p) => p.variant === variant.value)) {
       const match = firstFill(
         plan,
-        data.rules[index],
+        listingRules(drug, data),
         pharmacy.value === 'preferred',
         price.validity.valid ? price.valueAsNumber : NaN,
       );

@@ -17,12 +17,15 @@ export function priceCatalog() {
 
 // Branch-only pilot. Keep the RxNorm identity intact for coverage and saved
 // prescriptions. Only pool single-ingredient pills, retaining release and brand.
+export const strengthGapPercent = 10;
+const dose = / \d+(?:\.\d+)? (MG|MCG|MEQ|UNT) /;
 export function poolStrengths(catalog) {
+  const families = new Map();
   const products = { ...catalog.products };
   const groups = new Map();
   for (const [id, [name, cost, unit]] of Object.entries(products)) {
     if (!['tablet', 'capsule'].includes(unit) || name.includes('/') || !(cost > 0)) continue;
-    const key = name.replace(/ \d+(?:\.\d+)? (MG|MCG|MEQ|UNT) /, ' * $1 ');
+    const key = name.replace(dose, ' * $1 ');
     if (key === name) continue;
     const group = unit + ' ' + key;
     if (!groups.has(group)) groups.set(group, []);
@@ -33,28 +36,62 @@ export function poolStrengths(catalog) {
     const costs = ids.map(id => products[id][1]).sort((a, b) => a - b);
     const mid = Math.floor(costs.length / 2);
     const median = costs.length % 2 ? costs[mid] : (costs[mid - 1] + costs[mid]) / 2;
+    // Compare displayed fill prices in cents, including the exact boundary.
+    const quotes = ids.map(id => Math.round(Number(fillPrice(products[id], 30)) * 100));
+    const separate = (Math.max(...quotes) - Math.min(...quotes)) * 100 >= Math.min(...quotes) * strengthGapPercent;
+    const label = products[ids[0]][0].replace(dose, ' ') + ' · All strengths';
+    const family = { label, ids, separate, median };
     for (const id of ids) {
+      families.set(id, family);
+      if (separate) continue;
       const [name, , unit] = products[id];
       products[id] = [name, median, unit, ids.length];
     }
   }
-  return { ...catalog, products };
+  return { ...catalog, products, families };
 }
 
 // Washington has its own fill quantities and prices. Only compare matching
 // survey records so a source change cannot masquerade as a strength change.
 export function applyWashingtonPrices(drugs, identity, source) {
   const catalog = poolStrengths(source);
+  const groups = new Map();
   for (const drug of drugs) {
     const record = identity?.drugs?.[drug.id];
     const product = catalog.products[record?.rxcui];
-    if (!product?.[3] || record.unit !== 'EA' || record.surveyDate !== catalog.date) continue;
+    const family = catalog.families.get(record?.rxcui);
+    if (!family || record.unit !== 'EA' || record.surveyDate !== catalog.date) continue;
     const original = source.products[record.rxcui];
     if (Number(fillPrice(original, record.quantity)) !== drug.price) continue;
     const price = fillPrice(product, record.quantity);
     if (!price) continue;
-    drug.price = Number(price);
-    drug.strengthCount = product[3];
+    if (!family.separate) {
+      drug.price = Number(price);
+      drug.strengthCount = product[3];
+    }
+    const key = family.label + '/' + record.quantity;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(drug);
+  }
+  // Retain exact records for saved care and the separate drug-rule directory.
+  for (const members of groups.values()) {
+    if (members.length < 2) continue;
+    const first = members[0];
+    const record = identity.drugs[first.id];
+    const family = catalog.families.get(record.rxcui);
+    const combined = {
+      id: first.id + '_all', group: 'rx', kind: first.kind, benefit: first.benefit,
+      per: first.per, tier: first.tier, price: Number(fillPrice([family.label, family.median, source.products[record.rxcui][2]], record.quantity)),
+      strengthCount: family.ids.length,
+      name: first.name.replace(/ \d+(?:\.\d+)? (mg|mcg|meq|unt)\b/i, '') + ' · All strengths',
+      words: members.map(d => d.name + ' ' + d.words).join(' '), on: {}, combined: true,
+    };
+    for (const key of new Set(members.flatMap(d => Object.keys(d.on || {})))) {
+      const rules = members.map(d => d.on?.[key]);
+      combined.on[key] = rules.every(rule => rule === rules[0]) ? rules[0] : '?';
+    }
+    if (!family.separate) for (const member of members) member.groupedUnder = combined.id;
+    drugs.push(combined);
   }
 }
 
@@ -73,16 +110,42 @@ export function fillPrice(product, units) {
   return (units * product[1] + 10).toFixed(2);
 }
 
-// An insurer product code is already specific to a strength. For a grouped
-// formulary entry require an explicit choice, even if only one has a price.
+// Search exact source labels first, then collapse the matches. Always use
+// the full set of rows for coverage, even when the query included a dose.
+export function retailChoices(matches, rows, catalog) {
+  if (!catalog?.families) return matches;
+  const result = [];
+  const groups = new Map();
+  for (const row of matches) {
+    const family = catalog.families.get(row[1]);
+    if (family && !groups.has(family)) {
+      const all = [family.label, family.ids[0]];
+      all.family = family;
+      all.members = [];
+      groups.set(family, all);
+      result.push(all);
+    }
+    if (!family || family.separate) result.push(row);
+  }
+  for (const row of rows) groups.get(catalog.families.get(row[1]))?.members.push(row);
+  return result;
+}
+
+export function retailPrices(row) {
+  return row.family ? row.family.ids.map(id => [row[0], id]) : [[row[0], row[1]]];
+}
+
+// A grouped insurer listing already shares coverage across the listed doses.
 export function offerPrice(box, price, choices, catalog, update, { el, field, number, link }) {
   const products = catalog?.products;
   if (!choices?.some(([, id]) => products?.[id])) return null;
   const detail = el('div');
   let select;
-  if (choices.length > 1) {
+  const family = catalog.families?.get(choices[0][1]);
+  const shared = family && choices.every(([, id]) => catalog.families.get(id) === family);
+  if (choices.length > 1 && (!shared || (family.separate && choices[0][0] !== family.label))) {
     select = field(box, 'Strength for this fill', el('select'));
-    select.append(new Option('Choose your strength', ''));
+    select.append(new Option(shared ? 'All strengths' : 'Choose your strength', ''));
     choices.forEach(([dose, id], i) =>
       select.append(new Option(dose + (products[id] ? '' : ' · Enter a quote'), String(i))),
     );
@@ -94,7 +157,9 @@ export function offerPrice(box, price, choices, catalog, update, { el, field, nu
     detail.manual = null;
     price.value = '';
     const id = choices[select ? select.selectedIndex - 1 : 0]?.[1];
-    const product = products[id];
+    const product = shared && choices.length > 1 && (!select || !select.selectedIndex)
+      ? [family.label, family.median, products[choices[0][1]][2], family.ids.length]
+      : products[id];
     if (!product) {
       update();
       return;

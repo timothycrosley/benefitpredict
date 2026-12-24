@@ -186,7 +186,7 @@ async function washington(slug, id) {
     for (const drug of care.drugs) {
       if (!drug.cash && cash?.drugs?.[drug.id]) drug.cash = cash.drugs[drug.id].cash;
     }
-    const items = [...care.services,...extraServices.filter(x => !care.services.some(s => s.id === x.id)),...care.drugs];
+    const items = [...care.services,...extraServices.filter(x => !care.services.some(s => s.id === x.id)),...care.drugs.filter(d => !d.groupedUnder)];
     for (const it of items) {
       if (it.id === 'freeze') it.name = 'Premalignant skin spot freeze';
     }

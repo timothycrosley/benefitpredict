@@ -29,11 +29,11 @@ async function checkCareSearch(page, mode) {
   assert.ok(first.y - field.y - field.height < 55);
   for (const query of ["pantoprazole 20mg", "Pantoprazole 20 mg", "Protonix 20MG"]) {
     await input.fill(query);
-    assert.ok(await results.locator('[data-item="rx_pantoprazole_20"]').isVisible());
+    assert.ok(await results.locator('[data-item="rx_pantoprazole_20_all"]').isVisible());
     assert.doesNotMatch(await results.innerText(), /40 mg/);
   }
   await input.fill("pantoprazole 40mg");
-  assert.ok(await results.locator('[data-item="rx_pantoprazole"]').isVisible());
+  assert.ok(await results.locator('[data-item="rx_pantoprazole_20_all"]').isVisible());
   await input.fill("zzzmissing");
   assert.match(await results.innerText(), /Nothing matches/);
   await picker.locator("[data-browse]").click();

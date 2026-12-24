@@ -550,7 +550,7 @@ function drawPicker(where) {
 }
 
 function search(query, group) {
-  return searchServices(query, group, items.values(), care.groups);
+  return searchServices(query, group, [...items.values()].filter(it => !it.groupedUnder), care.groups);
 }
 
 const workplaceCodes = new Map();
@@ -561,7 +561,7 @@ function drawOptions(where) {
   root.querySelector(".chips").hidden = Boolean(query);
   for (const b of root.querySelectorAll("[data-group]")) b.setAttribute("aria-pressed", String(!query && b.dataset.group === group));
   const list = root.querySelector(".options");
-  const curatedItems = [...items.values()].filter(it => !String(it.id).startsWith("code:"));
+  const curatedItems = [...items.values()].filter(it => !it.groupedUnder && !String(it.id).startsWith("code:"));
   const scoredCurated = query || group ? scoreServices(query, group, curatedItems, care.groups) : [];
   const found = scoredCurated.map((r) => r.it);
   const feedback = root.querySelector(".search-feedback");
@@ -1609,7 +1609,7 @@ function drawPlanChecklist(person) {
   const completed = personCompletedMap(person, yr);
   const entries = Object.entries(careMap).filter(([id, qty]) => items.has(id) && qty > 0);
   const availableToAdd = [...items.values()]
-    .filter(it => !careMap[it.id])
+    .filter(it => !it.groupedUnder && !careMap[it.id])
     .sort((a, b) => a.name.localeCompare(b.name));
 
   const rowsHtml = entries.map(([id, qty]) => {
@@ -2983,7 +2983,7 @@ function drawPharmacy(it, plan, design) {
     : "Your insurance cost may change after meeting the deductible or out-of-pocket limit. Cash purchases outside insurance are excluded from both in this estimate.";
   $("where").innerHTML = `<div class="panel">
     <h2>Ways to fill it</h2>
-    ${it.strengthCount ? `<p class="note">Pilot pharmacy estimate uses the median unit cost across ${it.strengthCount} strengths. Coverage and cash quotes still use your selected strength.</p>` : ""}
+    ${it.strengthCount ? `<p class="note">Pilot pharmacy estimate uses the median unit cost across ${it.strengthCount} strengths. ${it.combined ? "Coverage may vary by strength. Check the exact rules before filling. Strength-specific cash quotes are omitted." : "Coverage and cash quotes still use your selected strength."}</p>` : ""}
     ${it.on ? `<button type="button" class="link" data-drug-rules="${it.id}">Compare drug rules across plans</button><br>` : ""}
     <button type="button" class="link" data-guide="pharmacy">Find pharmacies for ${esc(planLabel(plan))}</button>
     <ul class="rows">
@@ -2995,7 +2995,7 @@ function drawPharmacy(it, plan, design) {
     <p class="small"><a href="https://arrayrxcard.com/" target="_blank" rel="noreferrer">Compare ArrayRx cash prices ↗</a> ·
       <a href="https://www.hca.wa.gov/about-hca/programs-and-initiatives/prescription-drug-program/how-participate" target="_blank" rel="noreferrer">Washington discount card</a>.
       Enter the exact product and quantity there. Card purchases don’t count toward your deductible or out-of-pocket limit. We don’t include card discounts in estimates.</p>
-    ${it.any_generic ? "" : !identity ? '<p class="note">Package match unavailable. Confirm the drug, strength and package size with your pharmacy.</p>' : `
+    ${it.any_generic || it.combined ? "" : !identity ? '<p class="note">Package match unavailable. Confirm the drug, strength and package size with your pharmacy.</p>' : `
       ${identity.check === "review" ? '<p class="note">Check the package size. The amount dispensed may differ from the quantity priced here.</p>' : ""}
       <details><summary>Check the product and quantity</summary>
         <p>Estimated fill · ${esc(String(identity.quantity))} ${esc(units[identity.unit] || identity.unit)}.
@@ -5887,7 +5887,7 @@ function showDocuments() {
 function showDrugRules(id, inline = false) {
   const current = state.mode === "have";
   const initial = id || (current ? state.item : Object.keys(state.care).find(key => items.get(key).on));
-  const drugs = care.drugs.filter(d => d.on).sort((a, b) => a.name.localeCompare(b.name));
+  const drugs = care.drugs.filter(d => d.on && !d.combined).sort((a, b) => a.name.localeCompare(b.name));
   const screen = $("medicines");
   if (!inline) app.present("Compare drug rules", [screen], { reveal: [screen] });
   const search = $("drug");
@@ -5958,6 +5958,7 @@ function showDrugRules(id, inline = false) {
     }));
   }
   year.onchange = medicine.onchange = render;
+  if (items.get(initial)?.combined) search.value = items.get(initial).name.split(" (")[0].split(" ·")[0];
   filter(initial);
 }
 }

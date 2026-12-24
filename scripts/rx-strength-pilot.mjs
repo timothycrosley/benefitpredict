@@ -21,7 +21,9 @@ function compare(label, rows) {
   });
 }
 const pills = Object.entries(pooled.products).filter(([, product]) => product[3]);
-console.log('Survey', source.date, 'groups', Math.round(pills.reduce((n, [, p]) => n + 1 / p[3], 0)));
+const families = [...new Set(pooled.families.values())];
+console.log('Survey', source.date, 'groups', families.length, 'separate', families.filter(f => f.separate).length,
+  'combined', families.filter(f => !f.separate).length);
 const fills = pills.map(([id, p]) => [+fillPrice(source.products[id], 30), +fillPrice(p, 30), p[0]]);
 const largest = rows => rows.slice().sort(([a,b], [c,d]) => Math.abs(d-c) - Math.abs(b-a)).slice(0, 5);
 compare('National, 30 units per product', fills);
@@ -38,11 +40,12 @@ if (process.argv[2]) {
   applyWashingtonPrices(pilot, load('rx-identity'), source);
   const monthly = [], annual = [], pantoprazole = [];
   for (const [i, drug] of pilot.entries()) {
-    if (!drug.strengthCount) continue;
+    if (drug.combined || !drug.strengthCount) continue;
+    const selected = drug.groupedUnder ? pilot.find(d => d.id === drug.groupedUnder) : drug;
     monthly.push([drugs[i].price, drug.price, drug.name]);
     for (const plan of plans) {
       const run = item => simulate(plan, designs[plan.design], [{ item, qty: 12 }], { swap: false }).owe;
-      const row = [run(drugs[i]), run(drug), drug.name];
+      const row = [run(drugs[i]), run(selected), drug.name];
       annual.push(row);
       if (drug.name.startsWith('Pantoprazole ')) pantoprazole.push(row);
     }
