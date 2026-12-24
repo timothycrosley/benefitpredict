@@ -102,7 +102,7 @@ class ReaderTests(unittest.TestCase):
             },
         )
         wa = bp.load("WA")
-        self.assertEqual(wa.counties(), {"53033": "King County"})
+        self.assertEqual(wa.counties()["53033"], "King County")
         plan = next(wa.plans("king county"))
         self.assertEqual(plan, next(wa.plans("53033")))
         self.assertEqual(plan["benefits"], {"lab": "covered"})
@@ -124,6 +124,35 @@ class ReaderTests(unittest.TestCase):
             self.assertEqual(
                 db.execute("SELECT county FROM plans").fetchone(), ("King",)
             )
+
+    def test_wa_network_prices_without_plan_filter(self):
+        self.write(
+            "WA",
+            {
+                "providers": """SELECT county, 1 provider_id, []::VARCHAR[] referral_networks
+                                FROM (VALUES ('King'), ('Pierce')) t(county)""",
+                "prices": """SELECT county, 1 provider_id, '99213' code, 'n' network,
+                             'verified' link, [100] cents
+                             FROM (VALUES ('King'), ('Pierce')) t(county)""",
+                "plans": """SELECT 'King' county, plan_id, 2027 AS year, 'n' network,
+                            'A' carrier, 'Plan' AS name, '{}' benefits_json, '{}' details_json,
+                            [1.01::DOUBLE, NULL] premiums FROM (VALUES ('p'), ('q')) t(plan_id)""",
+            },
+        )
+        wa = bp.load("WA")
+        (price,) = wa.prices("99213", county="King", evidence="verified")
+        self.assertIsNone(price["plan_id"])
+        offerings = wa.prices("99213", county="King", evidence="verified", year=2027)
+        self.assertEqual({p["plan_id"] for p in offerings}, {"p", "q"})
+        premiums = next(wa.plans())["premiums"]
+        self.assertEqual(premiums, (Decimal("1.01"), None))
+        self.assertIsInstance(premiums[0], Decimal)
+        self.assertFalse(list(wa.plans("Pierce")))
+        self.assertEqual(next(wa.providers("53053"))["county_name"], "Pierce County")
+        self.assertEqual(
+            {p["county"] for p in wa.prices("99213", evidence="verified")},
+            {"53033", "53053"},
+        )
 
     def test_directory(self):
         self.write(

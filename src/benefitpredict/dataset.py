@@ -140,12 +140,8 @@ class Dataset:
     @cached_property
     def _names(self):
         if self.state == "WA":
-            return {
-                _WA_FIPS[row["county"]]: row["county"] + " County"
-                for row in self._rows(
-                    "SELECT DISTINCT county FROM plans ORDER BY county", {}
-                )
-            }
+            # A county can have provider prices without any plan offerings.
+            return {fips: f"{name} County" for name, fips in _WA_FIPS.items()}
         return {key: value[0] for key, value in self._book["counties"].items()}
 
     def counties(self) -> dict[str, str]:
@@ -228,7 +224,14 @@ class Dataset:
                 row["benefits"] = json.loads(row.pop("benefits_json") or "null")
                 details = json.loads(row.pop("details_json") or "{}") or {}
                 band = row.get("premiums")
-                row["premiums"] = tuple(band) if band else None
+                row["premiums"] = (
+                    tuple(
+                        n if n is None or isinstance(n, Decimal) else Decimal(str(n))
+                        for n in band
+                    )
+                    if band
+                    else None
+                )
             else:
                 details = json.loads(row.pop("plan_json") or "{}") or {}
                 row["benefits"] = details.pop("benefits", None)
@@ -279,7 +282,8 @@ class Dataset:
             columns += ", list_contains(v.referral_networks, r.network) AS referral"
             columns += ", r.link AS evidence"
             filters["r.link"] = evidence
-        if plan_id is not None or year is not None or evidence is not None:
+        plan_evidence = self.state != "WA" and evidence is not None
+        if plan_id is not None or year is not None or plan_evidence:
             joins += " JOIN plans p USING (county, network)"
             columns += ", p.plan_id, p.year, p.carrier, p.name AS plan_name"
             filters.update({"p.plan_id": plan_id, "p.year": year})

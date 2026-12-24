@@ -58,8 +58,10 @@ select the same county. Fields unavailable in a market are `None`.
 - `providers(county=None, *, city=None)` returns practice labels and local IDs.
   Always pair provider IDs with county, market and release.
 - `prices(code, *, county=None, plan_id=None, year=None, network=None, basis=None,
-  provider_id=None, evidence=None)` returns practice rows. Setting year, plan ID
-  or evidence joins to matching plan offerings. Multiple plans can share a
+  provider_id=None, evidence=None)` returns practice rows. Setting year or plan ID
+  joins to matching plan offerings. Filtering by evidence alone also joins
+  plans outside Washington. In Washington it filters network prices directly,
+  so a price shared by several plans appears once. Multiple plans can share a
   network and repeat a price. Keep the year and plan ID together. Outside
   Washington, check `evidence` for inferred links. Unfiltered practice rows
   include all networks and rate types.
