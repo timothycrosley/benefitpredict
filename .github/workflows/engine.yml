@@ -1,0 +1,139 @@
+name: Engine candidate
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/engine.yml"
+      - "engine/**"
+      - "mcp/**"
+      - "python/**"
+      - "src/benefitpredict/**"
+      - "site/**"
+      - "tests/**"
+
+permissions:
+  contents: read
+
+jobs:
+  wheels:
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2025]
+        python: ["3.10", "3.14"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.13.10"
+          enable-cache: false
+      - name: Build and test the data-only distribution
+        run: |
+          python python/build_library.py
+          python -m pip install --find-links build/python-library benefitpredict==0.2.0 --no-index --no-deps
+          python -m pip install "duckdb>=1.4"
+          python -I -c "import importlib.util; assert importlib.util.find_spec('benefitpredict_native') is None"
+          python -I -m unittest discover -s tests -p "test_python*.py"
+      - name: Build and test the matching native wheel
+        run: |
+          rustup default stable
+          python -m pip install "maturin>=1.9,<2"
+          cd engine
+          maturin build --locked --release --interpreter python --out ../build/python-candidate-dist
+          cd ..
+          python -m pip install --no-index --find-links build/python-candidate-dist "benefitpredict[native]==0.2.0"
+          python -I -c "import benefitpredict as bp, benefitpredict_native as native; assert bp.__version__ == native.__version__ == '0.2.0'"
+          python -I -m unittest discover -s tests -p "test_python*.py"
+
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/build/engine-target
+      BP_PYTHON: python
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.13.10"
+          enable-cache: false
+      - name: Prepare compilers, local browsers and approved WA mirror
+        run: |
+          rustup default stable
+          rustup component add rustfmt clippy
+          rustup target add wasm32-unknown-unknown
+          npm install --no-save --ignore-scripts playwright@1.56.1 axe-core@4.10.3 typescript@5.9.3
+          echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
+          npx playwright install --with-deps chromium
+          python scripts/wa_site_r2.py hydrate
+      - name: Check Rust workspaces, calculation tests and JS reference parity
+        env:
+          BENEFITPREDICT_TEST_WA_CATALOG: "1"
+        run: |
+          for manifest in engine/Cargo.toml engine/python/Cargo.toml engine/wasm/Cargo.toml; do
+            cargo fmt --manifest-path "$manifest" --all -- --check
+            cargo clippy --manifest-path "$manifest" --locked --all-targets -- -D warnings
+          done
+          cargo test --manifest-path engine/Cargo.toml --locked --release
+          cargo build --manifest-path engine/Cargo.toml --locked --release
+          uv run --no-project --with jsonschema==4.26.0 python engine/schemas/check.py --runner build/engine-target/release/bp-engine
+      - name: Install the Python reader and native extension from source archives
+        run: |
+          python -m pip install 'maturin>=1.9,<2'
+          python python/build_library.py
+          (cd engine && maturin sdist --out ../build/python-candidate-dist)
+          python -m pip install build/python-library/*.tar.gz build/python-candidate-dist/*.tar.gz
+          python -I -c 'import benefitpredict_native'
+          python -I -m unittest discover -s tests -p 'test_python*.py'
+      - name: Build WASM and exercise packed JS and TypeScript clients
+        run: |
+          node engine/js/build.mjs
+          node engine/js/tests/install.mjs
+          node engine/js/tests/size.mjs
+          node engine/js/tests/catalogs.mjs
+      - name: Compare all three interfaces against the shared workloads
+        run: |
+          for engine in rust python wasm; do
+            node engine/conformance/run.mjs --engine "$engine"
+            node engine/conformance/run.mjs --engine "$engine" --suite real
+          done
+      - name: Check existing site, Python, JavaScript and MCP behavior
+        run: |
+          python scripts/check_pages.py
+          python -m scripts.care_publish --check-pins
+          node scripts/ai_guides.mjs --check
+          # Private wording scanner is a separate local pre-merge requirement.
+          uv run --frozen python -B scripts/build_procedure_vocab.py --validate
+          uv run --frozen --with pytest pytest -q
+          node --test tests/*.test.mjs engine/mcp/candidate.test.mjs
+      - name: Test the opt-in candidate and the default site in Chromium
+        run: |
+          node engine/browser/stage.mjs
+          python scripts/wa_site_r2.py serve --port 8123 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:8123/ >/dev/null
+          node engine/browser/test.mjs
+          node tests/browser.cjs
+          node tests/national-browser.cjs
+          node tests/state-workflows.cjs
+          node tests/offline-browser.cjs
