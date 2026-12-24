@@ -1,3 +1,4 @@
+import { washingtonPilot } from '../../us/fill-price.mjs';
 import { picker, officeSummary } from "../../us/workplace/network.js?v=1e0bf21ab0";
 import { insurers, workplace } from "../../us/workplace/data.js?v=ad0e3d7c73";
 import { exampleGuide, careSearch, quantityControl, rewardSettings, careSummary } from '../../app/care.js?v=2dc920f099';
@@ -2982,6 +2983,7 @@ function drawPharmacy(it, plan, design) {
     : "Your insurance cost may change after meeting the deductible or out-of-pocket limit. Cash purchases outside insurance are excluded from both in this estimate.";
   $("where").innerHTML = `<div class="panel">
     <h2>Ways to fill it</h2>
+    ${it.strengthCount ? `<p class="note">Pilot pharmacy estimate uses the median unit cost across ${it.strengthCount} strengths. Coverage and cash quotes still use your selected strength.</p>` : ""}
     ${it.on ? `<button type="button" class="link" data-drug-rules="${it.id}">Compare drug rules across plans</button><br>` : ""}
     <button type="button" class="link" data-guide="pharmacy">Find pharmacies for ${esc(planLabel(plan))}</button>
     <ul class="rows">
@@ -5077,6 +5079,7 @@ try {
     waJson("data/off-exchange.json").catch(() => null),
     waJson("data/cash-prices.json").catch(() => null),
   ]);
+  await washingtonPilot(care.drugs, identity).catch(() => {}); // Offline fallback keeps exact prices.
   pricesLoaded = true;
   if (cashPrices?.drugs) {
     for (const d of care.drugs || []) {

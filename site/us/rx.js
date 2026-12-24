@@ -93,7 +93,10 @@ function editor(name, mapped, outputs) {
     source.rel = 'noopener noreferrer';
     const note = node(
       'p',
-      'Approximate price before insurance using the national median cost for this product plus an assumed $10 dispensing fee per fill. Survey dated ' +
+      (product[3]
+        ? `Pilot estimate before insurance using the median unit cost across ${product[3]} strengths`
+        : 'Approximate price before insurance using the national median cost for this product') +
+        ' plus an assumed $10 dispensing fee per fill. Survey dated ' +
         catalog.date +
         '. ',
       'small',

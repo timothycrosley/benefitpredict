@@ -8,10 +8,63 @@ export function priceCatalog() {
       if (!response.ok) throw new Error();
       return response.json();
     })
+    .then(poolStrengths)
     .catch(() => {
       request = null;
       return null;
     }));
+}
+
+// Branch-only pilot. Keep the RxNorm identity intact for coverage and saved
+// prescriptions. Only pool single-ingredient pills, retaining release and brand.
+export function poolStrengths(catalog) {
+  const products = { ...catalog.products };
+  const groups = new Map();
+  for (const [id, [name, cost, unit]] of Object.entries(products)) {
+    if (!['tablet', 'capsule'].includes(unit) || name.includes('/') || !(cost > 0)) continue;
+    const key = name.replace(/ \d+(?:\.\d+)? (MG|MCG|MEQ|UNT) /, ' * $1 ');
+    if (key === name) continue;
+    const group = unit + ' ' + key;
+    if (!groups.has(group)) groups.set(group, []);
+    groups.get(group).push(id);
+  }
+  for (const ids of groups.values()) {
+    if (ids.length < 2) continue;
+    const costs = ids.map(id => products[id][1]).sort((a, b) => a - b);
+    const mid = Math.floor(costs.length / 2);
+    const median = costs.length % 2 ? costs[mid] : (costs[mid - 1] + costs[mid]) / 2;
+    for (const id of ids) {
+      const [name, , unit] = products[id];
+      products[id] = [name, median, unit, ids.length];
+    }
+  }
+  return { ...catalog, products };
+}
+
+// Washington has its own fill quantities and prices. Only compare matching
+// survey records so a source change cannot masquerade as a strength change.
+export function applyWashingtonPrices(drugs, identity, source) {
+  const catalog = poolStrengths(source);
+  for (const drug of drugs) {
+    const record = identity?.drugs?.[drug.id];
+    const product = catalog.products[record?.rxcui];
+    if (!product?.[3] || record.unit !== 'EA' || record.surveyDate !== catalog.date) continue;
+    const original = source.products[record.rxcui];
+    if (Number(fillPrice(original, record.quantity)) !== drug.price) continue;
+    const price = fillPrice(product, record.quantity);
+    if (!price) continue;
+    drug.price = Number(price);
+    drug.strengthCount = product[3];
+  }
+}
+
+export async function washingtonPilot(drugs, identity) {
+  if (!identity) return;
+  // Resolve against this module because county pages have different base URLs.
+  const response = await fetch(new URL('./rx/products.json', import.meta.url), {
+    credentials: 'omit', referrerPolicy: 'no-referrer',
+  });
+  if (response.ok) applyWashingtonPrices(drugs, identity, await response.json());
 }
 
 export function fillPrice(product, units) {
@@ -71,7 +124,7 @@ export function offerPrice(box, price, choices, catalog, update, { el, field, nu
           : 'Enter a whole number of tablets or capsules, or enter your own price.';
       } else {
         note.append(
-          'Estimated price before insurance using the ',
+          product[3] ? `Pilot estimate across ${product[3]} strengths before insurance using the ` : 'Estimated price before insurance using the ',
           link('CMS pharmacy cost survey ↗', 'https://www.medicaid.gov/medicaid/nadac'),
           ' (' +
             catalog.date +

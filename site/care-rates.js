@@ -1,3 +1,4 @@
+import { washingtonPilot } from './us/fill-price.mjs';
 import { activePregnancies, marketplacePeople } from './wa/king/people.js?v=d0aac9c7f0';
 import { memberTerms } from './care-share.js?v=b58a8d1537';
 import { waJson } from './wa/data-base.js?v=6d6d09de78';
@@ -181,6 +182,7 @@ async function washington(slug, id) {
   let catalog;
   async function careCatalog() {
     const [care,cash] = await Promise.all([load('services'),waJson('data/cash-prices.json').catch(() => null)]);
+    await load('rx-identity').then(identity => washingtonPilot(care.drugs, identity)).catch(() => {});
     for (const drug of care.drugs) {
       if (!drug.cash && cash?.drugs?.[drug.id]) drug.cash = cash.drugs[drug.id].cash;
     }
