@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+from abc import ABC, abstractmethod
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
@@ -486,7 +487,62 @@ def _plan(row: Plan, prices: dict[str, Record]) -> Record:
     }
 
 
-def _location(dataset: Dataset, household: Household) -> tuple[str, str | None]:
+class Market(ABC):
+    """Shared comparison API for a single release of local offerings."""
+
+    state: str
+    revision: str
+
+    @abstractmethod
+    def _county_fips(self, county: str) -> str: ...
+
+    @abstractmethod
+    def _offerings(
+        self, county: str, zipcode: str | None, year: int, care: Care
+    ) -> list[Record]: ...
+
+    def rank_plans(
+        self,
+        household: Household,
+        care: Care | None = None,
+        *,
+        year: int,
+    ) -> list[Estimate]:
+        """Rank all offerings locally, keeping incomplete quotes visible."""
+        req = request(self, household, care, year=year)
+        return _ranked(execute(req), req["input"])
+
+    def estimate(
+        self,
+        plan_id: str,
+        household: Household,
+        care: Care | None = None,
+        *,
+        year: int,
+    ) -> Estimate:
+        """Estimate one plan using the entire county for benchmark selection."""
+        if not isinstance(plan_id, str) or not plan_id:
+            raise ValueError("Supply a nonempty plan ID")
+        req = request(self, household, care, year=year, plan_id=plan_id)
+        quote = _quote(execute(req), req["input"])
+        if quote.id != plan_id:
+            raise EngineError("invalid_response", "Mismatched plan ID")
+        return quote
+
+    def simulate(
+        self,
+        households: Iterable[Household],
+        care: Care | None = None,
+        *,
+        year: int,
+        batch_size: int = 32,
+        workers: int = 1,
+    ) -> Simulation:
+        """Lazily compare households sharing one billing sequence."""
+        return Simulation(self, households, care, year, batch_size, workers)
+
+
+def _location(dataset: Market, household: Household) -> tuple[str, str | None]:
     if not isinstance(household.county, str) or not household.county:
         raise ValueError("Supply a county name or five-digit FIPS string")
     if household.zip_code is not None and (
@@ -498,16 +554,13 @@ def _location(dataset: Dataset, household: Household) -> tuple[str, str | None]:
 
 
 def _market(
-    dataset: Dataset, location: tuple[str, str | None], care: Care, year: int
+    dataset: Market, location: tuple[str, str | None], care: Care, year: int
 ) -> Record:
     if type(year) is not int:
         raise ValueError("Supply an integer benefit year")
     county, zipcode = location
     events = care._wire()
-    prices = _prices(dataset, county, care)
-    plans = [
-        _plan(row, prices) for row in dataset.plans(county, year=year, zip_code=zipcode)
-    ]
+    plans = dataset._offerings(county, zipcode, year, care)
     if not plans:
         raise EngineError(
             "no_plans", "No offerings for the selected county, ZIP and year"
@@ -523,7 +576,7 @@ def _market(
 
 
 def request(
-    dataset: Dataset,
+    dataset: Market,
     household: Household,
     care: Care | None = None,
     *,
@@ -568,7 +621,7 @@ class Simulation:
 
     def __init__(
         self,
-        dataset: Dataset,
+        dataset: Market,
         households: Iterable[Household],
         care: Care | None,
         year: int,

@@ -2,7 +2,7 @@
 
 import json
 import re
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterator
 from decimal import Decimal
 from functools import cached_property
 from pathlib import Path
@@ -78,7 +78,7 @@ def _premiums(row, book, rates, zip_code):
     row["premiums"] = bands.get(area)
 
 
-class Dataset:
+class Dataset(pricing.Market):
     """One downloaded market or the national Medicaid document directory."""
 
     def __init__(self, path: Path):
@@ -333,42 +333,11 @@ class Dataset:
         ):
             yield json.loads(row["directory"])
 
-    def rank_plans(
-        self,
-        household: pricing.Household,
-        care: pricing.Care | None = None,
-        *,
-        year: int,
-    ) -> list[pricing.Estimate]:
-        """Rank all offerings locally, keeping incomplete quotes visible."""
-        req = pricing.request(self, household, care, year=year)
-        return pricing._ranked(pricing.execute(req), req["input"])
-
-    def estimate(
-        self,
-        plan_id: str,
-        household: pricing.Household,
-        care: pricing.Care | None = None,
-        *,
-        year: int,
-    ) -> pricing.Estimate:
-        """Estimate one plan using the entire county for benchmark selection."""
-        if not isinstance(plan_id, str) or not plan_id:
-            raise ValueError("Supply a nonempty plan ID")
-        req = pricing.request(self, household, care, year=year, plan_id=plan_id)
-        quote = pricing._quote(pricing.execute(req), req["input"])
-        if quote.id != plan_id:
-            raise pricing.EngineError("invalid_response", "Mismatched plan ID")
-        return quote
-
-    def simulate(
-        self,
-        households: Iterable[pricing.Household],
-        care: pricing.Care | None = None,
-        *,
-        year: int,
-        batch_size: int = 32,
-        workers: int = 1,
-    ) -> pricing.Simulation:
-        """Lazily compare households sharing one billing sequence."""
-        return pricing.Simulation(self, households, care, year, batch_size, workers)
+    def _offerings(
+        self, county: str, zipcode: str | None, year: int, care: pricing.Care
+    ) -> list[Row]:
+        prices = pricing._prices(self, county, care)
+        return [
+            pricing._plan(row, prices)
+            for row in self.plans(county, year=year, zip_code=zipcode)
+        ]

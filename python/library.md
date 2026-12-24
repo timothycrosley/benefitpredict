@@ -123,9 +123,10 @@ registered trademark of the American Medical Association.
 
 ## Experimental local estimates in 0.2.0
 
-These APIs require the **local candidate** and its matching optional native wheel.
-See the checkout's `python/README.md` for build instructions. The released
-0.1.0 reader and data-only installations can continue querying as before.
+Estimates require the matching native extension. For the 0.2.0 release use
+`pip install 'benefitpredict[native]==0.2.0'` on supported CPython platforms.
+For an unreleased checkout follow the [local build instructions](https://github.com/timothycrosley/benefitpredict/tree/main/python).
+Data-only installs can query the dataset without Rust or the extension.
 Install dependencies and fetch the public market separately from calculations.
 Use `load` for offline work. The example uses synthetic allowed amounts per
 occurrence in dollars, with the order and member indices supplied by the caller.
@@ -221,4 +222,29 @@ results.to_parquet("results.parquet")
 
 ### Facility and uncovered charges
 
-For a Washington hospital scenario, `bp.Claim("imaging", allowed=120, facility=940)` uses the filed hospital override or bills the base and facility amounts in sequence. For the emergency row the amounts combine before cost sharing. Do not repeat the same fee as a separate event. To model a known exclusion use `bp.Claim("rx1", allowed=200, uncovered=True, cash=32)`. Here the lower $32 alternative leaves both ledgers unchanged. These are synthetic amounts. See the [event ordering rules](../engine/spec/wire.md).
+For a Washington hospital scenario, `bp.Claim("imaging", allowed=120, facility=940)` uses the filed hospital override or bills the base and facility amounts in sequence. For the emergency row the amounts combine before cost sharing. Do not repeat the same fee as a separate event. To model a known exclusion use `bp.Claim("rx1", allowed=200, uncovered=True, cash=32)`. Here the lower $32 alternative leaves both ledgers unchanged. These are synthetic amounts. See the [event ordering rules](https://github.com/timothycrosley/benefitpredict/blob/main/engine/spec/wire.md).
+
+
+### Washington website comparisons
+
+If you already have a local mirror of the Washington website release
+`wa-site-2026.12.21.1`, you can compare its plans directly. Supply the directory
+containing the pinned manifest and county folders. For example, from a hydrated checkout
+
+```python
+import benefitpredict as bp
+
+market = bp.WashingtonCatalog("build/wa-site-r2/WA")
+person = bp.Household(county="King", ages=[34], income=32000)
+for plan in market.rank_plans(person, bp.Care(primary_care=1), year=2027):
+    print(plan.id, plan.annual_cost, plan.issues)
+```
+
+This offline source checks the manifest and both county files against SHA-256
+digests. It provides alternate Silver schedules where available and observed
+network midpoints for eligible pcp, specialist, urgent, pt, chiro and acupuncture
+visits. Inspect each charge's provenance. These are network estimates. For a
+specific practice, use the Parquet reader separately. Neither source fills
+missing values from the other. The same estimate and simulation methods work
+on both. Reduce batch size if households × offerings × (1 + expanded claims)
+exceeds 100,000 in one request.

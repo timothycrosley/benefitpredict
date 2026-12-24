@@ -275,3 +275,85 @@ class PricingTests(unittest.TestCase):
         with self.assertRaises(bp.EngineError) as caught:
             bp.execute(dict(req, schema_version=2))
         self.assertEqual(caught.exception.code, "unsupported_version")
+
+
+class WashingtonCatalogTests(unittest.TestCase):
+    def test_pinned_manifest_and_county_files(self):
+        import hashlib
+        from benefitpredict import washington
+
+        with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
+            root = Path(tmp)
+            data = root / "king" / "data"
+            data.mkdir(parents=True)
+            plan = {
+                "id": "x",
+                "name": "Local",
+                "metal": "Silver",
+                "carrier": "a",
+                "net": "b",
+                "premiums": [50.29],
+                "design": "silver",
+                "csr": "standard",
+            }
+            entries = []
+            for name, obj in (
+                (
+                    "plans",
+                    {
+                        "2027": {
+                            "plans": [plan],
+                            "designs": {"silver": {}, "silver94": {"deductible": 100}},
+                        }
+                    },
+                ),
+                (
+                    "services",
+                    {
+                        "services": [
+                            {
+                                "id": "pcp",
+                                "benefit": "pcp",
+                                "per": "visit",
+                                "price": {
+                                    "a": {"n": 5, "mid": 98},
+                                    "b": {"n": 2, "mid": 120},
+                                },
+                            }
+                        ]
+                    },
+                ),
+            ):
+                path = data / f"{name}.json"
+                path.write_text(json.dumps(obj))
+                entries.append(
+                    {
+                        "path": path.relative_to(root).as_posix(),
+                        "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+                    }
+                )
+            manifest = root / "manifest.json"
+            manifest.write_text(
+                json.dumps({"entries": entries, "version": washington._VERSION})
+            )
+            with self.assertRaises(bp.EngineError):
+                bp.WashingtonCatalog(root)
+            with patch.object(
+                washington, "_PIN", hashlib.sha256(manifest.read_bytes()).hexdigest()
+            ):
+                catalog = bp.WashingtonCatalog(root)
+            h = bp.Household(county="King County", ages=[30])
+            row = bp.request(catalog, h, year=2027)["input"]["plans"][0]
+            self.assertEqual(row["premiums_cents"], [5029])
+            self.assertEqual(row["prices"]["pcp"]["allowed_cents"], 12000)
+            self.assertEqual(row["details"]["csr_designs"]["94"]["deductible"], 100)
+            with self.assertRaises(ValueError):
+                bp.request(
+                    catalog,
+                    h,
+                    bp.Care(events=[bp.Claim("pcp", code="99213", provider_id=1)]),
+                    year=2027,
+                )
+            (data / "services.json").write_bytes(b"{}")
+            with self.assertRaises(bp.EngineError):
+                bp.request(catalog, h, year=2027)

@@ -15,6 +15,7 @@ MODULES = (
     "procedure_vocab.py",
     "pricing.py",
     "records.py",
+    "washington.py",
 )
 
 

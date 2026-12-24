@@ -19,11 +19,14 @@ from .pricing import (
 from .procedure_vocab import get_procedure, search_procedures
 from .records import Assistance, Charge, Plan, Price, Provider
 
+from .washington import WashingtonCatalog
+
 __version__ = "0.2.0"
 __all__ = [
     "REVISION",
     "STATES",
     "Dataset",
+    "WashingtonCatalog",
     "Plan",
     "Provider",
     "Price",
