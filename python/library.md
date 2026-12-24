@@ -214,3 +214,7 @@ results.to_parquet("results.parquet")
   selections or amounts raise `ValueError`. Inspect `bp.EngineError.code`
   for problems including `missing_native`, `invalid_input`, `missing_zip`,
   `no_plans`, `unsupported_version`, `native_failure` or `invalid_response`.
+
+### Optional simulation threads
+
+`wa.simulate(households, care, year=2027, batch_size=32, workers=2)` runs native batches concurrently. The default is one worker. Supply an integer from 1 through 32. Input iteration, county lookups and result ordering stay on the calling thread. At most one pending batch per worker is retained. More workers increase peak memory and can slow small jobs where constructing Python result objects dominates. Measure on your own workload before enabling threads. Input generators are single-use and can be read ahead up to the pending batch limit.

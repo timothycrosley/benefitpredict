@@ -368,6 +368,7 @@ class Dataset:
         *,
         year: int,
         batch_size: int = 32,
+        workers: int = 1,
     ) -> pricing.Simulation:
         """Lazily compare households sharing one billing sequence."""
-        return pricing.Simulation(self, households, care, year, batch_size)
+        return pricing.Simulation(self, households, care, year, batch_size, workers)

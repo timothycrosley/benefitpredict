@@ -122,7 +122,7 @@ class PricingTests(unittest.TestCase):
         p = data["plans"][0]
         self.assertEqual(p["premiums_cents"], [10001])
         self.assertEqual(
-            p["provenance"], dict(rating_area="1", ordinal=1, catalog="book")
+            p["provenance"], {"rating_area": "1", "ordinal": 1, "catalog": "book"}
         )
         self.assertEqual(p["zips"], ["01234"])
         with self.assertRaises(bp.EngineError):
@@ -223,6 +223,21 @@ class PricingTests(unittest.TestCase):
         houses = [self.household, bp.Household("53033", [50], months=1), self.household]
         sim = self.wa.simulate(houses, year=2027, batch_size=2)
         self.assertEqual(
+            list(self.wa.simulate(iter(houses), year=2027, batch_size=1, workers=2)),
+            list(sim),
+        )
+        with self.assertRaises(ValueError):
+            self.wa.simulate(houses, year=2027, workers=0)
+        with self.assertRaises(bp.EngineError):
+            list(
+                self.wa.simulate(
+                    [self.household, bp.Household("King", [45], months=0)],
+                    year=2027,
+                    workers=2,
+                    batch_size=1,
+                )
+            )
+        self.assertEqual(
             [c.plans for c in sim], [self.wa.rank_plans(h, year=2027) for h in houses]
         )
         with tempfile.TemporaryDirectory(dir=BUILD) as folder:
@@ -243,11 +258,11 @@ class PricingTests(unittest.TestCase):
 
     @unittest.skipUnless(NATIVE, "Optional native wheel required")
     def test_contract(self):
-        req = dict(
-            schema_version=1,
-            operation="annual_total",
-            input=dict(monthly_cents=0, care_cents=0, months=1),
-        )
+        req = {
+            "schema_version": 1,
+            "operation": "annual_total",
+            "input": {"monthly_cents": 0, "care_cents": 0, "months": 1},
+        }
         self.assertEqual(bp.execute(req), {"total_cents": 0})
         with self.assertRaises(bp.EngineError) as caught:
             bp.execute(dict(req, schema_version=2))

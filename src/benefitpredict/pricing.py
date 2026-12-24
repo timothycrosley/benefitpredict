@@ -35,7 +35,7 @@ class EngineError(RuntimeError):
 def _cents(dollars: Money | None) -> int | None:
     if dollars is None:
         return None
-    if isinstance(dollars, bool) or not isinstance(dollars, (int, float, Decimal)):
+    if type(dollars) is bool or not isinstance(dollars, (int, float, Decimal)):
         raise ValueError("Pass a dollar amount as an int, float or Decimal")
     amount = Decimal(str(dollars))
     if not amount.is_finite() or amount < 0 or amount.adjusted() > 13:
@@ -110,14 +110,14 @@ class Household:
             no_federal=self.no_federal,
             employer=self.employer,
             medicare_clear=self.medicare_clear,
-            pregnancies=[dict(age=p.age, ended=p.ended) for p in self.pregnancies],
+            pregnancies=[{"age": p.age, "ended": p.ended} for p in self.pregnancies],
             prior=[
-                dict(
-                    paid_cents=_cents(p.paid),
-                    deductible_cents=_cents(p.deductible),
-                    rx_deductible_cents=_cents(p.rx_deductible),
-                    rx_paid_cents=_cents(p.rx_paid),
-                )
+                {
+                    "paid_cents": _cents(p.paid),
+                    "deductible_cents": _cents(p.deductible),
+                    "rx_deductible_cents": _cents(p.rx_deductible),
+                    "rx_paid_cents": _cents(p.rx_paid),
+                }
                 for p in self.prior
             ]
             or None,
@@ -220,7 +220,9 @@ class Care:
         for name in self.prescriptions:
             result.append({"service": "prescription", "provenance": {"label": name}})
         result.extend(Claim("procedure", code=code)._wire() for code in self.procedures)
-        if not isinstance(self.events, Sequence):
+        if not isinstance(self.events, Sequence) or any(
+            not isinstance(e, Claim) for e in self.events
+        ):
             raise ValueError("Provide an ordered sequence of Claim objects")
         selected = {
             event.code for event in self.events if event.provider_id is not None
@@ -314,9 +316,13 @@ class Estimate:
             f"Data {self.revision}, policy {self.policy_version}, engine {self.engine_version}",
         ]
         if any(line.get("estimated_rule") for line in self.breakdown):
-            lines.append("A charge uses a similar benefit. Confirm the exact rule with the insurer.")
+            lines.append(
+                "A charge uses a similar benefit. Confirm the exact rule with the insurer."
+            )
         if self.provenance.get("partial_csr"):
-            lines.append("Reduced limits use base copays and coinsurance. Confirm the Silver variant.")
+            lines.append(
+                "Reduced limits use base copays and coinsurance. Confirm the Silver variant."
+            )
         if self.provenance.get("stale"):
             lines.append("The benefit schedule may be out of date.")
         if self.provenance.get("referral"):
@@ -498,14 +504,14 @@ def _market(
         raise EngineError(
             "no_plans", "No offerings for the selected county, ZIP and year"
         )
-    return dict(
-        state=dataset.state,
-        county=county,
-        year=year,
-        revision=dataset.revision,
-        plans=plans,
-        care=events,
-    )
+    return {
+        "state": dataset.state,
+        "county": county,
+        "year": year,
+        "revision": dataset.revision,
+        "plans": plans,
+        "care": events,
+    }
 
 
 def request(
@@ -523,11 +529,11 @@ def request(
     market["household"] = household._wire()
     if plan_id is not None:
         market["plan_id"] = plan_id
-    return dict(
-        schema_version=1,
-        operation="rank_plans" if plan_id is None else "estimate",
-        input=market,
-    )
+    return {
+        "schema_version": 1,
+        "operation": "rank_plans" if plan_id is None else "estimate",
+        "input": market,
+    }
 
 
 def _ranked(values: Any, market: Record) -> list[Estimate]:
@@ -559,7 +565,11 @@ class Simulation:
         care: Care | None,
         year: int,
         batch_size: int,
+        workers: int = 1,
     ):
+        if type(workers) is not int or not 1 <= workers <= 32:
+            raise ValueError("Expected 1 to 32 workers")
+        self._workers = workers
         if type(batch_size) is not int or batch_size <= 0:
             raise ValueError("Expected positive batch size")
         self._dataset = dataset
@@ -569,6 +579,37 @@ class Simulation:
         self._batch_size = batch_size
 
     def __iter__(self) -> Iterator[Comparison]:
+        if self._workers == 1:
+            for request in self._requests():
+                yield from self._results(request, execute(request[1]))
+            return
+
+        # Only native batches run concurrently. Consume iterators and perform
+        # county lookups here, keeping at most one pending batch per worker.
+        from collections import deque
+        from concurrent.futures import Future, ThreadPoolExecutor
+
+        with ThreadPoolExecutor(max_workers=self._workers) as pool:
+            pending: deque[tuple[tuple[int, Record], Future[Any]]] = deque()
+            for request in self._requests():
+                pending.append((request, pool.submit(execute, request[1])))
+                if len(pending) == self._workers:
+                    batch, future = pending.popleft()
+                    yield from self._results(batch, future.result())
+            while pending:
+                batch, future = pending.popleft()
+                yield from self._results(batch, future.result())
+
+    @staticmethod
+    def _results(batch: tuple[int, Record], values: Any) -> Iterator[Comparison]:
+        index, request = batch
+        market = request["input"]
+        if not isinstance(values, list) or len(values) != len(market["households"]):
+            raise EngineError("invalid_response", "Unexpected simulation length")
+        for offset, quotes in enumerate(values):
+            yield Comparison(index + offset, _ranked(quotes, market))
+
+    def _requests(self) -> Iterator[tuple[int, Record]]:
         index = 0
         has_practice = any(c.provider_id is not None for c in self._care.events)
         first_county = None
@@ -582,20 +623,15 @@ class Simulation:
                 )
             market = _market(self._dataset, location, self._care, self._year)
             while chunk := list(islice(group, self._batch_size)):
-                values = execute(
-                    dict(
-                        schema_version=1,
-                        operation="simulate",
-                        input=dict(market, households=[h._wire() for h in chunk]),
-                    )
+                yield (
+                    index,
+                    {
+                        "schema_version": 1,
+                        "operation": "simulate",
+                        "input": dict(market, households=[h._wire() for h in chunk]),
+                    },
                 )
-                if not isinstance(values, list) or len(values) != len(chunk):
-                    raise EngineError(
-                        "invalid_response", "Unexpected simulation length"
-                    )
-                for quotes in values:
-                    yield Comparison(index, _ranked(quotes, market))
-                    index += 1
+                index += len(chunk)
 
     def records(self) -> Iterator[Record]:
         """Flat results without household inputs or detailed claims."""
