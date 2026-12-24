@@ -2,6 +2,7 @@
 
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -23,7 +24,16 @@ def main():
         shutil.copyfile(ROOT / "python" / "library.md", project / "README.md")
         shutil.copyfile(ROOT / "python" / "library.toml", project / "pyproject.toml")
         subprocess.run(
-            ["uv", "build", "--no-cache", "--offline", "--out-dir", str(OUT)],
+            [
+                "uv",
+                "build",
+                "--python",
+                sys.executable,
+                "--no-cache",
+                "--offline",
+                "--out-dir",
+                str(OUT),
+            ],
             cwd=project,
             check=True,
         )

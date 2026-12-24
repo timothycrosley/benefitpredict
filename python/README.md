@@ -1,8 +1,9 @@
 # BenefitPredict for Python
 
-The [public data reader](library.md) is packaged as `benefitpredict`. Until the
-first PyPI upload, build it from the repository root with uv 0.13.10 and install
-it in a fresh virtual environment with Python 3.10 or newer.
+The [public data reader](library.md) is packaged as `benefitpredict`. Install with
+`pip install benefitpredict` on Python 3.10 or newer. To build from source,
+use uv 0.13.10 from the repository root and install
+it in a fresh virtual environment.
 
 ```sh
 python3 python/build_library.py
@@ -22,7 +23,8 @@ After owner approval and pre-merge verification, tag the reviewed commit on
 Pushing that tag triggers [the release workflow](../.github/workflows/publish-python.yml).
 It checks the installed reader against the tag, runs the library tests and
 publishes the wheel and source archive through the `pypi` environment using
-Trusted Publishing. An ordinary push to `main` leaves PyPI unchanged.
+Trusted Publishing. If an attempt fails before any files reach PyPI, use a
+fresh tag such as `python-v0.1.0-retry.1` on the corrected commit. An ordinary push to `main` leaves PyPI unchanged.
 
 ## Older BenefitPredict Rates snapshot
 

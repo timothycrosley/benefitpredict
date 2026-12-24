@@ -29,11 +29,14 @@ jobs:
           python3 -m pip install build/python-library/*.whl
           python3 -I - <<'PY'
           import os
+          import re
           from importlib.metadata import version
           import benefitpredict
 
           release = version("benefitpredict")
-          if release != benefitpredict.__version__ or os.environ["GITHUB_REF_NAME"] != f"python-v{release}":
+          tag = os.environ["GITHUB_REF_NAME"]
+          pattern = rf"python-v{re.escape(release)}(?:-retry[.][1-9][0-9]*)?"
+          if release != benefitpredict.__version__ or not re.fullmatch(pattern, tag):
               raise SystemExit("Tag, wheel and reader versions must agree")
           PY
           python3 -I -m unittest discover -s tests -p test_python_library.py

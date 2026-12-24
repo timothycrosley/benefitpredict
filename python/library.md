@@ -4,8 +4,11 @@ Query [BenefitPredict's public dataset](https://huggingface.co/datasets/benefitp
 for all 50 states and DC with Python 3.10+. Find plans, inspect benefit terms, compare
 practice prices for a billing code and look up Medicaid documents. No API key required.
 
-For the preview, [build and install the wheel from source](https://github.com/timothycrosley/benefitpredict/tree/main/python).
-After the first PyPI release, install with `pip install benefitpredict`.
+```sh
+pip install benefitpredict
+```
+
+See the [source installation guide](https://github.com/timothycrosley/benefitpredict/tree/main/python) to build a wheel locally.
 
 ## First lookup
 
