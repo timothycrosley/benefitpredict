@@ -27,6 +27,7 @@ body:has(#member-editor[hidden]) #people-tabs-bar { display: none; }
 #workspace > .mode-toolbar .modes button[aria-pressed=true]:hover { background: var(--brand); }
 #workspace > .mode-toolbar .modes { max-width: 100%; }
 .shopping-editor .panel { min-width: 0; }
+#care-h .count { flex: none; white-space: nowrap; }
 .shopping-editor .panel:has(.editor-toggle) { padding-block: 0; }
 #workspace > .estimate, #workspace > .shopping { min-width: 0; }
 #workspace > .place-types { max-width: 100%; margin: 0 0 12px; }

@@ -311,6 +311,23 @@ async function checkCounties(browser) {
     await page.evaluate(() => localStorage.clear());
     await page.goto(origin+"/wa/clark/");
     await page.waitForSelector(".best h2");
+    if (width > 900) {
+      const lines = await page.locator("#care-h").evaluate(heading => {
+        const copy = heading.cloneNode(true);
+        heading.after(copy);
+        copy.querySelector("#care-title").textContent = "Timothy’s expected care in 2027";
+        const badge = copy.querySelector(".count");
+        const counts = [9, 10, 100].map(count => {
+          badge.textContent = count;
+          const range = document.createRange();
+          range.selectNodeContents(badge);
+          return range.getClientRects().length;
+        });
+        copy.remove();
+        return counts;
+      });
+      assert.deepEqual(lines, [1, 1, 1], "Expected care counts should stay on one line");
+    }
     await page.addScriptTag({path:axe});
     await page.fill("#income","32000");
     await page.click("#toggle-filters");
