@@ -1,3 +1,4 @@
+import {policyCases,ledgerCases} from "./household.mjs";
 import {readFileSync} from 'node:fs';
 import {costShare, premiumFor, annualTotal} from '../../site/app/engine.js';
 export const seed = 20261224;
@@ -5,6 +6,7 @@ export function* vectors(suite) {
   if (['all','golden'].includes(suite)) {
     for (const line of readFileSync(new URL('golden.jsonl',import.meta.url),'utf8').trim().split('\n')) yield JSON.parse(line);
   }
+  if (['all','household'].includes(suite)) { yield* policyCases(); yield* ledgerCases(); }
   if (!['all','synthetic'].includes(suite)) return;
   let state = seed;
   const n = max => Math.floor(((state = (Math.imul(state,1664525)+1013904223)>>>0)/2**32)*max);

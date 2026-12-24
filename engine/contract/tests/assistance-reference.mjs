@@ -1,3 +1,4 @@
+import {pathToFileURL} from "node:url";
 // Synthetic inputs run through the production JavaScript calculations.
 // Return compact expected values, never generated snapshots in source control.
 import { federal2027, applySavings, premiumFor, povertyGuideline } from '../../../site/us/compare.mjs';
@@ -70,4 +71,7 @@ for (const h of [
 }
 const guide = familyGuide('CA',1,20000,0);
 const normalized = familyGuide('CA',1,20000/12,0);
-process.stdout.write(JSON.stringify({plans,cases,levels,guide,normalized}));
+export {plans,cases};
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  process.stdout.write(JSON.stringify({plans,cases,levels,guide,normalized}));
+}

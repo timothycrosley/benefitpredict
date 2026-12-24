@@ -126,3 +126,28 @@ fn confirmed_wa_insulin() {
     m["care"][0]["service"] = json!("pcp");
     assert_eq!(call("rank_plans", &m)["error"]["code"], "invalid_input");
 }
+
+#[test]
+fn daily_copays_stop_at_filed_maximum() {
+    let mut m = market();
+    m["household"] = json!({"ages":[34]});
+    m["plans"][0]["benefits"] = json!({"oop_max":11800,"deductible":0,"max_days":3,
+ "rules":{"inpatient":{"copay":2500,"ded":false},"virtual":{"copay":15,"ded":false}},"assumed":["virtual"]});
+    m["care"] = json!([{"service":"inpatient","allowed_cents":3000000,"days":10},{"service":"virtual","allowed_cents":20000}]);
+    let result = call("rank_plans", &m);
+    let q = &result["result"][0];
+    assert_eq!(q["care_cents"], 751500);
+    assert_eq!(q["breakdown"][0]["rule"]["charged_days"], 3);
+    assert_eq!(q["breakdown"][1]["estimated_rule"], true);
+    m["care"][1]["days"] = json!(3);
+    assert_eq!(call("rank_plans", &m)["error"]["code"], "invalid_input");
+}
+#[test]
+fn conflicting_price_metadata_and_subcent_rules() {
+    let mut m = market();
+    m["plans"][0]["prices"] = json!({"99213":{"allowed_cents":0,"provenance":{"county":"11001"}}});
+    assert_eq!(call("rank_plans", &m)["error"]["code"], "invalid_input");
+    m["plans"][0]["prices"] = json!({});
+    m["plans"][0]["benefits"]["rules"]["rx1"]["copay"] = json!(1e-8);
+    assert_eq!(call("rank_plans", &m)["result"][0]["status"], "incomplete");
+}

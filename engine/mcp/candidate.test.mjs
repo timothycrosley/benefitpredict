@@ -34,7 +34,15 @@ test("estimate preserves known zero and missing evidence, unsupported options ha
   const input = { ...area, plan_id: "18581WA0140003", age: 34, items: [{ id: "pcp", allowed: 0 }] };
   const quote = async (extra) => (await tools.call("estimate_care_cost", { ...input, ...extra })).candidate_engine;
   assert.equal((await quote({})).result.care_cents, 0);
-  const missing = await quote({ items: [{ id: "urgent" }] });
+  const urgent = { ...input, items: [{ id: "urgent" }] };
+  const direct = await quote(urgent);
+  assert.equal(direct.result.breakdown[0].provenance.source, "services.json");
+  assert.ok(direct.result.breakdown[0].allowed_cents > 0);
+  // Urgent care now has a direct published price. Remove only this fixture's
+  // evidence to exercise the original missing-price assertion on the same plan.
+  const withoutPrice = { ...store, wa: { ...store.wa, countyServices: async () => ({ services: [] }) } };
+  const candidate = await createCandidate(withoutPrice);
+  const missing = await candidate("estimate_care_cost", { slug: "king", fips: "53033" }, urgent);
   assert.equal(missing.result.annual_cost_cents, null);
   assert.equal(missing.result.issues[0].code, "missing_price");
   assert.equal((await quote({ setting: "hospital" })).error.code, "unsupported_options");

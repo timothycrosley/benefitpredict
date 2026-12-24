@@ -313,6 +313,14 @@ class Estimate:
             *(f"{item.code}: {item.message}" for item in self.issues),
             f"Data {self.revision}, policy {self.policy_version}, engine {self.engine_version}",
         ]
+        if any(line.get("estimated_rule") for line in self.breakdown):
+            lines.append("A charge uses a similar benefit. Confirm the exact rule with the insurer.")
+        if self.provenance.get("partial_csr"):
+            lines.append("Reduced limits use base copays and coinsurance. Confirm the Silver variant.")
+        if self.provenance.get("stale"):
+            lines.append("The benefit schedule may be out of date.")
+        if self.provenance.get("referral"):
+            lines.append("Check referral requirements with the plan.")
         return "\n".join(lines)
 
 

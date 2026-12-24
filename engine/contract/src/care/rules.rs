@@ -58,7 +58,15 @@ pub(super) fn washington<'a>(
     let benefit = match (rule.get("copay"), rule.get("coins")) {
         (Some(n), None) => Benefit::Copay {
             daily: dollars(n).ok_or_else(error)?,
-            days: e.days,
+            days: if row == "inpatient" {
+                let max = match b.get("max_days") {
+                    None | Some(Value::Null) => 5,
+                    Some(n) => n.as_u64().filter(|&d| d > 0).ok_or_else(error)?,
+                };
+                u64::from(e.days).min(max) as u16
+            } else {
+                1
+            },
         },
         (None, Some(n)) => Benefit::Coinsurance(n.as_f64().ok_or_else(error)?),
         _ => return Err(error()),
@@ -84,9 +92,15 @@ pub(super) fn washington<'a>(
             row,
         ));
     }
+    let mut explanation = rule.clone();
+    if row == "inpatient" {
+        if let Benefit::Copay { days, .. } = benefit {
+            explanation["charged_days"] = json!(days);
+        }
+    }
     Ok((
         Some(terms(rx, rule["ded"].as_bool().ok_or_else(error)?, benefit)),
-        rule.clone(),
+        explanation,
         row,
     ))
 }

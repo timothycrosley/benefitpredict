@@ -52,6 +52,7 @@ export interface ClaimLine {
   provenance: Metadata | null;
   payment?: Payment;
   uncovered?: boolean;
+  estimated_rule?: boolean;
   owe_cents: number;
   member_remaining: Metadata;
   family_remaining?: Metadata;

@@ -20,7 +20,7 @@ function diff(a,b,path=''){
   if(Array.isArray(a)&&a.length!==b.length)return path+'.length';
   for(const k of Object.keys(a)){const d=diff(a[k],b[k],path+'.'+k);if(d)return d}
 }
-if(!['all','synthetic','golden','real'].includes(suite))throw Error('Unknown suite');
+if(!['all','synthetic','golden','real','household'].includes(suite))throw Error('Unknown suite');
 const cases=replay?recorded():suite==='real'?(await import('./catalogs.mjs')).realCases():vectors(suite);
 if(emit){
   for await(const v of cases)if(!process.stdout.write(JSON.stringify(v)+'\n'))await once(process.stdout,'drain');

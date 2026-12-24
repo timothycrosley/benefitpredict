@@ -13,7 +13,7 @@ mod rules;
 
 fn money(n: f64) -> Option<Cents> {
     let cents = n * 100.;
-    (n >= 0. && cents <= JS_MAX as f64 && (cents - cents.round()).abs() < 0.00001)
+    (n >= 0. && cents <= JS_MAX as f64 && n == cents.round() / 100.0)
         .then(|| Cents(cents.round() as u64))
 }
 fn dollars(v: &Value) -> Option<Cents> {
@@ -198,6 +198,13 @@ pub(super) fn price(
                     rules::national(b, d, e, c, &mut visits_left)?
                 };
                 let mut entry = json!({"event":index,"occurrence":occurrence,"member":i,"service":service,"code":e.code,"rule":rule,"allowed_cents":amount,"provenance":provenance});
+                if wa
+                    && b["assumed"]
+                        .as_array()
+                        .is_some_and(|a| a.iter().any(|s| s == service))
+                {
+                    entry["estimated_rule"] = json!(true);
+                }
                 let owed = if let Some(t) = terms {
                     let paid = apply_covered(&mut people[i], &mut group, Cents(amount), t)
                         .map_err(|e| match e {

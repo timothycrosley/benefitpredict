@@ -121,7 +121,7 @@ data revision and policy version. A candidate error contains a code and
 message and has no result.
 
 Provide explicit allowed dollars and an unambiguous benefit row. For
-Washington primary and specialist visits the SDK can also use a supported
+Washington primary, specialist, urgent, PT, chiropractic and acupuncture visits the SDK can also use a supported
 network midpoint from the local service book. Other unresolved prices
 leave estimates incomplete. The candidate uses the catalog as distributed
 without additional historical supplements. Product-level drug matching,

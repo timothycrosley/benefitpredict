@@ -90,6 +90,45 @@ fn validate_plan(p: &Value, m: &Market) -> Result<()> {
             return Err(invalid("Expected plan object field"));
         }
     }
+    for key in ["network", "evidence"] {
+        if !p[key].is_null() && !p[key].is_string() {
+            return Err(bad());
+        }
+    }
+    if p["details"].get("id").is_some_and(|id| *id != p["id"]) {
+        return Err(bad());
+    }
+    let consistent = |v: &Value| {
+        (v.is_null() || v.is_object())
+            && v.get("state").is_none_or(|s| s == &m.state)
+            && v.get("county").is_none_or(|s| s == &m.county)
+            && v.get("revision").is_none_or(|s| s == &m.revision)
+            && v.get("network").is_none_or(|s| s == &p["network"])
+            && v.get("plan_id").is_none_or(|s| s == &p["id"])
+            && v.get("benefit_year").is_none_or(|s| s == m.year)
+    };
+    if !consistent(&p["provenance"]) {
+        return Err(bad());
+    }
+    if let Some(prices) = p["prices"].as_object() {
+        for (code, price) in prices {
+            if !price.is_object()
+                || !consistent(price)
+                || !consistent(&price["provenance"])
+                || code.trim().is_empty()
+                || price["provenance"].get("code").is_some_and(|c| c != code)
+            {
+                return Err(invalid("Price identity conflicts with plan or market"));
+            }
+            if !price["allowed_cents"].is_null() {
+                checked(
+                    price["allowed_cents"]
+                        .as_u64()
+                        .ok_or_else(|| invalid("Invalid plan price"))?,
+                )?;
+            }
+        }
+    }
     if !p["premiums_cents"].is_null() {
         let band = p["premiums_cents"].as_array().ok_or_else(bad)?;
         if !matches!(band.len(), 1 | 8 | 47 | 51) {
@@ -164,6 +203,7 @@ pub(super) fn execute(operation: &str, input: Value) -> Result<Value> {
             || count > 10000
             || e.days == 0
             || e.days > 366
+            || (e.days > 1 && e.service != "inpatient")
             || e.code.as_ref().is_some_and(|s| {
                 s.is_empty()
                     || s.to_ascii_uppercase().starts_with('D') && digits(&format!("0{}", &s[1..]))
@@ -361,6 +401,18 @@ fn rank(m: &Market, h: &Value) -> Result<Value> {
             .zip(exposure)
             .map(|(n, x)| checked(n + x))
             .transpose()?;
+        let mut provenance = p["provenance"].as_object().cloned().unwrap_or_default();
+        let schedule = adjusted.as_ref().unwrap_or(p);
+        if m.state == "WA" {
+            for key in ["partial_csr", "assumed", "stale", "source", "limits_source"] {
+                if let Some(v) = schedule["benefits"].get(key) {
+                    provenance.insert(key.to_string(), v.clone());
+                }
+            }
+        }
+        if let Some(v) = schedule["details"].get("referral") {
+            provenance.insert("referral".into(), v.clone());
+        }
         let mut quote = json!({
             "id":p["id"],
             "name":p["name"],
@@ -384,7 +436,7 @@ fn rank(m: &Market, h: &Value) -> Result<Value> {
             "worst_case_cents":worst,
             "issues":issues,
             "assistance":aid,
-            "provenance":p.get("provenance").cloned().unwrap_or(json!({}))});
+            "provenance":provenance});
         quote["breakdown"] = Value::Array(breakdown);
         if m.plan_id.is_some() {
             return Ok(quote);

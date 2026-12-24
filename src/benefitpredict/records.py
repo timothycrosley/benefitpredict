@@ -92,3 +92,4 @@ class Charge(TypedDict, total=False):
     family_remaining: dict[str, Any]
     provenance: dict[str, Any] | None
     uncovered: bool
+    estimated_rule: bool

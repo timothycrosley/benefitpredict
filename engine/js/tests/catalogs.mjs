@@ -87,3 +87,13 @@ assert(coded.every(q => q.issues.some(issue => issue.code === 'missing_price')))
 const overridden = wa.rankPlans({ ...location, care: [{ service: 'pcp', allowedCents: 12500,
   provenance: { source: 'scenario' } }] });
 assert(overridden.every(q => q.breakdown[0]?.allowed_cents === 12500 && q.breakdown[0].provenance.source === 'scenario'));
+
+// Long stays stop at the filed daily copay count.
+const dailyLocation = {county:'53033', year:2027, ages:[34]};
+const longStay = wa.estimate({...dailyLocation,planId:'62650WA0020017',
+  care:[{service:'inpatient', allowedCents:3000000, days:10}]});
+assert.equal(longStay.care_cents,750000);
+assert.equal(longStay.breakdown[0].rule.charged_days,3);
+const assumed = wa.estimate({...dailyLocation,planId:'49831WA1940001',
+  care:[{service:'virtual', allowedCents:20000}]});
+assert.equal(assumed.breakdown[0].estimated_rule,true);
