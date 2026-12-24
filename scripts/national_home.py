@@ -53,6 +53,24 @@ def target(code):
     return f"./{code.lower()}/"
 
 
+def pooled(pin):
+    data = json.loads(Path(__file__).with_name("workplace_release.json").read_bytes())
+    summary = data["summary"]
+    if summary["market"] != pin["version"]:
+        raise ValueError("Rebuild workplace summaries against the new care release")
+    volumes = summary["workplace"]
+    return {
+        "negotiated": pin["stats"]["negotiated"] + volumes["negotiated"],
+        "total": pin["stats"]["total"] + sum(volumes.values()),
+        "counties": data["combined_counties"],
+        "services": summary["services"],
+    }
+
+
+def billions(amount):
+    return f"{amount // 10_000_000 / 100:.2f}"
+
+
 def release():
     return json.loads((ROOT / "scripts/care_release.json").read_bytes())
 
@@ -122,11 +140,12 @@ def overview(report, pin=None):
         return sum(number(row[index]) for row in rows.values() if row[index] != "—")
 
     stats = (pin or release())["stats"]
-    priced_counties = stats["counties"]
+    pool = pooled(pin or release())
+    priced_counties = pool["counties"]
     codes, indexed = stats["codes"], stats["indexed"]
     metrics = [
-        ("Published price amounts", f"{stats['total'] // 1_000_000}M+"),
-        ("Codes in price downloads", f"{codes:,}"),
+        ("Searchable prices", f"{billions(pool['total'])}B+"),
+        ("Searchable billing codes", f"{pool['services']:,}"),
         ("County areas with prices", f"{priced_counties:,}"),
         ("US coverage", "50 + DC"),
         ("Marketplace plans", f"{count(9):,}"),
@@ -142,10 +161,10 @@ def overview(report, pin=None):
         f"<dl>{counters}</dl>\n"
         "<details><summary>What’s included in these counts?</summary>"
         f"<p>In this release, {priced_counties:,} of {count(8):,} county areas have published prices. "
-        "The total includes negotiated rates, fee schedules, facility charges and derived estimates. "
+        "Workplace and Marketplace totals include negotiated rates, fee schedules, facility charges, daily rates and derived estimates. "
         "A single record can contain several amounts.</p>"
-        f"<p>The public downloads contain {codes:,} distinct billing codes "
-        f"across all markets and years. The price explorer includes {indexed:,}. The other {codes-indexed:,} "
+        f"<p>The Marketplace downloads contain {codes:,} distinct billing codes "
+        f"across all states and years. The explorer includes {indexed:,} of those. The other {codes-indexed:,} "
         "have no eligible amounts in the explorer. "
         '<a href="https://github.com/timothycrosley/benefitpredict/blob/main/docs/pricing-breadth.md">'
         "See pricing coverage by state ↗</a></p>"
@@ -230,11 +249,12 @@ def render(html, pin):
         before, rest = html.split(start)
         _, after = rest.split(end)
         html = before + start + "\n" + content + "\n        " + end + after
-    stats = pin["stats"]
+    stats = pooled(pin)
     for pattern, value in [
         (r'data-care-release="[^"]+"', f'data-care-release="{pin["version"]}"'),
-        (r'[0-9]+ million negotiated rates', f'{stats["negotiated"] // 1_000_000} million negotiated rates'),
-        (r'[0-9]+ million published amounts', f'{stats["total"] // 1_000_000} million published amounts'),
+        (r'[0-9.]+ (?:million|billion) negotiated rates', f'{billions(stats["negotiated"])} billion negotiated rates'),
+        (r'[0-9.]+ (?:million|billion) published amounts', f'{billions(stats["total"])} billion published amounts'),
+        (r'[0-9.]+ (?:million|billion) searchable prices', f'{billions(stats["total"])} billion searchable prices'),
     ]:
         html, n = re.subn(pattern, value, html)
         if n != 1:

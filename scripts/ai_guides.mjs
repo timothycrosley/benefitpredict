@@ -89,7 +89,8 @@ Cloud assistants can see prompts and returned results. Do not send personal info
 
 Start with list_counties ${JSON.stringify({ state: market })}.
 Example list_plans arguments for a fictional shopper: ${JSON.stringify({ ...sample, ages: [40], limit: 3 })}
-Use the selected state and county in every subsequent call. Use returned IDs, preserve case and ask for missing location details. Do not reuse a prior market's plan or drug IDs.
+The homepage price explorer combines Marketplace and workplace prices. Filter by coverage, location, insurer and network. For workplace coverage use workplace_networks ${JSON.stringify({state:market,payer:"cigna",query:"OAP"})} then workplace_prices with that state, payer, exact returned network and code. Use provider or ZIP to narrow results. Prices are in cents per unit from October 2026 RateCommons files. Multiple contracts can share a network. Confirm provider participation. For offline workplace use run node mcp/download.mjs --state ${market} --release-dir build/mcp --workplace separately.
+For Marketplace requests use the selected state and county in subsequent calls. Use returned IDs, preserve case and ask for missing location details. Do not reuse a prior market's plan or drug IDs.
 
 ${tools.map((t) => "- " + t.id + " (" + t.inputSchema.required.join(", ") + ") — " + t.description).join("\n")}
 

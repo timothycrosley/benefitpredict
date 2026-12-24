@@ -11,8 +11,8 @@
     <link rel="apple-touch-icon" href="/offline/icon-192.png" />
     <meta name="theme-color" content="#09504c" />
     <link rel="icon" href="../king/mark.svg" />
-    <link rel="stylesheet" href="../king/styles.css?v=0290d92755" />
-    <link rel="stylesheet" href="../king/family.css?v=d9d6a23634" />
+    <link rel="stylesheet" href="../king/styles.css?v=3b944ba935" />
+    <link rel="stylesheet" href="../king/family.css?v=354d789e6d" />
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://benefitpredict.org/wa/okanogan/">
     <meta property="og:title" content="BenefitPredict · Okanogan County, WA">
@@ -20,7 +20,7 @@
     <meta property="og:image" content="https://benefitpredict.org/wa/king/preview.png">
     <meta property="og:image:alt" content="BenefitPredict. What could care cost in Okanogan County, Washington?">
     <meta name="twitter:card" content="summary_large_image">
-    <link rel="stylesheet" href="../../app/layout.css?v=e41251e4de" />
+    <link rel="stylesheet" href="../../app/layout.css?v=80f2674bfa" />
   </head>
   <body id="home" data-county="Okanogan">
     <div id="calculator-slots" hidden>
@@ -142,16 +142,10 @@
         <div>
           <section class="panel" id="plan-overview-details" aria-label="Plan overview and unique benefits">
             <div id="workplace-bar" class="workplace-bar" hidden>
-              <div class="wp-search-row">
-                <div class="hh-field wp-query-field">
-                  <label for="rc-query">Find your employer or workplace plan (<a href="https://www.ratecommons.org" target="_blank" rel="noopener noreferrer">RateCommons</a>)</label>
-                  <input id="rc-query" type="search" placeholder="e.g. Boeing, Aetna Choice POS II, Cigna OAP" autocomplete="off" />
-                </div>
-                <button type="button" id="rc-search" class="btn wp-search-btn">Search plans</button>
-              </div>
-              <p id="rc-status" class="hint" role="status"></p>
+              <h2>Workplace network</h2>
+              <div id="wp-networks"></div>
               <div id="rc-selected" class="wp-selected" hidden></div>
-              <ul id="rc-results" class="wp-results" hidden></ul>
+              <p class="hint">Use the insurer and network on your card. Estimate care costs uses this network automatically.</p>
             </div>
             <div id="my-benefits"></div>
           </section>
@@ -168,7 +162,6 @@
           </section>
         </div>
         <div>
-          <div id="workplace-estimate-search"></div>
           <div id="have-plan-summary" class="have-plan-summary" aria-label="Active plan"></div>
           <section id="eob" aria-live="polite" aria-label="Predicted explanation of benefits"></section>
           <section id="where" aria-label="Where to go"></section>
@@ -290,6 +283,6 @@
       <p class="project-credit">Made in Seattle by <a href="https://timothycrosley.com">Timothy Crosley</a>. <a href="https://github.com/timothycrosley/benefitpredict/fork">Fork the project</a>.</p>
     </footer>
     <aside id="hh-total-bar" class="hh-total-dock" aria-label="Whole-household 2027 estimate" aria-live="polite" hidden></aside>
-    <script type="module" src="../../app/entry.js?v=8b510ff442"></script>
+    <script type="module" src="../../app/entry.js?v=9e8e625be3"></script>
   </body>
 </html>

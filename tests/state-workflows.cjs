@@ -55,7 +55,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
         assert.deepEqual(modes.slice(0, 3), code === 'WA' ? ['choose', 'have', 'find'] :
           ['results', 'estimate', 'directory']);
         assert.deepEqual(modes.slice(3), ['medicines', 'guide']);
-        assert.equal(await page.locator('#coverage-tools #publicGuide #publicIncome').count(), 1);
+        assert.equal(await page.locator('#coverage-tools, #publicGuide, #publicIncome').count(), 0);
         for (const mode of modes) {
           await page.click('[data-mode="' + mode + '"]');
           await page.waitForSelector('#' + mode);

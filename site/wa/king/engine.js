@@ -85,7 +85,9 @@ export function claim(design, year, row, allowed, { days = 1, insulin = false, r
   const met = usesRxDeductible ? year.rxDeductible : year.deductible;
   const split = costShare({
     allowed, remaining: rule.ded ? Math.max(0, target - met) : 0,
-    room: Math.max(0, design.oop_max - year.oop), deductible: rule.ded,
+    // Workplace plans may omit the annual cap. A claim can use at most its allowed amount.
+    room: design.oop_max === Infinity ? allowed : Math.max(0, design.oop_max - year.oop),
+    deductible: rule.ded,
     copay: rule.copay, coins: rule.coins, days,
   });
   if (!split) throw new Error("Missing price or invalid benefit");

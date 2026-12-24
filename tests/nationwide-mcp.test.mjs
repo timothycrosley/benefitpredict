@@ -26,7 +26,7 @@ test("One uniform catalog across stdio, HTTP and Worker, old WA names route to i
   const tools = createTools(store);
   assert.equal(STATES.length, 51);
   const schemas = tools.listSchemas();
-  assert.equal(schemas.length, 12);
+  assert.equal(schemas.length, 14);
   for (const { inputSchema: schema } of schemas) {
     assert(schema.required.includes("state"));
     assert.deepEqual(schema.properties.state.enum, STATES);
@@ -171,11 +171,19 @@ async function fixture(state, sample) {
       rows: async () => [unit, ["unrelated", ...unit.slice(1)], [unit[0], "00000", ...unit.slice(2)]],
     });
   }
+  const filings = [[1,"test.json.gz","hash","2026-10-01","Carrier"]];
+  s.workplace = {
+    catalog: async () => [[code],["OAP"],[filings]],
+    prices: async () => ({
+      providers:[["Group","City","12345"]], records:[[0,[0],1,12699]],
+      links:[1n], terms:[[1,"negotiated","professional","office","","11"]], sources:filings
+    }),
+  };
   return { args, code, tools: createTools(s) };
 }
 
 for (const state of STATES)
-  test("All 12 shared tools in " + state, async () => {
+  test("All 14 shared tools in " + state, async () => {
     const guide = await readFile("site/" + state.toLowerCase() + "/llms.txt", "utf8");
     const sample = JSON.parse(guide.match(/fictional shopper: (.*)/)[1]);
     assert.equal(sample.state, state);
@@ -186,7 +194,7 @@ for (const state of STATES)
       seen.add(name);
       const result = await tools.call(name, input);
       assert.equal(result.state, state, name);
-      if (name !== "list_counties") assert.equal(result.fips, args.county, name);
+      if (name !== "list_counties" && !name.startsWith("workplace_")) assert.equal(result.fips, args.county, name);
       JSON.stringify(result);
       return result;
     }
@@ -216,6 +224,13 @@ for (const state of STATES)
     assert.equal(clinics.clinics[0].provider, "Practice");
     const hospital = await run("compare_hospital_prices", args);
     assert(Array.isArray(hospital.rows));
+    const work = {state,payer:"cigna"};
+    const {networks} = await run("workplace_networks", {...work,query:"oa"});
+    assert.equal(networks[0].network,"OAP");
+    const quotes = await run("workplace_prices", {...work,network:"OAP",code,provider:"Group"});
+    assert.equal(quotes.prices[0].cents,12699);
+    assert.equal(quotes.prices[0].filings[0].id,1);
+    assert.equal((await run("workplace_prices", {...work,network:"OAP",code,file_id:2})).count,0);
     assert.equal(seen.size, tools.listSchemas().length);
   });
 

@@ -11,11 +11,22 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     const errors = [];
     context.on('page', page => page.on('pageerror', error => errors.push(error.message)));
     let lookups = 0;
-    await context.route('https://www.ratecommons.org/api/tool/**', route => {
-      const search = route.request().url().endsWith('find_plans');
-      if (!search) lookups++;
-      const row = search ? {payer:'aetna', product:'Example Network'} : {payer:'aetna', median:456};
-      return route.fulfill({json:{ok:true, rows:[row]}});
+    await context.route('https://www.ratecommons.org/**', route => route.abort());
+    await context.route('**/releases/workplace-*/US/expanded/aetna/**', route => {
+      const url = route.request().url();
+      let json;
+      if (url.endsWith('aetna/index.json.gz')) {
+        json = [[],['Example Network'],[[[1,'file']]],[[0,'negotiated','professional','outpatient','','11']]];
+      } else if (url.endsWith('WA/index.json.gz')) {
+        json = {73721:1};
+      } else if (url.endsWith('providers.json.gz')) {
+        json = [['Example practice','Seattle','98101']];
+      } else {
+        lookups++;
+        const block = [[[0]],['0.1'],[0,0,0,45600]];
+        json = {73721:block};
+      }
+      return route.fulfill({json});
     });
     let page = await context.newPage();
     await page.goto(origin + '/wa/king/');
@@ -48,11 +59,10 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.click('#household-offline');
     assert.ok(await page.isDisabled('[data-save=all]'));
     await page.click('[data-missing] button');
-    await page.fill('#rc-query','Example');
-    await page.click('#rc-search');
-    await page.click('[data-rc-pick]');
+    await page.fill('#wp-networks [role=combobox]','Example');
+    await page.press('#wp-networks [role=combobox]','Enter');
     await page.click('[data-mode=have]');
-    await page.click('#rc-fetch-rate');
+    assert.ok(await page.isHidden('#workplace-bar'));
     await page.waitForSelector('#eob .owe strong');
     assert.equal(lookups,1);
     await page.click('[data-mode=plan]');

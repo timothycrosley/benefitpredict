@@ -8,21 +8,21 @@ import { stateOptions, routeInput, countyRoute } from '../app/location.js?v=ca7a
 import { rankingOptions, featuredCosts, featuredPlan, comparisonRange, comparisonScales, planControls, estimatePlan, planListing, claimHeader, claimLines, planShare, amountOwed, priorityOptions } from "../app/plan-view.js?v=d539f4e797";
 import { billSplitBar, spendingJourney } from '../wa/king/visuals.js?v=6fa2d576a9';
 import { marketplaceRelease, countyCatalog, requestScope } from '../app/releases.js?v=ff26027fa4';
-import { priceSearch } from '../app/price-search.js?v=5272e3c2e5';
-import { guessBenefitRow } from '../wa/king/code-lookup.js?v=cd3201b405';
-import { catalogHousehold } from '../app/catalog-household.js?v=32839750ff';
-import { savingAllowed } from '../app/privacy.js?v=297f80c86f';
-import { loadMedicaid, showMedicaid } from './medicaid.mjs?v=a5725c52f1';
-import { householdPanel } from './household.js?v=1158673b84';
+import { priceSearch } from '../app/price-search.js?v=374364dbbf';
+import { guessBenefitRow } from '../wa/king/code-lookup.js?v=fcca0a6772';
+import { catalogHousehold } from '../app/catalog-household.js?v=9a357f5634';
+import { savingAllowed } from '../app/privacy.js?v=3e4201b58d';
+import { loadMedicaid, showMedicaid } from './medicaid.mjs?v=afff6eb535';
+import { householdPanel } from './household.js?v=1d9562e2f5';
 import { zipPicker } from './zip-picker.mjs?v=a2e301a9c9';
 import { countySearch } from '../counties.js';
-import { guideChoices, guideYears } from '../app/tools.js?v=d30a0f4496';
+import { guideChoices, guideYears } from '../app/tools.js?v=dac12f5a66';
 import { travelFile, travelTerms } from './travel.mjs';
 import { videoFile, videoVisits, annualComparison } from './video.mjs';
 import { program, withRewards } from './rewards.mjs?v=5bcc3aa512';
 import approvalMarkets from './approvals/markets.mjs';
 import { hsaProjection, checkLine } from './checks.mjs';
-import { storageKey, snapshot, decode, restoreFields, shortlist, parseShortlist } from './saved.mjs?v=6fba5b13d7';
+import { storageKey, snapshot, decode, restoreFields, shortlist, parseShortlist } from './saved.mjs?v=e3cd7163a0';
 import { showStateHelp } from './assistance.js';
 import {
   displayDrugTier,
@@ -136,7 +136,8 @@ const unitPrices = priceSearch(release, () => ({
   bill();
   service.focus();
 });
-const household = householdPanel($('coverageMembers'), render);
+const household = householdPanel($('coverageMembers'), render, () => editor.save(), mode);
+let workplaceMember = false;
 const editor = catalogHousehold({
   app, household, refresh: render, savedControls, customSize: () => customSize,
   showPlans() { mode('results'); },
@@ -147,7 +148,6 @@ const editor = catalogHousehold({
     showCoveredAges();
     $('income').value = data.income || '';
     $('aid').checked = !!$('income').value;
-    $('pregnant').checked = people.some(p => p.pregnant === 'now');
     $('size').value = data.size || '';
     customSize = !!$('size').value;
   },
@@ -453,6 +453,17 @@ function overview(row) {
 }
 
 function selectionTabs(id) {
+  if (workplaceMember) {
+    if (id === 'plan') id = 'results';
+    if (!$('modes').querySelector('[data-work-insurance]')) {
+      app.tabs(id);
+      const first = $('modes').querySelector('[data-mode=results] span');
+      first.dataset.workInsurance = '';
+      first.textContent = 'Insurance';
+    }
+    return id;
+  }
+  if ($('modes').querySelector('[data-work-insurance]')) app.tabs(id);
   const current = chosenPlan && priced.find(row => row.plan.id === chosenPlan);
   if (id === 'results' || !current || $('billPlan').value !== chosenPlan) chosenPlan = null;
   if (chosenPlan !== enrolledPlan) enrolledPlan = null;
@@ -478,6 +489,15 @@ function mode(id, directoryPlan, fromBill = false, directorySearch) {
   id = selectionTabs(id);
   active = id;
   app.show(id);
+  if (workplaceMember) {
+    const visible = id === 'results' || id === 'estimate';
+    $('coverageMembers').hidden = !visible;
+    if (visible) {
+      $(id).hidden = true;
+      if (id === 'estimate') household.loadEstimates();
+      return;
+    }
+  }
   if (id === 'estimate') {
     showRates(initialExample);
     initialExample = false;
@@ -518,7 +538,7 @@ function mode(id, directoryPlan, fromBill = false, directorySearch) {
     $('drugStatus').textContent = 'Check your household details first.';
   }
   if (id === 'medicines')
-    import('./rx.js?v=2be4c76d83')
+    import('./rx.js?v=7431012223')
       .then(async (m) => {
         rxModule = m;
         if (active !== id || !priced.length) return;
@@ -575,9 +595,6 @@ function resetLocation() {
   $('browseCounties').hidden = true;
   networkPanel = null;
   $('designNetwork').replaceChildren();
-  resetInputs('publicGuide');
-  $('pregnant').checked = $('publicGuide').open = false;
-  $('publicResult').replaceChildren();
   videoData = travelData = null;
   $('travel').replaceChildren();
   $('video').checked = true;
@@ -1572,15 +1589,6 @@ function syncHistoricalGate(year) {
 let rareBenefits = new Set();
 let memberCount = 1;
 let customSize = false;
-function updateFamilyGuide() {
-  app.guidelines(state.value, states[state.value]?.[0]);
-}
-$('publicGuide').oninput = () => plans.length ? render() : updateFamilyGuide();
-$('checkFamily').onclick = () => {
-  $('publicGuide').open = true;
-  $('pregnant').focus();
-  $('publicGuide').scrollIntoView({ block: 'start' });
-};
 function render() {
   if (!plans.length) return;
   homeZips.refresh();
@@ -1624,15 +1632,22 @@ function render() {
       : [];
   const everyone = [age.valueAsNumber, ...others];
   const familySize = customSize && $('size').value ? +$('size').value : everyone.length;
-  const monthlyIncome = $('publicIncome');
-  const screeningIncome = monthlyIncome.value && monthlyIncome.validity.valid
-    ? monthlyIncome.valueAsNumber * 12
-    : federal ? $('income').value : '';
-  const screeningSize = $('publicSize').valueAsNumber || familySize;
+  const screeningIncome = federal ? $('income').value : '';
   const { shoppers, extra, partial, members: individuals, records } = household.draw(
-    everyone, state.value, postal, screeningIncome, familySize, screeningSize,
+    everyone, state.value, postal, screeningIncome, familySize, familySize, county.value,
   );
-  editor.draw(individuals, records, yearNow, federal);
+  const person = editor.draw(individuals, records, yearNow, federal);
+  workplaceMember = person?.coverage === 'workplace';
+  const coveragePanel = $('coverageMembers');
+  $('workspace').classList.toggle('at-work', workplaceMember);
+  if (workplaceMember) {
+    if (coveragePanel.parentNode !== $('workspace')) $('toolBar').after(coveragePanel);
+    for (const row of coveragePanel.querySelectorAll('[data-person]'))
+      row.hidden = row.dataset.person !== String(person.i);
+  } else if (coveragePanel.parentNode === $('workspace')) {
+    $('member-programs').before(coveragePanel);
+    coveragePanel.hidden = false;
+  }
   const ages = shoppers.map(p=>p.age);
   initialShopperAge=ages[0];
   const noShoppers = !ages.length;
@@ -1702,11 +1717,7 @@ function render() {
     (!Number.isInteger(size) || size < householdSize || size > 99 || !$('size').validity.valid);
   const invalidIncome = useAid && (!$('income').value || !$('income').validity.valid);
   const invalidAid = invalidSize || invalidIncome;
-  $('publicSize').placeholder = invalidAge
-    ? ''
-    : String(Number.isInteger(size) && size >= householdSize && size <= 99 ? size : householdSize);
   $('babyGuide').hidden = scenario !== 0;
-  updateFamilyGuide();
   let local =
     invalidAge || invalidAid || noShoppers ? [] : localPlans(plans, area, postal, ages, scenario, +$('tier').value);
   if (dc || colorado)
@@ -1898,7 +1909,7 @@ function render() {
   }
   if (restoring) showHistorical2026 = true;
   priced = local;
-  const hideFor2027First = syncHistoricalGate(yearNow);
+  const hideFor2027First = syncHistoricalGate(yearNow) && !workplaceMember;
   if (!hideFor2027First) {
     ambetterStandalone = false;
     $('workspace').classList.remove('ambetter-only');
@@ -3651,7 +3662,7 @@ $('toggleHistorical').onclick = () => {
   showHistorical2026 = !showHistorical2026;
   ambetterStandalone = false;
   $('workspace').classList.remove('ambetter-only');
-  const hideFor2027First = syncHistoricalGate(yearNow);
+  const hideFor2027First = syncHistoricalGate(yearNow) && !workplaceMember;
   $('workspace').hidden = hideFor2027First;
   $('findPharmacy').hidden = hideFor2027First;
   $('saveLocal').disabled = hideFor2027First || (!priced.length && !$('results').classList.contains('no-enrollees')) || restoring;
@@ -3890,6 +3901,9 @@ function savedHere(id) {
 
 async function selectCounty(postal = '', guide) {
   const panel = $('medicaidPlans');
+  const host = county.value ? $('member-programs') : $('state-programs');
+  host.append(panel);
+  $('member-programs').hidden = true;
   if (county.value || panel.dataset.county) {
     showMedicaid(panel, guide ?? loadMedicaid(state.value), states[state.value]?.[0], county.value, counties[county.value]?.[0]);
   }
@@ -4199,6 +4213,7 @@ async function selectState(wanted, historical = false, postal = '') {
   showStateHelp($('stateHelp'), code);
   // A deep link renders the state and then its county. Share one guide
   // request across those renders, even if it fails before the catalog loads.
+  $('state-programs').append($('medicaidPlans'));
   const guide = loadMedicaid(code);
   showMedicaid($('medicaidPlans'), guide, states[code]?.[0]);
   if (code === 'WA') return location.assign(countyRoute(code));
@@ -4545,7 +4560,7 @@ async function reopen(s) {
       ? import('./rates.js?v=32b9123861').then((m) => m.presets(s.county, plans, s.year, true))
       : [],
     s.medicines.length
-      ? import('./rx.js?v=2be4c76d83').then((m) => {
+      ? import('./rx.js?v=7431012223').then((m) => {
           rxModule = m;
           return m.start(s.state, s.county, s.year, priced, pinMedicine);
         })

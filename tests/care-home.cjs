@@ -12,7 +12,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     if (process.env.BP_PUBLIC_CARE) {
       await page.context().route('**/releases/**', async route => {
         const url = new URL(route.request().url());
-        if (url.origin !== origin || !/^\/releases\/(care-|marketplace-(bundle|prices)-|wa-\d|medicare-)/.test(url.pathname)) {
+        if (url.origin !== origin || !/^\/releases\/(care-|workplace-|marketplace-(bundle|prices)-|wa-\d|medicare-)/.test(url.pathname)) {
           return route.fallback();
         }
         if (!cache.has(url.pathname)) {
@@ -122,8 +122,8 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
         return first.hasAttribute('aria-label') && parseInt(first.textContent) > 0;
       });
       const counting = await stats.locator('dd').allTextContents();
-      assert.ok(parseInt(counting[0]) < parseInt(totals[0]));
-      assert.match(counting[0], /M\+$/);
+      assert.ok(parseFloat(counting[0]) < parseFloat(totals[0]));
+      assert.match(counting[0], /B\+$/);
       assert.match(counting[3], / \+ DC$/);
       await motion.waitForSelector('.overview dd[aria-label]',{state:'detached'});
       assert.deepEqual(await stats.locator('dd').allTextContents(),totals);
@@ -143,6 +143,10 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     await page.goto(origin);
     await page.waitForSelector('#plot:visible');
     const read = () => page.locator('#plot b').allInnerTexts();
+    assert.match(await page.innerText('#sample'),/1,459,657,391 rates/);
+    assert.equal((await read())[1],'$147.24');
+    await page.selectOption('#coverage-scope','market');
+    await page.waitForSelector('#sample:text("245,823,577 rates")');
     const all = await read();
     await page.fill('#procedure','blood');
     assert.match(await page.innerText('#matches button:first-child'),/85025/);
@@ -206,12 +210,11 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     const tables = await page.evaluate(async () =>
       (await fetch('/releases/' + document.documentElement.dataset.careRelease + '/US/all.json')).json());
     const published = tables.negotiated;
-    const millions = n => Math.floor(n / 1e6);
     assert.equal(await page.locator('.price-stats').count(),0);
     assert.equal(await page.locator('.overview dl dd').count(),8);
     assert.equal(await page.innerText('.overview dl div:first-child dd'),
-      millions(Object.values(tables).reduce((sum,t) => sum + t.US.count,0)) + 'M+');
-    assert.ok((await page.innerText('.explorer h1 + p')).includes(millions(published.US.count) + ' million'));
+      '2.97B+');
+    assert.ok((await page.innerText('.explorer h1 + p')).includes('1.45 billion'));
     assert.ok(await page.isHidden('#local-comparison'));
     const formatted = x => [x.low,x.mid,x.high].map(v => (v/100).toLocaleString('en-US',
       {style:'currency',currency:'USD',minimumFractionDigits:v%100 ? 2 : 0}));
@@ -515,6 +518,10 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
     assert.equal(await page.isVisible('#plot'),false);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),360);
     await page.selectOption('#person','');
+    await page.waitForSelector('#plot:visible');
+    assert.equal(await page.inputValue('#coverage-scope'),'');
+    assert.notDeepEqual(await read(),initial);
+    await page.selectOption('#coverage-scope','market');
     await page.waitForSelector('#plot:visible');
     assert.deepEqual(await read(),initial);
     assert.equal(await page.evaluate(k => localStorage.getItem(k), key),saved);

@@ -1,12 +1,12 @@
-import { activePregnancies, marketplacePeople } from './wa/king/people.js?v=3ec325017c';
-import { memberTerms } from './care-share.js?v=b099ce9b65';
+import { activePregnancies, marketplacePeople } from './wa/king/people.js?v=d0aac9c7f0';
+import { memberTerms } from './care-share.js?v=b58a8d1537';
 import { waJson } from './wa/data-base.js?v=6d6d09de78';
 import { marketplaceRelease } from './app/releases.js?v=ff26027fa4';
 import { hasSupplement, attachHistorical, attachRetail } from './us/compare.mjs';
-import { priceType, priceTypes } from './care-groups.js?v=bd24d6a997';
+import { priceType, priceTypes } from './care-groups.js?v=ea0366f311';
 import { staticURL } from './us/static-data.mjs?v=723789dc03';
-import { savingAllowed, writeHousehold } from './app/privacy.js?v=297f80c86f';
-import { decode, storageKey } from './us/saved.mjs?v=4';
+import { savingAllowed, writeHousehold } from './app/privacy.js?v=3e4201b58d';
+import { decode, storageKey } from './us/saved.mjs?v=e3cd7163a0';
 import { quick, extraServices } from './wa/king/examples.js?v=8831ecc9ed';
 import { searchServices } from './wa/king/care-search.js?v=a5c820fc0e';
 
@@ -124,13 +124,18 @@ export function households(areas, customized) {
       const market = p.choice ? p.choice === 'market' : !(p.age >= 65);
       const selected = wa ? p.selectedPlan : market && data.selectedPlan;
       const id = selected?.kind === 'market' && (!p.coverage || p.coverage === 'market') ? selected.id : null;
-      profiles.push({ area, last: people.length === 1,
+      const workplace = wa
+        ? p.coverage==='workplace' && p.workplace?.id?.startsWith('workplace-2026-10:') &&
+          {payer:p.workplace.payer,name:p.workplace.networkQuery}
+        : p.choice==='workplace' && p.network && ['aetna','bcbs','cigna','uhc'].includes(p.payer) &&
+          {payer:p.payer,name:p.network};
+      profiles.push({ area, workplace, last: people.length === 1,
         update: remove => updateMember(source, raw, i, wa, remove),
         name: (p.name || 'Person ' + (i+1)) + ' · ' + label(area),
         id, terms:id ? memberTerms(p,selected,people,wa,data.tier) : undefined,
         year: selected?.year || data.year || 2027,
         active: wa ? p.id != null && p.id === data.activePersonId : data.activeMember === i,
-        unavailable: !!selected && !id });
+        unavailable: !workplace && !!selected && !id });
     }
     // A comparison shortlist isn't an enrollment or a per-person assignment.
     for (const id of comparison?.selected || []) {
@@ -147,6 +152,8 @@ async function washington(slug, id) {
   const plans = Object.entries(books).flatMap(([year, book]) => (book.plans || []).map(p => ({
     ...p, designs:book.designs, year: +year, issuer: meta.carriers.find(c => c.id === p.carrier)?.name || p.carrier,
   })));
+  const matches = await ranges(id + '/all').catch(() => null);
+  for (const plan of plans) plan.rateNetwork = matches?.plans[plan.year + '/' + plan.id]?.[0];
   let reader;
   const byCode = new Map();
   async function billingRates(code) {

@@ -55,8 +55,10 @@ def test_homepage_pricing_snapshot():
     total = re.search(r"contain ([0-9,]+) distinct codes", pricing)[1]
     linked, plans = re.search(r"([0-9,]+) of ([0-9,]+) listed 2027 plan IDs", pricing).groups()
     assert f"Of {plans} listed 2027 plans, {linked} have at least one local price" in html
-    assert f"Codes in price downloads</dt><dd>{total}</dd>" in html
-    indexed, excluded = re.search(r"explorer includes ([0-9,]+)\. The other ([0-9,]+)", html).groups()
+    assert f"Marketplace downloads contain {total} distinct billing codes" in html
+    assert "Searchable billing codes</dt><dd>20,319</dd>" in html
+    assert "County areas with prices</dt><dd>2,542</dd>" in html
+    indexed, excluded = re.search(r"explorer includes ([0-9,]+) of those\. The other ([0-9,]+)", html).groups()
     assert int(indexed.replace(",", "")) + int(excluded.replace(",", "")) == int(total.replace(",", ""))
 
 

@@ -1,10 +1,12 @@
+import { appendNames, providerLabel } from './us/workplace/providers.js?v=9ac71c2867';
+import { directory, supplement, combinedTables, networkChoices, officeRows, localSummary } from './care-pool.js?v=104355f557';
 import { localComparison } from './care-comparison.js?v=d23ea7a0d8';
-import { benefitKey, planShare } from './care-share.js?v=b099ce9b65';
-import { priceTypes, selectRanges } from './care-groups.js?v=bd24d6a997';
+import { benefitKey, planShare } from './care-share.js?v=b58a8d1537';
+import { priceTypes, selectRanges, unusualRate } from './care-groups.js?v=ea0366f311';
 import { planPicker, matchingAreas } from './care-plans.js?v=000919659e';
 import { careVocabulary } from './care-vocabulary.js?v=d97bec81f4';
-import { priceView } from './care-map.js?v=becdb19a3e';
-import { catalog, county, households, label, ranges, unpack } from './care-rates.js?v=70b06a85ae';
+import { priceView } from './care-map.js?v=f7d37a3a8f';
+import { catalog, county, households, label, ranges, unpack } from './care-rates.js?v=b4d8a2abdc';
 
 const $ = id => document.getElementById(id);
 const money = value => value.toLocaleString('en-US', {style:'currency', currency:'USD',
@@ -28,6 +30,7 @@ const quickNames = new Map([...$('popular').children].map(button => [button.valu
 const placeName = row => [row.city, row.state].filter(Boolean).join(', ');
 const locationText = row => [placeName(row), row.postal].filter(Boolean).join(' ');
 const networkName = row => /^[a-f0-9]{20}$/.test(row.network) ? '' : row.network === 'uhc' ? 'UnitedHealthcare' : row.network;
+const office = (row, query) => row.payer ? providerLabel(row.name,query) : {title:row.name};
 const rowKey = row => JSON.stringify([row.kind, row.code, row.name, locationText(row), row.network, row.price, row.detail]);
 
 // Reserve a fixed position for each surviving price. A filter can remove
@@ -39,7 +42,7 @@ function quoteField(title, inspect) {
     const node = document.createElement('button');
     node.type = 'button';
     node.append(element('b',money(row.price)), element('span',quickNames.get(row.code) || title(row.code).split(' · ')[0]),
-      element('small',placeName(row)), element('em',row.name + ' · ' + row.code));
+      element('small',placeName(row)), element('em',office(row).title + ' · ' + row.code));
     node.title = title(row.code) + ' · ' + placeName(row);
     node.dataset.kind = row.kind;
     node.append(element('strong', priceTypes[row.kind]));
@@ -144,11 +147,12 @@ function explore(vocab, select, areas, locate) {
   // Network status is a local scenario for this member and billing location.
   // Absence from a price file never establishes out-of-network status.
   let member, share, benefit;
+  const warning = price => unusualRate(price,data,data.national);
   const outside = new Set();
   const place = row => JSON.stringify([row.state,row.name,row.city,row.network]);
   const outsidePlan = row => !row.schedule && outside.has(place(row));
   function quote(row) {
-    if (!share) return null;
+    if (!share || warning(row.price)) return null;
     if (outsidePlan(row)) return {owe:row.price, outside:true};
     if (row.kind === 'derived') return null;
     return share.estimate(row.code,row.price,benefit || (row.kind === 'facility' ? 'facility' : ''));
@@ -159,7 +163,7 @@ function explore(vocab, select, areas, locate) {
   }
   function memberDetail(row) {
     const box = $('member-quote');
-    box.hidden = !share;
+    box.hidden = !share || !!warning(row.price);
     if (!share) return;
     const result = quote(row);
     $('member-amount').textContent = result ? 'You pay ≈ ' + money(result.owe) : 'Your share is unavailable';
@@ -199,11 +203,11 @@ function explore(vocab, select, areas, locate) {
   function mark(row) {
     $('marker').hidden = !row;
     if (row) $('marker').style.left = fraction(row.price)*100+'%';
-    $('hint').textContent = row ? [priceLabel(row),data.mixed && title(row.code),row.name,placeName(row)].filter(Boolean).join(' · ') : prompt;
+    $('hint').textContent = row ? [priceLabel(row),data.mixed && title(row.code),office(row,filter.value).title,placeName(row)].filter(Boolean).join(' · ') : prompt;
   }
   function showComparison(rows) {
     const box = $('local-comparison');
-    const pair = localComparison(rows);
+    const pair = localComparison(rows.filter(row=>!row.payer || !row.name.includes(";")));
     box.hidden = !pair;
     box.replaceChildren();
     if (!pair) return;
@@ -242,11 +246,26 @@ function explore(vocab, select, areas, locate) {
       sources.append(link);
     }
     if (!sources.children.length) sources.textContent = info.category ? 'BenefitPredict service group' : 'BenefitPredict service guide';
-    $('rate-heading').textContent = row.name;
+    const provider = office(row,filter.value);
+    $('rate-heading').textContent = provider.title;
     $('rate-location').textContent = locationText(row);
     $('rate-price').textContent = money(row.price);
     memberDetail(row);
-    $('rate-source').textContent = [networkName(row), row.detail].filter(Boolean).join(' · ');
+    const origin = row.payer ? '' : 'Marketplace';
+    $('rate-source').textContent = [origin, networkName(row), row.detail].filter(Boolean).join(' · ');
+    const alert = warning(row.price);
+    if (alert) $('rate-source').append(element('p',alert+'. Confirm the amount with the insurer before using it to estimate costs.'));
+    appendNames($('rate-source'),provider);
+    if (row.files) {
+      const files = row.files.filter(([id]) => row.fileMask & (1n << BigInt(id-1)));
+      const details = document.createElement('details');
+      details.append(element('summary',files.length.toLocaleString('en-US')+
+        (files.length===1 ? ' linked disclosure' : ' linked disclosures')));
+      for (const [,file,,date,issuer] of files.slice(0,10))
+        details.append(element('span',[issuer,date,file].filter(Boolean).join(' · ')));
+      if (files.length>10) details.append(element('small','Showing the first 10 disclosures.'));
+      $('rate-source').append(details);
+    }
     const same = !data.mixed || !vocab.supports(row.code);
     $('compare-rate').textContent = same ? 'Compare similar prices' : 'Explore this procedure';
     $('compare-rate').onclick = () => {
@@ -271,7 +290,7 @@ function explore(vocab, select, areas, locate) {
   function list(updateMap = false) {
     const q = normalize(filter.value);
     const filtered = data.rows.filter(row => !q ||
-      normalize([row.name,placeName(row),row.network,row.postal,vocab.info(row.code).terms].join(' ')).includes(q));
+      normalize([row.name,placeName(row),row.network,row.postal,row.payer || "Marketplace",row.detail,vocab.info(row.code).terms].join(' ')).includes(q));
     // Collapse identical visible entries only in the list, never the distribution.
     if (updateMap) map.update(filtered);
     const unique = new Map(map.filter(filtered).map(row => [rowKey(row),row]));
@@ -286,8 +305,11 @@ function explore(vocab, select, areas, locate) {
     if (!matches.length) providers.textContent = 'No matches. Try a different city or provider.';
     for (const row of matches.slice(0,limit)) {
       const button = document.createElement('button');
-      const label = element('span',row.name);
-      label.append(element('small',[data.mixed && title(row.code),locationText(row),priceTypes[row.kind],networkName(row),row.detail].filter(Boolean).join(' · ')));
+      const provider = office(row,filter.value);
+      const label = element('span',provider.title);
+      label.append(element('small',[data.mixed && title(row.code),locationText(row),priceTypes[row.kind],networkName(row),!row.payer && "Marketplace",row.detail].filter(Boolean).join(' · ')));
+      const alert = warning(row.price);
+      if (alert) label.append(element('small',alert));
       const amount = element('span','');
       amount.append(element('b',money(row.price)));
       const result = quote(row);
@@ -317,7 +339,7 @@ function explore(vocab, select, areas, locate) {
   function setCursor(row) {
     cursor = data.rows.indexOf(row);
     scale.setAttribute('aria-valuenow',cursor);
-    scale.setAttribute('aria-valuetext',priceLabel(row) + ' · ' + row.name);
+    scale.setAttribute('aria-valuetext',priceLabel(row) + ' · ' + office(row,filter.value).title);
   }
   function focusRate(row, sort = 'near') {
     selected = row;
@@ -421,6 +443,7 @@ function explore(vocab, select, areas, locate) {
         if (median) {
           const rates = [data.min,data.median,data.max];
           chart.querySelectorAll('button').forEach((button,i) => {
+            if (warning(rates[i])) return;
             const estimate = share.estimate(code,rates[i],benefit);
             const line = element('span','You pay ≈ ' + money(estimate.owe));
             line.className = 'share';
@@ -476,8 +499,8 @@ function plot(data, fraction) {
 
 export async function start({loadAreas, customized}) {
   const input = $('procedure'), plan = $('plan'), person = $('person');
-  const [index, areas, labels] = await Promise.all([
-    catalog(), loadAreas().catch(() => []), ranges('LABELS').catch(() => null),
+  const [index, areas, labels, pool] = await Promise.all([
+    catalog(), loadAreas().catch(() => []), ranges('LABELS').catch(() => null), directory().catch(() => null),
   ]);
   if (!areas.length) {
     $('where').textContent = 'Locations unavailable';
@@ -485,7 +508,21 @@ export async function start({loadAreas, customized}) {
   }
   const historical = new Set(Array.from(document.querySelectorAll('#markets [data-historical-prices]'),
     row => row.dataset.code));
-  const vocab = careVocabulary(index.codes,labels);
+  const coverage = $('coverage-scope'), networks = $('network-scope');
+  const codes = new Set(Object.keys(labels?.codes || index.codes));
+  const merged = labels && {...labels, codes:{...labels.codes}};
+  if (merged && pool) for (const code of pool.codes) merged.codes[code] ??= -1;
+  const vocab = careVocabulary(index.codes,merged);
+  networkChoices(pool,'',null,'');
+  coverage.onchange = () => {
+    networks.value = '';
+    resetPlan();
+  };
+  networks.onchange = resetPlan;
+  function resetPlan() {
+    const {area, state, zip} = profile || custom;
+    useCustom({area,state,zip},market);
+  }
   const title = code => vocab.info(code).title;
   let code = '', profiles, profile, area, market, revision = 0;
   const view = explore(vocab,select,areas,query => {
@@ -556,10 +593,14 @@ export async function start({loadAreas, customized}) {
     const missing = 'No matching prices. Try another price type, service, location or plan.';
     delete $('care').dataset.kind;
     const requested = profile || custom;
+    const network = networks.value;
+    const marketKey = network.startsWith('market:') && network.slice(7);
+    const source = requested.id || marketKey ? 'market' : network ? 'work' : coverage.value;
+    plan.hidden = source==='work';
     const region = requested.state;
     const state = area ? area[0].slice(0,2).toUpperCase() : region;
     const yearNote = requested.year === 2026 && requested.id ? 'Historical 2026 plan' :
-      historical.has(state) ? 'Historical prices only · No local prices linked to 2027 plans in ' + state : '';
+      source==='market' && historical.has(state) ? 'Historical prices only · No local prices linked to 2027 plans in ' + state : '';
     let selected;
     const usingHousehold = Boolean(profile?.terms);
     $('compare-household').hidden = usingHousehold;
@@ -573,15 +614,34 @@ export async function start({loadAreas, customized}) {
     $('sample').textContent = 'Checking prices…';
     $('plot').style.visibility = 'hidden';
     try {
-      const [tables, book] = await Promise.all([item && !code ? null : ranges(code || 'all').catch(() => null), market]);
+      if (!pool && source==='work') return empty('Workplace prices unavailable. Reload to retry.');
+      const readMarket = source!=='work' && (!code || codes.has(code) || !labels);
+      const readWork = source!=='market' && pool && (!code || pool.codes.includes(code));
+      const [marketTables, workTables, book] = await Promise.all([
+        readMarket && !(item && !code) ? ranges(code || 'all').catch(() => null) : {},
+        readWork && (!network || code) ? supplement('rates/'+(code || 'all')).catch(error => {
+          if (!network) throw error;
+          return {};
+        }) : {},
+        source==='work' ? (coverage.value ? null : market?.catch(() => null)) : market,
+      ]);
+      if (revision !== current) return;
+      networkChoices(pool,coverage.value,book,network,state,area?.[3]);
+      if (requested.workplace && !network)
+        return empty('Saved network unavailable. Choose another network or coverage filter.');
+      if (network && !marketKey && (!state || !code))
+        return empty((state ? 'Choose a service' : code ? 'Choose a state' : 'Choose a state and service') +
+          ' to see prices for ' + networks.title + '.');
+      const tables = marketTables && combinedTables(marketTables,workTables,source);
       const regions = tables && selectRanges(tables,filter);
       if (revision !== current) return;
       if (!regions && !area) return unavailable('Price ranges unavailable. Choose a county for local prices or try again.');
-      const matchesCode = row => !code || row.code === code;
+      const matchesCode = row => (!code || row.code === code) &&
+        (source==='work' ? !!row.payer : source==='market' ? !row.payer : true);
       let base = unpack(regions?.US, matchesCode);
       let local = base, data = base;
       let scope = area ? label(area) : 'United States';
-      if (region) {
+      if (region && !network) {
         scope = $('map-state').selectedOptions[0].text;
         data = local = unpack(regions[region], row => row.state === region && matchesCode(row));
         if (!data) {
@@ -589,8 +649,13 @@ export async function start({loadAreas, customized}) {
           return empty(missing);
         }
       }
-      if (area) {
-        selected = book.plans.find(p => p.id === requested.id && p.year === requested.year);
+      if (network && !marketKey) {
+        const offices = await officeRows(pool,state,area?.[3],code,network,filter);
+        if (revision !== current) return;
+        base = local = data = localSummary(null,offices,filter);
+        scope = (area ? label(area) : state) + ' · ' + networks.title;
+      } else if (area) {
+        selected = book?.plans.find(p => p.id === requested.id && p.year === requested.year);
         if (selected) {
           plan.textContent = 'Change plan ▾';
           plan.title = [selected.year,selected.issuer,selected.name,selected.id].join(' · ');
@@ -613,15 +678,34 @@ export async function start({loadAreas, customized}) {
             return;
           }
         }
-        const read = await book.read(code,filter);
-        if (revision !== current) return;
-        if (selected?.evidence && selected.evidence !== 'exact')
-          $('context').textContent += ' · Inferred match (' + selected.evidence + ')';
-        local = read();
-        data = selected ? read(selected) : local;
+        const networkPlan = marketKey && book?.plans.find(p => p.rateNetwork===marketKey);
+        if (marketKey && !networkPlan) return empty(missing);
+        if (networkPlan) scope += ' · ' + networks.title;
+        if (!code && !selected && !networkPlan && source!=='market') {
+          const [countyData,additional] = await Promise.all([
+            readMarket ? ranges(area[3]+'/all') : {},
+            readWork && pool.counties.includes(area[3]) ? supplement('county/'+area[3]) : {}
+          ]);
+          if (revision !== current) return;
+          const sets = Object.fromEntries(Object.entries(countyData.all || {}).map(([k,v]) => [k,{local:v}]));
+          const table = combinedTables(sets,additional,source);
+          data = local = unpack(selectRanges(table,filter).local,row => row.county===area[3] && matchesCode(row));
+        } else {
+          const [read, offices] = await Promise.all([
+            readMarket ? book.read(code,filter) : () => null,
+            readWork ? officeRows(pool,state,area[3],code,'',filter) : []
+          ]);
+          if (revision !== current) return;
+          if (selected?.evidence && selected.evidence !== 'exact')
+            $('context').textContent += ' · Inferred match (' + selected.evidence + ')';
+          local = read();
+          if (networkPlan) data = local = read(networkPlan);
+          else if (selected) data = read(selected);
+          else data = local = readWork ? localSummary(local,offices,filter) : local;
+        }
       }
       if (!data) {
-        if (!area && regions) view.regions(regions);
+        if (!area && regions && !network) view.regions(regions);
         return empty(missing);
       }
       // A local fallback can differ from the national default. Keep the
@@ -630,22 +714,29 @@ export async function start({loadAreas, customized}) {
       if (local?.kind !== data.kind) local = data;
       $('caption').textContent = service + ' · ' + priceTypes[data.kind];
       $('care').dataset.kind = data.kind;
+      const nationwide = tables?.[data.kind]?.US;
+      if (code && nationwide)
+        data.national = {kind:data.kind,count:nationwide.count,median:nationwide.mid/100};
       view.show(data, base, local, code, regions, depth, requested, selected, override);
       if (code) {
         const info = vocab.info(code);
         $('scope-note').textContent = [info.unit && 'Billing unit · ' + info.unit, info.summary].filter(Boolean).join(' — ');
       }
       const guidance = {
+        daily:'Daily charge. The total depends on the number of days billed.',
         fee:'Published fee schedule. A provider’s negotiated rate may differ.',
         facility:'Negotiated facility charge only. Clinicians may bill separately.',
         derived:'Calculated estimates from reporting data. Actual rates may differ.',
       };
-      if (data.rows.some(row => row.schedule))
+      if (data.rows.some(row => row.schedule || row.payer))
         $('scope-note').textContent += ' Network prices don’t confirm service availability at a particular office.';
+      if (code && [data.min,data.max].some(price=>unusualRate(price,data,data.national)))
+        $('scope-note').textContent += ' This range includes unusual reported amounts. Confirm flagged prices with the insurer.';
       if (guidance[data.kind]) $('scope-note').textContent = [guidance[data.kind], $('scope-note').textContent].filter(Boolean).join(' ');
       const unit = data.kind === 'derived' ? 'estimate' : 'rate';
       $('sample').textContent = data.count.toLocaleString('en-US') + ' ' + unit +
         (data.count === 1 ? '' : 's') + ' · ' + scope +
+        (!pool && !source ? ' · Marketplace only (workplace prices unavailable)' : '') +
         (profile?.terms ? ' · Published prices' :
           requested.id ? ' · Plan prices before deductibles, copays or coinsurance' : ' · Before insurance');
     } catch {
@@ -708,6 +799,15 @@ export async function start({loadAreas, customized}) {
       for (const b of $('popular').children) b.setAttribute('aria-pressed',b.value === code);
     }
     care = item = override = null;
+    if (query.workplace) {
+      const {payer,name} = query.workplace;
+      const network = pool?.networks[payer]?.indexOf?.(name);
+      coverage.value = 'work';
+      networks.value = network>=0 ? payer+':'+network : '';
+    } else if (query.id || query.unavailable) {
+      coverage.value = 'market';
+      networks.value = '';
+    } else if (networks.value.startsWith('market:') && area !== query.area) networks.value = '';
     area = query.area;
     const setup = $('local-setup');
     setup.hidden = !area && !query.state;
@@ -722,6 +822,8 @@ export async function start({loadAreas, customized}) {
     plan.removeAttribute('title');
     plan.removeAttribute('aria-label');
     market = existing || (area && county(area,query.zip));
+    // A workplace-only search remains usable if the local plan book is offline.
+    if (market) market.catch(() => {});
     if (profile?.terms && area?.[0].startsWith('wa/')) {
       market.then(book => book.care()).then(catalog => {
         if (profile !== query) return;
@@ -767,7 +869,11 @@ export async function start({loadAreas, customized}) {
     close();
     openPlans({...(profile || custom), market, code, kind:kind.value, service:(code ? title(code) : 'All services') + ' · ' + kind.selectedOptions[0].text});
   };
-  person.onchange = () => { profile = profiles[person.value]; locate(); };
+  person.onchange = () => {
+    profile = profiles[person.value];
+    coverage.value = networks.value = '';
+    locate();
+  };
   const menu = $('household-menu');
   function editMember(event, member) {
     if (!member.update(false)) {

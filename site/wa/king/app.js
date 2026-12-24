@@ -1,16 +1,17 @@
+import { picker, officeSummary } from "../../us/workplace/network.js?v=1e0bf21ab0";
+import { insurers, workplace } from "../../us/workplace/data.js?v=ad0e3d7c73";
 import { exampleGuide, careSearch, quantityControl, rewardSettings, careSummary } from '../../app/care.js?v=2dc920f099';
-import { guideChoices, guideYears, medicineMatches, drugRule } from '../../app/tools.js?v=d30a0f4496';
-import { programComparison, programSection } from '../../app/programs.js?v=fd42cf12e4';
+import { guideChoices, guideYears, medicineMatches, drugRule } from '../../app/tools.js?v=dac12f5a66';
 import { planSummary, planGuides, benefitDisclosure, benefitTable, comparisonRow, comparisonTable, bindComparison } from '../../app/secondary.js?v=b512baefb7';
 import { bindPrivacy, privacyControls } from '../../app/dialogs.js?v=ac3ac6de53';
 import { rankingOptions, featuredCosts, featuredPlan, rangeBar, planRange, comparisonScales, planControls, estimatePlan, planListing, claimHeader, claimLines, planShare, amountOwed, priorityOptions } from "../../app/plan-view.js?v=d539f4e797";
-import { savingAllowed, setRemember, writeHousehold, removeHouseholds, OPT_OUT } from "../../app/privacy.js?v=297f80c86f";
-import { cashExample, cashChoice, savedCash, chosenCash, cashControl, workplaceWithCash, uninsuredFallback, uninsuredSummary } from "./cash-alternatives.js?v=e2b537f584";
+import { savingAllowed, setRemember, writeHousehold, removeHouseholds, OPT_OUT } from "../../app/privacy.js?v=3e4201b58d";
+import { cashExample, cashChoice, savedCash, chosenCash, cashControl, workplaceWithCash, uninsuredFallback, uninsuredSummary } from "./cash-alternatives.js?v=3b1722cc6b";
 import { isMedicare, loadMedicare, medicareQuote, medicareYear } from "../../medicare.js?v=82d0c44bb3";
-import { applyAgeDefault, appleShopper, chooseForPerson, coverageHint, drawCoveragePicker } from "./coverage-picker.js?v=8dbbf993e7";
+import { applyAgeDefault, appleShopper, chooseForPerson, coverageHint, drawCoveragePicker } from "./coverage-picker.js?v=7b6efa8a0b";
 import { yearSummary, quoteText, showCashPrice } from "./program-estimate.js?v=7b031cd5dc";
-import { showMedicare } from "./medicare-panel.js?v=57426b01b2";
-import {cashFor,cashRule,cleanCashCare} from "./cash-care.js?v=bb6bfe7eef";
+import { showMedicare } from "./medicare-panel.js?v=dda2edbcb2";
+import {cashFor,cashRule,cleanCashCare} from "./cash-care.js?v=b7b7dff143";
 import { cleanFamily, distribute, enrollmentDate, familyNote, familyOptions, familyStanding, familySummary, renderFamily, renderProgress, wireFamily } from "./family.js?v=050f6d3559";
 import { qualitySummary, qualityPanel as cmsQualityPanel, coverageExamples, memberSurveySummary } from "./marketplace.js?v=581d224a91";
 import { cashComparison, collectLocalCash, hospitalPrices, networkReports } from "./hospital-prices.js?v=008df52289";
@@ -27,15 +28,15 @@ import { currentDoctors } from "./providers.js";
 import { rewardProgram } from "./rewards.js";
 import { privateComparison, evidence, matches, hsaEstimate, reconcile, crossing } from "./insights.js?v=3570096792";
 import { householdError, parseAges } from "./inputs.js?v=17dc044e63";
-import * as E from "./engine.js?v=82503d48a6";
-import { appleCompareView, appleEstimate, appleId, appleOptions, applePanel, applePlan, applePlans, appleValue, appleWhere, formatAges, groupSwitcher, kidsMonthlyPremium } from "./apple-plan.js?v=00d2fc8ec6";
-import { createCodeReader, getProcedureInfo, guessBenefitRow, isQuantityUnitCode, parseCodeQuery, renderCodeClinics, renderCodeEob, searchIndex } from "./code-lookup.js?v=cd3201b405";
-import { activePerson, activePregnancies, cleanPeople, createPerson, hasSelectedCoverage, marketplacePeople, migrateLegacyHousehold, personCompletedForYear, personLabel, personProgressForYear } from "./people.js?v=3ec325017c";
-import { fetchWorkplaceRate, findWorkplacePlans, renderWorkplaceEob, renderWorkplaceWhere } from "./ratecommons.js?v=fed8396d82";
+import * as E from "./engine.js?v=67b0bff1ad";
+import { appleCompareView, appleEstimate, appleId, appleOptions, applePanel, applePlan, appleValue, appleWhere, formatAges, groupSwitcher, kidsMonthlyPremium } from "./apple-plan.js?v=00d2fc8ec6";
+import { createCodeReader, getProcedureInfo, guessBenefitRow, isQuantityUnitCode, parseCodeQuery, renderCodeClinics, renderCodeEob, searchIndex } from "./code-lookup.js?v=fcca0a6772";
+import { activePerson, activePregnancies, cleanPeople, createPerson, hasSelectedCoverage, marketplacePeople, migrateLegacyHousehold, personCompletedForYear, personLabel, personProgressForYear } from "./people.js?v=d0aac9c7f0";
+import { renderWorkplaceEob, renderWorkplaceWhere, drawWorkplaceOffices } from "./ratecommons.js?v=4b54ef9557";
 import { billSplitBar, checklistProgressBar, costCompositionBar, fplThermometer, spendingJourney } from "./visuals.js?v=6fa2d576a9";
-import { openGuidedWizard } from "./wizard.js?v=b836cc3dc6";
-import {cleanWatches,watchKey,clinicWatch,codeWatch,rateMoney,increased,changeText} from "./saved-care.js?v=9dd965b9ed";
-import { householdOffline } from "./household-offline.js?v=b314e203b2";
+import { openGuidedWizard } from "./wizard.js?v=0bde7a2932";
+import {cleanWatches,watchKey,clinicWatch,codeWatch,rateMoney,increased,changeText} from "./saved-care.js?v=dc01bb74e2";
+import { householdOffline } from "./household-offline.js?v=d06def7680";
 import { cancelInstall, receiveInstall } from "./household-transfer.js?v=9d56303a08";
 import { waJson } from "../data-base.js?v=6d6d09de78";
 import { cleanCodeGroupLabel, looksLikeCodeQuery, scoreServices, searchServices } from "./care-search.js?v=a5c820fc0e";
@@ -100,7 +101,7 @@ let state = {
   family: cleanFamily(null, {}), people: [createPerson({ id: "p1", age: 40 }, 0)], activePersonId: "p1", ages: "40", income: "", size: 1, care: { ...quick[initialCare] }, keep: [], travel: [], listedOnly: false, includeFinders: false, sort: "total", metal: "", market: "", insurer: "", hsaOnly: false, level: "mid",
 };
 // Session controls. Only the pregnancy selection can be saved locally.
-const ui = { group: { have: "", choose: "" }, query: { have: "", choose: "" }, clinicQuery: "", miles: "", moreClinics: 0, morePlans: false, keepQuery: "", keepAll: true, noFederal: false, pregnant: false, pregnantAge: null, pregnancyEnded: false, apple: "", chooseGroup: "", travelOpen: false, filtersOpen: false, codeLookup: null, mapCode: "", rcSearch: { loading: false, results: [], error: "", query: "" }, rcRate: null, rankedTop: null, userPickedPlans: new Map(), userPickedCare: false };
+const ui = { group: { have: "", choose: "" }, query: { have: "", choose: "" }, clinicQuery: "", miles: "", moreClinics: 0, morePlans: false, keepQuery: "", keepAll: true, noFederal: false, pregnant: false, pregnantAge: null, pregnancyEnded: false, apple: "", chooseGroup: "", travelOpen: false, filtersOpen: false, codeLookup: null, mapCode: "", rcRate: null, rankedTop: null, userPickedPlans: new Map(), userPickedCare: false };
 const codeReader = createCodeReader({ local: ["localhost", "127.0.0.1"].includes(location.hostname) });
 let curatedCodes = new Set();
 const parseMapCode = text => parseCodeQuery(String(text || "").split("·")[0]);
@@ -182,7 +183,7 @@ function clearSavedHouseholds() {
     removeHouseholds();
   } catch { /* storage unavailable */ }
 }
-// RateCommons prices are requested individually by the user. Keep them
+// Keep workplace estimates for services viewed by the household
 // separate from shareable inputs and only persist with both saving choices.
 const rateStore = STORE.replace(".v2", ".workplace.v2");
 const requestedRates = new Map();
@@ -220,7 +221,7 @@ let singleId = null;
 function coverageReady(person) {
   if (!person) return false;
   if (isMedicare(person) || person.coverage === "none") return true;
-  if (person.coverage === "workplace") return !!person.workplace?.payer;
+  if (person.coverage === "workplace") return fromRelease(person.workplace);
   const selected = person.selectedPlan;
   if (selected?.kind === "apple") return !!applePlan(appleHealth, county, selected.id);
   return selected?.kind === "market" && !!planById(selected.id, selected.year);
@@ -240,9 +241,10 @@ function openCoverage(id) {
     const tab = [...document.querySelectorAll(".person-tab")].find(el => el.dataset.person === id);
     tab?.click();
   }
-  state.mode = "have";
+  const atWork = currentPerson().coverage === "workplace";
+  state.mode = atWork ? "plan" : "have";
   drawMode();
-  const target = currentPerson().coverage === "workplace" ? $("rc-query") : $("quick-plan");
+  const target = atWork ? $("wp-networks").querySelector("select") : $("quick-plan");
   target?.focus();
   target?.scrollIntoView({block:"center"});
 }
@@ -484,7 +486,15 @@ function drawPicker(where) {
   const input = root.querySelector("input");
   function updateSearch() {
     ui.query[where] = input.value;
-    if (input.value.trim().length >= 2 && !codeReader.getIndex() && !(where === "have" && (ui.apple || isMedicare(currentPerson())))) {
+    if (where === "have" && currentPerson().coverage==="workplace") {
+      const wp = currentPerson().workplace;
+      if (input.value.trim().length>=2 && fromRelease(wp) && !workplaceCodes.has(wp.payer) && !careOnly) {
+        workplace.data("expanded/"+wp.payer+"/WA/index").then(codes=>{
+          workplaceCodes.set(wp.payer,{codes});
+          if (wp===currentPerson().workplace && ui.query.have.trim().length>=2) drawOptions("have");
+        }).catch(()=>{});
+      }
+    } else if (input.value.trim().length >= 2 && !codeReader.getIndex() && !(where === "have" && (ui.apple || isMedicare(currentPerson())))) {
       codeReader.loadIndex()
         .catch(() => {})
         .finally(() => { if (ui.query[where].trim().length >= 2) drawOptions(where); });
@@ -542,6 +552,7 @@ function search(query, group) {
   return searchServices(query, group, items.values(), care.groups);
 }
 
+const workplaceCodes = new Map();
 function drawOptions(where) {
   const root = $(`${where}-picker`);
   const query = ui.query[where].trim();
@@ -556,8 +567,10 @@ function drawOptions(where) {
   feedback.hidden = !query;
   if (where === "have") estimatePicker.refresh();
   const program = where === "have" && isMedicare(currentPerson());
-  const plan = where === "have" && !ui.apple && !program ? myPlan().plan : null;
-  root.querySelector("[data-drug-rules]").hidden = program || (where === "have" && !!ui.apple);
+  const atWork = where === "have" && currentPerson().coverage==="workplace";
+  const index = atWork ? workplaceCodes.get(currentPerson().workplace?.payer) : codeReader.getIndex();
+  const plan = where === "have" && !atWork && !ui.apple && !program ? myPlan().plan : null;
+  root.querySelector("[data-drug-rules]").hidden = atWork || program || (where === "have" && !!ui.apple);
   const matches = found.filter(it => it.on);
   root.querySelector("[data-drug-rules]").dataset.drugRules = matches.length === 1 ? matches[0].id : "";
   const restriction = it => {
@@ -569,7 +582,7 @@ function drawOptions(where) {
     `<li><button type="button" data-item="${it.id}" aria-pressed="${picked(it.id)}"><span>${esc(it.name)}${restriction(it)}</span>${where === "choose" ? `<span class="mark">${state.care[it.id] ? `✓ ${state.care[it.id]}` : "+ Add"}</span>` : ""}</button></li>`;
   const renderCodeRow = (m) => {
     const cid = "code:" + m.code;
-    const idxState = codeReader.getIndexState();
+    const idxState = atWork ? "workplace" : codeReader.getIndexState();
     const notPublished = m.priceStatus === "not-published";
     const unitOnly = where === "choose" && isQuantityUnitCode(m);
     const blockedInChoose = where === "choose" && (unitOnly || notPublished);
@@ -584,7 +597,7 @@ function drawOptions(where) {
     const label = m.source === "vocab" ? m.name : cleanCodeGroupLabel(m.name);
     const relTag = m.related ? "Related · " : "";
     const unitTag = m.billingUnit ? ` · ${esc(m.billingUnit)}` : "";
-    const priceStatus = notPublished
+    const priceStatus = atWork ? "" : notPublished
       ? " · No published WA prices"
       : idxState === "error"
         ? " · Local prices unavailable"
@@ -621,7 +634,7 @@ function drawOptions(where) {
     ? new Set()
     : new Set(found.flatMap(it => (it.codes || []).filter(c => isEquivalentCurated(it, c))));
   const r2Matches = (canCode && query.length >= 2)
-    ? searchIndex(codeReader.getIndex(), query, {
+    ? searchIndex(index, query, {
         limit: 12,
         excludeCodes: matchedCuratedCodes,
         includeGeneric: Boolean(exactCode || looksLikeCodeQuery(query) || !found.length),
@@ -655,11 +668,11 @@ function drawOptions(where) {
       })),
     ];
     if (canCode && exactCode && !r2Matches.some(m => m.code === exactCode)) {
-      const idxState = codeReader.getIndexState();
+      const idxState = atWork ? "workplace" : codeReader.getIndexState();
       const mark = where === "choose" ? `<span class="mark">+ Add</span>` : "";
       const info = getProcedureInfo(exactCode);
       const status = idxState === "error" ? " (local prices unavailable)" : "";
-      const prompt = info
+      const prompt = atWork ? `Billing code <b>${esc(exactCode)}</b> · Workplace prices` : info
         ? `Look up <b>${esc(info.name)}</b> (${esc(exactCode)}) in ${esc(localLabel)}${status} →`
         : `Look up billing code <b>${esc(exactCode)}</b> in ${esc(localLabel)}${status} →`;
       rawCombined.push({
@@ -839,6 +852,12 @@ async function addCodeToExpectedCare(code, root) {
 let codeToken = 0;
 function startCodeLookup(code, pid = null, watch = null) {
   const token = ++codeToken;
+  if (currentPerson().coverage === "workplace") {
+    ui.codeLookup = {code, key:"workplace:"+code};
+    drawOptions("have");
+    drawHave();
+    return;
+  }
   const { plan } = myPlan();
   const key = `${county}:${plan.id}:${state.year}:${code}`;
   const reuse = ui.codeLookup?.key === key && ui.codeLookup.result;
@@ -1098,69 +1117,47 @@ function personGroupInfo(p) {
   return { key: "mkt:shopping", label: "Marketplace", cls: "group-market" };
 }
 
-function screenPrograms() {
-  $("publicSize").placeholder = String(Math.max(Number(state.size) || 1, state.people.length));
-  app.guidelines("WA", "Washington");
-}
+const fromRelease = wp => wp?.id?.startsWith("workplace-2026-10:");
+const workKey = (wp,code) => JSON.stringify([fromRelease(wp) ? "workplace-2026-10" : 2027,wp.payer,wp.networkQuery,code]);
 
-function programChoices() {
-  const panel = $("medicaidPlans");
-  const plans = applePlans(appleHealth, county);
-  panel.hidden = false;
-  panel.innerHTML = `<summary>Apple Health plans and benefits in ${esc(localLabel)}</summary>
-    <p>Check each plan’s service area and eligibility. <a href="../apple-health/">Apple Health directories</a></p>`;
-  if (!plans.length) {
-    panel.insertAdjacentHTML("beforeend", "<p>Local plan details are unavailable.</p>");
-    return;
-  }
-  programComparison(panel, plans, (results, selected) => {
-    results.replaceChildren(programSection(selected, `Plans and documents (${selected.length})`, (value, plan) => {
-      value.innerHTML = applePanel(appleHealth, county, plan.id);
-    }, true));
-  });
-}
+const refreshActivePerson = (switchToPlan = false) => {
+  syncFromPeople();
+  applyActivePersonPlan();
+  if (switchToPlan) state.mode = "plan";
+  fillInputs();
+  drawMode();
+};
 
 function drawPeopleBar() {
-  screenPrograms();
   const person = currentPerson();
   const multi = app.drawPeople(state, person, {
     careOnly, singleId, personGroupInfo, personLabel, coverage: drawCoveragePicker, coverageHint,
   });
 
-  // Workplace RateCommons search bar
   const isWp = person.coverage === "workplace";
-  const searchBar = $("workplace-bar");
-  const searchHost = state.mode === "have" ? $("workplace-estimate-search") : $("plan-overview-details");
-  if (searchBar.parentElement !== searchHost) searchHost.prepend(searchBar);
-  searchBar.hidden = careOnly || !isWp;
-  if (isWp) {
-    if (person.workplace) {
-      $("rc-selected").hidden = false;
-      $("rc-selected").innerHTML = `<span><strong>${esc(person.workplace.payerName)}</strong> · ${esc(person.workplace.product || person.workplace.label)}${person.workplace.matchingPlans?.length ? ` <span class="muted">(${esc(person.workplace.matchingPlans[0])})</span>` : ""}</span>
-        <button type="button" class="link" id="rc-clear">Change</button>`;
-    } else {
-      $("rc-selected").hidden = true;
-      $("rc-selected").innerHTML = "";
-    }
-    if (ui.rcSearch.loading) {
-      $("rc-status").textContent = "Searching RateCommons employer plans…";
-      $("rc-results").hidden = true;
-    } else if (ui.rcSearch.error) {
-      $("rc-status").textContent = ui.rcSearch.error;
-      $("rc-results").hidden = true;
-    } else if (ui.rcSearch.results.length) {
-      $("rc-status").textContent = `${plural(ui.rcSearch.results.length, "matching network")} from RateCommons. Select yours:`;
-      $("rc-results").hidden = false;
-      $("rc-results").innerHTML = ui.rcSearch.results.map((r, i) => `<li><button type="button" class="wp-result-btn" data-rc-pick="${i}">
-        <strong>${esc(r.payerName)} · ${esc(r.product || r.label)}</strong>
-        <small>${esc(r.matchingPlans?.length ? r.matchingPlans.join(" · ") : r.label)}${r.nPlans ? ` · ${r.nPlans.toLocaleString("en-US")} plans` : ""}</small>
-      </button></li>`).join("");
-    } else if (ui.rcSearch.query) {
-      $("rc-status").textContent = `No RateCommons plans matched "${ui.rcSearch.query}". Try your insurer name (e.g. Aetna, Cigna, UHC) or employer.`;
-      $("rc-results").hidden = true;
-    } else {
-      $("rc-status").textContent = person.workplace ? "" : "Search by employer name or insurer product (Aetna, Cigna, UHC, Anthem, BCBS).";
-      $("rc-results").hidden = true;
+  $("workplace-bar").hidden = careOnly || !isWp || state.mode !== "plan";
+  if (isWp && !careOnly && state.mode === "plan") {
+    const host = $("wp-networks");
+    const wp = person.workplace;
+    const selected = fromRelease(wp);
+    host.hidden = selected;
+    $("rc-selected").hidden = !selected;
+    if (selected) {
+      host.replaceChildren();
+      host.removeAttribute("data-selection");
+      $("rc-selected").innerHTML = `<span><strong>${esc(wp.payerName)}</strong> · ${esc(wp.networkQuery)}</span>
+        <button type="button" class="link" id="rc-clear">Change network</button>`;
+    } else if (host.dataset.selection !== person.id) {
+      host.dataset.selection = person.id;
+      const control = picker(wp?.payer,"",(payer,network) => {
+        if (!network || currentPerson()!==person) return;
+        person.workplace = {id:`workplace-2026-10:${payer}:${network}`,payer,payerName:insurers[payer],
+          label:network,product:network,networkQuery:network,matchingPlans:[]};
+        ui.rcRate = null;
+        refreshActivePerson(true);
+      },{state:"WA",county:countySlug});
+      host.replaceChildren(control);
+      if (wp) host.insertAdjacentHTML("afterbegin", `<p class="note">Choose a published network for ${esc(wp.payerName)} · ${esc(wp.product || wp.label)} to update this saved plan.</p>`);
     }
   }
 
@@ -1430,7 +1427,7 @@ function drawModeTabs() {
   app.tabs(state.mode, {
     careOnly, selfPay: person.coverage === "none",
     title: hasSelectedCoverage(person) && title && state.mode !== "choose"
-      ? isMedicare(person) ? "Coverage" : title : "",
+      ? person.coverage === "workplace" ? "Insurance" : isMedicare(person) ? "Coverage" : title : "",
   });
 }
 
@@ -1725,7 +1722,7 @@ function workplaceBudget(person) {
   const wp = person.workplace;
   return workplaceWithCash(person,groupBasket([person], [], true, 2027),trackedProgress(person),completedPaidTotal(person,2027),code=>{
     if(!wp)return null;
-    const key=JSON.stringify([2027,wp.payer,wp.networkQuery,code]);
+    const key=workKey(wp,code);
     return (requestedRates.get(key) || previousRate(key))?.rate;
   });
 }
@@ -1798,7 +1795,7 @@ function drawPlanYearEstimate(person) {
     priceButtons(year.lines);
     box.innerHTML = `<h2>2027 care spending · Workplace plan</h2>
       <p>Recorded payments ${usd(paidSoFar)} · Partial year ${usd(year.total)}${year.high>year.total?"–"+usd(year.high):""}</p>
-      <p class="small">Uses rates you requested for this network and the shared benefit settings. Assumes each priced visit uses the same rule. Payroll premiums, separate facilities and missing rates are excluded. Open a visit to look up a Washington rate.</p>`;
+      <p class="small">Uses prices for services viewed on this network and the shared benefit settings. Assumes each priced visit uses the same rule. Payroll premiums, separate facilities and missing rates are excluded. Open a visit to include its published price.</p>`;
     return;
   }
 
@@ -2172,11 +2169,10 @@ function drawPlan() {
     if (document.activeElement !== $("wp-annual")) $("wp-annual").value = b.annual ?? "";
     if (document.activeElement !== $("wp-copay")) $("wp-copay").value = b.copay ?? "";
     const wp = person.workplace;
-    $("my-benefits").innerHTML = wp
+    $("my-benefits").innerHTML = fromRelease(wp)
       ? `<div class="plan-overview-card">
-          <h2>${esc(wp.payerName)} · ${esc(wp.product || wp.label)}</h2>
           ${wp.matchingPlans?.length ? `<p class="small muted">Matched employer plan: ${esc(wp.matchingPlans.join(" · "))}</p>` : ""}
-          <p class="small">Negotiated prices in <b>Estimate care costs</b> are looked up live for Washington via <a href="https://www.ratecommons.org" target="_blank" rel="noopener noreferrer">RateCommons</a> (insurer Transparency in Coverage files).</p>
+          <p class="small">Washington office estimates use published network prices from <a href="https://www.ratecommons.org" target="_blank" rel="noopener noreferrer">RateCommons</a> (insurer Transparency in Coverage files).</p>
           <p class="small">Enter your deductible, coinsurance, or copay from your employer's Summary of Benefits and Coverage (SBC) to estimate your out-of-pocket share.</p>
         </div>`
       : "";
@@ -2260,7 +2256,7 @@ function drawHavePlanSummary(person) {
   } else if (person.coverage === "market" && ui.apple) {
     sub = "$0 copays & deductibles for covered services";
   } else if (person.coverage === "workplace") {
-    sub = person.workplace ? "RateCommons WA negotiated prices" : "Search your workplace plan above";
+    sub = fromRelease(person.workplace) ? "Washington network prices" : "Choose a network in Insurance";
   } else {
     sub = "Self-pay / hospital cash prices";
   }
@@ -2348,7 +2344,7 @@ function workplaceCash(person,it) {
   if (ui.codeLookup) return;
   const header = $("eob").querySelector("article header");
   if (!header) return;
-  const insured = {};
+  const insured = {total:ui.rcRate?.rate?.median};
   const cash = chosenCash(person,it);
   if (cash) {
     const article = header.closest("article");
@@ -2358,7 +2354,7 @@ function workplaceCash(person,it) {
     showCashPrice(amount,cash);
     article.replaceChildren(header,amount);
   }
-  header.insertAdjacentHTML("afterend",cashControl(person,it,insured));
+  header.closest("article").insertAdjacentHTML("beforeend",cashControl(person,it,insured));
   const toggle = $("eob").querySelector("[data-use-cash]");
   if (toggle) toggle.onchange = async () => {
     if (!changeCash(person,it,toggle.checked)) { toggle.checked=!toggle.checked; return; }
@@ -2370,7 +2366,7 @@ function workplaceCash(person,it) {
 async function drawWorkplaceHave(token, person) {
   const it = item(state.item);
   const code = ui.codeLookup?.code || it.codes?.[0] || "";
-  if (ui.pickerPlan !== null) { ui.pickerPlan = null; drawOptions("have"); }
+  if (ui.pickerPlan !== person.workplace) { ui.pickerPlan = person.workplace; drawOptions("have"); }
   const b = person.workplaceBenefits || {};
   if (document.activeElement !== $("wp-deductible")) $("wp-deductible").value = b.deductible ?? "";
   if (document.activeElement !== $("wp-coinsurance")) $("wp-coinsurance").value = b.coinsurance ?? "";
@@ -2378,7 +2374,8 @@ async function drawWorkplaceHave(token, person) {
   if (document.activeElement !== $("wp-copay")) $("wp-copay").value = b.copay ?? "";
   save();
 
-  const wp = person.workplace;
+  const wp = (fromRelease(person.workplace) || careOnly || !navigator.onLine) ? person.workplace : null;
+  ui.rcRate = wp && code ? ui.rcRate : null;
   const cashHtml = code ? cashComparison({ hospitalRates, extraCash: cashPrices, countySlug, code, owe: NaN }) : "";
   if (!wp || !code) {
     $("eob").innerHTML = renderWorkplaceEob({ plan: wp, item: ui.codeLookup ? null : it, code, rateState: null, benefits: b, progress: trackedProgress(person), E, usd, usd0, cashHtml });
@@ -2386,11 +2383,12 @@ async function drawWorkplaceHave(token, person) {
     return;
   }
 
-  const key = JSON.stringify([2027, wp.payer, wp.networkQuery, code]);
+  const key = workKey(wp,code);
   if (careOnly || !navigator.onLine) {
-    const saved = previousRate(key);
+    const saved = requestedRates.get(key) || previousRate(key);
     const rate = saved?.rate;
-    const rateState = {loading: false, rate, error: rate ? "" : "Look up this price in the online calculator before using it here."};
+    ui.rcRate = null;
+    const rateState = {loading: false, rate, error: rate ? "" : "Open this service in Estimate costs while connected to save its workplace price."};
     const comparison = rate ? cashComparison({ hospitalRates, extraCash: cashPrices, countySlug, code, owe: rate.median }) : cashHtml;
     $("eob").innerHTML = (rate ? `<p class="small">Offline workplace price saved ${new Date(saved.date).toLocaleDateString()}</p>` : "") +
       renderWorkplaceEob({plan:wp, item:ui.codeLookup ? null : it, code, rateState, benefits:b, progress:trackedProgress(person), E, usd, usd0, cashHtml:comparison});
@@ -2398,42 +2396,40 @@ async function drawWorkplaceHave(token, person) {
     $("where").innerHTML = renderWorkplaceWhere({ plan: wp, code });
     return;
   }
-  if (!ui.rcRate || ui.rcRate.key !== key) {
-    const svcName = ui.codeLookup ? (getProcedureInfo(code)?.name || `Code ${code}`) : it.name;
-    $("eob").innerHTML = `<article class="eob">
-      <header><div><h2>${esc(svcName)}</h2><p>${esc(wp.payerName)} · ${esc(wp.label || wp.product || "Workplace plan")}</p></div><span class="stamp">Workplace</span></header>
-      <p class="small">To protect your privacy, BenefitPredict does <strong>not</strong> send billing codes to third parties automatically.</p>
-      <p class="small muted">Clicking below sends billing code <code>${esc(code)}</code> and your employer plan name (<strong>${esc(wp.payerName)}</strong>, WA) to <a href="https://www.ratecommons.org" target="_blank" rel="noopener noreferrer">RateCommons ↗</a> to look up negotiated rates.</p>
-      <p style="margin:12px 0 0"><button type="button" class="btn" id="rc-fetch-rate">Look up rate on RateCommons</button></p>
-      ${cashHtml}
-    </article>`;
-    $("where").innerHTML = renderWorkplaceWhere({ plan: wp, code });
-    $("rc-fetch-rate")?.addEventListener("click", async () => {
-      ui.rcRate = { key, loading: true, rate: null, error: "" };
-      $("eob").innerHTML = renderWorkplaceEob({ plan: wp, item: ui.codeLookup ? null : it, code, rateState: ui.rcRate, benefits: b, progress: trackedProgress(person), E, usd, usd0, cashHtml });
-      const res = await fetchWorkplaceRate(code, { payer: wp.payer, network: wp.networkQuery, state: "WA" });
-      if (token !== drawToken) return;
-      ui.rcRate = { key, loading: false, rate: res.rate, error: res.error };
-      if(res.rate) {
-        requestedRates.set(key, {date: Date.now(), rate: res.rate});
-        drawHouseholdTotal();
-      }
-      if (res.rate && remembering()) {
-        if (hasDownload() && saveRates() === false) {
-          $("household-offline").textContent = "Offline !";
-          $("household-offline").title = "Workplace price could not be saved. Check browser storage.";
-        }
-      }
-      const rateCashHtml = ui.rcRate.rate ? cashComparison({ hospitalRates, extraCash: cashPrices, countySlug, code, owe: ui.rcRate.rate.median }) : cashHtml;
-      $("eob").innerHTML = renderWorkplaceEob({ plan: wp, item: ui.codeLookup ? null : it, code, rateState: ui.rcRate, benefits: b, progress: trackedProgress(person), E, usd, usd0, cashHtml: rateCashHtml });
-      $("where").innerHTML = renderWorkplaceWhere({ plan: wp, code });
-      workplaceCash(person,it);
-    });
-    return;
+  // Keep the decoded provider rows in memory only. A redraw during a request
+  // reuses it, and an older response cannot replace another person's estimate.
+  if (ui.rcRate?.key !== key) {
+    ui.rcRate = {key, loading:true, pending:workplace.prices(wp.payer,"WA",wp.networkQuery,code)};
   }
-  const rateCashHtml = ui.rcRate.rate ? cashComparison({ hospitalRates, extraCash: cashPrices, countySlug, code, owe: ui.rcRate.rate.median }) : cashHtml;
-  $("eob").innerHTML = renderWorkplaceEob({ plan: wp, item: ui.codeLookup ? null : it, code, rateState: ui.rcRate, benefits: b, progress: trackedProgress(person), E, usd, usd0, cashHtml: rateCashHtml });
-  $("where").innerHTML = renderWorkplaceWhere({ plan: wp, code });
+  const quote = ui.rcRate;
+  if (quote.loading) {
+    $("where").replaceChildren();
+    $("eob").innerHTML = renderWorkplaceEob({plan:wp,item:ui.codeLookup ? null : it,code,rateState:quote});
+    let result, error = "";
+    try {
+      result = await quote.pending;
+    } catch {
+      error = "Network prices could not load. Check your connection.";
+    }
+    if (token !== drawToken || person !== currentPerson() || person.workplace !== wp ||
+        quote !== ui.rcRate || state.mode !== "have") return;
+    const {rate} = officeSummary(result,code,wp.payer);
+    Object.assign(quote,{loading:false,rate,result,error,pending:null});
+    if (rate) {
+      requestedRates.set(key,{date:Date.now(),rate});
+      drawHouseholdTotal();
+      if (remembering() && hasDownload() && saveRates() === false) {
+        $("household-offline").textContent = "Offline !";
+        $("household-offline").title = "Workplace price could not be saved. Check browser storage.";
+      }
+    }
+  }
+  const comparison = quote.rate ? cashComparison({hospitalRates,extraCash:cashPrices,countySlug,code,owe:quote.rate.median}) : cashHtml;
+  $("eob").innerHTML = renderWorkplaceEob({plan:wp,item:ui.codeLookup ? null : it,code,rateState:quote,
+    benefits:b,progress:trackedProgress(person),E,usd,usd0,cashHtml:comparison});
+  $("where").innerHTML = renderWorkplaceWhere({plan:wp,code});
+  if (quote.result) drawWorkplaceOffices($("wp-offices"),quote.result,usd);
+
 }
 
 /** Estimate care costs for someone who chose an Apple Health plan: no commercial prices or cost sharing apply. */
@@ -4111,7 +4107,8 @@ function drawProgram(program, person, place) {
 
 function drawMode(place = null) {
   const blocked = careOnly && !careReady();
-  $("county-tools").hidden = $("extraModes").hidden = careOnly || currentPerson().coverage === "unresolved";
+  const coverage = currentPerson().coverage;
+  $("extraModes").hidden = careOnly || coverage === "unresolved";
   $("medicines").hidden = $("guide").hidden = true;
   document.body.classList.toggle("needs-coverage", blocked);
   $("coverage-required").hidden = !blocked;
@@ -4318,8 +4315,6 @@ function wire() {
   $("my-benefits").addEventListener("click", event => {
     if (event.target.closest("[data-documents]")) $("extraModes").querySelector("[data-mode=guide]").click();
   });
-  $("publicGuide").oninput = screenPrograms;
-  programChoices();
   $("guideEstimate").onclick = () => openDocumentPlan("have");
   $("guideFind").onclick = () => openDocumentPlan("find");
   function openDocumentPlan(mode) {
@@ -4680,13 +4675,6 @@ function wire() {
     else if (state.mode === "have") { fillInputs(); drawHave(); }
   });
   // People tabs & active person controls
-  const refreshActivePerson = (switchToPlan = false) => {
-    syncFromPeople();
-    applyActivePersonPlan();
-    if (switchToPlan) state.mode = "plan";
-    fillInputs();
-    drawMode();
-  };
   let lastRemovedPerson = null;
   let undoTimer = null;
   const hideUndoToast = () => {
@@ -4709,7 +4697,7 @@ function wire() {
       state.activePersonId = state.people[Math.max(0, idx - 1)].id;
     }
     loadActivePersonCare();
-    ui.rcSearch = { loading: false, results: [], error: "", query: "" };
+
     ui.rcRate = null;
     drawOptions("choose");
     refreshActivePerson(false);
@@ -4773,7 +4761,7 @@ function wire() {
       saveActivePersonCare();
       state.activePersonId = id;
       loadActivePersonCare();
-      ui.rcSearch = { loading: false, results: [], error: "", query: "" };
+
       ui.rcRate = null;
       applyActivePersonPlan();
       const person = currentPerson();
@@ -4792,7 +4780,7 @@ function wire() {
       state.activePersonId = next.id;
       loadActivePersonCare();
       if (Number(state.size) === prevLen || state.people.length > state.size) state.size = Math.min(12, state.people.length);
-      ui.rcSearch = { loading: false, results: [], error: "", query: "" };
+
       ui.rcRate = null;
       drawOptions("choose");
       refreshActivePerson(false);
@@ -4837,38 +4825,6 @@ function wire() {
     ui.rcRate = null;
     refreshActivePerson(person.coverage !== "market");
   }
-  async function runWorkplaceSearch() {
-    const q = $("rc-query").value.trim();
-    if (!navigator.onLine) {
-      ui.rcSearch = {loading:false, results:[], error:"Connect to the internet to search for a new workplace plan.", query:q};
-      drawPeopleBar();
-      return;
-    }
-    if (q.length < 2) {
-      ui.rcSearch = { loading: false, results: [], error: "Enter at least 2 characters to search RateCommons.", query: q };
-      drawPeopleBar();
-      return;
-    }
-    ui.rcSearch = { loading: true, results: [], error: "", query: q };
-    drawPeopleBar();
-    const res = await findWorkplacePlans(q);
-    ui.rcSearch = { loading: false, results: res.plans, error: res.error, query: q };
-    drawPeopleBar();
-  }
-  $("rc-search").addEventListener("click", runWorkplaceSearch);
-  $("rc-query").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); runWorkplaceSearch(); } });
-  $("rc-results").addEventListener("click", (e) => {
-    const idx = e.target.closest("[data-rc-pick]")?.dataset.rcPick;
-    if (idx == null) return;
-    const picked = ui.rcSearch.results[Number(idx)];
-    if (!picked) return;
-    const person = currentPerson();
-    person.workplace = picked;
-    ui.rcSearch = { loading: false, results: [], error: "", query: "" };
-    ui.rcRate = null;
-    $("rc-query").value = "";
-    refreshActivePerson(true);
-  });
   $("rc-selected").addEventListener("click", (e) => {
     if (!e.target.closest("#rc-clear")) return;
     currentPerson().workplace = null;
@@ -4876,7 +4832,7 @@ function wire() {
     drawPeopleBar();
     drawModeTabs();
     drawActivePlanOrHave();
-    $("rc-query").focus();
+    $("wp-networks").querySelector("select")?.focus();
   });
   $("workplace-benefits").insertAdjacentHTML("beforeend", `
     <label for="wp-annual">2027 annual household contribution ($)</label>
@@ -5354,7 +5310,7 @@ function privacySettings() {
       additional: `<p class="small">Manage offline access on your plan overview to update county data. Automatic Home Screen setup places an encrypted copy of the selected details in the app’s launch link. It may persist or sync. A separate key cookie expires after 10 minutes. Safari and an installed app can keep separate copies of your details. Remove them in each one. Removing saved details also clears saved workplace prices. Single-plan exports are separate. Manage them in the <a href="/offline/">offline app</a>. Delete downloaded files separately.</p>`,
     })}
 <p>Washington marketplace, Apple Health, and hospital cash estimates run in this browser. Clinic prices download together, so the request doesn’t name the service. Its host can log file requests and IP addresses.</p>
-    <p>Optional workplace plan searches and rate lookups only contact <a href="https://www.ratecommons.org" target="_blank" rel="noopener noreferrer">RateCommons ↗</a> when you explicitly click Search plans or Look up rate on RateCommons. Nothing is sent automatically.</p>
+    <p>Workplace estimates load public files by insurer, state and billing code block from BenefitPredict. Your network choice, provider filters and benefits stay in this browser.</p>
     <p>Map searches and distance calculations stay in your browser. Selecting Directions opens Google Maps with the facility address.</p>
     ${temporaryLink ? '<p class="note">You’re viewing a shared link. Your own saved details were left untouched. Check the box below if you want to save this comparison instead.</p>' : ""}
     <p role="status" id="saved"></p><a href="./terms.html">Terms of use</a>`);
@@ -5403,7 +5359,7 @@ function configureOptions() {
   });
   $("choose").addEventListener("input", () => { $("demo").hidden = true; });
   $("feedback").onclick = () => {
-    modal("Prepare feedback", `<p>Copy this template to reply where you found the site or <a href="https://github.com/timothycrosley/benefitpredict/issues/new/choose">open a public issue</a>. Leave out names, health details, IDs, screenshots and comparison links. Nothing is sent automatically.</p>
+    modal("Prepare feedback", `<p>Copy this template to reply where you found the site or <a href="https://github.com/timothycrosley/benefitpredict/issues/new/choose">open a public issue</a>. Leave out names, health details, IDs, screenshots and comparison links. Network searches use BenefitPredict’s separate workplace files. The network filter and benefit amounts stay in the browser.</p>
       <textarea rows="7" id="report" aria-label="Feedback">BenefitPredict · ${localLabel} · data build ${esc(meta.built)}
 Page or feature
 Steps using example inputs

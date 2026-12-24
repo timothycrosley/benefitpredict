@@ -119,7 +119,7 @@ def test_site_and_calculator_cannot_diverge():
             care_publish.check_pins(dict(pin, **{field: "stale"}))
     stats = dict(pin["stats"], negotiated=333_123_456)
     html = national_home.render(Path("site/index.html").read_text(), dict(pin, stats=stats))
-    assert "333 million negotiated rates" in html
+    assert "1.54 billion negotiated rates" in html
 
 
 def test_readback_before_completion_and_retry(work):

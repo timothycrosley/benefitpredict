@@ -15,11 +15,12 @@ const dollars = cents=>new Intl.NumberFormat("en-US",{style:"currency",currency:
       const page=await browser.newPage({viewport:{width,height:850}});
       const errors=[],requests=[];
       page.on("pageerror",e=>errors.push(e.message));
-      page.on("request",r=>requests.push(r.url()));
+      page.on("request",r=>requests.push(r.url().replace(/(\.(?:js|css))\?v=[a-f0-9]{10}$/, "$1")));
       await page.goto(base+"/us/workplace/");
-      await page.waitForSelector("#submit:enabled");
+      await page.waitForSelector("#network-field input:enabled[type=search]");
       for(const [state,network,code] of [["WA","Core","99213"],["TX","Choice-Plus","99214"],["NY","Select-Plus","99213"]]) {
-        await page.selectOption("#network",network);
+        await page.fill("#network-field input[type=search]",network.replaceAll("-"," "));
+        await page.press("#network-field input[type=search]","Enter");
         await page.selectOption("#state",state);
         assert.equal(await page.locator("article").count(),0);
         await page.selectOption("#code",code);
@@ -55,7 +56,8 @@ const dollars = cents=>new Intl.NumberFormat("en-US",{style:"currency",currency:
         }
         console.log(width,state,network,code,matches.length);
       }
-      await page.selectOption("#network","Choice-Plus");
+      await page.fill("#network-field input[type=search]","Choice Plus");
+      await page.press("#network-field input[type=search]","Enter");
       await page.selectOption("#state","OH");
       await page.selectOption("#code","71046");
       await page.click("#submit");
@@ -65,7 +67,7 @@ const dollars = cents=>new Intl.NumberFormat("en-US",{style:"currency",currency:
       assert.equal(await page.locator("article strong").first().textContent(),"$0.31");
       assert.ok(await page.locator("article").first().locator(".warning").count());
       await page.reload();
-      await page.waitForSelector("#submit:enabled");
+      await page.waitForSelector("#network-field input:enabled[type=search]");
       assert.equal(await page.inputValue("#copay"),"37.14");
       await page.click("footer summary");
       await page.uncheck("#remember");

@@ -5,8 +5,10 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Workplace network prices · BenefitPredict</title>
   <link rel="icon" href="../../wa/king/mark.svg">
-  <link rel="stylesheet" href="../../wa/king/styles.css">
+  <link rel="stylesheet" href="../../wa/king/styles.css?v=3b944ba935">
   <style>
+    .embedded .top,.embedded .banner{display:none}
+    .embedded main{padding-top:.8rem}
     .wrap{max-width:1000px}
     main{padding:1.6rem 0 4rem}
     .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr));gap:1rem;align-items:end}
@@ -33,32 +35,25 @@
     [hidden]{display:none!important}
     @media(max-width:490px){article{display:block}article div:last-child{text-align:left;margin-top:.6rem}}
   </style>
-  <script type="module" src="./prices.js"></script>
+  <script type="module" src="./prices.js?v=56a585609f"></script>
 </head>
 <body>
   <header class="top"><div class="wrap">
     <p class="brand"><img src="../../wa/king/mark.svg" width="34" height="34" alt=""> BenefitPredict</p>
-    <a href="../../wa/workplace/providers.html">WA employer search</a>
+    <a href="../../">Home</a>
   </div></header>
   <div class="banner"><div class="wrap">
-    <div class="eyebrow">Workplace coverage · Local pilot · 2026 disclosures</div>
+    <div class="eyebrow">Workplace coverage · 2026 disclosures</div>
     <h1>Compare prices in your network</h1>
     <p>Use the insurer and network name on your card. Choose where you’ll get care and the billing code your provider gave you.</p>
   </div></div>
   <main class="wrap">
     <form id="lookup" class="grid">
-      <label>Insurer and release<select id="payer">
-        <option value="pilot">UnitedHealthcare · Dec · 61 codes</option>
-        <option value="cigna">Cigna · Oct</option>
-        <option value="aetna">Aetna · Oct</option>
-        <option value="bcbs">BCBS · Oct</option>
-        <option value="uhc">UnitedHealthcare · Oct</option>
-      </select></label>
-      <label hidden>Filter networks<input id="networkFilter" type="search" placeholder="Name or region" autocomplete="off"></label>
-      <label>Network<select id="network" required><option value="">Select a network</option></select></label>
+      <input type="hidden" id="payer">
+      <div id="network-field"><input type="hidden" id="network"></div>
       <label>State or district<select id="state" required><option value="">Choose a state</option></select></label>
       <label>Billing code<select id="code" required><option value="">Choose a code</option></select></label>
-      <label hidden>Billing code<input id="billing" list="suggest" autocomplete="off" maxlength="10" placeholder="e.g. 99213" required disabled><datalist id="suggest"></datalist></label>
+      <label hidden>Service or billing code<input id="billing" list="suggest" autocomplete="off" maxlength="80" placeholder="Doctor visit or 99213" required disabled><datalist id="suggest"></datalist></label>
       <button id="submit" disabled>Find rates</button>
     </form>
     <details id="benefits">
@@ -92,6 +87,7 @@
         <button id="remove">Remove saved details</button>
         <p id="saved" role="status"></p>
       </details>
+    <p class="project-credit">Made in Seattle by <a href="https://timothycrosley.com">Timothy Crosley</a>. <a href="https://github.com/timothycrosley/benefitpredict/fork">Fork the project</a>.</p>
     </footer>
   </main>
 </body>

@@ -1,4 +1,4 @@
-import { mount } from './application.js?v=7c10678e53';
+import { mount } from './application.js?v=e7a1c98ef9';
 
 // Every calculator URL starts here. Select capabilities from the source
 // schema on the public page, independent of state or carrier.
@@ -7,7 +7,6 @@ const adapters = {
   'service-book': {
     directoryState: 'WA',
     tools: {
-      pregnancyId: 'publicPregnant', programName: 'Apple Health (Medicaid and CHIP)',
       drugExample: 'Try a name or strength',
       drugNote: 'Check each drug list for preapproval, alternatives and quantity limits.',
     },
@@ -18,7 +17,7 @@ const adapters = {
       count: 'map-count', reset: 'map-reset', toggle: 'map-toggle', list: 'map-list',
     },
     actions: { about: '#about-h', privacy: 'privacy', reset: 'reset', updates: true },
-    load: () => import('../wa/king/app.js?v=f9da2b79b5'),
+    load: () => import('../wa/king/app.js?v=4f52339a91'),
   },
   catalog: {
     directory: {
@@ -27,12 +26,11 @@ const adapters = {
     },
     actions: { privacy: 'privacyLink', reset: 'resetArea' },
     tools: {
-      pregnancyId: 'pregnant', programName: 'Medicaid and CHIP',
       drugExample: 'Try pantoprazole 20 mg',
       drugNote: 'You can show rules on plan cards or include priced fills in expected care. If a plan reports only a generic rate, we use it for preferred generics.',
     },
     names: { choose: 'results', have: 'estimate', find: 'directory', careTitle: 'expectedTitle', careCount: 'itemCount', demo: 'householdDemo' },
-    load: () => import('../us/national.js?v=d87e20f9a3'),
+    load: () => import('../us/national.js?v=f2add9bc86'),
   },
 };
 const adapter = adapters[source];

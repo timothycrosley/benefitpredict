@@ -2720,13 +2720,14 @@ dialog#modal:has(.wiz) > form {
 
 /* Workplace search shares the overview card until a plan is linked. */
 #workplace-bar { margin: 0; border: 0; padding: 0; background: transparent; }
-#workplace-estimate-search:has(#workplace-bar:not([hidden])) {
-  padding: 14px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  margin-bottom: 12px;
-}
+#wp-networks label {display:block;margin-top:10px}
+#wp-networks :is(select,input) {display:block;width:100%;min-width:0;max-width:100%;margin-top:6px}
+#rc-selected {overflow-wrap:anywhere}
+#wp-offices {overflow-wrap:anywhere}
+#wp-offices input {width:100%;min-width:0}
+#wp-offices article {padding:12px 0;border-top:1px solid var(--line)}
+#wp-offices article strong {display:block;color:var(--ink)}
+#wp-offices article p {margin:4px 0}
 .at-work #plan-overview-details:has(#my-benefits:empty) {
   margin-bottom: 0;
   border-radius: var(--radius) var(--radius) 0 0;

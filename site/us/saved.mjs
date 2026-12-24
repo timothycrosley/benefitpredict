@@ -2,10 +2,6 @@
 // eligibility results, provider matches or calculated totals.
 export const storageKey = 'benefitpredict.us.comparison.v1';
 const fields = [
-  'publicSize',
-  'publicIncome',
-  'pregnant',
-  'babies',
   'age',
   'dcSilver',
   'zip',
@@ -72,7 +68,6 @@ export function snapshot({ state, county, year, selected, onlySelected, customSi
   const inputs = {};
   for (const key of fields) {
     if (key === 'dcSilver' && (!['DC', 'CO'].includes(state) || year !== 2027)) continue;
-    if (key === 'babies' && !get('pregnant').checked) continue;
     const field = get(key);
     if (
       ['income', 'size'].includes(key) &&

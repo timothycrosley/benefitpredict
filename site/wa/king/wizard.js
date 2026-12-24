@@ -1,12 +1,12 @@
 import { isMedicare } from "../../medicare.js?v=82d0c44bb3";
-import { applyAgeDefault, appleShopper, chooseForPerson, coverageHint, wizardChoices } from "./coverage-picker.js?v=8dbbf993e7";
+import { applyAgeDefault, appleShopper, chooseForPerson, coverageHint, wizardChoices } from "./coverage-picker.js?v=7b6efa8a0b";
 /**
  * Optional 4-step Guided Setup wizard shared across catalog and service books.
  * Renders inside the existing #modal dialog and mutates live household state cleanly.
  */
-import { createPerson, personLabel } from "./people.js?v=3ec325017c";
+import { createPerson, personLabel } from "./people.js?v=d0aac9c7f0";
 import { fplThermometer } from "./visuals.js?v=6fa2d576a9";
-import { povertyLine } from "./engine.js?v=82503d48a6";
+import { povertyLine } from "./engine.js?v=67b0bff1ad";
 import { quick } from "./examples.js?v=8831ecc9ed";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);

@@ -1,4 +1,4 @@
-import { programComparison, programSection } from '../app/programs.js?v=fd42cf12e4';
+import { programComparison, programSection } from '../app/programs.js?v=dc676c7727';
 import { guideURL } from '../app/guides.js?v=a59285f344';
 
 export function regionFor(doc, county) {

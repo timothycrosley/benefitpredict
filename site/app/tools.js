@@ -1,5 +1,3 @@
-import { mountPrograms } from './programs.js?v=fd42cf12e4';
-
 const $ = id => document.getElementById(id);
 
 function toolScreen(workspace, id, name, heading, controls, output, content) {
@@ -18,11 +16,6 @@ function toolScreen(workspace, id, name, heading, controls, output, content) {
 }
 
 export function mountTools(workspace, options) {
-  if (!$('county-tools')) workspace.insertAdjacentHTML('afterend', `<div id="county-tools">
-    <section id="coverage-tools" class="panel"><h2>Coverage options</h2></section>
-    <details id="medicaidPlans" class="panel" hidden></details>
-  </div>`);
-  const guidelines = mountPrograms(options);
   $('modes').insertAdjacentHTML('afterend', `<nav id="extraModes" aria-label="More plan tools">
               <button data-mode="medicines"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12 12 4a5.66 5.66 0 0 1 8 8l-8 8a5.66 5.66 0 0 1-8-8ZM8 8l8 8"/></svg><span class="modeFull">Check prescriptions</span><span class="modeShort">Prescriptions</span></button>
               <button data-mode="guide"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 2h9l5 5v15H5zM14 2v6h5M9 12h6m-6 5h6"/></svg><span class="modeFull">Plan documents</span><span class="modeShort">Plan documents</span></button>
@@ -46,7 +39,7 @@ export function mountTools(workspace, options) {
     guide.querySelector('.toolOutput').append(...documents.content.childNodes);
     documents.remove();
   }
-  return { menu: $('extraModes'), guidelines };
+  return { menu: $('extraModes') };
 }
 
 // Copy legal plan choices rather than changing a person's active estimate while browsing.

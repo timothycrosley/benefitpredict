@@ -1,9 +1,9 @@
 import { privacyControls, bindPrivacy, transferPanel } from './dialogs.js?v=ac3ac6de53';
-import { householdTransfer } from './transfer.js?v=cc70317374';
+import { householdTransfer } from './transfer.js?v=d6c0d5d05f';
 import { coverageLabels, coverageControl, coverageOrder, coverageLabel } from '../coverage-options.js?v=69ef0e95c4';
 import { povertyGuideline } from './engine.js?v=92a9f40a06';
-import { OPT_OUT, savingAllowed, setRemember, writeHousehold } from './privacy.js?v=297f80c86f';
-import { householdMembers } from '../us/household.js?v=1158673b84';
+import { OPT_OUT, savingAllowed, setRemember, writeHousehold } from './privacy.js?v=3e4201b58d';
+import { householdMembers } from '../us/household.js?v=1d9562e2f5';
 
 const $ = id => document.getElementById(id);
 const labels = { ...coverageLabels, appleMember: 'Medicaid / CHIP' };
@@ -32,7 +32,7 @@ export function catalogHousehold({ app, household, refresh, restore, customSize,
     try {
       writeHousehold(key, {
         selectedPlan, activeMember: active,
-        people: people.map(({ name, age, pregnant, choice, progressByYear }) => ({ name, age, pregnant, choice, progressByYear })),
+        people: people.map(({ name, age, pregnant, choice, payer, network, progressByYear }) => ({ name, age, pregnant, choice, payer, network, progressByYear })),
         income: $('income').value, size: customSize() ? $('size').value : '',
       });
     } catch { $('saveStatus').textContent = 'Browser storage is unavailable.'; }
@@ -67,6 +67,8 @@ export function catalogHousehold({ app, household, refresh, restore, customSize,
       people = data.people.map(p => ({
         progressByYear: p.progressByYear && typeof p.progressByYear === 'object' ? p.progressByYear : {},
         age: p.age, name: typeof p.name === 'string' ? p.name.slice(0, 40) : '',
+        payer: p.choice==='workplace' ? p.payer : undefined,
+        network: p.choice==='workplace' ? p.network : undefined,
         choice: Object.hasOwn(labels, p.choice) ? p.choice : undefined,
         pregnant: ['now', 'ended'].includes(p.pregnant) ? p.pregnant : 'none',
       }));
@@ -80,9 +82,12 @@ export function catalogHousehold({ app, household, refresh, restore, customSize,
       ...member, progressByYear: people[i]?.progressByYear || {}, id: 'member-' + i, name: people[i]?.name || '',
       pregnant: member.age >= 19 ? people[i]?.pregnant || 'none' : 'none',
       choice: records[i]?.choice,
+      payer: records[i]?.choice==='workplace' ? records[i].payer : undefined,
+      network: records[i]?.choice==='workplace' ? records[i].network : undefined,
     }));
     active = Math.min(active, people.length - 1);
     $('member-editor').hidden = $('household-bar').hidden = $('toggle-hero').hidden = false;
+    $('member-programs').hidden = current().coverage !== 'appleMember';
     app.drawPeople({ people }, current(), {
       personGroupInfo: group, personLabel: label, limit: 99,
       coverage: (root, p) => coverageControl(root, { ...p, selected: p.coverage }, labels),
@@ -96,6 +101,7 @@ export function catalogHousehold({ app, household, refresh, restore, customSize,
     $('hh-summary').textContent = count + (count === 1 ? ' person' : ' people') + percent;
     $('market-help').textContent = year !== 2027 ? year + ' historical reference · confirm current benefits' :
       federal ? 'Income is optional. Leave blank for full prices.' : 'Check savings with your marketplace.';
+    return current();
   }
   function applyAges() {
     $('coveredAges').value = ages().join(', ');
@@ -143,8 +149,7 @@ export function catalogHousehold({ app, household, refresh, restore, customSize,
       save();
     },
     pregnancy() {
-      $('pregnant').checked = people.some(p => p.pregnant === 'now');
-      input('pregnant');
+      refresh();
       save();
     },
   });
@@ -184,7 +189,7 @@ export function catalogHousehold({ app, household, refresh, restore, customSize,
     $('open-wizard').disabled = true;
     try {
       const [{ openGuidedWizard }, choices] = await Promise.all([
-        import('../wa/king/wizard.js?v=b836cc3dc6'), examples().catch(() => []),
+        import('../wa/king/wizard.js?v=0bde7a2932'), examples().catch(() => []),
       ]);
       if (scope !== key) return;
       const starters = {}, items = new Map(), descriptions = {};
@@ -205,7 +210,6 @@ export function catalogHousehold({ app, household, refresh, restore, customSize,
         household.restore(people.map(p => ({ ...saved[p.i], choice: p.coverage })));
         $('income').value = model.income;
         $('aid').checked = !!model.income;
-        $('pregnant').checked = people.some(p => p.pregnant === 'now');
         $('size').value = model.size > people.length ? model.size : '';
         $('coveredAges').value = ages().join(', ');
         input('coveredAges');

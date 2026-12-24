@@ -1,6 +1,6 @@
 # BenefitPredict nationwide MCP and JSON API
 
-One local server exposes 12 tools for all 50 states and DC. See the [national AI directory](https://benefitpredict.org/llms.txt) and [connection examples](https://benefitpredict.org/ai/). State guides and tool schemas come from the same registry.
+One local server exposes 14 tools for all 50 states and DC. See the [national AI directory](https://benefitpredict.org/llms.txt) and [connection examples](https://benefitpredict.org/ai/). State guides and tool schemas come from the same registry.
 
 ## Start locally
 
@@ -74,3 +74,17 @@ The original `node mcp/wa-server.mjs` command uses the shared registry with a WA
 Run `node scripts/ai_guides.mjs` after updating the registry or data pins. Use `node scripts/ai_guides.mjs --check` to verify generated pages, then `node --test tests/*mcp.test.mjs` with the WA site cache hydrated. The national CI fixture uses real county catalogs with controlled network and provider rows.
 
 CPT is a registered trademark of the American Medical Association. Only code numbers are published. AMA descriptors and CDT dental codes are excluded.
+
+### Workplace network lookup
+
+Use the national server for all states including Washington. The legacy Washington tool list is unchanged.
+Call `workplace_networks` with `{"state":"WA","payer":"cigna","query":"OAP"}` and then
+`workplace_prices` with `{"state":"WA","payer":"cigna","network":"NATIONAL OAP","code":"99213","limit":5}`.
+Payers are `aetna`, `bcbs`, `uhc` and `cigna`. A network is a national label. Confirm prices for the requested
+state, office, billing terms and source filing. Use `offset` for subsequent results. Each price includes up to
+three example filings. A `file_id` restricts results to that filing. Prices in cents can include unusual amounts.
+The October 2026 browser files are independent of the Marketplace store and household benefit inputs.
+
+To prepare the workplace tools offline, run `node mcp/download.mjs --state WA --release-dir build/mcp --workplace`
+in addition to the usual Marketplace command. This downloads all four October carriers for one state
+and checks the stored gzip bytes against the pinned manifest. Use the same directory for `--offline`.

@@ -12,6 +12,7 @@ const cases = [
   ["uhc","UnitedHealthcare Choice Plus","NY"],
 ];
 (async()=>{
+  const {providerLabel}=await import("../site/us/workplace/providers.js");
   const {decode} = await import("../site/us/workplace/blocks.js");
   for (const [payer,network,state] of cases) {
     if(process.argv.length>2&&!process.argv.includes(payer)) continue;
@@ -44,16 +45,16 @@ const cases = [
       const page=await browser.newPage({viewport:{width,height:880}});
       const errors=[],requests=[];
       page.on("pageerror",e=>errors.push(e.message));
-      page.on("request",r=>requests.push(r.url()));
+      page.on("request",r=>requests.push(r.url().replace(/(\.(?:js|css))\?v=[a-f0-9]{10}$/, "$1")));
       page.setDefaultTimeout(25000);
       await page.goto(base+"/us/workplace/");
-      await page.waitForSelector("#submit:enabled");
+      await page.waitForSelector("#network-field input:enabled[type=search]");
       for(const [payer,network,state] of cases) {
         if(process.argv.length>2&&!process.argv.includes(payer)) continue;
-        await page.selectOption("#payer",payer);
-        await page.waitForSelector("#network:enabled");
-        if(await page.isVisible("#networkFilter")) await page.fill("#networkFilter",network.split(" ")[0]);
-        await page.selectOption("#network",network);
+        const search=page.getByRole("combobox",{name:"Workplace network"});
+        await search.fill(payer+" "+network);
+        await page.getByRole("option").filter({hasText:network}).first().click();
+        assert.equal(await page.inputValue("#network"),network);
         await page.selectOption("#state",state);
         await page.fill("#billing","99213");
         const response=page.waitForResponse(r=>r.url().includes("/expanded/"+payer+"/"+state+"/part-"));
@@ -72,7 +73,7 @@ const cases = [
           await page.selectOption("#source",String(id));
           const row=prices.find(r=>r[5].some(n=>BigInt("0x"+links[n]) & (1n<<BigInt(id-1))));
           assert.equal(await price.textContent(),money(row[4]));
-          assert.equal(await page.locator("article h3").first().textContent(),row[0]);
+          assert.equal(await page.locator("article h3").first().textContent(),providerLabel(row[0]).title);
           await page.locator("article summary").first().click();
           await page.locator("article details").first().getByText(hash.slice(0,8),{exact:false}).waitFor();
           assert.ok((await page.locator("article details").first().textContent()).includes(name));

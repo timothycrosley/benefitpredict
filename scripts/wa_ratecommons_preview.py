@@ -21,7 +21,17 @@ class Preview(BaseHTTPRequestHandler):
             )
             self.end_headers()
             return
+        release = "/releases/workplace-4f3c12019132a21256d3d2c284ddc186fba222482cba935d50b5a461543f3fcd/US/"
+        if path.startswith(release):
+            path = "/us/workplace/data/" + path[len(release):]
         files = {
+            "/us/workplace/providers.js": ("us/workplace/providers.js", "text/javascript"),
+            "/us/workplace/network-areas.js": ("us/workplace/network-areas.js", "text/javascript"),
+            "/us/workplace/locality.js": ("us/workplace/locality.js", "text/javascript"),
+            "/us/workplace/network.js": ("us/workplace/network.js", "text/javascript"),
+            "/us/workplace/data.js": ("us/workplace/data.js", "text/javascript"),
+            "/care-vocabulary.js": ("care-vocabulary.js", "text/javascript"),
+            "/wa/king/procedure-vocab.js": ("wa/king/procedure-vocab.js","text/javascript"),
             "/us/workplace/": ("us/workplace/index.html", "text/html"),
             "/us/workplace/blocks.js": ("us/workplace/blocks.js", "text/javascript"),
             "/us/workplace/prices.js": ("us/workplace/prices.js", "text/javascript"),
@@ -84,7 +94,9 @@ class Preview(BaseHTTPRequestHandler):
             mime = "application/json"
         elif path in files:
             name, mime = files[path]
-            file = Path("site") / name
+            # The original Washington pilot is served only on loopback.
+            root = Path("scripts/preview") if name.startswith("wa/workplace/") else Path("site")
+            file = root / name
         else:
             return self.send_error(404)
         if not file.is_file():

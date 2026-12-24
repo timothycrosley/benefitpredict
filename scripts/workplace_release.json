@@ -1,0 +1,17 @@
+{
+  "combined_counties": 2542,
+  "digest": "3d254f4c4e30e3ee6c25cbeaa351b0e7fa391e2525798ddd9b853f68f444fecb",
+  "summary": {
+    "bytes": 622287943,
+    "counties": 2522,
+    "market": "care-2026.12.23.4",
+    "objects": 20997,
+    "services": 20319,
+    "workplace": {
+      "daily": 2360767,
+      "facility": 42783403,
+      "fee": 1138981257,
+      "negotiated": 1213833814
+    }
+  }
+}

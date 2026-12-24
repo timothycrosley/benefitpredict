@@ -864,7 +864,7 @@ main:has(#workspace[hidden]) #toolBar { display:none; }
 #leader > p:last-child { margin-bottom:0; }
 #householdPanel, #expectedPanel, #filters, #presets, #directory, #planResults { scroll-margin-top:12px; }
 @media (max-width:820px) {
-  #results :is(#leader,#householdPanel,#expectedPanel,#keepPanel,#planResults,#filters,#presets,#selection,#count,#publicGuide) {
+  #results :is(#leader,#householdPanel,#expectedPanel,#keepPanel,#planResults,#filters,#presets,#selection,#count) {
     scroll-margin-top:52px;
   }
 
@@ -985,5 +985,69 @@ main:has(#workspace.ambetter-only) #toolBar, main:has(#workspace.ambetter-only) 
 }
 
 #householdPanel:not(:has(#coverageMembers:not(:empty), #tierField:not([hidden]), #dcSilverField:not([hidden]), #dcProposedField:not([hidden]))) { display: none; }
-#coverage-tools:not(:has(details:not([hidden]))) { display: none; }
+#hsa-tools:not(:has(details:not([hidden]))) { display: none; }
 #county-tools { min-width: 0; }
+
+/* Workplace insurance uses both columns of the county calculator. */
+#calculator:has(#workspace.at-work:not([hidden])) > :is(#year-slot,#historicalGate,#standardDesigns),
+#workspace.at-work:is(.is-choose,.is-have) > :is(#results,#estimate),
+#workspace.at-work #coverageMembers > [data-shopping],
+#workspace.at-work.is-choose .work-care,
+#workspace.at-work.is-choose .work-edit,
+#workspace.at-work.is-have :is(.work-benefits,.work-network) { display: none; }
+#workspace.at-work:is(.is-choose,.is-have) { display: block; }
+#workspace.at-work #toolBar { margin-bottom: 16px; }
+#workspace.at-work #coverageMembers .work-member:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  align-items: start;
+  gap: 20px;
+  border: 0;
+  padding: 0;
+}
+.work-member > .panel { margin: 0; min-width: 0; }
+.work-overview { grid-column: 2; grid-row: 1; }
+.work-member h2 .hint { font-weight: 400; font-size: .9rem; }
+.work-member .hint { margin: 8px 0 16px; line-height: 1.45; }
+.work-member .work-inputs {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  align-items: end;
+  gap: 8px;
+  margin: 18px 0 8px;
+}
+.work-member .work-inputs label:last-child { grid-column: 1 / -1; }
+.work-member .money { display: block; margin-top: 6px; }
+.work-member input:not(.money input), .work-member select { margin-top: 6px; }
+.work-member .work-network { margin-bottom: 26px; }
+.work-member .work-network h2, .work-member .work-care h2 { margin-bottom: 12px; }
+.work-member .work-summary h2 { margin-bottom: 10px; }
+.work-member .work-edit { margin: 10px 0; }
+.work-member .work-edit button { margin-left: 6px; }
+.work-member .member-line button { margin: 6px 8px 2px 0; }
+@media (max-width: 1100px) {
+  .work-member .work-inputs { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 900px) {
+  #workspace.at-work #coverageMembers .work-member:not([hidden]) {
+    grid-template-columns: minmax(0,1fr);
+    gap: 12px;
+  }
+  .work-overview { grid-column: auto; grid-row: auto; }
+  .is-choose .work-overview, .is-have .work-care { order: -1; }
+}
+
+@media (min-width: 901px) {
+  #workspace.at-work:is(.is-choose,.is-have) #extraModes { width: auto; }
+}
+.work-costs { margin: 12px 0; }
+.work-costs > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.work-costs dd { margin: 0; font-variant-numeric: tabular-nums; }
+.work-member .member-line p:empty { display: none; }
+.work-member .member-line strong { display: block; margin-top: 8px; }

@@ -117,7 +117,7 @@ document.getElementById('filter').hidden = false;
 search.addEventListener('input', update);
 update();
 document.getElementById('care').hidden = false;
-import('./care-home.js?v=594f684ee3').then(({ start }) => start({ loadAreas, customized })).catch(() => {
+import('./care-home.js?v=ce684fe060').then(({ start }) => start({ loadAreas, customized })).catch(() => {
   document.getElementById('care').hidden = true;
 });
 
@@ -156,7 +156,7 @@ async function showSaved() {
     const keys = Object.keys(localStorage);
     if (keys.some(k => k.startsWith('benefitpredict.wa.') || k === 'benefitpredict.v2')) {
       const [{default: areas}, {quick}] = await Promise.all([
-        import('./wa/geography.js'), import('./wa/king/examples.js?v=20261218t'),
+        import('./wa/geography.js'), import('./wa/king/examples.js?v=8831ecc9ed'),
       ]);
       for (const slug of Object.keys(areas)) {
         const raw = localStorage.getItem('benefitpredict.wa.' + slug + '.v2') ??
@@ -170,7 +170,7 @@ async function showSaved() {
       }
     }
     if (keys.includes('benefitpredict.us.comparison.v1')) {
-      const {storageKey, decode} = await import('./us/saved.mjs?v=4');
+      const {storageKey, decode} = await import('./us/saved.mjs?v=e3cd7163a0');
       const saved = decode(localStorage.getItem(storageKey));
       const area = (await loadAreas()).find(([path,,, id]) =>
         id === saved.county && path.startsWith(saved.state.toLowerCase() + '/'));
@@ -257,10 +257,10 @@ if (stats && 'IntersectionObserver' in window) {
 
       const value = item.querySelector('dd');
       const total = value.textContent;
-      const match = total.match(/^([\d,]+)(.*)$/);
+      const match = total.match(/^([\d,]+(?:\.\d+)?)(.*)$/);
       if (!match) continue;
       const end = Number(match[1].replaceAll(',', ''));
-      const suffix = match[2]; // Keep M+ and + DC visible throughout.
+      const suffix = match[2]; // Keep B+ and + DC visible throughout.
       const start = performance.now();
       value.setAttribute('aria-label', total);
       item.classList.add('entered');
@@ -272,7 +272,7 @@ if (stats && 'IntersectionObserver' in window) {
           return;
         }
         const eased = 1 - (1 - progress) ** 3;
-        value.textContent = numbers.format(Math.floor(end * eased)) + suffix;
+        value.textContent = (Number.isInteger(end) ? numbers.format(Math.floor(end * eased)) : (end * eased).toFixed(2)) + suffix;
         requestAnimationFrame(count);
       }
       count(start);

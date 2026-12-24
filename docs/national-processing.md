@@ -1,10 +1,28 @@
-# December 2026 Marketplace batch
+# December 2026 Marketplace and workplace pricing
 
-The current batch processes audited source archives in descending order of 2027 projected Marketplace member months per state. Each digest enters normalization once. Shared inputs are applied to each eligible market separately. The Washington release is preserved. This batch does not change the site, trigger a refresh or update a live release pointer.
+In December 2026, we processed **over 3.1 TB of pricing data from 13,027 files**. The price explorer covers **2,972,600,530 searchable prices** across Marketplace and workplace networks in all 50 states and DC.
 
 ## December input volume
 
-The completed national normalization batch processed over 2.9 TB of pricing data across 12,363 distinct source files. This measures expanded input, with decimal units. The stored files occupied 577,653,680,022 bytes. Neither number describes the size of a public download.
+| Source | Distinct files | Stored bytes | Expanded bytes counted |
+| --- | ---: | ---: | ---: |
+| Marketplace archives | 12,363 | 577,653,680,022 | 2,975,544,995,745 |
+| RateCommons workplace Parquet | 664 | 114,160,575,145 | 207,942,322,891 |
+| **Total** | **13,027** | **691,814,255,167** | **3,183,487,318,636** |
+
+The headline uses decimal terabytes and rounds the expanded input down. These figures measure the files we processed. Public downloads and website files have different sizes.
+
+### Searchable prices
+
+The [Marketplace release](../scripts/care_release.json) contributes 574,641,289 amounts and the [workplace release](../scripts/workplace_release.json) adds 2,397,959,241. The default negotiated rate view shows 1,459,657,391 of these prices. The full count also includes fee schedules, facility charges, daily rates and derived estimates. One provider or service can have multiple prices.
+
+### RateCommons workplace inputs
+
+The [nationwide workplace build](wa-ratecommons.md) used the October 2026 RateCommons serving files for Aetna, BCBS, Cigna and UnitedHealthcare. We checked the 664 distinct file digests and stored sizes against the pinned inventories in `scripts.rc_national.inputs`. We summed `total_uncompressed_size` once per column chunk in the Parquet metadata. This measures the expanded Parquet inputs without estimating the size of the original insurer disclosures. The input totals exclude separate pilot runs and generated files.
+
+### Marketplace inputs
+
+The Marketplace batch processes audited source archives in descending order of 2027 projected Marketplace member months per state. Each digest enters normalization once. Shared inputs are applied to each eligible market separately. The Washington release is preserved. This batch does not change the site, trigger a refresh or update a live release pointer.
 
 The lower bound comes from joining completed digests from `scripts.national_progress` to the original archive metadata. Count each digest once, even if its data serves several states or was processed again for the expanded lookup.
 

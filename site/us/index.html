@@ -6,12 +6,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Compare US marketplace plans · BenefitPredict</title>
     <link rel="icon" href="../wa/king/mark.svg" />
-    <link rel="stylesheet" href="../wa/king/styles.css?v=0290d92755" />
-    <link rel="stylesheet" href="../wa/king/family.css?v=d9d6a23634" />
-    <link rel="stylesheet" href="./national.css?v=4a85612915" />
+    <link rel="stylesheet" href="../wa/king/styles.css?v=3b944ba935" />
+    <link rel="stylesheet" href="../wa/king/family.css?v=354d789e6d" />
+    <link rel="stylesheet" href="./national.css?v=428b45c5a5" />
     <link rel="stylesheet" href="../counties.css?v=8238d5e495" />
-    <script type="module" src="../app/entry.js?v=8b510ff442"></script>
-    <link rel="stylesheet" href="../app/layout.css?v=e41251e4de" />
+    <script type="module" src="../app/entry.js?v=9e8e625be3"></script>
+    <link rel="stylesheet" href="../app/layout.css?v=80f2674bfa" />
   </head>
   <body data-source="catalog">
     <div id="calculator-slots" hidden>
@@ -516,7 +516,6 @@
                       >Coverage can continue after birth ↗</a
                     >.
                   </p>
-                  <button type="button" id="checkFamily">Check pregnancy income guidelines</button>
                 </div>
                 <div id="videoOption" hidden>
                   <label class="check"
@@ -599,6 +598,7 @@
               <section id="householdPanel" class="panel catalog-fields">
                 <h2>Coverage details</h2>
                 <div id="coverageMembers"></div>
+                <div id="member-programs" hidden></div>
                 <p class="hint" id="tierNote" hidden>Premiums use household tiers. Changing your age alone won’t change the premium.</p>
                 <label id="tierField" hidden
                   >People on the plan<select id="tier">
@@ -729,8 +729,7 @@
           </div>
         </div>
         <div id="county-tools">
-          <section id="coverage-tools" class="panel catalog-fields">
-            <h2>Coverage options</h2>
+          <section id="hsa-tools" class="panel catalog-fields" aria-label="Health savings account">
             <details id="hsaTool">
               <summary>Estimate HSA savings</summary>
               <p id="hsaLimit" class="hint"></p>
@@ -816,7 +815,9 @@
             <p id="saveStatus" role="status"></p>
           </details>
           </div>
-          <details id="medicaidPlans" class="panel catalog-fields" hidden></details>
+          <div id="state-programs">
+            <details id="medicaidPlans" class="panel catalog-fields" hidden></details>
+          </div>
           <details id="stateHelp" class="panel catalog-fields" hidden></details>
           <div id="market-resources"></div>
         </div>

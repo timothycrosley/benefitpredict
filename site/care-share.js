@@ -1,8 +1,8 @@
 import { progressFor } from './app/member-progress.js?v=80a4d1029c';
-import * as engine from './wa/king/engine.js?v=82503d48a6';
+import * as engine from './wa/king/engine.js?v=67b0bff1ad';
 import { familyStanding } from './wa/king/family.js?v=050f6d3559';
-import { cleanProgress, personProgressForYear } from './wa/king/people.js?v=3ec325017c';
-import { getProcedureInfo, guessBenefitRow } from './wa/king/code-lookup.js?v=cd3201b405';
+import { cleanProgress, personProgressForYear } from './wa/king/people.js?v=d0aac9c7f0';
+import { getProcedureInfo, guessBenefitRow } from './wa/king/code-lookup.js?v=fcca0a6772';
 import { estimateCare } from './us/compare.mjs';
 
 // Use the calculator's billing categories. Its catch-all specialist default

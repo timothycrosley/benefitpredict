@@ -2,14 +2,14 @@ import { countyWorker, modules, saveQueue, replaceCounty } from '../../app/offli
 import { medicareUrl } from "../../medicare.js?v=82d0c44bb3";
 import { transferControls, cancelInstall } from './household-transfer.js?v=9d56303a08';
 
-import { reviewDownload, snapshot } from './coverage-changes.js?v=b4a15c8aaa';
-import { rateMoney, changeText } from './saved-care.js?v=9dd965b9ed';
+import { reviewDownload, snapshot } from './coverage-changes.js?v=e43ccc333d';
+import { rateMoney, changeText } from './saved-care.js?v=dc01bb74e2';
 import { installGuide } from './install-guide.js?v=fe98db4c06';
 
 import { importFields, transferPanel } from '../../app/dialogs.js?v=ac3ac6de53';
 
 import { WA_DATA } from '../data-base.js?v=6d6d09de78';
-import { RELEASE } from './code-lookup.js?v=cd3201b405';
+import { RELEASE } from './code-lookup.js?v=fcca0a6772';
 
 const base = new URL('./', import.meta.url);
 const scope = new URL('./', location.href).href;
@@ -384,7 +384,7 @@ export function householdOffline({slug, county, modal, offline, remembering, cle
         ${!installed ? '<div data-empty><a class="link" href="./install.html">Install app only, without my data →</a></div>' : ''}
         <button class="btn secondary" data-cancel hidden>Cancel download</button>
         ${!remembering() ? '<p>Turn on Remember my details in Privacy to save your selected coverage.</p>' :
-          downloadChoices().members.some(p=>p.workplace) ? '<p class="small">Look up workplace prices before going offline.</p>' : ''}
+          downloadChoices().members.some(p=>p.workplace) ? '<p class="small">Open services in Estimate costs before going offline to save their workplace prices.</p>' : ''}
         <p role="status"></p>
         <div data-launch hidden>
           <button class="btn" data-install hidden>Add to Home Screen</button>

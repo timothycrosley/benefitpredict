@@ -1,3 +1,4 @@
+import { workplaceLookup } from "./workplace.mjs";
 // The canonical registry is shared by every market, both transports and
 // the original WA entry point. Only the evidence adapters know the file formats.
 import { guessBenefitRow, searchIndex } from "../site/wa/king/code-lookup.js";
@@ -121,6 +122,7 @@ export function createTools(store, { legacy = false } = {}) {
     validateArgs(tool.inputSchema, args);
     validateHousehold(args);
     const state = args.state;
+    if (tool.id.startsWith("workplace_")) return workplaceLookup(store.workplace, args);
     if (tool.id === "list_counties") return listCounties(store, args);
     const county = await store.resolve(state, args.county);
     const years = marketYears(state);

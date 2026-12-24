@@ -1,3 +1,4 @@
+import { workplaceClient } from "../site/us/workplace/data.js";
 // One immutable release graph per process. Public paths are selected only
 // from reviewed inventories, never from a caller's location or search string.
 import states from "../site/us/data/states.json" with { type: "json" };
@@ -159,6 +160,7 @@ export function createStore({
   }
   return {
     wa,
+    workplace: workplaceClient(read),
     bundle: BUNDLE,
     release,
     counties,

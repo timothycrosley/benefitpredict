@@ -1,5 +1,5 @@
 import { mountCare } from './care.js?v=2dc920f099';
-import { mountTools } from './tools.js?v=d30a0f4496';
+import { mountTools } from './tools.js?v=dac12f5a66';
 import { mountDialog, planBackup } from './dialogs.js?v=ac3ac6de53';
 import { locationPicker } from './location.js?v=ca7a05b4ab';
 import { mountDirectory } from './directory.js?v=3d8dafae8a';
@@ -232,7 +232,7 @@ export function mount({ names = {}, tools, launch, actions, directory, illustrat
       <nav id="modes" class="modes" aria-label="What do you need?"></nav>
       <aside class="notice workspace-notice"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 1 0 0 20M12 11v5m0-9v.5"/></svg><span>Estimates only. Confirm prices and coverage with your insurer and provider. <a href="/terms.html">Terms</a></span></aside>
     </div>`);
-  const { menu: extra, guidelines } = mountTools(workspace, tools);
+  const { menu: extra } = mountTools(workspace, tools);
   const modes = $('modes');
   const singleColumn = matchMedia('(max-width: 900px)');
   // Sources supply the available categories and matches. Keep typed matches
@@ -481,7 +481,7 @@ export function mount({ names = {}, tools, launch, actions, directory, illustrat
   return {
     tabs, show, navigate, drawPeople, bindPeople, initialCare, careStarters, keptSummary,
     estimatePicker, enrollmentNotice, spendingHint,
-    modal, present, compare, offline, guidelines, bindProfiles: bindProfiles.bind(null, modal), refreshLocation, launch, singleColumn, openCare, openKeep,
+    modal, present, compare, offline, bindProfiles: bindProfiles.bind(null, modal), refreshLocation, launch, singleColumn, openCare, openKeep,
   };
 }
 

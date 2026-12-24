@@ -1,6 +1,7 @@
 # Washington workplace pilot
 
-Branch-only preview at /wa/workplace/. Keep this out of Marketplace plan
+The original pilot lives in `scripts/preview/wa/workplace/` outside the Pages
+site. Only the loopback preview serves it at `/wa/workplace/`. Keep it out of Marketplace plan
 routing and the existing live employer search. The Cigna network files do
 not establish employer enrollment. See [the card](wa-ratecommons-card.md)
 for methods and limitations.
@@ -190,7 +191,7 @@ no qualifying prices. No rate is inferred for either file.
 ## U.S. workplace network pilot
 
 The local root now opens /us/workplace/ when the national report exists.
-The WA employer page remains at /wa/workplace/providers.html. No employer
+The preview server also serves the WA employer pilot at /wa/workplace/providers.html. No employer
 selection is needed for the network lookup.
 
 Use the three retained UnitedHealthcare December files and the NPPES
@@ -282,13 +283,12 @@ The 664 RateCommons inputs total 114,160,575,145 bytes. The compact
 Parquet package including indexes and audit reports totals 3,767,361,587
 bytes. Use the following step to generate the browser files.
 
-### Static nationwide workplace candidate
+### Static nationwide workplace release
 
 The local website reads only gzip JSON for rates. The separate workplace
 object tree is under build/rc/static-workplace/r2/us/workplace/data.
 It includes the December pilot and an expanded directory for October.
-Keep the whole tree outside Pages and Git. No publication step is included.
-For eventual object serving, preserve Content-Type application/json and
+Keep the whole tree outside Pages and Git. The R2 objects use Content-Type application/json and
 Content-Encoding gzip. The preview uses same-origin paths on loopback.
 
 | Component | Compressed bytes |
@@ -342,6 +342,88 @@ every block, index, provider ID, rate format and source mask. It compares
 jurisdiction combinations. The browser test uses independent DuckDB
 reference results for 16 selections including empty matches. The report,
 checksums, compiler output and reference results stay outside r2.
+
+### Shared homepage explorer
+
+The default explorer combines both kinds of coverage. The 2026 workplace
+release adds 18,422 codes to the search catalog, of which 514 are new to
+the explorer. The union covers 20,319 codes and 2,542 county areas.
+The default negotiated view includes 245,823,577 Marketplace rates and
+1,213,833,814 workplace rates. Fee schedules, facility prices, per diem
+amounts and derived estimates have their own filters. Counts describe
+published amounts. Multiple amounts may correspond to one location.
+
+The homepage supplement contains 20,997 objects totaling 622,287,943
+compressed bytes. National, state and all-service county summaries combine
+integer-cent frequencies from both releases to calculate medians. Provider
+examples do not determine the distribution. Selecting a county and billing
+code loads full provider prices. Selecting a workplace network needs a state
+and code. Selecting a Marketplace network needs a county. Matching workplace
+files contribute once per carrier, code, location, rate format and amount.
+A listed network can span contracts. A matching rate does not establish an
+individual benefit or provider participation.
+
+Build against the pinned Marketplace scratch database and verified
+workplace objects. Use a fresh price-pool directory on the validated
+data volume, leaving existing builds intact. The final command reports
+the release pin for scripts/workplace_release.json. Check its digest,
+county union and source versions before updating the client paths.
+
+```bash
+python -B -m scripts.rc_pool
+pool=build/rc/price-pool
+web=build/rc/static-workplace/r2/us/workplace/data
+g++ -O3 -std=c++20 -fopenmp -pthread scripts/rc_pool.cpp -lz -o "$pool/render"
+xargs -P6 -n1 "$pool/render" "$pool/scratch" "$web" "$pool/public" <"$pool/scratch/states"
+"$pool/render" "$pool/scratch" "$web" "$pool/public" render
+python -B -m scripts.rc_pool_release
+```
+
+Use `python -B -m scripts.rc_publish` for the provider inventory and
+add `--homepage` for the supplement. Both default to local checks.
+Only use `--upload` for an authorized publication. The publisher writes
+new objects under `releases/workplace-<digest>/US/` and
+`releases/workplace-home-<digest>/US/`, checks every byte and its response
+metadata, and writes the manifest last. Use `--check` for remote readback.
+
+Pages runs `python3 -m scripts.rc_publish --published` without credentials
+or local build files. It hashes both public manifests and indexes, checks
+the site release URLs and sends one HEAD request per remaining object
+to verify availability, compressed size and serving headers. This adds
+about 62,000 requests per deployment for the current release. Use the
+private `--check` mode to verify shard contents byte for byte.
+
+After editing workplace modules, run
+`python3 scripts/wa_site_r2.py refresh-assets` and commit the updated
+version queries with the source changes.
+
+No employer index, household inputs or private intermediate files belong
+in either public prefix. Serve the integrated preview with
+`python scripts/wa_site_r2.py serve --port 8123 --codes build/codes`.
+Run `node tests/rc-integrated.cjs` and `node tests/care-home.cjs` against it.
+
+### Local network ranking
+
+After building the two pinned mirrors above, run `python -B -m scripts.rc_local`
+from the checkout with the validated data volume mounted. The command reads
+the compressed blocks and the price-pool county and format tables. It writes
+search metadata to `site/us/workplace/network-areas.js`. The release prefix
+must match the catalog because each network uses its position in that
+catalog. Refresh the metadata whenever the workplace release changes.
+
+Each billing location counts once per network when it has a negotiated
+professional or institutional amount for at least one code. The scanner
+checks all filing memberships, including secondary matches. It excludes
+fee schedules and per diem amounts. No prices or provider names are copied
+into the search index. Identical county counts share a row in each state.
+
+County matches come first, followed by other networks with rates in the
+state and then remaining search matches. Within a tier the insurance
+picker favors exact name matches and broader location coverage. The
+homepage retains its Marketplace and insurer-wide choices. Search falls
+back to the catalog when local metadata is unavailable. Location counts
+describe the billing registry and cannot establish eligibility, provider
+participation or availability for a specific service.
 
 ### Price and network checks
 

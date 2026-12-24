@@ -35,7 +35,7 @@ const origin = process.env.TEST_ORIGIN || "http://127.0.0.1:8123";
       await page.locator('a[href$="ai/"]:visible').first().click();
       await page.waitForURL(origin + guide);
       assert.equal(await page.inputValue("#ai-market"), guide);
-      assert.equal(await page.locator("tbody tr").count(), 12);
+      assert.equal(await page.locator("tbody tr").count(), 14);
       const file = "/" + state + "/llms.txt";
       assert.equal(await page.locator("#code-guide").textContent(), "https://benefitpredict.org" + file);
       const response = await page.request.get(origin + file);

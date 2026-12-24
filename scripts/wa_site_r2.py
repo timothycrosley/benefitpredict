@@ -113,8 +113,11 @@ def _sync_data_base_js(version: str, base: str) -> None:
 def _refresh_version_hashes() -> None:
     """Propagate versioned dependency changes to every calculator entry point."""
     site = SITE_WA.parent
+    workplace = site / "us/workplace"
     assets = sorted([
         *SITE_WA.rglob("*"), *(site / "app").glob("*.js"),
+        site / "index.html", *site.glob("*.js"),
+        workplace / "index.html", *workplace.glob("*.js"),
         site / "us/index.html", *(site / "us").glob("*.js"), *(site / "us").glob("*.mjs"),
     ])
     for _ in range(16):
@@ -302,7 +305,18 @@ def serve(port: int = 8123, codes: Path | None = None, national: str | None = No
     # Optional public mirrors for offline browser tests. Expose only the
     # published relative paths, never arbitrary siblings of a staging folder.
     care = json.loads((Path(__file__).with_name("care_release.json")).read_bytes())
+    workplace = "/releases/workplace-4f3c12019132a21256d3d2c284ddc186fba222482cba935d50b5a461543f3fcd/US/"
+    pool = json.loads(Path(__file__).with_name("workplace_release.json").read_bytes())
+    home = f"/releases/workplace-home-{pool['digest']}/US/"
     extras = {
+        home: (
+            ROOT / "build/rc/price-pool/public",
+            r"(?:index|[A-Z]{2}|county/\d{5}|rates/(?:all|[A-Z0-9]{5}|MS-DRG-\d{3}))\.json\.gz",
+        ),
+        workplace: (
+            ROOT / "build/rc/static-workplace/r2/us/workplace/data",
+            r"(?:expanded/(?:uhc|bcbs|aetna|cigna)/)?(?:index|[A-Z]{2}/(?:index|part-\d+|providers|\d{5}))\.json\.gz",
+        ),
         f"/releases/{care['version']}/US/": (
             ROOT / "build/care-scoped/US", r"(all|[A-Z0-9-]+|[0-9]{5}/all)\.json"
         ),
@@ -388,7 +402,11 @@ def serve(port: int = 8123, codes: Path | None = None, national: str | None = No
                         return
                     body = target.read_bytes()
                     self.send_response(200)
-                    self.send_header("Content-Type", "application/gzip" if rel.endswith(".gz") else "application/json")
+                    if base in (workplace, home):
+                        self.send_header("Content-Encoding", "gzip")
+                        self.send_header("Content-Type", "application/json")
+                    else:
+                        self.send_header("Content-Type", "application/gzip" if rel.endswith(".gz") else "application/json")
                     self.send_header("Content-Length", str(len(body)))
                     self.end_headers()
                     self.wfile.write(body)
@@ -433,6 +451,7 @@ def main() -> None:
     p_up = sub.add_parser("upload")
     p_up.add_argument("--upload", action="store_true")
     sub.add_parser("hydrate")
+    sub.add_parser("refresh-assets", help="Refresh browser asset hashes without staging data")
     p_srv = sub.add_parser("serve")
     p_srv.add_argument("--port", type=int, default=8123)
     p_srv.add_argument("--national", help="Serve a verified build/us-static candidate")
@@ -446,6 +465,8 @@ def main() -> None:
         upload(do_upload=args.upload)
     elif args.cmd == "hydrate":
         hydrate()
+    elif args.cmd == "refresh-assets":
+        _refresh_version_hashes()
     elif args.cmd == "serve":
         serve(args.port, args.codes, args.national)
 

@@ -3,12 +3,12 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>BenefitPredict · Care prices and marketplace plans</title>
-    <meta name="description" content="Compare marketplace plans and estimate procedure costs using published negotiated rates. Save a supported plan for quick offline estimates at the doctor’s office.">
+    <title>BenefitPredict · Care prices, Marketplace and workplace plans</title>
+    <meta name="description" content="Search workplace networks, compare Marketplace plans and estimate procedure costs using published negotiated rates. Save a supported plan for quick offline estimates at the doctor’s office.">
     <link rel="canonical" href="https://benefitpredict.org/">
     <link rel="icon" href="./wa/king/mark.svg">
-    <link rel="stylesheet" href="./home.css?v=ef0b92339b">
-    <script defer src="./home.js?v=d0c50f0b72"></script>
+    <link rel="stylesheet" href="./home.css?v=bbfab72a0b">
+    <script defer src="./home.js?v=f19395e3c4"></script>
   </head>
   <body>
     <header>
@@ -36,7 +36,7 @@
       <section id="care" aria-label="Care price explorer" hidden>
         <div class="explorer">
           <h1>What care do you <em>need?</em></h1>
-          <p>Explore over <strong>245 million negotiated rates</strong>.<br>Filter by location and insurance plan.</p>
+          <p>Explore over <strong>1.45 billion negotiated rates</strong>.<br>Filter by location, coverage, insurer or network.</p>
           <form id="lookup" autocomplete="off">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
             <input id="procedure" type="search" aria-label="Search care or billing code" placeholder="Search care or billing code">
@@ -48,6 +48,8 @@
           </div>
           <div class="refine">
             <select id="person" aria-label="Saved household or custom search" hidden></select>
+            <select id="coverage-scope" aria-label="Coverage source"><option value="">All coverage</option><option value="market">Marketplace</option><option value="work">Workplace</option></select>
+            <button id="network-scope" aria-haspopup="dialog" aria-controls="network-picker">All networks ▾</button>
             <select id="price-type" aria-label="Price type"><option value="">Price type · Auto</option></select>
             <select id="map-state" aria-label="State"></select>
             <select id="map-county" aria-label="County"></select>
@@ -120,6 +122,14 @@
             <div id="providers"></div>
             <button id="more-rates">Show more rates ↓</button>
           </section>
+          <dialog id="network-picker" aria-labelledby="network-heading">
+            <button id="network-close" aria-label="Close network filter">×</button>
+            <h2 id="network-heading">Filter by network</h2>
+            <input type="search" id="network-search" aria-label="Search insurers and networks" placeholder="Insurer or network on your card" autocomplete="off">
+            <p id="network-tip"></p>
+            <button id="network-reset">All networks</button>
+            <div id="network-results"></div>
+          </dialog>
           <dialog id="plan-picker" aria-labelledby="plan-heading">
             <button id="plan-close" aria-label="Close plan picker">×</button>
             <h2 id="plan-heading">Find your plan</h2>
@@ -163,17 +173,18 @@
               <button type="button" id="change-benefit">Change plan benefit</button>
               <label><input id="outside" type="checkbox"> Treat this place as out of network</label>
             </section>
-            <p id="rate-source"></p>
+            <div id="rate-source"></div>
             <p id="rate-caution"></p>
             <div id="rate-references"></div>
             <p class="caution">The posted price is before insurance. A published rate does not confirm that the provider offers the service. Check availability, network and additional fees.</p>
             <button id="compare-rate"></button>
           </dialog>
           <details id="method"><summary>How prices are calculated</summary>
-            <p><b>National totals.</b> The 574 million published amounts include negotiated rates, fee schedules, facility charges and derived estimates. One disclosure record can contain several amounts. The chart shows just the selected price type.</p>
+            <p><b>Workplace coverage.</b> The same search includes workplace and Marketplace rates. Filter by coverage or choose an insurer and network. For workplace networks, select a state and service to see provider prices. A network can include several filings with different prices.</p>
+            <p><b>National totals.</b> The 2.97 billion published amounts include negotiated rates, fee schedules, facility charges, daily rates and derived estimates. One disclosure record can contain several amounts. The chart shows just the selected price type.</p>
             <p><b>Reading the chart.</b> Min and max are the lowest and highest matching amounts. The middle value (Estimate or Median) is the median of all matching amounts. The median reflects published prices. It does not account for how often patients receive each service. The chart uses a logarithmic scale to keep widely different prices visible.</p>
             <p><b>Local comparisons.</b> For a single code, we compare negotiated rates within the same county, network, billing role and available modifier and date information. We use the largest group with at least five practices reporting one clear price each. We show two examples near the lower and upper quartiles when the higher price is at least 20% greater. These examples do not predict savings.</p>
-            <p><b>Comparing locations.</b> Auto picks one price type separately for the US, each state, county and plan. It tries negotiated rates first, then fee schedules, facility charges and derived estimates. Select a price type to compare the same kind of price across locations. Washington includes only amounts marked negotiated.</p>
+            <p><b>Comparing locations.</b> Auto picks one price type separately for the US, each state, county and plan. It tries negotiated rates first, then fee schedules, facility charges, daily rates and derived estimates. Select a price type to compare the same kind of price across locations. Washington includes only amounts marked negotiated.</p>
             <p><b>Dates and networks.</b> Without a plan filter, the range can include networks from both 2026 and 2027. Choosing a plan uses its year to find the matching network. The published amounts may be older. Plans that share a network don’t multiply its prices. An inferred match is a likely link between a plan and a network. Confirm participation with the insurer.</p>
             <p><b>Map and examples.</b> The provider list and map may show a sample. Filtering those examples leaves the full range unchanged. Pins show approximate areas. Confirm the office address with the provider. An unmarked area may still have prices. The overview map uses simplified 2025 Census boundaries.</p>
             <p><b>Your share.</b> Choose a saved household member with a supported plan to estimate one billing unit at each price. Each estimate starts from that member’s saved spending, or $0 if none was entered. Check the benefit category before relying on the estimate. The chart assumes in-network care. Marking a place out of network models the full listed amount for that member’s examples. Actual charges may differ, and other services or facility fees can add to the bill.</p>
@@ -320,14 +331,14 @@
         <div class="wrap">
           <div class="data-heading"><h2>Public data at a glance</h2><a href="./sources/">Full data transparency →</a></div>
           <!-- overview -->
-<dl><div><dt>Published price amounts</dt><dd>574M+</dd></div><div><dt>Codes in price downloads</dt><dd>20,742</dd></div><div><dt>County areas with prices</dt><dd>2,316</dd></div><div><dt>US coverage</dt><dd>50 + DC</dd></div><div><dt>Marketplace plans</dt><dd>6,244</dd></div><div><dt>Plans with drug lists</dt><dd>5,452</dd></div><div><dt>Clinician listings</dt><dd>3,420,665</dd></div><div><dt>Pharmacy registrations</dt><dd>86,387</dd></div></dl>
-<details><summary>What’s included in these counts?</summary><p>In this release, 2,316 of 3,143 county areas have published prices. The total includes negotiated rates, fee schedules, facility charges and derived estimates. A single record can contain several amounts.</p><p>The public downloads contain 20,742 distinct billing codes across all markets and years. The price explorer includes 19,805. The other 937 have no eligible amounts in the explorer. <a href="https://github.com/timothycrosley/benefitpredict/blob/main/docs/pricing-breadth.md">See pricing coverage by state ↗</a></p><p>Of 5,384 listed 2027 plans, 3,474 have at least one local price somewhere they’re offered. This includes inferred network matches. A plan may have prices in one county or for one service only.</p><p>The plan total counts each plan once per state or DC in the year shown on the map. It includes 2026 reference plans and plans that require a personal quote. Drug list totals include partial and historical lists. 4,930 plans have complete 2027 lists.</p><p>Directory totals exclude Washington’s separate directories. 723,272 clinician listings and 36,289 pharmacy registrations have a match to at least one plan. Listings can repeat across locations. A missing match leaves participation unknown. <a href="https://github.com/timothycrosley/benefitpredict/blob/main/docs/us-coverage.md">Coverage report ↗</a></p></details>
+<dl><div><dt>Searchable prices</dt><dd>2.97B+</dd></div><div><dt>Searchable billing codes</dt><dd>20,319</dd></div><div><dt>County areas with prices</dt><dd>2,542</dd></div><div><dt>US coverage</dt><dd>50 + DC</dd></div><div><dt>Marketplace plans</dt><dd>6,244</dd></div><div><dt>Plans with drug lists</dt><dd>5,452</dd></div><div><dt>Clinician listings</dt><dd>3,420,665</dd></div><div><dt>Pharmacy registrations</dt><dd>86,387</dd></div></dl>
+<details><summary>What’s included in these counts?</summary><p>In this release, 2,542 of 3,143 county areas have published prices. Workplace and Marketplace totals include negotiated rates, fee schedules, facility charges, daily rates and derived estimates. A single record can contain several amounts.</p><p>The Marketplace downloads contain 20,742 distinct billing codes across all states and years. The explorer includes 19,805 of those. The other 937 have no eligible amounts in the explorer. <a href="https://github.com/timothycrosley/benefitpredict/blob/main/docs/pricing-breadth.md">See pricing coverage by state ↗</a></p><p>Of 5,384 listed 2027 plans, 3,474 have at least one local price somewhere they’re offered. This includes inferred network matches. A plan may have prices in one county or for one service only.</p><p>The plan total counts each plan once per state or DC in the year shown on the map. It includes 2026 reference plans and plans that require a personal quote. Drug list totals include partial and historical lists. 4,930 plans have complete 2027 lists.</p><p>Directory totals exclude Washington’s separate directories. 723,272 clinician listings and 36,289 pharmacy registrations have a match to at least one plan. Listings can repeat across locations. A missing match leaves participation unknown. <a href="https://github.com/timothycrosley/benefitpredict/blob/main/docs/us-coverage.md">Coverage report ↗</a></p></details>
         <!-- /overview -->
           <div class="data-invite data-tools" id="data-exports">
             <div>
               <h3>Download the data</h3>
-              <p>In December 2026, we processed <b>over 2.9 TB of pricing data</b> from 12,363 files. The <a href="https://github.com/timothycrosley/benefitpredict/blob/main/docs/national-processing.md">processing notes ↗</a> explain how we turned those disclosures into searchable prices.</p>
-              <p>Browse Parquet files of plans, providers and prices for all 50 states and DC, plus a <a href="https://huggingface.co/datasets/benefitpredict/rates/tree/main/medicaid">Medicaid document directory ↗</a> for states outside Washington. Available years and services vary by state. The <a href="https://github.com/timothycrosley/benefitpredict/blob/main/docs/rates-dataset.md">dataset guide ↗</a> explains coverage and includes a sample SQL query.</p>
+              <p>In December 2026, we processed <b>over 3.1 TB of pricing data</b> from <b>13,027 files</b>. The price explorer now covers <b>over 2.97 billion searchable prices</b> across Marketplace and workplace networks in all 50 states and DC. The <a href="https://github.com/timothycrosley/benefitpredict/blob/main/docs/national-processing.md">processing notes ↗</a> explain how we counted the inputs and prices.</p>
+              <p>Browse Marketplace Parquet files of plans, providers and prices for all 50 states and DC, plus a <a href="https://huggingface.co/datasets/benefitpredict/rates/tree/main/medicaid">Medicaid document directory ↗</a> for states outside Washington. Available years and services vary by state. The <a href="https://github.com/timothycrosley/benefitpredict/blob/main/docs/rates-dataset.md">dataset guide ↗</a> explains coverage and includes a sample SQL query.</p>
             </div>
             <a class="dataset-link" href="https://huggingface.co/datasets/benefitpredict/rates">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
@@ -337,6 +348,7 @@
           <div class="data-invite data-tools" id="ai-tools">
             <div>
               <h3>Explore plans and care costs with AI</h3>
+              <p>Ask for workplace networks and provider prices by insurer, state and billing code.</p>
               <p>Compare plans, check drug coverage or look up local prices in all 50 states and DC. Share the <a href="./llms.txt">national llms.txt guide</a> with an assistant that can open links, or <a href="./ai/#local-mcp">connect your assistant to a local MCP server</a>.</p>
               <p>Cloud assistants can see your questions and results. For private use, choose a local assistant and model with the server in offline mode.</p>
             </div>

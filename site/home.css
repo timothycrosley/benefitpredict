@@ -495,15 +495,15 @@ h1 { text-wrap: balance; }
 /* Marketplace plan finder */
 #plan {max-width:min(100%,235px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #plan[title] {border-color:var(--mint);color:var(--mint)}
-#plan-picker {position:relative;margin:auto;width:min(94vw,560px);max-height:90dvh;padding:24px;
+:is(#plan-picker,#network-picker) {position:relative;margin:auto;width:min(94vw,560px);max-height:90dvh;padding:24px;
   color:white;background:#103e3b;text-align:left;border:1px solid #588f85;border-radius:22px;overscroll-behavior:contain}
-#plan-picker::backdrop {background:#001c20b8;backdrop-filter:blur(4px)}
-#plan-picker h2 {margin:0 32px 8px 0;font:normal 1.9rem/1.14 Georgia,serif}
-#plan-picker p {text-wrap:initial;font-size:.92rem}
-#plan-picker button {border:0;background:none;color:var(--mint);padding:6px 0}
-#plan-picker button:hover {text-decoration:underline}
-#plan-picker #plan-close {position:absolute;top:12px;right:12px;width:40px;height:40px;font-size:1.6rem;line-height:1;color:white}
-#plan-picker :is(input[type=search],select) {font-size:1rem;margin:12px 0 0;width:100%;min-width:0}
+:is(#plan-picker,#network-picker)::backdrop {background:#001c20b8;backdrop-filter:blur(4px)}
+:is(#plan-picker,#network-picker) h2 {margin:0 32px 8px 0;font:normal 1.9rem/1.14 Georgia,serif}
+:is(#plan-picker,#network-picker) p {text-wrap:initial;font-size:.92rem}
+:is(#plan-picker,#network-picker) button {border:0;background:none;color:var(--mint);padding:6px 0}
+:is(#plan-picker,#network-picker) button:hover {text-decoration:underline}
+:is(#plan-picker,#network-picker) :is(#plan-close,#network-close) {position:absolute;top:12px;right:12px;width:40px;height:40px;font-size:1.6rem;line-height:1;color:white}
+:is(#plan-picker,#network-picker) :is(input[type=search],select) {font-size:1rem;margin:12px 0 0;width:100%;min-width:0}
 #plan-picker select {background:#0b3331;color:white;border:1px solid #59817b;border-radius:10px;padding:10px;text-overflow:ellipsis}
 .plan-filters {display:grid;grid-template-columns:1.55fr 1fr 1fr;gap:8px}
 #plan-picker #plan-priced {margin:0;width:18px;height:18px;accent-color:#137363}
@@ -612,3 +612,14 @@ h1 { text-wrap: balance; }
 #care #local-comparison button {display:flex;justify-content:space-between;align-items:center;gap:12px;border:0;border-top:1px solid #38635e;background:none;color:white;width:100%;padding:10px 0;text-align:left;font-size:.94rem;overflow-wrap:anywhere}
 #local-comparison button b {color:var(--mint);white-space:nowrap}
 #local-comparison button:hover span {text-decoration:underline}
+
+#network-scope {max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#network-scope[title] {border-color:var(--mint);color:var(--mint)}
+#network-results {height:min(48dvh,420px);overflow:auto;overscroll-behavior:contain;scrollbar-color:#63938a #103e3b}
+#network-picker #network-results button {display:block;width:100%;padding:12px;text-align:left;color:white;
+  border-bottom:1px solid #35645e;overflow-wrap:anywhere;outline-offset:-3px}
+#network-results small {display:block;color:var(--mint)}
+#network-picker #network-results button:is(:hover,:focus-visible,[aria-current]) {background:#19554d;text-decoration:none}
+@media(max-width:600px){#network-scope {width:calc(50% - 4px)}}
+#rate-source details {margin-top:8px}
+#rate-source details span {display:block;overflow-wrap:anywhere;margin-block:6px}

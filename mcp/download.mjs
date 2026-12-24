@@ -5,6 +5,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile, unlink } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
+import { get } from "node:https";
+import { base as workplaceBase } from "../site/us/workplace/data.js";
 import { gunzipSync } from "node:zlib";
 import { createStore, marketYears, ORIGIN } from "./data.mjs";
 import { BUNDLE, PIN } from "../site/app/releases.js";
@@ -12,17 +14,58 @@ import pointer from "../site/wa/data-release.json" with { type: "json" };
 import { RELEASE } from "../site/wa/king/code-lookup.js";
 
 const { values } = parseArgs({
-  options: { state: { type: "string" }, "release-dir": { type: "string" }, county: { type: "string" } },
+  options: { workplace: { type: "boolean" }, state: { type: "string" }, "release-dir": { type: "string" }, county: { type: "string" } },
 });
 const state = values.state?.toUpperCase(),
   dir = values["release-dir"];
 if (!dir || !state)
-  throw Error("Usage: node mcp/download.mjs --state TX --release-dir path [--county King (WA only)]");
+  throw Error("Usage: node mcp/download.mjs --state TX --release-dir path [--county King (WA only)] [--workplace]");
 marketYears(state);
 if (values.county && state !== "WA") throw Error("Marketplace releases are statewide. Omit --county.");
 const digest = (buf) => createHash("sha256").update(buf).digest("hex");
 let count = 0,
   bytes = 0;
+
+async function download(key) {
+  const signal = AbortSignal.timeout(120000);
+  // Workplace checksums cover the stored gzip bytes. Fetch automatically
+  // removes Content-Encoding, so use the raw response for these objects.
+  if (key.startsWith("releases/workplace-")) {
+    const response = await new Promise((resolve,reject) => {
+      get(ORIGIN+key,{signal,headers:{"Accept-Encoding":"gzip"}},resolve).on("error",reject);
+    });
+    if (response.statusCode!==200) {
+      response.resume();
+      throw Error(key+" HTTP "+response.statusCode);
+    }
+    const chunks = [];
+    for await (const chunk of response) chunks.push(chunk);
+    return Buffer.concat(chunks);
+  }
+  const res = await fetch(ORIGIN + key, { redirect:"error", credentials:"omit", signal });
+  if (!res.ok) throw Error(key + " HTTP " + res.status);
+  return Buffer.from(await res.arrayBuffer());
+}
+
+async function workplace() {
+  const prefix = workplaceBase.slice(ORIGIN.length);
+  const [,pin] = /^releases\/workplace-([0-9a-f]{64})\/US\/$/.exec(prefix);
+  const {files} = await read(prefix+"manifest.json",pin);
+  const tasks = [];
+  for (const payer of ["aetna","bcbs","cigna","uhc"]) {
+    const root = "expanded/"+payer+"/";
+    const regional = root+state+"/";
+    const load = name => read(prefix+name,files[name][1]);
+    await load(root+"index.json.gz");
+    const index = await load(regional+"index.json.gz");
+    tasks.push(()=>load(regional+"providers.json.gz"));
+    for (const id of new Set(Object.values(index))) {
+      if (!Number.isSafeInteger(id) || id<0) throw Error("Invalid workplace index");
+      tasks.push(()=>load(regional+"part-"+id+".json.gz"));
+    }
+  }
+  await batch(tasks);
+}
 
 async function read(key, sha, validate = () => {}) {
   if (!/^releases\/[a-zA-Z0-9._/-]+$/.test(key) || key.includes("..")) throw Error("Unexpected file name");
@@ -42,13 +85,7 @@ async function read(key, sha, validate = () => {}) {
     });
     if (cached && digest(cached) === sha) return decode(cached);
   }
-  const res = await fetch(ORIGIN + key, {
-    redirect: "error",
-    credentials: "omit",
-    signal: AbortSignal.timeout(120000),
-  });
-  if (!res.ok) throw Error(key + " HTTP " + res.status);
-  const buffer = Buffer.from(await res.arrayBuffer());
+  const buffer = await download(key);
   const data = decode(buffer);
   await mkdir(dirname(file), { recursive: true });
   const tmp = file + "." + randomUUID() + ".tmp";
@@ -129,7 +166,8 @@ async function serviceBooks() {
     );
   }
 }
-if (state === "WA") await serviceBooks();
+if (values.workplace) await workplace();
+else if (state === "WA") await serviceBooks();
 else await marketplace();
 console.log(
   state +

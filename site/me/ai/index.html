@@ -120,7 +120,9 @@ curl -H 'Content-Type: application/json' -d '{&quot;state&quot;:&quot;ME&quot;,&
       <h2 id="tools-h">Available MCP tools</h2>
       <div class="ai-tools"><table class="ai-tool-table">
         <thead><tr><th>Tool</th><th>What it does</th></tr></thead>
-        <tbody><tr><td><code>list_counties</code></td><td>List local counties, plan years and FIPS codes. ZIP results may span counties.</td></tr>
+        <tbody><tr><td><code>workplace_networks</code></td><td>Find workplace network names by insurer and optional search words. National labels can cover multiple contracts.</td></tr>
+<tr><td><code>workplace_prices</code></td><td>Look up provider prices in cents for an exact workplace network, state and code. Returns the lowest amounts first, including unusual rates. Check filing and setting.</td></tr>
+<tr><td><code>list_counties</code></td><td>List local counties, plan years and FIPS codes. ZIP results may span counties.</td></tr>
 <tr><td><code>check_financial_help</code></td><td>Estimate applicable Marketplace savings and review public program screening information.</td></tr>
 <tr><td><code>list_plans</code></td><td>List local offers and premiums before and after supported savings. Ages default to 40.</td></tr>
 <tr><td><code>rank_plans</code></td><td>Rank available offers by premium plus modeled care for the selected months. Confirm inputs before comparing.</td></tr>
@@ -137,7 +139,7 @@ curl -H 'Content-Type: application/json' -d '{&quot;state&quot;:&quot;ME&quot;,&
     </section>
     <section class="panel" aria-labelledby="work-h">
       <h2 id="work-h">Looking for employer plans?</h2>
-      <p>For workplace negotiated rates, see <a href="https://www.ratecommons.org/">RateCommons</a> and its separate JSON API and public MCP server at <code>https://www.ratecommons.org/mcp</code>. Check its privacy terms before sharing information.</p>
+      <p>The <a href="/#care">price explorer</a> combines Marketplace and workplace prices. Filter by coverage, insurer or network. For workplace results in MCP, use <code>workplace_networks</code> with the insurer and state, then <code>workplace_prices</code> with the exact network and billing code. Check the filing, location and rate basis. A network label alone cannot confirm enrollment.</p>
     </section>
   </main>
   <footer class="wrap foot">

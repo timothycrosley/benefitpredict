@@ -72,6 +72,8 @@ test("workplaceDesign and estimateWorkplaceCost compute deductible and coinsuran
   assert.equal(workplaceDesign({ coinsurance: 20 }), null);
   assert.equal(workplaceDesign({ oopMax: 2000 }), null);
   assert.equal(workplaceDesign({ copay: 30 }).oop_max, Infinity);
+  assert.equal(estimateWorkplaceCost(100, {copay:20}, {}, E).claim.owe,20);
+  assert.equal(estimateWorkplaceCost(100, {deductible:0,coinsurance:25}, {}, E).claim.owe,25);
   const est = estimateWorkplaceCost(
     500,
     { deductible: 1000, coinsurance: 20, oopMax: 5000 },
@@ -123,4 +125,14 @@ test("static workplace blocks combine overlapping offices only within a price an
     [3,high,7,100], [0,high,7,200], [2,high,7,200],
   ]);
   assert.deepEqual(decode(slice, [[5]]).records, []);
+});
+
+test("group labels lead with the matching name and count distinct alternatives", async () => {
+  const {providerLabel} = await import("../site/us/workplace/providers.js");
+  const raw = "Clinics West; Clinics East ;clinics west;";
+  assert.equal(providerLabel(raw).title, "Clinics West + 1 other · Billing group");
+  const result = providerLabel(raw, "east");
+  assert.equal(result.title, "Clinics East + 1 other · Billing group");
+  assert.deepEqual(result.names, ["Clinics West", "Clinics East"]);
+  assert.equal(providerLabel("Clinics East;Clinics East").title, "Clinics East");
 });

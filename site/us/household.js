@@ -10,9 +10,12 @@ import {
   money,
   esc,
 } from "../medicare.js?v=82d0c44bb3";
-import { cashExample } from "../wa/king/cash-alternatives.js?v=e2b537f584";
-import { fetchWorkplaceRate, payerName } from "../wa/king/ratecommons.js?v=fed8396d82";
-import { workplaceYear } from "../wa/king/wa-estimates.js?v=4350959107";
+import { cashExample } from "../wa/king/cash-alternatives.js?v=3b1722cc6b";
+import { insurers } from "./workplace/data.js?v=ad0e3d7c73";
+import { picker, officeRate } from "./workplace/network.js?v=1e0bf21ab0";
+import { openWorkplace } from "./workplace/open.js?v=7a304d57b3";
+import { fetchWorkplaceRate } from "../wa/king/ratecommons.js?v=4b54ef9557";
+import { workplaceYear } from "../wa/king/wa-estimates.js?v=9275155f39";
 
 const labels = { ...coverageLabels, appleMember: "Medicaid / CHIP" };
 const option = (value, label, current) =>
@@ -53,25 +56,82 @@ export function cleanMembers(saved) {
         member.benefits[key] = String(+v);
     }
     if (plans.includes(p?.payer)) member.payer = p.payer;
-    if (typeof p?.network === "string") member.network = p.network.slice(0, 100);
+    if (typeof p?.network === "string") member.network = p.network.slice(0, 512);
     return member;
   });
 }
 
-function workplace(p) {
-  return `<label>Insurer<select name="payer">${option("", "Choose insurer", p.payer)}${plans.map((k) => option(k, payerName(k), p.payer)).join("")}</select></label>
-  <label>Network name (optional)<input name="network" maxlength="100" value="${esc(p.network || "")}"></label>
-  ${design.map((key, i) => `<label>${["Deductible ($)", "Your share after deductible (%)", "Out-of-pocket limit ($)", "Or flat copay per service ($)", "Your monthly premium ($)"][i]}<input name="${key}" type="number" min="0" max="${key === "coinsurance" ? 100 : 99999}" step="0.01" value="${esc(p.benefits[key] || "")}"></label>`).join("")}
-  <p class="hint">One common office benefit. A flat copay overrides coinsurance. Enter the employee premium once per policy. Lookups send the state, network, insurer and service code to RateCommons.</p>`;
+function workplace(p, age, care, total="") {
+  const fields = ["Deductible", "Coinsurance (%)", "Out-of-pocket max", "Flat copay", "Monthly payroll premium"];
+  const benefits = design.map((key,i)=>{
+    const amount = key !== "coinsurance";
+    const input = `<input name="${key}" type="number" min="0" max="${amount ? 99999 : 100}" step="0.01"
+      inputmode="decimal" placeholder="${amount ? "Optional" : "20"}" value="${esc(p.benefits[key] || "")}">`;
+    return `<label>${fields[i]}${amount ? '<span class="money">'+input+'</span>' : input}</label>`;
+  }).join("");
+  const live = p.payer==="anthem";
+  const selected = p.payer && (p.network || live);
+  const title = [live ? "Anthem" : insurers[p.payer],p.network].filter(Boolean).join(" · ");
+  return `<section class="panel work-benefits">
+    <h2>Workplace plan benefits <span class="hint">(optional)</span></h2>
+    <p class="hint">Use your Summary of Benefits and Coverage to estimate your share of negotiated prices.</p>
+    <div class="work-inputs">${benefits}</div>
+    <p class="hint">A flat copay overrides coinsurance. Enter the premium once per policy.</p>
+    ${age >= 65 ? '<p class="hint">If you also have Medicare, check which plan pays first.</p>' : ""}
+    <button type="button" class="btn" data-work-mode="estimate">Estimate care costs on this plan →</button>
+  </section>
+  <section class="panel work-overview">
+    <div class="work-network">
+      <h2>Workplace network</h2>
+      ${selected ? `<div class="wp-selected"><strong>${esc(title)}</strong>
+        <button class="link" type="button" data-change-network>Change network</button></div>` : '<div data-network-picker></div>'}
+      <p class="hint">${live ? "Anthem office lookups send state, network, insurer and service code to RateCommons. Provider search covers the four other insurers." :
+        "Use the network on your insurance card. Estimate costs uses this network automatically."}</p>
+    </div>
+    <div class="work-summary">
+      <h2>2027 care spending</h2>
+      <p class="work-edit">${selected ? esc(title) : "Choose a workplace network to look up rates."}
+        <button type="button" class="link" data-work-mode="results">Edit insurance</button></p>
+      <div data-work-total>${total || "Add expected care or your monthly premium to see a yearly estimate."}</div>
+      <p class="hint">Office estimates use statewide network medians and the same benefit rule for each service. Missing rates and separate facility charges are excluded.</p>
+      <button type="button" class="btn secondary" data-workplace-prices="">Search provider prices by code</button>
+    </div>
+  </section>
+  <section class="panel work-care"><h2>Estimate care costs</h2>${care}</section>`;
 }
-
-export function householdPanel(root, refresh) {
+export function householdPanel(root, refresh, saveMember, navigate) {
   let people = [],
     rates,
     catalog,
     pending = false,
-    currentState;
+    currentState, currentCounty;
   const stateRates = new Map();
+  const fetching = new Set();
+  // Use only the selected person's expected care. Live Anthem requests still
+  // require a click for each code.
+  async function loadEstimates() {
+    const row = root.querySelector(".work-member:not([hidden])");
+    const p = row && people[row.dataset.person];
+    if (!p?.network || !Object.hasOwn(insurers,p.payer)) return;
+    const state = currentState, {payer,network} = p;
+    const requests = [];
+    for (const button of row.querySelectorAll("[data-rate]")) {
+      const code = button.dataset.rate;
+      const key = JSON.stringify([state,payer,network,code]);
+      if (stateRates.has(key)) continue;
+      button.disabled = true;
+      button.textContent = "Checking network rate…";
+      if (fetching.has(key)) continue;
+      fetching.add(key);
+      requests.push(officeRate(code,{state,payer,network}).then(result=>{
+        stateRates.set(key,result);
+        fetching.delete(key);
+      }));
+    }
+    if (!requests.length) return;
+    await Promise.all(requests);
+    if (currentState===state && p.payer===payer && p.network===network && people.includes(p)) refresh();
+  }
   function load(medicare) {
     if (medicare && rates === undefined) {
       rates = null;
@@ -106,19 +166,22 @@ export function householdPanel(root, refresh) {
         refresh();
       });
   }
-  function panel(p, coverage, zip) {
+  function panel(p, coverage, zip, age) {
     if (coverage === "market") return "";
     if (coverage === "appleMember")
-      return '<p class="hint">Included in household size. See the Medicaid and CHIP guidelines below. Benefits depend on your state and plan.</p>';
+      return '<p class="hint">Included in household size. Benefits depend on your state and plan.</p>';
     const medicare = coverage === "medicare",
       work = coverage === "workplace";
     load(medicare);
     let body = medicare
       ? medicareFields(p.scenario, zip)
       : work
-        ? workplace(p)
+        ? ""
         : '<p class="hint">Self-pay prescription comparisons. Medical cash charges need a local provider rate and are excluded here.</p>';
-    if (!catalog?.size) return body + (pending ? "Loading care…" : "Care data unavailable.");
+    if (!catalog?.size) {
+      const status = pending ? "Loading care…" : "Care data unavailable.";
+      return work ? workplace(p, age, status) : body + status;
+    }
 
     const drug = (it) => it.group === "rx";
     const allowed = (it) =>
@@ -163,8 +226,9 @@ export function householdPanel(root, refresh) {
       ${benchmark ? `<p class="hint"><a href="${esc(benchmark.source)}" target="_blank" rel="noreferrer">${esc(benchmark.label)}</a> · ${money(benchmark.low * qty)} for ${qty} fill(s). ${esc(benchmark.note)}</p>` : ""}
       ${
         work
-          ? `<button type="button" data-rate="${code}" ${!p.payer ? "disabled" : ""}>Look up office rate</button>
-      <p class="hint">${result?.rate ? (result.rate.fallback ? "Insurer-wide" : "Network") + " median " + money(result.rate.median) : result ? "No rate found. Confirm your network." : ""}</p>`
+          ? `${p.payer && !result?.rate ? `<button type="button" class="btn secondary" data-rate="${code}">${result ? "Retry office rate" : "Look up office rate"}</button>` : ""}
+      ${p.payer && p.payer!=="anthem" && p.network ? `<button type="button" class="btn secondary" data-workplace-prices="${code}">Compare provider prices</button>` : ""}
+      <p class="hint">${result?.rate ? (result.rate.fallback ? "Insurer-wide" : "Network") + " median " + money(result.rate.median) + (result.rate.basis ? " · "+esc(result.rate.basis) : "") : result?.error ? esc(result.error) : result ? "No rate found. Confirm your network." : ""}</p>`
           : ""
       }
       <button class="link" type="button" data-remove="${item.id}">Remove</button></div>`;
@@ -175,11 +239,21 @@ export function householdPanel(root, refresh) {
     }
     p.total = total;
     p.partial = partial || (!medicare && !work);
-    if (p.partial && !total && !basket.some(({quote}) => quote?.total === 0))
+    const missing = p.partial && !total && !basket.some(({quote}) => quote?.total === 0);
+    if (work) {
+      const annualPremium = 12 * Number(p.benefits.monthly || 0);
+      const summary = missing ? "" : `<dl class="work-costs">
+        <div><dt>Annual premiums</dt><dd>${p.benefits.monthly ? money(annualPremium) : "Not entered"}</dd></div>
+        <div><dt>Estimated care</dt><dd>${money(total-annualPremium)}</dd></div>
+      </dl><strong data-person-year>${p.partial ? "Partial " : ""}2027 total · ${money(total)}</strong>`;
+      return workplace(p, age, body, summary);
+    }
+    if (missing)
       return body + '<p class="hint">The annual cost is unavailable. Enter known costs or check with the plan.</p>';
     return body + `<strong data-person-year>${p.partial ? "Partial " : ""}2027 total · ${money(total)}</strong>`;
   }
-  function draw(ages, state, zip, income, size, screeningSize) {
+  function draw(ages, state, zip, income, size, screeningSize, county) {
+    currentCounty = county;
     currentState = state;
     if (ages.some((a) => !Number.isInteger(a) || a < 0 || a > 120) || ages.length > 99) {
       root.replaceChildren();
@@ -199,17 +273,27 @@ export function householdPanel(root, refresh) {
         const p = people[i];
         p.total = 0;
         p.partial = false;
-        const content = panel(p, coverage, zip);
+        const content = panel(p, coverage, zip, age);
         extra += p.total;
         partial ||= p.partial || coverage === "appleMember" || (coverage !== "market" && !catalog?.size);
         // The shared editor owns coverage changes. This panel only shows
         // inputs and costs specific to the selected public or private program.
         if (!content) return "";
+        if (coverage === "workplace")
+          return `<div data-person="${i}" class="work-member" hidden>${content}</div>`;
         return `<div data-person="${i}"><strong>Person ${i + 1} · age ${age} · ${labels[coverage]}</strong>
-      ${age >= 65 && coverage === "workplace" ? '<p class="hint">If you also have Medicare, check which plan pays first.</p>' : ""}
       ${content}</div>`;
       })
       .join("");
+    for (const host of root.querySelectorAll("[data-network-picker]")) {
+      const member = people[host.closest("[data-person]").dataset.person];
+      host.append(picker(member.payer,member.network,(payer,network)=>{
+        member.payer = payer;
+        member.network = network;
+        refresh();
+        saveMember();
+      },{includeAnthem:true,state,county}));
+    }
     for (const d of root.querySelectorAll("details"))
       d.open = expanded.includes(d.closest("[data-person]").dataset.person);
     if (members.length !== shoppers.length)
@@ -228,13 +312,28 @@ export function householdPanel(root, refresh) {
     const t = e.target.closest("button");
     if (!t) return;
     const p = people[t.closest("[data-person]").dataset.person];
-    if (t.dataset.remove) delete p.care[t.dataset.remove];
+    if (t.dataset.workMode) {
+      navigate(t.dataset.workMode);
+      document.querySelector('#modes [aria-pressed=true]').focus();
+      return;
+    }
+    if (t.hasAttribute("data-change-network")) {
+      p.network = p.payer = "";
+      refresh();
+      saveMember();
+      return;
+    }
+    if (t.hasAttribute("data-workplace-prices")) {
+      openWorkplace({state:currentState,county:currentCounty,payer:p.payer,network:p.network,code:t.dataset.workplacePrices});
+      return;
+    }
+    if (t.dataset.remove) { delete p.care[t.dataset.remove]; saveMember(); }
     else if (t.dataset.rate) {
       const code = t.dataset.rate,
         state = currentState;
       const key = JSON.stringify([state, p.payer, p.network, code]);
       t.disabled = true;
-      stateRates.set(key, await fetchWorkplaceRate(code, { state, payer: p.payer, network: p.network }));
+      stateRates.set(key, await (p.payer==="anthem" ? fetchWorkplaceRate : officeRate)(code, { state, payer: p.payer, network: p.network }));
     } else return;
     refresh();
   });
@@ -247,7 +346,6 @@ export function householdPanel(root, refresh) {
       else delete p.care[t.dataset.count];
     } else if (t.dataset.setting) (p.scenario.careTerms ||= {})[t.dataset.setting] = { setting: t.value };
     else if (design.includes(t.name)) p.benefits[t.name] = t.value;
-    else if (["network", "payer"].includes(t.name)) p[t.name] = t.value;
     else if (t.name) {
       p.choice = "medicare";
       p.scenario[t.name] = t.value;
@@ -255,7 +353,7 @@ export function householdPanel(root, refresh) {
     refresh();
   };
   return {
-    draw,
+    draw, loadEstimates,
     save: () => cleanMembers(people),
     restore: (saved) => {
       people = cleanMembers(saved);

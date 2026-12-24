@@ -1,5 +1,5 @@
-import { workplaceDesign } from "./ratecommons.js?v=fed8396d82";
-import { claim, newYear } from "./engine.js?v=82503d48a6";
+import { workplaceDesign } from "./ratecommons.js?v=4b54ef9557";
+import { claim, newYear } from "./engine.js?v=67b0bff1ad";
 
 const cents = (x) => Math.round(x * 100) / 100;
 export function workplaceYear(basket, benefits, progress, paid, lookup) {
@@ -14,7 +14,7 @@ export function workplaceYear(basket, benefits, progress, paid, lookup) {
     const code = item.codes?.length === 1 && /^[A-Z0-9]{5}$/.test(item.codes[0]) ? item.codes[0] : null;
     const rate = code && lookup(code);
     let owe = null;
-    const reason = !code ? "Needs a complete rate" : !rate ? "Look up rate" : !design ? "Add plan benefits" : null;
+    const reason = !code ? "Needs a complete rate" : !rate ? "View estimate" : !design ? "Add plan benefits" : null;
     if (!reason && Number.isFinite(rate.median) && rate.median > 0) {
       owe = 0;
       for (let i = 0; i < qty; i++) owe += claim(design, balance, "service", rate.median).owe;

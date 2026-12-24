@@ -16,8 +16,11 @@ Cloud assistants can see prompts and returned results. Do not send personal info
 
 Start with list_counties {"state":"DE"}.
 Example list_plans arguments for a fictional shopper: {"state":"DE","county":"10001","year":2027,"zip":"19901","ages":[40],"limit":3}
-Use the selected state and county in every subsequent call. Use returned IDs, preserve case and ask for missing location details. Do not reuse a prior market's plan or drug IDs.
+The homepage price explorer combines Marketplace and workplace prices. Filter by coverage, location, insurer and network. For workplace coverage use workplace_networks {"state":"DE","payer":"cigna","query":"OAP"} then workplace_prices with that state, payer, exact returned network and code. Use provider or ZIP to narrow results. Prices are in cents per unit from October 2026 RateCommons files. Multiple contracts can share a network. Confirm provider participation. For offline workplace use run node mcp/download.mjs --state DE --release-dir build/mcp --workplace separately.
+For Marketplace requests use the selected state and county in subsequent calls. Use returned IDs, preserve case and ask for missing location details. Do not reuse a prior market's plan or drug IDs.
 
+- workplace_networks (state, payer) — Find workplace network names by insurer and optional search words. National labels can cover multiple contracts.
+- workplace_prices (state, payer, network, code) — Look up provider prices in cents for an exact workplace network, state and code. Returns the lowest amounts first, including unusual rates. Check filing and setting.
 - list_counties (state) — List local counties, plan years and FIPS codes. ZIP results may span counties.
 - check_financial_help (state, county, ages, income) — Estimate applicable Marketplace savings and review public program screening information.
 - list_plans (state, county) — List local offers and premiums before and after supported savings. Ages default to 40.

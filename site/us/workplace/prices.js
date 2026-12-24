@@ -1,5 +1,9 @@
-import { decode } from "./blocks.js";
-import { savingAllowed, setRemember, writeHousehold, removeHouseholds } from "../../app/privacy.js";
+import { networkSearch } from "./network.js?v=1e0bf21ab0";
+import { appendNames, providerLabel } from "./providers.js?v=9ac71c2867";
+import { workplace } from "./data.js?v=ad0e3d7c73";
+import { careVocabulary } from "../../care-vocabulary.js?v=d97bec81f4";
+const { data } = workplace;
+import { savingAllowed, setRemember, writeHousehold, removeHouseholds } from "../../app/privacy.js?v=3e4201b58d";
 
 const $ = id => document.getElementById(id);
 const money = new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"});
@@ -17,8 +21,8 @@ const text = (type,content) => {
 let catalog, version = 0, records = [], providers = [], limit = 30;
 const expanded = () => $("payer").value!=="pilot";
 const billing = () => expanded() ? $("billing").value.trim().toUpperCase() : $("code").value;
-let disclosures, terms;
-let networkNames = [], codeList = [], formats = new Map(), files = new Map(), linked = {};
+let vocabulary;
+let codeList = [], formats = new Map(), files = new Map(), linked = {};
 const status = message => { $("status").textContent = message; };
 
 function save() {
@@ -104,7 +108,8 @@ function render() {
     const card = document.createElement("article");
     const info = document.createElement("div");
     const format = formats.get(pos);
-    info.append(text("h3",provider),text("p",city+" · "+zip+" · "+(format?.title || labels[pos])));
+    const display = providerLabel(provider,term);
+    info.append(text("h3",display.title),text("p",city+" · "+zip+" · "+(format?.title || labels[pos])));
     if (format) {
       const details = document.createElement("details");
       details.append(text("summary","Check source and place of service"));
@@ -130,12 +135,13 @@ function render() {
       info.append(warning);
     }
     if (estimate && !median && format?.basis!=="per diem") price.append(text("p","Est. you pay "+usd(estimate(cents))));
+    appendNames(info,display);
     card.append(info,price);
     fragment.append(card);
   }
   $("prices").replaceChildren(fragment);
   $("more").hidden = matches.length <= limit;
-  status(matches.length ? matches.length.toLocaleString("en-US")+" rates · "+$("network").selectedOptions[0].text+
+  status(matches.length ? matches.length.toLocaleString("en-US")+" rates · "+(expanded() ? $("network").value : $("network").value.replaceAll("-"," "))+
     " · "+$("state").value+" · "+billing()+" · Lowest rate first" : "No matching rates. Try a different city or setting.");
 }
 
@@ -155,6 +161,7 @@ function reset() {
 
 function codes() {
   reset();
+  if (!$("network").value) return;
   if (expanded()) {
     status(codeList.length.toLocaleString("en-US")+" codes across this insurer’s files. Availability varies by state and network.");
     return;
@@ -166,12 +173,6 @@ function codes() {
   if ($("network").value && $("state").value && !valid.length) status("No qualifying rates for that network in this state.");
 }
 
-async function data(path) {
-  const result = await fetch("./data/"+path+".json.gz",{credentials:"omit"});
-  if (!result.ok) throw Error("Missing file");
-  return result.json();
-}
-
 $("lookup").onsubmit = async event => {
   event.preventDefault();
   reset();
@@ -180,24 +181,19 @@ $("lookup").onsubmit = async event => {
   const code = billing();
   const network = $("network").value;
   if (expanded()) {
-    if (!codeList.includes(code)) return status("No qualifying prices for this code in this release.");
+    if (!codeList.includes(code)) {
+      if (vocabulary?.search(code).length) return status("Choose a matching billing code from the service suggestions.");
+      return status("No qualifying prices for this code in this release.");
+    }
   } else if (!catalog.states[state]?.[network]?.includes(code)) return;
   status("Loading rates…");
   try {
     if (expanded()) {
-      const folder = ["expanded",$("payer").value,state].join("/")+"/";
-      const index = await data(folder+"index");
+      const result = await workplace.prices($("payer").value,state,network,code);
       if (version!==token) return;
-      const missing = "No qualifying price for this network, state and code.";
-      if (!Object.hasOwn(index,code)) return status(missing);
-      const [directory,block] = await Promise.all([
-        data(folder+"providers"),data(folder+"part-"+index[code])
-      ]);
-      if (version!==token) return;
-      const result = decode(block[code],disclosures[networkNames.indexOf(network)]);
-      const {sources} = result;
-      if (!sources.length) return status(missing);
-      providers = directory;
+      if (!result) return status("No qualifying price for this network, state and code.");
+      const {sources, terms} = result;
+      providers = result.providers;
       records = result.records;
       linked = result.links;
       files = new Map(sources.map(s=>[s[0],s]));
@@ -236,48 +232,35 @@ $("code").onchange = reset;
 function suggest() {
   const term = billing();
   const choices = codeList.filter(c=>c.startsWith(term)).slice(0,35);
-  $("suggest").replaceChildren(...choices.map(c=>option(c,c)));
+  const results = term && vocabulary ? vocabulary.search(term) : [];
+  const labels = new Map(results.map(({code,title})=>[code,title]));
+  $("suggest").replaceChildren(...[...new Set([...choices,...labels.keys()])].map(c=>option(labels.get(c)||c,c)));
 }
 $("billing").oninput = () => { reset(); suggest(); };
 let loadId = 0;
-function filterNetworks(selected) {
-  const words = $("networkFilter").value.toLowerCase().trim().split(/\s+/);
-  const matches = networkNames.filter(n=>words.every(w=>n.toLowerCase().includes(w)));
-  $("network").replaceChildren(option("Select a network"), ...matches.map(n=>option(expanded()?n:n.replaceAll("-"," "),n)));
-  if (matches.includes(selected)) $("network").value = selected;
-}
-$("networkFilter").oninput = () => {
-  filterNetworks($("network").value);
-  codes();
-  save();
-};
-async function reload(selected) {
+async function reload(payer,network) {
   const request = ++loadId;
+  $("payer").value = payer;
+  $("network").value = network;
   reset();
-  $("network").replaceChildren(option("Select a network"));
-  $("network").disabled = $("submit").disabled = true;
+  $("submit").disabled = !network;
+  if (!network) {
+    $("code").parentElement.hidden = $("code").disabled = true;
+    $("billing").parentElement.hidden = false;
+    $("billing").disabled = true;
+    return;
+  }
   $("billing").parentElement.hidden = $("billing").disabled = !expanded();
   $("code").parentElement.hidden = $("code").disabled = expanded();
   codeList = [];
-  $("networkFilter").value = "";
-  $("networkFilter").parentElement.hidden = true;
-  status("Loading networks…");
-  try {
-    let networks = catalog.networks;
-    if (expanded()) {
-      const response = await data("expanded/"+$("payer").value+"/index");
-      if (request!==loadId) return;
-      [codeList,networks,disclosures,terms] = response;
-      suggest();
-    }
-    networkNames = networks;
-    $("networkFilter").parentElement.hidden = networks.length<50;
-    filterNetworks(selected);
-    codes();
-    $("network").disabled = $("submit").disabled = false;
-  } catch {
-    if (request===loadId) status("This release isn’t available in the local preview.");
+  if (expanded()) {
+    const [codes] = await workplace.catalog(payer);
+    if (request!==loadId) return;
+    codeList = codes;
+    vocabulary = careVocabulary(Object.fromEntries(codeList.map(c=>[c,[]])));
+    suggest();
   }
+  codes();
 }
 async function start() {
   catalog = await data("index");
@@ -288,12 +271,39 @@ async function start() {
     if (saved) for (const name of fields) if (saved[name]!==undefined) $(name).value = saved[name];
   } catch { /* Remain usable without storage. */ }
   for (const name of fields) $(name).oninput = () => {
-    if (name==="payer") reload();
-    else if (["network","state"].includes(name)) codes();
+    if (name==="state") codes();
     else render();
     save();
   };
   share();
-  await reload(saved?.network);
+  const params = new URLSearchParams(location.search);
+  const state = params.get("state");
+  if (Object.hasOwn(catalog.states,state)) $("state").value = state;
+  const {select,setArea} = await networkSearch($("network-field"),(payer,network)=>{
+    reload(payer,network);
+    save();
+  },{pilot:catalog.networks,state:$("state").value});
+  $("state").addEventListener("change",()=>setArea($("state").value));
+  if (select(saved?.payer,saved?.network)) await reload(saved.payer,saved.network);
+  else await reload("","");
+  if (params.has("embed") && window.parent !== window) {
+    document.body.classList.add("embedded");
+    window.addEventListener("keydown", e => {
+      if (e.key==="Escape") window.parent.postMessage({type:"workplace-close"},location.origin);
+    });
+    const apply = async ({state,county,code,payer,network}) => {
+      if (select(payer,network)) await reload(payer,network);
+      else await reload("","");
+      if (Object.hasOwn(catalog.states,state)) $("state").value = state;
+      await setArea($("state").value,county);
+      if (network) codes();
+      if (code) $(expanded() ? "billing" : "code").value = code;
+      if (code && $("state").value && $("network").value) $("lookup").requestSubmit();
+    };
+    window.addEventListener("message", event => {
+      if (event.origin===location.origin && event.source===window.parent && event.data?.type==="workplace-select") apply(event.data);
+    });
+    window.parent.postMessage({type:"workplace-ready"},location.origin);
+  }
 }
-start().catch(()=>status("Network availability couldn’t load. Check the local preview server."));
+start().catch(()=>status("Network availability couldn’t load. Please try again."));

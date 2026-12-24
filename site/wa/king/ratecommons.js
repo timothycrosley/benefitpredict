@@ -1,3 +1,4 @@
+import { appendNames, providerLabel } from "../../us/workplace/providers.js?v=9ac71c2867";
 /**
  * Workplace / employer health plan search and WA negotiated rate lookup via RateCommons.
  * Pure helpers + lightweight live fetch with in-memory caching. Tested in tests/ratecommons.test.mjs.
@@ -164,21 +165,21 @@ export function renderWorkplaceEob({ plan, item, code, rateState, benefits, prog
   if (!plan) {
     return `<article class="eob">
       <header><div><h2>${esc(title)}</h2><p>Workplace insurance</p></div><span class="stamp">Select a plan</span></header>
-      <p>Search for your employer or insurer network above to load Washington negotiated rates from <a href="${RATECOMMONS_HOME}" target="_blank" rel="noopener noreferrer">RateCommons</a>.</p>
+      <p>Choose your workplace network in Insurance. Prices for your services will appear here automatically.</p>
     </article>`;
   }
   if (!code) {
     return `<article class="eob">
       <header><div><h2>${esc(title)}</h2><p>${esc(planTitle)}</p></div><span class="stamp">Workplace plan</span></header>
       ${matched}
-      <p>RateCommons negotiated rates are looked up by medical billing code (CPT/HCPCS). Choose a medical service or search a billing code to see Washington negotiated prices for ${esc(plan.payerName)}.</p>
+      <p>Choose a medical service or search a billing code to see Washington negotiated prices for ${esc(plan.payerName)}.</p>
       ${cashHtml}
     </article>`;
   }
   if (rateState?.loading) {
     return `<article class="eob">
       <header><div><h2>${esc(title)}</h2><p>${esc(planTitle)}</p></div><span class="stamp">Loading…</span></header>
-      <p class="small muted">Looking up Washington negotiated rates for code ${esc(code)} via RateCommons…</p>
+      <p class="small muted">Loading Washington network prices for ${esc(code)}…</p>
     </article>`;
   }
   if (rateState?.error) {
@@ -191,36 +192,37 @@ export function renderWorkplaceEob({ plan, item, code, rateState, benefits, prog
   const rate = rateState?.rate;
   if (!rate) {
     return `<article class="eob">
-      <header><div><h2>${esc(title)}</h2><p>${esc(planTitle)}</p></div><span class="stamp">No WA rate found</span></header>
+      <header><div><h2>${esc(title)}</h2><p>${esc(planTitle)}</p></div><span class="stamp">No office estimate</span></header>
       ${matched}
-      <p>RateCommons didn't return a Washington office rate for code <code>${esc(code)}</code> under ${esc(plan.payerName)}. Confirm the negotiated rate with your insurer or provider.</p>
+      <p>No standard Washington office rate was published for code <code>${esc(code)}</code> under ${esc(plan.payerName)}. Confirm the negotiated rate with your insurer or provider.</p>
       ${cashHtml}
     </article>`;
   }
 
+  const basis = rate.basis==="fee schedule" ? "fee schedule" : "negotiated rate";
   const est = estimateWorkplaceCost(rate.median, benefits, progress, E);
   const spread = rate.p25 != null && rate.p75 != null ? `${usd0(rate.p25)}–${usd0(rate.p75)}` : null;
   const summaryBlock = est
     ? `<p class="owe"><span>You could owe (est.)</span><strong>${usd(est.claim.owe)}</strong></p>
-       <table class="lines"><caption>Estimated breakdown on median WA negotiated rate (${usd(rate.median)})</caption><tbody>
-         <tr><th scope="row">Typical negotiated rate (code ${esc(code)})</th><td>${usd(rate.median)}</td></tr>
+       <table class="lines"><caption>Estimated breakdown on median WA ${basis} (${usd(rate.median)})</caption><tbody>
+         <tr><th scope="row">Typical ${basis} (code ${esc(code)})</th><td>${usd(rate.median)}</td></tr>
          ${est.claim.deductible ? `<tr><th scope="row">Toward your deductible</th><td>${usd(est.claim.deductible)}</td></tr>` : ""}
          ${est.claim.copay ? `<tr><th scope="row">Copay</th><td>${usd(est.claim.copay)}</td></tr>` : ""}
          ${est.claim.coinsurance ? `<tr><th scope="row">Coinsurance</th><td>${usd(est.claim.coinsurance)}</td></tr>` : ""}
          <tr><th scope="row">Plan pays</th><td>${usd(est.claim.planPays)}</td></tr>
          <tr class="total"><th scope="row">Your estimated share</th><td>${usd(est.claim.owe)}</td></tr>
        </tbody></table>`
-    : `<p class="owe"><span>Typical WA negotiated rate</span><strong>${usd(rate.median)}</strong></p>
-       <p class="small">Enter your plan's deductible, coinsurance, or copay under Workplace plan benefits to estimate your out-of-pocket share of this negotiated rate.</p>`;
+    : `<p class="owe"><span>Typical WA ${basis}</span><strong>${usd(rate.median)}</strong></p>
+       <p class="small">Enter your plan's deductible, coinsurance, or copay under Workplace plan benefits to estimate your out-of-pocket share of this amount.</p>`;
 
   return `<article class="eob">
-    <header><div><h2>${esc(title)}</h2><p>${esc(planTitle)} · Code ${esc(code)}</p></div><span class="stamp">RateCommons WA estimate</span></header>
+    <header><div><h2>${esc(title)}</h2><p>${esc(planTitle)} · Code ${esc(code)}</p></div><span class="stamp">WA network estimate</span></header>
     ${matched}
     ${summaryBlock}
     <p class="small">${spread ? `Middle 50% of WA provider groups: <b>${spread}</b>` : ""}${rate.providerGroups ? `${spread ? " · " : ""}${rate.providerGroups.toLocaleString("en-US")} provider groups` : ""}${rate.medicare ? ` · Medicare reference ${usd(rate.medicare)}` : ""}.</p>
     ${rate.fallback ? `<p class="small muted">Showing statewide ${esc(plan.payerName)} rates because this specific sub-network didn't return separate rows for code ${esc(code)}.</p>` : ""}
     ${cashHtml}
-    <p class="small muted">Negotiated rates from <a href="${RATECOMMONS_HOME}" target="_blank" rel="noopener noreferrer">RateCommons</a> (insurer Transparency in Coverage files). Confirm your exact benefits in your employer's Summary of Benefits and Coverage (SBC).</p>
+    <p class="small muted">Workplace amounts from <a href="${RATECOMMONS_HOME}" target="_blank" rel="noopener noreferrer">RateCommons</a> (insurer Transparency in Coverage files). Confirm your exact benefits in your employer's Summary of Benefits and Coverage (SBC).</p>
   </article>`;
 }
 
@@ -229,7 +231,45 @@ export function renderWorkplaceWhere({ plan, code }) {
   if (!plan) return "";
   return `<div class="panel">
     <h2>Finding in-network care</h2>
-    <p>Your workplace plan uses <b>${esc(plan.payerName)}</b> (${esc(plan.product || plan.label)}). Local clinic listings on BenefitPredict currently cover Washington individual marketplace networks, so check your employer plan's provider directory before booking.</p>
-    <p class="small muted">Rate data source: <a href="${RATECOMMONS_HOME}" target="_blank" rel="noopener noreferrer">RateCommons</a>${code ? ` · CPT/HCPCS ${esc(code)}` : ""}.</p>
+    <p>Your workplace plan uses <b>${esc(plan.payerName)}</b> (${esc(plan.product || plan.label)}). Check the plan’s directory before booking. Network labels can cover several contracts.</p>
+    <div id="wp-offices"></div>
+    <p class="small muted">Source · <a href="${RATECOMMONS_HOME}" target="_blank" rel="noopener noreferrer">RateCommons</a>${code ? ` · Billing code ${esc(code)}` : ""}</p>
   </div>`;
+}
+
+// Show the selected network's actual locations and billing terms, including
+// facility charges that cannot be priced as an ordinary office visit.
+export function drawWorkplaceOffices(root, {providers,records,terms}, usd) {
+  const formats = new Map(terms.map(([id,...terms])=>[id,terms]));
+  root.innerHTML = `<h3>Provider prices in Washington</h3>
+    <p class="small">Amounts before benefits. A rate can cover only one part of your visit. Confirm the location, billing terms and network with the provider.</p>
+    <label>Provider, city or ZIP<input type="search" autocomplete="off" placeholder="Filter provider prices"></label>
+    <p role="status" class="small"></p><div></div><button type="button" class="btn secondary">Show more prices</button>`;
+  const input = root.querySelector("input"), list = root.querySelector("div");
+  const status = root.querySelector("[role=status]"), more = root.querySelector("button");
+  let limit = 10;
+  function draw() {
+    const query = input.value.trim().toLowerCase();
+    const cards = [], groups = [];
+    let matches = 0;
+    for (const [pid,,format,cents] of records) {
+      const provider = providers[pid];
+      if (query && !provider.join(" ").toLowerCase().includes(query)) continue;
+      if (++matches>limit) continue;
+      const [name,city,zip] = provider;
+      const [basis,role,setting,mods,pos] = formats.get(format);
+      const detail = [basis,role,setting,mods && "Modifier "+mods,pos && "Place of service "+pos].filter(Boolean);
+      const display = providerLabel(name,query);
+      groups.push(display);
+      cards.push(`<article><strong>${esc(display.title)}</strong><p>${esc(city)} · ${esc(zip)}</p>
+        <b>${usd(cents/100)}</b><p class="small">${esc(detail.join(" · "))}</p></article>`);
+    }
+    list.innerHTML = cards.join("");
+    groups.forEach((group,i)=>appendNames(list.children[i],group));
+    status.textContent = matches ? `Showing ${cards.length} of ${matches.toLocaleString("en-US")} prices` : "No matching providers";
+    more.hidden = matches<=limit;
+  }
+  input.oninput = ()=>{limit=10;draw();};
+  more.onclick = ()=>{limit+=20;draw();};
+  draw();
 }

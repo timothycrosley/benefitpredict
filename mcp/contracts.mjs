@@ -73,7 +73,12 @@ export const legacyNames = {
   rank_plans: "rank_wa_plans",
   compare_medicaid: "compare_apple_health",
 };
+const workplace = { state, payer:choice("uhc","bcbs","aetna","cigna"), limit:integer(1,25), offset:integer(0,1000000) };
 const definitions = [
+  ["workplace_networks", "Find workplace network names by insurer and optional search words. National labels can cover multiple contracts.",
+    {...workplace,query:str("Network name fragment")}, ["payer"]],
+  ["workplace_prices", "Look up provider prices in cents for an exact workplace network, state and code. Returns the lowest amounts first, including unusual rates. Check filing and setting.",
+    {...workplace,network:str("Exact name from workplace_networks",500),code:str("CPT, HCPCS or MS-DRG number",10),provider:str("Billing group or city"),zip,file_id:integer(1,6272)}, ["payer","network","code"]],
   [
     "list_counties",
     "List local counties, plan years and FIPS codes. ZIP results may span counties.",
@@ -201,7 +206,7 @@ const definitions = [
 ];
 
 export function contracts(legacy = false) {
-  return definitions.map(([id, description, fields, required = ["county"]]) => {
+  return definitions.filter(([id]) => !legacy || !id.startsWith("workplace_")).map(([id, description, fields, required = ["county"]]) => {
     const properties = { ...fields };
     if (legacy && id === "check_financial_help") properties.year = { type: "integer", enum: [2027] };
     const keys = legacy ? (id === "search_care_and_drugs" ? ["query"] : required) : ["state", ...required];
