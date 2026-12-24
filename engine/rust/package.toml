@@ -1,0 +1,25 @@
+[workspace]
+
+[package]
+name = "benefitpredict"
+version = "0.2.0-rc.1"
+edition = "2021"
+license = "MIT"
+description = "Offline health plan comparisons, premiums and claim cost sharing in integer US cents"
+repository = "https://github.com/timothycrosley/benefitpredict"
+homepage = "https://benefitpredict.org/"
+readme = "README.md"
+keywords = ["insurance", "healthcare", "pricing", "marketplace"]
+categories = ["finance", "command-line-utilities"]
+include = ["lib.rs", "core/src/**", "contract/src/**", "policies/*.json", "tests/*.rs", "examples/*.rs", "README.md", "LICENSE"]
+
+[lib]
+path = "lib.rs"
+
+[[bin]]
+name = "bp-engine"
+path = "contract/src/main.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }

@@ -124,6 +124,15 @@ struct TotalInput {
     months: u8,
 }
 
+/// Run a v1 calculation directly on structured input without JSON text encoding.
+pub fn calculate(operation: &str, input: Value) -> Result<Value> {
+    dispatch(Request {
+        schema_version: 1,
+        operation: operation.into(),
+        input,
+    })
+}
+
 pub fn dispatch(req: Request) -> Result<Value> {
     if req.schema_version != 1 {
         return Err(issue("unsupported_version", "Expected schema version 1"));

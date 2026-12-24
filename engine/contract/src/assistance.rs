@@ -1,6 +1,6 @@
 //! Household assistance is evaluated once on the complete local catalog.
 //! All public functions take validated v1 inputs. No exchange eligibility decisions.
-use crate::monthly;
+use super::monthly;
 use benefitpredict_core::{
     policy::{Region, FEDERAL_2027},
     Cents,
@@ -134,7 +134,7 @@ fn parse_policy(raw: &str, rows: &str) -> Option<(Policy, Screening)> {
         && p.wa.cascade_per_member_cents.iter().all(|&(fpl, rate)| {
             (100.0..=400.0).contains(&fpl) && rate <= p.wa.without_federal_cents
         })
-        && p.wa.without_federal_cents <= crate::JS_MAX / 99
+        && p.wa.without_federal_cents <= super::JS_MAX / 99
         && screens.len() == 51
         && p.screening_margin <= 100
         && screens.values().all(|row| {

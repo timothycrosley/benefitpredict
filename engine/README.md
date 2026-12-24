@@ -7,6 +7,7 @@ are unchanged. Start with the [branch review](REVIEW.md), [engineering report](R
 
 | Path | Purpose |
 | --- | --- |
+| [Rust crate](rust/README.md) | Standalone benefitpredict library and bp-engine CLI |
 | [core](core/src/lib.rs) | Integer-cent primitives and member and family ledgers |
 | [contract](contract/src/lib.rs) | Validated requests, assistance, catalog interpretation, explanations and sorting |
 | [spec](spec/operations.md) and [schemas](schemas/README.md) | Portable behavior and inputs |
@@ -73,3 +74,23 @@ sequences of 25 claims, including shared and separate pharmacy deductibles.
 It also exercises premium bands, guideline regions, contribution thresholds
 and partial years. Generated cases stay in memory. Agreement on these cases
 does not validate policy eligibility or every plan design.
+
+
+## Check the standalone Rust distribution
+
+From the repository root with Python 3.11+ and stable Cargo, run
+
+```sh
+cargo fetch --locked --manifest-path engine/Cargo.toml
+python3 engine/rust/package.py
+node engine/conformance/run.mjs --runner build/rust-library/target/release/bp-engine
+node engine/conformance/run.mjs --runner build/rust-library/target/release/bp-engine --suite real
+```
+
+The final suite needs the approved WA mirror. The packaging step works
+offline after dependency fetch. It creates a fresh candidate directory under
+build/rust-library, builds the archive, tests the unpacked sources and prints
+the staged directory on the last line. Only that standalone manifest is
+intended for crates.io. The internal workspaces remain private. Inspect the
+archive and run `cargo publish --locked --dry-run` in the staged directory
+before any separately approved upload.

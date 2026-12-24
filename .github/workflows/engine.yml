@@ -93,6 +93,11 @@ jobs:
           cargo test --manifest-path engine/Cargo.toml --locked --release
           cargo build --manifest-path engine/Cargo.toml --locked --release
           uv run --no-project --with jsonschema==4.26.0 python engine/schemas/check.py --runner build/engine-target/release/bp-engine
+      - name: Verify the standalone Rust crate and its packaged CLI
+        run: |
+          python engine/rust/package.py
+          node engine/conformance/run.mjs --runner build/rust-library/target/release/bp-engine
+          node engine/conformance/run.mjs --runner build/rust-library/target/release/bp-engine --suite real
       - name: Install the Python reader and native extension from source archives
         run: |
           python -m pip install 'maturin>=1.9,<2'
