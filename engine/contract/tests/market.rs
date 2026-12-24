@@ -106,3 +106,23 @@ fn reject_bad_inputs() {
         assert!(call("rank_plans", &m)["error"].is_object(), "{path}")
     }
 }
+
+#[test]
+fn confirmed_wa_insulin() {
+    let mut m = market();
+    m["plans"][0]["benefits"]["rules"]["rx2"] = json!({"coins":0.5,"ded":true});
+    m["care"] = json!([{"service":"rx2","allowed_cents":0,"insulin":true},
+ {"service":"rx2","allowed_cents":3001,"insulin":true},
+ {"service":"rx2","allowed_cents":18000,"count":2,"insulin":true}]);
+    let result = call("rank_plans", &m);
+    let q = &result["result"][0];
+    assert_eq!(q["care_cents"], 8501, "{q}");
+    assert_eq!(
+        q["breakdown"][3]["member_remaining"]["deductible_cents"],
+        json!([10000, 1000])
+    );
+    m["household"]["prior"] = json!([{"paid_cents":24000},{}]);
+    assert_eq!(call("rank_plans", &m)["result"][0]["care_cents"], 1000);
+    m["care"][0]["service"] = json!("pcp");
+    assert_eq!(call("rank_plans", &m)["error"]["code"], "invalid_input");
+}

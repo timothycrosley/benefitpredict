@@ -193,7 +193,7 @@ pub(super) fn price(
             for occurrence in 0..e.count {
                 let c = &mut counters[i];
                 let (terms, rule, service) = if wa {
-                    rules::washington(b, e, c)?
+                    rules::washington(b, e, c, Cents(amount))?
                 } else {
                     rules::national(b, d, e, c, &mut visits_left)?
                 };

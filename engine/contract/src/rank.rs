@@ -36,6 +36,8 @@ struct Market {
 pub(super) struct Event {
     pub service: String,
     #[serde(default)]
+    pub insulin: bool,
+    #[serde(default)]
     pub member: usize,
     pub allowed_cents: Option<u64>,
     #[serde(default = "one")]
@@ -144,6 +146,19 @@ pub(super) fn execute(operation: &str, input: Value) -> Result<Value> {
     let mut count = 0;
     for e in &m.care {
         count += usize::from(e.count);
+        if e.insulin
+            && (m.state != "WA"
+                || e.days != 1
+                || !(e.service == "rx_generic"
+                    || e.service
+                        .strip_prefix("rx")
+                        .and_then(|tier| tier.parse::<u8>().ok())
+                        .is_some_and(|tier| tier > 0)))
+        {
+            return Err(invalid(
+                "Insulin requires an explicit WA drug tier and a single 30-day supply per fill",
+            ));
+        }
         if e.service.trim().is_empty()
             || e.count == 0
             || count > 10000
@@ -368,7 +383,6 @@ fn rank(m: &Market, h: &Value) -> Result<Value> {
             "estimated_limits":estimated_limits,
             "worst_case_cents":worst,
             "issues":issues,
-
             "assistance":aid,
             "provenance":p.get("provenance").cloned().unwrap_or(json!({}))});
         quote["breakdown"] = Value::Array(breakdown);

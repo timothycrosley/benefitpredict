@@ -14,7 +14,12 @@ fn flat(n: Cents) -> Benefit {
     Benefit::Copay { daily: n, days: 1 }
 }
 
-pub(super) fn washington<'a>(b: &Value, e: &'a Event, c: &mut Counters) -> Rule<'a> {
+pub(super) fn washington<'a>(
+    b: &Value,
+    e: &'a Event,
+    c: &mut Counters,
+    allowed: Cents,
+) -> Rule<'a> {
     let row = match e.service.as_str() {
         "rx_generic" => "rx1",
         s => s,
@@ -58,6 +63,27 @@ pub(super) fn washington<'a>(b: &Value, e: &'a Event, c: &mut Counters) -> Rule<
         (None, Some(n)) => Benefit::Coinsurance(n.as_f64().ok_or_else(error)?),
         _ => return Err(error()),
     };
+    if e.insulin {
+        // RCW 48.43.780. A confirmed covered 30-day fill, never inferred
+        // from drug names. The WA reference records the charge as a copay.
+        let cap = Cents(3500);
+        let share = cost_share(
+            Claim {
+                allowed,
+                deductible: Deductible::Waived,
+                benefit,
+            },
+            Cents(0),
+            cap,
+        )
+        .ok_or_else(error)?
+        .owe;
+        return Ok((
+            Some(terms(true, false, flat(share))),
+            json!({"tier":rule,"insulin_cap_cents":cap.0}),
+            row,
+        ));
+    }
     Ok((
         Some(terms(rx, rule["ded"].as_bool().ok_or_else(error)?, benefit)),
         rule.clone(),
