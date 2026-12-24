@@ -1,10 +1,36 @@
-# BenefitPredict Rates
+# BenefitPredict for Python
+
+The [public data reader](library.md) is packaged as `benefitpredict`. Until the
+first PyPI upload, build it from the repository root with uv 0.13.10 and install
+it in a fresh virtual environment with Python 3.10 or newer.
+
+```sh
+python3 python/build_library.py
+python3 -m pip install build/python-library/benefitpredict-0.1.0-py3-none-any.whl
+```
+
+The build stages only the reader and procedure vocabulary and produces a
+source distribution and wheel in ignored `build/python-library/`. The root
+project uses the same import name for development and includes the ingestion
+CLI. Keep it in its own environment. For a PyPI release use only the artifacts
+from `python/build_library.py` after owner approval.
+
+## Publishing a release
+
+After owner approval and pre-merge verification, tag the reviewed commit on
+`main` with `python-v` followed by the package version, such as `python-v0.1.0`.
+Pushing that tag triggers [the release workflow](../.github/workflows/publish-python.yml).
+It checks the installed reader against the tag, runs the library tests and
+publishes the wheel and source archive through the `pypi` environment using
+Trusted Publishing. An ordinary push to `main` leaves PyPI unchanged.
+
+## Older BenefitPredict Rates snapshot
 
 Query a frozen snapshot of county rate summaries and local billing group prices offline.
 The reader uses only the Python 3.10+ standard library. It is separate from the
 repository's ingestion CLI. One wheel contains all 50 states and D.C. Queries read only the requested state and counties.
 
-## Install from this checkout
+### Install the older reader from this checkout
 
 Run from the repository root with Python 3.11+ and uv 0.13.10 for the build.
 The builder checks the launch checksum and writes only to the ignored

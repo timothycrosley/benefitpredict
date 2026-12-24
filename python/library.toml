@@ -1,0 +1,19 @@
+[project]
+name = "benefitpredict"
+version = "0.1.0"
+description = "Query public US Marketplace plans, provider prices and Medicaid references offline"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{name = "Timothy Crosley"}]
+requires-python = ">=3.10"
+dependencies = ["duckdb>=1.4"]
+
+[project.urls]
+Homepage = "https://benefitpredict.org/"
+Source = "https://github.com/timothycrosley/benefitpredict"
+Data = "https://huggingface.co/datasets/benefitpredict/rates"
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14"]
+build-backend = "uv_build"

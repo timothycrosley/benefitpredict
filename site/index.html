@@ -7,7 +7,7 @@
     <meta name="description" content="Search workplace networks, compare Marketplace plans and estimate procedure costs using published negotiated rates. Save a supported plan for quick offline estimates at the doctor’s office.">
     <link rel="canonical" href="https://benefitpredict.org/">
     <link rel="icon" href="./wa/king/mark.svg">
-    <link rel="stylesheet" href="./home.css?v=3a31798a71">
+    <link rel="stylesheet" href="./home.css?v=407059249d">
     <script defer src="./home.js?v=8c8ed9242c"></script>
   </head>
   <body>
@@ -367,6 +367,20 @@
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
               View on Hugging Face ↗
             </a>
+          </div>
+          <div class="data-invite data-tools" id="python-library">
+            <div>
+              <h3>Use BenefitPredict in Python</h3>
+              <p>Download a state once, then query Marketplace plans, providers and prices offline. This example lists plans in King County, Washington.</p>
+              <pre tabindex="0" role="region" aria-label="Python example"><code>import benefitpredict as bp
+
+wa = bp.download("WA")
+plans = wa.plans("53033", year=2027)
+for plan in plans:
+    print(plan["name"])</code></pre>
+              <p>Use Python 3.10 or later. <a href="https://github.com/timothycrosley/benefitpredict/tree/main/python">Install from source ↗</a> while the first PyPI release is pending.</p>
+            </div>
+            <a class="dataset-link" href="https://github.com/timothycrosley/benefitpredict/blob/main/python/library.md">Python guide and examples ↗</a>
           </div>
           <div class="data-invite data-tools" id="ai-tools">
             <div>
