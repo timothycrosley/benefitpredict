@@ -100,7 +100,7 @@ function validateHousehold(args) {
   if (total > 1000) throw Error("Total simulated care exceeds maximum allowed (1000).");
 }
 
-export function createTools(store, { legacy = false } = {}) {
+export function createTools(store, { legacy = false, candidate } = {}) {
   const schemas = contracts(legacy);
   const byName = new Map();
   for (const schema of schemas) {
@@ -143,6 +143,8 @@ export function createTools(store, { legacy = false } = {}) {
     const adapter =
       state === "WA" ? serviceBook(store.wa, county, legacy) : catalogMarket(store, county, args);
     const result = await handlers[tool.id](adapter, args);
+    if (candidate && (tool.id === "rank_plans" || tool.id === "estimate_care_cost"))
+      result.candidate_engine = await candidate(tool.id, county, args);
     const marketplace = tool.id !== "compare_medicaid";
     return {
       state,

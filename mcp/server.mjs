@@ -37,6 +37,7 @@ function parseCliArgs(argv) {
     const a = argv[i];
     if (a === "--http") opts.mode = "http";
     else if (a === "--stdio") opts.mode = "stdio";
+    else if (a === "--candidate-engine") opts.candidate = opts.offlineOnly = true;
     else if (a === "--offline") opts.offlineOnly = true;
     else if (a === "--host" && argv[i + 1]) opts.host = argv[++i];
     else if (a === "--port" && argv[i + 1]) opts.port = Number(argv[++i]);
@@ -73,6 +74,7 @@ function printHelp() {
       `  --release-dir <path>  Nationwide release cache populated by download.mjs\n` +
       `  --data-dir <path>   Local WA site data directory (auto-detects build/wa-site-r2/WA if present)\n` +
       `  --codes-dir <path>  Local WA code-price release directory (optional)\n` +
+      `  --candidate-engine    Add experimental local WASM comparisons (implies --offline)\n` +
       `  --offline           Never make outbound HTTPS requests (requires local data)\n`,
   );
 }
@@ -155,7 +157,12 @@ export async function main(legacy = false) {
     codesDir: opts.codesDir,
     offlineOnly: opts.offlineOnly,
   });
-  const toolset = createTools(store, { legacy });
+  if (opts.candidate && opts.mode === "http" && !["127.0.0.1", "::1"].includes(opts.host))
+    throw Error("Use loopback HTTP or stdio for candidate comparisons");
+  const candidate = opts.candidate
+    ? await (await import("../engine/mcp/candidate.mjs")).createCandidate(store)
+    : undefined;
+  const toolset = createTools(store, { legacy, candidate });
 
   if (opts.mode === "stdio") {
     await runStdio(toolset);

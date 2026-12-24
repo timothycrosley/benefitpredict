@@ -88,3 +88,45 @@ The October 2026 browser files are independent of the Marketplace store and hous
 To prepare the workplace tools offline, run `node mcp/download.mjs --state WA --release-dir build/mcp --workplace`
 in addition to the usual Marketplace command. This downloads all four October carriers for one state
 and checks the stored gzip bytes against the pinned manifest. Use the same directory for `--offline`.
+
+## Local comparison with the experimental Rust engine
+
+Use the [candidate JS build](../engine/js/README.md) from this checkout and
+the same trusted offline release cache as the regular server. The following
+commands use an existing Washington cache.
+
+```sh
+node engine/js/build.mjs
+node mcp/server.mjs --candidate-engine --stdio --data-dir build/wa-site-r2/WA
+```
+
+Paste the following single JSON-RPC line to compare a synthetic household.
+
+```json
+{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"rank_plans","arguments":{"state":"WA","county":"King","year":2027,"ages":[34,36,5],"income":85000,"care":[{"id":"pcp","allowed":150,"qty":4},{"id":"specialist","allowed":240,"qty":2,"person":1}],"limit":2}}}
+```
+
+The opt-in flag forces offline mode. For other states use the existing
+`--release-dir` option with a prefetched public market. Keep clients local.
+The default server and Worker stay unchanged. The flag also supports loopback
+HTTP. No calculator result goes into a public data request.
+
+Only `rank_plans` and `estimate_care_cost` gain an extra `candidate_engine`
+field alongside the regular output. Existing validation and tool handlers
+run first. The candidate uses the local WASM contract on the full county
+catalog, then applies display filters. Its result is a ranked array or one
+quote. Dollar fields in the original MCP response stay in dollars. Candidate
+`*_cents` fields use integer cents. Check `status`, `issues`, `breakdown`,
+data revision and policy version. A candidate error contains a code and
+message and has no result.
+
+Provide explicit allowed dollars and an unambiguous benefit row. For
+Washington primary and specialist visits the SDK can also use a supported
+network midpoint from the local service book. Other unresolved prices
+leave estimates incomplete. The candidate uses the catalog as distributed
+without additional historical supplements. Product-level drug matching,
+manual CSR overrides, setting adjustments and substitutions are outside
+this adapter. For a single-plan estimate, give the age (default 40) and
+include deductible progress with any prior spending. Verify differences
+before relying on estimates. Run `node --test engine/mcp/candidate.test.mjs`
+after building WASM and hydrating King County.
