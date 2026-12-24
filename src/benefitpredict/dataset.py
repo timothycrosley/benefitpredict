@@ -1,12 +1,78 @@
 """Offline, streaming access to the public Parquet tables."""
 
 import json
+import re
 from collections.abc import Iterator
 from decimal import Decimal
+from functools import cached_property
 from pathlib import Path
 from typing import Any
 
 Row = dict[str, Any]
+
+
+# The WA release keys all three tables by bare name. Keep the mapping
+# independent of which counties happen to have plans in a particular release.
+_WA_FIPS = {
+    "Adams": "53001",
+    "Asotin": "53003",
+    "Benton": "53005",
+    "Chelan": "53007",
+    "Clallam": "53009",
+    "Clark": "53011",
+    "Columbia": "53013",
+    "Cowlitz": "53015",
+    "Douglas": "53017",
+    "Ferry": "53019",
+    "Franklin": "53021",
+    "Garfield": "53023",
+    "Grant": "53025",
+    "Grays Harbor": "53027",
+    "Island": "53029",
+    "Jefferson": "53031",
+    "King": "53033",
+    "Kitsap": "53035",
+    "Kittitas": "53037",
+    "Klickitat": "53039",
+    "Lewis": "53041",
+    "Lincoln": "53043",
+    "Mason": "53045",
+    "Okanogan": "53047",
+    "Pacific": "53049",
+    "Pend Oreille": "53051",
+    "Pierce": "53053",
+    "San Juan": "53055",
+    "Skagit": "53057",
+    "Skamania": "53059",
+    "Snohomish": "53061",
+    "Spokane": "53063",
+    "Stevens": "53065",
+    "Thurston": "53067",
+    "Wahkiakum": "53069",
+    "Walla Walla": "53071",
+    "Whatcom": "53073",
+    "Whitman": "53075",
+    "Yakima": "53077",
+}
+
+
+def _premiums(row, book, rates, zip_code):
+    """Resolve a catalog's rating area without guessing between ZIP-specific bands."""
+    bands = {
+        key: tuple(Decimal(n).scaleb(-2) if n is not None else None for n in band)
+        for key, band in rates.items()
+    }
+    areas = book.get("catalogs", {}).get(row["catalog"], {}).get("areas")
+    if not areas:
+        location = book["counties"][row["county"]]
+        areas = location[1] if len(location) > 1 else None
+    if isinstance(areas, dict):
+        area = areas.get(zip_code) or areas.get(zip_code[:3]) if zip_code else None
+    else:
+        area = areas
+    row["rating_area"] = area
+    row["premiums_by_area"] = bands
+    row["premiums"] = bands.get(area)
 
 
 class Dataset:
@@ -67,37 +133,57 @@ class Dataset:
         )
         return sorted(row["code"] for row in rows)
 
-    def counties(self) -> dict[str, str]:
-        """Map county keys to names. Washington uses names as keys."""
-        self._market()
+    @cached_property
+    def _book(self):
+        return json.loads((self.path / "counties.json").read_bytes())
+
+    @cached_property
+    def _names(self):
         if self.state == "WA":
             return {
-                row["county"]: row["county"]
+                _WA_FIPS[row["county"]]: row["county"] + " County"
                 for row in self._rows(
                     "SELECT DISTINCT county FROM plans ORDER BY county", {}
                 )
             }
-        locations = json.loads((self.path / "counties.json").read_bytes())
-        return {key: value[0] for key, value in locations["counties"].items()}
+        return {key: value[0] for key, value in self._book["counties"].items()}
+
+    def counties(self) -> dict[str, str]:
+        """Map five-digit FIPS strings to county names in every market."""
+        self._market()
+        return self._names.copy()
 
     def _county(self, county):
         self._market()
         if county is None:
             return None
-        names = self.counties()
-        if county in names:
-            return county
-        matches = [
-            key
-            for key, name in names.items()
-            if name.casefold().removesuffix(" county")
-            == str(county).casefold().removesuffix(" county")
-        ]
-        if len(matches) != 1:
-            raise ValueError(
-                f"Unknown or ambiguous county {county!r}. See counties() for valid keys."
-            )
-        return matches[0]
+        if county not in self._names:
+            matches = [
+                key
+                for key, name in self._names.items()
+                if name.casefold().removesuffix(" county")
+                == str(county).casefold().removesuffix(" county")
+            ]
+            if len(matches) != 1:
+                raise ValueError(
+                    f"Unknown or ambiguous county {county!r}. See counties() for valid keys."
+                )
+            county = matches[0]
+        return (
+            self._names[county].removesuffix(" County")
+            if self.state == "WA"
+            else county
+        )
+
+    def _market_rows(self, source, filters, optional=()):
+        for row in self._rows(source, filters):
+            if self.state == "WA":
+                row["county"] = _WA_FIPS[row["county"]]
+            row["state"] = self.state
+            row["county_name"] = self._names[row["county"]]
+            for key in optional:
+                row.setdefault(key, None)
+            yield row
 
     def plans(
         self,
@@ -106,13 +192,18 @@ class Dataset:
         year: int | None = None,
         plan_id: str | None = None,
         carrier: str | None = None,
+        zip_code: str | None = None,
     ) -> Iterator[Row]:
         """Yield offerings with decoded catalog terms, including unpriced plans."""
+        if zip_code is not None and (
+            county is None or not re.fullmatch("[0-9]{5}", zip_code)
+        ):
+            raise ValueError("Supply a county and a five-digit ZIP string")
         source = "SELECT p.* FROM plans p"
         if self.state != "WA":
             source = """SELECT p.*, c.plan_json FROM plans p LEFT JOIN catalog c
                         USING (catalog, ordinal, year, plan_id)"""
-        for row in self._rows(
+        for row in self._market_rows(
             source,
             {
                 "p.county": self._county(county),
@@ -120,19 +211,42 @@ class Dataset:
                 "p.plan_id": plan_id,
                 "p.carrier": carrier,
             },
+            (
+                "standard",
+                "design",
+                "drugs",
+                "catalog",
+                "ordinal",
+                "evidence",
+                "premiums_by_area",
+                "rating_area",
+                "metal",
+                "network_name",
+            ),
         ):
-            for key in ("plan_json", "benefits_json", "details_json"):
-                if key in row:
-                    raw = row.pop(key)
-                    row[key.removesuffix("_json")] = json.loads(raw) if raw else None
+            if self.state == "WA":
+                row["benefits"] = json.loads(row.pop("benefits_json") or "null")
+                details = json.loads(row.pop("details_json") or "{}") or {}
+                band = row.get("premiums")
+                row["premiums"] = tuple(band) if band else None
+            else:
+                details = json.loads(row.pop("plan_json") or "{}") or {}
+                row["benefits"] = details.pop("benefits", None)
+                _premiums(row, self._book, details.pop("rates", {}), zip_code)
+            row["zips"] = details.pop("zips", None)
+            if zip_code and row["zips"] is not None and zip_code not in row["zips"]:
+                continue
+            row["details"] = details
             yield row
 
     def providers(
         self, county: str | None = None, *, city: str | None = None
     ) -> Iterator[Row]:
         """Yield practices, including the county-scoped provider identifier."""
-        return self._rows(
-            "SELECT * FROM providers", {"county": self._county(county), "city": city}
+        return self._market_rows(
+            "SELECT * FROM providers",
+            {"county": self._county(county), "city": city},
+            ("offices", "referral_networks"),
         )
 
     def prices(
@@ -163,10 +277,8 @@ class Dataset:
         joins = "prices r JOIN providers v USING (county, provider_id)"
         if self.state == "WA":
             columns += ", list_contains(v.referral_networks, r.network) AS referral"
-            if evidence is not None:
-                raise ValueError(
-                    "Washington uses the link column instead of plan evidence"
-                )
+            columns += ", r.link AS evidence"
+            filters["r.link"] = evidence
         if plan_id is not None or year is not None or evidence is not None:
             joins += " JOIN plans p USING (county, network)"
             columns += ", p.plan_id, p.year, p.carrier, p.name AS plan_name"
@@ -174,7 +286,27 @@ class Dataset:
             if self.state != "WA":
                 columns += ", p.evidence, p.catalog, p.ordinal"
                 filters["p.evidence"] = evidence
-        for row in self._rows(f"SELECT {columns} FROM {joins}", filters):
+        for row in self._market_rows(
+            f"SELECT {columns} FROM {joins}",
+            filters,
+            (
+                "group_id",
+                "coverage",
+                "link",
+                "scope",
+                "sources",
+                "offices",
+                "referral_networks",
+                "referral",
+                "evidence",
+                "catalog",
+                "ordinal",
+                "year",
+                "plan_id",
+                "carrier",
+                "plan_name",
+            ),
+        ):
             row["usd"] = tuple(Decimal(cents).scaleb(-2) for cents in row["cents"])
             yield row
 

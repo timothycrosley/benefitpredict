@@ -57,19 +57,26 @@ class ReaderTests(unittest.TestCase):
                          ('01003', 'n', 'r', 2026, 'exact', 'z', 0, 'B', 'Other'))
                          t(county, network, plan_id, year, evidence, catalog, ordinal, carrier, name)""",
                 "catalog": """SELECT 'x' AS catalog, 0 AS ordinal, 2026 AS year, 'p' plan_id,
-                         '{"zips":["01234"]}' plan_json""",
+                         '{"zips":["01234"],"rates":{"1":[101,null],"2":[220]},"benefits":{"lab":"covered"}}' plan_json""",
             },
         )
         (folder / "counties.json").write_text(
-            '{"counties":{"01001":["Autauga County"],"01003":["Baldwin"]}}'
+            '{"counties":{"01001":["Autauga County","2"],"01003":["Baldwin","1"]},"catalogs":{"x":{"areas":{"012":"1","01235":"2"}}}}'
         )
         (folder / "snapshot.json").write_text("{}")
         self.assertEqual(bp.cached_states(), ("AL",))
         market = bp.load("al")
         self.assertEqual(market.codes("Autauga"), ["0001U"])
-        self.assertEqual(
-            next(market.plans("01001", year=2026))["plan"]["zips"], ["01234"]
-        )
+        plan = next(market.plans("01001", year=2026))
+        self.assertEqual(plan["zips"], ["01234"])
+        self.assertEqual(plan["benefits"], {"lab": "covered"})
+        self.assertIsNone(plan["premiums"])
+        self.assertEqual(plan["premiums_by_area"]["2"], (Decimal("2.20"),))
+        local = next(market.plans("Autauga", year=2026, zip_code="01234"))
+        self.assertEqual(local["premiums"], (Decimal("1.01"), None))
+        self.assertFalse(list(market.plans("01001", year=2026, zip_code="01235")))
+        with self.assertRaises(ValueError):
+            next(market.plans(zip_code="1234"))
         self.assertIsNone(next(market.plans(year=2027))["network"])
         (row,) = market.prices("0001u", year=2026, evidence="exact", provider_id=0)
         self.assertEqual((row["plan_id"], row["provider"]), ("p", "A"))
@@ -90,15 +97,33 @@ class ReaderTests(unittest.TestCase):
                 "prices": """SELECT 'King' county, 1 provider_id, '99213' code, 'n' network,
                          'unverified' link, [100] cents""",
                 "plans": """SELECT 'King' county, 'p' plan_id, 2027 AS year, 'n' network, 'A' carrier,
-                        'Plan' AS name, 'null' benefits_json, '{}' details_json""",
+                        'Plan' AS name, '{"lab":"covered"}' benefits_json, '{}' details_json,
+                        [1.01::DECIMAL(10,2),NULL] premiums""",
             },
         )
         wa = bp.load("WA")
-        self.assertEqual(wa.counties(), {"King": "King"})
-        self.assertEqual(next(wa.plans("king county"))["details"], {})
-        self.assertTrue(next(wa.prices("99213", year=2027))["referral"])
-        with self.assertRaises(ValueError):
-            next(wa.prices("99213", evidence="exact"))
+        self.assertEqual(wa.counties(), {"53033": "King County"})
+        plan = next(wa.plans("king county"))
+        self.assertEqual(plan, next(wa.plans("53033")))
+        self.assertEqual(plan["benefits"], {"lab": "covered"})
+        self.assertEqual(plan["premiums"], (Decimal("1.01"), None))
+        self.assertEqual(wa.codes("53033"), ["99213"])
+        provider = next(wa.providers("53033"))
+        price = next(
+            wa.prices("99213", county="53033", year=2027, evidence="unverified")
+        )
+        for item in [provider, price, plan]:
+            self.assertEqual(
+                (item["state"], item["county"], item["county_name"]),
+                ("WA", "53033", "King County"),
+            )
+        self.assertTrue(price["referral"])
+        self.assertEqual(price["evidence"], "unverified")
+        self.assertFalse(list(wa.prices("99213", evidence="exact")))
+        with wa.connect() as db:
+            self.assertEqual(
+                db.execute("SELECT county FROM plans").fetchone(), ("King",)
+            )
 
     def test_directory(self):
         self.write(

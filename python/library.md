@@ -4,9 +4,8 @@ Query [BenefitPredict's public dataset](https://huggingface.co/datasets/benefitp
 for all 50 states and DC with Python 3.10+. Find plans, inspect benefit terms, compare
 practice prices for a billing code and look up Medicaid documents. No API key required.
 
-```sh
-pip install benefitpredict
-```
+For the preview, [build and install the wheel from source](https://github.com/timothycrosley/benefitpredict/tree/main/python).
+After the first PyPI release, install with `pip install benefitpredict`.
 
 ## First lookup
 
@@ -34,16 +33,28 @@ codes. Use `codes()` for the complete list in a market.
 
 ```python
 plan = next(dc.plans("11001", year=2026, plan_id=row["plan_id"]))
-print(plan["name"], plan["plan"]["benefits"], plan["plan"].get("zips"))
+print(plan["name"], plan["benefits"], plan["premiums"], plan["zips"])
 for price in dc.prices("99213", county="11001", plan_id=plan["plan_id"], year=2026):
     print(price["provider"], price["city"], price["evidence"], price["usd"])
     break
 ```
 
-- `plans(county=None, *, year=None, plan_id=None, carrier=None)` includes plans
-  without price evidence. Outside Washington, `plan` contains the decoded catalog
-  record. Check ZIP restrictions. Monthly premiums are in cents and benefit
-  amounts are in dollars.
+Every plan, provider and price has `state`, `county` (five-digit FIPS string)
+and `county_name`. For example, `wa.plans("King")` and `wa.plans("53033")`
+select the same county. Fields unavailable in a market are `None`.
+
+- `plans(county=None, *, year=None, plan_id=None, carrier=None, zip_code=None)`
+  includes plans without price evidence. Use `benefits` for the source’s
+  benefit terms and `details` for additional attributes. Benefit labels and
+  rule formats vary by issuer and market.
+- `premiums` is a tuple of monthly Decimal dollars before subsidies. Missing
+  amounts stay `None`. A 51-entry band covers ages 0–14, then 15 through 63,
+  then 64+. Eight entries represent household tiers. The tuple is `None`
+  when there is no published band or a ZIP is needed to select one.
+- Pass a county and a five-digit `zip_code` string to apply published `zips`
+  restrictions and resolve the rating area. Check `rating_area` and
+  `premiums_by_area` for the catalog’s area keys and dollar bands. Washington
+  supplies county bands directly. ZIP filtering does not verify residence.
 - `providers(county=None, *, city=None)` returns practice labels and local IDs.
   Always pair provider IDs with county, market and release.
 - `prices(code, *, county=None, plan_id=None, year=None, network=None, basis=None,
@@ -57,11 +68,11 @@ for price in dc.prices("99213", county="11001", plan_id=plan["plan_id"], year=20
   Keep the basis, role, modifier, disclosure date and scope with the amounts.
   They describe individual billing units. Confirm participation and patient
   costs with the insurer. Missing evidence is unknown.
-- Washington uses county names and a distinct schema. For example,
-  `wa = bp.download("WA")` and `next(wa.plans("King", year=2027))` expose
-  `benefits`, `details` and monthly `premiums` in dollars. Year selects plan
-  networks. Prices reflect each network's latest disclosure. Inspect `link`
-  and `referral` on price rows. The evidence filter is unavailable here.
+- Washington prices use the network’s latest disclosure. Year selects plan
+  networks. The `evidence` field and filter use the source’s network `link`
+  in Washington and the plan match elsewhere. A Washington `verified` link
+  and an `exact` plan match have different meanings. Check `referral` for
+  Washington referral warnings.
 
 ## Medicaid and custom analysis
 
@@ -79,7 +90,8 @@ with dc.connect() as db:
 The Medicaid directory covers markets outside Washington. Omit the state to
 iterate all entries. Some references are unresolved. Use `connect()` for your
 own local DuckDB queries, DataFrames (with pandas installed) or exports. Views
-mirror the original Parquet files, including JSON strings. Markets have
+mirror the original Parquet files, including JSON strings, Washington county
+names and original premium units (dollars in Washington, cents elsewhere). Markets have
 `plans`, `providers`, `prices` and, outside WA, `catalog`. Medicaid has
 `directory`. Use `metadata()` for accompanying JSON files and `path` for
 direct file access.
