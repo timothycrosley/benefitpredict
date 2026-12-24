@@ -27,7 +27,7 @@ function showCandidate(anchor, washington, collect) {
     const summary = document.createElement('summary');
     summary.textContent = 'Experimental Rust plan comparison';
     const note = document.createElement('p');
-    note.textContent = 'Compare full marketplace premiums for the selected ages before assistance, filters or care. ' +
+    note.textContent = 'Compare full marketplace premiums for the selected ages or household tier before assistance, filters or care. ' +
       'This separate local calculation excludes your saved basket and plan selections. The standard calculator below uses JavaScript.';
     const button = document.createElement('button');
     button.type = 'button';

@@ -84,6 +84,21 @@ try {
     assert.deepEqual(errors, []);
     await page.close();
   }
+  for (const path of ['/us/#VT/50001', '/us/#NY/36081']) {
+    const {page, panel, errors} = await open(true, path);
+    for (const tier of ['0','1','2','3','4','5','6','7']) {
+      await page.locator('#tier').selectOption(tier);
+      if (!await panel.evaluate(el => el.open)) await panel.locator('summary').click();
+      await panel.getByRole('button').click();
+      await page.waitForSelector('#bp-candidate[data-engine=wasm]');
+      const text = await panel.getByRole('status').innerText();
+      assert.match(text, / 0 gross premium differences/);
+      assert.match(text, /[1-9]\d* complete/);
+      console.log(path, tier, text);
+    }
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
   const broken = await open(true, '/wa/king/', true);
   await broken.panel.getByRole('button').click();
   await broken.page.waitForSelector('#bp-candidate[data-engine=failed]');

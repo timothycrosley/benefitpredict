@@ -25,8 +25,8 @@ rating ZIP if needed. It ranks gross premiums and compares them to the
 reference JavaScript prices for the same returned IDs. It shows up to five
 plans. WA allows a six-visit example for the first member, with published
 network service amounts where available. National markets use the loaded
-catalog. NY and VT use a separate tier selector and stay on the standard
-calculator. The preview omits saved care, plan filters, off-exchange plans,
+catalog. NY and VT use the selected household tier directly in the Rust premium and annual total
+calculations. The preview omits saved care, plan filters, off-exchange plans,
 assistance, user-entered premium overrides, and special coverage workflows.
 Original JavaScript results remain visible. Failure, timeout or missing WASM
 produces an explicit unavailable message, never a substituted Rust result.

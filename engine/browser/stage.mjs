@@ -47,12 +47,12 @@ await patch('us/national.js', [
   ["async function selectState(wanted, historical = false, postal = '') {", 'clearCandidate();'],
   ['function hide(message) {', 'clearCandidate();'],
   ["invalidAge || invalidAid || noShoppers ? [] : localPlans(plans, area, postal, ages, scenario, +$('tier').value);",
-    `if (family && local.length) {
+    `if (local.length) {
     const grossRows = local;
     showCandidate($('expectedPanel'), false, () => {
       const code = state.value, fips = county.value;
       return {
-        state: code, county: fips, year: yearNow, ages, zip: postal || undefined,
+        state: code, county: fips, year: yearNow, ages, tier: family ? undefined : tier, zip: postal || undefined,
         book: { state: code, base_year: yearNow, counties: { [fips]: [fips, area, fips] },
           catalogs: { [code + '/' + fips]: { year: yearNow, plans } } },
         reference: Object.fromEntries(grossRows.map(r => [r.plan.id, r.premium])),
