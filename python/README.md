@@ -1,20 +1,63 @@
 # BenefitPredict for Python
 
-The [public data reader](library.md) is packaged as `benefitpredict`. Install with
-`pip install benefitpredict` on Python 3.10 or newer. To build from source,
-use uv 0.13.10 from the repository root and install
-it in a fresh virtual environment.
+The [data reader](library.md) supports Python 3.10+. Install the released
+reader with `pip install benefitpredict`. This checkout also contains the
+unreleased **0.2.0 candidate** with an optional local engine.
+Use a separate environment from the repository's ingestion CLI, which
+shares the import name.
+
+## Build and try the local candidate
+
+Use current stable Rust, CPython 3.12, uv 0.13.10 and maturin 1.x.
+Run from the repository root. The Python build stages only allowlisted
+modules, the type marker, documentation and license. The native build
+uses PyO3's CPython 3.10 stable ABI and a separate Cargo lock. The Rust
+dependency tree and compiled policy data stay out of data-only installs.
 
 ```sh
-python3 python/build_library.py
-python3 -m pip install build/python-library/benefitpredict-0.1.0-py3-none-any.whl
+python3.12 -m venv build/python-demo
+. build/python-demo/bin/activate
+python -m pip install 'maturin>=1.9,<2' duckdb
+python python/build_library.py
+python -m pip install --no-index --find-links build/python-library benefitpredict==0.2.0
+python -I -m unittest discover -s tests -p 'test_python*.py'
+(cd engine && maturin build --release --locked --out ../build/python-candidate-dist --interpreter python)
+(cd engine && maturin sdist --out ../build/python-candidate-dist)
+python -m pip install --no-index --find-links build/python-candidate-dist 'benefitpredict[native]==0.2.0'
+python -I -m unittest discover -s tests -p 'test_python*.py'
 ```
 
-The build stages only the reader and procedure vocabulary and produces a
-source distribution and wheel in ignored `build/python-library/`. The root
-project uses the same import name for development and includes the ingestion
-CLI. Keep it in its own environment. For a PyPI release use only the artifacts
-from `python/build_library.py` after owner approval.
+The first test pass skips native-only tests. The second should run them
+all. The two source archives can also be installed together in a clean
+environment with Rust and the declared build dependencies.
+
+```sh
+python -m pip install build/python-library/benefitpredict-0.2.0.tar.gz build/python-candidate-dist/benefitpredict_native-0.2.0.tar.gz
+```
+
+For the [worked example](examples/compare.py), set `BENEFITPREDICT_CACHE`
+to a suitable local data cache. The first command below explicitly fetches
+any missing releases. Skip it for a fully offline run with both states already
+cached. Choose a new output file each time.
+
+```sh
+python -c 'import benefitpredict as bp; bp.download("WA"); bp.download("DC")'
+python -I python/examples/compare.py --output build/comparisons.parquet
+```
+
+The example uses synthetic households and one observed billing unit from
+the pinned release. Revisit its plan ID and practice key when changing
+revisions. It also exercises incomplete inputs, partial evidence in DC,
+income sensitivity and member balances.
+
+## Release boundaries
+
+The existing tag workflow covers only the pure Python package. Keep this
+candidate local. Before a paired release, review the native distribution
+name, permissions, support matrix, wheel portability, source archive,
+policies and matching version pins. Test both installs on each supported
+platform. A separately approved native publication would need to precede
+a reader release advertising the extra.
 
 ## Publishing a release
 

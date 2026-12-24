@@ -1,0 +1,15 @@
+[build-system]
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
+
+[project]
+name = "benefitpredict-native"
+version = "0.2.0"
+description = "Optional local calculation engine for the BenefitPredict Python reader"
+requires-python = ">=3.10"
+license = "MIT"
+
+[tool.maturin]
+bindings = "pyo3"
+manifest-path = "python/Cargo.toml"
+include = [{path = "policies/*.json", format = "sdist"}]

@@ -1,0 +1,641 @@
+"""Local pricing inputs and contract v1 transport. Calculations live in Rust."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+from collections.abc import Iterable, Iterator, Sequence
+from dataclasses import dataclass
+from decimal import Decimal
+from itertools import groupby, islice
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from typing import TYPE_CHECKING, Any
+
+from .records import Assistance, Charge, Plan, Price
+
+if TYPE_CHECKING:
+    from .dataset import Dataset
+
+Money = int | float | Decimal
+Record = dict[str, Any]
+_VERSION = "0.2.0"
+_MAX = 2**53 - 1
+
+
+class EngineError(RuntimeError):
+    """A calculation, version or native binding error. Inspect code for details."""
+
+    def __init__(self, code: str, message: str):
+        self.code = code
+        super().__init__(message)
+
+
+def _cents(dollars: Money | None) -> int | None:
+    if dollars is None:
+        return None
+    if isinstance(dollars, bool) or not isinstance(dollars, (int, float, Decimal)):
+        raise ValueError("Pass a dollar amount as an int, float or Decimal")
+    amount = Decimal(str(dollars))
+    if not amount.is_finite() or amount < 0 or amount.adjusted() > 13:
+        raise ValueError("Expected finite nonnegative dollars in the supported range")
+    if amount.is_zero():
+        return 0
+    if amount.adjusted() < -2:
+        raise ValueError("Amounts must be exact to a cent")
+    n, d = amount.as_integer_ratio()
+    value, remainder = divmod(n * 100, d)
+    if remainder or value > _MAX:
+        raise ValueError("Amounts must be exact to a cent within the supported range")
+    return value
+
+
+def _dollars(cents: int | None) -> Decimal | None:
+    if cents is None:
+        return None
+    if type(cents) is not int or not 0 <= cents <= _MAX:
+        raise EngineError("invalid_response", "Expected nonnegative integer cents")
+    return Decimal(f"{cents}e-2")
+
+
+def _present(**values: Any) -> Record:
+    return {k: v for k, v in values.items() if v is not None}
+
+
+@dataclass(frozen=True)
+class PriorSpending:
+    """Year-to-date member payments and credited deductible amounts in dollars."""
+
+    paid: Money = 0
+    deductible: Money = 0
+    rx_deductible: Money = 0
+    rx_paid: Money = 0
+
+
+@dataclass(frozen=True)
+class Pregnancy:
+    age: int
+    ended: bool = False
+
+
+@dataclass(frozen=True)
+class Household:
+    """Covered ages in claim member order. Income is annual household dollars."""
+
+    county: str
+    ages: Sequence[int]
+    income: Money | None = None
+    months: int = 12
+    size: int | None = None
+    zip_code: str | None = None
+    no_federal: bool = False
+    employer: bool = False
+    medicare_clear: bool = False
+    pregnancies: Sequence[Pregnancy] = ()
+    prior: Sequence[PriorSpending] = ()
+
+    def _wire(self) -> Record:
+        if self.months is None or any(
+            flag is None
+            for flag in (self.employer, self.no_federal, self.medicare_clear)
+        ):
+            raise ValueError("Months and eligibility flags cannot be null")
+        return _present(
+            ages=list(self.ages),
+            income_cents=_cents(self.income),
+            months=self.months,
+            size=self.size,
+            zip_code=self.zip_code,
+            no_federal=self.no_federal,
+            employer=self.employer,
+            medicare_clear=self.medicare_clear,
+            pregnancies=[dict(age=p.age, ended=p.ended) for p in self.pregnancies],
+            prior=[
+                dict(
+                    paid_cents=_cents(p.paid),
+                    deductible_cents=_cents(p.deductible),
+                    rx_deductible_cents=_cents(p.rx_deductible),
+                    rx_paid_cents=_cents(p.rx_paid),
+                )
+                for p in self.prior
+            ]
+            or None,
+        )
+
+
+@dataclass(frozen=True)
+class Claim:
+    """One service in billing order. Supply dollars per occurrence or a practice key."""
+
+    service: str
+    allowed: Money | None = None
+    member: int = 0
+    count: int = 1
+    days: int = 1
+    code: str | None = None
+    provider_id: int | None = None
+    basis: str | None = None
+    role: str | None = None
+    modifier: str | None = None
+
+    def _wire(self) -> Record:
+        if (
+            self.service is None
+            or self.member is None
+            or self.days is None
+            or self.count is None
+        ):
+            raise ValueError("Supply service, member, days and count")
+        if self.code is not None and (
+            not isinstance(self.code, str) or not re.fullmatch("[A-Z0-9]+", self.code)
+        ):
+            raise ValueError(
+                "Supply a billing code as an uppercase alphanumeric string"
+            )
+        if self.code and re.fullmatch("D[0-9]{4}", self.code):
+            raise ValueError(
+                "Dental billing codes are outside the supported vocabulary"
+            )
+        if self.provider_id is not None:
+            if (
+                type(self.provider_id) is not int
+                or self.provider_id < 0
+                or not self.code
+                or self.allowed is not None
+            ):
+                raise ValueError(
+                    "Practice prices require a code, county-scoped provider ID and no allowed override"
+                )
+        elif any(x is not None for x in (self.basis, self.role, self.modifier)):
+            raise ValueError("Practice price filters require a provider ID")
+        return _present(
+            service=self.service,
+            member=self.member,
+            count=self.count,
+            days=self.days,
+            code=self.code,
+            allowed_cents=_cents(self.allowed),
+            provenance=_present(
+                provider_id=self.provider_id,
+                basis=self.basis,
+                role=self.role,
+                modifier=self.modifier,
+            )
+            or None,
+        )
+
+
+@dataclass(frozen=True)
+class Care:
+    """Visit counts for member zero, then unresolved labels, then ordered claims."""
+
+    primary_care: int = 0
+    specialist: int = 0
+    prescriptions: Sequence[str] = ()
+    procedures: Sequence[str] = ()
+    events: Sequence[Claim] = ()
+
+    def _wire(self) -> list[Record]:
+        result = []
+        for service, count in (
+            ("pcp", self.primary_care),
+            ("specialist", self.specialist),
+        ):
+            if type(count) is not int or count < 0:
+                raise ValueError("Visit counts must be nonnegative integers")
+            if count:
+                result.append(Claim(service, count=count)._wire())
+        for labels in (self.procedures, self.prescriptions):
+            if (
+                not isinstance(labels, Sequence)
+                or isinstance(labels, str)
+                or any(not isinstance(s, str) or not s.strip() for s in labels)
+            ):
+                raise ValueError("Supply a sequence of nonempty strings")
+        for name in self.prescriptions:
+            result.append({"service": "prescription", "provenance": {"label": name}})
+        result.extend(Claim("procedure", code=code)._wire() for code in self.procedures)
+        if not isinstance(self.events, Sequence):
+            raise ValueError("Provide an ordered sequence of Claim objects")
+        selected = {
+            event.code for event in self.events if event.provider_id is not None
+        }
+        if any(code in selected for code in self.procedures) or any(
+            event.code in selected
+            and event.provider_id is None
+            and event.allowed is None
+            for event in self.events
+        ):
+            raise ValueError(
+                "Do not mix practice-priced and unresolved uses of the same code"
+            )
+        result.extend(event._wire() for event in self.events)
+        return result
+
+
+@dataclass(frozen=True)
+class Issue:
+    code: str
+    message: str
+
+
+_AMOUNTS = (
+    "gross_monthly",
+    "monthly_premium",
+    "subsidy",
+    "premiums",
+    "care",
+    "annual_cost",
+    "worst_case",
+)
+_KEYS = (
+    "id",
+    "name",
+    "carrier",
+    "metal",
+    "network",
+    "evidence",
+    "year",
+    "state",
+    "county",
+    "revision",
+    "policy_version",
+    "status",
+    "estimated_limits",
+)
+
+
+@dataclass(frozen=True)
+class Estimate:
+    """One offering. Top-level money uses dollars. Nested wire fields retain units."""
+
+    id: str
+    name: str
+    carrier: str
+    metal: str
+    network: str | None
+    evidence: str | None
+    year: int
+    state: str
+    county: str
+    revision: str
+    policy_version: str
+    status: str
+    estimated_limits: bool
+    gross_monthly: Decimal | None
+    monthly_premium: Decimal | None
+    subsidy: Decimal | None
+    premiums: Decimal | None
+    care: Decimal | None
+    annual_cost: Decimal | None
+    worst_case: Decimal | None
+    issues: tuple[Issue, ...]
+    breakdown: list[Charge]
+    assistance: Assistance
+    provenance: Record
+    engine_version: str = _VERSION
+
+    def explain(self) -> str:
+        def money(value: Decimal | None) -> str:
+            return "unknown" if value is None else f"${value:,.2f}"
+
+        lines = [
+            f"{self.name} ({self.id}), {self.state} {self.county}, {self.year} — {self.status}",
+            f"Monthly premium {money(self.gross_monthly)} less assistance {money(self.subsidy)} = {money(self.monthly_premium)}",
+            f"Coverage period premiums {money(self.premiums)} + care {money(self.care)} = {money(self.annual_cost)}",
+            f"Worst case {money(self.worst_case)}"
+            + (" (estimated limits)" if self.estimated_limits else ""),
+            *(f"{item.code}: {item.message}" for item in self.issues),
+            f"Data {self.revision}, policy {self.policy_version}, engine {self.engine_version}",
+        ]
+        return "\n".join(lines)
+
+
+def _quote(value: Record, market: Record) -> Estimate:
+    try:
+        if any(value[k] != market[k] for k in ("revision", "year", "state", "county")):
+            raise ValueError
+        if value["status"] not in ("complete", "incomplete") or (
+            (value["status"] == "complete") != (value["annual_cost_cents"] is not None)
+        ):
+            raise ValueError
+        return Estimate(
+            **{k: value[k] for k in _KEYS},
+            **{k: _dollars(value[k + "_cents"]) for k in _AMOUNTS},
+            issues=tuple(Issue(i["code"], i["message"]) for i in value["issues"]),
+            breakdown=value["breakdown"],
+            assistance=value["assistance"],
+            provenance=value["provenance"],
+        )
+    except (ValueError, TypeError, KeyError) as exc:
+        raise EngineError(
+            "invalid_response", "Malformed or mismatched estimate"
+        ) from exc
+
+
+def execute(request: Record) -> Any:
+    """Execute one local v1 request. Returns the wire result in native units."""
+    try:
+        import benefitpredict_native as native
+    except (ImportError, OSError) as exc:
+        raise EngineError(
+            "missing_native",
+            f"Install benefitpredict-native=={_VERSION} to run calculations",
+        ) from exc
+    if getattr(native, "__version__", None) != _VERSION:
+        raise EngineError(
+            "unsupported_version", "Install matching reader and native versions"
+        )
+    payload = json.dumps(request, allow_nan=False, separators=(",", ":"))
+    try:
+        raw = native.execute_json(payload)
+    except Exception as exc:
+        raise EngineError("native_failure", "Native calculation failed") from exc
+    try:
+        response = json.loads(raw)
+        if (
+            type(response["schema_version"]) is not int
+            or response["schema_version"] != 1
+            or response["engine_version"] != _VERSION
+        ):
+            raise EngineError("unsupported_version", "Incompatible engine response")
+        if ("result" in response) == ("error" in response):
+            raise ValueError
+        if "error" in response:
+            error = response["error"]
+            raise EngineError(error["code"], error["message"])
+        if response["result"] is None:
+            raise ValueError
+        return response["result"]
+    except (TypeError, KeyError, ValueError) as exc:
+        raise EngineError("invalid_response", "Malformed native response") from exc
+
+
+def _prices(dataset: Dataset, county: str, care: Care) -> dict[str, Record]:
+    """Select only unique rows and amounts. Never pick the cheapest component."""
+    networks: dict[str, Record] = {}
+    selections: dict[str, Record] = {}
+    for claim in care.events:
+        if claim.provider_id is None:
+            continue
+        code = claim.code
+        assert code is not None  # validated before lookup
+        selection = claim._wire()["provenance"]
+        if code in selections:
+            if selection != selections[code]:
+                raise ValueError(
+                    "Only one practice price selection per code is supported"
+                )
+            continue
+        selections[code] = selection
+        rows: dict[str, list[Price]] = {}
+        for row in dataset.prices(
+            code, county=county, provider_id=claim.provider_id, basis=claim.basis
+        ):
+            if claim.role is not None and row["role"] != claim.role:
+                continue
+            if claim.modifier is not None and row["modifier"] != claim.modifier:
+                continue
+            if row["network"]:
+                rows.setdefault(row["network"], []).append(row)
+        for network, matches in rows.items():
+            if len(matches) != 1 or len(matches[0]["cents"]) != 1:
+                continue
+            row = matches[0]
+            source = {k: v for k, v in row.items() if v is not None and k != "usd"}
+            if "snapshot" in source:
+                source["snapshot"] = source["snapshot"].isoformat()
+            networks.setdefault(network, {})[code] = {
+                "allowed_cents": row["cents"][0],
+                "provenance": source,
+            }
+    return networks
+
+
+def _plan(row: Plan, prices: dict[str, Record]) -> Record:
+    band = row["premiums"]
+    if row["details"].get("id", row["plan_id"]) != row["plan_id"]:
+        raise ValueError("Plan ID does not match its catalog entry")
+    if row["premiums_by_area"] and not row["rating_area"]:
+        raise ValueError("Supply a ZIP resolving the plan rating area")
+    return {
+        "id": row["plan_id"],
+        **{
+            key: row[key]
+            for key in (
+                "name",
+                "carrier",
+                "metal",
+                "network",
+                "standard",
+                "evidence",
+                "zips",
+                "benefits",
+                "details",
+            )
+        },
+        "premiums_cents": None if band is None else [_cents(value) for value in band],
+        "provenance": {
+            k: row[k]
+            for k in (
+                "catalog",
+                "ordinal",
+                "rating_area",
+                "network_name",
+                "drugs",
+                "design",
+            )
+            if row[k] is not None
+        },
+        "prices": prices.get(row["network"], {}),
+    }
+
+
+def _location(dataset: Dataset, household: Household) -> tuple[str, str | None]:
+    if not isinstance(household.county, str) or not household.county:
+        raise ValueError("Supply a county name or five-digit FIPS string")
+    if household.zip_code is not None and (
+        not isinstance(household.zip_code, str)
+        or not re.fullmatch("[0-9]{5}", household.zip_code)
+    ):
+        raise ValueError("Supply a five-digit ZIP string")
+    return dataset._county_fips(household.county), household.zip_code
+
+
+def _market(
+    dataset: Dataset, location: tuple[str, str | None], care: Care, year: int
+) -> Record:
+    if type(year) is not int:
+        raise ValueError("Supply an integer benefit year")
+    county, zipcode = location
+    events = care._wire()
+    prices = _prices(dataset, county, care)
+    plans = [
+        _plan(row, prices) for row in dataset.plans(county, year=year, zip_code=zipcode)
+    ]
+    if not plans:
+        raise EngineError(
+            "no_plans", "No offerings for the selected county, ZIP and year"
+        )
+    return dict(
+        state=dataset.state,
+        county=county,
+        year=year,
+        revision=dataset.revision,
+        plans=plans,
+        care=events,
+    )
+
+
+def request(
+    dataset: Dataset,
+    household: Household,
+    care: Care | None = None,
+    *,
+    year: int,
+    plan_id: str | None = None,
+) -> Record:
+    """Build an offline v1 ranking or estimate request. Contains private inputs."""
+    market = _market(
+        dataset, _location(dataset, household), Care() if care is None else care, year
+    )
+    market["household"] = household._wire()
+    if plan_id is not None:
+        market["plan_id"] = plan_id
+    return dict(
+        schema_version=1,
+        operation="rank_plans" if plan_id is None else "estimate",
+        input=market,
+    )
+
+
+def _ranked(values: Any, market: Record) -> list[Estimate]:
+    if not isinstance(values, list) or len(values) > len(market["plans"]):
+        raise EngineError("invalid_response", "Unexpected ranking length")
+    quotes = [_quote(v, market) for v in values]
+    if len({q.id for q in quotes}) != len(quotes) or not {q.id for q in quotes} <= {
+        p["id"] for p in market["plans"]
+    }:
+        raise EngineError("invalid_response", "Unexpected plans in ranking")
+    return quotes
+
+
+@dataclass(frozen=True)
+class Comparison:
+    """A single household's quotes in rank order."""
+
+    index: int
+    plans: list[Estimate]
+
+
+class Simulation:
+    """Stream comparisons in input order. Generator inputs can be consumed once."""
+
+    def __init__(
+        self,
+        dataset: Dataset,
+        households: Iterable[Household],
+        care: Care | None,
+        year: int,
+        batch_size: int,
+    ):
+        if type(batch_size) is not int or batch_size <= 0:
+            raise ValueError("Expected positive batch size")
+        self._dataset = dataset
+        self._households = households
+        self._care = Care() if care is None else care
+        self._year = year
+        self._batch_size = batch_size
+
+    def __iter__(self) -> Iterator[Comparison]:
+        index = 0
+        has_practice = any(c.provider_id is not None for c in self._care.events)
+        first_county = None
+        for location, group in groupby(
+            self._households, key=lambda h: _location(self._dataset, h)
+        ):
+            first_county = first_county or location[0]
+            if has_practice and location[0] != first_county:
+                raise ValueError(
+                    "County-scoped provider IDs require separate simulations per county"
+                )
+            market = _market(self._dataset, location, self._care, self._year)
+            while chunk := list(islice(group, self._batch_size)):
+                values = execute(
+                    dict(
+                        schema_version=1,
+                        operation="simulate",
+                        input=dict(market, households=[h._wire() for h in chunk]),
+                    )
+                )
+                if not isinstance(values, list) or len(values) != len(chunk):
+                    raise EngineError(
+                        "invalid_response", "Unexpected simulation length"
+                    )
+                for quotes in values:
+                    yield Comparison(index, _ranked(quotes, market))
+                    index += 1
+
+    def records(self) -> Iterator[Record]:
+        """Flat results without household inputs or detailed claims."""
+        for comparison in self:
+            for rank, plan in enumerate(comparison.plans, 1):
+                yield dict(
+                    household_index=comparison.index,
+                    rank=rank,
+                    **{
+                        key: getattr(plan, key)
+                        for key in (*_KEYS, *_AMOUNTS, "engine_version")
+                    },
+                    issue_codes=[i.code for i in plan.issues],
+                )
+
+    def to_pandas(self):
+        import pandas
+
+        return pandas.DataFrame.from_records(self.records())
+
+    def to_arrow(self):
+        import pyarrow
+
+        return pyarrow.Table.from_pylist(list(self.records()))
+
+    def to_polars(self):
+        import polars
+
+        return polars.from_dicts(list(self.records()), infer_schema_length=None)
+
+    def to_parquet(self, path: str | Path) -> None:
+        """Export a local, new Parquet file with nullable DECIMAL dollar amounts."""
+        import duckdb
+
+        target = Path(path).absolute()
+        if target.exists():
+            raise FileExistsError(target)
+        columns = {
+            "household_index": "BIGINT",
+            "rank": "BIGINT",
+            **{key: "VARCHAR" for key in _KEYS},
+            "year": "INTEGER",
+            "estimated_limits": "BOOLEAN",
+            **{key: "DECIMAL(18,2)" for key in _AMOUNTS},
+            "engine_version": "VARCHAR",
+            "issue_codes": "VARCHAR[]",
+        }
+        with TemporaryDirectory(dir=target.parent) as folder:
+            lines = Path(folder) / "rows.jsonl"
+            output = Path(folder) / "result.parquet"
+            with lines.open("w", encoding="utf-8") as stream:
+                for row in self.records():
+                    stream.write(json.dumps(row, default=str) + "\n")
+            with duckdb.connect(
+                config={
+                    "autoinstall_known_extensions": False,
+                    "autoload_known_extensions": False,
+                }
+            ) as db:
+                db.read_json(
+                    str(lines), columns=columns, format="newline_delimited"
+                ).to_parquet(str(output))
+            os.link(output, target)

@@ -1,0 +1,229 @@
+"""Candidate SDK tests. All fixtures are synthetic and offline."""
+
+import importlib.util
+import json
+import sys
+import tempfile
+import unittest
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import duckdb
+
+import benefitpredict as bp
+
+NATIVE = importlib.util.find_spec("benefitpredict_native") is not None
+BUILD = Path(__file__).resolve().parents[1] / "build"
+
+
+class PricingTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        BUILD.mkdir(exist_ok=True)
+        folder = tempfile.TemporaryDirectory(dir=BUILD)
+        cls.addClassCleanup(folder.cleanup)
+        cls.wa = bp.Dataset(Path(folder.name) / "WA")
+        cls.al = bp.Dataset(Path(folder.name) / "AL")
+        cls.wa.path.mkdir()
+        cls.al.path.mkdir()
+
+        def write(dataset, table, query):
+            with duckdb.connect() as db:
+                db.execute(
+                    f"COPY ({query}) TO ? (FORMAT PARQUET)",
+                    [str(dataset.path / f"{table}.parquet")],
+                )
+
+        write(
+            cls.wa,
+            "plans",
+            """SELECT 'King' county,'n' network,2027 AS year,
+            p AS plan_id, p AS name,'x' carrier, 'Gold' metal, [rate::DOUBLE] premiums,
+            '{"deductible":500,"oop_max":8000,"rules":{"pcp":{"copay":15,"ded":false}}}' benefits_json,
+            '{}' details_json FROM (VALUES ('a',100.01),('b',101.23)) t(p,rate)""",
+        )
+        write(
+            cls.wa,
+            "providers",
+            """SELECT 'King' county,0 provider_id,'Office' provider,
+             ['n'] referral_networks""",
+        )
+        write(
+            cls.wa,
+            "prices",
+            """SELECT 'King' county,'n' network,0 provider_id,
+              '99213' code,'primary' AS role,'' modifier,'verified' link,
+              DATE '2026-10-01' AS snapshot,basis,cents FROM
+              (VALUES ('negotiated',[12345]),('derived',[200,300])) t(basis,cents)""",
+        )
+        write(
+            cls.al,
+            "plans",
+            """SELECT '01001' county,'n' network,2027 AS year,
+            'q' plan_id, 'N' AS name,'x' carrier, 'Bronze' metal,
+            'book' AS catalog,1 AS ordinal,'exact' evidence""",
+        )
+        write(
+            cls.al,
+            "catalog",
+            """SELECT 'book' AS catalog,1 AS ordinal,2027 AS year,
+              'q' plan_id,'{"id":"q","rates":{"1":[10001],"2":[500]},"zips":["01234"]}' plan_json""",
+        )
+        (cls.al.path / "counties.json").write_text(
+            '{"counties":{"01001":["Autauga County","2"]},"catalogs":{"book":{"areas":{"012":"1"}}}}'
+        )
+        cls.household = bp.Household("King", [34])
+
+    def test_request(self):
+        h = bp.Household(
+            "King County",
+            [36],
+            income=0,
+            prior=[bp.PriorSpending(paid=Decimal("0.03"))],
+        )
+        care = bp.Care(
+            primary_care=1,
+            procedures=["73721"],
+            prescriptions=["metformin"],
+            events=[bp.Claim("lab", 0)],
+        )
+        data = bp.request(self.wa, h, care, year=2027, plan_id="a")["input"]
+        self.assertEqual(data["county"], "53033")
+        self.assertEqual(data["household"]["income_cents"], 0)
+        self.assertEqual(data["household"]["prior"][0]["paid_cents"], 3)
+        self.assertEqual(len(data["plans"]), 2)
+        self.assertEqual(
+            sorted(p["premiums_cents"] for p in data["plans"]), [[10001], [10123]]
+        )
+        self.assertTrue(all("allowed_cents" not in c for c in data["care"][:3]))
+        self.assertEqual(data["care"][3]["allowed_cents"], 0)
+        self.assertEqual(json.loads(json.dumps(data)), data)
+
+    def test_preserve_national_identifiers(self):
+        h = bp.Household("01001", [36], zip_code="01234")
+        data = bp.request(self.al, h, year=2027)["input"]
+        self.assertEqual(data["county"], "01001")
+        p = data["plans"][0]
+        self.assertEqual(p["premiums_cents"], [10001])
+        self.assertEqual(
+            p["provenance"], dict(rating_area="1", ordinal=1, catalog="book")
+        )
+        self.assertEqual(p["zips"], ["01234"])
+        with self.assertRaises(bp.EngineError):
+            bp.request(
+                self.al, bp.Household("01001", [36], zip_code="01235"), year=2027
+            )
+
+    def test_practice(self):
+        def prices(basis):
+            event = bp.Claim("pcp", code="99213", provider_id=0, basis=basis)
+            care = bp.Care(events=[event])
+            data = bp.request(self.wa, self.household, care, year=2027)["input"]
+            return data["plans"][0]["prices"]
+
+        self.assertEqual(prices(None), {})
+        self.assertEqual(prices("derived"), {})
+        value = prices("negotiated")["99213"]
+        self.assertEqual(value["allowed_cents"], 12345)
+        source = value["provenance"]
+        self.assertEqual(source["snapshot"], date(2026, 10, 1).isoformat())
+        self.assertTrue(source["referral"])
+        self.assertEqual(source["evidence"], "verified")
+        self.assertEqual(source["county"], "53033")
+
+    def test_bad_money(self):
+        for amount in (-1, Decimal("0.001"), float("nan"), True, 10**18):
+            with self.subTest(amount=amount), self.assertRaises(ValueError):
+                bp.request(
+                    self.wa,
+                    self.household,
+                    bp.Care(events=[bp.Claim("pcp", amount)]),
+                    year=2027,
+                )
+
+    def test_native_absent(self):
+        with patch.dict(sys.modules, benefitpredict_native=None):
+            self.assertEqual(len(list(self.wa.plans())), 2)
+            with self.assertRaises(bp.EngineError) as caught:
+                self.wa.rank_plans(self.household, year=2027)
+        self.assertEqual(caught.exception.code, "missing_native")
+
+    def test_binding_failures(self):
+        def crash(_):
+            raise RuntimeError("native failure")
+
+        for fn, code in [
+            (crash, "native_failure"),
+            (lambda _: "{", "invalid_response"),
+            (lambda _: '{"schema_version":2,"result":0}', "unsupported_version"),
+            (
+                lambda _: '{"schema_version":1,"engine_version":"0.2.0","result":null}',
+                "invalid_response",
+            ),
+        ]:
+            native = SimpleNamespace(execute_json=fn, __version__=bp.__version__)
+            with (
+                patch.dict(sys.modules, benefitpredict_native=native),
+                self.assertRaises(bp.EngineError) as caught,
+            ):
+                bp.execute({})
+            self.assertEqual(caught.exception.code, code)
+
+    @unittest.skipUnless(NATIVE, "Optional native wheel required")
+    def test_native_estimates(self):
+        care = bp.Care(
+            events=[bp.Claim("pcp", code="99213", provider_id=0, basis="negotiated")]
+        )
+        quotes = self.wa.rank_plans(self.household, care, year=2027)
+        quote = self.wa.estimate("a", self.household, care, year=2027)
+        self.assertEqual(quote, quotes[0])
+        self.assertEqual(quote.care, Decimal("15.00"))
+        self.assertEqual(quote.annual_cost, Decimal("1215.12"))
+        self.assertTrue(quote.breakdown[0]["provenance"]["referral"])
+        self.assertIn("$1,215.12", quote.explain())
+        unknown = self.wa.estimate(
+            "a", self.household, bp.Care(primary_care=1), year=2027
+        )
+        self.assertIsNone(unknown.annual_cost)
+        self.assertEqual(unknown.issues[0].code, "missing_price")
+        with self.assertRaises(bp.EngineError) as caught:
+            self.wa.rank_plans(bp.Household("King", [34], months=0), year=2027)
+        self.assertEqual(caught.exception.code, "invalid_input")
+
+    @unittest.skipUnless(NATIVE, "Optional native wheel required")
+    def test_simulate(self):
+        houses = [self.household, bp.Household("53033", [50], months=1), self.household]
+        sim = self.wa.simulate(houses, year=2027, batch_size=2)
+        self.assertEqual(
+            [c.plans for c in sim], [self.wa.rank_plans(h, year=2027) for h in houses]
+        )
+        with tempfile.TemporaryDirectory(dir=BUILD) as folder:
+            path = Path(folder) / "out.parquet"
+            sim.to_parquet(path)
+            with self.assertRaises(FileExistsError):
+                sim.to_parquet(path)
+            with duckdb.connect() as db:
+                table = db.read_parquet(str(path))
+                self.assertEqual(table.count("*").fetchall()[0][0], 6)
+                self.assertNotIn("income", table.columns)
+                self.assertEqual(
+                    table.filter("household_index = 1 and rank = 1")
+                    .project("annual_cost")
+                    .fetchall()[0],
+                    (Decimal("100.01"),),
+                )
+
+    @unittest.skipUnless(NATIVE, "Optional native wheel required")
+    def test_contract(self):
+        req = dict(
+            schema_version=1,
+            operation="annual_total",
+            input=dict(monthly_cents=0, care_cents=0, months=1),
+        )
+        self.assertEqual(bp.execute(req), {"total_cents": 0})
+        with self.assertRaises(bp.EngineError) as caught:
+            bp.execute(dict(req, schema_version=2))
+        self.assertEqual(caught.exception.code, "unsupported_version")

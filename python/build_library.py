@@ -8,7 +8,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "build" / "python-library"
-MODULES = ("__init__.py", "dataset.py", "downloads.py", "procedure_vocab.py")
+MODULES = (
+    "__init__.py",
+    "dataset.py",
+    "downloads.py",
+    "procedure_vocab.py",
+    "pricing.py",
+    "records.py",
+)
 
 
 def main():

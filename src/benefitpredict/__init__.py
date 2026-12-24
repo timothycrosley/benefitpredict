@@ -2,13 +2,45 @@
 
 from .dataset import Dataset
 from .downloads import REVISION, STATES, cached_states, download, load
+from .pricing import (
+    Care,
+    Claim,
+    Comparison,
+    EngineError,
+    Estimate,
+    Household,
+    Issue,
+    Pregnancy,
+    PriorSpending,
+    Simulation,
+    execute,
+    request,
+)
 from .procedure_vocab import get_procedure, search_procedures
+from .records import Assistance, Charge, Plan, Price, Provider
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 __all__ = [
     "REVISION",
     "STATES",
     "Dataset",
+    "Plan",
+    "Provider",
+    "Price",
+    "Assistance",
+    "Charge",
+    "Care",
+    "Claim",
+    "Comparison",
+    "EngineError",
+    "Estimate",
+    "Household",
+    "Issue",
+    "Pregnancy",
+    "PriorSpending",
+    "Simulation",
+    "execute",
+    "request",
     "__version__",
     "cached_states",
     "download",

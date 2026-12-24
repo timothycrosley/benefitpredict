@@ -120,3 +120,93 @@ See the [dataset guide](https://huggingface.co/datasets/benefitpredict/rates)
 for coverage, sources and attribution. BenefitPredict labels and data structure
 are CC BY 4.0. Underlying materials retain their source terms. CPT is a
 registered trademark of the American Medical Association.
+
+## Experimental local estimates in 0.2.0
+
+These APIs require the **local candidate** and its matching optional native wheel.
+See the checkout's `python/README.md` for build instructions. The released
+0.1.0 reader and data-only installations can continue querying as before.
+Install dependencies and fetch the public market separately from calculations.
+Use `load` for offline work. The example uses synthetic allowed amounts per
+occurrence in dollars, with the order and member indices supplied by the caller.
+
+```python
+import benefitpredict as bp
+
+wa = bp.load("WA")
+household = bp.Household(county="King", income=85000, ages=[34, 36, 5])
+care = bp.Care(events=[
+    bp.Claim("pcp", allowed=150, count=4),
+    bp.Claim("specialist", allowed=240, member=1, count=2),
+])
+plans = wa.rank_plans(household, care, year=2027)
+for plan in plans[:5]:
+    print(plan.name, plan.status, plan.monthly_premium, plan.annual_cost, plan.subsidy)
+estimate = wa.estimate(plans[0].id, household, care, year=2027)
+print(estimate.explain())
+print(estimate.assistance, estimate.breakdown)
+results = wa.simulate([household], care, year=2027)
+results.to_parquet("results.parquet")
+```
+
+### Inputs and results
+
+- `Household(county, ages, income=None, months=12, size=None, zip_code=None,
+  no_federal=False, employer=False, medicare_clear=False, pregnancies=(), prior=())`
+  takes a county name or FIPS, covered ages, optional annual income,
+  coverage months and optional tax household size. Omit income for gross
+  premiums. Zero is an explicit income. Supply a five-digit ZIP string where
+  required. Use `Pregnancy(age, ended=False)` for pregnancy screening.
+  Supply one `PriorSpending(paid=0, deductible=0, rx_deductible=0, rx_paid=0)`
+  per member when modeling prior spending. Split medical and pharmacy
+  payments without double counting. Leave prior empty to start at zero.
+- `Claim(service, allowed=None, member=0, count=1, days=1, code=None,
+  provider_id=None, basis=None, role=None, modifier=None)` uses zero-based
+  member indices. Pass dollar amounts as integers, Decimal values or floats
+  with exact cent precision. Prefer `Decimal("15.30")` for computed inputs.
+  Services include `pcp`, `specialist`, `imaging`, `lab` and `rx_generic`.
+  The service determines which rule to look up. Model each known billing
+  component once in order. Claims require evidence for the applicable benefit.
+- For a local practice, supply a code string and county-scoped provider ID in
+  place of `allowed`. Select basis, role and modifier from a `prices()` row.
+  Only one matching row and one amount per network qualify. Use one selection
+  per code. Check the source date, scope, referral flag and link in the
+  charge's provenance and the plan's evidence separately. See
+  `python/examples/compare.py` for an example. A single billing unit may
+  capture only part of a visit.
+- `Care(primary_care=4, specialist=2, prescriptions=["metformin"],
+  procedures=["73721"])` represents unresolved care. Counts apply to member
+  zero, then drug labels and codes precede explicit `events`. Bare labels and
+  counts lack verified prices. The engine can stop at the first unresolved
+  claim. A partial breakdown is never a complete care total.
+- `rank_plans` returns eligible `Estimate` objects with complete totals first.
+  `estimate` selects a single ID after assistance considers local offerings.
+  Inspect `status`, `issues`, `assistance`, `breakdown` and `explain()`.
+  Monetary attributes are nullable Decimal dollars. `subsidy` is monthly.
+  `premiums`, `care` and `annual_cost` cover the modeled period, even for
+  partial years. `worst_case` depends on known spending limits. Check
+  `estimated_limits` before relying on family limits. Nested fields ending
+  in `_cents` keep integer cents. Each quote carries dataset revision,
+  policy version and engine version.
+- Assistance is a screening estimate with limited year and market coverage.
+  Washington Parquet tables omit alternate reduced Silver schedules.
+  Unsupported policies, missing premiums, unresolved prices and unsupported
+  rules can leave totals unknown (`None`). Verify coverage, participation,
+  eligibility and actual costs with the insurer or exchange.
+- `simulate(households, care, year=..., batch_size=32)` lazily yields
+  `Comparison(index, plans)` in input order. Group adjacent households by
+  county and ZIP to reuse loaded plans. Use one county for practice claims.
+  Iterating again recalculates results and requires reusable inputs.
+  `records()` yields one flat dictionary per ranked offering.
+  `to_pandas()`, `to_polars()` and `to_arrow()` materialize all rows and
+  require the respective optional libraries (pandas, polars, pyarrow).
+  `to_parquet(path)` uses DuckDB and temporary files in the local destination
+  directory. It preserves nulls and exact dollar columns and refuses to
+  overwrite a file. Treat outputs as sensitive.
+- `bp.request(dataset, household, care, year=..., plan_id=None)` prepares
+  a private contract v1 dictionary offline. `bp.execute(request)` calls the
+  local engine and returns the unwrapped wire result. Never log, share or
+  upload these requests. Native calculations release the GIL. Invalid local
+  selections or amounts raise `ValueError`. Inspect `bp.EngineError.code`
+  for problems including `missing_native`, `invalid_input`, `missing_zip`,
+  `no_plans`, `unsupported_version`, `native_failure` or `invalid_response`.

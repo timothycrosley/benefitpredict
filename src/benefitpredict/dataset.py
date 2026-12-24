@@ -2,11 +2,14 @@
 
 import json
 import re
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from decimal import Decimal
 from functools import cached_property
 from pathlib import Path
 from typing import Any
+
+from . import pricing
+from .records import Plan, Price, Provider
 
 Row = dict[str, Any]
 
@@ -149,7 +152,7 @@ class Dataset:
         self._market()
         return self._names.copy()
 
-    def _county(self, county):
+    def _county_fips(self, county):
         self._market()
         if county is None:
             return None
@@ -165,6 +168,12 @@ class Dataset:
                     f"Unknown or ambiguous county {county!r}. See counties() for valid keys."
                 )
             county = matches[0]
+        return county
+
+    def _county(self, county):
+        county = self._county_fips(county)
+        if county is None:
+            return None
         return (
             self._names[county].removesuffix(" County")
             if self.state == "WA"
@@ -189,7 +198,7 @@ class Dataset:
         plan_id: str | None = None,
         carrier: str | None = None,
         zip_code: str | None = None,
-    ) -> Iterator[Row]:
+    ) -> Iterator[Plan]:
         """Yield offerings with decoded catalog terms, including unpriced plans."""
         if zip_code is not None and (
             county is None or not re.fullmatch("[0-9]{5}", zip_code)
@@ -244,7 +253,7 @@ class Dataset:
 
     def providers(
         self, county: str | None = None, *, city: str | None = None
-    ) -> Iterator[Row]:
+    ) -> Iterator[Provider]:
         """Yield practices, including the county-scoped provider identifier."""
         return self._market_rows(
             "SELECT * FROM providers",
@@ -263,7 +272,7 @@ class Dataset:
         basis: str | None = None,
         provider_id: int | None = None,
         evidence: str | None = None,
-    ) -> Iterator[Row]:
+    ) -> Iterator[Price]:
         """Yield practice prices. Plan filters return one result per matching offering."""
         if not isinstance(code, str) or not code.strip():
             raise ValueError(
@@ -323,3 +332,42 @@ class Dataset:
             {"state": state.upper() if state else None},
         ):
             yield json.loads(row["directory"])
+
+    def rank_plans(
+        self,
+        household: pricing.Household,
+        care: pricing.Care | None = None,
+        *,
+        year: int,
+    ) -> list[pricing.Estimate]:
+        """Rank all offerings locally, keeping incomplete quotes visible."""
+        req = pricing.request(self, household, care, year=year)
+        return pricing._ranked(pricing.execute(req), req["input"])
+
+    def estimate(
+        self,
+        plan_id: str,
+        household: pricing.Household,
+        care: pricing.Care | None = None,
+        *,
+        year: int,
+    ) -> pricing.Estimate:
+        """Estimate one plan using the entire county for benchmark selection."""
+        if not isinstance(plan_id, str) or not plan_id:
+            raise ValueError("Supply a nonempty plan ID")
+        req = pricing.request(self, household, care, year=year, plan_id=plan_id)
+        quote = pricing._quote(pricing.execute(req), req["input"])
+        if quote.id != plan_id:
+            raise pricing.EngineError("invalid_response", "Mismatched plan ID")
+        return quote
+
+    def simulate(
+        self,
+        households: Iterable[pricing.Household],
+        care: pricing.Care | None = None,
+        *,
+        year: int,
+        batch_size: int = 32,
+    ) -> pricing.Simulation:
+        """Lazily compare households sharing one billing sequence."""
+        return pricing.Simulation(self, households, care, year, batch_size)

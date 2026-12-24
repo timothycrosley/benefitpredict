@@ -1,0 +1,16 @@
+[workspace]
+
+[package]
+name = "benefitpredict-native"
+version = "0.2.0"
+edition = "2021"
+publish = false
+license = "MIT"
+
+[lib]
+name = "benefitpredict_native"
+crate-type = ["cdylib"]
+
+[dependencies]
+benefitpredict-contract = { path = "../contract" }
+pyo3 = { version = "0.27", features = ["abi3-py310", "extension-module"] }
