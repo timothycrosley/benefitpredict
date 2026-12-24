@@ -15,6 +15,15 @@ project uses the same import name for development and includes the ingestion
 CLI. Keep it in its own environment. For a PyPI release use only the artifacts
 from `python/build_library.py` after owner approval.
 
+## Publishing a release
+
+After owner approval and pre-merge verification, tag the reviewed commit on
+`main` with `python-v` followed by the package version, such as `python-v0.1.0`.
+Pushing that tag triggers [the release workflow](../.github/workflows/publish-python.yml).
+It checks the installed reader against the tag, runs the library tests and
+publishes the wheel and source archive through the `pypi` environment using
+Trusted Publishing. An ordinary push to `main` leaves PyPI unchanged.
+
 ## Older BenefitPredict Rates snapshot
 
 Query a frozen snapshot of county rate summaries and local billing group prices offline.

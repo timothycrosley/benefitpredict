@@ -1,0 +1,59 @@
+name: Publish Python library
+
+on:
+  push:
+    tags: ["python-v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require a commit on main
+        run: git merge-base --is-ancestor HEAD origin/main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.13.10"
+      - name: Build and test the installed public reader
+        run: |
+          python3 python/build_library.py
+          python3 -m pip install build/python-library/*.whl
+          python3 -I - <<'PY'
+          import os
+          from importlib.metadata import version
+          import benefitpredict
+
+          release = version("benefitpredict")
+          if release != benefitpredict.__version__ or os.environ["GITHUB_REF_NAME"] != f"python-v{release}":
+              raise SystemExit("Tag, wheel and reader versions must agree")
+          PY
+          python3 -I -m unittest discover -s tests -p test_python_library.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: python-library
+          path: |
+            build/python-library/*.whl
+            build/python-library/*.tar.gz
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-library
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
