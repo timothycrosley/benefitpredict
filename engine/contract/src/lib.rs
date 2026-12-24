@@ -1,5 +1,8 @@
 //! Portable v1 engine facade. Keep transports and catalog fetching outside this crate.
 #![forbid(unsafe_code)]
+pub mod assistance;
+mod care;
+mod rank;
 
 use benefitpredict_core::{
     annual_total, cost_share, premium_for, Benefit, Cents, Claim, Deductible,
@@ -126,6 +129,7 @@ fn dispatch(req: Request) -> Result<Value> {
         return Err(issue("unsupported_version", "Expected schema version 1"));
     }
     match req.operation.as_str() {
+        "estimate" | "rank_plans" | "simulate" => rank::execute(&req.operation, req.input),
         "cost_share" => share(decode(req.input)?),
         "premium_for" => {
             let p: PremiumInput = decode(req.input)?;

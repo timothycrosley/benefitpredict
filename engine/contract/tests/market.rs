@@ -1,0 +1,108 @@
+use benefitpredict_contract::execute_json;
+use serde_json::{json, Value};
+
+fn call(op: &str, input: &Value) -> Value {
+    let req = json!({"schema_version":1,"operation":op,"input":input}).to_string();
+    let response = execute_json(&req);
+    assert_eq!(response, execute_json(&req));
+    serde_json::from_str(&response).unwrap()
+}
+
+fn market() -> Value {
+    json!({"state":"WA","county":"53033","revision":"fixture-v1","year":2027,
+ "household":{"ages":[45,10],"months":2},
+ "plans":[{"id":"a","name":"One","metal":"Gold","carrier":"Example",
+ "premiums_cents":vec![10000;51],"details":{},"benefits":{
+ "deductible":100,"oop_max":250,"rx_deductible":10,
+ "family":{"deductible":150,"oop":300,"rxDeductible":15},
+ "rules":{"pcp":{"ded":true,"coins":0.2},"rx1":{"ded":true,"copay":5}},
+ "first":[{"rows":["pcp"],"count":1,"copay":0}]}}],
+ "care":[{"service":"pcp","count":2,"allowed_cents":20000},
+ {"service":"pcp","member":1,"count":2,"allowed_cents":20000},
+ {"service":"rx_generic","allowed_cents":5000}]})
+}
+#[test]
+fn embedded_and_ordered() {
+    let mut m = market();
+    let result = call("rank_plans", &m);
+    let q = &result["result"][0];
+    assert_eq!(q["annual_cost_cents"], 61500, "{q}");
+    assert_eq!(q["worst_case_cents"], 70000);
+    let parts = &q["breakdown"];
+    assert_eq!(parts[1]["owe_cents"], 12000);
+    assert_eq!(parts[3]["owe_cents"], 8000);
+    assert_eq!(parts[4]["payment"]["deductible_cents"], 1000);
+    assert_eq!(
+        parts[4]["family_remaining"]["deductible_cents"],
+        json!([0, 500])
+    );
+    m["plan_id"] = json!("a");
+    assert_eq!(&call("estimate", &m)["result"], q);
+}
+#[test]
+fn missing_is_not_zero() {
+    let mut m = market();
+    m["care"] = json!([{"service":"pcp"}]);
+    let result = call("rank_plans", &m);
+    let q = &result["result"][0];
+    assert!(q["annual_cost_cents"].is_null());
+    assert_eq!(q["issues"][0]["code"], "missing_price");
+    m["plans"][0]["prices"] = json!({"pcp":{"allowed_cents":0,"provenance":{"basis":"fixture"}}});
+    let result = call("rank_plans", &m);
+    assert_eq!(result["result"][0]["care_cents"], 0);
+    assert_eq!(
+        result["result"][0]["breakdown"][0]["provenance"]["basis"],
+        "fixture"
+    );
+}
+#[test]
+fn national_caps_and_prior() {
+    let mut m = market();
+    m["state"] = json!("AL");
+    m["county"] = json!("01001");
+    m["household"] = json!({"ages":[31],"prior":[{"deductible_cents":1000,"paid_cents":1500}]});
+    m["plans"][0]["details"] =
+        json!({"ded":[50,0],"max":[200,100],"annualCopayCaps":{"Specialist":15}});
+    m["plans"][0]["benefits"] = json!({"Specialist":"25% up to $10 after deductible","Generic drugs":"20% after deductible with $5 total cap"});
+    m["care"] = json!([{"service":"specialist","count":2,"allowed_cents":10000},{"service":"rx_generic","allowed_cents":5000}]);
+    let result = call("rank_plans", &m);
+    let q = &result["result"][0];
+    assert_eq!(q["care_cents"], 6000, "{q}");
+    assert_eq!(
+        q["breakdown"][2]["member_remaining"]["room_cents"],
+        json!([13000, 9500])
+    );
+    assert_eq!(q["worst_case_cents"], 148500);
+}
+#[test]
+fn filter_and_batch() {
+    let mut m = market();
+    m["care"] = json!([]);
+    let mut cat = m["plans"][0].clone();
+    cat["metal"] = json!("Catastrophic");
+    cat["id"] = json!("0");
+    cat["zips"] = json!(["98101"]);
+    m["plans"].as_array_mut().unwrap().push(cat);
+    assert_eq!(call("rank_plans", &m)["error"]["code"], "missing_zip");
+    m.as_object_mut().unwrap().remove("household");
+    m["households"] = json!([{"ages":[29],"zip_code":"98101"},{"ages":[30],"zip_code":"98101"},{"ages":[29],"zip_code":"98102"}]);
+    let result = call("simulate", &m);
+    assert_eq!(result["result"][0][0]["id"], "0");
+    assert_eq!(result["result"][1][0]["id"], "a");
+    assert_eq!(result["result"][2][0]["id"], "a");
+}
+#[test]
+fn reject_bad_inputs() {
+    for (path, x) in [
+        ("/county", json!("01001")),
+        ("/year", json!(2028)),
+        ("/plans/0/premiums_cents/3", json!(-1)),
+        ("/care/1/member", json!(2)),
+        ("/household/months", json!(0)),
+        ("/household/ages/0", json!(121)),
+    ] {
+        let mut m = market();
+        *m.pointer_mut(path).unwrap() = x;
+        assert!(call("rank_plans", &m)["error"].is_object(), "{path}")
+    }
+}
