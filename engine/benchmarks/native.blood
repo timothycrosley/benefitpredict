@@ -1,0 +1,71 @@
+namespace benefitpredict
+
+priv fn report(label: str, n: u64, start: u64, sum: u64)
+    needs { std.sys.Clock, std.sys.Stdio } fails { std.sys.IoError } {
+    let ns = std.sys.Clock.now() - start
+    std.sys.Stdio.write_out("$label $n $ns $sum\n")?
+}
+
+priv fn splits(label: str, claims: [Claim], n: u64)
+    needs { std.sys.Clock, std.sys.Stdio } fails { std.sys.IoError } {
+    let sum: u64 = 0
+    let start = std.sys.Clock.now()
+    for i in 0..n {
+        let .Some(payment) = cost_share(claims[i % 4096], i % 17003, i % 65003) else { return }
+        sum += payment.owe
+    }
+    report(label, n, start, sum)?
+}
+
+pub fn main() needs { std.sys.Clock, std.sys.Stdio } fails { std.sys.IoError } {
+    let copays: Vec<Claim> = []
+    let coins: Vec<Claim> = []
+    let mixed: Vec<Claim> = []
+    for i in 0..4096 {
+        let amount = (i * 7919) % 120001
+        let bucket: Deductible = if i % 3 == 0 { .Waived } else { .Medical }
+        let flat = Claim { allowed: amount, deductible: bucket, benefit: .Copay(1500 + i, 2) }
+        let rate = Claim { allowed: amount, deductible: bucket, benefit: .Coinsurance(0.20) }
+        copays.push(flat)
+        coins.push(rate)
+        mixed.push(if i % 2 == 0 { flat } else { rate })
+    }
+    let n: u64 = 2000000
+    splits("copay", copays, n)?
+    splits("coinsurance", coins, n)?
+    splits("mixed", mixed, n)?
+
+    let band: Vec<Option<u64>> = []
+    for i in 0..51 { band.push(.Some(18000 + 931 * i)) }
+    let sum: u64 = 0
+    let start = std.sys.Clock.now()
+    for i in 0..n {
+        let ages: [u8; 6] = [(21 + i % 44).to_u8(), 36, 8, 12, 16, (i % 21).to_u8()]
+        let .Some(rate) = premium_for(band, ages, 0) else { return }
+        sum += rate
+    }
+    report("family", n, start, sum)?
+
+    let households: Vec<[u8; 6]> = []
+    for i in 0..4096 {
+        households.push([(21 + (i * 13) % 44).to_u8(), (21 + (i * 17) % 43).to_u8(),
+            (i % 21).to_u8(), ((i * 7) % 19).to_u8(), ((i * 11) % 21).to_u8(), ((i * 5) % 18).to_u8()])
+    }
+    sum = 0
+    start = std.sys.Clock.now()
+    for i in 0..n {
+        let .Some(rate) = premium_for(band, households[i % 4096], 0) else { return }
+        sum += rate
+    }
+    report("varied", n, start, sum)?
+
+    let year = PlanYear { medical: 150000, pharmacy: .None, room: 450000 }
+    sum = 0
+    start = std.sys.Clock.now()
+    for i in 0..250000 {
+        let offset = (i % 512) * 8
+        let .Some(quote) = estimate(year, 35000 + i % 1000, 12, mixed[offset..offset + 8]) else { return }
+        sum += quote.total
+    }
+    report("year", 250000, start, sum)?
+}

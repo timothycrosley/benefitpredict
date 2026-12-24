@@ -1,16 +1,7 @@
 <div class="data-invite data-tools" id="pricing-sdk">
   <div>
-    <h3>Compare plans in your own code</h3>
-    <p>This local preview uses one Rust calculator for Python, JavaScript and TypeScript. The experimental packages are available from this checkout only. The published Python package above provides data access.</p>
-    <p>With the candidate Python wheels installed and Washington already downloaded, compare full premiums and a visit with a $150 allowed amount.</p>
-    <pre tabindex="0" role="region" aria-label="Experimental local pricing example"><code>import benefitpredict as bp
-
-wa = bp.load("WA")
-home = bp.Household(county="King", ages=[34])
-care = bp.Care(events=[bp.Claim("pcp", allowed=150)])
-plans = wa.rank_plans(home, care, year=2027)
-for plan in plans[:3]:
-    print(plan.name, plan.annual_cost)</code></pre>
-    <p>Missing inputs can leave a total unknown. Check the explanation before comparing plans. A network match alone does not confirm provider participation.</p>
+    <h3>Experimental Rust plan comparison</h3>
+    <p>In this local preview, open a county calculator and expand Experimental Rust plan comparison to compare results in WebAssembly.</p>
   </div>
+  <a class="dataset-link" href="./python/#native">Try native pricing in Python →</a>
 </div>

@@ -48,3 +48,49 @@ Both measurements include Python result construction and call counters.
 Other tests were running concurrently. The savings depend on repeated
 locations and do not change the JSON protocol or the single-offering
 measurements above.
+
+## Native Blood vs Rust pricing
+
+On Linux with Blood 0.0.22, Clang 16+, Rust, Python 3 and taskset installed,
+run from the repository root on an idle system. Pick an available CPU.
+
+```sh
+engine/blood/check.sh
+python3 engine/benchmarks/native.py --cpu 5 --pairs 30
+```
+
+Both drivers compile the actual pricing code at optimization level 3 with
+full LTO and host CPU targeting. Each process runs all six workloads in
+the same order. Four warm-up pairs precede 30 measured pairs, alternating
+which executable starts first. Internal monotonic timers exclude startup,
+input preparation (except generating the two varying ages in family),
+JSON and printing. The harness checks the count and cents checksum for
+every workload on every repetition. Raw observations and compiler versions
+go to ignored `build/native-timings.json`. Performance is not a CI gate.
+
+Each split visits 4,096 prebuilt claims cyclically with varying deductible
+and spending room. Family uses two adults and four children with two ages
+varied in the loop. Varied cycles through 4,096 prebuilt six-person age
+arrays. Both use the same synthetic 51-rate band. Year replays eight mixed
+claims per quote. Each timing includes loop and checksum overhead.
+
+AMD Ryzen AI Max+ 395, Linux x86-64, logical CPU 5, Blood 0.0.22,
+Clang 23.1.6, rustc 1.100.0. Median ns/op [interquartile range].
+
+| Workload | Operations per sample | Blood | Rust |
+| --- | ---: | ---: | ---: |
+| Copay | 2,000,000 | 3.38 [3.35, 3.43] | 2.11 [2.10, 2.15] |
+| Coinsurance | 2,000,000 | 6.23 [6.17, 6.37] | 4.22 [4.14, 4.28] |
+| Mixed claims | 2,000,000 | 5.10 [5.00, 5.32] | 3.43 [3.36, 3.50] |
+| Family | 2,000,000 | 7.03 [6.93, 7.15] | 11.88 [11.76, 12.01] |
+| Varied | 2,000,000 | 6.19 [6.12, 6.34] | 10.10 [9.88, 10.26] |
+| Year | 250,000 | 57.34 [56.95, 57.89] | 31.06 [30.62, 31.45] |
+
+Blood tracks the top three child age bands directly. Rust counts all seven
+child bands and scans down from the oldest. Compiler inlining, data layout
+and the different algorithms can all affect these microbenchmarks. Results
+do not establish general language speed or end-to-end marketplace throughput.
+
+On logical CPU 7 a second 30-pair run measured 6.90 vs 11.74 ns for
+family and 6.08 vs 9.23 ns for varied (Blood vs Rust). Both runs had
+the same winner on every pair in each of the six workloads.

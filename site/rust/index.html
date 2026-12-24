@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BenefitPredict for Rust · Developer guide</title>
+<meta name="description" content="Read public health plans, premiums and provider prices by county. Use Rust to explore rates and calculate costs offline.">
+<link rel="canonical" href="https://benefitpredict.org/rust/">
+<meta property="og:title" content="BenefitPredict for Rust">
+<meta property="og:description" content="Read public health plans, premiums and provider prices by county. Use Rust to explore rates and calculate costs offline.">
+<meta property="og:url" content="https://benefitpredict.org/rust/">
+<meta property="og:type" content="article">
+<meta property="og:image" content="https://benefitpredict.org/rust/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../wa/king/mark.svg">
+<link rel="stylesheet" href="../guides/guide.css">
+<script defer src="../guides/guide.js"></script>
+<script type="module" src="../guides/download.js"></script>
+</head>
+<body id="top">
+<a class="skip" href="#guide">Skip to guide</a>
+<header><div class="wrap">
+<div class="identity"><a href="../"><img src="../wa/king/mark.svg" width="33" height="33" alt="">BenefitPredict</a><a href="../#developers">Developers</a></div>
+<nav aria-label="Language guides">
+<a href="../python/"><img src="../guides/python.svg" width="21" height="21" alt="">Python</a>
+<a href="../javascript/"><img src="../guides/javascript.svg" width="21" height="21" alt="">JavaScript</a>
+<a href="../typescript/"><img src="../guides/typescript.svg" width="21" height="21" alt="">TypeScript</a>
+<a href="../rust/" aria-current="page"><img src="../guides/rust.svg" width="21" height="21" alt="">Rust</a>
+<a href="../blood/"><img src="../guides/blood.svg" width="21" height="21" alt="">Blood</a>
+</nav>
+</div></header>
+<main>
+<div class="hero"><div class="wrap">
+<div class="intro">
+<div class="eyebrow">Crate preview &nbsp; / &nbsp; v0.2.0-rc.1 &nbsp; / &nbsp; Unpublished</div>
+<h1>BenefitPredict<br>for <em>Rust</em></h1>
+<p>Read public health plans, premiums and provider prices by county. Use Rust to explore rates and calculate costs offline.</p>
+<a class="jump" href="#data">Explore plans and prices ↓</a>
+</div>
+<div class="art" aria-hidden="true"><img src="../guides/market.svg" alt=""><img src="../guides/rust.svg" alt=""></div>
+</div></div>
+<div class="wrap layout">
+<aside><nav aria-label="On this page">
+<div class="eyebrow">On this page</div>
+<a href="#data">Plans and provider prices</a>
+<a href="#claim">Split a single claim</a>
+<a href="#setup">Local setup</a>
+<a href="#ledger">Carry balances across visits</a>
+<a href="#annual">Add premiums</a>
+<a href="#ranking">Rank local offerings</a>
+<a href="#wire">Use the JSON interface</a>
+<a href="#troubleshooting">Troubleshooting</a>
+<a href="#sharing">Sharing results</a>
+</nav></aside>
+<article id="guide">
+<section id="data">
+<h2>Plans and provider prices</h2>
+<p>Explore Marketplace plans and disclosed provider prices across <strong>all 50 states and DC</strong>. Choose a county, plan year and billing code. Available years, networks and price disclosures vary by county.</p>
+<p>Start with the 2026 DC Marketplace. This query returns <strong>27 plans</strong> and <strong>93 practice price rows</strong> for billing code <code>99213</code>. Eleven plans share a network with matching rates.</p>
+<p>Install the <a href="../guides/benefitpredict-data.tgz">county reader</a> with Node.js 22+ in your project. It verifies the public release and keeps the ZIP on your machine. No API key is needed.</p><div class="sample">
+<div class="file"><span>Terminal · install data reader</span><button data-copy hidden>Copy</button></div>
+<pre tabindex="0" role="region" aria-label="Terminal · install data reader"><code>npm install https://benefitpredict.org/guides/benefitpredict-data.tgz</code></pre></div><p>Follow the preview crate’s <a href="#setup">local setup</a>. Save this as <code>src/main.rs</code> and run <code>cargo run</code> from your project root. <code>Market::download</code> calls the Node helper and decodes its output in memory.</p><div class="sample">
+<div class="file"><span>src/main.rs · county data</span><button data-copy hidden>Copy</button></div>
+<pre tabindex="0" role="region" aria-label="src/main.rs · county data"><code>use benefitpredict::market::Market;
+
+fn main() -&gt; Result&lt;(), Box&lt;dyn std::error::Error&gt;&gt; {
+    let book = Market::download(
+        "node_modules/benefitpredict-data/cli.mjs",
+        "DC", "11001", 2026, "99213", None,
+    )?;
+    println!("{} plans, {} rates", book.plans.len(), book.prices.len());
+    for plan in &amp;book.plans {
+        if let Some(rate) = book.prices_for(&amp;plan.id)
+            .find(|r| r.basis == "negotiated")
+        {
+            println!("{} | {} | {:?} cents", plan.name, rate.provider, rate.cents);
+            break;
+        }
+    }
+    Ok(())
+}</code></pre></div><p>Inspect <code>plan.premiums_cents</code> for monthly amounts, <code>plan.benefits</code> for source terms and <code>book.revision</code> for provenance. For offline use, pass a saved snapshot to <code>Market::read</code>.</p><p>Each response holds one county, plan year and code. Match on a nonempty network within the response. Keep the plan and rate evidence, billing basis, role, modifier, scope and disclosure date with the amounts. A network can serve several plans. A missing price is unknown. Check participation with the insurer.</p><p>Try <code>CA</code>, county <code>06037</code>, year <code>2026</code> and code <code>99213</code>. Use <code>Some("90012")</code> as the final argument for Los Angeles. An empty <code>prices</code> list means there are no matching disclosures. Run <code>npx --no-install bp-county CA</code> to list available years, county FIPS codes and billing codes statewide.</p>
+<h3>Optional offline snapshot</h3><div id="county-export"></div><details><summary>Export from Parquet for offline use</summary>
+<p>Download <a href="../guides/export_market.py" download>export_market.py</a>. With Python 3.10+ and the data reader installed, run the following in the script directory. This downloads a state once and writes a new <code>market.json</code>. Only the export step needs Python.</p>
+<div class="sample">
+<div class="file"><span>Terminal · county export</span><button data-copy hidden>Copy</button></div>
+<pre tabindex="0" role="region" aria-label="Terminal · county export"><code>python -m pip install benefitpredict
+python export_market.py WA 53033 2027 99213</code></pre></div>
+<p>Replace the state, county, year and code as needed. Add <code>--zip 98101</code> for a rating area, <code>--offline</code> for a cached state or <code>--output another.json</code> to keep multiple files. This export uses the Python dataset revision. Keep it separate from browser exports with a different revision.</p></details>
+</section>
+<section id="claim">
+<h2>Split a single claim</h2>
+<p>This preview uses the local release candidate. It is not available on crates.io yet. Try the recorded examples here, or follow <a href="#setup">local setup</a> if you have the crate source.</p>
+<p>A fictional claim has a $125 allowed amount and 20% coinsurance. The member has $80 left before the out-of-pocket limit. Change the remaining deductible to see which part of the bill moves.</p>
+<div data-token="Cents(2500)" class="choices" role="group" aria-label="Deductible left" hidden><strong>Deductible left</strong><button aria-pressed="false" data-value="Cents(0)" data-result="$0.00|$25.00|$100.00">$0</button><button aria-pressed="true" data-value="Cents(2500)" data-result="$25.00|$45.00|$80.00">$25</button><button aria-pressed="false" data-value="Cents(7500)" data-result="$75.00|$80.00|$45.00">$75</button></div>
+<div class="sample">
+<div class="file"><span>main.rs</span><button data-save hidden>Download ↓</button><button data-copy hidden>Copy</button></div>
+<pre tabindex="0" role="region" aria-label="main.rs"><code>use benefitpredict::{cost_share, Benefit, Cents, Claim, Deductible};
+
+fn main() {
+    let claim = Claim {
+        allowed: Cents(12_500),
+        deductible: Deductible::Medical,
+        benefit: Benefit::Coinsurance(0.20),
+    };
+    let remaining = Cents(2500);
+    let split = cost_share(claim, remaining, Cents(8_000))
+        .expect("valid example");
+    println!("{} {} {}", split.deductible.0, split.owe.0, split.plan_pays.0);
+}</code></pre>
+</div>
+<div class="result"><div class="eyebrow">Recorded output</div><dl aria-live="polite"><div><dt>Deductible paid</dt><dd>$25.00</dd></div><div><dt>Member total</dt><dd>$45.00</dd></div><div><dt>Plan pays</dt><dd>$80.00</dd></div></dl></div>
+<p>The program prints integer cents, displayed here as dollars. For $25 remaining, the member pays $25 plus 20% of the next $100. With $75 remaining, the $80 spending limit caps the member’s share. The deductible is already part of <code>owe</code>.</p>
+</section>
+<section id="setup">
+<h2>Local setup</h2>
+<p>Start with a Cargo binary project. Put the unpacked preview crate alongside the project directory in a folder named <code>benefitpredict</code>. Point Cargo to the folder containing its <code>Cargo.toml</code>.</p>
+<div class="sample">
+<div class="file"><span>Terminal</span><button data-copy hidden>Copy</button></div>
+<pre tabindex="0" role="region" aria-label="Terminal"><code>cargo new claim-demo
+cd claim-demo
+cargo add --path ../benefitpredict</code></pre>
+</div>
+<p>Replace <code>src/main.rs</code> with the example above and run <code>cargo run</code>. After the registry release, the versioned dependency will be <code>benefitpredict = "=0.2.0-rc.1"</code>. For an installable version of the same calculation today, use the <a href="../javascript/#browser">WebAssembly example</a>.</p>
+</section>
+<section id="ledger">
+<h2>Carry balances across visits</h2>
+<p>Use <code>PlanYear::apply</code> when the next claim depends on what the last one consumed. Start a fresh ledger for each scenario. This standalone program runs the same claim twice.</p>
+<div class="sample">
+<div class="file"><span>src/main.rs</span><button data-copy hidden>Copy</button></div>
+<pre tabindex="0" role="region" aria-label="src/main.rs"><code>use benefitpredict::{Benefit, Cents, Claim, Deductible, PlanYear};
+
+fn main() {
+    let mut year = PlanYear {
+        medical_remaining: Cents(2_500),
+        pharmacy_remaining: None,
+        out_of_pocket_remaining: Cents(8_000),
+    };
+    let visit = Claim {
+        allowed: Cents(12_500),
+        deductible: Deductible::Medical,
+        benefit: Benefit::Coinsurance(0.20),
+    };
+    let first = year.apply(visit).expect("first visit");
+    let second = year.apply(visit).expect("second visit");
+    assert_eq!(first.owe, Cents(4_500));
+    assert_eq!(second.owe, Cents(2_500));
+    assert_eq!(year.out_of_pocket_remaining, Cents(1_000));
+}</code></pre>
+</div>
+<dl class="reference">
+<div><dt><code>Benefit</code></dt><dd>Use <code>Coinsurance(0.20)</code> for 20% or <code>Copay { daily: Cents(2500), days: 1 }</code> for a fixed $25 copay.</dd></div>
+<div><dt><code>Deductible</code></dt><dd>Choose <code>Medical</code>, <code>Pharmacy</code> or <code>Waived</code> after resolving coverage and exceptions.</dd></div>
+<div><dt><code>CostShare</code></dt><dd>Inspect <code>deductible</code>, <code>copay</code>, <code>coinsurance</code>, <code>owe</code>, <code>plan_pays</code> and <code>limited</code>. For valid inputs, member and plan payments sum to the allowed amount.</dd></div>
+</dl>
+</section>
+<section id="annual">
+<h2>Add premiums</h2>
+<p>Remove <code>mut</code> from the year binding. Replace the two calls to <code>apply</code> and their assertions above with this block. <code>estimate</code> consumes the opening balances and processes claims in order. Running it after those same visits would double-count their impact on the balances.</p>
+<div class="sample">
+<div class="file"><span>Inside main</span><button data-copy hidden>Copy</button></div>
+<pre tabindex="0" role="region" aria-label="Inside main"><code>let quote = benefitpredict::estimate(
+    year, Cents(30_000), 12, [visit, visit]
+).expect("valid year");
+assert_eq!(quote.premiums, Cents(360_000));
+assert_eq!(quote.care, Cents(7_000));
+assert_eq!(quote.total, Cents(367_000));</code></pre>
+</div>
+</section>
+<section id="ranking">
+<h2>Rank local offerings</h2>
+<p>For a market comparison, add <code>cargo add serde_json</code> and replace the program with this example. Two synthetic plans have flat monthly rates, no care events and no assistance request. Plan B costs $250 per month for 12 months.</p>
+<div class="sample">
+<div class="file"><span>src/main.rs · ranking</span><button data-copy hidden>Copy</button></div>
+<pre tabindex="0" role="region" aria-label="src/main.rs · ranking"><code>use benefitpredict::calculate;
+use serde_json::json;
+
+fn main() -&gt; Result&lt;(), benefitpredict::Issue&gt; {
+    let quotes = calculate("rank_plans", json!({
+        "state":"WA", "county":"53033", "year":2027,
+        "revision":"example", "household":{"ages":[35]},
+        "plans":[
+            {"id":"a","name":"A","carrier":"Example",
+             "metal":"Gold","premiums_cents":[35000]},
+            {"id":"b","name":"B","carrier":"Example",
+             "metal":"Bronze","premiums_cents":[25000]}
+        ]
+    }))?;
+    assert_eq!(quotes[0]["status"], "complete");
+    assert_eq!(quotes[0]["id"], "b");
+    assert_eq!(quotes[0]["annual_cost_cents"], 300000);
+    Ok(())
+}</code></pre>
+</div>
+<p>Use the full local market for real comparisons. Resolve the rating area and ZIP restrictions, retain the release ID and supply corresponding benefits and prices. Preserve the source units inside raw benefit terms. Verify <code>status</code> and <code>issues</code> before displaying nullable totals.</p>
+</section>
+<section id="wire">
+<h2>Use the JSON interface</h2>
+<p><code>execute_json</code> takes a string and returns a string. The <code>bp-engine</code> CLI reads one request per line. Keep this example on a single line. Expect <code>result.total_cents</code> to be <code>367000</code>.</p>
+<div class="sample">
+<div class="file"><span>request.jsonl</span><button data-copy hidden>Copy</button></div>
+<pre tabindex="0" role="region" aria-label="request.jsonl"><code>{"schema_version":1,"operation":"annual_total","input":{"monthly_cents":30000,"care_cents":7000,"months":12}}</code></pre>
+</div>
+<dl class="reference">
+<div><dt><code>rank_plans</code></dt><dd>Include state, county FIPS, year, revision, plans and household. Each care event needs a service and an applicable price. Member indices begin at zero.</dd></div>
+<div><dt><code>estimate</code></dt><dd>Add <code>plan_id</code> to a ranking request to select one quote.</dd></div>
+<div><dt><code>simulate</code></dt><dd>Replace <code>household</code> with <code>households</code> for rankings in input order. Share the market and care sequence.</dd></div>
+<div><dt><code>cost_share</code></dt><dd>Pass <code>allowed_cents</code>, <code>remaining_cents</code>, <code>room_cents</code>, a <code>deductible</code> boolean and a <code>coinsurance</code> fraction or <code>copay_cents</code>.</dd></div>
+<div><dt><code>premium_for</code></dt><dd>Supply <code>premiums_cents</code> and <code>ages</code>, with <code>tier</code> for tiered bands. Returns <code>monthly_cents</code>.</dd></div>
+</dl>
+</section>
+<section id="troubleshooting">
+<h2>Troubleshooting</h2>
+<details><summary>Why did cost_share return None?</summary><p>Check that the rate is between 0 and 1, copay days are positive and amounts are within the supported exact integer range. Handle <code>None</code> in production instead of unwrapping user inputs.</p></details>
+<details><summary>Where are the plans?</summary><p>Download a <a href="#data">county file</a> and open it with <code>Market::read</code>. The <a href="../python/">Python guide</a> shows how to inspect public source tables.</p></details>
+<details><summary>How do errors differ from incomplete results?</summary><p>Malformed requests return an <code>error</code> with a code and message. Valid requests can still yield incomplete quotes when rules or rates are missing. Inspect both levels.</p></details>
+</section>
+<section id="sharing">
+<h2>Sharing results</h2>
+<p>Use fictional households in public examples. Keep personal inputs, results and logs private. Include the package version, market revision, year, location, units and assumptions when you publish an analysis. Confirm prices, coverage and eligibility with the insurer or exchange before making decisions.</p>
+<p>Credit BenefitPredict for its labels and data structure under CC BY 4.0. Source materials retain their own terms. See <a href="../terms.html">data use and privacy</a>.</p>
+</section>
+<a href="#top">Back to top ↑</a>
+</article>
+</div>
+</main>
+<footer><div class="wrap"><a href="../#developers">All developer guides</a><p class="project-credit">Made in Seattle by <a href="https://timothycrosley.com">Timothy Crosley</a>. <a href="https://github.com/timothycrosley/benefitpredict/fork">Fork the project</a>.</p><a href="../">BenefitPredict home ↗</a></div></footer>
+</body>
+</html>

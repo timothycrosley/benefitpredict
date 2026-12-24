@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BenefitPredict for TypeScript · Developer guide</title>
+<meta name="description" content="Explore plans, premium bands and negotiated rates with typed records. Use the same data to model care and compare household costs.">
+<link rel="canonical" href="https://benefitpredict.org/typescript/">
+<meta property="og:title" content="BenefitPredict for TypeScript">
+<meta property="og:description" content="Explore plans, premium bands and negotiated rates with typed records. Use the same data to model care and compare household costs.">
+<meta property="og:url" content="https://benefitpredict.org/typescript/">
+<meta property="og:type" content="article">
+<meta property="og:image" content="https://benefitpredict.org/typescript/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../wa/king/mark.svg">
+<link rel="stylesheet" href="../guides/guide.css">
+<script defer src="../guides/guide.js"></script>
+<script type="module" src="../guides/download.js"></script>
+</head>
+<body id="top">
+<a class="skip" href="#guide">Skip to guide</a>
+<header><div class="wrap">
+<div class="identity"><a href="../"><img src="../wa/king/mark.svg" width="33" height="33" alt="">BenefitPredict</a><a href="../#developers">Developers</a></div>
+<nav aria-label="Language guides">
+<a href="../python/"><img src="../guides/python.svg" width="21" height="21" alt="">Python</a>
+<a href="../javascript/"><img src="../guides/javascript.svg" width="21" height="21" alt="">JavaScript</a>
+<a href="../typescript/" aria-current="page"><img src="../guides/typescript.svg" width="21" height="21" alt="">TypeScript</a>
+<a href="../rust/"><img src="../guides/rust.svg" width="21" height="21" alt="">Rust</a>
+<a href="../blood/"><img src="../guides/blood.svg" width="21" height="21" alt="">Blood</a>
+</nav>
+</div></header>
+<main>
+<div class="hero"><div class="wrap">
+<div class="intro">
+<div class="eyebrow">npm &nbsp; / &nbsp; v0.2.0-rc.1 &nbsp; / &nbsp; Node.js 22+</div>
+<h1>BenefitPredict<br>for <em>TypeScript</em></h1>
+<p>Explore plans, premium bands and negotiated rates with typed records. Use the same data to model care and compare household costs.</p>
+<div class="install"><code>npm install benefitpredict@0.2.0-rc.1</code><button data-copy hidden>Copy</button></div>
+</div>
+<div class="art" aria-hidden="true"><img src="../guides/market.svg" alt=""><img src="../guides/typescript.svg" alt=""></div>
+</div></div>
+<div class="wrap layout">
+<aside><nav aria-label="On this page">
+<div class="eyebrow">On this page</div>
+<a href="#data">Plans and provider prices</a>
+<a href="#quickstart">Your first typed comparison</a>
+<a href="#compiler">Compile in strict mode</a>
+<a href="#types">Model a household</a>
+<a href="#narrow">Handle incomplete quotes</a>
+<a href="#reference">Inputs and units</a>
+<a href="#batch">Compare many households</a>
+<a href="#engine">Type a raw engine request</a>
+<a href="#troubleshooting">Troubleshooting</a>
+<a href="#sharing">Sharing results</a>
+</nav></aside>
+<article id="guide">
+<section id="data">
+<h2>Plans and provider prices</h2>
+<p>Explore Marketplace plans and disclosed provider prices across <strong>all 50 states and DC</strong>. Choose a county, plan year and billing code. Available years, networks and price disclosures vary by county.</p>
+<p>Start with the 2026 DC Marketplace. This query returns <strong>27 plans</strong> and <strong>93 practice price rows</strong> for billing code <code>99213</code>. Eleven plans share a network with matching rates.</p>
+<p>Install the <a href="../guides/benefitpredict-data.tgz">county reader</a> with Node.js 22+ in your project. It verifies the public release and keeps the ZIP on your machine. No API key is needed.</p><div class="sample">
+<div class="file"><span>Terminal · install data reader</span><button data-copy hidden>Copy</button></div>
+<pre tabindex="0" role="region" aria-label="Terminal · install data reader"><code>npm install https://benefitpredict.org/guides/benefitpredict-data.tgz
+npm install -D typescript @types/node</code></pre></div><p>Save as <code>prices.mts</code>. Compile with <code>npx tsc --strict --target ES2022 --module NodeNext prices.mts</code> and run <code>node prices.mjs</code>.</p><div class="sample">
+<div class="file"><span>prices.mts</span><button data-copy hidden>Copy</button></div>
+<pre tabindex="0" role="region" aria-label="prices.mts"><code>import { countyData, type CountyMarket } from "benefitpredict-data";
+
+const book: CountyMarket = await countyData({
+  state: "DC", county: "11001", year: 2026, code: "99213"
+});
+console.log(book.plans.length, book.prices.length);
+for (const plan of book.plans) {
+  if (!plan.network) continue;
+  const rate = book.prices.find(r =&gt;
+    r.network === plan.network &amp;&amp; r.basis === "negotiated"
+  );
+  if (rate) {
+    console.log(plan.name, rate.provider, rate.cents);
+    break;
+  }
+}</code></pre></div><p>Each response holds one county, plan year and code. Match on a nonempty network within the response. Keep the plan and rate evidence, billing basis, role, modifier, scope and disclosure date with the amounts. A network can serve several plans. A missing price is unknown. Check participation with the insurer.</p><p>Try <code>CA</code>, county <code>06037</code>, year <code>2026</code> and code <code>99213</code>. Add <code>zip: "90012"</code> to the query for Los Angeles. An empty <code>prices</code> list means there are no matching disclosures. Import <code>marketInfo</code> from the same module and call <code>await marketInfo("CA")</code> to list available years, county FIPS codes and billing codes statewide.</p>
+<h3>Optional offline snapshot</h3><div id="county-export"></div><details><summary>Export from Parquet for offline use</summary>
+<p>Download <a href="../guides/export_market.py" download>export_market.py</a>. With Python 3.10+ and the data reader installed, run the following in the script directory. This downloads a state once and writes a new <code>market.json</code>. Only the export step needs Python.</p>
+<div class="sample">
+<div class="file"><span>Terminal · county export</span><button data-copy hidden>Copy</button></div>
+<pre tabindex="0" role="region" aria-label="Terminal · county export"><code>python -m pip install benefitpredict
+python export_market.py WA 53033 2027 99213</code></pre></div>
+<p>Replace the state, county, year and code as needed. Add <code>--zip 98101</code> for a rating area, <code>--offline</code> for a cached state or <code>--output another.json</code> to keep multiple files. This export uses the Python dataset revision. Keep it separate from browser exports with a different revision.</p></details><h3>Load a pricing engine catalog</h3><p>Install <code>npm install benefitpredict@0.2.0-rc.1</code> for household estimates. This example uses King County, where the engine also has typical network amounts for selected visits. Use <code>countyData</code> above for individual practice rates nationwide.</p><div class="sample">
+<div class="file"><span>catalog.mts</span><button data-copy hidden>Copy</button></div>
+<pre tabindex="0" role="region" aria-label="catalog.mts"><code>import { downloadMarket, localPlans } from "benefitpredict";
+
+const market = await downloadMarket("WA", { county: "King" });
+const { plans } = localPlans(market, { county: "King", year: 2027 });
+for (const plan of plans) {
+  console.log(plan.name, plan.premiums_cents, plan.prices?.pcp?.allowed_cents);
+}</code></pre></div><p>The pinned King County release returns 52 plans. Of these, 44 have a typical primary care visit amount. Premium bands are monthly cents before assistance. Preserve missing entries.</p>
+</section>
+<section id="quickstart">
+<h2>Your first typed comparison</h2>
+<p>Install the package above and save <code>compare.mts</code>. Use the compiler commands below the example. Choose an age for a fictional adult with two visits at $150 each. The example prints the first complete quote in the 2027 ranking, in cents.</p>
+<div data-token="ages: [35]" class="choices" role="group" aria-label="Age" hidden><strong>Age</strong><button aria-pressed="false" data-value="ages: [25]" data-result="$2,829.24|$0.00|$2,829.24">25</button><button aria-pressed="true" data-value="ages: [35]" data-result="$5,377.56|$2.00|$5,379.56">35</button><button aria-pressed="false" data-value="ages: [55]" data-result="$9,813.36|$2.00|$9,815.36">55</button></div>
+<div class="sample">
+<div class="file"><span>compare.mts</span><button data-save hidden>Download ↓</button><button data-copy hidden>Copy</button></div>
+<pre tabindex="0" role="region" aria-label="compare.mts"><code>import { BenefitPredict, type Comparison } from "benefitpredict";
+
+const wa = await BenefitPredict.load("WA", { county: "King" });
+const input: Comparison = {
+  county: "King", year: 2027, ages: [35],
+  care: [{ service: "pcp", count: 2, allowedCents: 15000 }]
+};
+const quotes = wa.rankPlans(input);
+const best = quotes.find(q =&gt; q.status === "complete");
+if (best) {
+  console.log(best.premiums_cents, best.care_cents, best.annual_cost_cents);
+} else {
+  console.log(quotes.map(q =&gt; q.issues));
+}</code></pre>
+</div>
+<div class="result"><div class="eyebrow">Recorded output</div><dl aria-live="polite"><div><dt>Premiums</dt><dd>$5,377.56</dd></div><div><dt>Member care</dt><dd>$2.00</dd></div><div><dt>Annual total</dt><dd>$5,379.56</dd></div></dl></div>
+<p>Shown in dollars for readability. These recorded examples use <code>wa-site-2026.12.21.1</code> with no income input, so premiums are gross. Inspect all issues before selecting a plan. An incomplete quote could change the ordering.</p>
+</section>
+<section id="compiler">
+<h2>Compile in strict mode</h2>
+<p>The ESM package includes its own declarations. In the same folder, use an <code>.mts</code> entry point so NodeNext emits <code>.mjs</code> and allows top-level await.</p>
+<div class="sample">
+<div class="file"><span>Terminal</span><button data-copy hidden>Copy</button></div>
+<pre tabindex="0" role="region" aria-label="Terminal"><code>npm install -D typescript
+npx tsc --strict --target ES2022 --module NodeNext compare.mts
+node compare.mjs</code></pre>
+</div>
+</section>
+<section id="types">
+<h2>Model a household</h2>
+<p>Append these snippets to <code>compare.mts</code> and recompile. Use <code>satisfies</code> to catch invalid years or field names without widening a literal. A member index points into <code>ages</code>, starting at zero.</p>
+<div class="sample">
+<div class="file"><span>compare.mts · household</span><button data-copy hidden>Copy</button></div>
+<pre tabindex="0" role="region" aria-label="compare.mts · household"><code>import type { Location, Household, CareEvent } from "benefitpredict";
+
+const area = { county: "53033", year: 2027 } satisfies Location;
+const family: Household = {
+  ages: [37, 40], income: 84000,
+  prior: [{ paidCents: 5000, deductibleCents: 2500 }, {}]
+};
+const visits: CareEvent[] = [
+  { member: 1, service: "specialist", allowedCents: 17400 },
+  { member: 0, service: "pcp", allowedCents: 15000 }
+];
+const ranked = wa.rankPlans({ ...area, ...family, care: visits });</code></pre>
+</div>
+</section>
+<section id="narrow">
+<h2>Handle incomplete quotes</h2>
+<p>A status check alone leaves monetary fields nullable in the type definitions. Use an explicit null check and preserve the reason a total is unavailable. This makes a zero-dollar result display correctly.</p>
+<div class="sample">
+<div class="file"><span>compare.mts · display</span><button data-copy hidden>Copy</button></div>
+<pre tabindex="0" role="region" aria-label="compare.mts · display"><code>import type { Quote } from "benefitpredict";
+
+function label(q: Quote): string {
+  const total = q.annual_cost_cents;
+  if (q.status !== "complete" || total === null) {
+    return q.issues.map(i =&gt; i.message).join(", ") || "Unknown";
+  }
+  return new Intl.NumberFormat("en-US", {
+    style: "currency", currency: "USD"
+  }).format(total / 100);
+}
+for (const q of ranked) console.log(q.name, label(q));</code></pre>
+</div>
+</section>
+<section id="reference">
+<h2>Inputs and units</h2>
+<p><code>load("WA", { county: "King" })</code> downloads one county. Omit the option for all 39 Washington counties. Other states use state-level files even when a county is specified. Load once, then reuse the instance for local calculations.</p>
+<dl class="reference">
+<div><dt><code>county, year</code></dt><dd>County name or five-digit FIPS string and a supported year (2026 or 2027). Supply <code>zip</code> as a five-digit string where required.</dd></div>
+<div><dt><code>ages, income</code></dt><dd>Integer ages. Annual household income is in dollars, with up to two decimals. Omit it or pass <code>null</code> for gross premiums. Zero is meaningful.</dd></div>
+<div><dt><code>care</code></dt><dd>Use an ordered list for repeat events. <code>count</code> repeats one event. <code>member</code> is the zero-based person index. Prior balances and <code>allowedCents</code> use integer cents.</dd></div>
+<div><dt><code>allowedCents</code></dt><dd>The allowed amount per occurrence. An explicit amount takes priority. Washington can supply typical network prices for some visits. Supply amounts for national and coded care unless a matching price is available.</dd></div>
+<div><dt><code>Quote</code></dt><dd>Keep <code>id</code>, <code>revision</code>, <code>policy_version</code>, <code>status</code> and <code>issues</code> alongside annual totals. Check <code>estimated_limits</code> and line provenance.</dd></div>
+</dl>
+</section>
+<section id="batch">
+<h2>Compare many households</h2>
+<p>Continue the first file. <code>simulate()</code> returns all rankings in household order. For larger inputs, <code>batches()</code> yields groups synchronously. Each household gets its own array of quotes.</p>
+<div class="sample">
+<div class="file"><span>compare.mts · batches</span><button data-copy hidden>Copy</button></div>
+<pre tabindex="0" role="region" aria-label="compare.mts · batches"><code>const cases = {
+  county: input.county, year: input.year, care: input.care,
+  households: [{ ages: [35] }, { ages: [41, 37] }],
+  batchSize: 2
+};
+for (const group of wa.batches(cases)) {
+  for (const plans of group) {
+    console.log(plans.filter(q =&gt; q.status === "complete").length);
+  }
+}</code></pre>
+</div>
+<p>Batch size ranges from 1 to 256 and defaults to 32. Reduce it when households × plans × (1 + expanded claims) exceeds 100,000. Keep long runs off the browser UI thread with a Web Worker.</p>
+</section>
+<section id="engine">
+<h2>Type a raw engine request</h2>
+<p>For a calculation without a market, type a versioned request by operation. <code>execute()</code> returns a result or structured error. The wire format uses snake_case and integer cents, including for income.</p>
+<div class="sample">
+<div class="file"><span>claim.mts</span><button data-copy hidden>Copy</button></div>
+<pre tabindex="0" role="region" aria-label="claim.mts"><code>import { createEngine, type Request } from "benefitpredict";
+
+const request: Request&lt;"cost_share"&gt; = {
+  schema_version: 1, operation: "cost_share",
+  input: {
+    allowed_cents: 12500, remaining_cents: 2500,
+    room_cents: 8000, deductible: true, coinsurance: 0.2
+  }
+};
+const reply = (await createEngine()).execute(request);
+if (reply.error) console.error(reply.error.message);
+else console.log(reply.result.owe_cents); // 4500</code></pre>
+</div>
+</section>
+<section id="troubleshooting">
+<h2>Troubleshooting</h2>
+<details><summary>Why does the WASM module fail to load?</summary><p>Keep the matching module and <code>benefitpredict.wasm</code> together. Check the response URL and MIME type. Bundlers can supply bytes directly to <code>createEngine(bytes)</code>.</p></details>
+<details><summary>What if there are no complete quotes?</summary><p>Check county, year, ZIP and plan availability first. Inspect <code>issues</code> for missing evidence or unsupported assistance. A price alone cannot establish coverage.</p></details>
+<details><summary>How do I switch languages?</summary><p>The same npm package supports <a href="../javascript/#browser">browser modules</a> and <a href="../typescript/#compiler">strict TypeScript</a>. Use <a href="../python/">Python</a> for raw practice rows.</p></details>
+</section>
+<section id="sharing">
+<h2>Sharing results</h2>
+<p>Use fictional households in public examples. Keep personal inputs, results and logs private. Include the package version, market revision, year, location, units and assumptions when you publish an analysis. Confirm prices, coverage and eligibility with the insurer or exchange before making decisions.</p>
+<p>Credit BenefitPredict for its labels and data structure under CC BY 4.0. Source materials retain their own terms. See <a href="../terms.html">data use and privacy</a>.</p>
+</section>
+<a href="#top">Back to top ↑</a>
+</article>
+</div>
+</main>
+<footer><div class="wrap"><a href="../#developers">All developer guides</a><p class="project-credit">Made in Seattle by <a href="https://timothycrosley.com">Timothy Crosley</a>. <a href="https://github.com/timothycrosley/benefitpredict/fork">Fork the project</a>.</p><a href="../">BenefitPredict home ↗</a></div></footer>
+</body>
+</html>

@@ -1,0 +1,16 @@
+namespace benefitpredict
+
+pub fn lookup(book: Market) needs { std.sys.Stdio }
+    fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("${book.plans.len()} plans, ${book.prices.len()} rates\n")?
+    for plan in book.plans {
+        for rate in book.prices {
+            if linked(plan, rate) && rate.basis == "negotiated" {
+                for amount in rate.cents {
+                    std.sys.Stdio.write_out("${plan.name} | ${rate.provider} | $amount cents\n")?
+                }
+                return
+            }
+        }
+    }
+}

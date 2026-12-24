@@ -324,13 +324,16 @@ def serve(port: int = 8123, codes: Path | None = None, national: str | None = No
     }
     bundle = ROOT / "build/broad-bundle/index.json"
     if bundle.is_file():
+        extras["/releases/marketplace-2026.12.20.1/"] = (
+            ROOT / "build/marketplace-2026.12.20.1", r"index\.json|[A-Z]{2}/catalog\.json\.gz"
+        )
         extras[f"/releases/marketplace-bundle-2026.12.20.{care['bundle'][:16]}/"] = (
             bundle.parent, r"index\.json"
         )
         for state, entry in json.loads(bundle.read_bytes())["states"].items():
             if re.fullmatch("[A-Z]{2}", state):
                 extras["/" + entry["prices"].removesuffix("index.json")] = (
-                    ROOT / "build/broad-public" / state, r"index\.json|(?:providers|part-[0-9]+)\.json\.gz"
+                    ROOT / "build/broad-public" / state, r"index\.json|(?:plans|providers|part-[0-9]+)\.json\.gz"
                 )
     pages = ROOT / "site"
     if national:

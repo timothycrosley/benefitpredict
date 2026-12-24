@@ -1,0 +1,20 @@
+namespace benefitpredict
+
+test "charge coinsurance once after the deductible" {
+    let visit = Claim { allowed: 12500, deductible: .Medical, benefit: .Coinsurance(0.20) }
+    let .Some(p) = cost_share(visit, 2500, 8000) else { assert false; return }
+    assert p.owe == 4500 && p.plan_pays == 8000
+    let year = PlanYear { medical: 2500, pharmacy: .None, room: 8000 }
+    let .Some(q) = estimate(year, 30000, 12, [visit, visit]) else { assert false; return }
+    assert q.total == 367000 && q.ending.room == 1000
+    assert year.room == 8000
+}
+
+test "invalid terms leave the ledger unchanged" {
+    let year = PlanYear { medical: 1000, pharmacy: .Some(500), room: 8000 }
+    let invalid = Claim { allowed: 4000, deductible: .Pharmacy, benefit: .Copay(100, 0) }
+    assert apply(mut year, invalid) is .None
+    assert year.pharmacy == .Some(500) && year.room == 8000
+    assert annual_total(std.u64.MAX, 1, 1) is .None
+    assert premium_for([.None], [35], 0) is .None
+}

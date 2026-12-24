@@ -1,12 +1,41 @@
 # BenefitPredict
 
-Compare health plan scenarios locally in Rust. This prerelease includes
-pricing rules, policy tables and a JSON Lines command. Supply your own
-plan and price inputs. Calculations perform no network requests.
+Query plans, premiums and practice prices across all 50 states and DC.
+Install the data helper with Node 22+ in your project, then run from that
+directory. For offline data use `Market::read` with a saved county snapshot.
+Keep revision and evidence with results. A network match alone cannot
+confirm active participation.
 
 ```sh
+npm install https://benefitpredict.org/guides/benefitpredict-data.tgz
 cargo add benefitpredict@0.2.0-rc.1
 ```
+
+## Read a county
+
+```rust,no_run
+use benefitpredict::market::Market;
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let book = Market::download(
+        "node_modules/benefitpredict-data/cli.mjs",
+        "DC", "11001", 2026, "99213", None,
+    )?;
+    println!("{} plans, {} rates", book.plans.len(), book.prices.len());
+    for plan in &book.plans {
+        if let Some(rate) = book.prices_for(&plan.id)
+            .find(|r| r.basis == "negotiated")
+        {
+            println!("{} | {} | {:?} cents", plan.name, rate.provider, rate.cents);
+            break;
+        }
+    }
+    Ok(())
+}
+```
+
+The crate also provides pricing rules, policy tables and a JSON Lines command.
+Calculations perform no network requests.
 
 ## Price a claim
 
@@ -58,7 +87,7 @@ assert_eq!(quotes[0]["annual_cost_cents"], 300000);
 `cargo install benefitpredict --version 0.2.0-rc.1 --locked`.
 
 Read the [input specification](https://github.com/timothycrosley/benefitpredict/tree/main/engine/spec)
-before interpreting results. The library includes no plan catalog.
+before interpreting results. The reader loads a user-selected catalog file.
 Check status and issues on each quote. Missing evidence can leave costs
 unknown. Estimates depend on supplied coverage, benefit schedules, prices
 and eligibility assumptions. Assistance is limited to supported 2027

@@ -15,6 +15,7 @@ def stage(destination: Path) -> None:
     for source, target in [
         ("rust/package.toml", "Cargo.toml"),
         ("rust/lib.rs", "lib.rs"),
+        ("rust/market.rs", "market.rs"),
         ("rust/README.md", "README.md"),
         ("LICENSE", "LICENSE"),
         ("Cargo.lock", "Cargo.lock"),

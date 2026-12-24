@@ -8,6 +8,7 @@ are unchanged. Start with the [branch review](REVIEW.md), [engineering report](R
 | Path | Purpose |
 | --- | --- |
 | [Rust crate](rust/README.md) | Standalone benefitpredict library and bp-engine CLI |
+| [Blood](blood/README.md) | Experimental independent pricing primitives and Rust parity tests |
 | [core](core/src/lib.rs) | Integer-cent primitives and member and family ledgers |
 | [contract](contract/src/lib.rs) | Validated requests, assistance, catalog interpretation, explanations and sorting |
 | [spec](spec/operations.md) and [schemas](schemas/README.md) | Portable behavior and inputs |

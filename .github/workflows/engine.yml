@@ -6,6 +6,9 @@ on:
     paths:
       - ".github/workflows/engine.yml"
       - "engine/**"
+      - "site/blood/**"
+      - "site/app/releases.js"
+      - "site/guides/**"
       - "python/**"
       - "src/benefitpredict/**"
 
@@ -13,6 +16,26 @@ permissions:
   contents: read
 
 jobs:
+  blood:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the packaged county reader
+        run: python3 engine/data/bundle.py --check
+      - name: Fetch pinned Blood compiler
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fLsS --retry 3 -o blood.tar.gz https://github.com/anomalyco/blood/releases/download/v0.0.22/blood-0.0.22-linux-x86_64.tar.gz
+          echo "f2189452575967f00d754e8a9c67dc6a915f9d8e8110b65514dcf52547e20b7b  blood.tar.gz" | sha256sum -c -
+          mkdir blood-sdk
+          tar -xzf blood.tar.gz -C blood-sdk
+          dirname "$(find "$PWD/blood-sdk" -type f -name blood -print -quit)" >> "$GITHUB_PATH"
+      - name: Compare Blood with the Rust pricing core
+        run: engine/blood/check.sh
+
   wheels:
     defaults:
       run:

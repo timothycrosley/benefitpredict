@@ -1,0 +1,18 @@
+namespace benefitpredict
+
+pub fn main() needs { std.sys.Stdio, std.sys.Env, std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad, UnsupportedMarket } {
+    let args = std.os.args()
+    if args.len() == 1 && args[0] == "lookup" { return lookup(read_market("market.json")?)? }
+    if args.len() == 1 && args[0] == "prices" { return lookup(stdin_market()?)? }
+    let visit = Claim {
+        allowed: 12500,
+        deductible: .Medical,
+        benefit: .Coinsurance(0.20),
+    }
+    let .Some(split) = cost_share(visit, 2500, 8000) else { return }
+    std.sys.Stdio.write_out("member ${split.owe}, plan ${split.plan_pays} cents\n")?
+    let year = PlanYear { medical: 2500, pharmacy: .None, room: 8000 }
+    let .Some(monthly) = premium_for([.Some(30000)], [35], 0) else { return }
+    let .Some(quote) = estimate(year, monthly, 12, [visit, visit]) else { return }
+    std.sys.Stdio.write_out("annual total ${quote.total} cents\n")?
+}

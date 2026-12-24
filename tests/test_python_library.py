@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import runpy
 import unittest
 from decimal import Decimal
 from io import BytesIO
@@ -74,6 +75,15 @@ class ReaderTests(unittest.TestCase):
         self.assertEqual(plan["premiums_by_area"]["2"], (Decimal("2.20"),))
         local = next(market.plans("Autauga", year=2026, zip_code="01234"))
         self.assertEqual(local["premiums"], (Decimal("1.01"), None))
+        exporter = Path(__file__).resolve().parents[1] / "site/guides/export_market.py"
+        export = runpy.run_path(str(exporter))["market"]
+        with patch.object(bp, "REVISION", "different-default"):
+            county = export(market, "Autauga", 2026, "0001u", "01234")
+        self.assertEqual(county["revision"], market.revision)
+        self.assertEqual((county["county"], county["code"]), ("01001", "0001U"))
+        self.assertEqual(county["plans"][0]["premiums_cents"], [101, None])
+        self.assertEqual(county["prices"][0]["cents"], [101, 1200])
+        self.assertEqual(county["prices"][0]["network"], county["plans"][0]["network"])
         self.assertFalse(list(market.plans("01001", year=2026, zip_code="01235")))
         with self.assertRaises(ValueError):
             next(market.plans(zip_code="1234"))

@@ -1,5 +1,25 @@
 # BenefitPredict JavaScript and TypeScript candidate
 
+Query plans and practice prices across all 50 states and DC in the staged
+package. The [guide](https://benefitpredict.org/javascript/#data) also
+provides the data reader separately for users of earlier releases.
+
+```js
+import { marketInfo, countyData } from "benefitpredict/data";
+const { years, counties, codes } = await marketInfo("DC");
+const book = await countyData({state: "DC", county: "11001", year: 2026, code: "99213"});
+console.log(book.plans.length, book.prices.length);
+```
+
+Use `downloadMarket` and `localPlans` for pricing engine inputs.
+
+```js
+import { downloadMarket, localPlans } from "benefitpredict";
+const market = await downloadMarket("WA", { county: "King" });
+const { plans } = localPlans(market, { county: "King", year: 2027 });
+for (const plan of plans) console.log(plan.name, plan.prices?.pcp?.allowed_cents);
+```
+
 ESM release candidate, version 0.2.0-rc.1. Calculations run
 in an isolated Rust WebAssembly instance. No install scripts, runtime package
 dependencies, account, comparison server, automatic persistence, or telemetry.

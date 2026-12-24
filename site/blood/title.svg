@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 399 106">
+  <defs>
+    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".45" numOctaves="3" result="grain"/>
+      <feColorMatrix in="grain" type="saturate" values="0"/><feComponentTransfer><feFuncA type="linear" slope=".4"/></feComponentTransfer>
+      <feComposite in2="SourceGraphic" operator="in"/><feBlend in2="SourceGraphic" mode="multiply"/>
+    </filter>
+    <path id="o" fill-rule="evenodd" d="M0 25Q0 2 29 2T58 25V81Q58 104 29 104T0 81ZM24 24V82Q24 90 29 90T34 82V24Q34 16 29 16T24 24Z"/>
+  </defs>
+  <g fill="#f32142" filter="url(#grain)">
+    <path d="M39 3C31 21 4 48 4 68a35 35 0 0 0 70 0C74 48 47 21 39 3Z"/>
+    <path fill-rule="evenodd" d="M94 4H125Q151 4 151 24V35Q151 47 140 51Q153 55 153 68V81Q153 102 128 102H94ZM118 19V44Q128 44 128 37V26Q128 19 118 19ZM118 59V87Q129 87 129 80V66Q129 59 118 59Z"/>
+    <path d="M159 4H184V84H204V102H159Z"/>
+    <use href="#o" x="209"/><use href="#o" x="273"/>
+    <path fill-rule="evenodd" d="M337 4H366Q396 4 396 27V79Q396 102 366 102H337ZM361 19V87Q372 87 372 79V27Q372 19 361 19Z"/>
+  </g>
+</svg>

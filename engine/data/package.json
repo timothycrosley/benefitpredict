@@ -1,0 +1,10 @@
+{
+  "name": "benefitpredict-data",
+  "version": "0.2.0-rc.1",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "exports": { ".": { "types": "./index.d.mts", "import": "./guides/market.mjs" } },
+  "bin": { "bp-county": "./cli.mjs" }
+}

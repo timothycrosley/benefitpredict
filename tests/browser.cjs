@@ -778,9 +778,65 @@ async function exercise(browser, width, colorScheme) {
   await page.close();
 }
 
+async function checkDeveloperGuides(browser) {
+  const page = await browser.newPage({viewport:{width:360,height:800}});
+  try {
+    await page.goto(origin);
+    const links = await page.locator("#developers a").evaluateAll(items => items.map(a => a.href));
+    assert.deepEqual(links.map(url => new URL(url).pathname),
+      ["/python/", "/javascript/", "/typescript/", "/rust/", "/blood/"]);
+    for (const url of links) {
+      await page.goto(url);
+      await page.addScriptTag({path:axe});
+      await audit(page, url);
+      assert.match(await page.locator("article h2").first().innerText(), /plans and (provider )?prices/i);
+      assert.ok(await page.locator(".county-form button").isVisible());
+      await page.locator(".county-form summary").click();
+      await page.locator('.county-form [name="state"]').fill("WA");
+      await page.locator(".county-form button").click();
+      await page.getByRole("status").filter({hasText:"county FIPS"}).waitFor();
+      await audit(page, "County export");
+      await page.locator(".county-form summary").click();
+      assert.equal(await page.locator("header [aria-current=page]").evaluate(a => a.href), url);
+      assert.ok(await page.locator("aside a").evaluateAll(items =>
+        items.every(a => document.getElementById(a.hash.slice(1)))));
+      if (url.endsWith("/python/")) {
+        const command = page.locator(".install:visible code");
+        assert.equal(await command.innerText(), 'pip install "benefitpredict[native]==0.2.0"');
+        await page.click('[data-mode="data"]');
+        assert.equal(await command.innerText(), "pip install benefitpredict==0.2.0");
+        assert.ok(await page.isHidden("#native"));
+        assert.ok(await page.isVisible("#quickstart"));
+        await audit(page, "Data only");
+        await page.click('[data-mode="native"]');
+        assert.ok(await page.isVisible("#native"));
+      }
+      for (const demo of await page.locator("section:has(.choices)").all()) {
+        const code = demo.locator(".sample code").first();
+        const initial = await code.textContent();
+        const output = demo.locator(".result dl");
+        const recorded = await output.textContent();
+        await demo.locator(".choices button").first().click();
+        assert.notEqual(await output.textContent(), recorded);
+        assert.notEqual(await code.textContent(), initial);
+        const pending = page.waitForEvent("download");
+        await demo.locator("[data-save]").click();
+        const download = await pending;
+        const source = await require("node:fs/promises").readFile(await download.path(), "utf8");
+        assert.equal(source, await code.textContent() + "\n");
+        await demo.locator(".choices button").nth(1).click();
+        assert.equal(await code.textContent(), initial);
+        assert.equal(await output.textContent(), recorded);
+      }
+    }
+  } finally { await page.close(); }
+}
+
+
 (async()=>{
   const browser = await chromium.launch({executablePath:process.env.CHROME_BIN});
   try {
+    await checkDeveloperGuides(browser);
     for (const [width, colorScheme] of [[360, "light"], [1280, "dark"]]) {
       const home = await browser.newPage({viewport:{width,height:800}, colorScheme});
       home.setDefaultTimeout(6000);

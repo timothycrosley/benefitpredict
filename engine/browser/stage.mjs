@@ -65,6 +65,5 @@ const marker = '<div class="data-invite data-tools" id="ai-tools">';
 assert.equal(home.split(marker).length, 2, 'Review candidate homepage integration point');
 const preview = await read('engine/homepage.html');
 await writeFile(new URL('index.html', out), home.replace(marker, () => preview + marker));
-const css = (await read('site/home.css')).replaceAll('#python-library', ':is(#python-library, #pricing-sdk)');
-await writeFile(new URL('home.css', out), css);
+await copyFile(new URL('site/home.css', root), new URL('home.css', out));
 console.log('Staged local overlay', out.pathname);

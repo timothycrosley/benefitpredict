@@ -11,7 +11,7 @@ homepage = "https://benefitpredict.org/"
 readme = "README.md"
 keywords = ["insurance", "healthcare", "pricing", "marketplace"]
 categories = ["finance", "command-line-utilities"]
-include = ["lib.rs", "core/src/**", "contract/src/**", "policies/*.json", "tests/*.rs", "examples/*.rs", "README.md", "LICENSE"]
+include = ["lib.rs", "market.rs", "core/src/**", "contract/src/**", "policies/*.json", "tests/*.rs", "examples/*.rs", "README.md", "LICENSE"]
 
 [lib]
 path = "lib.rs"

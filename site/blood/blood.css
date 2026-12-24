@@ -1,0 +1,74 @@
+:root {
+  color-scheme:dark;
+  --ink:#f6f1eb;
+  --muted:#b5b0b2;
+  --brand:#ff4058;
+  --line:#393437;
+  --mint:#31161b;
+}
+body { background:#090909; font:1rem/1.65 var(--mono) }
+header a, button, .identity a:first-child { font-family:var(--mono) }
+header [aria-current] { color:var(--brand); background:#201012 }
+header nav a, button, .choices button, .sample, .result { border-radius:0 }
+.hero { background:transparent }
+.hero:before { content:none }
+.hero .wrap { grid-template-columns:1.55fr 1fr; gap:7%; padding:64px 0 70px }
+h1 { margin:0 0 26px; font:600 1.12rem/1.4 var(--mono); letter-spacing:.01em }
+h1 img { display:block; width:min(100%,335px); height:auto; margin-top:10px }
+.intro p, p, .reference dd { color:#e3dfe0; max-width:68ch }
+.intro p { font-size:1rem; margin-bottom:22px; line-height:1.8 }
+.intro .status { color:var(--muted); font-size:.92rem }
+strong { color:var(--brand) }
+mark { background:#fa2c48; color:#090909; padding:1px 5px; font-weight:bold; text-transform:uppercase }
+.hero a, .choices button { font-size:.89rem; text-decoration:none }
+.hero a:hover { text-decoration:underline }
+.download { display:inline-block; background:var(--brand); color:#090909; padding:10px 14px; margin:0 16px 8px 0; font-weight:800 }
+.download small { font-weight:500 }
+.meter { border-block:1px solid var(--line); padding:18px 0; color:#c6bcbd; font-size:.88rem }
+.ruler { display:flex; justify-content:space-between; letter-spacing:.06em }
+.meter strong { display:block; font:900 clamp(3rem,6vw,5rem)/1.1 var(--mono); letter-spacing:-.08em; margin:24px 0 4px }
+.comparison { color:var(--ink); font-size:1.06rem; line-height:1.4; max-width:33ch }
+.timings { margin:20px 0 8px }
+.timings div { display:grid; grid-template-columns:6ch 1fr 9ch; align-items:center; gap:8px; text-align:right }
+.timings div:first-child { color:#ff546a }
+.ticks { height:12px; background:repeating-linear-gradient(110deg,#aaa 0 2px,transparent 2px 4px) }
+.timings div:first-child .ticks { width:59.18%; background:#f42643 }
+.note { color:var(--muted); font-size:.8rem; margin-bottom:14px }
+aside [aria-current] { border-color:var(--brand); background:#211013 }
+h2 { font:700 clamp(1.25rem,2.3vw,1.8rem)/1.25 var(--mono); text-transform:uppercase; letter-spacing:-.04em }
+.choices { gap:12px }
+.choices strong { font-size:.88rem; color:var(--ink) }
+.choices button { background:transparent; color:var(--muted); border-bottom:2px solid var(--line); padding-inline:10px }
+.choices [aria-pressed=true], .choices button:hover { color:white; background:transparent; border-color:#ff2141 }
+.sample { background:#141212 }
+.file { background:#211d1e; color:#eee }
+.file span:before, pre b { color:#ff677c }
+pre i { color:#ffe6a3 }
+pre span { color:#d6b4e7 }
+[data-copy] { color:#fff3ec }
+[data-copy]:before { box-shadow:-4px -4px 0 -1px #211d1e,-4px -4px 0 0 currentColor }
+.sample button:hover { background:#53212a }
+.result { background:#1a0f11; border-color:#58262d }
+p code,dd code { color:#ff9eaa; background:#251519 }
+footer { background:#131111 }
+@media(max-width:850px) {
+  .hero .wrap { display:block; padding:32px 0 }
+  .meter { margin-top:24px; border-bottom:0; padding-bottom:0 }
+  .ruler { font-size:.75rem }
+  .meter strong { font-size:3rem; margin-top:12px }
+  .timings { margin-top:12px }
+  .meter a { display:block; margin-top:4px }
+  .choices { gap:4px }
+  .choices button { padding-inline:7px }
+}
+table { width:100%; border-collapse:collapse; margin:26px 0; font-size:.92rem }
+caption { color:var(--muted); text-align:left; margin-bottom:12px }
+th, td { text-align:left; border-bottom:1px solid var(--line); padding:12px 0 }
+th[scope=row] { width:40%; font-weight:400 }
+td { width:30%; padding:12px 0 17px; font-weight:bold; font-variant-numeric:tabular-nums }
+td:after { content:""; display:block; height:7px; margin-top:6px; width:calc(var(--bar) * .9); background:repeating-linear-gradient(115deg,#aaa 0 2px,transparent 2px 4px) }
+td:nth-child(2),th:nth-child(2) { color:#ff546a }
+td:nth-child(2):after { background:var(--brand) }
+@media(max-width:500px) { table { font-size:.8rem } th[scope=row] { padding-right:8px } }
+.county-form { border-radius:0 }
+.download-row button { color:#090909; font-weight:bold }

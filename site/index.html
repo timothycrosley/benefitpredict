@@ -7,7 +7,7 @@
     <meta name="description" content="Search workplace networks, compare Marketplace plans and estimate procedure costs using published negotiated rates. Save a supported plan for quick offline estimates at the doctor’s office.">
     <link rel="canonical" href="https://benefitpredict.org/">
     <link rel="icon" href="./wa/king/mark.svg">
-    <link rel="stylesheet" href="./home.css?v=407059249d">
+    <link rel="stylesheet" href="./home.css?v=dffb47aa3a">
     <script defer src="./home.js?v=8c8ed9242c"></script>
   </head>
   <body>
@@ -32,6 +32,7 @@
             <a href="#insurance">Set up a household or compare plans ↓</a>
           </div>
         </details>
+        <a class="developer-link" href="#developers">Developers</a>
         <a class="source-link" href="https://github.com/timothycrosley/benefitpredict">Open source ↗</a>
       </nav>
     </div></header>
@@ -350,6 +351,45 @@
           </div>
         </div>
       </section>
+      <section id="developers" aria-labelledby="dev-heading">
+        <div class="wrap">
+          <div class="kicker">For developers</div>
+          <h2 id="dev-heading">Build with BenefitPredict</h2>
+          <div class="language-guides">
+            <a id="python-library" href="./python/">
+              <img src="./guides/python.svg" width="36" height="36" alt="">
+              <h3>Python</h3>
+              <p>Query plans, providers and prices offline with DuckDB.</p>
+              <span>Read the guide →</span>
+            </a>
+            <a href="./javascript/">
+              <img src="./guides/javascript.svg" width="36" height="36" alt="">
+              <h3>JavaScript</h3>
+              <p>Find provider rates and explore plans in Node.js or the browser.</p>
+              <span>Read the guide →</span>
+            </a>
+            <a href="./typescript/">
+              <img src="./guides/typescript.svg" width="36" height="36" alt="">
+              <h3>TypeScript</h3>
+              <p>Read typed plan and price records and model a household.</p>
+              <span>Read the guide →</span>
+            </a>
+            <a href="./rust/">
+              <img src="./guides/rust.svg" width="36" height="36" alt="">
+              <h3>Rust</h3>
+              <p>Look up plan networks and practice prices in a county file.</p>
+              <span>Read the guide →</span>
+            </a>
+            <a href="./blood/">
+              <img src="./guides/blood.svg" width="36" height="36" alt="">
+              <h3>Blood</h3>
+              <p>Explore county plans and rates with an experimental Blood reader.</p>
+              <span>Read the guide →</span>
+            </a>
+          </div>
+        </div>
+      </section>
+
       <section class="overview">
         <div class="wrap">
           <div class="data-heading"><h2>Public data at a glance</h2><a href="./sources/">Full data transparency →</a></div>
@@ -367,20 +407,6 @@
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
               View on Hugging Face ↗
             </a>
-          </div>
-          <div class="data-invite data-tools" id="python-library">
-            <div>
-              <h3>Use BenefitPredict in Python</h3>
-              <p>Download a state once, then query Marketplace plans, providers and prices offline. This example lists plans in King County, Washington.</p>
-              <pre tabindex="0" role="region" aria-label="Python example"><code>import benefitpredict as bp
-
-wa = bp.download("WA")
-plans = wa.plans("53033", year=2027)
-for plan in plans:
-    print(plan["name"])</code></pre>
-              <p>With Python 3.10 or later, run <code>pip install benefitpredict</code> in your terminal. <a href="https://pypi.org/project/benefitpredict/">View on PyPI ↗</a></p>
-            </div>
-            <a class="dataset-link" href="https://github.com/timothycrosley/benefitpredict/blob/main/python/library.md">Python guide and examples ↗</a>
           </div>
           <div class="data-invite data-tools" id="ai-tools">
             <div>

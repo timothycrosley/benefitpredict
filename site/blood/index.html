@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BenefitPredict for Blood · Developer guide</title>
+<meta name="description" content="Explore public health plans and provider prices in Blood. Stream a county into Blood, then calculate claims and household premiums.">
+<link rel="canonical" href="https://benefitpredict.org/blood/">
+<meta property="og:title" content="BenefitPredict for Blood">
+<meta property="og:description" content="Explore public health plans and provider prices in Blood. Stream a county into Blood, then calculate claims and household premiums.">
+<meta property="og:url" content="https://benefitpredict.org/blood/">
+<meta property="og:type" content="article">
+<meta property="og:image" content="https://benefitpredict.org/blood/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../wa/king/mark.svg">
+<link rel="stylesheet" href="../guides/guide.css">
+<script defer src="../guides/guide.js"></script>
+<meta name="theme-color" content="#090909">
+<link rel="stylesheet" href="./blood.css">
+<script type="module" src="../guides/download.js"></script>
+</head>
+<body id="top">
+<a class="skip" href="#guide">Skip to guide</a>
+<header><div class="wrap">
+<div class="identity"><a href="../"><img src="../wa/king/mark.svg" width="33" height="33" alt="">BenefitPredict</a><a href="../#developers">Developers</a></div>
+<nav aria-label="Language guides">
+<a href="../python/"><img src="../guides/python.svg" width="21" height="21" alt="">Python</a>
+<a href="../javascript/"><img src="../guides/javascript.svg" width="21" height="21" alt="">JavaScript</a>
+<a href="../typescript/"><img src="../guides/typescript.svg" width="21" height="21" alt="">TypeScript</a>
+<a href="../rust/"><img src="../guides/rust.svg" width="21" height="21" alt="">Rust</a>
+<a href="../blood/" aria-current="page"><img src="../guides/blood.svg" width="21" height="21" alt="">Blood</a>
+</nav>
+</div></header>
+
+<main>
+<div class="hero"><div class="wrap">
+<div class="intro">
+<h1>BenefitPredict for <img src="./title.svg" width="399" height="106" alt="Blood"></h1>
+<p>Read <mark>health plans</mark> and <mark>provider prices</mark> in Blood.<br>
+Stream plans and prices. Price a year of care.</p>
+<p class="status"><strong>Early experiment.</strong> Blood 0.0.22 on Linux x86-64.<br><a href="#parity">2,048 scenarios matched Rust ↘</a></p>
+<a class="download" href="./benefitpredict-blood.zip" download>↓ Download source <small>.zip</small></a>
+<a href="#data">Get plan data ↘</a>
+</div>
+<div class="meter">
+<div class="ruler">BLOOD VS RUST <span>BENCHMARK</span></div>
+<strong>1.69×</strong>
+<div class="comparison">the throughput of Rust for six-person household premiums</div>
+<div class="timings">
+<div>Blood <span class="ticks"></span>7.03 ns</div>
+<div>Rust <span class="ticks"></span>11.88 ns</div>
+</div>
+<div class="note">Median time per premium · 30 paired runs</div>
+<a href="#benchmarks">Compare all six workloads ↘</a>
+</div>
+</div></div>
+<div class="wrap layout">
+<aside><nav aria-label="On this page">
+<div class="eyebrow">On this page</div>
+<a href="#data">00 / Plans and prices</a>
+<a href="#claim">01 / Split a claim</a>
+<a href="#setup">02 / Run locally</a>
+<a href="#year">03 / Replay a year</a>
+<a href="#rates">04 / Price a premium</a>
+<a href="#parity">05 / Check parity</a>
+<a href="#benchmarks">06 / Benchmarks</a>
+</nav></aside>
+<article id="guide">
+<section id="data">
+<h2>00 / Plans and prices</h2>
+<p>Start with the 2026 DC Marketplace. This query returns <strong>27 plans</strong> and <strong>93 practice price rows</strong> for billing code <code>99213</code>. Eleven plans share a network with matching rates.</p>
+<p>Use Blood 0.0.22, Clang 16+ and Node.js 22+. Run these commands inside the extracted <a href="./benefitpredict-blood.zip" download>Blood source package</a>. The Node helper verifies the release and streams JSON to Blood over standard input.</p><div class="sample">
+<div class="file"><span>Terminal · county lookup</span><button data-copy hidden>Copy</button></div>
+<pre tabindex="0" role="region" aria-label="Terminal · county lookup"><code>npm install https://benefitpredict.org/guides/benefitpredict-data.tgz
+npx --no-install bp-county DC 11001 2026 99213 | blood run -- prices</code></pre></div><p>The included program calls <code>lookup(stdin_market()?)?</code> to print counts and the first matching negotiated rate. Use <code>read_market("market.json")?</code> for a saved snapshot.</p><div class="sample">
+<div class="file"><span>lookup.blood</span><button data-copy hidden>Copy</button></div>
+<pre tabindex="0" role="region" aria-label="lookup.blood"><code>namespace benefitpredict
+
+pub fn lookup(book: Market) needs { std.sys.Stdio }
+    fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("${book.plans.len()} plans, ${book.prices.len()} rates\n")?
+    for plan in book.plans {
+        for rate in book.prices {
+            if linked(plan, rate) &amp;&amp; rate.basis == "negotiated" {
+                for amount in rate.cents {
+                    std.sys.Stdio.write_out("${plan.name} | ${rate.provider} | $amount cents\n")?
+                }
+                return
+            }
+        }
+    }
+}</code></pre></div><p>Use <code>plan.premiums_cents</code> with <a href="#rates">premium_for</a> when a band is present. The reader exposes plan IDs, carriers, evidence and practice rates. Raw benefits and issuer details remain in the JSON response.</p><p>Each response holds one county, plan year and code. Match on a nonempty network within the response. Keep the plan and rate evidence, billing basis, role, modifier, scope and disclosure date with the amounts. A network can serve several plans. A missing price is unknown. Check participation with the insurer.</p><p>Try <code>CA</code>, county <code>06037</code>, year <code>2026</code> and code <code>99213</code>. Append <code>90012</code> after the billing code before the pipe for Los Angeles. An empty <code>prices</code> list means there are no matching disclosures. Run <code>npx --no-install bp-county CA</code> to list available years, county FIPS codes and billing codes statewide.</p>
+<h3>Optional offline snapshot</h3><div id="county-export"></div><details><summary>Export from Parquet for offline use</summary>
+<p>Download <a href="../guides/export_market.py" download>export_market.py</a>. With Python 3.10+ and the data reader installed, run the following in the script directory. This downloads a state once and writes a new <code>market.json</code>. Only the export step needs Python.</p>
+<div class="sample">
+<div class="file"><span>Terminal · county export</span><button data-copy hidden>Copy</button></div>
+<pre tabindex="0" role="region" aria-label="Terminal · county export"><code>python -m pip install benefitpredict
+python export_market.py WA 53033 2027 99213</code></pre></div>
+<p>Replace the state, county, year and code as needed. Add <code>--zip 98101</code> for a rating area, <code>--offline</code> for a cached state or <code>--output another.json</code> to keep multiple files. This export uses the Python dataset revision. Keep it separate from browser exports with a different revision.</p></details>
+</section>
+<section id="claim">
+<h2>01 / Split a claim</h2>
+<p>A fictional plan covers a $125 visit with 20% coinsurance. The member has $80 left before the spending limit. Pick a remaining deductible to see how the same visit changes.</p>
+<div data-token="visit, 2500," class="choices" role="group" aria-label="Deductible left" hidden><strong>Deductible left</strong>
+<button aria-pressed="false" data-value="visit, 0," data-result="$0.00|$25.00|$100.00">$0</button>
+<button aria-pressed="true" data-value="visit, 2500," data-result="$25.00|$45.00|$80.00">$25</button>
+<button aria-pressed="false" data-value="visit, 7500," data-result="$75.00|$80.00|$45.00">$75</button>
+</div>
+<div class="sample">
+<div class="file"><span>main.blood</span><button data-save hidden>Download ↓</button><button data-copy hidden>Copy</button></div>
+<pre tabindex="0" role="region" aria-label="Claim in Blood"><code>namespace benefitpredict
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let visit = Claim {
+        allowed: 12500,
+        deductible: .Medical,
+        benefit: .Coinsurance(0.20),
+    }
+    let .Some(split) = cost_share(visit, 2500, 8000) else { return }
+    std.sys.Stdio.write_out("member ${split.owe}, plan ${split.plan_pays} cents\n")?
+}</code></pre></div>
+<div class="result"><div class="eyebrow">Recorded output · USD</div><dl aria-live="polite"><div><dt>Deductible paid</dt><dd>$25.00</dd></div><div><dt>Member total</dt><dd>$45.00</dd></div><div><dt>Plan pays</dt><dd>$80.00</dd></div></dl></div>
+<p>At $25 remaining, the member pays the deductible plus 20% of the next $100. At $75 remaining, the $80 limit caps their payment. The deductible is included in <code>owe</code>. The program prints cents.</p>
+</section>
+<section id="setup">
+<h2>02 / Run locally</h2>
+<p>Install <a href="https://blood-lang.org/">Blood</a> and Clang 16 or newer. Download the <a download href="./benefitpredict-blood.zip">source package</a> and run these commands in its download folder. All calculations run locally with no Rust toolchain or network access required.</p>
+<div class="sample"><div class="file"><span>Terminal</span><button data-copy hidden>Copy</button></div>
+<pre tabindex="0" role="region" aria-label="Run the Blood package"><code>unzip benefitpredict-blood.zip -d benefitpredict
+cd benefitpredict
+blood test
+blood run</code></pre></div>
+<p>The package includes <code>pricing.blood</code>, a manifest, tests and a complete <code>main.blood</code>. Expect a 4,500-cent member payment and an annual total of 367,000 cents. To run your selected claim alone, replace the included main file with the download from section 01.</p>
+</section>
+<section id="year">
+<h2>03 / Replay a year</h2>
+<p>Add these lines inside <code>main</code> after the first example. Each visit uses the balance left by the previous visit. The $25 deductible applies once. Member payments are $45 and $25, leaving $10 of spending room.</p>
+<div class="sample"><div class="file"><span>main.blood · inside main</span><button data-copy hidden>Copy</button></div>
+<pre tabindex="0" role="region" aria-label="Annual costs"><code>let year = PlanYear { medical: 2500, pharmacy: .None, room: 8000 }
+    let .Some(monthly) = premium_for([.Some(30000)], [35], 0) else { return }
+    let .Some(quote) = estimate(year, monthly, 12, [visit, visit]) else { return }
+    std.sys.Stdio.write_out("annual total ${quote.total} cents\n")?
+</code></pre></div>
+<p>A $300 monthly premium for 12 months plus $70 in care gives <mark>$3,670</mark>. This example sets its own opening balances. Changing the single claim above leaves this annual scenario unchanged.</p>
+<dl class="reference">
+<div><dt><code>cost_share</code></dt><dd>Pass a claim, deductible remaining and spending room in cents. Choose <code>.Coinsurance(0.20)</code> or <code>.Copay(2500, 1)</code> for a $25 daily copay over one day.</dd></div>
+<div><dt><code>apply</code></dt><dd>Use <code>apply(mut year, visit)</code> to post one payment. Choose <code>.Medical</code>, <code>.Pharmacy</code> or <code>.Waived</code>. A missing pharmacy balance uses the medical deductible. Invalid terms leave balances intact.</dd></div>
+<div><dt><code>estimate</code></dt><dd>Replay an ordered sequence against a copy of the starting year. Inspect <code>premiums</code>, <code>care</code>, <code>total</code> and <code>ending</code>.</dd></div>
+<div><dt><code>annual_total</code></dt><dd>Combine a monthly premium and total care for 1–12 months. Check for <code>.None</code> on invalid months or overflow.</dd></div>
+</dl>
+</section>
+<section id="rates">
+<h2>04 / Price a premium</h2>
+<p><code>premium_for(band, ages, tier)</code> takes a list of optional monthly amounts in cents, covered ages and a zero-based tier index. A required missing rate returns <code>.None</code>. Preserve that distinction from a free plan.</p>
+<dl class="reference">
+<div><dt>1 rate</dt><dd>Flat rate for one covered person.</dd></div>
+<div><dt>8 rates</dt><dd>Household tiers. Resolve the correct tier from your plan before calling.</dd></div>
+<div><dt>47 rates</dt><dd>One adult, from 18 through 64+. A younger age has no applicable rate.</dd></div>
+<div><dt>51 rates</dt><dd>Ages 0–14 share one slot, then individual ages through 63, then 64+. Only the three oldest children under 21 contribute.</dd></div>
+</dl>
+</section>
+<section id="parity">
+<h2>05 / Check parity</h2>
+<p>The Blood and <a href="../rust/">Rust</a> engines calculate independently. A test generates 2,048 deterministic scenarios and compares every payment component, spending-limit flag, ending balance, premium and period total, including missing results.</p>
+<p>Run <code>blood test</code> in the extracted package for standalone tests. With the full BenefitPredict checkout, Cargo, Python 3 and Blood installed, run <code>engine/blood/check.sh</code> from the repository root to compare both languages. A mismatch reports the case number and synthetic inputs.</p>
+<p><strong>Scope.</strong> Blood reads a stream or a saved county file. Supply resolved benefit rules and allowed amounts for calculations. Subsidies, family spending limits and plan ranking are outside this experiment. See <a href="../python/">Python</a> for public data access.</p>
+<p>Use fictional examples when sharing. Confirm terms and costs with the insurer before making a coverage decision.</p>
+</section>
+<section id="benchmarks">
+<h2>06 / Blood vs Rust</h2>
+<p><mark>1.69× throughput</mark> for one six-person premium calculation in this run. Blood kept the three highest child age bands as it scanned. Rust counted children in seven bands before choosing the three oldest. Rust finished the claim and annual calculations faster.</p>
+<table>
+<caption>Median nanoseconds per operation · lower is better</caption>
+<thead><tr><th scope="col">Workload</th><th scope="col">Blood</th><th scope="col">Rust</th></tr></thead>
+<tbody>
+<tr><th scope="row">Family premium</th><td style="--bar:59.2%">7.03</td><td style="--bar:100.0%">11.88</td></tr>
+<tr><th scope="row">Varied families</th><td style="--bar:61.3%">6.19</td><td style="--bar:100.0%">10.10</td></tr>
+<tr><th scope="row">Daily copay</th><td style="--bar:100.0%">3.38</td><td style="--bar:62.4%">2.11</td></tr>
+<tr><th scope="row">Coinsurance</th><td style="--bar:100.0%">6.23</td><td style="--bar:67.7%">4.22</td></tr>
+<tr><th scope="row">Mixed claims</th><td style="--bar:100.0%">5.10</td><td style="--bar:67.3%">3.43</td></tr>
+<tr><th scope="row">Eight-claim year</th><td style="--bar:100.0%">57.34</td><td style="--bar:54.2%">31.06</td></tr>
+</tbody>
+</table>
+<p>Bars are scaled within each row. Each engine processed two million operations per sample, or 250,000 annual estimates. The second premium workload cycled through 4,096 prebuilt households. Both premium tests used two adults, four children and a 51-slot rate band.</p>
+<p>Each pair ran on a single logical CPU with alternating start order. All checksums matched. Blood won both premium tests in 30 of 30 pairs and again in 30 pairs on a second core. These results describe these implementations on this machine. They exclude startup, data downloads and JSON parsing.</p>
+<details><summary>Machine and reproduction steps</summary>
+<p>AMD Ryzen AI Max+ 395, Linux x86-64, CPU 5. Blood 0.0.22, Clang 23.1.6 and Rust 1.100.0. Both drivers used level 3 optimization, full link-time optimization and native CPU targeting. Four warm-up pairs preceded measurement.</p>
+<p>From the full checkout on Linux with Python 3 and taskset, run <code>python3 engine/benchmarks/native.py --cpu 5 --pairs 30</code>. Pick an available CPU. The script verifies totals and writes raw samples to <code>build/native-timings.json</code>.</p>
+</details>
+</section>
+<a href="#top">Back to top ↑</a>
+</article>
+</div></main>
+<footer><div class="wrap"><a href="../#developers">All developer guides</a><p class="project-credit">Made in Seattle by <a href="https://timothycrosley.com">Timothy Crosley</a>. <a href="https://github.com/timothycrosley/benefitpredict/fork">Fork the project</a>.</p><a href="../">BenefitPredict home ↗</a></div></footer>
+</body>
+</html>

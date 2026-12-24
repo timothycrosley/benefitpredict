@@ -1,0 +1,149 @@
+namespace benefitpredict
+
+/// Integer US cents throughout. The input ceiling matches the Rust claim engine.
+priv const MAX_CENTS: u64 = 9007199254740991
+
+@derive(Copy)
+pub enum Deductible { Waived, Medical, Pharmacy }
+@derive(Copy)
+pub enum Benefit { Copay(u64, u16), Coinsurance(f64) }
+
+@derive(Copy)
+pub struct Claim {
+    allowed: u64,
+    deductible: Deductible,
+    benefit: Benefit,
+}
+
+@derive(Copy, std.Eq, std.Json)
+pub struct Payment {
+    deductible: u64,
+    copay: u64,
+    coinsurance: u64,
+    owe: u64,
+    plan_pays: u64,
+    limited: bool,
+}
+
+priv fn smaller(a: u64, b: u64) -> u64 {
+    if a < b { a } else { b }
+}
+
+/// None means invalid terms. A zero payment is still a valid result.
+pub fn cost_share(claim: Claim, remaining: u64, room: u64) -> Option<Payment> {
+    if claim.allowed > MAX_CENTS { return .None }
+    let applicable = if claim.deductible is .Waived { 0 } else { smaller(remaining, claim.allowed) }
+    let toward = smaller(applicable, room)
+    let rest = claim.allowed - toward
+    let space = room - toward
+    let copay: u64 = 0
+    let coinsurance: u64 = 0
+    let limited = applicable > room
+    match claim.benefit {
+        .Copay(daily, days) => {
+            if daily > MAX_CENTS || days == 0 { return .None }
+            let amount = smaller(daily.saturating_mul(days.to_u64()), rest)
+            copay = smaller(amount, space)
+            limited = limited || amount > space
+        }
+        .Coinsurance(rate) => {
+            if !rate.is_finite() || rate < 0.0 || rate > 1.0 { return .None }
+            // Match Rust and the browser: round the combined dollar charge once.
+            let paid = toward.to_f64() / 100.0
+            let share = (claim.allowed.to_f64() / 100.0 - paid) * rate
+            let available = room.to_f64() / 100.0 - paid
+            limited = limited || share > available
+            let total = paid + (if share < available { share } else { available })
+            let rounded = ((total + 2.220446049250313e-16) * 100.0).round().to_u64()
+            coinsurance = smaller(rounded.saturating_sub(toward), smaller(rest, space))
+        }
+    }
+    let owe = toward + copay + coinsurance
+    .Some(Payment { deductible: toward, copay, coinsurance, owe, plan_pays: claim.allowed - owe, limited })
+}
+
+@derive(Copy, std.Eq, std.Json)
+pub struct PlanYear {
+    medical: u64,
+    pharmacy: Option<u64>,
+    room: u64,
+}
+
+pub fn apply(mut year: PlanYear, claim: Claim) -> Option<Payment> {
+    let balance = year.medical
+    if claim.deductible is .Pharmacy {
+        if year.pharmacy is .Some(rx) { balance = rx }
+    }
+    let .Some(payment) = cost_share(claim, balance, year.room) else { return .None }
+    if claim.deductible is .Pharmacy && year.pharmacy is .Some(_) {
+        year.pharmacy = .Some(balance - payment.deductible)
+    } else {
+        year.medical -= payment.deductible
+    }
+    year.room -= payment.owe
+    .Some(payment)
+}
+
+pub fn annual_total(monthly: u64, care: u64, months: u8) -> Option<u64> {
+    if months < 1 || months > 12 { return .None }
+    let premiums = monthly.checked_mul(months.to_u64()) ?? return .None
+    .Some(premiums.checked_add(care) ?? return .None)
+}
+
+@derive(Copy, std.Eq, std.Json)
+pub struct Estimate {
+    premiums: u64,
+    care: u64,
+    total: u64,
+    ending: PlanYear,
+}
+
+/// Replay in billing order. Each scenario starts with its own balances.
+pub fn estimate(start: PlanYear, monthly: u64, months: u8, claims: [Claim]) -> Option<Estimate> {
+    let .Some(premiums) = annual_total(monthly, 0, months) else { return .None }
+    let year = start
+    for claim in claims {
+        if apply(mut year, claim) is .None { return .None }
+    }
+    let care = start.room - year.room
+    let total = premiums.checked_add(care) ?? return .None
+    .Some(Estimate { premiums, care, total, ending: year })
+}
+
+/// Monthly flat, household-tier, adult-only or age-band premiums.
+pub fn premium_for(band: [Option<u64>], ages: [u8], tier: u64) -> Option<u64> {
+    if ages.len() == 0 { return .None }
+    if band.len() == 1 && ages.len() == 1 { return band[0] }
+    if band.len() == 8 && tier < 8 { return band[tier] }
+    if band.len() == 47 && ages.len() == 1 && ages[0] >= 18 {
+        return band[smaller(ages[0].to_u64(), 64) - 18]
+    }
+    if band.len() != 51 { return .None }
+    // Keep the three highest child bands as we scan. Store index + 1 so
+    // an empty slot is distinct from the 0–14 band. Ties count separately.
+    let first: u64 = 0
+    let second: u64 = 0
+    let third: u64 = 0
+    let total: u64 = 0
+    for age in ages {
+        let index = smaller(age.to_u64(), 64).saturating_sub(14)
+        if age < 21 {
+            let slot = index + 1
+            let next = smaller(first, slot)
+            if slot > first { first = slot }
+            let last = smaller(second, next)
+            if next > second { second = next }
+            if last > third { third = last }
+        } else {
+            let .Some(rate) = band[index] else { return .None }
+            total = total.checked_add(rate) ?? return .None
+        }
+    }
+    for slot in [first, second, third] {
+        if slot > 0 {
+            let .Some(rate) = band[slot - 1] else { return .None }
+            total = total.checked_add(rate) ?? return .None
+        }
+    }
+    .Some(total)
+}

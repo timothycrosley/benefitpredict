@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BenefitPredict for Python · Developer guide</title>
+<meta name="description" content="Query health plans, premiums and practice prices across all 50 states and DC. Download a state once, then explore it offline with DuckDB.">
+<link rel="canonical" href="https://benefitpredict.org/python/">
+<meta property="og:title" content="BenefitPredict for Python">
+<meta property="og:description" content="Query health plans, premiums and practice prices across all 50 states and DC. Download a state once, then explore it offline with DuckDB.">
+<meta property="og:url" content="https://benefitpredict.org/python/">
+<meta property="og:type" content="article">
+<meta property="og:image" content="https://benefitpredict.org/python/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../wa/king/mark.svg">
+<link rel="stylesheet" href="../guides/guide.css">
+<script defer src="../guides/guide.js"></script>
+<script type="module" src="../guides/download.js"></script>
+</head>
+<body id="top">
+<a class="skip" href="#guide">Skip to guide</a>
+<header><div class="wrap">
+<div class="identity"><a href="../"><img src="../wa/king/mark.svg" width="33" height="33" alt="">BenefitPredict</a><a href="../#developers">Developers</a></div>
+<nav aria-label="Language guides">
+<a href="../python/" aria-current="page"><img src="../guides/python.svg" width="21" height="21" alt="">Python</a>
+<a href="../javascript/"><img src="../guides/javascript.svg" width="21" height="21" alt="">JavaScript</a>
+<a href="../typescript/"><img src="../guides/typescript.svg" width="21" height="21" alt="">TypeScript</a>
+<a href="../rust/"><img src="../guides/rust.svg" width="21" height="21" alt="">Rust</a>
+<a href="../blood/"><img src="../guides/blood.svg" width="21" height="21" alt="">Blood</a>
+</nav>
+</div></header>
+<main>
+<div class="hero"><div class="wrap">
+<div class="intro">
+<div class="eyebrow">Python SDK &nbsp; / &nbsp; v0.2.0 &nbsp; / &nbsp; Python 3.10+</div>
+<h1>BenefitPredict<br>for <em>Python</em></h1>
+<p>Query health plans, premiums and practice prices across all 50 states and DC. Download a state once, then explore it offline with DuckDB.</p>
+<div class="modes" role="group" aria-label="Python installation" hidden>
+<button aria-pressed="true" data-mode="native">Native pricing <small>Default</small></button>
+<button aria-pressed="false" data-mode="data">Data only</button>
+</div>
+<div aria-live="polite">
+<div data-for="native">
+<p class="mode-note">All data tools plus the Rust engine for ranking plans and simulating care.</p>
+<div class="install"><code>pip install "benefitpredict[native]==0.2.0"</code><button data-copy hidden>Copy</button></div>
+</div>
+<div data-for="data">
+<p class="mode-note">Query plans, providers and rates with Python and DuckDB. Skip the optional pricing engine.</p>
+<div class="install"><code>pip install benefitpredict==0.2.0</code><button data-copy hidden>Copy</button></div>
+</div>
+</div>
+</div>
+<div class="art" aria-hidden="true"><img src="../guides/market.svg" alt=""><img src="../guides/python.svg" alt=""></div>
+</div></div>
+<div class="wrap layout">
+<aside><nav aria-label="On this page">
+<div class="eyebrow">On this page</div>
+<a href="#quickstart">Plans and provider prices</a>
+<a href="#plans">From a price to a plan</a>
+<a href="#discovery">Find counties and codes</a>
+<a href="#sql">Query Parquet with DuckDB</a>
+<a href="#medicaid">Medicaid documents</a>
+<a href="#offline">Cache and reproduce a query</a>
+<a href="#data">Share a county file</a>
+<a href="#native" data-for="native">Rank plans for a household</a>
+<a href="#troubleshooting">Troubleshooting</a>
+<a href="#sharing">Sharing results</a>
+</nav></aside>
+<article id="guide">
+<section id="quickstart">
+<h2>Plans and provider prices</h2>
+<p>Explore Marketplace plans and disclosed provider prices across <strong>all 50 states and DC</strong>. Choose a county, plan year and billing code. Available years, networks and price disclosures vary by county.</p>
+<p>Both installations include the data reader. The lookup also works with the published 0.1.0 reader. Save this example as <code>prices.py</code> and run <code>python prices.py</code>. DC is a small first download. Choose a billing code to see how many rows, practices and plans match in 2026.</p>
+<div data-token="99213" class="choices" role="group" aria-label="Billing code" hidden><strong>Billing code</strong><button aria-pressed="false" data-value="73721" data-result="99|9|11">73721</button><button aria-pressed="true" data-value="99213" data-result="1,023|93|11">99213</button><button aria-pressed="false" data-value="85025" data-result="11|1|11">85025</button></div>
+<div class="sample">
+<div class="file"><span>prices.py</span><button data-save hidden>Download ↓</button><button data-copy hidden>Copy</button></div>
+<pre tabindex="0" role="region" aria-label="prices.py"><code>import benefitpredict as bp
+
+dc = bp.download("DC")
+plans = list(dc.plans("11001", year=2026))
+print(len(plans), plans[0]["name"])
+rows = list(dc.prices(
+    "99213", county="11001", year=2026, evidence="exact"
+))
+print(len(rows))
+print(len({r["provider_id"] for r in rows}))
+print(len({r["plan_id"] for r in rows}))</code></pre>
+</div>
+<div class="result"><div class="eyebrow">Recorded output</div><dl aria-live="polite"><div><dt>Price rows</dt><dd>1,023</dd></div><div><dt>Practice IDs</dt><dd>93</dd></div><div><dt>Plan IDs</dt><dd>11</dd></div></dl></div>
+<p>These counts use dataset revision <code>a80bac81c877</code> (short ID). A single rate can appear under multiple plans on the same network. Count distinct practice IDs within this market, county and release when measuring practice coverage.</p>
+</section>
+<section id="plans">
+<h2>From a price to a plan</h2>
+<p>Continue in the same script. Match on county, plan ID and year. Keep all the disclosed amounts for a row together with the basis used for billing.</p>
+<div class="sample">
+<div class="file"><span>prices.py · continued</span><button data-copy hidden>Copy</button></div>
+<pre tabindex="0" role="region" aria-label="prices.py · continued"><code>if rows:
+    row = rows[0]
+    print(row["provider"], row["city"], row["basis"], row["usd"])
+    plan = next(dc.plans("11001", year=2026, plan_id=row["plan_id"]))
+    print(plan["name"], plan["benefits"], plan["premiums"])</code></pre>
+</div>
+<dl class="reference">
+<div><dt><code>usd</code></dt><dd>Tuple of Decimal dollar amounts. <code>cents</code> preserves the source amounts in cents. A disclosed amount alone cannot tell you what a member owes.</dd></div>
+<div><dt><code>premiums</code></dt><dd>Monthly Decimal dollars before assistance. A missing band or entry is <code>None</code>. The 51 age slots represent ages 0–14, then 15 through 63 individually, then 64+. Eight slots indicate household tiers.</dd></div>
+<div><dt><code>benefits</code></dt><dd>Source terms vary by market and issuer. Inspect <code>details</code> for additional attributes.</dd></div>
+<div><dt><code>evidence</code></dt><dd>Describes the link to the price. Retain the network, role, modifier, date and scope when comparing rows.</dd></div>
+</dl>
+</section>
+<section id="discovery">
+<h2>Find counties and codes</h2>
+<p>Use strings for ZIP, FIPS and billing codes to preserve leading zeros. A unique county name works too. These methods yield dictionaries for plans, providers and prices, so you can process large markets one row at a time.</p>
+<div class="sample">
+<div class="file"><span>discover.py</span><button data-copy hidden>Copy</button></div>
+<pre tabindex="0" role="region" aria-label="discover.py"><code>import benefitpredict as bp
+
+dc = bp.load("DC")
+print(dc.counties())
+print(dc.codes("11001")[:10])
+print(bp.get_procedure("99213"))
+print(bp.search_procedures("knee")[:3])
+for plan in dc.plans("11001", zip_code="20001", year=2026):
+    print(plan["name"], plan["rating_area"])
+print(next(dc.providers("11001"), None))</code></pre>
+</div>
+<dl class="reference">
+<div><dt><code>plans()</code></dt><dd>Filter by <code>county</code>, <code>year</code>, <code>carrier</code>, <code>plan_id</code> or <code>zip_code</code>. Use county and ZIP together to select a rating area. Plans without price evidence can still appear.</dd></div>
+<div><dt><code>providers()</code></dt><dd>Filter by <code>county</code> or <code>city</code>. Local IDs can change between releases.</dd></div>
+<div><dt><code>prices(code)</code></dt><dd>Narrow by <code>county</code>, <code>network</code>, <code>basis</code>, <code>provider_id</code>, <code>evidence</code>, <code>plan_id</code> or <code>year</code>. A year or plan filter joins prices to plan offerings.</dd></div>
+</dl>
+<p>Washington accepts <code>"King"</code> and <code>"53033"</code> for the same county. Its prices use the latest network disclosure. Filtering by evidence alone keeps each network row once in Washington. Elsewhere the evidence filter joins plans and can repeat a shared price.</p>
+</section>
+<section id="sql">
+<h2>Query Parquet with DuckDB</h2>
+<p>Use a parameterized query to count raw rows by billing basis. The first example joins plans and filters evidence, so expect different counts here.</p>
+<div class="sample">
+<div class="file"><span>analysis.py</span><button data-copy hidden>Copy</button></div>
+<pre tabindex="0" role="region" aria-label="analysis.py"><code>import benefitpredict as bp
+
+dc = bp.load("DC")
+with dc.connect() as db:
+    counts = db.execute("""
+        SELECT basis, count(*) AS rows
+        FROM prices WHERE code = ?
+        GROUP BY basis ORDER BY rows DESC
+    """, ["99213"]).fetchall()
+    print(counts)</code></pre>
+</div>
+<p>Views expose the original <code>plans</code>, <code>providers</code> and <code>prices</code> tables, plus <code>catalog</code> outside Washington. Raw Washington premiums use dollars and counties use names. Other markets use cents and FIPS keys. Prefer the dictionary methods above for cross-state work. With pandas installed, use <code>.df()</code> in place of <code>.fetchall()</code>.</p>
+</section>
+<section id="medicaid">
+<h2>Medicaid documents</h2>
+<p>The separate directory indexes plan and document references outside Washington. Check for unresolved entries before following a document link.</p>
+<div class="sample">
+<div class="file"><span>directory.py</span><button data-copy hidden>Copy</button></div>
+<pre tabindex="0" role="region" aria-label="directory.py"><code>import benefitpredict as bp
+
+directory = bp.download("medicaid")
+for entry in directory.directory("TX"):
+    print(len(entry["plans"]), len(entry["documents"]))</code></pre>
+</div>
+</section>
+<section id="offline">
+<h2>Cache and reproduce a query</h2>
+<p>The wheel contains code. <code>download()</code> verifies new downloads and reuses completed copies. Check disk space before fetching a large state. Set <code>BENEFITPREDICT_CACHE</code> to change the default folder at <code>&#126;/.cache/benefitpredict</code>.</p>
+<div class="sample">
+<div class="file"><span>offline.py</span><button data-copy hidden>Copy</button></div>
+<pre tabindex="0" role="region" aria-label="offline.py"><code>import benefitpredict as bp
+
+print(bp.REVISION, bp.cached_states())
+dc = bp.load("DC", revision=bp.REVISION)
+print(dc.path)</code></pre>
+</div>
+<p>Queries and <code>load()</code> work offline. To pin a different compatible snapshot, pass the same full commit ID as <code>revision=</code> to both <code>download()</code> and <code>load()</code>. Each revision gets a separate directory.</p>
+</section>
+<section id="data"><h2>Share a county file</h2>
+<p>To share rates with JavaScript, TypeScript, Rust or Blood, download one county as JSON. This file keeps each network disclosure once. The 93 DC rate rows become 1,023 rows after the plan join in the example above.</p>
+<div id="county-export"></div><details><summary>Export from Parquet for offline use</summary>
+<p>Download <a href="../guides/export_market.py" download>export_market.py</a>. With Python 3.10+ and the data reader installed, run the following in the script directory. This downloads a state once and writes a new <code>market.json</code>. Only the export step needs Python.</p>
+<div class="sample">
+<div class="file"><span>Terminal · county export</span><button data-copy hidden>Copy</button></div>
+<pre tabindex="0" role="region" aria-label="Terminal · county export"><code>python -m pip install benefitpredict
+python export_market.py WA 53033 2027 99213</code></pre></div>
+<p>Replace the state, county, year and code as needed. Add <code>--zip 98101</code> for a rating area, <code>--offline</code> for a cached state or <code>--output another.json</code> to keep multiple files. This export uses the Python dataset revision. Keep it separate from browser exports with a different revision.</p></details></section>
+<section id="native" data-for="native">
+<h2>Rank plans for a household</h2>
+<p>The <code>native</code> extra installs the matching <code>benefitpredict-native</code> package. Keep using <code>import benefitpredict as bp</code> for both pricing and data access.</p>
+<p>Save this as <code>estimate.py</code> and run <code>python estimate.py</code>. The first run downloads Washington. Choose an age to compare 2027 plans in King County for two visits at $150 each, using gross premiums.</p>
+<div data-token="ages=[35]" class="choices" role="group" aria-label="Age" hidden><strong>Age</strong>
+<button aria-pressed="false" data-value="ages=[25]" data-result="$2,829.24|$0.00|$2,829.24">25</button>
+<button aria-pressed="true" data-value="ages=[35]" data-result="$5,377.56|$2.00|$5,379.56">35</button>
+<button aria-pressed="false" data-value="ages=[55]" data-result="$9,813.36|$2.00|$9,815.36">55</button>
+</div>
+<div class="sample">
+<div class="file"><span>estimate.py</span><button data-save hidden>Download ↓</button><button data-copy hidden>Copy</button></div>
+<pre tabindex="0" role="region" aria-label="estimate.py"><code>import benefitpredict as bp
+
+wa = bp.download("WA")
+person = bp.Household(county="King", ages=[35])
+care = bp.Care(events=[bp.Claim("pcp", allowed=150, count=2)])
+quotes = wa.rank_plans(person, care, year=2027)
+best = next((q for q in quotes if q.status == "complete"), None)
+if best:
+    print(best.name, best.premiums, best.care, best.annual_cost)
+else:
+    print([q.issues for q in quotes])</code></pre>
+</div>
+<div class="result"><div class="eyebrow">Recorded output</div><dl aria-live="polite"><div><dt>Premiums</dt><dd>$5,377.56</dd></div><div><dt>Member care</dt><dd>$2.00</dd></div><div><dt>Annual total</dt><dd>$5,379.56</dd></div></dl></div>
+<p>These figures show the first complete quote on dataset revision <code>a80bac81c877</code>. Review <code>issues</code> on incomplete quotes before drawing conclusions. To inspect one plan, keep the same household and care assumptions and pass its ID to <code>estimate()</code>.</p>
+<div class="sample">
+<div class="file"><span>estimate.py · explain a plan</span><button data-copy hidden>Copy</button></div>
+<pre tabindex="0" role="region" aria-label="Explain a plan"><code>if best:
+    quote = wa.estimate(best.id, person, care, year=2027)
+    print(quote.explain())
+    print(quote.breakdown)</code></pre>
+</div>
+<p>Here <code>allowed</code> is dollars per occurrence. Monetary attributes use Decimal dollars, with <code>None</code> for unknown amounts. Nested fields ending in <code>_cents</code> keep integer cents. Omit annual income to use gross premiums.</p>
+<h3>Simulate multiple households</h3>
+<div class="sample">
+<div class="file"><span>estimate.py · continued</span><button data-copy hidden>Copy</button></div>
+<pre tabindex="0" role="region" aria-label="estimate.py · continued"><code>people = [bp.Household(county="King", ages=[a]) for a in (25, 35, 55)]
+for comparison in wa.simulate(people, care, year=2027, batch_size=2):
+    print(comparison.index, len(comparison.plans))</code></pre>
+</div>
+<p>Simulation yields one ranking per input in order. Group large inputs by county and ZIP to improve reuse. To write results directly, call <code>.to_parquet("results.parquet")</code> on a fresh simulation with a new, private output path.</p>
+</section>
+<section id="troubleshooting">
+<h2>Troubleshooting</h2>
+<details><summary>Why is a code missing from search?</summary><p>The curated vocabulary is a subset. Check <code>codes(county)</code> for published prices and relax filters one at a time. An empty result means no match.</p></details>
+<details><summary>Why is a premium missing?</summary><p>Supply a ZIP for markets with multiple rating areas. Inspect <code>premiums_by_area</code>. Preserve unknown amounts as <code>None</code>.</p></details>
+<details><summary>Can I add pricing to a data-only installation?</summary><p>Yes. Run <code>pip install "benefitpredict[native]==0.2.0"</code> in the same environment and restart your Python session. Your cached markets stay available. See <a href="#native">Rank plans for a household</a> for an example.</p></details>
+<details><summary>Why am I seeing a native engine error?</summary><p>Run <code>python -m pip show benefitpredict benefitpredict-native</code> with the interpreter that runs your script. Both packages should report version 0.2.0. If a matching wheel is unavailable for your platform, building the extension from source requires Rust. The data-only reader works independently of that extension.</p></details>
+</section>
+<section id="sharing">
+<h2>Sharing results</h2>
+<p>Use fictional households in public examples. Keep personal inputs, results and logs private. Include the package version, market revision, year, location, units and assumptions when you publish an analysis. Confirm prices, coverage and eligibility with the insurer or exchange before making decisions.</p>
+<p>Credit BenefitPredict for its labels and data structure under CC BY 4.0. Source materials retain their own terms. See <a href="../terms.html">data use and privacy</a>.</p>
+</section>
+<a href="#top">Back to top ↑</a>
+</article>
+</div>
+</main>
+<footer><div class="wrap"><a href="../#developers">All developer guides</a><p class="project-credit">Made in Seattle by <a href="https://timothycrosley.com">Timothy Crosley</a>. <a href="https://github.com/timothycrosley/benefitpredict/fork">Fork the project</a>.</p><a href="../">BenefitPredict home ↗</a></div></footer>
+</body>
+</html>

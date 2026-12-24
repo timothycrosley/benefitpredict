@@ -112,3 +112,12 @@ test('a federal exclusion does not echo the private reason', () => {
   assert.equal(result[0].assistance.status, 'ineligible');
   assert(!JSON.stringify(result).includes('no_federal'));
 });
+
+test('county API validates before fetching and rejects unverified releases', async () => {
+  const { countyData, marketInfo } = await import('benefitpredict/data');
+  const query = { state: 'WA', county: '11001', year: 2026, code: '99213' };
+  const invalid = async () => new Response('{}');
+  await assert.rejects(countyData(query, invalid), /county FIPS/);
+  await assert.rejects(countyData({ ...query, county: '53033' }, invalid), /Unexpected marketplace/);
+  await assert.rejects(marketInfo('DC', invalid), /Unexpected marketplace/);
+});

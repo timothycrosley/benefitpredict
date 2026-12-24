@@ -1,0 +1,69 @@
+namespace benefitpredict
+
+// Test transport only. Production calculations have no I/O or Rust dependency.
+@derive(std.Json)
+pub struct Event {
+    allowed: u64,
+    bucket: u8,
+    daily: Option<u64>,
+    days: u16,
+    rate: f64,
+}
+
+@derive(std.Json)
+pub struct Scenario {
+    year: PlanYear,
+    claims: Vec<Event>,
+    monthly: u64,
+    months: u8,
+    care: u64,
+    band: Vec<Option<u64>>,
+    ages: Vec<u8>,
+    tier: u64,
+}
+
+@derive(std.Json)
+pub struct Observation {
+    payments: Vec<Option<Payment>>,
+    ending: PlanYear,
+    quote: Option<Estimate>,
+    premium: Option<u64>,
+    total: Option<u64>,
+}
+
+priv fn evaluate(s: Scenario) -> Observation {
+    let year = s.year
+    let claims: Vec<Claim> = []
+    let payments: Vec<Option<Payment>> = []
+    for e in s.claims {
+        let bucket: Deductible = match e.bucket {
+            0 => .Waived
+            1 => .Medical
+            _ => .Pharmacy
+        }
+        let benefit: Benefit = match e.daily {
+            .Some(n) => .Copay(n, e.days)
+            .None => .Coinsurance(e.rate)
+        }
+        let claim = Claim { allowed: e.allowed, deductible: bucket, benefit }
+        payments.push(apply(mut year, claim))
+        claims.push(claim)
+    }
+    Observation {
+        payments,
+        ending: year,
+        quote: estimate(s.year, s.monthly, s.months, claims),
+        premium: premium_for(s.band, s.ages, s.tier),
+        total: annual_total(s.monthly, s.care, s.months),
+    }
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError, std.json.Bad } {
+    let input = std.bytes.Bytes.zeroed(0)
+    while std.sys.Stdio.read_in(mut input)? > 0 {}
+    let scenarios: Vec<Scenario> = std.json.decode_bytes(input)?
+    for scenario in scenarios {
+        std.sys.Stdio.write_out(std.json.encode(evaluate(scenario)))?
+        std.sys.Stdio.write_out("\n")?
+    }
+}

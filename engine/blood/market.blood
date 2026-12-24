@@ -1,0 +1,68 @@
+namespace benefitpredict
+
+/// A county snapshot for one plan year and one billing code.
+@derive(std.Json)
+pub struct Market {
+    version: u64,
+    state: str,
+    county: str,
+    year: u64,
+    code: str,
+    revision: str,
+    plans: Vec<Offering>,
+    prices: Vec<Rate>,
+}
+
+@derive(std.Json)
+pub struct Offering {
+    id: str,
+    name: str,
+    carrier: str,
+    network: Option<str>,
+    evidence: Option<str>,
+    premiums_cents: Option<Vec<Option<u64>>>,
+}
+
+@derive(std.Json)
+pub struct Rate {
+    network: str,
+    provider_id: u64,
+    provider: str,
+    city: str,
+    basis: str,
+    role: str,
+    modifier: Option<str>,
+    snapshot: Option<str>,
+    scope: Option<str>,
+    evidence: Option<str>,
+    cents: Vec<u64>,
+}
+
+@derive(Copy)
+pub struct UnsupportedMarket {}
+
+pub fn read_market(path: str) -> Market
+    needs { std.sys.Fs }
+    fails { std.sys.IoError, std.Malformed, std.json.Bad, UnsupportedMarket } {
+    decode_market(std.sys.Fs.read_text(path)?)?
+}
+
+pub fn stdin_market() -> Market
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError, std.Malformed, std.json.Bad, UnsupportedMarket } {
+    let bytes = std.bytes.Bytes.new()
+    while std.sys.Stdio.read_in(mut bytes)? > 0 {}
+    decode_market(bytes.to_str()?)?
+}
+
+pub fn decode_market(data: str) -> Market
+    fails { std.json.Bad, UnsupportedMarket } {
+    let market: Market = std.json.decode(data)?
+    if market.version != 1 { fail UnsupportedMarket {} }
+    market
+}
+
+pub fn linked(plan: Offering, price: Rate) -> bool {
+    let .Some(key) = plan.network else { return false }
+    !key.is_empty() && key == price.network
+}

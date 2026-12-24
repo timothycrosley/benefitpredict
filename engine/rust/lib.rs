@@ -5,6 +5,7 @@
 extern crate self as benefitpredict_core;
 #[path = "core/src/lib.rs"]
 mod pricing;
+pub mod market;
 pub use pricing::*;
 
 #[path = "contract/src/lib.rs"]

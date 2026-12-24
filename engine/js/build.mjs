@@ -23,7 +23,14 @@ run('cargo', ['build', '--release', '--locked', '--target', target], join(root, 
 await mkdir(dest, { recursive: true });
 const pkg = JSON.parse(await readFile(join(root, 'engine/js/package.json')));
 for (const file of pkg.files) {
+  if (file === 'county.mjs') {
+    const reader = await readFile(join(root, 'site/guides/market.mjs'), 'utf8');
+    await writeFile(join(dest, file), reader.replace('../app/releases.js', './release.mjs'));
+    continue;
+  }
   const source = {
+    'county.d.mts': join(root, 'engine/data/index.d.mts'),
+    'wa-pins.mjs': join(root, 'site/guides/wa-pins.mjs'),
     'benefitpredict.wasm': join(env.CARGO_TARGET_DIR, target, 'release/benefitpredict_wasm.wasm'),
     'release.mjs': join(root, 'site/app/releases.js'),
     LICENSE: join(root, 'LICENSE'),
