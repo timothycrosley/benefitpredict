@@ -1,0 +1,290 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:benefitpredict:engine:1",
+  "title": "BenefitPredict calculation request or response, v1",
+  "oneOf": [{"$ref": "#/$defs/request"}, {"$ref": "#/$defs/response"}],
+  "$defs": {
+    "cents": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+    "amount": {"anyOf": [{"$ref": "#/$defs/cents"}, {"type": "null"}]},
+    "fraction": {"type": "number", "minimum": 0, "maximum": 1},
+    "text": {"type": "string", "pattern": "\\S"},
+    "state": {"enum": ["AK","AL","AR","AZ","CA","CO","CT","DC","DE","FL","GA","HI","IA","ID","IL","IN","KS","KY","LA","MA","MD","ME","MI","MN","MO","MS","MT","NC","ND","NE","NH","NJ","NM","NV","NY","OH","OK","OR","PA","RI","SC","SD","TN","TX","UT","VA","VT","WA","WI","WV","WY"]},
+    "digits": {"type": "string", "pattern": "^[0-9]{5}$", "maxLength": 5},
+    "county": {"$ref": "#/$defs/digits", "not": {"pattern": "000$"}},
+    "year": {"enum": [2026,2027]},
+    "location": {
+      "type": "object", "required": ["state","county","year","revision"],
+      "properties": {
+        "state": {"$ref": "#/$defs/state"}, "county": {"$ref": "#/$defs/county"},
+        "year": {"$ref": "#/$defs/year"}, "revision": {"$ref": "#/$defs/text"}
+      }
+    },
+    "ratingArea": {"$ref": "#/$defs/text", "description": "Resolved source identifier. Preserve any leading zeros."},
+    "provenance": {
+      "type": ["object","null"],
+      "properties": {
+        "rating_area": {"anyOf": [{"$ref": "#/$defs/ratingArea"}, {"type": "null"}]},
+        "catalog": {"type": ["string","null"]}, "ordinal": {"type": ["integer","null"], "minimum": 0}
+      }
+    },
+    "months": {"type": "integer", "minimum": 1, "maximum": 12},
+    "memberAge": {"type": "integer", "minimum": 0, "maximum": 120},
+    "ages": {"type": "array", "minItems": 1, "maxItems": 99, "items": {"$ref": "#/$defs/memberAge"}},
+    "member": {"type": "integer", "minimum": 0, "maximum": 98, "description": "Index in household.ages."},
+    "prior": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "paid_cents": {"$ref": "#/$defs/cents"}, "deductible_cents": {"$ref": "#/$defs/cents"},
+        "rx_paid_cents": {"$ref": "#/$defs/cents"}, "rx_deductible_cents": {"$ref": "#/$defs/cents"}
+      }
+    },
+    "pregnancy": {
+      "type": "object", "required": ["age"], "additionalProperties": false,
+      "properties": {"age": {"$ref": "#/$defs/memberAge"}, "ended": {"type": "boolean"}}
+    },
+    "household": {
+      "type": "object", "required": ["ages"], "additionalProperties": false,
+      "properties": {
+        "ages": {"$ref": "#/$defs/ages"}, "income_cents": {"$ref": "#/$defs/amount"},
+        "months": {"$ref": "#/$defs/months", "default": 12}, "size": {"type": "integer", "minimum": 1, "maximum": 99},
+        "zip_code": {"$ref": "#/$defs/digits"}, "employer": {"type": "boolean"},
+        "no_federal": {"type": "boolean"}, "medicare_clear": {"type": "boolean"},
+        "pregnancies": {"type": "array", "maxItems": 99, "items": {"$ref": "#/$defs/pregnancy"}},
+        "prior": {"type": "array", "minItems": 1, "maxItems": 99, "items": {"$ref": "#/$defs/prior"}}
+      }
+    },
+    "code": {"type": ["string","null"], "minLength": 1, "not": {"type": "string", "pattern": "^[dD][0-9]{4}$"}},
+    "claim": {
+      "type": "object", "required": ["service"], "additionalProperties": false,
+      "properties": {
+        "service": {"$ref": "#/$defs/text"}, "code": {"$ref": "#/$defs/code"},
+        "member": {"$ref": "#/$defs/member", "default": 0}, "allowed_cents": {"$ref": "#/$defs/amount"},
+        "count": {"type": "integer", "minimum": 1, "maximum": 10000, "default": 1},
+        "days": {"type": "integer", "minimum": 1, "maximum": 366, "default": 1},
+        "insulin": {"type": "boolean", "default": false, "description": "Confirmed covered WA 30-day insulin fill with explicit pharmacy tier."},
+        "provenance": {"$ref": "#/$defs/provenance"}
+      }
+    },
+    "band": {
+      "type": "array", "items": {"$ref": "#/$defs/amount"},
+      "oneOf": [
+        {"minItems": 1, "maxItems": 1}, {"minItems": 8, "maxItems": 8},
+        {"minItems": 47, "maxItems": 47}, {"minItems": 51, "maxItems": 51}
+      ]
+    },
+    "price": {
+      "type": "object", "required": ["allowed_cents"],
+      "properties": {"allowed_cents": {"$ref": "#/$defs/amount"}, "provenance": {"$ref": "#/$defs/provenance"}}
+    },
+    "sourceMoney": {"type": ["number","null"], "minimum": 0, "description": "Source dollars. Adapter and engine check cent precision."},
+    "benefitRule": {
+      "type": ["object","null"],
+      "properties": {
+        "ded": {"type": "boolean"}, "coins": {"$ref": "#/$defs/fraction"},
+        "copay": {"$ref": "#/$defs/sourceMoney"}
+      }
+    },
+    "benefits": {
+      "description": "Released Washington design or national service dictionary. Preserve opaque catalog extensions.",
+      "type": ["object","null"],
+      "properties": {
+        "deductible": {"$ref": "#/$defs/sourceMoney"}, "rx_deductible": {"$ref": "#/$defs/sourceMoney"},
+        "oop_max": {"$ref": "#/$defs/sourceMoney"},
+        "rules": {"type": "object", "additionalProperties": {"$ref": "#/$defs/benefitRule"}}
+      }
+    },
+    "buckets": {"type": ["array","null"], "minItems": 1, "maxItems": 2, "items": {"$ref": "#/$defs/sourceMoney"}},
+    "details": {
+      "type": ["object","null"],
+      "properties": {
+        "ded": {"$ref": "#/$defs/buckets"}, "max": {"$ref": "#/$defs/buckets"},
+        "ehb": {"anyOf": [{"$ref": "#/$defs/fraction"}, {"type": "null"}]},
+        "offExchange": {"type": ["boolean","null"]}, "state_aid": {"type": ["boolean","null"]},
+        "csr": {"enum": ["limits","standard","unknown",null]}, "unverifiedCSR": {"type": ["boolean","null"]},
+        "variants": {"type": ["object","null"], "additionalProperties": {"type": ["object","null"]}},
+        "csr_designs": {"type": ["object","null"], "additionalProperties": {"$ref": "#/$defs/benefits"}}
+      }
+    },
+    "identity": {
+      "type": "object", "required": ["id","name","metal","carrier"],
+      "properties": {
+        "id": {"$ref": "#/$defs/text"}, "name": {"$ref": "#/$defs/text"},
+        "carrier": {"$ref": "#/$defs/text"}, "metal": {"$ref": "#/$defs/text"},
+        "network": {"type": ["string","null"]}, "evidence": {"type": ["string","null"]},
+        "provenance": {"$ref": "#/$defs/provenance"}
+      }
+    },
+    "plan": {
+      "$ref": "#/$defs/identity",
+      "properties": {
+        "state": {"$ref": "#/$defs/state"}, "county": {"$ref": "#/$defs/county"},
+        "year": {"$ref": "#/$defs/year"}, "revision": {"$ref": "#/$defs/text"},
+        "standard": {"type": ["boolean","null"]},
+        "premiums_cents": {"anyOf": [{"$ref": "#/$defs/band"}, {"type": "null"}]},
+        "zips": {"type": ["array","null"], "items": {"$ref": "#/$defs/digits"}},
+        "details": {"$ref": "#/$defs/details"}, "benefits": {"$ref": "#/$defs/benefits"},
+        "prices": {"type": ["object","null"], "additionalProperties": {"$ref": "#/$defs/price"}}
+      }
+    },
+    "market": {
+      "$ref": "#/$defs/location", "required": ["plans"],
+      "properties": {
+        "plans": {"type": "array", "items": {"$ref": "#/$defs/plan"}},
+        "care": {"type": "array", "maxItems": 10000, "items": {"$ref": "#/$defs/claim"}}
+      }
+    },
+    "ranking": {
+      "$ref": "#/$defs/market", "required": ["household"],
+      "properties": {"household": {"$ref": "#/$defs/household"}}, "unevaluatedProperties": false
+    },
+    "estimate": {
+      "$ref": "#/$defs/market", "required": ["household","plan_id"],
+      "properties": {"household": {"$ref": "#/$defs/household"}, "plan_id": {"$ref": "#/$defs/text"}},
+      "unevaluatedProperties": false
+    },
+    "simulation": {
+      "$ref": "#/$defs/market", "required": ["households"],
+      "properties": {"households": {"type": "array", "items": {"$ref": "#/$defs/household"}}},
+      "unevaluatedProperties": false
+    },
+    "costShare": {
+      "type": "object", "additionalProperties": false,
+      "required": ["allowed_cents","remaining_cents","room_cents","deductible"],
+      "properties": {
+        "allowed_cents": {"$ref": "#/$defs/cents"}, "remaining_cents": {"$ref": "#/$defs/cents"},
+        "room_cents": {"$ref": "#/$defs/cents"}, "deductible": {"type": "boolean"},
+        "copay_cents": {"$ref": "#/$defs/amount"}, "days": {"type": "integer","minimum": 1,"maximum": 65535},
+        "coinsurance": {"anyOf": [{"$ref": "#/$defs/fraction"}, {"type": "null"}]}
+      },
+      "oneOf": [
+        {"required": ["copay_cents"], "properties": {"copay_cents": {"type": "integer"}, "coinsurance": {"type": "null"}}},
+        {"required": ["coinsurance"], "properties": {"coinsurance": {"type": "number"}, "copay_cents": {"type": "null"}, "days": {"const": 1}}}
+      ]
+    },
+    "premiumFor": {
+      "type": "object", "additionalProperties": false, "required": ["premiums_cents","ages"],
+      "properties": {
+        "premiums_cents": {"$ref": "#/$defs/band"}, "ages": {"$ref": "#/$defs/ages"},
+        "tier": {"type": "integer", "minimum": 0, "maximum": 7}
+      }
+    },
+    "annualTotal": {
+      "type": "object", "additionalProperties": false, "required": ["monthly_cents","care_cents","months"],
+      "properties": {"monthly_cents": {"$ref": "#/$defs/cents"}, "care_cents": {"$ref": "#/$defs/cents"}, "months": {"$ref": "#/$defs/months"}}
+    },
+    "request": {
+      "type": "object", "required": ["schema_version","operation","input"], "additionalProperties": false,
+      "properties": {"schema_version": {"const": 1}, "operation": {"type": "string"}, "input": {"type": "object"}},
+      "oneOf": [
+        {"properties": {"operation": {"const": "cost_share"}, "input": {"$ref": "#/$defs/costShare"}}},
+        {"properties": {"operation": {"const": "premium_for"}, "input": {"$ref": "#/$defs/premiumFor"}}},
+        {"properties": {"operation": {"const": "annual_total"}, "input": {"$ref": "#/$defs/annualTotal"}}},
+        {"properties": {"operation": {"const": "rank_plans"}, "input": {"$ref": "#/$defs/ranking"}}},
+        {"properties": {"operation": {"const": "estimate"}, "input": {"$ref": "#/$defs/estimate"}}},
+        {"properties": {"operation": {"const": "simulate"}, "input": {"$ref": "#/$defs/simulation"}}}
+      ]
+    },
+    "issue": {
+      "type": "object", "required": ["code","message"],
+      "properties": {"code": {"$ref": "#/$defs/text"}, "message": {"$ref": "#/$defs/text"}}
+    },
+    "issues": {"type": "array", "items": {"$ref": "#/$defs/issue"}},
+    "limit": {"anyOf": [{"$ref": "#/$defs/amount"}, {"const": "uncapped"}]},
+    "limits": {"type": "array", "minItems": 1, "maxItems": 2, "items": {"$ref": "#/$defs/limit"}},
+    "balances": {
+      "type": "object", "required": ["deductible_cents","room_cents","rx_sublimit_cents"],
+      "properties": {
+        "deductible_cents": {"$ref": "#/$defs/limits"}, "room_cents": {"$ref": "#/$defs/limits"},
+        "rx_sublimit_cents": {"$ref": "#/$defs/limit"}
+      }
+    },
+    "payment": {
+      "type": "object", "required": ["deductible_cents","copay_cents","coinsurance_cents","plan_pays_cents","limited"],
+      "properties": {
+        "deductible_cents": {"$ref": "#/$defs/cents"}, "deductible_credit_cents": {"$ref": "#/$defs/cents"},
+        "copay_cents": {"$ref": "#/$defs/cents"}, "coinsurance_cents": {"$ref": "#/$defs/cents"},
+        "plan_pays_cents": {"$ref": "#/$defs/cents"}, "limited": {"type": "boolean"}
+      }
+    },
+    "explanation": {
+      "type": "object", "required": ["event","occurrence","member","service","rule","allowed_cents","owe_cents","member_remaining"],
+      "properties": {
+        "event": {"type": "integer", "minimum": 0}, "occurrence": {"type": "integer", "minimum": 0},
+        "member": {"$ref": "#/$defs/member"}, "service": {"$ref": "#/$defs/text"}, "code": {"$ref": "#/$defs/code"},
+        "rule": {"type": ["string","object"]}, "provenance": {"$ref": "#/$defs/provenance"},
+        "allowed_cents": {"$ref": "#/$defs/cents"}, "owe_cents": {"$ref": "#/$defs/cents"},
+        "payment": {"$ref": "#/$defs/payment", "required": ["deductible_credit_cents"]},
+        "uncovered": {"const": true},
+        "member_remaining": {"$ref": "#/$defs/balances"}, "family_remaining": {"$ref": "#/$defs/balances"}
+      },
+      "oneOf": [{"required": ["uncovered"]}, {"required": ["payment"]}]
+    },
+    "screen": {
+      "type": ["object","null"], "required": ["limit_fpl","status"],
+      "properties": {"limit_fpl": {"type": "integer", "minimum": 1}, "status": {"enum": ["within","close","above"]}}
+    },
+    "assistance": {
+      "type": "object", "required": ["state","year","covered","status","credit_cents","state_credit_cents","variant","issues"],
+      "properties": {
+        "state": {"$ref": "#/$defs/state"}, "year": {"$ref": "#/$defs/year"},
+        "covered": {"type": "array", "uniqueItems": true, "minItems": 1, "maxItems": 99, "items": {"$ref": "#/$defs/member"}},
+        "status": {"enum": ["not_requested","estimated","ineligible","screening_only","unavailable"]},
+        "credit_cents": {"$ref": "#/$defs/amount"}, "state_credit_cents": {"$ref": "#/$defs/amount"},
+        "variant": {"enum": [null,"04","05","06","73","87","94"]},
+        "benchmark_cents": {"$ref": "#/$defs/amount"}, "guideline_cents": {"$ref": "#/$defs/cents"},
+        "fpl_percent": {"type": ["number","null"], "minimum": 0},
+        "no_federal": {"type": "boolean"}, "issues": {"$ref": "#/$defs/issues"},
+        "screening": {
+          "type": "object", "required": ["members"],
+          "properties": {
+            "members": {"type": "array", "items": {"$ref": "#/$defs/screen"}},
+            "parent_or_caretaker": {"$ref": "#/$defs/screen"}, "pregnancy": {"$ref": "#/$defs/screen"}
+          }
+        }
+      },
+      "if": {"properties": {"status": {"enum": ["unavailable","screening_only"]}}},
+      "then": {"properties": {"credit_cents": {"type": "null"}, "state_credit_cents": {"type": "null"}, "issues": {"minItems": 1}}},
+      "else": {"properties": {"credit_cents": {"type": "integer"}, "state_credit_cents": {"type": "integer"}, "issues": {"maxItems": 0}}}
+    },
+    "quote": {
+      "allOf": [{"$ref": "#/$defs/location"}, {"$ref": "#/$defs/identity"}],
+      "required": ["network","evidence","provenance","policy_version","status","issues","gross_monthly_cents","monthly_premium_cents",
+        "subsidy_cents","premiums_cents","care_cents","annual_cost_cents","estimated_limits","worst_case_cents","breakdown","assistance"],
+      "properties": {
+        "policy_version": {"enum": ["2026.1","2027.1"]}, "status": {"enum": ["complete","incomplete"]},
+        "issues": {"$ref": "#/$defs/issues"}, "estimated_limits": {"type": "boolean"},
+        "gross_monthly_cents": {"$ref": "#/$defs/amount"}, "monthly_premium_cents": {"$ref": "#/$defs/amount"},
+        "subsidy_cents": {"$ref": "#/$defs/amount"}, "premiums_cents": {"$ref": "#/$defs/amount"},
+        "care_cents": {"$ref": "#/$defs/amount"}, "annual_cost_cents": {"$ref": "#/$defs/amount"},
+        "worst_case_cents": {"$ref": "#/$defs/amount"},
+        "breakdown": {"type": "array", "items": {"$ref": "#/$defs/explanation"}},
+        "assistance": {"$ref": "#/$defs/assistance"}
+      },
+      "if": {"properties": {"status": {"const": "complete"}}},
+      "then": {"properties": {
+        "annual_cost_cents": {"type": "integer"}, "care_cents": {"type": "integer"}, "premiums_cents": {"type": "integer"},
+        "monthly_premium_cents": {"type": "integer"}, "gross_monthly_cents": {"type": "integer"}, "subsidy_cents": {"type": "integer"},
+        "issues": {"maxItems": 0}
+      }},
+      "else": {"properties": {"annual_cost_cents": {"type": "null"}, "worst_case_cents": {"type": "null"}, "issues": {"minItems": 1}}}
+    },
+    "quotes": {"type": "array", "items": {"$ref": "#/$defs/quote"}},
+    "result": {
+      "anyOf": [
+        {"$ref": "#/$defs/payment", "required": ["owe_cents"], "properties": {"owe_cents": {"$ref": "#/$defs/cents"}}},
+        {"type": "object", "required": ["monthly_cents"], "properties": {"monthly_cents": {"$ref": "#/$defs/cents"}}},
+        {"type": "object", "required": ["total_cents"], "properties": {"total_cents": {"$ref": "#/$defs/cents"}}},
+        {"$ref": "#/$defs/quote"}, {"$ref": "#/$defs/quotes"},
+        {"type": "array", "items": {"$ref": "#/$defs/quotes"}}
+      ]
+    },
+    "response": {
+      "type": "object", "required": ["schema_version","engine_version"],
+      "properties": {
+        "schema_version": {"const": 1}, "engine_version": {"$ref": "#/$defs/text"},
+        "error": {"$ref": "#/$defs/issue"}, "result": {"$ref": "#/$defs/result"}
+      },
+      "oneOf": [{"required": ["result"]}, {"required": ["error"]}]
+    }
+  }
+}
