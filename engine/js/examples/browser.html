@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BenefitPredict local comparison</title>
+<script type="importmap">
+  {"imports":{"benefitpredict":"./node_modules/benefitpredict/index.mjs"}}
+</script>
+<main>
+  <h1>DC marketplace plans for 2027</h1>
+  <p>Local calculation for a 35-year-old with no care or assistance specified.</p>
+  <p role="status">Loading local plan data and WebAssembly…</p>
+  <ol></ol>
+</main>
+<script type="module">
+  import { compare } from './compare.mjs';
+  const status = document.querySelector('[role=status]');
+  try {
+    const market = await (await fetch('./dc-market.json')).json();
+    const quotes = await compare(market);
+    const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+    for (const quote of quotes) {
+      const li = document.createElement('li');
+      li.dataset.plan = quote.id;
+      const price = quote.monthly_premium_cents;
+      li.textContent = quote.name + ' · ' + (price === null ? 'unavailable' : usd.format(price / 100) + ' per month');
+      document.querySelector('ol').append(li);
+    }
+    status.textContent = 'Compared ' + quotes.length + ' plans with Rust and WebAssembly.';
+  } catch (error) {
+    status.textContent = 'The local calculation could not run.';
+    throw error;
+  }
+</script>
+</html>

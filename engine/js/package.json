@@ -1,0 +1,17 @@
+{
+  "name": "benefitpredict",
+  "version": "0.2.0-rc.1",
+  "description": "Local BenefitPredict plan comparisons with Rust and WebAssembly",
+  "type": "module",
+  "license": "MIT",
+  "private": true,
+  "engines": { "node": ">=22" },
+  "exports": {
+    ".": { "types": "./index.d.mts", "import": "./index.mjs" },
+    "./benefitpredict.wasm": "./benefitpredict.wasm"
+  },
+  "files": [
+    "index.mjs", "index.d.mts", "wasm.mjs", "markets.mjs", "release.mjs",
+    "benefitpredict.wasm", "LICENSE", "README.md"
+  ]
+}
