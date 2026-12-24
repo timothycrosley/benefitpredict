@@ -39,8 +39,6 @@ For plan 18581WA0140003, gross $896.25 less estimated monthly assistance of $724
 | JS and TypeScript | Packed ESM, strict TS 5.9, Node 22, Chromium, explicit pinned loading and offline snapshots. All 39 WA counties exercised for both years | WA network midpoints only on supported direct services. National events require supplied amounts or matching price evidence |
 | Website | Explicit local overlay and worker, unchanged default app, gross premium comparisons, WA six-visit scenario, NY and VT tiers | Separate preview. No saved baskets, full aid UI, workplace logic, manual premium overrides or replacement offline app |
 | MCP | Optional offline rank and estimate output, WA and DC tests, unchanged normal responses | Candidate excludes unsupported settings, drug substitutions and some manual inputs. Original tools retain these workflows |
-| Mobile | UniFFI generated Swift and Kotlin, host JVM smoke and 100-household parity | Swift compile, device execution, Android and iOS distribution unverified |
-| Future alternative | [Blood acceptance plan](../docs/alternative-engines/blood.md) with pinned sources | No Blood dependency or compiler test |
 
 ## Build and reproduce
 
@@ -77,7 +75,7 @@ done
 uv run --no-project --with jsonschema==4.26.0 python engine/schemas/check.py --runner build/engine-target/release/bp-engine --real
 ```
 
-The local cache path above contains WA and DC here. On a new machine [explicitly obtain them](../python/README.md) before running the example. Use a fresh output file. The [JS installation guide](js/README.md) includes the standalone npm install, Node and browser examples. See the [MCP command and request](../mcp/README.md#local-comparison-with-the-experimental-rust-engine) and [mobile commands](mobile/README.md).
+The local cache path above contains WA and DC here. On a new machine [explicitly obtain them](../python/README.md) before running the example. Use a fresh output file. The [JS installation guide](js/README.md) includes the standalone npm install, Node and browser examples. See the [MCP command and request](../mcp/README.md#local-comparison-with-the-experimental-rust-engine).
 
 ```sh
 python3 scripts/check_pages.py
@@ -127,7 +125,7 @@ See [measured workloads](benchmarks/README.md) for versions, sizes, memory, comp
 
 * build/python-library and build/python-candidate-dist contain the local data wheel (48,631 bytes), native Linux wheel (498,903 bytes) and source archives.
 * build/engine-wasm contains the 149,966-byte npm tarball. WASM occupies 334,841 bytes raw, 134,070 gzip and 111,701 Brotli. Across nine fresh Node runs median initialization was 2.22 ms, first call 1.48 ms, cached initialization 0.056 ms. See build/engine-wasm/size.json.
-* build/engine-bench contains machine-readable timings. build/engine-browser is a disposable local preview. build/engine-mobile holds generated sources and the host demo. None belong in Git or Pages.
+* build/engine-bench contains machine-readable timings. build/engine-browser is a disposable local preview. None belong in Git or Pages.
 
 ## Decisions and remaining work
 

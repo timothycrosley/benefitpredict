@@ -28,12 +28,12 @@ the implementation, coverage and earlier measurements.
 * 29 Rust tests, including 5,151,505 bounded events and 98,304 ordered sequences. Formatting, Clippy, policy and schema checks passed.
 * Each of Rust CLI, installed Python native and Node WASM passed 101,257 reference cases and 2,876 sampled market outcomes. The latter include 949 unresolved care cases. See the [coverage table](MARKETS.md) and [reviewed differences](conformance/DISCREPANCIES.md).
 * 2,401 WA offerings agreed across the independent Python and JS catalog adapters. On Linux x86-64 CPython 3.12 the reader passed 13 tests with four expected skips. The matching extra enabled all 17. Both source archives installed together and passed all 17. Strict Twine checks passed for all four distributions.
-* Eight isolated npm client tests, TypeScript compilation, Chromium with network blocked, the opt-in site preview and all four required repository browser suites passed. The Kotlin host demo matched the CLI on 100 households.
+* Eight isolated npm client tests, TypeScript compilation, Chromium with network blocked, the opt-in site preview and all four required repository browser suites passed.
 * 555 Node tests including the four experimental MCP tests. Default pytest passed 502 with eight expected skips. The local native and synthetic fixture configuration passed 510 with no skips. Pages budget, restricted wording scanner, care pins and AI guides passed.
 * Both workflows passed actionlint. Local workflow checks covered five manual and tag cases plus complete and incomplete synthetic wheel sets. Hosted checks remain outstanding.
 
 ## Remaining release gates
 
-1. Verify hosted Linux, Windows and macOS artifacts and the new Swift compiler job. The Linux development wheel alone does not establish portable compatibility. Kotlin emitted JVM native-access and deprecation warnings. Android and iOS deployment remain untested.
+1. Verify hosted Linux, Windows and macOS artifacts. The Linux development wheel alone does not establish portable compatibility.
 2. Confirm ownership, environment approval rules and PyPI Trusted Publishing for both projects. Public registry reads returned 0.1.0 for benefitpredict and no published native project or npm package. These checks cannot establish name availability or pending publisher configuration. The npm release candidate is a separate decision. No npm upload workflow is enabled.
 3. Review [policy and source assumptions](spec/assistance.md) before external release. No income assistance for 2026 or for 2027 CO, DC, NY and OR. Alternate schedules, provider joins and some compound cost shares remain incomplete. Keep unresolved estimates visible. A bare billing code, drug label or unverified price cannot determine patient cost. Do not replace the full website or enable routine online MCP comparisons on these results alone.

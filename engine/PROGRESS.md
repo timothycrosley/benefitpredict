@@ -44,7 +44,7 @@ The pricing, package and browser changes run through ceda2653f. See [report](REP
 * fa1dd93bf added optional mobile demos. Kotlin matched a real batch. Swift only generated. 285e2e4b7 added opt-in Python workers. The final wheels and clean source distribution each passed 16 tests. Full SDK measurements are in build/engine-bench/sdk.log.
 * The agent review uncovered an obsolete missing-price fixture after Washington urgent visits acquired network evidence. The new test retains the missing-evidence assertions with a deliberately empty local service book and checks the actual observed price separately. The later build/engine-gates/mcp-final.log supersedes the earlier MCP failure at the end of js-final.log.
 * Pages and scanner passed. 551 Node tests passed. Default pytest 501 passed, 8 skipped. Rebuilt local synthetic fixture readers and enabled the native wheel, 509 passed with no skips. Standard and split browser runs passed. All eight tiers in NY and VT passed the separate overlay checks. See build/engine-gates/candidate-browser.log.
-* No remote changes, publication, ingestion runs, private household data or production switch. Remaining release decisions and coverage limits are in REPORT.md. The [Blood evaluation](../docs/alternative-engines/blood.md) is documentation only.
+* No remote changes, publication, ingestion runs, private household data or production switch. Remaining release decisions and coverage limits are in REPORT.md.
 
 ## Hospital and cash review
 

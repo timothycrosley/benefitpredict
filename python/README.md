@@ -55,7 +55,7 @@ income sensitivity and member balances.
 The [Python workflow](../.github/workflows/publish-python.yml) builds and tests
 both distributions. Pull requests and manual runs only build and test, even when manually dispatched on a tag. Review the
 [engine matrix](../.github/workflows/engine.yml) for CPython 3.10 and 3.14,
-the source installs, cross-interface comparisons and the Swift demo.
+the source installs and cross-interface comparisons.
 The release rehearsal tests CPython 3.12 with the actual stable ABI wheels
 on Linux x86-64 and ARM64, macOS Intel and Apple silicon, and Windows x64.
 Use a reviewed commit and get approval before running remote workflows.

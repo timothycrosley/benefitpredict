@@ -15,7 +15,6 @@ are unchanged. Start with the [branch review](REVIEW.md), [engineering report](R
 | [JavaScript and TypeScript](js/README.md) | Local npm tarball and synchronous WASM after initialization |
 | [Website](browser/README.md) and [MCP](../mcp/README.md) | Explicit comparison previews retaining original results |
 | [Conformance](conformance/README.md) and [benchmarks](benchmarks/README.md) | Independent cases, reference comparisons and reproducible performance runs |
-| [Mobile](mobile/README.md) and [Blood](../docs/alternative-engines/blood.md) | Optional UniFFI experiment and later independent implementation criteria |
 
 ## Run the example
 
