@@ -97,3 +97,18 @@ test('exact service and network, no estimate or facility fallback', () => {
   assert.deepEqual(getPrices({ ...service, benefit: 'pcp' }), {});
   assert.deepEqual(getPrices({ ...service, id: 'virtual', benefit: 'virtual' }), {});
 });
+
+test('eligibility answers stay out of quote payloads', () => {
+  const results = dc.rankPlans({...query, noFederal: true});
+  assert(results.length && results.every(q => !Object.hasOwn(q.assistance, 'no_federal')));
+});
+
+test('a federal exclusion does not echo the private reason', () => {
+  const plans = [{ id: 'a', name: 'Test', carrier: 'Test', metal: 'Gold', premiums_cents: [25000] }];
+  const result = engine.run('rank_plans', {
+    state: 'CA', county: '06001', revision: 'fixture', year: 2027,
+    plans: [{ ...plans[0], zips: null }], household: {ages:[34], income_cents:12000000, no_federal:true},
+  });
+  assert.equal(result[0].assistance.status, 'ineligible');
+  assert(!JSON.stringify(result).includes('no_federal'));
+});

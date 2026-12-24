@@ -50,24 +50,41 @@ the pinned release. Revisit its plan ID and practice key when changing
 revisions. It also exercises incomplete inputs, partial evidence in DC,
 income sensitivity and member balances.
 
-## Release boundaries
+## Rehearse a paired release
 
-The existing tag workflow covers only the pure Python package. Keep this
-candidate local. Before a paired release, review the native distribution
-name, permissions, support matrix, wheel portability, source archive,
-policies and matching version pins. Test both installs on each supported
-platform. A separately approved native publication would need to precede
-a reader release advertising the extra.
+The [Python workflow](../.github/workflows/publish-python.yml) builds and tests
+both distributions. Pull requests and manual runs only build and test, even when manually dispatched on a tag. Review the
+[engine matrix](../.github/workflows/engine.yml) for CPython 3.10 and 3.14,
+the source installs, cross-interface comparisons and the Swift demo.
+The release rehearsal tests CPython 3.12 with the actual stable ABI wheels
+on Linux x86-64 and ARM64, macOS Intel and Apple silicon, and Windows x64.
+Use a reviewed commit and get approval before running remote workflows.
 
-## Publishing a release
+To check the separate Washington catalog locally, first install both wheels
+and build the JS package. With the approved WA mirror in build/wa-site-r2/WA
+run `node engine/js/tests/wa-parity.mjs | python -I engine/python/check_wa.py`.
+This checks 39 counties across two years without downloading or combining data.
 
-After owner approval and pre-merge verification, tag the reviewed commit on
-`main` with `python-v` followed by the package version, such as `python-v0.1.0`.
-Pushing that tag triggers [the release workflow](../.github/workflows/publish-python.yml).
-It checks the installed reader against the tag, runs the library tests and
-publishes the wheel and source archive through the `pypi` environment using
-Trusted Publishing. If an attempt fails before any files reach PyPI, use a
-fresh tag such as `python-v0.1.0-retry.1` on the corrected commit. An ordinary push to `main` leaves PyPI unchanged.
+## Publish a reviewed release
+
+1. Complete the repository gates and the hosted rehearsal. Confirm project
+   ownership and configure PyPI Trusted Publishing for **both** benefitpredict
+   and benefitpredict-native. The GitHub owner is timothycrosley, repository
+   benefitpredict, workflow publish-python.yml, environment pypi. Use a pending
+   publisher for a new project. Require owner review on the GitHub environment.
+2. After explicit publication approval, tag the reviewed commit on main with
+   the exact reader version, for example `python-v0.2.0`. A normal main push
+   does not publish. A matching tag push validates ancestry and versions and
+   rebuilds the artifacts. Inspect the five native wheels and source archive
+   before approving the native upload.
+3. Verify the native project and files on PyPI before approving the dependent
+   reader upload. Confirm a clean install of `benefitpredict[native]==0.2.0`
+   resolves the matching extension. The reader alone requires only DuckDB.
+4. For a transient failure rerun only the failed job after checking PyPI.
+   A retry tag such as `python-v0.2.0-retry.1` is appropriate only if **neither**
+   project received files. Never replace published artifacts. For a partial
+   upload reconcile hashes and outstanding files before deciding on recovery
+   or a fresh paired version.
 
 ## Older BenefitPredict Rates snapshot
 

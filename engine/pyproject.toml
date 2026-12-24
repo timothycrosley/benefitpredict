@@ -8,6 +8,8 @@ version = "0.2.0"
 description = "Optional local calculation engine for the BenefitPredict Python reader"
 requires-python = ">=3.10"
 license = "MIT"
+readme = "NATIVE.md"
+license-files = ["LICENSE"]
 
 [tool.maturin]
 bindings = "pyo3"

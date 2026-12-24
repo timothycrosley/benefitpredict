@@ -73,7 +73,7 @@ export async function createEngine(source) {
       new Uint8Array(api.memory.buffer, ptr, bytes.length).set(bytes);
       const size = api.bp_execute() >>> 0;
       const response = JSON.parse(decoder.decode(new Uint8Array(api.memory.buffer, api.bp_result() >>> 0, size)));
-      ensure(response?.schema_version === 1 && typeof response.engine_version === 'string' &&
+      ensure(response?.schema_version === 1 && response.engine_version === '0.2.0' &&
         (Object.hasOwn(response, 'result') !== Object.hasOwn(response, 'error')) &&
         (!('error' in response) || (typeof response.error?.code === 'string' && typeof response.error.message === 'string')),
         'Invalid WASM response', 'wasm_execute');

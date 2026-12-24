@@ -2,7 +2,7 @@
 
 Local 0.2.0 candidate. Run the same offline plan comparison in Rust, Python,
 Node or a browser. The production site and the released Python 0.1.0 reader
-are unchanged. Start with the [engineering report](REPORT.md) and
+are unchanged. Start with the [branch review](REVIEW.md), [engineering report](REPORT.md) and
 [market coverage](MARKETS.md).
 
 | Path | Purpose |

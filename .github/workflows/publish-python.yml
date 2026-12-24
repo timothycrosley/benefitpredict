@@ -1,6 +1,18 @@
 name: Publish Python library
 
 on:
+  workflow_dispatch: {}  # Build and test only, even when dispatched on a tag.
+  pull_request:
+    paths:
+      - ".github/workflows/publish-python.yml"
+      - "engine/pyproject.toml"
+      - "engine/python/**"
+      - "engine/contract/**"
+      - "engine/core/**"
+      - "engine/policies/**"
+      - "python/**"
+      - "src/benefitpredict/**"
+      - "tests/test_python*.py"
   push:
     tags: ["python-v*"]
 
@@ -16,6 +28,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Require a commit on main
+        if: github.event_name == 'push'
         run: git merge-base --is-ancestor HEAD origin/main
       - uses: actions/setup-python@v5
         with:
@@ -25,6 +38,7 @@ jobs:
           version: "0.13.10"
       - name: Build and test the installed public reader
         run: |
+          cmp LICENSE engine/LICENSE
           python3 python/build_library.py
           python3 -m pip install build/python-library/*.whl
           python3 -I - <<'PY'
@@ -36,10 +50,22 @@ jobs:
           release = version("benefitpredict")
           tag = os.environ["GITHUB_REF_NAME"]
           pattern = rf"python-v{re.escape(release)}(?:-retry[.][1-9][0-9]*)?"
-          if release != benefitpredict.__version__ or not re.fullmatch(pattern, tag):
+          if release != benefitpredict.__version__ or (os.environ["GITHUB_EVENT_NAME"] == "push" and not re.fullmatch(pattern, tag)):
               raise SystemExit("Tag, wheel and reader versions must agree")
           PY
-          python3 -I -m unittest discover -s tests -p test_python_library.py
+          python3 -I -m unittest discover -s tests -p "test_python*.py"
+          python3 -m pip install 'maturin>=1.9,<2' twine
+          (cd engine && maturin sdist --out ../build/native-source)
+          python3 -m twine check --strict build/python-library/* build/native-source/*
+          python3 -m pip uninstall -y benefitpredict
+          python3 -m pip install build/python-library/*.tar.gz build/native-source/*.tar.gz
+          python3 -I -c "import benefitpredict as bp, benefitpredict_native as n; assert n.__version__ == bp.__version__"
+          python3 -I -m unittest discover -s tests -p "test_python*.py"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-source
+          path: build/native-source/*.tar.gz
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: python-library
@@ -48,8 +74,80 @@ jobs:
             build/python-library/*.tar.gz
           if-no-files-found: error
 
-  publish:
+  wheels:
     needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-library
+          path: build/python-library
+      - uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1
+        with:
+          working-directory: engine
+          manylinux: "2014"
+          command: build
+          args: --release --locked --out dist
+      - name: Resolve the native extra exclusively from local artifacts
+        shell: bash
+        run: |
+          python -m pip install "duckdb>=1.4" twine
+          python -m twine check --strict engine/dist/*.whl
+          python -m pip install --no-index --find-links engine/dist --find-links build/python-library "benefitpredict[native]"
+          python -I -c "import benefitpredict as bp, benefitpredict_native as n; from importlib.metadata import version; assert n.__version__ == bp.__version__ == version('benefitpredict-native') == version('benefitpredict')"
+          python -I -m unittest discover -s tests -p "test_python*.py"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-${{ matrix.os }}
+          path: engine/dist/*.whl
+          if-no-files-found: error
+
+  verify-native:
+    needs: wheels
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: native-*
+          merge-multiple: true
+          path: dist
+      - name: Require five distinct stable ABI wheels and one source archive
+        run: |
+          for platform in 'manylinux*x86_64' 'manylinux*aarch64' 'macosx_*_x86_64' 'macosx_*_arm64' 'win_amd64'; do
+            test "$(find dist -name "benefitpredict_native-*-cp310-abi3-$platform.whl" | wc -l)" -eq 1
+          done
+          test "$(find dist -name 'benefitpredict_native-*.tar.gz' | wc -l)" -eq 1
+          test "$(find dist -type f | wc -l)" -eq 6
+
+  publish-native:
+    if: github.event_name == 'push'
+    needs: verify-native
+    runs-on: ubuntu-24.04
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: native-*
+          merge-multiple: true
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
+
+  publish:
+    if: github.event_name == 'push'
+    needs: publish-native
     runs-on: ubuntu-24.04
     environment: pypi
     permissions:

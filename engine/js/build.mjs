@@ -1,6 +1,6 @@
 // Run from any directory. Output and Cargo artifacts stay outside the package sources.
 import { execFileSync } from 'node:child_process';
-import { copyFile, mkdir, readFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { delimiter, join } from 'node:path';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -22,7 +22,7 @@ const run = (file, args, cwd) => execFileSync(file, args, { cwd, stdio: 'inherit
 run('cargo', ['build', '--release', '--locked', '--target', target], join(root, 'engine/wasm'));
 await mkdir(dest, { recursive: true });
 const pkg = JSON.parse(await readFile(join(root, 'engine/js/package.json')));
-for (const file of ['package.json', ...pkg.files]) {
+for (const file of pkg.files) {
   const source = {
     'benefitpredict.wasm': join(env.CARGO_TARGET_DIR, target, 'release/benefitpredict_wasm.wasm'),
     'release.mjs': join(root, 'site/app/releases.js'),
@@ -30,4 +30,7 @@ for (const file of ['package.json', ...pkg.files]) {
   }[file] ?? join(root, 'engine/js', file);
   await copyFile(source, join(dest, file));
 }
+// Only the staged package can be released. The source tree stays private.
+delete pkg.private;
+await writeFile(join(dest, "package.json"), JSON.stringify(pkg, null, 2) + "\n");
 run('npm', ['pack','--ignore-scripts','--cache',join(dir,'npm-cache'),'--pack-destination',dir], dest);

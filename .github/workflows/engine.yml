@@ -5,6 +5,7 @@ on:
   pull_request:
     paths:
       - ".github/workflows/engine.yml"
+      - ".github/workflows/publish-python.yml"
       - "engine/**"
       - "mcp/**"
       - "python/**"
@@ -110,6 +111,7 @@ jobs:
           node engine/js/tests/install.mjs
           node engine/js/tests/size.mjs
           node engine/js/tests/catalogs.mjs
+          node engine/js/tests/wa-parity.mjs | python -I engine/python/check_wa.py
       - name: Compare all three interfaces against the shared workloads
         run: |
           for engine in rust python wasm; do
@@ -137,3 +139,32 @@ jobs:
           node tests/national-browser.cjs
           node tests/state-workflows.cjs
           node tests/offline-browser.cjs
+
+  swift:
+    runs-on: macos-15
+    timeout-minutes: 25
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/build/engine-mobile/target
+      CARGO_PROFILE_DEV_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile the generated Swift client and compare CLI responses
+        run: |
+          rustup default stable
+          cargo build --locked --manifest-path engine/Cargo.toml --bin bp-engine
+          cargo test --locked --manifest-path engine/mobile/Cargo.toml
+          cargo build --locked --features cli --manifest-path engine/mobile/Cargo.toml
+          lib="$CARGO_TARGET_DIR/debug"
+          out="$PWD/build/engine-mobile/generated"
+          "$lib/uniffi-bindgen" generate --no-format --language swift --out-dir "$out" "$lib/libbenefitpredict_mobile.dylib"
+          swiftc -I "$out" -Xcc "-fmodule-map-file=$out/benefitpredict_mobileFFI.modulemap" \
+            -L "$lib" -lbenefitpredict_mobile -Xlinker -rpath -Xlinker "$lib" \
+            "$out/benefitpredict_mobile.swift" engine/mobile/main.swift -o "$out/demo"
+          python3 -c 'import json,sys
+          for line in sys.stdin:
+              print(json.dumps(json.loads(line)["request"]))' < engine/conformance/golden.jsonl > "$out/requests"
+          "$lib/bp-engine" < "$out/requests" > "$out/expected"
+          "$out/demo" < "$out/requests" > "$out/actual"
+          cmp "$out/expected" "$out/actual"

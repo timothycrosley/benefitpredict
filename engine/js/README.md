@@ -1,6 +1,6 @@
 # BenefitPredict JavaScript and TypeScript candidate
 
-Local ESM candidate, version 0.2.0-rc.1. No npm publication. Calculations run
+ESM release candidate, version 0.2.0-rc.1. Calculations run
 in an isolated Rust WebAssembly instance. No install scripts, runtime package
 dependencies, account, comparison server, automatic persistence, or telemetry.
 
@@ -47,6 +47,8 @@ Pass uppercase state codes, county names or five-digit FIPS strings, an explicit
 year (2026 or 2027 as available), five-digit `zip` strings where required and
 integer ages. Annual income is dollars, with at most two decimal places.
 Omitting income or passing null requests gross premiums. Zero is distinct.
+Use the bundled 0.2.0 WASM module. A mismatched engine version fails validation.
+Reduce batch size if households × plans × (1 + expanded claims) exceeds 100,000.
 Prior balances, allowed amounts and normalized output money are integer cents.
 Quantities on objects follow insertion order. Use an ordered event array to
 represent a specific sequence, repeat a service later or specify a member.

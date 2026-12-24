@@ -2,6 +2,8 @@
 
 December 24, 2026 · codex/rust-pricing-engine · base 78fbde2e3 · verified implementation 3cdde5f62
 
+For the subsequent fixes, new checks and release status, see the [branch review](REVIEW.md). The numbers below record the earlier implementation.
+
 ## Result
 
 The shared Rust calculator now handles real, offline household comparisons through Python and WebAssembly. The website and MCP experiments run alongside existing JavaScript. All work is local. [Progress and commit history](PROGRESS.md) tracks the milestones. Use `git log --oneline 78fbde2e3..HEAD` for the full local history. Published Python 0.1.0, hosted data, account settings and production assets remain unchanged. This is a candidate for review. A complete arithmetic result can still depend on uncertain eligibility, estimated benefits or prices that require confirmation.

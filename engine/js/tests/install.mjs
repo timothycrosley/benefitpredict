@@ -19,6 +19,9 @@ console.log('Isolated example directory', consumer);
 await writeFile(join(consumer, 'package.json'), '{"private":true,"type":"module"}');
 command('npm', 'install', '--offline', '--no-audit', '--no-fund', '--ignore-scripts',
   '--cache', join(build, 'npm-cache'), join(build, 'benefitpredict-' + pkg.version + '.tgz'));
+const installed = JSON.parse(await readFile(join(consumer, 'node_modules/benefitpredict/package.json')));
+assert.equal(installed.private, undefined);
+assert.equal(installed.version, pkg.version);
 for (const path of ['tests/consumer.mjs', 'examples/compare.mts', 'examples/node.mjs', 'examples/browser.html']) {
   await copyFile(join(root, 'engine/js', path), join(consumer, path.split('/')[1]));
 }
