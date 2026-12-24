@@ -7,8 +7,8 @@
     <meta name="description" content="Search workplace networks, compare Marketplace plans and estimate procedure costs using published negotiated rates. Save a supported plan for quick offline estimates at the doctor’s office.">
     <link rel="canonical" href="https://benefitpredict.org/">
     <link rel="icon" href="./wa/king/mark.svg">
-    <link rel="stylesheet" href="./home.css?v=bbfab72a0b">
-    <script defer src="./home.js?v=f19395e3c4"></script>
+    <link rel="stylesheet" href="./home.css?v=aa605ab6a4">
+    <script defer src="./home.js?v=85675d428a"></script>
   </head>
   <body>
     <header>
@@ -40,6 +40,7 @@
           <form id="lookup" autocomplete="off">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
             <input id="procedure" type="search" aria-label="Search care or billing code" placeholder="Search care or billing code">
+            <button type="button" id="clear-procedure" aria-label="Clear care search">×</button>
             <button aria-label="Show matching care">→</button>
             <div id="matches" hidden></div>
           </form>
@@ -61,6 +62,7 @@
               </div>
             </div>
             <button id="plan" aria-haspopup="dialog" aria-controls="plan-picker">＋ Add plan</button>
+            <button type="button" id="clear-filters" hidden>Clear all filters</button>
           </div>
           <p id="context"></p>
           <div id="result" aria-live="polite">

@@ -224,6 +224,10 @@ h1 { text-wrap: balance; }
 #lookup svg {width:25px; fill:none; stroke:#28645f; stroke-width:2; flex:none}
 #care input {color:#123d38; color-scheme:light; background:white; min-width:0; width:100%; max-width:none}
 #care #procedure {flex:1 1 0; font-size:1.22rem; border:none}
+#procedure::-webkit-search-cancel-button {display:none}
+#procedure:placeholder-shown + #clear-procedure {display:none}
+#lookup #clear-procedure {background:transparent;color:#28645f;width:38px;font-size:1.35rem}
+#lookup #clear-procedure:hover {background:#def5ed}
 #procedure:focus-visible {outline:none}
 #lookup:focus-within {box-shadow:0 0 0 3px #8ff5cb66,0 12px 35px #001b1c55}
 #lookup>button {background:var(--mint);border:none;border-radius:13px;color:#083c35;font-size:1.7rem;width:52px;height:52px;flex:none}
@@ -232,6 +236,13 @@ h1 { text-wrap: balance; }
 #popular button {font-size:.85rem; padding:6px 13px}
 #popular button[aria-pressed=true],#popular button:hover,.refine button:hover,.refine select:enabled:hover {color:var(--mint);border-color:var(--mint);background:#16534c}
 .refine {margin:28px 0 0; font-size:.93rem}
+.filter-field {display:flex;min-width:0;max-width:100%}
+.filter-field:has(> :first-child[hidden]) {display:none}
+.filter-field > :first-child {min-width:0}
+#care .filter-field:has(.clear-filter:not([hidden])) > :first-child {border-radius:24px 0 0 24px;border-right-color:#ffffff1f}
+#care .refine #clear-filters {background:none;border:0;padding:8px;color:var(--mint);font-size:.88rem;text-decoration:underline;text-underline-offset:3px}
+#care .refine #clear-filters:hover {color:white}
+#care .refine .clear-filter {flex:none;width:34px;padding:0;border-left:0;border-radius:0 24px 24px 0;font-size:1.25rem;line-height:1}
 .refine select,.place {max-width:min(100%,320px); min-width:0}
 .refine select {text-overflow:ellipsis}
 .refine select:disabled {cursor:default; opacity:.75}
@@ -458,12 +469,12 @@ h1 { text-wrap: balance; }
   border-radius:18px;background:#103e3b;color:var(--mint)}
 #care #map-note button:hover {background:#16534c;border-color:var(--mint)}
 @media(max-width:520px) {
-  #care .refine select:not(#person),.refine .place {width:calc(50% - 4px)}
+  .refine > .filter-field:has(select:not(#person)),.refine .place {width:calc(50% - 4px)}
+  .filter-field > :first-child {flex:auto}
   #where {width:100%}
   #care .refine:has(#map-county:not([hidden])) :is(#where,#plan) {font-size:.85rem;padding-inline:6px;min-height:40px}
-  #care .refine #map-county:not([hidden]) {flex:1;width:auto;font-size:.85rem}
-  #care #map-county:not([hidden]) ~ .place {width:64px}
-  #care #map-county:not([hidden]) ~ #plan {width:108px}
+  #care .refine #map-county {font-size:.85rem}
+  .refine:has(#map-county:not([hidden])) .place:has(.clear-filter[hidden]) {width:64px}
   #care #context:not(:empty) {font-size:.82rem;margin-top:7px}
   #care:has(#plan[title]) h1 + p {display:none}
   #care:has(#plan[title]) #lookup {margin-top:14px}
@@ -494,7 +505,7 @@ h1 { text-wrap: balance; }
 
 /* Marketplace plan finder */
 #plan {max-width:min(100%,235px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#plan[title] {border-color:var(--mint);color:var(--mint)}
+#plan[title],#plan[title] + .clear-filter,#network-scope[title] + .clear-filter {border-color:var(--mint);color:var(--mint)}
 :is(#plan-picker,#network-picker) {position:relative;margin:auto;width:min(94vw,560px);max-height:90dvh;padding:24px;
   color:white;background:#103e3b;text-align:left;border:1px solid #588f85;border-radius:22px;overscroll-behavior:contain}
 :is(#plan-picker,#network-picker)::backdrop {background:#001c20b8;backdrop-filter:blur(4px)}
@@ -620,6 +631,6 @@ h1 { text-wrap: balance; }
   border-bottom:1px solid #35645e;overflow-wrap:anywhere;outline-offset:-3px}
 #network-results small {display:block;color:var(--mint)}
 #network-picker #network-results button:is(:hover,:focus-visible,[aria-current]) {background:#19554d;text-decoration:none}
-@media(max-width:600px){#network-scope {width:calc(50% - 4px)}}
+@media(max-width:600px){.filter-field:has(#network-scope) {width:calc(50% - 4px)} #network-scope {flex:auto}}
 #rate-source details {margin-top:8px}
 #rate-source details span {display:block;overflow-wrap:anywhere;margin-block:6px}

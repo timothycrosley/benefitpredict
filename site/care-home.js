@@ -583,6 +583,42 @@ export async function start({loadAreas, customized}) {
       update();
     });
   }
+  const clearFilters = $('clear-filters');
+  clearFilters.onclick = () => {
+    coverage.value = networks.value = kind.value = '';
+    useCustom({});
+    coverage.focus({preventScroll:true});
+  };
+  const clears = [];
+  function addClear(field, label, active = () => field.value, reset = () => {
+    field.value = '';
+    field.dispatchEvent(new Event('change'));
+  }) {
+    const group = document.createElement('span');
+    group.className = 'filter-field';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'clear-filter';
+    button.textContent = '×';
+    button.title = 'Clear ' + label;
+    button.setAttribute('aria-label', button.title);
+    button.onclick = () => {
+      reset();
+      field.focus({preventScroll:true});
+    };
+    field.before(group);
+    group.append(field, button);
+    clears.push(() => { button.hidden = !active(); });
+  }
+  addClear(person, 'household selection');
+  addClear(coverage, 'coverage');
+  addClear(networks, 'network');
+  addClear(kind, 'price type');
+  addClear($('map-state'), 'state');
+  addClear($('map-county'), 'county');
+  addClear($('where'), 'ZIP', () => (profile || custom).zip, () => useCustom({}));
+  addClear(plan, 'plan', () => (profile || custom).id || (profile || custom).unavailable, resetPlan);
+
   async function update() {
     const current = ++revision;
     const filter = kind.value;
@@ -608,6 +644,8 @@ export async function start({loadAreas, customized}) {
     if (usingHousehold) $('household-link').href = './' + area[0] + '/';
     const depth = Number(!!code) + (area ? 2 : region ? 1 : 0) + Number(!!requested.id);
     view.clear(area, region);
+    for (const sync of clears) sync();
+    clearFilters.hidden = document.querySelectorAll('.refine .clear-filter:not([hidden])').length < 2;
     $('county-link').hidden = true;
     $('caption').textContent = service + ' · ' + (priceTypes[filter] || 'Automatic price type');
     $('context').textContent = yearNote;
@@ -657,7 +695,7 @@ export async function start({loadAreas, customized}) {
       } else if (area) {
         selected = book?.plans.find(p => p.id === requested.id && p.year === requested.year);
         if (selected) {
-          plan.textContent = 'Change plan ▾';
+          plan.textContent = (selected.issuer || 'Change plan') + ' ▾';
           plan.title = [selected.year,selected.issuer,selected.name,selected.id].join(' · ');
           plan.setAttribute('aria-label','Change plan · ' + plan.title);
           if (!profile) $('context').textContent = plan.title;
@@ -772,6 +810,10 @@ export async function start({loadAreas, customized}) {
     if (!box.children.length) box.textContent = 'No match. Try a billing code or one of the examples.';
     box.hidden = false;
   }
+  $('clear-procedure').onclick = () => {
+    select('');
+    input.focus({preventScroll:true});
+  };
   input.oninput = () => {
     if (!input.value && (code || item)) select('');
     else suggest();
