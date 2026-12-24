@@ -49,3 +49,7 @@ The pricing, package and browser changes run through ceda2653f. See [report](REP
 ## Hospital and cash review
 
 After 44e1ad453, added explicit uncovered cash and WA facility handling and tested 255 repeated hospital and uncovered sequences against the original JS over 51 eligible King plans. See wire.md for precedence. Both final Python archives rebuilt successfully after fetching the missing maturin dependency. The final logs are build/engine-gates/python-components.log and js-components.log, superseding the earlier build attempts. Kotlin host output matched the rebuilt release profile again. No production source or release was changed.
+
+## Handoff
+
+Final verified implementation 3cdde5f62, starting at 78fbde2e3, 22 local implementation and review commits. Documentation-only handoff follows. All mandatory local checks passed. The standard browser server was stopped after all four final reruns returned 0. All 509 pytest tests passed when the optional wheel and fixture binaries were enabled. The default run passed 501 with eight skips. Schema and CLI tests passed, as did replay of 1248 portable household cases from a standalone JSON Lines capture. Package sizes and report links checked. No tracked changes to site/ or generated artifacts. See [REPORT.md](REPORT.md) and [the discrepancy register](conformance/DISCREPANCIES.md) before any follow-up work.

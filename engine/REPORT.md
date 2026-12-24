@@ -1,10 +1,10 @@
 # BenefitPredict local engineering handoff
 
-December 24, 2026 · codex/rust-pricing-engine · base 78fbde2e3
+December 24, 2026 · codex/rust-pricing-engine · base 78fbde2e3 · verified implementation 3cdde5f62
 
 ## Result
 
-The shared Rust calculator now handles real, offline household comparisons through Python and WebAssembly. The website and MCP experiments run alongside existing JavaScript. All work is local. Published Python 0.1.0, hosted data, account settings and production assets remain unchanged. This is a candidate for review. A complete arithmetic result can still depend on uncertain eligibility, estimated benefits or prices that require confirmation.
+The shared Rust calculator now handles real, offline household comparisons through Python and WebAssembly. The website and MCP experiments run alongside existing JavaScript. All work is local. [Progress and commit history](PROGRESS.md) tracks the milestones. Use `git log --oneline 78fbde2e3..HEAD` for the full local history. Published Python 0.1.0, hosted data, account settings and production assets remain unchanged. This is a candidate for review. A complete arithmetic result can still depend on uncertain eligibility, estimated benefits or prices that require confirmation.
 
 Run this example in the [candidate Python environment](../python/README.md) after explicitly downloading WA once. The example uses invented shoppers and allowed amounts with real plan terms.
 
@@ -111,7 +111,7 @@ Open [the local preview](http://127.0.0.1:8124/wa/king/) and select **Experiment
 | Real fixtures | Each interface passed 2,876 expected outcomes. 1,927 care sequences compared, 949 unresolved care cases. 97 missing premiums counted separately |
 | Assistance | 1,245 household cases with 7,242 priced offerings. 627 ratings in 11 local catalogs with 18 unavailable reduced-benefit schedules. Eligibility tables compared to source extraction |
 | Schemas | 32 envelope cases, malformed responses, policy tables and all 2,876 sampled plans |
-| Python | 16 tests passed on both final wheel and clean source installs. Data-only tests exercise missing extension behavior. Example completed in both environments |
+| Python | 16 tests passed on both final wheel and clean source installs. The clean data-only wheel run passed 12 and skipped four native tests. Adding the native wheel enabled all 16. Example completed in both environments |
 | JS | Six isolated package tests, strict compilation, 22 DC quotes offline in Chromium, 612 repeated insulin comparisons, 255 hospital and uncovered sequences and 43 of 51 complete King visit-basket estimates |
 | Repository | 551 Node tests passed. Default pytest 501 passed, eight skipped and five subtests passed. Optional native and synthetic reader fixture configuration 509 passed, five subtests passed, zero skips |
 | Site | Pages 983,036,378 of 1,068,000,000 bytes, 285 vocabulary concepts passed scanner, care pins and AI guides passed. Standard four browser suites passed. National split checked 46 local responses and all seven workflow suites passed |
