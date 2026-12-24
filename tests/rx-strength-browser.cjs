@@ -81,7 +81,55 @@ async function checkOffline(browser, origin) {
   } finally { await context.close(); }
 }
 
+async function checkHomepage(browser, origin) {
+  const page = await browser.newPage({viewport:{width:360,height:800}});
+  page.setDefaultTimeout(8000);
+  const requests = [];
+  page.on('request', r => requests.push(r.url()));
+  try {
+    await page.goto(origin);
+    const input = page.locator('#procedure');
+    const panel = page.locator('#plan-visit');
+    await page.waitForFunction(() => !!document.querySelector('#procedure').oninput);
+    await input.fill('pantoprazole');
+    await input.press('Enter');
+    await panel.waitFor();
+    assert.match(await panel.innerText(), /All strengths.*\$11\.20 before insurance/s);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),360);
+    await panel.locator('input').fill('60');
+    await page.selectOption('#coverage-scope','market');
+    assert.match(await panel.innerText(), /\$12\.41 before insurance/);
+    await input.fill('pantoprazole 40mg');
+    assert.equal(await page.locator('#matches button:has-text("All strengths")').count(),2);
+    await page.click('#matches button:has-text("Protonix")');
+    assert.match(await panel.innerText(), /\$437\.78 before insurance/);
+    await input.fill('atorvastatin');
+    await page.click('#matches button:has-text("atorvastatin 80 MG Oral Tablet")');
+    assert.match(await panel.innerText(), /\$12\.01 before insurance/);
+    assert.ok(!requests.some(url => /pantoprazole|atorvastatin|protonix/i.test(url)));
+    await input.fill('Ozempic');
+    await input.press('Enter');
+    assert.equal(await panel.locator('input').inputValue(), '');
+    assert.match(await panel.innerText(), /Total mL/);
+    await panel.locator('input').fill('1.5');
+    assert.match(await panel.innerText(), /before insurance/);
+    await page.click('#clear-procedure');
+    assert.ok(await panel.isHidden());
+    await input.fill('99213');
+    assert.match(await page.locator('#matches button').first().innerText(), /99213/);
+    await page.evaluate(() => localStorage.setItem('benefitpredict.wa.king.v2', JSON.stringify({
+      people:[{name:'Riley',selectedPlan:{kind:'market',year:2026,id:'38498WA0320010'}}],
+    })));
+    await page.reload();
+    await page.waitForFunction(() => !!document.querySelector('#procedure').oninput);
+    await input.fill('Ozempic');
+    await page.click('#matches button:text("Ozempic 1 mg weekly")');
+    await page.waitForSelector('#plan-visit:has-text("You pay ≈ $60")');
+  } finally { await page.close(); }
+}
+
 module.exports = async (browser, origin) => {
+  await checkHomepage(browser, origin);
   await checkFormulary(browser, origin);
   await checkOffline(browser, origin);
 };

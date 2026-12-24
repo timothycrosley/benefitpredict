@@ -1,3 +1,4 @@
+import { loadDrugs, showDrug } from './care-drugs.js?v=0761498f0e';
 import { appendNames, providerLabel } from './us/workplace/providers.js?v=9ac71c2867';
 import { directory, supplement, combinedTables, networkChoices, officeRows, localSummary } from './care-pool.js?v=aae647c804';
 import { localComparison } from './care-comparison.js?v=d23ea7a0d8';
@@ -499,6 +500,8 @@ function plot(data, fraction) {
 
 export async function start({loadAreas, customized}) {
   const input = $('procedure'), plan = $('plan'), person = $('person');
+  // Load independently so an unavailable pharmacy catalog cannot block care search.
+  const drugCatalog = loadDrugs().catch(() => null);
   const [index, areas, labels, pool] = await Promise.all([
     catalog(), loadAreas().catch(() => []), ranges('LABELS').catch(() => null), directory().catch(() => null),
   ]);
@@ -532,6 +535,11 @@ export async function start({loadAreas, customized}) {
       document.querySelector('.refine').scrollIntoView({block:'start'});
   });
   let custom = {}, care, item, override;
+  let searchDrugs;
+  drugCatalog.then(search => {
+    searchDrugs = search;
+    if (!$('matches').hidden && document.activeElement === input) suggest();
+  });
   $('care-benefit').onchange = () => {
     override = $('care-benefit').value;
     item = null;
@@ -651,6 +659,14 @@ export async function start({loadAreas, customized}) {
     $('context').textContent = yearNote;
     $('sample').textContent = 'Checking prices…';
     $('plot').style.visibility = 'hidden';
+    if (item?.prescription) {
+      $('caption').textContent = $('context').textContent = '';
+      empty('This national estimate does not include plan benefits or local discounts.');
+      showDrug($('plan-visit'), item.prescription);
+      const book = await market?.catch(() => null);
+      if (revision === current) networkChoices(pool,coverage.value,book,network,state,area?.[3]);
+      return;
+    }
     try {
       if (!pool && source==='work') return empty('Workplace prices unavailable. Reload to retry.');
       const readMarket = source!=='work' && (!code || codes.has(code) || !labels);
@@ -799,15 +815,19 @@ export async function start({loadAreas, customized}) {
     box.replaceChildren();
     const entries = vocab.search(input.value);
     const services = care?.search(input.value).slice(0,5) || [];
+    const drugs = searchDrugs?.(input.value.replace(/ · All strengths$/, '')) || [];
     const addCode = entry => choice(box,entry.title,() => select(entry.code));
     if (entries.length && (normalize(entries[0].code) === normalize(input.value) ||
-        !services.some(s => normalize(s.name).startsWith(normalize(input.value))))) addCode(entries.shift());
+        ![...services,...drugs].some(s => normalize(s.name).startsWith(normalize(input.value))))) addCode(entries.shift());
     for (const service of services) {
       const single = service.codes?.length === 1 ? service.codes[0] : '';
       choice(box, service.name + ' · Plan estimate', () => select(vocab.supports(single) ? single : '',service));
     }
+    for (const drug of drugs) choice(box, drug.name + ' · Before insurance', () => select('',drug));
     entries.forEach(addCode);
-    if (!box.children.length) box.textContent = 'No match. Try a billing code or one of the examples.';
+    if (!box.children.length) box.textContent = searchDrugs === undefined ? 'Checking drug prices…' :
+      searchDrugs === null ? 'No care match. Drug prices unavailable. Reload to retry.' :
+      'No match. Try a drug name, billing code or one of the examples.';
     box.hidden = false;
   }
   $('clear-procedure').onclick = () => {
@@ -826,8 +846,13 @@ export async function start({loadAreas, customized}) {
       $('matches').querySelector('button')?.focus();
     }
   };
-  $('lookup').onsubmit = e => {
+  $('lookup').onsubmit = async e => {
     e.preventDefault();
+    if (searchDrugs === undefined && /[a-z]{3}/i.test(input.value) && !$('matches').querySelector('button')) {
+      const query = input.value;
+      await drugCatalog;
+      if (input.value !== query || $('matches').hidden) return;
+    }
     suggest();
     if (normalize(input.value)) $('matches').querySelector('button')?.click();
     else select('');
@@ -836,11 +861,12 @@ export async function start({loadAreas, customized}) {
   function locate(existing) {
     close();
     const query = profile || custom;
-    if (item) {
+    if (item && !item.prescription) {
+      item = null;
       input.value = code ? title(code).split(' · ')[0] : '';
       for (const b of $('popular').children) b.setAttribute('aria-pressed',b.value === code);
     }
-    care = item = override = null;
+    care = override = null;
     if (query.workplace) {
       const {payer,name} = query.workplace;
       const network = pool?.networks[payer]?.indexOf?.(name);
@@ -985,6 +1011,7 @@ export async function start({loadAreas, customized}) {
   window.addEventListener('pageshow', e => { if (e.persisted) restore(); });
   for (const b of $('popular').children) b.setAttribute('aria-pressed', !item && b.value === code);
   restore();
+  if (input.value && document.activeElement === input) suggest();
   if (!location.hash && document.activeElement === document.body) {
     input.focus({preventScroll:true});
   }
