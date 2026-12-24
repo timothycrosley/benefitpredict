@@ -1,4 +1,4 @@
-import { loadDrugs, showDrug } from './care-drugs.js?v=0761498f0e';
+import { loadDrugs, pillRange, showVolume } from './care-drugs.js?v=4cedd31459';
 import { appendNames, providerLabel } from './us/workplace/providers.js?v=9ac71c2867';
 import { directory, supplement, combinedTables, networkChoices, officeRows, localSummary } from './care-pool.js?v=aae647c804';
 import { localComparison } from './care-comparison.js?v=d23ea7a0d8';
@@ -192,6 +192,7 @@ function explore(vocab, select, areas, locate) {
       if (selected) mark(selected);
     };
   }
+  let drugDetails;
   let data, fraction, low, high, target, selected, cursor, limit;
   const map = priceView(areas, money, row => {
     selected = row;
@@ -387,14 +388,21 @@ function explore(vocab, select, areas, locate) {
     focusRate(data.rows[Math.max(0, Math.min(last,next))]);
   };
   chart.querySelectorAll('button').forEach((button,i) => {
-    button.onclick = () => focusRate([data.rows[0], nearest(data.median), data.rows.at(-1)][i],
-      ['low','near','high'][i]);
+    button.onclick = () => {
+      if (drugDetails) {
+        $('scope-note').textContent = drugDetails[i];
+        return;
+      }
+      focusRate([data.rows[0], nearest(data.median), data.rows.at(-1)][i], ['low','near','high'][i]);
+    };
   });
   const quotes = quoteField(title, inspect);
   motion();
   return {
     regions:regions => map.update([],regions),
     clear(area, region) {
+      drugDetails = null;
+      scale.inert = false;
       map.start(area, region);
       $('local-comparison').hidden = true;
       $('scope-note').textContent = '';
@@ -412,6 +420,20 @@ function explore(vocab, select, areas, locate) {
       $('quotes').inert = true;
     },
     empty:() => quotes.update([], 0),
+    pills(prescription) {
+      const range = pillRange(prescription);
+      const {min, max, rows, quantity} = range;
+      const summary = rows.length === 1 ? 'One strength priced. All three amounts are the same.' :
+        'Range across ' + rows.length + ' strengths. The estimate uses the median unit cost.';
+      drugDetails = ['Min · ' + rows[0].name, summary, 'Max · ' + rows.at(-1).name];
+      $('caption').textContent = prescription.product[0] + ' · ' + quantity + ' · Before insurance';
+      $('middle').textContent = 'Estimate';
+      $('scope-note').textContent = summary;
+      $('marker').hidden = true;
+      // The distribution shows strengths, so the provider slider does not apply.
+      scale.inert = true;
+      plot(range, price => min === max ? 0.5 : (price - min) / (max - min));
+    },
     show(result, base, local, code, regions, depth, requested, selectedPlan, override) {
       const mixed = !code;
       benefit = mixed ? '' : override || (result.kind === 'facility' ? 'facility' : benefitKey(code));
@@ -661,8 +683,14 @@ export async function start({loadAreas, customized}) {
     $('plot').style.visibility = 'hidden';
     if (item?.prescription) {
       $('caption').textContent = $('context').textContent = '';
-      empty('This national estimate does not include plan benefits or local discounts.');
-      showDrug($('plan-visit'), item.prescription);
+      const {product, date} = item.prescription;
+      if (['tablet','capsule'].includes(product[2])) {
+        empty('National CMS pharmacy cost survey (' + date + ') plus an assumed $10 fee per fill. Pharmacy prices may vary.');
+        view.pills(item.prescription);
+      } else {
+        empty('This national estimate does not include plan benefits or local discounts.');
+        showVolume($('plan-visit'), item.prescription);
+      }
       const book = await market?.catch(() => null);
       if (revision === current) networkChoices(pool,coverage.value,book,network,state,area?.[3]);
       return;
