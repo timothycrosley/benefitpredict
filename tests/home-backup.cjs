@@ -67,7 +67,12 @@ async function checkBackups(browser, origin) {
   assert.equal(await stored('unrelated'),null);
   assert.equal(await page.locator('#household-members a').count(),3);
   await page.keyboard.press('Escape');
-  await page.reload();
+  await page.click('#household-menu summary');
+  assert.equal(await page.locator('#phone-setup a').count(),2);
+  await page.getByRole('link',{name:/Transfer or install app .* Davidson County/}).click();
+  await page.waitForSelector('#modal[open] #transfer-household[open] summary');
+  assert.equal(new URL(page.url()).pathname,'/tn/davidson/');
+  await page.goto(origin);
   await open();
   const pierce = 'benefitpredict.wa.pierce.v2';
   await page.evaluate(([king,pierce]) => {

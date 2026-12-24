@@ -638,6 +638,7 @@ h1 { text-wrap: balance; }
 #import-households,#manage-backups,#household-backup button {
   cursor:pointer;font:inherit;font-weight:650;border:0;color:var(--brand);background:none;padding:10px 0;
 }
+#phone-setup a {display:block;padding:8px 0}
 #manage-backups {display:block;margin-bottom:8px}
 :is(#import-households,#manage-backups):hover {text-decoration:underline}
 @media(max-width:460px) {

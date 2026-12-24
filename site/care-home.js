@@ -930,6 +930,13 @@ export async function start({loadAreas, customized}) {
     const members = profiles.filter(p => !p.shortlist);
     menu.hidden = !members.length;
     backups(members);
+    const counties = [...new Set(members.map(member => member.area))];
+    $('phone-setup').replaceChildren(...counties.map(area => {
+      const action = area[0].startsWith('wa/') ? 'Get on your phone' : 'Transfer or install app';
+      const link = element('a', counties.length === 1 ? action : action + ' · ' + label(area));
+      link.href = './' + area[0] + '/#phone-setup';
+      return link;
+    }));
     $('setup-link').hidden = !!members.length;
     const list = $('household-members');
     list.replaceChildren();
