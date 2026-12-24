@@ -239,7 +239,9 @@ h1 { text-wrap: balance; }
 .filter-field {display:flex;min-width:0;max-width:100%}
 .filter-field:has(> :first-child[hidden]) {display:none}
 .filter-field > :first-child {min-width:0}
-.filter-field:has(.clear-filter:not([hidden])) > :first-child {border-radius:24px 0 0 24px}
+#care .filter-field:has(.clear-filter:not([hidden])) > :first-child {border-radius:24px 0 0 24px;border-right-color:#ffffff1f}
+#care .refine #clear-filters {background:none;border:0;padding:8px;color:var(--mint);font-size:.88rem;text-decoration:underline;text-underline-offset:3px}
+#care .refine #clear-filters:hover {color:white}
 #care .refine .clear-filter {flex:none;width:34px;padding:0;border-left:0;border-radius:0 24px 24px 0;font-size:1.25rem;line-height:1}
 .refine select,.place {max-width:min(100%,320px); min-width:0}
 .refine select {text-overflow:ellipsis}

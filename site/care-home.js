@@ -583,6 +583,12 @@ export async function start({loadAreas, customized}) {
       update();
     });
   }
+  const clearFilters = $('clear-filters');
+  clearFilters.onclick = () => {
+    coverage.value = networks.value = kind.value = '';
+    useCustom({});
+    coverage.focus({preventScroll:true});
+  };
   const clears = [];
   function addClear(field, label, active = () => field.value, reset = () => {
     field.value = '';
@@ -639,6 +645,7 @@ export async function start({loadAreas, customized}) {
     const depth = Number(!!code) + (area ? 2 : region ? 1 : 0) + Number(!!requested.id);
     view.clear(area, region);
     for (const sync of clears) sync();
+    clearFilters.hidden = document.querySelectorAll('.refine .clear-filter:not([hidden])').length < 2;
     $('county-link').hidden = true;
     $('caption').textContent = service + ' · ' + (priceTypes[filter] || 'Automatic price type');
     $('context').textContent = yearNote;
@@ -688,7 +695,7 @@ export async function start({loadAreas, customized}) {
       } else if (area) {
         selected = book?.plans.find(p => p.id === requested.id && p.year === requested.year);
         if (selected) {
-          plan.textContent = 'Change plan ▾';
+          plan.textContent = (selected.issuer || 'Change plan') + ' ▾';
           plan.title = [selected.year,selected.issuer,selected.name,selected.id].join(' · ');
           plan.setAttribute('aria-label','Change plan · ' + plan.title);
           if (!profile) $('context').textContent = plan.title;
