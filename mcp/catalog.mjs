@@ -172,8 +172,10 @@ export function catalogMarket(store, county, args) {
       public_program_guidelines: familyGuide(
         state,
         size,
-        args.income ?? null,
-        args.pregnant_age != null ? 1 : 0,
+        // The public-program guide compares monthly dollars. Marketplace
+        // inputs and the premium calculation above use annual dollars.
+        args.income == null ? null : args.income / 12,
+        args.pregnant_age != null && !args.pregnancy_ended ? 1 : 0,
       ),
     };
     const note = [
@@ -182,7 +184,7 @@ export function catalogMarket(store, county, args) {
         ? "No postpartum or Medicare adjustment applied. Confirm Marketplace shoppers."
         : null,
       !aid ? "Full premiums shown. No savings estimate applied." : null,
-      "Public program guidelines are screening information only. Include only Marketplace shoppers in ages.",
+      "Public program guidelines are screening information only. Monthly income is estimated from annual income divided by 12. Include only Marketplace shoppers in ages.",
     ]
       .filter(Boolean)
       .join(" ");

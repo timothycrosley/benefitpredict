@@ -380,7 +380,12 @@ fn rank(m: &Market, h: &Value) -> Result<Value> {
     // Eligibility answers are inputs to discounts only. Keep them out of
     // quote payloads, including responses forwarded by local tool adapters.
     let mut summary = aid.clone();
-    summary.as_object_mut().unwrap().remove("no_federal");
+    if let Some(fields) = summary.as_object_mut() {
+        fields.remove("no_federal");
+        if fields.get("reason").is_some_and(|v| v == "no_federal") {
+            fields.remove("reason");
+        }
+    }
     let mut quotes = Vec::new();
     for p in plans {
         if m.plan_id.as_ref().is_some_and(|id| p["id"] != *id) {

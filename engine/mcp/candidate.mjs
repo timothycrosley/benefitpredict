@@ -55,7 +55,10 @@ function household(args) {
     medicare_clear: args.medicare_clear,
     pregnancies: args.pregnant_age == null ? [] : [{ age: args.pregnant_age, ended: !!args.pregnancy_ended }],
     prior: args.items ? [{
-      paid_cents: cents(args.paid_so_far ?? 0),
+      // Match the WA calculator's opening ledger when only the deductible is known.
+      paid_cents: args.state === "WA"
+        ? Math.max(cents(args.paid_so_far ?? 0), cents(args.deductible_met ?? 0))
+        : cents(args.paid_so_far ?? 0),
       deductible_cents: cents(args.deductible_met ?? 0),
     }] : undefined,
   };
@@ -81,6 +84,9 @@ export async function createCandidate(store) {
     ) return error("unsupported_options", "Candidate cannot represent all requested options");
     if (args.paid_so_far > 0 && args.deductible_met == null)
       return error("missing_balance", "Supply deductible_met with prior spending");
+    if (args.state !== "WA" && (args.paid_so_far > 0 || args.deductible_met > 0) &&
+        args.items?.some(i => /^(rx|.* drugs$)/i.test(i.benefit_row || i.id)))
+      return error("unsupported_options", "Separate medical and pharmacy balances are required for this comparison");
     try {
       const { market, carriers } = await load(store, county, args);
       const input = { ...market, household: household(args), care: events(args), plan_id: args.plan_id };

@@ -46,6 +46,8 @@ test("estimate preserves known zero and missing evidence, unsupported options ha
   assert.equal(missing.result.annual_cost_cents, null);
   assert.equal(missing.result.issues[0].code, "missing_price");
   assert.equal((await quote({ setting: "hospital" })).error.code, "unsupported_options");
+  const prior = (await quote({ deductible_met: 100 })).result;
+  assert.equal(prior.worst_case_cents, (await quote({})).result.worst_case_cents - 10000);
   assert.equal((await quote({ paid_so_far: 20 })).error.code, "missing_balance");
   assert.equal((await quote({ items: [{ id: "pcp", allowed: 1.001 }] })).error.code, "invalid_input");
 });
@@ -59,6 +61,13 @@ test("real DC catalog runs with explicit amounts and no network access", async (
   const local = createTools(offline, { candidate: await createCandidate(offline) });
   const input = { state: "DC", county: "11001", year: 2027 };
   const care = [{ id: "pcp", benefit_row: "pcp", allowed: 150 }];
+  const help = await local.call("check_financial_help", { ...input, ages: [34], income: 20000 });
+  assert(help.public_program_guidelines.some(row => row.includes("Within the income guideline")));
+  const high = await local.call("check_financial_help", { ...input, ages: [34], income: 240000 });
+  assert(high.public_program_guidelines.every(row => !row.includes("Within the income guideline")));
+  const drug = await local.call("estimate_care_cost", { ...input, plan_id: catalog.plans[0].id,
+    age: 34, items: [{id:"rx_generic", benefit_row:"rx_generic", allowed:30}], deductible_met:50 });
+  assert.equal(drug.candidate_engine.error.code, "unsupported_options");
   const rank = await local.call("rank_plans", { ...input, ages: [34], care, limit: 30 });
   const [first] = rank.candidate_engine.result;
   assert.equal(first.annual_cost_cents, 599328);

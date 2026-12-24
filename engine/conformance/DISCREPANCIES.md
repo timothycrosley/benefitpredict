@@ -4,7 +4,7 @@ The default and real suites found zero unexplained mismatches in their final com
 
 | Case | Observation | Treatment |
 | --- | --- | --- |
-| California, one adult, $20,000 annual income | Legacy MCP uses annual income in a monthly screening comparison. The classification changes from above to within at $1,666.67 per month | Rust screens in consistent units. No change to credit. Keep the [minimal case](../contract/tests/assistance.rs) and review the original separately |
+| California, one adult, $20,000 annual income | Earlier MCP used annual income in a monthly screening comparison. The classification changes from above to within at $1,666.67 per month | Fixed the MCP conversion and retained the [minimal case](../contract/tests/assistance.rs) and an offline adapter regression. No change to credit |
 | WA King, 2027, age 34, plan 62650WA0020017, inpatient $30,000 and 10 days | First Rust pass applied all ten daily copays up to $11,800. The filed three-day cap yields $7,500, a $4,300 difference | Fixed and covered by [ledger tests](../contract/tests/market.rs) and [public catalog tests](../js/tests/catalogs.mjs). Reject repeated days for an ordinary office visit |
 | WA King, 2027, plan 49831WA1940001, virtual $200 | $15 share came from a similar benefit | Same amount, now labeled as inferred with provenance and an explanation |
 | WA plan with a zero price explicitly scoped to DC | First pass treated an unrelated price as known | Reject contradictory source scope. A matching zero remains valid. Reject a sub-cent benefit such as 0.00000001 dollars |

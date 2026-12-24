@@ -11,7 +11,7 @@ Select the policy by benefit year before considering income. The engine embeds v
 The `assistance` object on each quote describes the household. Annual income is an unsigned integer in cents. Omit it or pass null for `not_requested`, gross premiums and no reduction. Zero means income was supplied. Monetary assistance outputs are monthly cents. `credit_cents` and `state_credit_cents` are potential amounts before plan caps. Only the quote's `subsidy_cents` is actually deducted. The aid object also reports the local `benchmark_cents`, annual `guideline_cents`, unrounded `fpl_percent`, potential Silver `variant` and `covered`, an ordered array of original zero-based member indices. Uncomputed values are null or absent.
 
 * `estimated` means the modeled calculation succeeded, possibly with zero credit. It assumes qualified shoppers and eligible household income. It does not determine citizenship, tax filing status, affordability of an employer offer, plan enrollment or public program eligibility.
-* `ineligible` means an exclusion in this model, with a reason and zero subsidy. The caller supplies `employer` only for an offer that excludes assistance and `no_federal` for a known federal restriction.
+* `ineligible` means an exclusion in this model, with zero subsidy. Quotes omit the federal restriction answer and its reason code. The caller supplies `employer` only for an offer that excludes assistance and `no_federal` for a known federal restriction.
 * `screening_only` means eligibility needs confirmation. `unavailable` means missing policy or pricing data. Both preserve blocking issues and gross costs, with null estimated credits. Annual totals stay null. Off-exchange and Catastrophic plans have zero discount even if the household estimate is unknown.
 * Other plan-specific issues include `missing_ehb` for an unpriced credit cap and `missing_reduction` for missing Silver terms. The latter preserves the known premium and clears uncertain benefits and limits. Never treat a missing amount as free care.
 
@@ -39,7 +39,7 @@ Source review and numeric reference parity are distinct. The following checks co
 
 ## Regression and update procedure
 
-The legacy MCP catalog passes annual income directly to the monthly familyGuide function. A CA adult with $20,000 annual income and household size one is compared to about $1,769 monthly. The legacy screen reports above, while $1,666.67 monthly is within. The Rust screen compares annual units consistently. This changes the label and does not change the credit. A future MCP fix should pass annual income divided by 12 or use independently supplied current monthly income. The JavaScript reference remains unchanged.
+The national MCP adapter divides reported annual income by 12 before calling the monthly familyGuide screen. The Rust screen uses annual units throughout. The regression fixture compares both units and preserves the original mismatch. The monthly average is an approximation when actual income varies. The conversion leaves premium credits unchanged.
 
 Run from the repository root. The optional environment variable requires the approved local King County cache. Omit it for the ten tracked national catalogs.
 

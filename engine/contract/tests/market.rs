@@ -191,6 +191,10 @@ fn protect_private_answers_and_reject_invalid_market_totals() {
     let response = call("rank_plans", &m);
     assert!(response["result"][0]["assistance"].is_object());
     assert!(!response.to_string().contains("no_federal"));
+    m["household"]["income_cents"] = json!(12_000_000);
+    let excluded = call("rank_plans", &m);
+    assert_eq!(excluded["result"][0]["assistance"]["status"], "ineligible");
+    assert!(!excluded.to_string().contains("no_federal"));
     m["plans"][0]["premiums_cents"] = json!(vec![(1u64 << 53) - 1; 51]);
     assert_eq!(call("rank_plans", &m)["error"]["code"], "overflow");
     m["plans"][0]["prices"] = json!({"99213":{"code":"99214","allowed_cents":5000}});

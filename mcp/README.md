@@ -108,7 +108,7 @@ Paste the following single JSON-RPC line to compare a synthetic household.
 
 The opt-in flag forces offline mode. For other states use the existing
 `--release-dir` option with a prefetched public market. Keep clients local.
-The default server and Worker stay unchanged. The flag also supports loopback
+The default server and Worker omit the candidate field. The flag also supports loopback
 HTTP. No calculator result goes into a public data request.
 
 Only `rank_plans` and `estimate_care_cost` gain an extra `candidate_engine`
@@ -130,3 +130,11 @@ this adapter. For a single-plan estimate, give the age (default 40) and
 include deductible progress with any prior spending. Verify differences
 before relying on estimates. Run `node --test engine/mcp/candidate.test.mjs`
 after building WASM and hydrating King County.
+
+
+National public-program screening uses annual income divided by 12 as an
+approximate monthly amount. The estimate can differ from current monthly
+income. A completed pregnancy adds no expected baby to this screen.
+The optional WA estimate credits prior deductible progress toward prior
+spending. National candidate drug comparisons with prior spending require
+separate pharmacy balances through the engine API.
