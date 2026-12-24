@@ -138,6 +138,7 @@ class Claim:
     basis: str | None = None
     role: str | None = None
     modifier: str | None = None
+    insulin: bool = False
 
     def _wire(self) -> Record:
         if (
@@ -147,6 +148,8 @@ class Claim:
             or self.count is None
         ):
             raise ValueError("Supply service, member, days and count")
+        if type(self.insulin) is not bool:
+            raise ValueError("Use a boolean to confirm insulin coverage")
         if self.code is not None and (
             not isinstance(self.code, str) or not re.fullmatch("[A-Z0-9]+", self.code)
         ):
@@ -175,6 +178,7 @@ class Claim:
             count=self.count,
             days=self.days,
             code=self.code,
+            insulin=self.insulin or None,
             allowed_cents=_cents(self.allowed),
             provenance=_present(
                 provider_id=self.provider_id,
@@ -322,7 +326,13 @@ def _quote(value: Record, market: Record) -> Estimate:
             raise ValueError
         return Estimate(
             **{k: value[k] for k in _KEYS},
-            **{k: _dollars(value[k + "_cents"]) for k in _AMOUNTS},
+            gross_monthly=_dollars(value["gross_monthly_cents"]),
+            monthly_premium=_dollars(value["monthly_premium_cents"]),
+            subsidy=_dollars(value["subsidy_cents"]),
+            premiums=_dollars(value["premiums_cents"]),
+            care=_dollars(value["care_cents"]),
+            annual_cost=_dollars(value["annual_cost_cents"]),
+            worst_case=_dollars(value["worst_case_cents"]),
             issues=tuple(Issue(i["code"], i["message"]) for i in value["issues"]),
             breakdown=value["breakdown"],
             assistance=value["assistance"],
@@ -403,7 +413,9 @@ def _prices(dataset: Dataset, county: str, care: Care) -> dict[str, Record]:
             if len(matches) != 1 or len(matches[0]["cents"]) != 1:
                 continue
             row = matches[0]
-            source = {k: v for k, v in row.items() if v is not None and k != "usd"}
+            source: Record = {
+                k: v for k, v in row.items() if v is not None and k != "usd"
+            }
             if "snapshot" in source:
                 source["snapshot"] = source["snapshot"].isoformat()
             networks.setdefault(network, {})[code] = {
@@ -448,7 +460,7 @@ def _plan(row: Plan, prices: dict[str, Record]) -> Record:
             )
             if row[k] is not None
         },
-        "prices": prices.get(row["network"], {}),
+        "prices": prices.get(row["network"], {}) if row["network"] else {},
     }
 
 

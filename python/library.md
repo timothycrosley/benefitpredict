@@ -161,12 +161,16 @@ results.to_parquet("results.parquet")
   per member when modeling prior spending. Split medical and pharmacy
   payments without double counting. Leave prior empty to start at zero.
 - `Claim(service, allowed=None, member=0, count=1, days=1, code=None,
-  provider_id=None, basis=None, role=None, modifier=None)` uses zero-based
+  provider_id=None, basis=None, role=None, modifier=None, insulin=False)` uses zero-based
   member indices. Pass dollar amounts as integers, Decimal values or floats
   with exact cent precision. Prefer `Decimal("15.30")` for computed inputs.
   Services include `pcp`, `specialist`, `imaging`, `lab` and `rx_generic`.
   The service determines which rule to look up. Model each known billing
   component once in order. Claims require evidence for the applicable benefit.
+- Set `insulin=True` only for a confirmed covered Washington diabetes insulin
+  fill. Use the verified tier (`rx1`, `rx2`, etc. or `rx_generic`) and the
+  allowed amount per 30-day supply. Leave `days=1` and set `count` to the
+  number of fills. A drug name alone never activates this rule.
 - For a local practice, supply a code string and county-scoped provider ID in
   place of `allowed`. Select basis, role and modifier from a `prices()` row.
   Only one matching row and one amount per network qualify. Use one selection

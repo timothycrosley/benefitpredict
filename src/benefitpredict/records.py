@@ -73,7 +73,7 @@ class Assistance(TypedDict, total=False):
     credit_cents: int | None
     state_credit_cents: int | None
     benchmark_cents: int | None
-    variant: int | None
+    variant: str | None
     fpl_percent: float | None
     issues: list[dict[str, str]]
 

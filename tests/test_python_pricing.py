@@ -42,7 +42,7 @@ class PricingTests(unittest.TestCase):
             "plans",
             """SELECT 'King' county,'n' network,2027 AS year,
             p AS plan_id, p AS name,'x' carrier, 'Gold' metal, [rate::DOUBLE] premiums,
-            '{"deductible":500,"oop_max":8000,"rules":{"pcp":{"copay":15,"ded":false}}}' benefits_json,
+            '{"deductible":500,"oop_max":8000,"rules":{"rx2":{"coins":0.5,"ded":true},"pcp":{"copay":15,"ded":false}}}' benefits_json,
             '{}' details_json FROM (VALUES ('a',100.01),('b',101.23)) t(p,rate)""",
         )
         write(
@@ -101,6 +101,19 @@ class PricingTests(unittest.TestCase):
         self.assertTrue(all("allowed_cents" not in c for c in data["care"][:3]))
         self.assertEqual(data["care"][3]["allowed_cents"], 0)
         self.assertEqual(json.loads(json.dumps(data)), data)
+
+    def test_insulin_requires_explicit_confirmation(self):
+        care = bp.Care(
+            prescriptions=["insulin"],
+            events=[
+                bp.Claim("rx1", allowed=110),
+                bp.Claim("rx1", allowed=110, insulin=True),
+            ],
+        )
+        events = bp.request(self.wa, self.household, care, year=2027)["input"]["care"]
+        self.assertNotIn("insulin", events[0])
+        self.assertNotIn("insulin", events[1])
+        self.assertIs(events[2]["insulin"], True)
 
     def test_preserve_national_identifiers(self):
         h = bp.Household("01001", [36], zip_code="01234")
@@ -171,6 +184,18 @@ class PricingTests(unittest.TestCase):
             ):
                 bp.execute({})
             self.assertEqual(caught.exception.code, code)
+
+    @unittest.skipUnless(NATIVE, "Optional native wheel required")
+    def test_native_confirmed_insulin(self):
+        care = bp.Care(events=[bp.Claim("rx2", allowed=180, insulin=True, count=2)])
+        quote = self.wa.estimate("a", self.household, care, year=2027)
+        self.assertEqual(quote.care, Decimal("70.00"))
+        self.assertEqual(quote.breakdown[0]["rule"]["insulin_cap_cents"], 3500)
+        with self.assertRaises(bp.EngineError) as caught:
+            self.al.rank_plans(
+                bp.Household("01001", [34], zip_code="01234"), care, year=2027
+            )
+        self.assertEqual(caught.exception.code, "invalid_input")
 
     @unittest.skipUnless(NATIVE, "Optional native wheel required")
     def test_native_estimates(self):
