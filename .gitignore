@@ -12,6 +12,7 @@ wheels/
 
 # Rust build artifacts
 ingest/target/
+engine/target/
 
 # Local caches & OS files
 *.db
