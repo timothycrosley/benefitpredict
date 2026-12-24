@@ -290,16 +290,28 @@ fn rank(m: &Market, h: &Value) -> Result<Value> {
             continue;
         }
         let gross = monthly(p, &rated);
-        let adjusted = assistance::apply(&aid, p, gross.unwrap_or_default());
-        let mut issues = adjusted["issues"].as_array().cloned().unwrap_or_default();
+        // Without assistance we can borrow the original schedule instead of
+        // cloning all benefit tables for each household in a simulation.
+        let adjusted = (aid["status"] != "not_requested")
+            .then(|| assistance::apply(&aid, p, gross.unwrap_or_default()));
+        let mut issues = adjusted
+            .as_ref()
+            .and_then(|a| a["issues"].as_array())
+            .cloned()
+            .unwrap_or_default();
         if gross.is_none() {
             issues.push(json!(issue(
                 "missing_premium",
                 "No premium for covered members"
             )))
         }
-        let net = gross.and_then(|_| adjusted["monthly_premium_cents"].as_u64());
-        let subsidy = gross.and_then(|_| adjusted["subsidy_cents"].as_u64());
+        let (net, subsidy) = match adjusted.as_ref() {
+            Some(a) => (
+                gross.and_then(|_| a["monthly_premium_cents"].as_u64()),
+                gross.and_then(|_| a["subsidy_cents"].as_u64()),
+            ),
+            None => (gross, gross.map(|_| 0)),
+        };
         let premiums = net
             .map(|n| checked(n.checked_mul(months).ok_or_else(overflow)?))
             .transpose()?;
@@ -308,7 +320,14 @@ fn rank(m: &Market, h: &Value) -> Result<Value> {
             breakdown,
             exposure,
             estimated_limits,
-        } = care::price(m.state == "WA", p, &adjusted, &m.care, &covered, &prior);
+        } = care::price(
+            m.state == "WA",
+            p,
+            adjusted.as_ref().unwrap_or(p),
+            &m.care,
+            &covered,
+            &prior,
+        );
         let care = match care {
             Ok(n) => Some(n),
             Err(e) => {
@@ -327,7 +346,7 @@ fn rank(m: &Market, h: &Value) -> Result<Value> {
             .zip(exposure)
             .map(|(n, x)| checked(n + x))
             .transpose()?;
-        let quote = json!({
+        let mut quote = json!({
             "id":p["id"],
             "name":p["name"],
             "metal":p["metal"],
@@ -349,9 +368,10 @@ fn rank(m: &Market, h: &Value) -> Result<Value> {
             "estimated_limits":estimated_limits,
             "worst_case_cents":worst,
             "issues":issues,
-            "breakdown":breakdown,
+
             "assistance":aid,
             "provenance":p.get("provenance").cloned().unwrap_or(json!({}))});
+        quote["breakdown"] = Value::Array(breakdown);
         if m.plan_id.is_some() {
             return Ok(quote);
         }

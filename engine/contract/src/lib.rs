@@ -42,7 +42,7 @@ fn checked(amount: u64) -> Result<u64> {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Request {
+pub struct Request {
     schema_version: u32,
     operation: String,
     input: Value,
@@ -124,7 +124,7 @@ struct TotalInput {
     months: u8,
 }
 
-fn dispatch(req: Request) -> Result<Value> {
+pub fn dispatch(req: Request) -> Result<Value> {
     if req.schema_version != 1 {
         return Err(issue("unsupported_version", "Expected schema version 1"));
     }
@@ -174,7 +174,12 @@ pub fn execute_json(request: &str) -> String {
         .map_err(|_| invalid("Invalid v1 request"))
         .and_then(dispatch);
     match result {
-        Ok(v) => json!({"schema_version":1,"engine_version":VERSION,"result":v}),
+        Ok(v) => {
+            // Move a large simulation result directly into the envelope.
+            let mut output = json!({"schema_version":1,"engine_version":VERSION});
+            output["result"] = v;
+            output
+        }
         Err(e) => json!({"schema_version":1,"engine_version":VERSION,"error":e}),
     }
     .to_string()

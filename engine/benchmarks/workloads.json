@@ -1,0 +1,8 @@
+{
+  "version": 1, "policy_version": "2027.1", "county": "53033", "year": 2027,
+  "single": {"allowed_cents":15000,"deductible":true,"remaining_cents":5500,"room_cents":10000,"coinsurance":0.2},
+  "household": {"ages":[34,36,5]},
+  "care": [{"service":"pcp","allowed_cents":15000}],
+  "populations": [1000,10000,100000], "age_cycle":[21,64],
+  "chunk": 100, "repetitions":3, "plan_id":"18581WA0140003"
+}
