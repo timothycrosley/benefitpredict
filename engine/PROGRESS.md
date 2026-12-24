@@ -1,10 +1,10 @@
 # Local engine progress
 
-Started on codex/rust-pricing-engine at 78fbde2e3. The goal is in the attached overnight prompt. Local only. Preserve the released reader and the production website.
+Started on codex/rust-pricing-engine at 78fbde2e3. See [handoff](REPORT.md) and [market coverage](MARKETS.md) for the final review. Local only. Preserve the released reader and the production website.
 
 Baseline verified with CARGO_TARGET_DIR=$PWD/build/engine-target and cargo test --locked --offline --manifest-path engine/Cargo.toml -- --nocapture. Six independent tests and one JS comparison passed with 5000 claims, 100 ordered years, 224 premium cases, 20 guidelines, 84 credits and 14 totals. The compare example returned 5400 and 5925 dollars.
 
-## In progress
+## Starting inventory
 
 See spec/wire.md for the shared v1 boundary. Rust owns calculations and error semantics. Separate optional wrappers keep build dependencies out of the data reader and core.
 
@@ -34,3 +34,14 @@ After 8ada3e88a, the --suite real check passed on Rust, Python and WASM for 2876
 Optional native Python 0.2.0, JS tarball, WASM and MCP adapters have installed and run locally. Browser staging is separate from site/. All four standard port 8123 suites passed. National static pack browser passed with 46 local responses. Node 551 passed and pytest 500 passed with seven skips before final review. Static split workflow running separately. See build/engine-gates. Hosted builds untested. Benchmarks at fbd0ea444 cover 100k simulations per runner, with details in benchmarks/README.md. Optional UniFFI bindings generated, Kotlin JVM compiled and matched the Rust 100-household profile. Swift compiler absent.
 
 Independent review found an overcharge for WA 62650WA0020017 2027, age 34, one ten-day inpatient stay with $30000 allowed. Ignoring max_days charged $11800 instead of $7500. Fixed daily caps and added component checks. Also fixed subcent amounts silently becoming zero, conflicting price source metadata and absent inferred-rule warnings. Rerun adapters after this change.
+
+
+## Final local review
+
+The pricing, package and browser changes run through ceda2653f. See [report](REPORT.md) for installation, policy limits, verification, examples and outstanding rollout work. The final handoff commit can be resolved with `git log -1 -- engine/PROGRESS.md`. The original branch point was 78fbde2e3.
+
+* 068e1f8d5 fixed daily copay caps, evidence checks, sub-cent amounts and inferred benefit reporting. 101257 default requests plus 2876 real-plan cases passed separately through Rust, Python native and Node WASM. The expanded default includes 1245 household assistance checks. The final schema pass validated 32 cases, policy tables and 2876 plan inputs.
+* fa1dd93bf added optional mobile demos. Kotlin matched a real batch. Swift only generated. 285e2e4b7 added opt-in Python workers. The final wheels and clean source distribution each passed 16 tests. Full SDK measurements are in build/engine-bench/sdk.log.
+* The agent review uncovered an obsolete missing-price fixture after Washington urgent visits acquired network evidence. The new test retains the missing-evidence assertions with a deliberately empty local service book and checks the actual observed price separately. The later build/engine-gates/mcp-final.log supersedes the earlier MCP failure at the end of js-final.log.
+* Pages and scanner passed. 551 Node tests passed. Default pytest 501 passed, 8 skipped. Rebuilt local synthetic fixture readers and enabled the native wheel, 509 passed with no skips. Standard and split browser runs passed. All eight tiers in NY and VT passed the separate overlay checks. See build/engine-gates/candidate-browser.log.
+* No remote changes, publication, ingestion runs, private household data or production switch. Remaining release decisions and coverage limits are in REPORT.md. The [Blood evaluation](../docs/alternative-engines/blood.md) is documentation only.

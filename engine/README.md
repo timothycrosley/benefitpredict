@@ -1,8 +1,21 @@
 # BenefitPredict pricing engine
 
-This experimental Rust workspace prices a sequence of covered claims for one
-member using resolved plan terms. It has no runtime dependencies. The website,
-MCP tools and published Python reader still use their existing implementations.
+Local 0.2.0 candidate. Run the same offline plan comparison in Rust, Python,
+Node or a browser. The production site and the released Python 0.1.0 reader
+are unchanged. Start with the [engineering report](REPORT.md) and
+[market coverage](MARKETS.md).
+
+| Path | Purpose |
+| --- | --- |
+| [core](core/src/lib.rs) | Integer-cent primitives and member and family ledgers |
+| [contract](contract/src/lib.rs) | Validated requests, assistance, catalog interpretation, explanations and sorting |
+| [spec](spec/operations.md) and [schemas](schemas/README.md) | Portable behavior and inputs |
+| [policies](spec/assistance.md) | Versioned parameters, eligibility and sources |
+| [Python](../python/README.md) | Offline DuckDB reader and optional PyO3 distribution |
+| [JavaScript and TypeScript](js/README.md) | Local npm tarball and synchronous WASM after initialization |
+| [Website](browser/README.md) and [MCP](../mcp/README.md) | Explicit comparison previews retaining original results |
+| [Conformance](conformance/README.md) and [benchmarks](benchmarks/README.md) | Independent cases, reference comparisons and reproducible performance runs |
+| [Mobile](mobile/README.md) and [Blood](../docs/alternative-engines/blood.md) | Optional UniFFI experiment and later independent implementation criteria |
 
 ## Run the example
 
@@ -23,7 +36,7 @@ claim meets the remaining deductible before coinsurance applies.
 | Lower deductible | $4,500 | $900 | $5,400 |
 | Lower premium | $3,600 | $2,325 | $5,925 |
 
-## Inputs and scope
+## Single-member primitive example
 
 - All money crossing the Rust API uses nonnegative integer `Cents`, including
   annual income. Convert dollar amounts from the Python reader once on input.
@@ -46,9 +59,9 @@ claim meets the remaining deductible before coinsurance applies.
   spending, premiums, their sum and ending balances. Supply only covered
   events with known prices and rules. Never treat an unknown result as zero.
 
-The caller must resolve network and plan eligibility, service-specific rules,
-first-visit exceptions, drug caps and allowed prices. The current model does
-not handle family limits, separate out-of-pocket limits or uncovered charges.
+For comparisons use the v1 contract with its separate household ledger.
+Callers still supply confirmed services, coverage assumptions and prices.
+Check [known limitations](REPORT.md) before interpreting any estimate.
 
 ## Verification
 
