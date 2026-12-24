@@ -1,13 +1,14 @@
 import { loadDrugs, pillRange, showVolume } from './care-drugs.js?v=4cedd31459';
+import { householdBackup } from './household-backup.js?v=0aa8fc8dae';
 import { appendNames, providerLabel } from './us/workplace/providers.js?v=9ac71c2867';
-import { directory, supplement, combinedTables, networkChoices, officeRows, localSummary } from './care-pool.js?v=aae647c804';
+import { directory, supplement, combinedTables, networkChoices, officeRows, localSummary } from './care-pool.js?v=423b6a55f5';
 import { localComparison } from './care-comparison.js?v=d23ea7a0d8';
 import { benefitKey, planShare } from './care-share.js?v=b58a8d1537';
 import { priceTypes, selectRanges, unusualRate } from './care-groups.js?v=ea0366f311';
 import { planPicker, matchingAreas } from './care-plans.js?v=000919659e';
 import { careVocabulary } from './care-vocabulary.js?v=408b18d917';
-import { priceView } from './care-map.js?v=8d218fb76f';
-import { catalog, county, households, label, ranges, unpack } from './care-rates.js?v=4547f15209';
+import { priceView } from './care-map.js?v=09b7a05630';
+import { catalog, county, households, label, ranges, unpack } from './care-rates.js?v=155d343d73';
 
 const $ = id => document.getElementById(id);
 const money = value => value.toLocaleString('en-US', {style:'currency', currency:'USD',
@@ -979,6 +980,7 @@ export async function start({loadAreas, customized}) {
     locate();
   };
   const menu = $('household-menu');
+  const backups = householdBackup(areas, restore);
   function editMember(event, member) {
     if (!member.update(false)) {
       event.preventDefault();
@@ -989,6 +991,14 @@ export async function start({loadAreas, customized}) {
   function householdMenu() {
     const members = profiles.filter(p => !p.shortlist);
     menu.hidden = !members.length;
+    backups(members);
+    const counties = [...new Set(members.map(member => member.area))];
+    $('phone-setup').replaceChildren(...counties.map(area => {
+      const action = area[0].startsWith('wa/') ? 'Get on your phone' : 'Transfer or install app';
+      const link = element('a', counties.length === 1 ? action : action + ' · ' + label(area));
+      link.href = './' + area[0] + '/#phone-setup';
+      return link;
+    }));
     $('setup-link').hidden = !!members.length;
     const list = $('household-members');
     list.replaceChildren();

@@ -97,6 +97,12 @@ function updateMember(key, raw, index, wa, remove) {
   }
 }
 
+export function countyHouseholdKey(area) {
+  const [state, slug] = area[0].split('/');
+  return state === 'wa' ? 'benefitpredict.wa.' + slug + '.v2' :
+    'benefitpredict.household.' + state.toUpperCase() + '.' + area[3];
+}
+
 export function households(areas, customized) {
   if (!savingAllowed()) return [];
   const profiles = [];
@@ -105,10 +111,9 @@ export function households(areas, customized) {
   let saved;
   try { saved = decode(localStorage.getItem(storageKey)); } catch {}
   for (const area of areas) {
-    const [state, slug] = area[0].split('/');
+    const [state] = area[0].split('/');
     const wa = state === 'wa';
-    const key = wa ? 'benefitpredict.wa.' + slug + '.v2' :
-      'benefitpredict.household.' + state.toUpperCase() + '.' + area[3];
+    const key = countyHouseholdKey(area);
     if (!keys.has(key) && !(area[0] === 'wa/king' && keys.has('benefitpredict.v2')) &&
         saved?.county !== area[3]) continue;
     const source = !keys.has(key) && area[0] === 'wa/king' ? 'benefitpredict.v2' : key;
@@ -130,7 +135,7 @@ export function households(areas, customized) {
           {payer:p.workplace.payer,name:p.workplace.networkQuery}
         : p.choice==='workplace' && p.network && ['aetna','bcbs','cigna','uhc'].includes(p.payer) &&
           {payer:p.payer,name:p.network};
-      profiles.push({ area, workplace, last: people.length === 1,
+      profiles.push({ area, source, workplace, last: people.length === 1,
         update: remove => updateMember(source, raw, i, wa, remove),
         name: (p.name || 'Person ' + (i+1)) + ' · ' + label(area),
         id, terms:id ? memberTerms(p,selected,people,wa,data.tier) : undefined,

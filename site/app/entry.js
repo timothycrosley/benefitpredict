@@ -34,6 +34,10 @@ const adapters = {
   },
 };
 const adapter = adapters[source];
+// The homepage shortcut carries no household data. Consume it before the
+// county router updates the URL, then use the normal controls after restore.
+const phoneSetup = location.hash === '#phone-setup';
+if (phoneSetup) history.replaceState(history.state, '', location.pathname + location.search);
 let installation = location.hash.startsWith('#install=') ? location.hash.slice(9) : '';
 if (installation) history.replaceState(null, '', location.pathname + location.search);
 const launch = {
@@ -60,6 +64,17 @@ try {
   await panels.attach(app);
   editor.inert = false;
   nameInput.disabled = false;
+  if (phoneSetup && !document.getElementById('workspace').hidden) {
+    document.getElementById('household-offline').click();
+    const modal = document.getElementById('modal');
+    const phone = modal.querySelector('[data-phone]:not([hidden])');
+    const transfer = modal.querySelector('#transfer-household:not([hidden])');
+    if (phone) phone.click();
+    else if (transfer && source === 'catalog') {
+      transfer.open = true;
+      transfer.querySelector('summary').focus();
+    }
+  }
 } catch {
   const status = document.getElementById('status');
   status.hidden = false;

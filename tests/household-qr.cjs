@@ -20,8 +20,14 @@ const url = (process.env.TEST_ORIGIN || 'http://127.0.0.1:8123') + '/wa/king/';
       await desktop.locator('.person-tab').first().click();
     }
     await desktop.click('[data-mode=plan]');
-    await desktop.click('#household-offline');
-    await desktop.click('[data-phone]');
+    if (whole) {
+      await desktop.goto(new URL('/',url).href);
+      await desktop.click('#household-menu summary');
+      await desktop.getByRole('link',{name:'Get on your phone'}).click();
+    } else {
+      await desktop.click('#household-offline');
+      await desktop.click('[data-phone]');
+    }
     const code=desktop.locator('#qr-send canvas');
     const link=await code.evaluate(async c=>{
       const {default:decode}=await import('./vendor/qr/decode.js');
