@@ -1,0 +1,9 @@
+{"id":"split","request":{"schema_version":1,"operation":"cost_share","input":{"allowed_cents":12500,"remaining_cents":2500,"room_cents":8000,"deductible":true,"coinsurance":0.2}},"expected":{"result":{"deductible_cents":2500,"coinsurance_cents":2000,"copay_cents":0,"owe_cents":4500,"plan_pays_cents":8000,"limited":false}}}
+{"id":"legitimate-zero","request":{"schema_version":1,"operation":"annual_total","input":{"monthly_cents":0,"months":1,"care_cents":0}},"expected":{"result":{"total_cents":0}}}
+{"id":"two-days","request":{"schema_version":1,"operation":"cost_share","input":{"allowed_cents":150000,"remaining_cents":0,"room_cents":55000,"deductible":false,"copay_cents":35000,"days":2}},"expected":{"result":{"owe_cents":55000,"plan_pays_cents":95000,"limited":true}}}
+{"id":"half-cent","request":{"schema_version":1,"operation":"cost_share","input":{"allowed_cents":1,"remaining_cents":0,"room_cents":10,"deductible":false,"coinsurance":0.5}},"expected":{"result":{"owe_cents":1,"plan_pays_cents":0}}}
+{"id":"unsupported-version","request":{"schema_version":2,"operation":"annual_total","input":{}},"expected":{"error":{"code":"unsupported_version"}}}
+{"id":"missing-flat","request":{"schema_version":1,"operation":"premium_for","input":{"premiums_cents":[null],"ages":[40]}},"expected":{"error":{"code":"missing_price"}}}
+{"id":"invalid-rate","request":{"schema_version":1,"operation":"cost_share","input":{"allowed_cents":1,"remaining_cents":0,"room_cents":10,"deductible":false,"coinsurance":1.001}},"expected":{"error":{"code":"invalid_input"}}}
+{"id":"overflow","request":{"schema_version":1,"operation":"annual_total","input":{"monthly_cents":9007199254740991,"months":2,"care_cents":0}},"expected":{"error":{"code":"overflow"}}}
+{"id":"partial","request":{"schema_version":1,"operation":"annual_total","input":{"monthly_cents":11233,"months":3,"care_cents":1}},"expected":{"result":{"total_cents":33700}}}
