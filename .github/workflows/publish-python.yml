@@ -79,10 +79,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel, windows-2025]
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15-intel, windows-2025]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
-    steps:
+    steps: &build-wheel
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -109,9 +109,22 @@ jobs:
           python -I -m unittest discover -s tests -p "test_python*.py"
       - uses: actions/upload-artifact@v4
         with:
-          name: native-${{ matrix.os }}
+          name: ${{ matrix.artifact || format('native-{0}', matrix.os) }}
           path: engine/dist/*.whl
           if-no-files-found: error
+
+  # Release the Apple Silicon wheel independently so runner shortages cannot
+  # block the other platforms. Both jobs run the same install and test steps.
+  apple-silicon:
+    needs: build
+    strategy:
+      matrix:
+        include:
+          - os: macos-26
+            artifact: apple-silicon
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps: *build-wheel
 
   verify-native:
     needs: wheels
@@ -122,13 +135,26 @@ jobs:
           pattern: native-*
           merge-multiple: true
           path: dist
-      - name: Require five distinct stable ABI wheels and one source archive
+      - name: Require four distinct stable ABI wheels and one source archive
         run: |
-          for platform in 'manylinux*x86_64' 'manylinux*aarch64' 'macosx_*_x86_64' 'macosx_*_arm64' 'win_amd64'; do
+          for platform in 'manylinux*x86_64' 'manylinux*aarch64' 'macosx_*_x86_64' 'win_amd64'; do
             test "$(find dist -name "benefitpredict_native-*-cp310-abi3-$platform.whl" | wc -l)" -eq 1
           done
           test "$(find dist -name 'benefitpredict_native-*.tar.gz' | wc -l)" -eq 1
-          test "$(find dist -type f | wc -l)" -eq 6
+          test "$(find dist -type f | wc -l)" -eq 5
+
+  verify-apple-silicon:
+    needs: apple-silicon
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: apple-silicon
+          path: dist
+      - name: Require exactly one Apple Silicon stable ABI wheel
+        run: |
+          test "$(find dist -name 'benefitpredict_native-*-cp310-abi3-macosx_*_arm64.whl' | wc -l)" -eq 1
+          test "$(find dist -type f | wc -l)" -eq 1
 
   publish-native:
     if: github.event_name == 'push'
@@ -156,5 +182,19 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: python-library
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
+
+  publish-apple-silicon:
+    if: github.event_name == 'push'
+    needs: [verify-apple-silicon, publish-native]
+    runs-on: ubuntu-24.04
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: apple-silicon
           path: dist
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
