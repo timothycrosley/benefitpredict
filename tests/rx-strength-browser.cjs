@@ -92,10 +92,11 @@ async function checkHomepage(browser, origin) {
     const panel = page.locator('#plan-visit');
     await page.waitForFunction(() => !!document.querySelector('#procedure').oninput);
     await input.fill('pantoprazole');
-    await input.press('Enter');
+    await page.click('#matches button:has-text("All strengths"):has-text("Pharmacy estimate")');
     const prices = page.locator('#plot .values b');
     await page.waitForSelector('#caption:has-text("30 tablets")');
     assert.match(await page.innerText('#caption'), /All strengths.*30 tablets.*Before insurance/i);
+    assert.match(await page.innerText('#sample'), /No negotiated pharmacy rates/);
     assert.equal(await page.locator('#result input:visible').count(),0);
     assert.equal(await page.innerText('#middle'),'Estimate');
     assert.deepEqual(await prices.allTextContents(), ['$11.13','$11.20','$11.28']);

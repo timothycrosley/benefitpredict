@@ -42,3 +42,12 @@ test('common searches prioritize distinct names and still allow exact codes', ()
   assert.equal(vocab.search('35009')[0].code,'35009');
   assert.deepEqual(vocab.search(''),[]);
 });
+
+test('provider drug labels require indexed rates and keep tablet searches separate', () => {
+  const vocab = careVocabulary({}, {...labels, codes:{J2470:0,J2472:0,J0586:0}});
+  assert.deepEqual(vocab.search('pantoprazole').map(e => e.code), ['J2470','J2472']);
+  assert.deepEqual(vocab.search('pantoprazole tablet'), []);
+  assert.equal(vocab.info('J2470').unit,'per 40 mg');
+  assert.equal(vocab.info('J0586').providerDrug,true);
+  assert.equal(vocab.search('pantoprazole Baxter')[0].code,'J2472');
+});

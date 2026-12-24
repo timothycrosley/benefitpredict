@@ -5,7 +5,7 @@ import { localComparison } from './care-comparison.js?v=d23ea7a0d8';
 import { benefitKey, planShare } from './care-share.js?v=b58a8d1537';
 import { priceTypes, selectRanges, unusualRate } from './care-groups.js?v=ea0366f311';
 import { planPicker, matchingAreas } from './care-plans.js?v=000919659e';
-import { careVocabulary } from './care-vocabulary.js?v=d97bec81f4';
+import { careVocabulary } from './care-vocabulary.js?v=408b18d917';
 import { priceView } from './care-map.js?v=8d218fb76f';
 import { catalog, county, households, label, ranges, unpack } from './care-rates.js?v=4547f15209';
 
@@ -685,10 +685,10 @@ export async function start({loadAreas, customized}) {
       $('caption').textContent = $('context').textContent = '';
       const {product, date} = item.prescription;
       if (['tablet','capsule'].includes(product[2])) {
-        empty('National CMS pharmacy cost survey (' + date + ') plus an assumed $10 fee per fill. Pharmacy prices may vary.');
+        empty('No negotiated pharmacy rates available for this fill. Estimate from the national CMS pharmacy cost survey (' + date + ') plus an assumed $10 fee.');
         view.pills(item.prescription);
       } else {
-        empty('This national estimate does not include plan benefits or local discounts.');
+        empty('No negotiated pharmacy rates available for this fill. This estimate excludes plan benefits and local discounts.');
         showVolume($('plan-visit'), item.prescription);
       }
       const book = await market?.catch(() => null);
@@ -844,14 +844,22 @@ export async function start({loadAreas, customized}) {
     const entries = vocab.search(input.value);
     const services = care?.search(input.value).slice(0,5) || [];
     const drugs = searchDrugs?.(input.value.replace(/ · All strengths$/, '')) || [];
-    const addCode = entry => choice(box,entry.title,() => select(entry.code));
-    if (entries.length && (normalize(entries[0].code) === normalize(input.value) ||
-        ![...services,...drugs].some(s => normalize(s.name).startsWith(normalize(input.value))))) addCode(entries.shift());
+    const addCode = entry => choice(box, entry.providerDrug ?
+      [entry.title,entry.unit,'Provider rates'].filter(Boolean).join(' · ') : entry.title, () => select(entry.code));
+    // Provider-billed products open the normal chart and provider list.
+    // Keep retail forms separate, even when the ingredient name matches.
+    const query = normalize(input.value);
+    if (entries.length && normalize(entries[0].code) === query) addCode(entries.shift());
+    else if (entries[0]?.providerDrug && normalize(entries[0].name).startsWith(query)) {
+      while (entries[0]?.providerDrug && normalize(entries[0].name).startsWith(query)) addCode(entries.shift());
+    } else if (entries.length && ![...services,...drugs].some(s => normalize(s.name).startsWith(query))) {
+      addCode(entries.shift());
+    }
     for (const service of services) {
       const single = service.codes?.length === 1 ? service.codes[0] : '';
       choice(box, service.name + ' · Plan estimate', () => select(vocab.supports(single) ? single : '',service));
     }
-    for (const drug of drugs) choice(box, drug.name + ' · Before insurance', () => select('',drug));
+    for (const drug of drugs) choice(box, drug.name + ' · Pharmacy estimate', () => select('',drug));
     entries.forEach(addCode);
     if (!box.children.length) box.textContent = searchDrugs === undefined ? 'Checking drug prices…' :
       searchDrugs === null ? 'No care match. Drug prices unavailable. Reload to retry.' :

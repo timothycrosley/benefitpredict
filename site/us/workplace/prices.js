@@ -1,7 +1,7 @@
 import { networkSearch } from "./network.js?v=1e0bf21ab0";
 import { appendNames, providerLabel } from "./providers.js?v=9ac71c2867";
 import { workplace } from "./data.js?v=ad0e3d7c73";
-import { careVocabulary } from "../../care-vocabulary.js?v=d97bec81f4";
+import { careVocabulary } from "../../care-vocabulary.js?v=408b18d917";
 const { data } = workplace;
 import { savingAllowed, setRemember, writeHousehold, removeHouseholds } from "../../app/privacy.js?v=3e4201b58d";
 
