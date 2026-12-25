@@ -1,0 +1,61 @@
+# Direct rate bindings reviewed December 25, 2026
+
+Private evidence only. The indexed `routes`, `disclosure`, `evidence` and
+`current_basket` lookups in `reports/national-discovery/inventory.sqlite`
+support no new current direct prices. A product ID, network label and a
+specific variant identify different scopes.
+
+## CareSource
+
+The retained [issuer index](https://www.caresource.com/rest/cs/data/1.0/tic/)
+has SHA-256 `19f3ed9afee147b6cbb89cf3289a699303d6766f7ca5c9d485b1d2e8b8d597d7`.
+Its individual IDs are products 35107NV001/002 and 87416WI003/005/006.
+Only WI003/006 are represented in the 18 current Wisconsin lookups.
+Use the SHA prefixes below in `archive/blobs/<first two>/<sha>.zip`.
+
+| Retained URL | SHA prefix | Header finding |
+| --- | --- | --- |
+| [NV specific](https://www.caresource.com/vendor/tic/data/caresource_HIXNV_specific_in-network-rates.zip) | 6d58e2c210b42b0c | 35107NV001001503, Sep 22 |
+| [NV nonspecific](https://www.caresource.com/vendor/tic/data/caresource_HIXNV_nonspecific_in-network-rates.zip) | 84d6b217ac35e0eb | 77552OH001022202, Dec 2 |
+| [WI specific](https://www.caresource.com/vendor/tic/data/caresource_HIXWI_specific_in-network-rates.zip) | b206abae9accb680 | 87416WI003004303, Sep 22 |
+| [WI nonspecific](https://www.caresource.com/vendor/tic/data/caresource_HIXWI_nonspecific_in-network-rates.zip) | 8aef78c6221b4398 | 77552OH001022202, Dec 1 |
+
+All dates are 2026. Ten specific part headers agree with each internal
+index. Wisconsin specific review used only the ZIP directory, first 1 KiB
+per part, internal index and small retained projections. Both sets of five
+nested nonspecific headers identify Ohio. Hold these files pending issuer
+clarification. Do not reassign them to Ohio. The two specific variant 03
+headers cannot bind every 2027 plan or variant 01.
+
+- Nevada has 272 empty pairs. The 196,854-byte specific archive contains
+  13,994 institutional negotiated FFS items, blank setting, 753 distinct
+  codes. Every code type repeats the three-digit code itself. Require a
+  declared code system. Only the prior 35107NV0010003 network label
+  appears in the route table. The current 0010015 base has a separate
+  [2027 SBC reference](../scripts/national_caresource.json).
+- Wisconsin has 162 empty pairs. All 36 represented pairs have both date
+  bounds Sep 22, none undated. Each of 18 plans has 13 services in 55009
+  and ten in 55133. Only the specific SHA has a retained
+  `compact/broad-20261223/prices/<sha>/` projection, with 28 negotiated
+  rows and 24 fee schedule rows respectively before basket filtering.
+  The nonspecific `compact/national-practices-20261220-both/WI/<sha>.parquet`
+  has zero rows. This supports source attribution by date and geography,
+  without individual price lineage. Verify provider participation, setting,
+  expiration and arrangement before any expansion. The normalized rates
+  omit the latter three fields.
+
+## Missouri and South Carolina
+
+- Missouri Oscar 69512MO001 uses product-level network 029 for 14 plans.
+  Medica 53461MO007/008 remains [derived only](discovery-medmo.md).
+  Blue KC JPCBC0002 explicitly lists 34762MO059 endings 0009, 0010,
+  0013 and 0020. Hold 0028. The same 13 Anthem IDs occur on all six
+  local URLs. Require network-specific evidence and hold 32753MO098
+  endings 0049–0052 and 0056–0058.
+- South Carolina 73107SC001 has seven IDs across all 50 First Choice
+  files in `build/discovery-acnext-v2/manifest.json`. Hold 0015 as new,
+  and 0006 and 0009 for Premier to Enhanced changes. Review the remaining
+  five IDs for facility-specific terms. [Blue 26065](discovery-sc-tn.md)
+  has 49 direct IDs, including 14 on both IE and IE_CB. Hold 070–074
+  endings 0015 and 0016 as peers. [Oscar 59798](discovery-sc.md)
+  lacks the network 075 schedule.
