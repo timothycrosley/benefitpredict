@@ -11,10 +11,13 @@ PINS = {
 }
 
 
-def agrees(row, term):
+def agrees(row, term, *, pos="11"):
+    return row["single_bill"] and same_terms(row, term, pos=pos)
+
+
+def same_terms(row, term, *, pos):
     if (
-        not row["single_bill"]
-        or row["group"] != term["provider_group_id"]
+        row["group"] != term["provider_group_id"]
         or sorted(row["labels"]) != term["labels"]
         or len(row["raw"]) != 1
     ):
@@ -47,7 +50,7 @@ def agrees(row, term):
             "expiration_date": "12/31/9999",
             "negotiated_rate": p["negotiated_rate"],
             "negotiated_type": "negotiated",
-            "service_code": ["11"],
+            "service_code": [pos],
             "setting": "outpatient",
         }
         and Decimal(str(term["negotiated_rate"])) == Decimal(p["negotiated_rate"])

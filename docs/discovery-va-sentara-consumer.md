@@ -37,3 +37,13 @@ The [official shopping guide](https://help.marketplace.virginia.gov/hc/en-us/art
 describes a public plan preview. The public preview required personal inputs before
 a plan-specific comparison. No demographics were submitted. The report adds no prices or plan-level county
 certifications and preserves the source's preliminary status.
+
+## Provider directory year check
+
+Run `python -B -m scripts.discovery_va_directory` for an offline replay of the retained sample. The private aggregate result `build/discovery-va-consumer/directory-prefix.json` has SHA-256 `b5187e728b6a1d69518f3b38f61d829a9a31f36ef5c858241d5510688588e06a`.
+
+The [publisher page](https://www.sentara.com/en/health-plans/vendor/machine-readable-data) links the [exchange directory](https://shc-p-001.sitecorecontenthub.cloud/api/public/content/exchange-provider-directory-json?v=b777a333). The integration team's December 25 HEAD receipt gives 174,071,865 bytes. Its HTTP 206 receipt at 17:40:53 UTC covers the first 131,072 bytes only, SHA-256 `6c1ea340eb135799fae7fa2c09dc31f8c4917deee74d68f4ee680981da01c591`. The incomplete last object was excluded.
+
+All 43 complete facility records list September 9, 2025 as their update date. All 559 preferred HIOS links specify 2025 and 2026. Each facility lists the 12 identifiers shared by the 2026 Virginia SBE plan file and 2027 exchange formulary plus 20507VA1410075, absent from both reviewed rosters. The 2026 VAN001 network row has no directory URL. The linked [alternative directory](https://sentarahealthplans.healthsparq.com/healthsparq/public/#/one/insurerCode=SENTARA_I&brandCode=SENTARA&productCode=all&location=VA/machine-readable) exposed no downloadable plan metadata in the public text view. The prior InsurancePlan request returned HTTP 500 and was not retried.
+
+No 2027 provider participation can be inferred from this sample or from the separate 2027 drug list. The rest of the directory remains unexamined.

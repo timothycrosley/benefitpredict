@@ -69,3 +69,9 @@ class TestOriginal(unittest.TestCase):
         ]:
             self.assertFalse(agrees({**row, "raw": [{**a, **update}]}, term))
         self.assertFalse(agrees({**row, "single_bill": False}, term))
+
+        for pos in ("20", "23"):
+            visit = {**row, "raw": [{**a, "prices": [{**p, "service_code": [pos]}]}]}
+            self.assertTrue(agrees(visit, term, pos=pos))
+            self.assertFalse(agrees(visit, term))
+            self.assertFalse(agrees({**visit, "single_bill": False}, term, pos=pos))

@@ -59,3 +59,32 @@ headers cannot bind every 2027 plan or variant 01.
   has 49 direct IDs, including 14 on both IE and IE_CB. Hold 070–074
   endings 0015 and 0016 as peers. [Oscar 59798](discovery-sc.md)
   lacks the network 075 schedule.
+
+## Texas
+
+The 2027 federal network, service-area and plan attribute PUFs assign
+40220TX0080032–0034 and 40220TX0090006, 0007 and 0009 to
+[TXN012 Kelsey-Seybold Anchor](https://www.uhc.com/xtxdocfindks2027).
+TXS012 covers five whole counties, 48039, 48157, 48167, 48201 and
+48339. Both products also carry [TXN011](https://www.uhc.com/xtxdocfindg2027)
+plans. Preserve that distinction.
+
+The [Texas index](https://transparency-in-coverage.uhc.com/api/v1/uhc/blobs/download/2026-12-01/2026-12-01_UnitedHealthcare-of-Texas-Inc_index.json)
+has a December URL and a January 1, 2027 update field. Its product-level
+Texas Provider Network source supplies no Anchor identification.
+Amwell, National Ancillary, dental and vision cannot supply that evidence.
+Doctor On Demand and Optum Everycare lack network files. The separate
+Benefits of TX index for issuer 70754 has no Texas Provider Network file
+and no 40220 listing. The retained Dec 15 facility projection
+`facility-directory-jqhgoes4/TX.parquet` has only nonpreferred records
+for these six plans, all in Harris County. Do not extend the TXN011
+review across the 30 unresolved pairs. Require an explicit Anchor
+schedule and a matching participating site.
+
+The two retained BCBSTX outpatient extracts have no institutional POS
+values. All 901 BAV and 250 BFT institutional rows for 99282–99285
+lack POS. All 1,184 and 740 professional rows respectively carry the
+same list of 18 places including 23. None is specific to 23. The
+existing hospital projection covers 13 emergency-capable CMS sites
+but excludes those codes. Its hospital role screen uses 22 eligibility.
+Do not transfer facility participation to a professional biller.

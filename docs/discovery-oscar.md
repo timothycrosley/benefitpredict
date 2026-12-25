@@ -17,3 +17,53 @@ Use private sources only. Coordinate the two large directory reads before replay
 3. `scripts.discovery_oscar_dac` writes dac.json with candidate links. Match site and term by NPI and ZIP, resolve county independently, and filter primary_confirmed, accepting, and single_tier_plans. Neither a directory listing nor a prior schedule proves a current reimbursable service.
 
 Only the Python modules, documentation and synthetic tests belong in Git.
+
+## Union County follow-up
+
+The retained 2025 Census street and face review with
+`scripts.discovery_tiger.run({"43344"})` resolved the additional location
+to 39159. Delaware and Marion were checked alongside Union. The unique
+street range and parity agree with a land face in both county vintages.
+Both address sources have blank, consistent suites. This does not prove
+an individual office unit, independent billing or patient age scope.
+
+Run `python -m scripts.discovery_oscar_peers` against the retained typed
+OH020 and OH007 subsets. For the two accepting targets in the additional
+Union location, the Columbus extract has only one EIN across all 28
+target provider groups. The alternate Cleveland product has neither
+target nor its EIN. Within the Columbus extract, compare every same-EIN
+peer for these codes before selecting the POS. Each code has two different
+prices under a single rate group, with disjoint POS lists. Only one row
+per person covers 11. The peer counts excluding the two targets are 137
+for each of 99203 and 99213 and 108 for 99395. All six original office
+terms reproduce with no competing amount. The first two codes expire
+January 1, 2028 and 99395 uses the year 9999 sentinel. Preserve patient
+status and the age restriction on 99395.
+
+No new rate or listing was integrated. This check covers the retained
+typed evidence only. The 020 product association is still inferred.
+No widening to tiered plans or other networks is supported.
+
+## Tennessee peer check
+
+Run `python -m scripts.discovery_oscar_tn_peers` against the retained
+TN033 tables and private Oscar address and street projections. The sole
+Oscar medical route for 23552TN002 is Individual Tennessee. The retained
+three single-tier IDs end in 0050, 0052 and 0053. Of the two counties
+reviewed, all 66 accepting primary links match the office terms exactly.
+Each person maps to one EIN in the typed extract and each biller has
+one name. The other price for each code has a disjoint POS list.
+There is no 2027 contract verification.
+
+- Wilson has 33 links across two locations of a single billing entity.
+  The peer checks found 171 additional clinicians under that entity for
+  each of 99203 and 99213, and 116 for 99395. A second biller with
+  18 links has a different price on each code. Its [operating identity
+  remains unresolved](discovery-centene-oh-tn.md). Count neither the two
+  sites nor the peer population as independent billers.
+- Maury has six links requiring further confirmation of the practice
+  setting and clinical scope under the billing organization. Nine more
+  belong to the rural health exclusion. Neither group is ready for pricing.
+
+The scope and expiration caveats from Ohio apply. The file contains no
+individual identifiers or prices in its output.

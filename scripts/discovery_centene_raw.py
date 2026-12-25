@@ -78,7 +78,7 @@ class Source:
         return data
 
 
-def scan(db, meta, links):
+def scan(db, meta, links, *, updated="2026-12-02", system="CPT"):
     sha = meta["sha256"]
     raw = ROOT / "archive/blobs" / sha[:2] / (sha + ".json.zst")
     targets = defaultdict(set)
@@ -99,10 +99,10 @@ def scan(db, meta, links):
         stream = Source(f)
         events = ijson.parse(stream)
         head, found, labels = references(events, targets, bills)
-        require(head["last_updated_on"] == "2026-12-02", "Date")
+        require(head["last_updated_on"] == updated, "Date")
         for ordinal, x in enumerate(ijson.items(events, "in_network.item")):
             code = x.get("billing_code")
-            if code not in codes or x["billing_code_type"] != "CPT":
+            if code not in codes or x["billing_code_type"] != system:
                 continue
             for j, rate in enumerate(x["negotiated_rates"]):
                 for gid in set(rate.get("provider_references", [])).intersection(
