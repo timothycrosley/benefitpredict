@@ -30,12 +30,16 @@ def specialty(row):
     if (role, spec, code) in {
         ("skin", "DERMATOLOGY", "11402"),
         ("neuro", "NEUROLOGY", "95910"),
+        ("ortho", "ORTHOPEDIC SURGERY", "20552"),
+        ("cardio", "CARDIOVASCULAR DISEASE (CARDIOLOGY)", "93971"),
     }:
         return "procedure_review"
     return "hold"
 
 
-def run():
+def run(postals=PILOT, *, abbreviations=False):
+    from scripts.discovery_centene_office import suite as postal_suite
+
     proof = load(DIR / "dac.json.gz", PROOF)
     addresses = load(DIR / "addresses.json.gz", ADDRESSES)
     dac = load(DIR.parent / "discovery-census/ga-ky.json.gz", DAC)
@@ -46,7 +50,7 @@ def run():
     for s in addresses["sites"] + dac["rows"]["centene"]:
         by[s["npi"]].append(s)
     chosen = {
-        i: r for i, r in enumerate(proof["primary"]) if r["site"]["postal"] in PILOT
+        i: r for i, r in enumerate(proof["primary"]) if r["site"]["postal"] in postals
     }
     geo, files = locate(
         {(r["site"]["postal"], r["site"]["street"]) for r in chosen.values()}
@@ -85,7 +89,11 @@ def run():
                 stable.append(pid)
             else:
                 new.append(pid)
-        check = suite(s, by[s["npi"]])
+        check = (
+            suite(s, by[s["npi"]], postal_suite)
+            if abbreviations
+            else suite(s, by[s["npi"]])
+        )
         matches.append(
             {
                 "primary_index": i,

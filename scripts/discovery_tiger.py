@@ -160,7 +160,7 @@ def locate(addresses):
     return out, files
 
 
-def suite(s, rows):
+def suite(s, rows, normalize=norm):
     relevant = [
         x
         for x in rows
@@ -169,7 +169,7 @@ def suite(s, rows):
         and set(street_keys(s["street"])) & set(street_keys(x["street"]))
     ]
     return bool(relevant) and all(
-        not x.get("suppressed_suite") and norm(s["suite"]) == norm(x["suite"])
+        not x.get("suppressed_suite") and normalize(s["suite"]) == normalize(x["suite"])
         for x in relevant
     )
 

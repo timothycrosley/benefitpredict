@@ -24,6 +24,23 @@ class TigerTests(unittest.TestCase):
         self.assertIsNone(t.road("PO BOX 15"))
         self.assertEqual(t.road("12 N Main St"), t.road("12 North Main Street"))
 
+    def test_suite_tokens(self):
+        from scripts.discovery_centene_office import suite
+
+        s = {
+            "npi": "a",
+            "city": "Home",
+            "state": "XX",
+            "postal": "99999",
+            "street": "45 N Main St",
+            "suite": "Ste 284W",
+        }
+        t2 = {**s, "suite": "Suite 284W"}
+        self.assertFalse(t.suite(s, [t2]))
+        self.assertTrue(t.suite(s, [t2], suite))
+        for unit in ["284W", "Suite 284", "Suite 284E", "Suite 0284W", ""]:
+            self.assertFalse(t.suite(s, [{**t2, "suite": unit}], suite))
+
     def test_suites(self):
         s = {
             "npi": "x",
