@@ -59,7 +59,7 @@ def member(rb, name):
             yield from f
 
 
-def select_plans(rb, filings):
+def select_plans(rb, filings, *, states=STATES, controls=CONTROL_ISSUERS):
     with filings.open(encoding="utf-8-sig") as f:
         filed = {r["hios_id"] for r in csv.DictReader(f) if r["year"] == "2027"}
     (planfile,) = [
@@ -77,8 +77,8 @@ def select_plans(rb, filings):
     holds = Counter()
     for raw in rows:
         if (
-            raw[5:7].decode("ascii") not in STATES
-            and raw[:7].decode("ascii") not in CONTROL_ISSUERS
+            raw[5:7].decode("ascii") not in states
+            and raw[:7].decode("ascii") not in controls
         ):
             continue
         x = raw.decode("utf-8").rstrip("\r\n").split("|")
@@ -137,7 +137,7 @@ def parse(line):
     return (x[0], m[1], x[3]), (base, tobacco, x[4])
 
 
-def scan(rb, plans):
+def scan(rb, plans, *, on_reject=None):
     (control,) = [n for n in rb.namelist() if n.startswith("RBIS.control.")]
     meta = csv.DictReader(io.StringIO(rb.read(control).decode()), delimiter="\t")
     expected = {
@@ -182,6 +182,8 @@ def scan(rb, plans):
             try:
                 key, val = parse(line)
             except ValueError as e:
+                if on_reject is not None:
+                    on_reject(header, line, fn, n + 1)
                 bad.add(pid)
                 held[(pid, str(e))] += 1
                 continue
