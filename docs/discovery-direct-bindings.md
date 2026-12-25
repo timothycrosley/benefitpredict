@@ -88,3 +88,32 @@ same list of 18 places including 23. None is specific to 23. The
 existing hospital projection covers 13 emergency-capable CMS sites
 but excludes those codes. Its hospital role screen uses 22 eligibility.
 Do not transfer facility participation to a professional biller.
+
+## Medica medical and vendor routes
+
+The retained March 1, 2026 metadata in `build/discovery-medica/latest.json`
+has SHA-256 `2db2788020d0d6b2f49763dec8b17158fb8a8663d18fea68e38c7044c6dccb52`.
+The eight selected product IDs account for 60 plans and 1,237
+plan-county pairs without current service evidence.
+
+| Product IDs | Plans | Pairs |
+| --- | ---: | ---: |
+| 20305NE003, 20305NE004 | 10 | 390 |
+| 53461MO007, 53461MO008 | 16 | 328 |
+| 57845WI005, 57845WI006 | 18 | 135 |
+| 73751ND013, 73751ND014 | 16 | 384 |
+
+The retained [Medica Insurance Company index](https://mrf.healthsparq.com/medica-egress.nophi.kyruushsq.com/prd/mrf/MEDICA_I/MEDICA/2026-03-01/tableOfContents/2026-03-01_Medica-Insurance-Company_index.json.gz)
+and related metadata supply no later medical route for these plans.
+Joining disclosure URLs to retained source digests and reading
+`normalized/national-20261220/<sha>/meta.json` gives November 20,
+2025 for the eight product files. The shared OBH 3002 source reports
+November 16, 2025. PHCS is present except on WI006 and ND014 and
+reports February 7, 2022 despite the October 2025 filename.
+
+The separate [December Dean index](https://mrf.healthsparq.com/medicahealthplans-egress.nophi.kyruushsq.com/prd/mrf/MEDICAHEALTHPLANS_I/DEAN/2026-12-01/tableOfContents/2026-12-01_DEAN-HEALTH-PLAN_index.json.gz)
+has individual products 38345WI001 and 38345WI008. The MMSI entries
+in the earlier manifest are group market only. Neither supports a
+substitution. The prior restricted Medica endpoint was left untouched.
+This is a retained metadata review and cannot establish whether a newer
+vendor publication exists elsewhere.

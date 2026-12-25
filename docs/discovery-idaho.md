@@ -83,3 +83,47 @@ and one amount for each organization, county and code. Ten is an
 exploratory filter. Singleton counts show sensitivity. A roster is an
 aggregate historical record and does not establish participation, billing
 entity, or a rendering provider. No NPIs or negotiated values are emitted.
+
+## Rural Blue Cross site screen
+
+December 25, 2026. A separate review used the retained [Blue Cross of
+Idaho index](https://bci.sapphiremrfhub.com/tocs/202612/2026-12-01_blue-cross-of-idaho_index.json)
+and the eight QHP panel sources. The seven gaps below represent 104
+existing unpriced plan-county pairs in the selected networks. Other
+networks can have evidence in the same county. Only Custer had compact
+office candidates among those seven counties. They were fee schedules
+in other networks, with none in the missing MVN East panel.
+
+Exact facility NPI matches use the retained CMS and NPPES
+`hospital-counties-vsna9bvi/matches.parquet` with absent or agreeing
+prior county against the small November provider tables in
+`normalized/national-20261220/<source SHA>/providers.parquet`.
+The table gives archive SHA prefixes and file-local provider group IDs.
+These are site leads only. Each matched CCN and network has one observed
+nine-digit tax value and one normalized business name across its peers.
+Tax type and exact legal equivalence to the facility are unverified.
+All tax values span other providers and provider groups.
+
+| County | Empty pairs | CCN | Panel, SHA prefix and provider groups |
+| --- | ---: | --- | --- |
+| Caribou | 15 | — | No matching site |
+| Cassia | 22 | 131326 | Hometown East 968dbcf9 (10365), CarePoint SLHP 530337c2 (2864), Hometown Southwest 1f00a827 (13046) |
+| Clearwater | 8 | 131320 | CPN North Central ff7064cc (5395, 1345) |
+| Custer | 7 | — | No matching site |
+| Gem | 22 | 131318 | IDID Southwest e1430e74 (6385), CarePoint SLHP 530337c2 (2842), Hometown Southwest 1f00a827 (13006) |
+| Jerome | 15 | 131310 | CarePoint SLHP 530337c2 (2835), Hometown Southwest 1f00a827 (4814, 9509) |
+| Power | 15 | 131304 | Hometown East 968dbcf9 (10332) only |
+
+Cassia has one matched NPI. The other four matched counties have two
+each. Verify hospital role and service-specific billing before treating
+any as a price. No professional participation follows from these records.
+
+Footer-only inspection of the five `rate_providers.parquet` files found
+1,994 row groups. Every candidate group ID overlaps the full set of
+row-group ranges in its panel. There are no provider bloom filters.
+Provider-first filtering would leave 3.52 GB of compressed columns.
+Rate-group ranges are monotone, so a future review could start with
+exact rate groups and then limit the join to overlapping ranges. The
+legacy rates omit setting and expiration. Obtain complete terms before
+considering any promotion. No pricing or reference table data was read
+for this screen.
