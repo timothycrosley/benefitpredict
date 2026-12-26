@@ -35,6 +35,14 @@ The public entry point, national calculator, price search and release loader mat
 * Retain the 378 NY and seven PA disputed geographic keys and 537 proposed ID changes unchanged pending adjudication. Their original network pointers are null. Keep review flags separate from evidence of invalidity. See discovery/release-owner-h8ci49ye/review.jsonl.gz. Do not automatically apply the research inventory's 10,738 pointer differences. No new credit for disputed links.
 * Keep 406 conflicting supplements and 28 ZIP disagreements in private review. Separate price inputs retain 9,711 taxonomy holds, 587 label holds and 942 duplicate rows outside the new serving tables. Follow up on unresolved market, variant, billing, participation and geography evidence, the wider historical rejection waterfall and held-out estimation research independently.
 
+## Homepage and state coverage
+
+The release scorecard generates the national counters, state map, state directory and statewide summaries from the same verified ledger. Run `.venv/bin/python -m scripts.additive_scorecard "$RC"` in the candidate build after updating the release pins and verified receipts and before packing Pages. Commit the generated scripts/combined_coverage.json and rendered pages with the release. Only aggregate counts and provenance hashes belong in Git. The read-only replay below checks them against the private ledger. The Pages check rejects stale release identifiers or page content.
+
+Count each distinct 2027 plan ID once per state and once per county where offered for the listing total. Each listing with a nonempty service mask counts once as priced. Count each of the 256 services once per listing across original, dated plan-linked and inferred evidence. Maine has only 2026 reference plans in this snapshot. New York and Pennsylvania gained listings without increasing distinct plan counts.
+
+The price explorer has its own release and historical-only flags. Its negotiated rates are included in its searchable total. County observations may overlap and do not increase the explorer count. Directory and formulary metrics still come from the audited base inventory. A tier or document link alone does not establish a complete drug list.
+
 ## Frozen replay
 
 Run from codex/national-coverage after the AGENTS SSD checks. Keep all large jobs under wa_storage reservations on that volume with 400 GB remaining. Keep production, source packages, candidate and reports separate. The combined verifier checks every file, replays each county service mask and validates independent receipts pinned under reports/national-coordination/integration. It fails on changed inputs. The release is tied to marketplace bundle 7a76eb3e1b14a81be2586305d2f21ef875715398b6f675632d3492bf30c5db65 and rates commit a80bac81c8772bd772cc36fe568fc6b5007e7f9e. Stop and rebase if live pins change.
@@ -42,13 +50,13 @@ Run from codex/national-coverage after the AGENTS SSD checks. Keep all large job
 ~~~sh
 export PYTHONPATH=.:src PYTHONDONTWRITEBYTECODE=1
 RC=/mnt/benefitpredict/staging/national-coverage/release-candidate-kbw4ik2t
-AUDIT=/mnt/benefitpredict/reports/national-coordination/integration/release-preflight-hp5f_3rw
+AUDIT=/mnt/benefitpredict/reports/national-coordination/integration/release-home-g4ekozax
 GATES=/mnt/benefitpredict/staging/national-coverage/engine-gates-vbj60v4z/final-clients-JbPgRzss
 PIN=4ed5d9439d4d79cd82c0303d4cd667dc90e63de53ef556f833057329478b33f3
 (cd "$AUDIT" && sha256sum -c SHA256SUMS)
-(cd build/us-static/rc5 && sha256sum --quiet -c "$AUDIT/static.sha256")
+(cd build/us-static/rc7 && sha256sum --quiet -c "$AUDIT/static.sha256")
 .venv/bin/python -m tests.benchmark_additive_restored
-.venv/bin/python -m scripts.additive_scorecard "$RC" | cmp - "$AUDIT/scorecard-final.json"
+.venv/bin/python -m scripts.additive_scorecard "$RC" --check | cmp - "$AUDIT/scorecard-final.json"
 node scripts/additive_wa_check.mjs | sha256sum
 python3 -m scripts.additive_published --local "$RC/r2"
 python3 -m scripts.additive_hf_check --local "$RC"
@@ -60,10 +68,10 @@ for test in additive_reader_check additive_reader_parity; do
   .venv/bin/python -m "scripts.$test" "$RC" "$PIN" "$AUDIT/benefitpredict-0.3.0-py3-none-any.whl"
 done
 # Preview with build/us-static pointing to /mnt/benefitpredict/staging/national-coverage/additive-qilaekv2/static
-python3 -B scripts/wa_site_r2.py serve --port 8129 --candidate /mnt/benefitpredict/staging/national-coverage/release-candidate-kbw4ik2t --national rc5 --codes /mnt/benefitpredict/staging/wa-latest/wa-codes/website
+python3 -B scripts/wa_site_r2.py serve --port 8131 --candidate /mnt/benefitpredict/staging/national-coverage/release-candidate-kbw4ik2t --national rc7 --codes /mnt/benefitpredict/staging/wa-latest/wa-codes/website
 ~~~
 
-The SHA256SUMS digest is 51192c645a4e1979baa2bd03013680fec2f9b6ea60ad3faae627b58e9dc940dc. Open http://127.0.0.1:8129/us/#NM/35001 and expand the county additions below the calculator. Use TX/48001 for historical prices. The CLI command is `bp-county STATE FIPS updates [CODE [PLAN_ID]]`. See [Python reader](../python/library.md) for explicit offline access to RC/library/STATE.
+The SHA256SUMS digest is df439f9157fd1c397546610971b1e45664d0f1d1601d23113213fde4fbb78a2e. Open http://127.0.0.1:8131/us/#NM/35001 and expand the county additions below the calculator. Use TX/48001 for historical prices. The CLI command is `bp-county STATE FIPS updates [CODE [PLAN_ID]]`. See [Python reader](../python/library.md) for explicit offline access to RC/library/STATE.
 
 To rebuild, run scripts.additive_baseline as a module against the pinned mirrors into a fresh SSD directory. Check every files entry against RC/baseline.json before using it. The receipt includes timing, so use its fresh SHA and expect a different candidate receipt when timing changes. Never assemble over RC. Replay scripts.additive_parity with the new parent directory and baseline SHA. Use scripts.additive_catalog and scripts.additive_prices plus the discovery instructions for the retained sources. Reassemble from these exact verified exports with NEW and BASE_SHA set to the fresh parent directory and receipt digest.
 
@@ -71,22 +79,22 @@ To rebuild, run scripts.additive_baseline as a module against the pinned mirrors
 .venv/bin/python -B -m scripts.additive_assemble "$NEW" "$BASE_SHA" --catalog /mnt/benefitpredict/staging/national-coverage/additive-catalog-rim3gx68 10c0ac672fc5075f3dfba5d64302ebccc1c6e5b84b1279dadf94f5a2bb7ae336 --prices /mnt/benefitpredict/staging/national-coverage/additive-prices-88wu_ocb 72bec45b58cbead6d14518783e24f7d0c27fe8b4de39b4962a6fe81731f39c25 --supplement /mnt/benefitpredict/staging/national-discovery/supplement-o5ncsa3h d1c108c8450159aab6667b0df62712baec308628903ab5d45aaebf32594d1290
 ~~~
 
-Require additions-d2706279edc1c735da89b65e2ae597efb10a4ea33aa2f475ff3f9450a8a81bd4 and exact file maps. Rebuild engine/data/bundle.py, refresh asset hashes via scripts/wa_site_r2.py refresh-assets and pack scripts/us_static_r2.py with an unused name on the reserved volume. Repeat repository CI and browser.yml against the candidate server with TEST_ORIGIN and BP_RELEASE_MIRROR set to the loopback origin and /mnt/benefitpredict/staging. Use the local pinned care mirror in place of the hosted care fetch. Run tests/additive-browser.cjs and tests/restored-browser.cjs too.
+Require additions-d2706279edc1c735da89b65e2ae597efb10a4ea33aa2f475ff3f9450a8a81bd4 and exact file maps. Rebuild engine/data/bundle.py, refresh asset hashes via scripts/wa_site_r2.py refresh-assets and pack scripts/us_static_r2.py with an unused name on the reserved volume. Repeat repository CI and browser.yml against the candidate server with TEST_ORIGIN and BP_RELEASE_MIRROR set to the loopback origin and /mnt/benefitpredict/staging. Use the local pinned care mirror in place of the hosted care fetch. Run tests/coverage-browser.cjs, tests/additive-browser.cjs and tests/restored-browser.cjs too.
 
 ## Verification boundaries
 
 All 665,815 non-WA code partitions were compared to Parquet, including nested values. WA separately passed all site and reader hashes, all 624 shard checks and 1,248 reader samples. Installed Python preserved original fields for every plan and provider and matched 153 sampled price queries against 38dd31fb6. Row and index identity support the broader preservation claim. UI interactions, filter permutations and patient inputs were sampled. There is no claim of exhaustive personal estimate parity.
 
-All 2,901 counties in 44 states with additions passed web, packaged JS and WASM replay and the installed Python readback. The three JS clients each rejected three corruptions. 86,816 premium checks passed, including 320 NY household values. Native Rust, Python extension and WASM age calculations covered 86,496 values. Household schedule lookup is separate. Linux checks included 558 Node tests, 1,943 Python passes with 87 passing subtests and zero skips, native, parity, offline, mobile and accessibility checks. Hosted OS matrices remain outside local verification.
+All 2,901 counties in 44 states with additions passed web, packaged JS and WASM replay and the installed Python readback. The three JS clients each rejected three corruptions. 86,816 premium checks passed, including 320 NY household values. Native Rust, Python extension and WASM age calculations covered 86,496 values. Household schedule lookup is separate. Linux checks included 558 Node tests, 1,947 Python passes with 87 passing subtests and zero skips, native, parity, offline, mobile and accessibility checks. Hosted OS matrices remain outside local verification.
 
 Use the billing-reader/release binary for typed billing tests. The private optional-replay.sh records the tested paths. Run it from the worktree in a fresh reserved SSD TMPDIR using bash -e. The older benefitpredict-rates fixtures used by python/test_wheels.py are test inputs only. The candidate Python distribution is separately checked by the two installed reader replays above.
 
-Additional delivery totals 99,056,613 bytes across web and library. The web index is 386,110 bytes. County content totals a median 19,840 bytes and maximum 1,571,924 bytes on demand. Pages is 27,673,246 bytes after splitting, with 37,006 national static R2 objects plus manifest. The full three-client replay took 45.3 seconds locally.
+Additional delivery totals 99,056,613 bytes across web and library. The web index is 386,110 bytes. County content totals a median 19,840 bytes and maximum 1,571,924 bytes on demand. Pages is 27,686,646 bytes after splitting, with 37,006 national static R2 objects plus manifest. The full three-client replay took 56 seconds locally.
 
 ## Publication and rollback
 
 1. Obtain explicit owner approval for disputed-key handling and release channels. Recheck live pins, license scans, CI, rollback identifiers and the approved file allowlist. Leave scheduled refresh paused.
-2. Follow [hosting](hosting.md). Preserve existing R2 releases. Only the candidate.json added_files under r2/ belong under the corresponding immutable keys, stripping r2/. Upload the county files first and the index last. Serve .json.gz as application/gzip without Content-Encoding so browsers receive the hashed compressed bytes. Before merging to main, run `python3 -m scripts.additive_published --published --all` to verify every object, CORS and gzip handling. The Pages workflow checks the index and a sample of each kind before deployment. The index returned HTTP 404 at local preflight. Use build/us-static/rc5/r2 and its matching pages directory for the static split. Never upload the working tree, candidate root, research reports, raw data or private metadata.
+2. Follow [hosting](hosting.md). Preserve existing R2 releases. Only the candidate.json added_files under r2/ belong under the corresponding immutable keys, stripping r2/. Upload the county files first and the index last. Serve .json.gz as application/gzip without Content-Encoding so browsers receive the hashed compressed bytes. Before merging to main, run `python3 -m scripts.additive_published --published --all` to verify every object, CORS and gzip handling. The Pages workflow checks the index and a sample of each kind before deployment. The index returned HTTP 404 at local preflight. Use build/us-static/rc7/r2 and its matching pages directory for the static split. Never upload the working tree, candidate root, research reports, raw data or private metadata.
 3. For the public rates dataset, stage a new revision based on the frozen public commit. Add only the declared library/ additions at state-relative paths and update the dataset card with dates, terms and scope. Run `python3 -m scripts.additive_hf_check --staged NEW_PUBLIC_COMMIT` before updating REVISION in src/benefitpredict/downloads.py. Then run `python3 -m scripts.additive_hf_check --published`, rebuild the 0.3.0 wheel and sdist, repeat installed checks and refresh the pinned receipts before tagging python-v0.3.0. The local wheel still pins the previous release and fails the publication check by design. Reader-only releases use the existing native 0.2.0 package and skip both native uploads. The JS data archive is 0.3.0-rc.1. Keep public installation examples on available releases until publication.
 4. Switch the approved site last. Smoke test existing and additional lookups, empty results, privacy and offline recovery. Compare against the scorecard and stop on any unexplained loss.
 5. To roll back, restore the previous Pages deployment, package defaults and dataset pointer to the pinned revision. Keep immutable data and old caches available for pinned readers. Verify original plan, price and WA samples. No private storage cleanup or scheduled refresh change is part of this release.

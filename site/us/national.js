@@ -583,6 +583,7 @@ const premiumQuotes = new Map();
 let videoData, travelData;
 let initialExample = true;
 function resetLocation() {
+  if ($('stateCoverage')) $('stateCoverage').hidden = true;
   $('county-additions').hidden = true;
   enrolledPlan = null;
   $('offline-area').hidden = true;
@@ -3812,6 +3813,23 @@ function landscape(code) {
   $('builtDate').hidden = !local;
 }
 
+// Statewide totals belong to the directory. DC opens its only area directly.
+function showStateCoverage() {
+  const note = $('stateCoverage');
+  if (!note) return;
+  note.hidden = true;
+  if (archive || (county.value && county.options.length > 2)) return;
+  try {
+    const text = JSON.parse($('coverageCounts').textContent)[state.value];
+    if (text) {
+      note.textContent = text;
+      note.hidden = false;
+    }
+  } catch {
+    // An unavailable summary must not prevent loading plans.
+  }
+}
+
 function directoryHeader(name) {
   const picking = Boolean(name);
   $('introTitle').textContent = picking ? 'Health plans in ' + name : state.value ? 'What could care cost?' : calculatorTitle;
@@ -3918,6 +3936,7 @@ async function selectCounty(postal = '', guide) {
   $('countyReference')?.remove();
   const id = county.value;
   updateAddress();
+  showStateCoverage();
   hide(id ? 'Loading plans…' : '');
   if (!id) {
     focusLocation(showDirectory());

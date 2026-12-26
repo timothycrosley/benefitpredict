@@ -1,0 +1,315 @@
+{
+  "codes": 256,
+  "ledger": "15106f3ad1fb73cef1514fd5604cd0183ed762fe0f655462dae27487592b5267",
+  "observations": 6949694,
+  "parent": "7a76eb3e1b14a81be2586305d2f21ef875715398b6f675632d3492bf30c5db65",
+  "states": {
+    "AK": {
+      "listings": 292,
+      "plans": 12,
+      "priced": 246,
+      "services": 20168
+    },
+    "AL": {
+      "listings": 2903,
+      "plans": 60,
+      "priced": 1370,
+      "services": 128312
+    },
+    "AR": {
+      "listings": 2850,
+      "plans": 38,
+      "priced": 1555,
+      "services": 139950
+    },
+    "AZ": {
+      "listings": 626,
+      "plans": 140,
+      "priced": 359,
+      "services": 40577
+    },
+    "CA": {
+      "listings": 1228,
+      "plans": 213,
+      "priced": 511,
+      "services": 96976
+    },
+    "CO": {
+      "listings": 2617,
+      "plans": 148,
+      "priced": 1354,
+      "services": 175386
+    },
+    "CT": {
+      "listings": 176,
+      "plans": 22,
+      "priced": 0,
+      "services": 0
+    },
+    "DC": {
+      "listings": 24,
+      "plans": 24,
+      "priced": 0,
+      "services": 0
+    },
+    "DE": {
+      "listings": 87,
+      "plans": 29,
+      "priced": 60,
+      "services": 6380
+    },
+    "FL": {
+      "listings": 7830,
+      "plans": 373,
+      "priced": 6180,
+      "services": 705472
+    },
+    "GA": {
+      "listings": 14738,
+      "plans": 216,
+      "priced": 5526,
+      "services": 330408
+    },
+    "HI": {
+      "listings": 80,
+      "plans": 16,
+      "priced": 64,
+      "services": 13048
+    },
+    "IA": {
+      "listings": 3205,
+      "plans": 71,
+      "priced": 1571,
+      "services": 70970
+    },
+    "ID": {
+      "listings": 1974,
+      "plans": 143,
+      "priced": 268,
+      "services": 22099
+    },
+    "IL": {
+      "listings": 2126,
+      "plans": 215,
+      "priced": 387,
+      "services": 3576
+    },
+    "IN": {
+      "listings": 3364,
+      "plans": 55,
+      "priced": 1924,
+      "services": 197770
+    },
+    "KS": {
+      "listings": 4266,
+      "plans": 57,
+      "priced": 2373,
+      "services": 154248
+    },
+    "KY": {
+      "listings": 4056,
+      "plans": 36,
+      "priced": 990,
+      "services": 6512
+    },
+    "LA": {
+      "listings": 2586,
+      "plans": 105,
+      "priced": 1751,
+      "services": 187319
+    },
+    "MA": {
+      "listings": 84,
+      "plans": 12,
+      "priced": 0,
+      "services": 0
+    },
+    "MD": {
+      "listings": 902,
+      "plans": 47,
+      "priced": 0,
+      "services": 0
+    },
+    "ME": {
+      "listings": 0,
+      "plans": 0,
+      "priced": 0,
+      "services": 0
+    },
+    "MI": {
+      "listings": 3760,
+      "plans": 143,
+      "priced": 3224,
+      "services": 244398
+    },
+    "MN": {
+      "listings": 2640,
+      "plans": 193,
+      "priced": 0,
+      "services": 0
+    },
+    "MO": {
+      "listings": 5516,
+      "plans": 98,
+      "priced": 2972,
+      "services": 185923
+    },
+    "MS": {
+      "listings": 2890,
+      "plans": 43,
+      "priced": 1281,
+      "services": 79144
+    },
+    "MT": {
+      "listings": 1008,
+      "plans": 73,
+      "priced": 732,
+      "services": 81274
+    },
+    "NC": {
+      "listings": 4669,
+      "plans": 251,
+      "priced": 2529,
+      "services": 151325
+    },
+    "ND": {
+      "listings": 1410,
+      "plans": 46,
+      "priced": 198,
+      "services": 2250
+    },
+    "NE": {
+      "listings": 5117,
+      "plans": 127,
+      "priced": 1990,
+      "services": 107265
+    },
+    "NH": {
+      "listings": 245,
+      "plans": 28,
+      "priced": 245,
+      "services": 35555
+    },
+    "NJ": {
+      "listings": 792,
+      "plans": 40,
+      "priced": 80,
+      "services": 1004
+    },
+    "NM": {
+      "listings": 812,
+      "plans": 28,
+      "priced": 0,
+      "services": 0
+    },
+    "NV": {
+      "listings": 1016,
+      "plans": 110,
+      "priced": 35,
+      "services": 2190
+    },
+    "NY": {
+      "listings": 4513,
+      "plans": 236,
+      "priced": 417,
+      "services": 67420
+    },
+    "OH": {
+      "listings": 7161,
+      "plans": 149,
+      "priced": 3364,
+      "services": 317868
+    },
+    "OK": {
+      "listings": 3125,
+      "plans": 147,
+      "priced": 1638,
+      "services": 147261
+    },
+    "OR": {
+      "listings": 694,
+      "plans": 39,
+      "priced": 452,
+      "services": 58401
+    },
+    "PA": {
+      "listings": 3878,
+      "plans": 326,
+      "priced": 488,
+      "services": 26046
+    },
+    "RI": {
+      "listings": 90,
+      "plans": 18,
+      "priced": 25,
+      "services": 4057
+    },
+    "SC": {
+      "listings": 2048,
+      "plans": 136,
+      "priced": 973,
+      "services": 57106
+    },
+    "SD": {
+      "listings": 1610,
+      "plans": 60,
+      "priced": 357,
+      "services": 10868
+    },
+    "TN": {
+      "listings": 5943,
+      "plans": 176,
+      "priced": 3329,
+      "services": 223969
+    },
+    "TX": {
+      "listings": 13828,
+      "plans": 907,
+      "priced": 6775,
+      "services": 649765
+    },
+    "UT": {
+      "listings": 663,
+      "plans": 49,
+      "priced": 416,
+      "services": 37744
+    },
+    "VA": {
+      "listings": 4837,
+      "plans": 70,
+      "priced": 182,
+      "services": 1729
+    },
+    "VT": {
+      "listings": 364,
+      "plans": 26,
+      "priced": 0,
+      "services": 0
+    },
+    "WA": {
+      "listings": 1194,
+      "plans": 81,
+      "priced": 1130,
+      "services": 145082
+    },
+    "WI": {
+      "listings": 2165,
+      "plans": 279,
+      "priced": 775,
+      "services": 75520
+    },
+    "WV": {
+      "listings": 1070,
+      "plans": 20,
+      "priced": 782,
+      "services": 18360
+    },
+    "WY": {
+      "listings": 622,
+      "plans": 29,
+      "priced": 294,
+      "services": 49042
+    }
+  },
+  "version": "additions-d2706279edc1c735da89b65e2ae597efb10a4ea33aa2f475ff3f9450a8a81bd4"
+}

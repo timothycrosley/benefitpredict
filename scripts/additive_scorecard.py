@@ -3,10 +3,10 @@
 import csv
 import gzip
 import json
-import sys
 from collections import Counter
 from pathlib import Path
 
+from scripts import national_home as home
 from scripts.additive_assemble import checksum, verify_parent
 from scripts.national_verify import require
 from scripts.wa_storage import ROOT
@@ -31,7 +31,7 @@ def read(path, pin):
     return json.loads(path.read_bytes())
 
 
-def check(root):
+def check(root, refresh_home=False):
     c = read(root / "candidate.json", PIN)
     b = verify_parent(root, c["baseline"])
     added = c["added_files"]
@@ -108,6 +108,16 @@ def check(root):
         require(checksum(Path(path)) == sha, "Calculator replay stale " + path)
     ledger = REPORTS / "additive-coverage-d5n4uiu9" / coverage["ledger"]["file"]
     require(checksum(ledger) == coverage["ledger"]["sha256"], "changed ledger")
+    markets = json.loads((home.ROOT / "site/us/data/states.json").read_bytes())
+    states = {k: dict(listings=0, priced=0, services=0) for k in markets}
+    plans = {k: set() for k in markets}
+    width = len(coverage["ledger"]["codes"])
+    require(
+        coverage["year"] == 2027
+        and width == len(set(coverage["ledger"]["codes"])) == 256
+        and all(c["inputs"][k] in coverage["inputs"].values() for k in ("prices", "catalog")),
+        "Wrong coverage inputs",
+    )
     seen = set()
     before = after = 0
     with gzip.open(ledger, "rt") as f:
@@ -120,6 +130,12 @@ def check(root):
                 key not in seen and new == old | direct | inferred,
                 "non-additive " + str(key),
             )
+            require(min(old, direct, inferred) >= 0 and new.bit_length() <= width, "Invalid service mask")
+            state, county, plan = key
+            plans[state].add(plan)
+            states[state]["listings"] += 1
+            states[state]["priced"] += bool(new)
+            states[state]["services"] += new.bit_count()
             seen.add(key)
             before += old.bit_count()
             after += new.bit_count()
@@ -135,6 +151,18 @@ def check(root):
         and rows == {"catalog": 14807, "prices": 6949694, "supplement": 337220},
         "row reconciliation",
     )
+    for code, row in states.items():
+        row["plans"] = len(plans[code])
+    require(sum(v["plans"] for v in states.values()) == e["plans"]
+            and sum(v["priced"] for v in states.values()) == e["after_priced"], "Coverage totals")
+    summary = dict(parent=b["bundle"], version=c["version"], codes=width,
+                   ledger=coverage["ledger"]["sha256"], states=states, observations=rows["prices"])
+    if refresh_home:
+        home.refresh(summary)
+    require(home.snapshot() == summary, "Stale coverage. Run additive_scorecard RC")
+    home.update_states(check=True)
+    page = (home.ROOT / "site/index.html").read_text()
+    require(home.render(page, home.release()) == page, "Stale homepage coverage")
     return {
         "candidate_sha256": PIN,
         "baseline": c["baseline"],
@@ -173,4 +201,13 @@ def check(root):
 
 
 if __name__ == "__main__":
-    print(json.dumps(check(Path(sys.argv[1]).resolve()), indent=2, sort_keys=True))
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("candidate", type=Path)
+    parser.add_argument(
+        "--check", action="store_true",
+        help="Reject stale public coverage instead of generating it for this release.",
+    )
+    args = parser.parse_args()
+    print(json.dumps(check(args.candidate.resolve(), not args.check), indent=2, sort_keys=True))

@@ -5,6 +5,11 @@ from pathlib import Path
 
 from benefitpredict.regions.wa.state_filings import COUNTIES
 
+if __package__:
+    from .national_home import washington
+else:
+    from national_home import washington
+
 ROOT = Path("site/wa")
 
 
@@ -34,7 +39,7 @@ def quote_page(county=""):
         title = f"Compare quotes in {label}"
     content = '<p id="loading" role="status">Loading plan comparisons…</p>' if county else (
         '<p>Choose your home county to compare Marketplace plans, explore Apple Health, or estimate care costs with Original Medicare, workplace coverage or self-pay. '
-        'Explore local clinic prices, maps and provider directories.</p>'
+        'Explore local clinic prices, maps and provider directories.</p>' + washington() +
         '<nav class="directory" data-wa-counties aria-label="Washington counties">' +
         "".join(f'<a href="./{slug(c)}/">{c} <span aria-hidden="true">→</span></a>' for c in sorted(COUNTIES)) +
         '</nav><p>On Apple Health (Medicaid)? <a href="./apple-health/">Compare Apple Health plans’ extra benefits '

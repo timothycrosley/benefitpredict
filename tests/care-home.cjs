@@ -116,6 +116,7 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
       assert.equal(motion.url(),origin+'/');
       assert.equal(await motion.inputValue('#procedure'),'');
       const stats = motion.locator('.overview dl');
+      const titles = await stats.locator('dt').allTextContents();
       const totals = await stats.locator('dd').allTextContents();
       await stats.evaluate(el => el.scrollIntoView({block:'center',behavior:'instant'}));
       await motion.waitForFunction(() => {
@@ -123,9 +124,10 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
         return first.hasAttribute('aria-label') && parseInt(first.textContent) > 0;
       });
       const counting = await stats.locator('dd').allTextContents();
-      assert.ok(parseFloat(counting[0]) < parseFloat(totals[0]));
-      assert.match(counting[0], /B\+$/);
-      assert.match(counting[3], / \+ DC$/);
+      const number = value => parseFloat(value.replaceAll(',', ''));
+      assert.ok(number(counting[0]) < number(totals[0]));
+      assert.match(counting[titles.indexOf('Searchable prices')], /B\+$/);
+      assert.match(counting[titles.indexOf('US coverage')], / \+ DC$/);
       await motion.waitForSelector('.overview dd[aria-label]',{state:'detached'});
       assert.deepEqual(await stats.locator('dd').allTextContents(),totals);
       await motion.goto(origin+'/sources/');
@@ -237,10 +239,20 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
       (await fetch('/releases/' + document.documentElement.dataset.careRelease + '/US/all.json')).json());
     const published = tables.negotiated;
     assert.equal(await page.locator('.price-stats').count(),0);
-    assert.equal(await page.locator('.overview dl dd').count(),8);
-    assert.equal(await page.innerText('.overview dl div:first-child dd'),
-      '2.97B+');
-    assert.ok((await page.innerText('.explorer h1 + p')).includes('1.45 billion'));
+    const metrics = await page.locator('.overview dl div').evaluateAll(items =>
+      Object.fromEntries(items.map(el => [el.querySelector('dt').innerText, el.querySelector('dd').innerText])));
+    assert.equal(Object.keys(metrics).length, 12);
+    const states = Object.values(require('../scripts/combined_coverage.json').states);
+    assert.equal(metrics['2027 Marketplace plans'],
+      states.reduce((sum, row) => sum + row.plans, 0).toLocaleString('en-US'));
+    const market = require('../scripts/care_release.json').stats;
+    const work = require('../scripts/workplace_release.json').summary.workplace;
+    const billions = n => (Math.floor(n / 1e7) / 100).toFixed(2);
+    assert.equal(metrics['Searchable prices'],
+      billions(Object.values(work).reduce((sum, n) => sum + n, market.total)) + 'B+');
+    const negotiated = billions(market.negotiated + work.negotiated);
+    assert.equal(metrics['Negotiated rates'], negotiated + 'B+');
+    assert.ok((await page.innerText('.explorer h1 + p')).includes(negotiated + ' billion'));
     assert.ok(await page.isHidden('#local-comparison'));
     const formatted = x => [x.low,x.mid,x.high].map(v => (v/100).toLocaleString('en-US',
       {style:'currency',currency:'USD',minimumFractionDigits:v%100 ? 2 : 0}));

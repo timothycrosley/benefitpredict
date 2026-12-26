@@ -7,6 +7,11 @@ import unicodedata
 from html import escape
 from pathlib import Path
 
+if __package__:
+    from .additive_published import pin
+else:
+    from additive_published import pin
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -75,20 +80,101 @@ def release():
     return json.loads((ROOT / "scripts/care_release.json").read_bytes())
 
 
+SUMMARY = ROOT / "scripts/combined_coverage.json"
+
+
+def validate(data):
+    revision = pin("us/additions.mjs", "revision")
+    if data["version"] != "additions-" + revision or data["parent"] != pin("app/releases.js", "PIN"):
+        raise ValueError("Regenerate coverage with additive_scorecard RC")
+    markets = json.loads((ROOT / "site/us/data/states.json").read_bytes())
+    if set(data["states"]) != set(markets):
+        raise ValueError("Missing coverage markets")
+
+
+def snapshot():
+    data = json.loads(SUMMARY.read_bytes())
+    validate(data)
+    return data
+
+
+def combined():
+    return snapshot()["states"]
+
+
+def summary(row, counts):
+    if not counts["plans"]:
+        return f"2027 estimates · 2026 plans for reference ({row[9]})"
+    return (f"2027 · {counts['plans']:,} plans · {counts['listings']:,} county listings"
+            f" · {counts['priced']:,} with prices")
+
+
+def state_texts():
+    report = coverage((ROOT / "docs/us-coverage.md").read_text())
+    data = snapshot()
+    output = {}
+    for code, counts in data["states"].items():
+        text = summary(report[code], counts)
+        if counts["plans"]:
+            text += (f". Across {data['codes']} services, "
+                     f"there are {counts['services']:,} plan, county and service matches. Prices may be historical or inferred.")
+        output[code] = text
+    return output
+
+
+def washington():
+    return '<!-- combined-coverage --><p class="hint">' + escape(state_texts()["WA"]) + '</p><!-- /combined-coverage -->'
+
+
+def update_states(*, check=False):
+    us = ROOT / "site/us/index.html"
+    wa = ROOT / "site/wa/index.html"
+    for page, pattern, content in [
+        (us, r'(<script type="application/json" id="coverageCounts">).*?(</script>)',
+         json.dumps(state_texts(), separators=(",", ":"), sort_keys=True).replace("<", r"\u003c")),
+        (wa, r'()<!-- combined-coverage -->.*?<!-- /combined-coverage -->()', washington()),
+    ]:
+        html = page.read_text()
+        updated, n = re.subn(pattern, lambda m: m[1] + content + m[2], html, flags=re.S)
+        if n != 1 or (check and html != updated):
+            raise ValueError(f"Stale or missing state statistics in {page}")
+        if not check and updated != html:
+            page.write_text(updated)
+
+
+def refresh(data):
+    """Called only after the candidate and its coverage ledger reconcile."""
+    validate(data)
+    if data["parent"] != release()["bundle"]:
+        raise ValueError("Update the care bundle before generating coverage")
+    SUMMARY.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n")
+    page = ROOT / "site/index.html"
+    page.write_text(render(page.read_text(), release()))
+    update_states()
+
+
 def directory(report, pin=None):
     markets = coverage(report)
+    # The explorer consumes this marker independently of the county updates.
     linked = (pin or release())["stats"]["markets"]
+    states = combined()
     items = []
     for code, row in sorted(markets.items(), key=lambda pair: pair[1][0]):
-        url = target(code)
-        description_text = row[4].replace(
-            "No verified network matches", "No verified doctor or pharmacy directory matches"
-        )
+        counts = states[code]
+        text = summary(row, counts)
+        if row[7] == "2026" and counts["plans"]:
+            text += " · 2027 county updates alongside 2026 plans for reference"
+        elif row[7] == "2027":
+            note = row[4].split(" · ")
+            if "drug lists" in row[4]:
+                text += f" · {row[11]} complete drug lists · " + note[-1].replace(
+                    "No verified network matches", "No verified doctor or pharmacy directory matches")
+            else:
+                text += " · " + " · ".join(v for v in note if not re.fullmatch(r"[0-9,]+ plans|2027", v))
         marker = "" if code in linked else " data-historical-prices"
-        note = "" if code in linked else " · No prices linked to 2027 plans"
         items.append(
-            f'        <li data-code="{code}"{marker}><a href="{url}"><strong>{escape(row[0])}</strong>'
-            f"<span>{escape(description_text)}{note}</span></a></li>"
+            f'        <li data-code="{code}"{marker}><a href="{target(code)}"><strong>{escape(row[0])}</strong>'
+            f"<span>{escape(text)}</span></a></li>"
         )
     return "\n".join(items)
 
@@ -111,18 +197,19 @@ def number(value):
 
 def tiles(report):
     rows = coverage(report)
+    states = combined()
     links = []
     for y, line in enumerate(GRID.strip().splitlines(), 1):
         for x, code in enumerate(line.split(), 1):
             if code == "..":
                 continue
             row = rows.pop(code)
-            plans = number(row[9])
+            plans = states[code]["plans"] or number(row[9])
             band = 1 if plans < 50 else 2 if plans < 100 else 3 if plans < 200 else 4
             label = (
                 f"{escape(row[0])} · 2027 estimates · {row[9]} plans (2026 reference)"
-                if row[7] == "2026"
-                else f"{escape(row[0])} · {row[9]} plans · {row[7]}"
+                if not states[code]["plans"]
+                else f"{escape(row[0])} · {plans} plans · 2027"
             )
             links.append(
                 f'            <a href="{target(code)}" class="band{band}" '
@@ -143,13 +230,24 @@ def overview(report, pin=None):
     pool = pooled(pin or release())
     priced_counties = pool["counties"]
     codes, indexed = stats["codes"], stats["indexed"]
+    data = snapshot()
+    if data["parent"] != (pin or release())["bundle"]:
+        raise ValueError("Rebuild combined coverage for this Marketplace release")
+
+    def total(field):
+        return sum(row[field] for row in data["states"].values())
+
     metrics = [
+        ("2027 Marketplace plans", f"{total('plans'):,}"),
+        ("2027 county listings", f"{total('listings'):,}"),
+        ("Listings with prices", f"{total('priced'):,}"),
+        ("Plan, county and service matches", f"{total('services'):,}"),
         ("Searchable prices", f"{billions(pool['total'])}B+"),
         ("Searchable billing codes", f"{pool['services']:,}"),
         ("County areas with prices", f"{priced_counties:,}"),
         ("US coverage", "50 + DC"),
-        ("Marketplace plans", f"{count(9):,}"),
-        ("Plans with drug lists", f"{count(10):,}"),
+        ("Negotiated rates", f"{billions(pool['negotiated'])}B+"),
+        ("Complete 2027 drug lists", f"{count(11):,}"),
         ("Clinician listings", f"{count(16):,}"),
         ("Pharmacy registrations", f"{count(14):,}"),
     ]
@@ -160,19 +258,22 @@ def overview(report, pin=None):
     return (
         f"<dl>{counters}</dl>\n"
         "<details><summary>What’s included in these counts?</summary>"
-        f"<p>In this release, {priced_counties:,} of {count(8):,} county areas have published prices. "
-        "Workplace and Marketplace totals include negotiated rates, fee schedules, facility charges, daily rates and derived estimates. "
+        "<p>Each 2027 plan counts once per state. A county listing counts one plan in one county. "
+        f"We check {data['codes']} services and count each service once per listing, even when multiple providers report prices. "
+        f"County updates include {data['observations']:,} historical price observations. Some matches are inferred. "
+        "Check your ZIP and network before using a price.</p>"
+        f"<p>In the price explorer, {priced_counties:,} of {count(8):,} county areas have published prices. "
+        "Negotiated rates are part of the searchable total. Workplace and Marketplace totals include negotiated rates, fee schedules, facility charges, daily rates and derived estimates. "
         "A single record can contain several amounts.</p>"
         f"<p>The Marketplace downloads contain {codes:,} distinct billing codes "
         f"across all states and years. The explorer includes {indexed:,} of those. The other {codes-indexed:,} "
         "have no eligible amounts in the explorer. "
         '<a href="https://github.com/timothycrosley/benefitpredict/blob/main/docs/pricing-breadth.md">'
         "See pricing coverage by state ↗</a></p>"
-        f"<p>Of {plans_2027:,} listed 2027 plans, {stats['linked']:,} have at least one local price somewhere they’re offered. "
+        f"<p>The original price explorer uses a separate count across all indexed services. Of {plans_2027:,} listed 2027 plans, {stats['linked']:,} have at least one local price somewhere they’re offered. "
         "This includes inferred network matches. A plan may have prices in one county or for one service only.</p>"
-        "<p>The plan total counts each plan once per state or DC in the year shown on the map. "
-        "It includes 2026 reference plans and plans that require a personal quote. "
-        f"Drug list totals include partial and historical lists. {count(11):,} plans have complete 2027 lists.</p>"
+        f"<p>The directory audit includes {count(10):,} plans with drug lists, including partial lists and 2026 references. "
+        f"{count(11):,} have complete 2027 lists.</p>"
         "<p>Directory totals exclude Washington’s separate directories. "
         f"{count(17):,} clinician listings and {count(15):,} pharmacy registrations "
         "have a match to at least one plan. Listings can repeat across locations. "
@@ -251,6 +352,7 @@ def render(html, pin):
         html = before + start + "\n" + content + "\n        " + end + after
     stats = pooled(pin)
     for pattern, value in [
+        (r'[0-9.]+ billion[+] price records', f'{billions(stats["total"])} billion+ price records'),
         (r'data-care-release="[^"]+"', f'data-care-release="{pin["version"]}"'),
         (r'[0-9.]+ (?:million|billion) negotiated rates', f'{billions(stats["negotiated"])} billion negotiated rates'),
         (r'[0-9.]+ (?:million|billion) published amounts', f'{billions(stats["total"])} billion published amounts'),
@@ -263,6 +365,7 @@ def render(html, pin):
 
 
 if __name__ == "__main__":
+    update_states()
     area_pages()
     home = ROOT / "site/index.html"
     home.write_text(render(home.read_text(), release()))

@@ -117,7 +117,9 @@ def active():
 
 
 def check_pins(pin):
-    from scripts.national_home import render
+    from scripts.national_home import render, update_states
+
+    update_states(check=True)
 
     site = PIN.parents[1] / "site"
     html = (site / "index.html").read_text()
