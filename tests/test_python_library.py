@@ -44,6 +44,34 @@ class ReaderTests(unittest.TestCase):
                 )
         return folder
 
+    def test_coverage_reader(self):
+        state = self.root / "KY"
+        state.mkdir(exist_ok=True)
+        file = state / "coverage.parquet"
+        with duckdb.connect() as db:
+            db.execute(
+                """copy (select 'KY' as state,'21001' as county,
+                'p'||i::varchar as plan_id,0 as priced_services from range(550) t(i))
+                to ? (format parquet)""",
+                [str(file)],
+            )
+        (self.root / "manifest.json").write_text(
+            json.dumps(
+                {"coverage": {"KY": hashlib.sha256(file.read_bytes()).hexdigest()}}
+            )
+        )
+        reader = bp.Dataset(state)
+        self.assertEqual(len(list(reader.service_coverage())), 550)
+        self.assertEqual(
+            len(list(reader.service_coverage(county="21001", plan_id="p1"))), 1
+        )
+        self.assertFalse(list(reader.service_coverage(plan_id="p2' OR 1=1")))
+        with self.assertRaises(ValueError):
+            list(reader.service_coverage(county="Adair"))
+        file.write_bytes(b"drift")
+        with self.assertRaisesRegex(ValueError, "checksum"):
+            list(reader.service_coverage())
+
     def test_market(self):
         folder = self.write(
             "AL",
@@ -51,7 +79,7 @@ class ReaderTests(unittest.TestCase):
                 "providers": """SELECT * FROM (VALUES ('01001', 0, 'A', 'Town'), ('01003', 0, 'B', 'City'))
                             t(county, provider_id, provider, city)""",
                 "prices": """SELECT '01001' county, 0 provider_id, '0001U' code, 'n' network,
-                         'negotiated' basis, [101, 1200] cents""",
+                         'negotiated' basis, [101, 1200] cents, 'lab' as role, '' as modifier, date '2026-12-01' as snapshot""",
                 "plans": """SELECT * FROM (VALUES
                          ('01001', 'n', 'p', 2026, 'exact', 'x', 0, 'A', 'Plan'),
                          ('01001', NULL, 'q', 2027, NULL, 'y', 0, 'A', 'Other'),
@@ -92,6 +120,23 @@ class ReaderTests(unittest.TestCase):
         self.assertEqual((row["plan_id"], row["provider"]), ("p", "A"))
         self.assertEqual(row["usd"], (Decimal("1.01"), Decimal("12.00")))
         self.assertFalse(list(market.prices("0001U", plan_id="q")))
+        availability = market.price_availability(
+            "0001U", county="Autauga", plan_id="p", year=2026
+        )
+        self.assertEqual(availability["comparable_organizations"], 1)
+        self.assertEqual(availability["organizations"], 1)
+        self.assertEqual(availability["evidence"], "exact")
+        self.assertEqual(str(availability["latest"]), "2026-12-01")
+        self.assertEqual(
+            market.price_availability("0001U", county="01001", plan_id="q", year=2027)[
+                "organizations"
+            ],
+            0,
+        )
+        with self.assertRaises(ValueError):
+            market.price_availability(
+                "0001U", county="01001", plan_id="p", year=2026, zip_code="01235"
+            )
         self.assertFalse(list(market.prices("x' OR true --")))
         with self.assertRaises(ValueError):
             list(market.prices(1))

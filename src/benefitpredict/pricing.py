@@ -330,6 +330,16 @@ class Estimate:
             lines.append(
                 "A charge uses a similar benefit. Confirm the exact rule with the insurer."
             )
+        if self.state != "WA" and any(
+            (source := line.get("provenance"))
+            and source.get("provider_id") is not None
+            and source.get("cents")
+            for line in self.breakdown
+        ):
+            lines.append(
+                "Practice estimates can summarize multiple rates. Confirm the "
+                "allowed amount for your clinician with the insurer."
+            )
         if self.provenance.get("partial_csr"):
             lines.append(
                 "Reduced limits use base copays and coinsurance. Confirm the Silver variant."
@@ -408,7 +418,7 @@ def execute(request: Record) -> Any:
 
 
 def _prices(dataset: Dataset, county: str, care: Care) -> dict[str, Record]:
-    """Select only unique rows and amounts. Never pick the cheapest component."""
+    """Select a single practice estimate, which may summarize several rates."""
     networks: dict[str, Record] = {}
     selections: dict[str, Record] = {}
     for claim in care.events:
@@ -428,6 +438,8 @@ def _prices(dataset: Dataset, county: str, care: Care) -> dict[str, Record]:
         for row in dataset.prices(
             code, county=county, provider_id=claim.provider_id, basis=claim.basis
         ):
+            if row.get("setting") in ("inpatient", "mixed inpatient evidence"):
+                continue
             if claim.role is not None and row["role"] != claim.role:
                 continue
             if claim.modifier is not None and row["modifier"] != claim.modifier:

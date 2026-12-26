@@ -8,7 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.request import urlopen
 
-from .dataset import Dataset
+from .dataset import Dataset, _addition_hashes, _verify_addition
 
 _MARKETS = """AK AL AR AZ CA CO CT DC DE FL GA HI IA ID IL IN KS KY LA MA MD ME
 MI MN MO MS MT NC ND NE NH NJ NM NV NY OH OK OR PA RI SC SD TN TX UT VA VT WA WI
@@ -100,6 +100,17 @@ def download(state: str, *, cache_dir=None, revision: str = REVISION) -> Dataset
         for name in _files(folder.name):
             key = f"{folder.name}/{name}"
             _fetch(Path(scratch) / name, revision, key, inventory[key])
+        if folder.name != "medicaid" and f"{folder.name}/additions.json" in inventory:
+            tmp = Path(scratch)
+            key = f"{folder.name}/additions.json"
+            _fetch(tmp / "additions.json", revision, key, inventory[key])
+            hashes = _addition_hashes(tmp, folder.name)
+            for name, checksum in sorted(hashes.items()):
+                key = f"{folder.name}/{name}"
+                if key not in inventory:
+                    raise ValueError(f"Missing declared addition {key}")
+                _fetch(tmp / name, revision, key, inventory[key])
+                _verify_addition(tmp / name, checksum)
         try:
             Path(scratch).rename(folder)
         except OSError:

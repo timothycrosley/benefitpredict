@@ -1714,3 +1714,45 @@ def test_idaho_network_requires_reviewed_connect_summary(market):
         {"links": {}},
     ]:
         assert not idaho_matches([gold | changes])
+
+
+def test_inline_identifier_type_preserved(tmp_path):
+    try:
+        find_ingest_binary()
+    except FileNotFoundError:
+        pytest.skip("Build the Rust rate reader to test typed billing identifiers")
+    path = tmp_path / "inline.json"
+    groups = [
+        {"npi": [1234567890], "tin": {"type": t, "value": "1000000002"}}
+        for t in ("npi", "ein")
+    ]
+    path.write_text(
+        json.dumps(
+            {
+                "in_network": [
+                    {
+                        "billing_code": "99213",
+                        "billing_code_type": "CPT",
+                        "negotiated_rates": [
+                            {
+                                "provider_groups": groups,
+                                "negotiated_prices": [
+                                    {
+                                        "negotiated_rate": 15.0,
+                                        "negotiated_type": "fee schedule",
+                                        "billing_class": "professional",
+                                    }
+                                ],
+                            }
+                        ],
+                    }
+                ]
+            }
+        )
+    )
+    run_rust_ingest(path, tmp_path / "out")
+    with duckdb.connect() as db:
+        assert db.execute(
+            "select count(distinct provider_group_id),list(tin_type order by tin_type) from read_parquet(?)",
+            [str(tmp_path / "out/providers.parquet")],
+        ).fetchone() == (2, ["ein", "npi"])

@@ -42,6 +42,8 @@ class Provider(MarketRow):
 
 
 class Price(Provider):
+    setting: str | None
+    billing_class: str | None
     code: str
     network: str
     cents: list[int]

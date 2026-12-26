@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "build" / "python-library"
 MODULES = (
     "__init__.py",
+    "_inpatient.py",
     "dataset.py",
     "downloads.py",
     "procedure_vocab.py",

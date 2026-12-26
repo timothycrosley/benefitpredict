@@ -30,7 +30,25 @@ Use strings for billing codes and FIPS keys to keep leading zeros. You can also
 pass a unique county name. Use the keys in `counties()` to resolve ambiguity.
 For service discovery, try `bp.search_procedures("knee")` or
 `bp.get_procedure("99213")`. The curated vocabulary covers a subset of priced
-codes. Use `codes()` for the complete list in a market.
+codes. Use `codes()` for the codes in the main price table.
+
+## How many local prices can I compare?
+
+For one offering, use the same code, plan and county as your price lookup.
+
+```python
+availability = dc.price_availability(
+    "99213", county="11001", plan_id=row["plan_id"], year=2026
+)
+print(availability["comparable_organizations"], availability["latest"])
+```
+
+The result counts local billing organizations with any price and the largest
+group with explicitly negotiated prices for the same role and modifier.
+It includes the earliest and latest known disclosure dates and a count of
+undated rows. Zero means no matching evidence. Pass `zip_code` to check
+ZIP restrictions. An unavailable offering raises `ValueError`. A plan or
+product match cannot confirm that a particular provider participates.
 
 ## From plans to providers
 
@@ -78,6 +96,53 @@ select the same county. Fields unavailable in a market are `None`.
   in Washington and the plan match elsewhere. A Washington `verified` link
   and an `exact` plan match have different meanings. Check `referral` for
   Washington referral warnings.
+
+## Supplemental listings, details and historical prices
+
+Some revisions include extra state tables. An explicit `bp.download` fetches
+the files declared in that state's `additions.json` and checks their SHA-256
+digests. The three methods below also verify the requested file offline.
+An older revision or a state without that table yields no rows. A declared
+file that is missing or has a different digest raises an error. The original
+`plans()`, `prices()`, `codes()` and cost estimates keep their existing inputs.
+
+For a local candidate, pass its state directory to `bp.Dataset`. For a published
+revision, pass the result of `bp.load` or `bp.download` to the same function.
+
+```python
+from pathlib import Path
+import benefitpredict as bp
+
+def inspect_county(market, county, year):
+    for offer in market.additional_listings(county, year=year):
+        details = offer["details"]
+        print(offer["plan_id"], offer["name"], details.get("zip_status"))
+    for item in market.additional_details(county, year=year, kind="age_schedule"):
+        print(item["plan_id"], item["record"])
+    for price in market.historical_prices("99213", county=county, year=year):
+        print(price["plan_id"], price["provider"], price["usd"],
+              price["basis"], price["evidence"], price["snapshot"])
+
+# With a candidate library directory in the current working directory
+inspect_county(bp.Dataset(Path("library") / "NM"), "35001", 2027)
+```
+
+Each method accepts an optional `plan_id`. Prefer a five-digit county FIPS
+string, especially for new areas. Listing `details` retains the original
+availability restrictions, benefit terms, references and premium information
+when provided. Check residence and ZIP requirements before using a county
+listing. Detail records can include `plan_references`, `pharmacy_tiers`,
+`age_schedule`, `household_schedule` and `standard_benefits`. Keep each
+record's original rating rules and units. Missing values mean unknown.
+
+Historical prices use scalar integer `cents` and decimal `usd`. Omit the code
+to browse observations across services. The year selects a plan year.
+Check `snapshot`, `directory_date`, `expiration_date`, `billing_class`,
+`setting`, `service_codes`, `modifier` and `source_sha` for the observation.
+A direct plan disclosure names the plan. An inferred product link uses a
+shared product. Neither confirms participation, service delivery or patient
+cost. A shared price can recur under several plans. Keep fee schedules
+separate from negotiated amounts.
 
 ## Medicaid and custom analysis
 
@@ -251,3 +316,58 @@ specific practice, use the Parquet reader separately. Neither source fills
 missing values from the other. The same estimate and simulation methods work
 on both. Reduce batch size if households × offerings × (1 + expanded claims)
 exceeds 100,000 in one request.
+
+The price reader labels units from disclosures audited as exclusively inpatient
+with `setting="inpatient"` and `billing_class="institutional"`. Unreviewed sources
+leave both fields unset or null. Mixed sources containing inpatient evidence
+are flagged separately. The estimator skips both flagged groups because a
+single inpatient billing component cannot price an outpatient visit or a complete stay.
+
+### Private offline candidate queries
+
+Use a local state folder under a reviewed participation or individual
+premium package. Each query verifies the state file against the parent
+manifest. These supplements require separate local data and do not download
+anything. For example, with both paths provided by the caller, use
+
+```python
+from pathlib import Path
+import benefitpredict as bp
+
+def inspect_candidate(participation: Path, individual: Path):
+    tx = bp.Dataset(participation / "TX")
+    for row in tx.corroborated_prices(
+        "31231", county="48201", plan_id="33602TX0461119", year=2027
+    ):
+        print(row["usd"], row["basis"], row["disclosure_level"], row["snapshot"])
+
+    nm = bp.Dataset(individual / "NM")
+    for plan in nm.individual_premiums(
+        county="35001", age=40, year=2027, tobacco=False
+    ):
+        print(plan["plan_id"], plan["gross_usd"])
+```
+
+A product-level price is inferred for the listed plan. Check the provider,
+billing class, setting, service codes, modifier, expiration and directory
+date before interpreting an amount. Separate charges may apply. An empty
+result means the local package has no matching evidence. Monthly premiums
+are gross amounts for one individual. Confirm ZIP eligibility, household
+rating, subsidies and benefit variant separately.
+
+
+Private Pennsylvania packages contain separate tobacco and non-tobacco
+columns. Check `zip_restrictions` and `source_pages` before applying
+county prices. New Jersey uses the published base premium and age factor
+for both settings. Its `original_id` retains the calculator identity
+alongside the federal plan ID. No benefit association is implied.
+The combined Pennsylvania package covers only the filings named in its
+manifest. Each package can be queried offline with `individual_premiums`.
+
+
+Use a three-digit string for `zip3` with Alaska and a five-digit string
+for `zip5` with California and ZIP-specific Maryland packages. Passed ZIP
+values restrict the lookup. Missing required inputs raise a ValueError.
+No quote is returned for a missing tobacco amount. Review `preliminary`
+and `schedule_limitations` on each returned row. Preliminary comparisons
+are excluded from verified rate coverage.
