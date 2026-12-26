@@ -177,7 +177,7 @@ class PricingTests(unittest.TestCase):
                 "invalid_response",
             ),
         ]:
-            native = SimpleNamespace(execute_json=fn, __version__=bp.__version__)
+            native = SimpleNamespace(execute_json=fn, __version__="0.2.0")
             with (
                 patch.dict(sys.modules, benefitpredict_native=native),
                 self.assertRaises(bp.EngineError) as caught,

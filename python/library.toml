@@ -1,6 +1,6 @@
 [project]
 name = "benefitpredict"
-version = "0.2.0"
+version = "0.3.0"
 description = "Query public US Marketplace plans, provider prices and Medicaid references offline"
 readme = "README.md"
 license = "MIT"

@@ -399,7 +399,7 @@ def execute(request: Record) -> Any:
         ) from exc
     if getattr(native, "__version__", None) != _VERSION:
         raise EngineError(
-            "unsupported_version", "Install matching reader and native versions"
+            "unsupported_version", f"Install benefitpredict-native=={_VERSION}"
         )
     payload = json.dumps(request, allow_nan=False, separators=(",", ":"))
     try:

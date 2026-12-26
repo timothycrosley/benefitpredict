@@ -62,6 +62,7 @@ import sys
 from pathlib import Path
 import hashlib
 from io import BytesIO
+from importlib.metadata import version, requires
 sys.path[:0]=sys.argv[1:]
 if hasattr(hashlib,'file_digest'):
     del hashlib.file_digest
@@ -72,6 +73,8 @@ root=Path(sys.argv[1])/'benefitpredict'
 assert Path(bp.__file__).resolve().parent==root.resolve()
 assert Path(_inpatient.__file__).resolve().parent==root.resolve()
 assert _inpatient.INPATIENT
+assert bp.__version__ == version("benefitpredict") == "0.3.0"
+assert any(r.partition(";")[0].strip() == "benefitpredict-native==0.2.0" for r in requires("benefitpredict"))
 assert all(hasattr(bp, name) for name in bp.__all__)
 assert bp.cached_states(cache_dir=Path.cwd()/'empty')==()
 assert len(bp.STATES)==51

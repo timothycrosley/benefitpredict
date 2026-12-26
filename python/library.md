@@ -186,10 +186,10 @@ for coverage, sources and attribution. BenefitPredict labels and data structure
 are CC BY 4.0. Underlying materials retain their source terms. CPT is a
 registered trademark of the American Medical Association.
 
-## Experimental local estimates in 0.2.0
+## Experimental local estimates
 
-Estimates require the matching native extension. For the 0.2.0 release use
-`pip install 'benefitpredict[native]==0.2.0'` on supported CPython platforms.
+Reader 0.3.0 uses benefitpredict-native 0.2.0 for estimates. Install
+`pip install 'benefitpredict[native]==0.3.0'` on supported CPython platforms.
 For an unreleased checkout follow the [local build instructions](https://github.com/timothycrosley/benefitpredict/tree/main/python).
 Data-only installs can query the dataset without Rust or the extension.
 Install dependencies and fetch the public market separately from calculations.
