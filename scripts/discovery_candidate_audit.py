@@ -10,7 +10,7 @@ import duckdb
 
 from scripts.discovery_release import LIVE, checked, digest, require
 
-MANIFEST = "bb0c336cd09669c27fbcb394766bed429a60ba7636cb155c3058c41e243a2498"
+MANIFEST = "10c0ac672fc5075f3dfba5d64302ebccc1c6e5b84b1279dadf94f5a2bb7ae336"
 UNITS = "449ace3248c81205ee8a4fa9c52c03e54102598f9ee14652ed82c2b182bb21f1"
 
 
@@ -66,6 +66,33 @@ def compare(folder, units):
         else:
             matched[metric] += 1
     count = len(web)
+    require(count == 14807 and len(manifest["states"]) == 9, "catalog size")
+    ny = [p for (st, _, _), p in web.items() if st == "NY"]
+    require(len(ny) == 40, "MVP Secure additions")
+    for p in ny:
+        amounts = p["premium"]["monthly_cents"]
+        require(
+            p["plan_id"] == "56184NY0220002"
+            and p["metal"] == "Catastrophic"
+            and "special federal eligibility" in p["availability"]
+            and isinstance(amounts, dict)
+            and len(amounts) == 8
+            and all(type(v) is int and v > 0 for v in amounts.values()),
+            "NY display scope",
+        )
+    preferred = [
+        p
+        for (st, _, _), p in web.items()
+        if st == "VA" and "preferred_network" in json.dumps(p["benefits"])
+    ]
+    require(
+        len(preferred) == 1152
+        and all(
+            "preferred network" in json.dumps(p["benefit_summary"]).lower()
+            for p in preferred
+        ),
+        "Virginia preferred network terms",
+    )
     with duckdb.connect(
         config={"threads": 1, "memory_limit": "200MB", "temp_directory": ""}
     ) as conn:
@@ -96,6 +123,8 @@ def compare(folder, units):
                 "manifest": MANIFEST,
                 "units": UNITS,
                 "parity": count,
+                "ny_household_schedules": len(ny),
+                "va_preferred_network": len(preferred),
                 "matched": matched,
                 "exceptions": len(issues),
                 "sample": issues[:5],
