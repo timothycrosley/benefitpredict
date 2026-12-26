@@ -45,19 +45,28 @@ function source(box, label, href) {
   a.target = '_blank';
   box.append(a, ' ');
 }
-function schedule(box, rates) {
+export function schedule(box, rates) {
   if (!rates?.monthly_cents) return;
   const label = node('label', 'Monthly premium before savings ');
   const output = node('output');
   if (rates.age_bands) {
+    if (!rates.age_bands.length) {
+      box.append(node('p', 'Check the marketplace for your premium.'));
+      return;
+    }
     const age = node('select');
     age.setAttribute('aria-label', 'Age band');
     rates.age_bands.forEach(v => age.add(new Option('Age ' + v, v)));
     age.value = '40';
+    if (age.selectedIndex < 0) age.selectedIndex = 0;
     age.onchange = () => {
       const i = age.selectedIndex;
       const base = rates.monthly_cents[i], tobacco = rates.tobacco_monthly_cents?.[i];
-      output.textContent = dollars(base) + (tobacco != null && base !== tobacco ? ' · With tobacco rating ' + dollars(tobacco) : '');
+      if (!Number.isSafeInteger(base) || base < 0) {
+        output.textContent = 'Premium unavailable for this age band.';
+        return;
+      }
+      output.textContent = dollars(base) + (Number.isSafeInteger(tobacco) && tobacco >= 0 && base !== tobacco ? ' · With tobacco rating ' + dollars(tobacco) : '');
     };
     age.onchange();
     label.append(age);

@@ -30,7 +30,7 @@ const adapters = {
       drugNote: 'You can show rules on plan cards or include priced fills in expected care. If a plan reports only a generic rate, we use it for preferred generics.',
     },
     names: { choose: 'results', have: 'estimate', find: 'directory', careTitle: 'expectedTitle', careCount: 'itemCount', demo: 'householdDemo' },
-    load: () => import('../us/national.js?v=d7c1b72b8b'),
+    load: () => import('../us/national.js?v=32fafce97e'),
   },
 };
 const adapter = adapters[source];

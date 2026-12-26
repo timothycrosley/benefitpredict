@@ -10,6 +10,7 @@ on:
       - "engine/contract/**"
       - "engine/core/**"
       - "engine/policies/**"
+      - "scripts/additive_hf*"
       - "python/**"
       - "src/benefitpredict/**"
       - "tests/test_python*.py"
@@ -21,6 +22,8 @@ permissions:
 
 jobs:
   build:
+    outputs:
+      reader_only: ${{ steps.release.outputs.reader_only }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -36,7 +39,11 @@ jobs:
       - uses: astral-sh/setup-uv@v5
         with:
           version: "0.13.10"
+      - name: Require a verified rates revision before publishing
+        if: github.event_name == 'push'
+        run: python3 -m scripts.additive_hf_check --published
       - name: Build and test the installed public reader
+        id: release
         run: |
           cmp LICENSE engine/LICENSE
           python3 python/build_library.py
@@ -46,6 +53,17 @@ jobs:
           import re
           from importlib.metadata import version
           import benefitpredict
+          import tomllib
+          from pathlib import Path
+          native = tomllib.loads(Path("engine/pyproject.toml").read_text())["project"]["version"]
+          reader_only = version("benefitpredict") != native
+          if reader_only and native != "0.2.0":
+              raise SystemExit("Review the native dependency before a reader-only release")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"reader_only={str(reader_only).lower()}", file=output)
+          if reader_only and os.environ["GITHUB_EVENT_NAME"] == "push":
+              import subprocess, sys
+              subprocess.run([sys.executable, "-m", "pip", "download", "--no-deps", "--dest", "build/check-native", "--only-binary=:all:", f"benefitpredict-native=={native}"], check=True)
 
           release = version("benefitpredict")
           tag = os.environ["GITHUB_REF_NAME"]
@@ -57,9 +75,9 @@ jobs:
           python3 -m pip install 'maturin>=1.9,<2' twine
           (cd engine && maturin sdist --out ../build/native-source)
           python3 -m twine check --strict build/python-library/* build/native-source/*
-          python3 -m pip uninstall -y benefitpredict
+          python3 -m pip uninstall -y benefitpredict benefitpredict-native
           python3 -m pip install build/python-library/*.tar.gz build/native-source/*.tar.gz
-          python3 -I -c "import benefitpredict as bp, benefitpredict_native as n; assert n.__version__ == bp.__version__"
+          python3 -I -c "import benefitpredict as bp, benefitpredict_native as n; from benefitpredict.pricing import _VERSION; assert n.__version__ == _VERSION"
           python3 -I -m unittest discover -s tests -p "test_python*.py"
       - uses: actions/upload-artifact@v4
         with:
@@ -105,7 +123,7 @@ jobs:
           python -m pip install "duckdb>=1.4" twine
           python -m twine check --strict engine/dist/*.whl
           python -m pip install --no-index --find-links engine/dist --find-links build/python-library "benefitpredict[native]"
-          python -I -c "import benefitpredict as bp, benefitpredict_native as n; from importlib.metadata import version; assert n.__version__ == bp.__version__ == version('benefitpredict-native') == version('benefitpredict')"
+          python -I -c "import benefitpredict as bp, benefitpredict_native as n; from importlib.metadata import version; from benefitpredict.pricing import _VERSION; assert n.__version__ == _VERSION == version('benefitpredict-native') and bp.__version__ == version('benefitpredict')"
           python -I -m unittest discover -s tests -p "test_python*.py"
       - uses: actions/upload-artifact@v4
         with:
@@ -157,8 +175,8 @@ jobs:
           test "$(find dist -type f | wc -l)" -eq 1
 
   publish-native:
-    if: github.event_name == 'push'
-    needs: verify-native
+    if: github.event_name == 'push' && needs.build.outputs.reader_only == 'false'
+    needs: [build, verify-native]
     runs-on: ubuntu-24.04
     environment: pypi
     permissions:
@@ -172,8 +190,12 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
 
   publish:
-    if: github.event_name == 'push'
-    needs: publish-native
+    needs: [build, verify-native, publish-native]
+    if: >-
+      always() && !cancelled() && github.event_name == 'push' &&
+      needs.build.result == 'success' && needs.verify-native.result == 'success' &&
+      ((needs.build.outputs.reader_only == 'true' && needs.publish-native.result == 'skipped') ||
+       (needs.build.outputs.reader_only == 'false' && needs.publish-native.result == 'success'))
     runs-on: ubuntu-24.04
     environment: pypi
     permissions:
@@ -186,8 +208,8 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
 
   publish-apple-silicon:
-    if: github.event_name == 'push'
-    needs: [verify-apple-silicon, publish-native]
+    if: github.event_name == 'push' && needs.build.outputs.reader_only == 'false'
+    needs: [build, verify-apple-silicon, publish-native]
     runs-on: ubuntu-24.04
     environment: pypi
     permissions:

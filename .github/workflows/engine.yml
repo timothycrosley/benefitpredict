@@ -61,7 +61,7 @@ jobs:
       - name: Build and test the data-only distribution
         run: |
           python python/build_library.py
-          python -m pip install --find-links build/python-library benefitpredict==0.2.0 --no-index --no-deps
+          python -m pip install --find-links build/python-library benefitpredict==0.3.0 --no-index --no-deps
           python -m pip install "duckdb>=1.4"
           python -I -c "import importlib.util; assert importlib.util.find_spec('benefitpredict_native') is None"
           python -I -m unittest discover -s tests -p "test_python*.py"
@@ -72,8 +72,8 @@ jobs:
           cd engine
           maturin build --locked --release --interpreter python --out ../build/python-candidate-dist
           cd ..
-          python -m pip install --no-index --find-links build/python-candidate-dist "benefitpredict[native]==0.2.0"
-          python -I -c "import benefitpredict as bp, benefitpredict_native as native; assert bp.__version__ == native.__version__ == '0.2.0'"
+          python -m pip install --no-index --find-links build/python-candidate-dist "benefitpredict[native]==0.3.0"
+          python -I -c "import benefitpredict as bp, benefitpredict_native as native; assert bp.__version__ == '0.3.0' and native.__version__ == '0.2.0'"
           python -I -m unittest discover -s tests -p "test_python*.py"
 
   integration:

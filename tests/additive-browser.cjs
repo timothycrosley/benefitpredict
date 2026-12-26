@@ -26,6 +26,20 @@ const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123';
         const cards=panel.locator('details[open] > div > div > details');
         await cards.first().locator('summary').click();
         if(area.startsWith('NM')){
+          await page.evaluate(async () => {
+            const {schedule} = await import('/us/additions.mjs');
+            for(const [bands, amounts, expected] of [
+              [['21','60'],[10000,20000],'$100.00'],
+              [['21','40'],[10000,15500],'$155.00'],
+              [['21','40'],[10000],'unavailable'],
+              [[],[],'marketplace'],
+            ]) {
+              const box = document.createElement('div');
+              schedule(box,{age_bands:bands,monthly_cents:amounts});
+              if (!box.textContent.includes(expected) || box.textContent.includes('NaN'))
+                throw new Error('Unexpected premium display ' + box.textContent);
+            }
+          });
           const age=cards.first().locator('select');
           const out=cards.first().locator('output');
           const before=await out.textContent();
