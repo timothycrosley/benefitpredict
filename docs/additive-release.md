@@ -1,4 +1,4 @@
-# December 25 nationwide release candidate
+# December 26 nationwide release candidate
 
 Private owner review. The live refresh stays paused. No publication is authorized.
 
@@ -16,9 +16,22 @@ The unchanged parent holds 548,324,303 price rows, 432,727 providers, 177,327 pl
 
 New listings span CT, IL, KY, MA, MN, NM, NY, PA and VA. They include 9,224 benefit summaries, 848 age schedules with tobacco columns and 40 eight-tier household schedules. Preserve catastrophic eligibility and partial county warnings. The separate 337,220 details include references, benefits, premium schedules and pharmacy tier designs. See [discovery reconciliation](discovery-release.md) for overlap, withholding and replay. Its 11,055 discovery listings are already counted. No new Maine county attribution.
 
-## Owner decisions
+## Calculator coverage
 
-* Approve or revise the estimate restriction before deployment. 2,440,578 inpatient rows in 15 states remain searchable. The web unit-price control and Python estimate selection exclude them. There are 934,497 affected physical keys. On 2027 plan lookups the upper bound is 12,594,921 service keys including 207,265 basket keys across 3,533 listings. In 2026 it is 1,486,228 including 25,834 basket keys. These are potential uses before other eligibility checks. They do not measure actual consumer sessions. See additive-setting-6tb02sd1 for individual records. Do not treat this as an outpatient quote or a whole-stay cost.
+The December 26 build supersedes the restricted December 25 preview. Keep the pinned data distribution and use the new Pages tree and Python wheel together. The website again transfers the selected dollar amount unchanged. The Python selector matches production. Both preserve the source setting and explain that an inpatient amount can differ for outpatient care or cover only part of a stay. No automatic adjustment or confidence penalty is applied.
+
+| Original 2027 benchmark, before household eligibility | Production | Restored | Lost |
+|---|---:|---:|---:|
+| Plan and county listings checked | 124,887 | 124,887 | 0 |
+| Listings with basket prices | 57,222 | 57,222 | 0 |
+| Plan, county and code keys | 4,966,725 | 4,966,725 | 0 |
+
+All 2,440,578 affected records matched their original price file positions in 15 states. Restoring them reverses the earlier restriction across 207,265 benchmark keys on 3,533 listings in 2027 and 25,834 keys on 352 listings in 2026. These count toward the original inventory only. The 113,012 additional searchable keys above are separate from calculator coverage. Availability does not guarantee an exact outpatient amount, provider participation or an eligible household.
+
+The public entry point, national calculator, price search and release loader matched the bytes at 38dd31fb6. The installed selector and web transfer checks include all 13,390 affected code formats, 15 web callback samples and 30 Python probes. The mobile and desktop tests transferred $350.64 for 40702AZ0060016 in 04013, code 73721, with the setting warning before and after transfer. The original inpatient restriction report is retained as a comparison only.
+
+## Owner review
+
 * Retain the 378 NY and seven PA disputed geographic keys and 537 proposed ID changes unchanged pending adjudication. Their original network pointers are null. Keep review flags separate from evidence of invalidity. See discovery/release-owner-h8ci49ye/review.jsonl.gz. Do not automatically apply the research inventory's 10,738 pointer differences. No new credit for disputed links.
 * Keep 406 conflicting supplements and 28 ZIP disagreements in private review. Separate price inputs retain 9,711 taxonomy holds, 587 label holds and 942 duplicate rows outside the new serving tables. Follow up on unresolved market, variant, billing, participation and geography evidence, the wider historical rejection waterfall and held-out estimation research independently.
 
@@ -29,10 +42,12 @@ Run from codex/national-coverage after the AGENTS SSD checks. Keep all large job
 ~~~sh
 export PYTHONPATH=.:src PYTHONDONTWRITEBYTECODE=1
 RC=/mnt/benefitpredict/staging/national-coverage/release-candidate-kbw4ik2t
-AUDIT=/mnt/benefitpredict/reports/national-coordination/integration/release-review-rk8fid2u
+AUDIT=/mnt/benefitpredict/reports/national-coordination/integration/release-ready-feef6ooa
 GATES=/mnt/benefitpredict/staging/national-coverage/engine-gates-vbj60v4z/final-clients-JbPgRzss
 PIN=4ed5d9439d4d79cd82c0303d4cd667dc90e63de53ef556f833057329478b33f3
 (cd "$AUDIT" && sha256sum -c SHA256SUMS)
+(cd build/us-static/rc4 && sha256sum --quiet -c "$AUDIT/static.sha256")
+.venv/bin/python -m tests.benchmark_additive_restored
 .venv/bin/python -m scripts.additive_scorecard "$RC" | cmp - "$AUDIT/scorecard-final.json"
 node scripts/additive_wa_check.mjs | sha256sum
 node scripts/additive_js_check.mjs "$RC/r2" "$GATES/reader" "$GATES/wasm"
@@ -41,10 +56,10 @@ for test in additive_reader_check additive_reader_parity; do
   .venv/bin/python -m "scripts.$test" "$RC" "$PIN" "$AUDIT/benefitpredict-0.2.0-py3-none-any.whl"
 done
 # Preview with build/us-static pointing to /mnt/benefitpredict/staging/national-coverage/additive-qilaekv2/static
-python3 -B scripts/wa_site_r2.py serve --port 8127 --candidate /mnt/benefitpredict/staging/national-coverage/release-candidate-kbw4ik2t --national rc3 --codes /mnt/benefitpredict/staging/wa-latest/wa-codes/website
+python3 -B scripts/wa_site_r2.py serve --port 8128 --candidate /mnt/benefitpredict/staging/national-coverage/release-candidate-kbw4ik2t --national rc4 --codes /mnt/benefitpredict/staging/wa-latest/wa-codes/website
 ~~~
 
-The SHA256SUMS digest is 18676f86a339b7f99e7f11dadc21dad2d061ff7941e2cc52d01e9abd71b2b257. Open http://127.0.0.1:8127/us/#NM/35001 and expand the county additions below the calculator. Use TX/48001 for historical prices. The CLI command is `bp-county STATE FIPS updates [CODE [PLAN_ID]]`. See [Python reader](../python/library.md) for explicit offline access to RC/library/STATE.
+The SHA256SUMS digest is 8cf4a558379d722a40996bf8d8816d4952a99340142e49764b872d54b903b4a4. Open http://127.0.0.1:8128/us/#NM/35001 and expand the county additions below the calculator. Use TX/48001 for historical prices. The CLI command is `bp-county STATE FIPS updates [CODE [PLAN_ID]]`. See [Python reader](../python/library.md) for explicit offline access to RC/library/STATE.
 
 To rebuild, run scripts.additive_baseline as a module against the pinned mirrors into a fresh SSD directory. Check every files entry against RC/baseline.json before using it. The receipt includes timing, so use its fresh SHA and expect a different candidate receipt when timing changes. Never assemble over RC. Replay scripts.additive_parity with the new parent directory and baseline SHA. Use scripts.additive_catalog and scripts.additive_prices plus the discovery instructions for the retained sources. Reassemble from these exact verified exports with NEW and BASE_SHA set to the fresh parent directory and receipt digest.
 
@@ -52,20 +67,22 @@ To rebuild, run scripts.additive_baseline as a module against the pinned mirrors
 .venv/bin/python -B -m scripts.additive_assemble "$NEW" "$BASE_SHA" --catalog /mnt/benefitpredict/staging/national-coverage/additive-catalog-rim3gx68 10c0ac672fc5075f3dfba5d64302ebccc1c6e5b84b1279dadf94f5a2bb7ae336 --prices /mnt/benefitpredict/staging/national-coverage/additive-prices-88wu_ocb 72bec45b58cbead6d14518783e24f7d0c27fe8b4de39b4962a6fe81731f39c25 --supplement /mnt/benefitpredict/staging/national-discovery/supplement-o5ncsa3h d1c108c8450159aab6667b0df62712baec308628903ab5d45aaebf32594d1290
 ~~~
 
-Require additions-d2706279edc1c735da89b65e2ae597efb10a4ea33aa2f475ff3f9450a8a81bd4 and exact file maps. Rebuild engine/data/bundle.py, refresh asset hashes via scripts/wa_site_r2.py refresh-assets and pack scripts/us_static_r2.py with an unused name on the reserved volume. Repeat repository CI and browser.yml against the candidate server with TEST_ORIGIN and BP_RELEASE_MIRROR set to the loopback origin and /mnt/benefitpredict/staging. Use the local pinned care mirror in place of the hosted care fetch. Run tests/additive-browser.cjs too.
+Require additions-d2706279edc1c735da89b65e2ae597efb10a4ea33aa2f475ff3f9450a8a81bd4 and exact file maps. Rebuild engine/data/bundle.py, refresh asset hashes via scripts/wa_site_r2.py refresh-assets and pack scripts/us_static_r2.py with an unused name on the reserved volume. Repeat repository CI and browser.yml against the candidate server with TEST_ORIGIN and BP_RELEASE_MIRROR set to the loopback origin and /mnt/benefitpredict/staging. Use the local pinned care mirror in place of the hosted care fetch. Run tests/additive-browser.cjs and tests/restored-browser.cjs too.
 
 ## Verification boundaries
 
 All 665,815 non-WA code partitions were compared to Parquet, including nested values. WA separately passed all site and reader hashes, all 624 shard checks and 1,248 reader samples. Installed Python preserved original fields for every plan and provider and matched 153 sampled price queries against 38dd31fb6. Row and index identity support the broader preservation claim. UI interactions, filter permutations and patient inputs were sampled. There is no claim of exhaustive personal estimate parity.
 
-All 2,901 counties in 44 states with additions passed web, packaged JS and WASM replay and the installed Python readback. The three JS clients each rejected three corruptions. 86,816 premium checks passed, including 320 NY household values. Native Rust, Python extension and WASM age calculations covered 86,496 values. Household schedule lookup is separate. Linux checks included 558 Node tests, 1,914 Python passes with 16 skips and 87 passing subtests, native, parity, offline, mobile and accessibility checks. Hosted OS matrices remain outside local verification.
+All 2,901 counties in 44 states with additions passed web, packaged JS and WASM replay and the installed Python readback. The three JS clients each rejected three corruptions. 86,816 premium checks passed, including 320 NY household values. Native Rust, Python extension and WASM age calculations covered 86,496 values. Household schedule lookup is separate. Linux checks included 558 Node tests, 1,915 Python passes with 16 initial skips and 87 passing subtests, native, parity, offline, mobile and accessibility checks. Hosted OS matrices remain outside local verification.
 
-Additional delivery totals 99,056,613 bytes across web and library. The web index is 386,110 bytes. County content totals a median 19,840 bytes and maximum 1,571,924 bytes on demand. Pages is 27,672,956 bytes after splitting, with 37,006 national static R2 objects plus manifest. WASM initialization median was 3.2 ms locally. See the receipts for environment and workload timings.
+All 16 initially skipped checks passed in the 91-test optional rerun with five subtests. The first local Rust reader lacked tin_type. Use the billing-reader/release binary for typed billing tests. The private optional-replay.sh records the tested paths. Run it from the worktree in a fresh reserved SSD TMPDIR using bash -e. The older benefitpredict-rates fixtures used by python/test_wheels.py are test inputs only. The candidate Python distribution is separately checked by the two installed reader replays above.
+
+Additional delivery totals 99,056,613 bytes across web and library. The web index is 386,110 bytes. County content totals a median 19,840 bytes and maximum 1,571,924 bytes on demand. Pages is 27,672,880 bytes after splitting, with 37,006 national static R2 objects plus manifest. WASM initialization median was 3.2 ms locally. See the receipts for environment and workload timings.
 
 ## Publication and rollback
 
-1. Obtain explicit owner approval for the estimate change, disputed-key handling and release channels. Recheck live pins, license scans, CI, rollback identifiers and the approved file allowlist. Leave scheduled refresh paused.
-2. Follow [hosting](hosting.md). Preserve existing R2 releases. Only the candidate.json added_files under r2/ belong under the corresponding immutable keys, stripping r2/. Verify bytes, CORS and gzip handling before changing clients. Use build/us-static/rc3/r2 and its matching pages directory for the static split. Never upload the working tree, candidate root, research reports, raw data or private metadata.
+1. Obtain explicit owner approval for disputed-key handling and release channels. Recheck live pins, license scans, CI, rollback identifiers and the approved file allowlist. Leave scheduled refresh paused.
+2. Follow [hosting](hosting.md). Preserve existing R2 releases. Only the candidate.json added_files under r2/ belong under the corresponding immutable keys, stripping r2/. Verify bytes, CORS and gzip handling before changing clients. Use build/us-static/rc4/r2 and its matching pages directory for the static split. Never upload the working tree, candidate root, research reports, raw data or private metadata.
 3. For the public rates dataset, stage a new revision based on the frozen public commit. Add only the declared library/ additions at state-relative paths and update the dataset card with dates, terms and scope. Verify the revision and download checks before advancing the Python default. Version and retest packages for their public channels. Local wheel and tarball versions are test builds. Never reuse published versions.
 4. Switch the approved site last. Smoke test existing and additional lookups, empty results, privacy and offline recovery. Compare against the scorecard and stop on any unexplained loss.
 5. To roll back, restore the previous Pages deployment, package defaults and dataset pointer to the pinned revision. Keep immutable data and old caches available for pinned readers. Verify original plan, price and WA samples. No private storage cleanup or scheduled refresh change is part of this release.
