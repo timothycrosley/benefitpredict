@@ -44,3 +44,15 @@ export function marketInfo(state: string, get?: typeof fetch): Promise<{
   counties: Record<string, string>;
   codes: string[];
 }>;
+export const additionsRevision: string;
+export function additionalCountyData(query: {
+  state: string; county: string; planId?: string; code?: string;
+}, get?: typeof fetch): Promise<{
+  state: string; county: string; year: 2027; revision: string;
+  listings: Array<Record<string, unknown> & {plan_id: string}>;
+  details: Array<{plan_id: string; kind: string; details: Record<string, unknown>}>;
+  historicalPrices: Array<Record<string, unknown> & {
+    plans: string[]; code: string; cents: number; disclosure_level: 'plan' | 'product';
+    participation_confirmed: false; patient_estimate: false;
+  }>;
+}>;

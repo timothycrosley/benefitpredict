@@ -1,8 +1,8 @@
 import { washingtonPrices } from './us/fill-price.mjs?v=1cdfdaae39';
 import { activePregnancies, marketplacePeople } from './wa/king/people.js?v=d0aac9c7f0';
-import { memberTerms } from './care-share.js?v=b58a8d1537';
+import { memberTerms } from './care-share.js?v=23c858d849';
 import { waJson } from './wa/data-base.js?v=6d6d09de78';
-import { marketplaceRelease } from './app/releases.js?v=ff26027fa4';
+import { marketplaceRelease, inpatientSetting } from './app/releases.js?v=886bf3532f';
 import { hasSupplement, attachHistorical, attachRetail } from './us/compare.mjs';
 import { priceType, priceTypes } from './care-groups.js?v=ea0366f311';
 import { staticURL } from './us/static-data.mjs?v=d024747df9';
@@ -163,7 +163,7 @@ async function washington(slug, id) {
   let reader;
   const byCode = new Map();
   async function billingRates(code) {
-    const { createCodeReader } = await import('./wa/king/code-lookup.js?v=fcca0a6772');
+    const { createCodeReader } = await import('./wa/king/code-lookup.js?v=8be76e9413');
     reader ??= createCodeReader({ local: ['localhost', '127.0.0.1'].includes(location.hostname) });
     // The county calculator shares one plan book and one shard across all
     // these lookups. Match each plan by year and ID, never by carrier alone.
@@ -256,7 +256,8 @@ export async function county(area, zip) {
     const { providers, rows } = await release.procedure(region, code);
     const names = new Map(providers.filter(p => p.county === id).map(p => [p.provider_id, p]));
     const groups = new Map();
-    for (const [network, county, pid, basis, role, modifier, cents, date, scope] of rows) {
+    for (const [network, county, pid, basis, role, modifier, cents, date, scope, sources] of rows) {
+      if (inpatientSetting(sources)) continue;
       if (county !== id) continue;
       const kind = priceType(basis,role);
       if (!kinds.includes(kind)) continue;

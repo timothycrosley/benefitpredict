@@ -458,7 +458,7 @@ export function renderCodeEob({ code, state, localLabel, planName, year, design,
   </article>`;
 }
 
-export function renderCodeClinics({ code, state, localLabel, usd }) {
+export function renderCodeClinics({ code, state, localLabel, usd, practiceEstimates = false }) {
   if (state.loading || state.error || !state.result?.found) return "";
   const r = state.result;
   const title = r.service || getProcedureInfo(code)?.name || "";
@@ -467,7 +467,7 @@ export function renderCodeClinics({ code, state, localLabel, usd }) {
   const limit = 12 + (state.more || 0);
   return `<div class="panel">
     <h2>Local prices for ${title ? `${esc(title)} (${esc(code)})` : `billing code ${esc(code)}`}</h2>
-    <p>Negotiated prices run from ${usd(r.low)} to ${usd(r.high)} across ${r.rows.length.toLocaleString("en-US")} local billing group${r.rows.length === 1 ? "" : "s"}.</p>
+    <p>${practiceEstimates ? "Practice estimates" : "Negotiated prices"} run from ${usd(r.low)} to ${usd(r.high)} across ${r.rows.length.toLocaleString("en-US")} local billing group${r.rows.length === 1 ? "" : "s"}.</p>
     <div class="filters"><div><label for="code-clinic-q">Find a provider</label><input id="code-clinic-q" type="search" autocomplete="off" value="${esc(state.query || "")}" placeholder="Name or city" /></div></div>
     <p class="hint">${r.evidence ? "Select a billing group, check its pricing basis and choose the applicable amount." : `Select a provider to update the estimate above. Select it again to use the typical ${esc(localLabel)} price.`}</p>
     <ul class="rows">${shown.slice(0, limit).map(row => {

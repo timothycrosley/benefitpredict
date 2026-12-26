@@ -292,7 +292,7 @@ def hydrate() -> None:
     print(f"Hydrated {len(missing)} files into {STAGE_DIR}")
 
 
-def serve(port: int = 8123, codes: Path | None = None, national: str | None = None) -> None:
+def serve(port: int = 8123, codes: Path | None = None, national: str | None = None, candidate: Path | None = None) -> None:
     """Serve site/ locally and map /releases/<version>/WA/ -> build/wa-site-r2/WA/."""
     import functools
     from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -335,6 +335,20 @@ def serve(port: int = 8123, codes: Path | None = None, national: str | None = No
                 extras["/" + entry["prices"].removesuffix("index.json")] = (
                     ROOT / "build/broad-public" / state, r"index\.json|(?:plans|providers|part-[0-9]+)\.json\.gz"
                 )
+    allowed_candidate = {}
+    if candidate:
+        # Only serve allowlisted public release objects, never the library or audit tree.
+        base = candidate.resolve()
+        for item,key in (("baseline.json","files"), ("candidate.json","added_files")):
+            for name in json.loads((base/item).read_bytes())[key]:
+                if not re.fullmatch(r"r2/releases/(?:marketplace[-.a-z0-9]+|additions-[0-9a-f]{64})/(?:[A-Z]{2}/)?(?:index|catalog|plans|providers|part-[0-9]+)\.json(?:\.gz)?|r2/releases/additions-[0-9a-f]{64}/(?:catalog|prices|supplement)/[A-Z]{2}/[0-9]{5}\.json\.gz", name):
+                    if name.startswith("library/"):
+                        continue
+                    raise ValueError(name)
+                public = (base/name).resolve()
+                if public != base/name:
+                    raise ValueError(name)
+                allowed_candidate["/" + name.removeprefix("r2/")] = public
     pages = ROOT / "site"
     if national:
         if not re.fullmatch(r"[A-Za-z0-9_-]+", national):
@@ -395,6 +409,14 @@ def serve(port: int = 8123, codes: Path | None = None, national: str | None = No
             if self.tutorial():
                 return
             path_only = self.path.split("?", 1)[0]
+            if path_only in allowed_candidate:
+                body = allowed_candidate[path_only].read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/gzip" if path_only.endswith(".gz") else "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
             for base, (directory, allowed) in extras.items():
                 if path_only.startswith(base):
                     rel = path_only[len(base):]
@@ -459,6 +481,7 @@ def main() -> None:
     p_srv.add_argument("--port", type=int, default=8123)
     p_srv.add_argument("--national", help="Serve a verified build/us-static candidate")
     p_srv.add_argument("--codes", type=Path, help="Local WA code website directory for the active release")
+    p_srv.add_argument("--candidate", type=Path, help="Local additive release directory")
     args = ap.parse_args()
     if args.cmd == "pack":
         pack(args.version)
@@ -471,7 +494,7 @@ def main() -> None:
     elif args.cmd == "refresh-assets":
         _refresh_version_hashes()
     elif args.cmd == "serve":
-        serve(args.port, args.codes, args.national)
+        serve(args.port, args.codes, args.national, args.candidate)
 
 
 if __name__ == "__main__":

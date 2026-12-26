@@ -184,3 +184,25 @@ test('overlapping examples share counts only for the same person and rate', () =
   assert.deepEqual(rows[0].sources, [a, b]);
   assert.equal(careRows([a])[0].item.qty, 2);
 });
+
+test('inferred offers count unique negotiated organizations within one role and modifier', () => {
+  const plan = { county: '13001', year: 2027, plan_id: 'x', network: 'n',
+    evidence: 'inferred product match', catalog: 'GA/key' };
+  const row = ['n', '13001', 1, 'negotiated', 'primary', '', [4500], '2026-12-01',
+    'provider scope unverified', ['a'.repeat(64)]];
+  const args = { plans: [plan], county: '13001', planId: 'x', code: '99213', year: 2027,
+    catalogKey: plan.catalog, providers: [1, 2, 3, 4].map(provider_id =>
+      ({ provider_id, county: '13001', provider: 'Group ' + provider_id, city: 'Town' })),
+    rows: [row, row, row.with(2, 2), row.with(2, 3).with(5, '25'), row.with(2, 4).with(3, 'fee schedule')] };
+  assert.equal(joinPrices(args).comparableOrganizations, 2);
+  const facility = row.with(2, 2).with(9, ['03dad96c340771aecd0785ebf81d45f866de23c6855e3e48bd95e176442ef310']);
+  const separated = joinPrices({ ...args, rows: [row, facility] });
+  assert.equal(separated.comparableOrganizations, 1);
+  assert.equal(separated.rows[1].setting, 'Inpatient facility only');
+  assert.throws(() => joinPrices({ ...args, rows: [row.with(8, 'single network')] }));
+  plan.evidence = 'exact disclosure ID, inferred network continuity';
+  assert.equal(joinPrices(args).evidence, plan.evidence);
+  assert.equal(joinPrices(args).rows[0].providerId, 1);
+  plan.evidence = 'unreviewed';
+  assert.throws(() => joinPrices(args));
+});

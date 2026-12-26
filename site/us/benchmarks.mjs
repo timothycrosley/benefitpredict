@@ -199,6 +199,7 @@ export async function show(slot, code, fips, exchange) {
   if (!response.ok) throw Error('Missing rates');
   const data = await response.json();
   const county = data.counties[fips];
+  const examples = code === 'VA' ? (await import('./va-benchmarks.mjs')).virginiaExamples : null;
   slot.innerHTML = `
     <p>These 2027 estimates are for nonsmokers. ${['CO', 'DC', 'OR', 'NY'].includes(code) ? 'These figures are separate from the plan cards below.' : 'The plan cards below use 2026 prices and benefits.'} This calculator stays on this device and clears when you change counties or reload.</p>
     ${county.carriers ? '<section id="carrierGuide"></section>' : ''}
@@ -206,7 +207,7 @@ export async function show(slot, code, fips, exchange) {
       <label>${county.singleAdult ? 'One adult, age 21–64' : 'Ages to cover, separated by commas'}<input id="referenceAges" value="40" autocomplete="off"></label>
       ${county.zips ? '<label>2027 ZIP code<input id="referenceZip" inputmode="numeric" maxlength="5" autocomplete="off"></label>' : ''}
     </div>
-    <p><label><input type="checkbox" id="referenceAid"> Estimate a federal tax credit for everyone listed</label></p>
+    <p ${examples ? 'hidden' : ''}><label><input type="checkbox" id="referenceAid"> Estimate a federal tax credit for everyone listed</label></p>
     <div id="referenceIncome" hidden>
       <div class="fields">
         <label>Tax household size<input id="taxMembers" type="number" min="1" placeholder="Same as ages above" autocomplete="off"></label>
@@ -314,10 +315,11 @@ export async function show(slot, code, fips, exchange) {
   if (code === 'ME') notes.append('Prices in your ZIP may differ. ');
   if (code === 'MN')
     notes.append('For age 40 with one child under 18 we use the published Silver family example. ');
-  notes.append(link('Federal contribution table', 'https://www.irs.gov/irb/2026-31_irb'));
+  if (examples) notes.append(examples.note);
+  else notes.append(link('Federal contribution table', 'https://www.irs.gov/irb/2026-31_irb'));
   function update() {
     const result = get('referenceResults');
-    const aid = get('referenceAid').checked;
+    const aid = !examples && get('referenceAid').checked;
     get('referenceIncome').hidden = !aid;
     const ages = get('referenceAges')
       .value.split(',')
@@ -360,7 +362,7 @@ export async function show(slot, code, fips, exchange) {
             : 'Estimated federal credit up to ' + money(credit) + ' per month.';
       }
     }
-    result.textContent = 'Estimated monthly premiums before savings · county benchmarks';
+    result.textContent = examples?.heading ?? 'Estimated monthly premiums before savings · county benchmarks';
     const grid = document.createElement('div');
     grid.className = 'fields';
     const order = monthly.length === 4 ? [0, 3, 1, 2] : monthly.map((_, i) => i);
@@ -370,7 +372,7 @@ export async function show(slot, code, fips, exchange) {
       const price = document.createElement('strong');
       price.textContent = money(amount);
       cell.append(
-        ['Lowest Bronze', 'Benchmark Silver (second lowest)', 'Lowest Gold', 'Lowest Silver'][i],
+        examples?.labels[i] ?? ['Lowest Bronze', 'Benchmark Silver (second lowest)', 'Lowest Gold', 'Lowest Silver'][i],
         price,
       );
       if (county.issuers) {

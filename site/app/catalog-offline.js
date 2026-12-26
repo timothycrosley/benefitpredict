@@ -1,9 +1,10 @@
+import { additions } from '../us/additions.mjs?v=73df947d4a';
 import { staticURL } from '../us/static-data.mjs?v=d024747df9';
 import { exampleSources, surveyURL } from './benchmarks.js?v=e0047e8257';
 import videoMarkets from '../us/video/markets.mjs';
 import { guideURL } from './guides.js?v=a59285f344';
 import { countyWorker, modules, replaceCounty, saveQueue } from './offline.js?v=b466922e8a';
-import { marketplaceRelease, countyCatalog } from './releases.js?v=ff26027fa4';
+import { marketplaceRelease, countyCatalog } from './releases.js?v=886bf3532f';
 
 // Keep one public county shell. Saving a comparison is a separate, optional
 // action. Never enumerate browser requests to decide what should be saved.
@@ -77,6 +78,11 @@ async function download({ state, county, year, scope, signal, file, mirror, prog
       countyCatalog(await release.catalog(state, signal), state, county, year);
     }
     await saveQueue(queue, asset, signal);
+    // Supplements are optional for earlier releases and for the offline base calculator.
+    try {
+      const entries = await additions(state, county, signal, put);
+      for (const entry of Object.values(entries)) await entry.load();
+    } catch { signal.throwIfAborted(); }
     // Survey examples are optional. Preserve a usable offline copy if
     // this separate public file is unavailable.
     try { await asset(surveyURL()); } catch { signal.throwIfAborted(); }

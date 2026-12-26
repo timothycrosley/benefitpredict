@@ -3,14 +3,14 @@ import { countyWorker, modules, saveQueue, replaceCounty } from '../../app/offli
 import { medicareUrl } from "../../medicare.js?v=82d0c44bb3";
 import { transferControls, cancelInstall } from './household-transfer.js?v=9d56303a08';
 
-import { reviewDownload, snapshot } from './coverage-changes.js?v=e43ccc333d';
-import { rateMoney, changeText } from './saved-care.js?v=dc01bb74e2';
+import { reviewDownload, snapshot } from './coverage-changes.js?v=70860c4f6f';
+import { rateMoney, changeText } from './saved-care.js?v=7d31dfe1bd';
 import { installGuide } from './install-guide.js?v=fe98db4c06';
 
 import { importFields, transferPanel } from '../../app/dialogs.js?v=ac3ac6de53';
 
 import { WA_DATA } from '../data-base.js?v=6d6d09de78';
-import { RELEASE } from './code-lookup.js?v=fcca0a6772';
+import { RELEASE } from './code-lookup.js?v=8be76e9413';
 
 const base = new URL('./', import.meta.url);
 const scope = new URL('./', location.href).href;

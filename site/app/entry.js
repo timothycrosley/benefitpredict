@@ -17,7 +17,7 @@ const adapters = {
       count: 'map-count', reset: 'map-reset', toggle: 'map-toggle', list: 'map-list',
     },
     actions: { about: '#about-h', privacy: 'privacy', reset: 'reset', updates: true },
-    load: () => import('../wa/king/app.js?v=75d37f1dcd'),
+    load: () => import('../wa/king/app.js?v=ea7c8fa879'),
   },
   catalog: {
     directory: {
@@ -30,7 +30,7 @@ const adapters = {
       drugNote: 'You can show rules on plan cards or include priced fills in expected care. If a plan reports only a generic rate, we use it for preferred generics.',
     },
     names: { choose: 'results', have: 'estimate', find: 'directory', careTitle: 'expectedTitle', careCount: 'itemCount', demo: 'householdDemo' },
-    load: () => import('../us/national.js?v=8023a5ce97'),
+    load: () => import('../us/national.js?v=a8fa9d6ef4'),
   },
 };
 const adapter = adapters[source];

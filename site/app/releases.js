@@ -5,7 +5,62 @@ export const PIN = '7a76eb3e1b14a81be2586305d2f21ef875715398b6f675632d3492bf30c5
 const CATALOG = 'marketplace-2026.12.20.1';
 const ORIGIN = 'https://data.benefitpredict.org/';
 const COLUMNS = 'network,county,provider_id,basis,role,modifier,cents,snapshot,scope,sources';
-const MATCHES = new Set(['exact', 'network-name match', 'inferred county schedule']);
+// Exact digests audited against the original institutional inpatient rate blocks.
+const INPATIENT = new Set([
+  '03dad96c340771aecd0785ebf81d45f866de23c6855e3e48bd95e176442ef310',
+  '09d65cc4d4f4ce4c45c9a32bf48f26be58694499b0ed7fe60c871ee0cdde6d67',
+  '0f7681ffb77e0254ec58f43fc69eeae80936b0ef49e407f6cad7eda05b3d1654',
+  '1b22ce4b60a900afcd1746b087296829e66c132da1fdc8bf4c425c23ff85d7de',
+  '2f29fa909adb9ecbc7efb4d13f1de91f55ab935e01ed8bd9a57f934693b8cb1d',
+  '3813a2bc0879bad90fb6f0af676249b03382703fdab72a38a6eb1834e156d726',
+  '3b7f7b7cf8ab140fc359dc1588424407058994b645d6ec1a877f5559ec6705e8',
+  '3e160a9740693c0abf5e538cc5a6ff72a842a1de03b3ec82261b7e5f550e5eb6',
+  '3fda712e831fa2e1fe94ec70f3fd2a2c284bc170e76887de6b48b9219b0df8f9',
+  '4059ae3b0992522742a7c8e9e8b9474160d97fe96341f193581993b3dc60c788',
+  '4453c5ca013e749f02ece1fd32670c98b92608decdf813c71f249806a0321dad',
+  '475d3f277cdffab1f7a4e94e88a15cda783ab2a80b6f857f12808c2a7a822a6a',
+  '670539e834a1b1233f4f04157424d07f69b757b6d56ddb58aacea608f4d5c250',
+  '7549689c8af9bb88519dac75575d76487143a511fdd12b65b2aa79668941de84',
+  '84e2ea43ce243bf5ae6ed60a532794c80ed28b27aee3745707f3357aa69b9f4a',
+  '8533b14d450ba0f2d8627c4b063f0838bab5177820994af16adae332786043f7',
+  '88879222f8ae35b8bfe43bc5b60e698d55bf759dbaf9c3cebb2f01f6b5dd689d',
+  '9702093af1ce5355d54ee28864dfc2d0ce8f594b5108d38455c84b206ac03920',
+  '9900642365c259e8031c3c367c324f094c6d05af8bcbca92670ed5eddb5ff185',
+  '9b1c6085ae4d6eb016cf230f27310aa8936052e9edb1eb62b1e9046e3257d789',
+  'a8faea0b05b69b7101f7d3e9d913d0be5869e4f4270d4c4385bf4de3104a0f43',
+  'beec83bfdd14387cc26c11d5b831d4dde4e0665013431a2123aec4b88cd47f43',
+  'c228bcf428ef8bda788f694ddef70cd4abf3623d2817f0ae08992db3edd6b345',
+  'c4728f1abea4968191d5a79dabd4e160af0e1992049bc426b81c3efe0748aa60',
+  'c64b1f7b5db239279e1f7b0a2844ef46e3aa14a2c74ac753fc0de265b262b483',
+  'd0532f12e293ac4956ffb6dc73bdbfd2f957e1ed31f0b54717103b988eb34cc6',
+  'd156443a8b9cd3930a7aad292c1792e62b2a58fc51bd174a8d251a7ea72b0ac5',
+  'd67209244be7d9c0eff5f35818d14e146fe26f7ec86293c7e0f7574d14bade29',
+  'd7033de1d7a7d1fc1462b1e72219bc053dd4c4c9286f32f07d2d7ab728d2c41b',
+  'db99758d3327a3a6de71bfaa22cf42d415fc0bd6f40baff6f87d48e962b7745e',
+  'dce9acb43c342501417d4c511973133f77d05db2a9cd369358c0eef646ef0391',
+  'decc828ce93b4449f62e398809695a438baa6efa0308f9d8225f32b74303ac5e',
+  'e097db576535a74bdb675739c7faa8d8308e7a848cce5dc4b4fc08c1749063c8',
+  'e1789b1a9be7e21375d62a6648735493c42d93d4d534e7320cb20a2a774b8468',
+  'e8accb28d01207bdb261ce6766dfa7e766601f419d52488391e20ae012249dc6',
+  'ebe6b447e093504e983a908b4eeb66950367cf7b847955985e44fe441e2a9fa1',
+  'f46cdcc658e6a12755aa4ac8e9b7f98b78c488f5bebb0902485485cfd5fbf8eb',
+  'fcec65ad95aa76c4e917632f8ac664570cbda788bfcbf9ea952e670459e985b2',
+]);
+export function inpatientSetting(sources) {
+  if (!sources?.some(d => INPATIENT.has(d))) return null;
+  return sources.every(d => INPATIENT.has(d)) ? 'Inpatient facility only' : 'Mixed inpatient evidence';
+}
+const PRODUCT = 'inferred product match';
+const CONTINUITY = 'exact disclosure ID, inferred network continuity';
+const MATCHES = new Set(['exact', 'network-name match', 'inferred county schedule', PRODUCT, CONTINUITY]);
+
+export function matchLabel(evidence) {
+  check(MATCHES.has(evidence));
+  if (evidence === PRODUCT) return 'Inferred from the insurance product';
+  if (evidence === CONTINUITY) return 'Plan ID matches the disclosure. Network inferred from last year';
+  if (evidence === 'exact') return 'Exact plan ID';
+  return 'Inferred · ' + evidence;
+}
 const DATE = '2026-12-20';
 const hash = value => /^[0-9a-f]{64}$/.test(value);
 
@@ -69,6 +124,7 @@ export function joinPrices({ plans, providers, rows, county, planId, year, code,
     directory.set(p.provider_id, p);
   }
   const local = [];
+  const comparable = new Map();
   for (const row of rows) {
     check(Array.isArray(row) && row.length === 10);
     const [net, fips, pid, basis, role, modifier, amounts, snapshot, scope, sources] = row;
@@ -80,11 +136,18 @@ export function joinPrices({ plans, providers, rows, county, planId, year, code,
       Array.isArray(sources) && sources.length && sources.every(hash) &&
       Array.isArray(amounts) && amounts.length &&
       amounts.every(n => Number.isSafeInteger(n) && n > 0));
+    if (evidence === PRODUCT) check(scope === 'provider scope unverified');
+    const setting = inpatientSetting(sources);
+    if (basis === 'negotiated') {
+      const unit = JSON.stringify([role, modifier, setting]);
+      if (!comparable.has(unit)) comparable.set(unit, new Set());
+      comparable.get(unit).add(pid);
+    }
     const prices = amounts.map(n => n / 100).sort((a, b) => a - b);
     // One provider can have several distinct modifiers and billing roles.
     local.push({
-      pid: local.length, name: provider.provider, city: provider.city, basis, role, modifier, snapshot, scope,
-      mode: [role, modifier, scope, snapshot].filter(Boolean).join(' · '),
+      pid: local.length, providerId: pid, sources, name: provider.provider, city: provider.city, basis, role, modifier, snapshot, scope,
+      setting, mode: [setting, role, modifier, scope, snapshot].filter(Boolean).join(' · '),
       prices, minPrice: prices[0], maxPrice: prices.at(-1),
       spread: prices.at(-1) > 1.3 * prices[0],
     });
@@ -92,6 +155,7 @@ export function joinPrices({ plans, providers, rows, county, planId, year, code,
   if (!local.length) return missing('no-prices');
   local.sort((a, b) => a.minPrice - b.minPrice || a.name.localeCompare(b.name));
   return {
+    comparableOrganizations: Math.max(0, ...Array.from(comparable.values(), ids => ids.size)),
     code, found: true, year, evidence, network, rows: local, low: local[0].minPrice,
     high: local.reduce((n, row) => Math.max(n, row.maxPrice), 0),
   };

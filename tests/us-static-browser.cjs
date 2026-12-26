@@ -19,6 +19,12 @@ const r2 = 'https://data.benefitpredict.org';
       const url = new URL(request.url());
       const key = url.pathname;
       if (url.origin === r2) {
+        // Simulate the independently pinned supplemental origin being unavailable too.
+        if (/^\/releases\/additions-[a-f0-9]{64}\/index\.json$/.test(key)) {
+          assert.equal(url.search,'');
+          assert.ok(!request.headers().referer && !request.headers().cookie);
+          return route.abort();
+        }
         // Exercise the older catalog with the primary bundle unavailable.
         if (key.startsWith('/releases/marketplace-bundle-')) return route.abort();
         if (/^\/releases\/wa-site-[\d.]+\/WA\/king\/data\/meps.json$/.test(key)) {

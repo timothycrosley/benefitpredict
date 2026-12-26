@@ -1,5 +1,5 @@
-import { getProcedureInfo, parseCodeQuery, renderCodeClinics, searchIndex } from '../wa/king/code-lookup.js?v=fcca0a6772';
-import { requestScope } from './releases.js?v=ff26027fa4';
+import { getProcedureInfo, parseCodeQuery, renderCodeClinics, searchIndex } from '../wa/king/code-lookup.js?v=8be76e9413';
+import { matchLabel, requestScope } from './releases.js?v=886bf3532f';
 
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const $ = id => document.getElementById(id);
@@ -30,7 +30,7 @@ export function priceSearch(client, context, apply) {
   const key = () => JSON.stringify(context());
   function render(focus = false) {
     results.innerHTML = renderCodeClinics({
-      state: view, code: view.result.code, localLabel: 'county', usd,
+      state: view, code: view.result.code, localLabel: 'county', usd, practiceEstimates: true,
     });
     if (focus && $('code-clinic-q')) {
       $('code-clinic-q').focus({ preventScroll: true });
@@ -56,10 +56,15 @@ export function priceSearch(client, context, apply) {
       }
       view = { result, query: '', more: 0, pid: null };
       const info = getProcedureInfo(code);
-      const match = result.evidence === 'exact' ? 'Exact plan ID' : 'Inferred · ' + result.evidence;
-      status.textContent = [result.year === 2026 ? 'Historical 2026' : result.year, match,
+      const match = matchLabel(result.evidence);
+      const n = result.comparableOrganizations;
+      const choice = n > 1
+        ? n + ' billing organizations have estimates based on negotiated rates for the same billing role and modifier.'
+        : n === 1 ? 'Only one billing organization per billing unit has an estimate based on negotiated rates.'
+          : 'No estimates based on negotiated rates for this code.';
+      status.textContent = [result.year === 2026 ? 'Historical 2026' : result.year, match, choice,
         info?.unit, info?.scope, info?.caution,
-        'Individual billing units. Confirm benefit category, units, other fees and network participation before care.',
+        'A practice estimate can summarize multiple rates. Confirm the allowed amount for your clinician, benefit category, units, other fees and network participation before care.',
       ].filter(Boolean).join(' · ');
       render();
     } catch {
@@ -135,14 +140,20 @@ export function priceSearch(client, context, apply) {
     render();
     if (view.pid == null) return;
     const row = view.result.rows.find(item => item.pid === pid);
-    $('unit-label').textContent = row.name + ' · ' + row.mode;
+    const label = ['Practice estimate', row.name, row.basis, row.mode].filter(Boolean).join(' · ');
+    $('unit-label').textContent = label;
     const values = $('unit-value');
+    $('unit-apply').disabled = Boolean(row.setting);
     values.replaceChildren(...row.prices.map(v => new Option(usd(v), v)));
+    if (row.setting) {
+      $('unit-label').textContent += ' · This billing unit cannot estimate a whole stay or an outpatient visit.';
+      $('unit-apply').onclick = null;
+      return;
+    }
     $('unit-apply').onclick = () => {
       if (identity !== key() || view?.pid !== pid) return;
       const result = view.result;
-      const source = [result.year === 2026 ? 'Historical 2026' : '2027', result.evidence === 'exact'
-        ? 'exact plan ID' : 'inferred ' + result.evidence, result.code, row.name, row.mode,
+      const source = [result.year === 2026 ? 'Historical 2026' : '2027', matchLabel(result.evidence), result.code, label,
         'participation unverified'].join(' · ');
       apply(Number(values.value), source, result.code, categories);
     };

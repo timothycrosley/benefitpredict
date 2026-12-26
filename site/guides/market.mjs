@@ -110,3 +110,33 @@ export async function marketInfo(state, get = fetch) {
     years: [...new Set(Object.values(book.catalogs).map(catalog => catalog.year))].sort(),
     counties: Object.fromEntries(Object.entries(book.counties).map(([fips, [name]]) => [fips, name])) };
 }
+
+// Supplemental 2027 evidence uses a separate namespace to preserve existing county results.
+export const additionsRevision = 'd2706279edc1c735da89b65e2ae597efb10a4ea33aa2f475ff3f9450a8a81bd4';
+
+export async function additionalCountyData({state, county, planId, code}, get = fetch) {
+  if (!/^[A-Z]{2}$/.test(state) || !/^\d{5}$/.test(county)) throw Error('Check the state and county FIPS.');
+  const base = 'https://data.benefitpredict.org/releases/additions-' + additionsRevision + '/';
+  const read = async (key, hash) => verified(await get(base + key, {
+    credentials:'omit', redirect:'error', referrerPolicy:'no-referrer',
+  }), hash);
+  const index = await read('index.json', additionsRevision);
+  if (index.schema !== 1 || index.parent !== PIN) throw Error('Unexpected additions release');
+  const parts = index.states[state]?.[county] || {};
+  const result = {state, county, year:2027, revision:additionsRevision, listings:[], details:[], historicalPrices:[]};
+  for (const kind of ['catalog','supplement','prices']) {
+    if (!parts[kind]) continue;
+    const data = await read(kind + '/' + state + '/' + county + '.json.gz', parts[kind][2]);
+    if (data.state !== state || data.county !== county || data.year !== 2027) throw Error('Area mismatch');
+    if (kind === 'prices') {
+      for (const row of data.rows) {
+        const p = Object.fromEntries(data.fields.map((key,i) => [key,row[i]]));
+        if ((!planId || p.plans.includes(planId)) && (!code || p.code === code))
+          result.historicalPrices.push({...p, participation_confirmed:false, patient_estimate:false});
+      }
+    } else {
+      result[kind === 'catalog' ? 'listings' : 'details'] = (data.plans || data.records).filter(p => !planId || p.plan_id === planId);
+    }
+  }
+  return result;
+}

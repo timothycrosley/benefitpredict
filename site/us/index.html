@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="../wa/king/family.css?v=354d789e6d" />
     <link rel="stylesheet" href="./national.css?v=428b45c5a5" />
     <link rel="stylesheet" href="../counties.css?v=8238d5e495" />
-    <script type="module" src="../app/entry.js?v=77aa298cc4"></script>
+    <script type="module" src="../app/entry.js?v=836073544c"></script>
     <link rel="stylesheet" href="../app/layout.css?v=6524ec2f8d" />
   </head>
   <body data-source="catalog">
@@ -124,15 +124,15 @@
               <section class="panel" id="bill-inputs">
                 <h2>Enter or adjust a price</h2>
                 <details id="unit-prices">
-                  <summary>Look up a negotiated price</summary>
+                  <summary>Look up practice estimates</summary>
                   <p class="hint">Search text stays on this device. A lookup requests a public file for your state that can include several codes. The host may log the file request and your IP address.</p>
                   <label>Procedure or billing code<input type="search" id="unit-query" placeholder="Try 99213 or MRI" autocomplete="off"></label>
                   <button type="button" class="secondary" id="unit-search">Look up prices</button>
                   <p id="unit-status" class="hint" role="status"></p>
                   <div id="unit-use" hidden>
                     <p id="unit-label"></p>
-                    <label>Price for one billing unit<select id="unit-value"></select></label>
-                    <button type="button" id="unit-apply">Use this price</button>
+                    <label>Estimated price per billing unit<select id="unit-value"></select></label>
+                    <button type="button" id="unit-apply">Use this estimate</button>
                   </div>
                   <div id="unit-results"></div>
                 </details>
@@ -145,7 +145,7 @@
                       min="0"
                       type="number"
                       step=".01"
-                      placeholder="Insurer’s negotiated price"
+                      placeholder="Insurer quote or estimate"
                   /></label>
                   <label
                     >Number of services or fills<input
@@ -728,6 +728,7 @@
             </section>
           </div>
         </div>
+        <details id="county-additions" class="panel catalog-fields" hidden></details>
         <div id="county-tools">
           <section id="hsa-tools" class="panel catalog-fields" aria-label="Health savings account">
             <details id="hsaTool">

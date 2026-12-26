@@ -1,15 +1,16 @@
+import { attachAdditions } from './additions.mjs?v=73df947d4a';
 import { progressFor } from '../app/member-progress.js?v=80a4d1029c';
 import { staticData } from './static-data.mjs?v=d024747df9';
 import { surveyURL } from '../app/benchmarks.js?v=e0047e8257';
 import { careRows, exampleGuide, surveyGroup, visitScenarios, careGroups, careSearch, quantityControl, rewardSettings, careSummary } from '../app/care.js?v=2dc920f099';
 import { planSummary, planGuides, benefitDisclosure, benefitRows, comparisonRow, comparisonTable, bindComparison } from '../app/secondary.js?v=b512baefb7';
-import { offlineControls } from '../app/catalog-offline.js?v=84f95b1c16';
+import { offlineControls } from '../app/catalog-offline.js?v=0503226071';
 import { stateOptions, routeInput, countyRoute } from '../app/location.js?v=ca7a05b4ab';
 import { rankingOptions, featuredCosts, featuredPlan, comparisonRange, comparisonScales, planControls, estimatePlan, planListing, claimHeader, claimLines, planShare, amountOwed, priorityOptions } from "../app/plan-view.js?v=d539f4e797";
 import { billSplitBar, spendingJourney } from '../wa/king/visuals.js?v=6fa2d576a9';
-import { marketplaceRelease, countyCatalog, requestScope } from '../app/releases.js?v=ff26027fa4';
-import { priceSearch } from '../app/price-search.js?v=374364dbbf';
-import { guessBenefitRow } from '../wa/king/code-lookup.js?v=fcca0a6772';
+import { marketplaceRelease, countyCatalog, requestScope } from '../app/releases.js?v=886bf3532f';
+import { priceSearch } from '../app/price-search.js?v=bfeea30c73';
+import { guessBenefitRow } from '../wa/king/code-lookup.js?v=8be76e9413';
 import { catalogHousehold } from '../app/catalog-household.js?v=9a357f5634';
 import { savingAllowed } from '../app/privacy.js?v=3e4201b58d';
 import { loadMedicaid, showMedicaid } from './medicaid.mjs?v=afff6eb535';
@@ -582,6 +583,7 @@ const premiumQuotes = new Map();
 let videoData, travelData;
 let initialExample = true;
 function resetLocation() {
+  $('county-additions').hidden = true;
   enrolledPlan = null;
   $('offline-area').hidden = true;
   unitPrices.reset();
@@ -3633,7 +3635,7 @@ function loadCurrentPremiums() {
   const code = state.value;
   const slot = element('div', 'Loading 2027 premiums…');
   target.replaceChildren(slot);
-  import('./benchmarks.mjs?v=a44df833b1')
+  import('./benchmarks.mjs?v=fae8fc529a')
     .then((m) => m.show(slot, code, fips, exchanges[code]))
     .catch(() => {
       slot.textContent = 'Unable to load 2027 premiums. Close and reopen to retry.';
@@ -3921,6 +3923,7 @@ async function selectCounty(postal = '', guide) {
     focusLocation(showDirectory());
     return;
   }
+  if (!archive) attachAdditions($('county-additions'), state.value, id, signal);
   $('browseCounties').hidden = county.options.length <= 2;
   if (!archive && hasReferencePrices(state.value)) {
     $('currentPremiums').hidden = false;

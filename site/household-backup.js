@@ -1,4 +1,4 @@
-import { countyHouseholdKey, label } from './care-rates.js?v=155d343d73';
+import { countyHouseholdKey, label } from './care-rates.js?v=08a6f449f9';
 import { savingAllowed, writeHousehold } from './app/privacy.js?v=3e4201b58d';
 
 const $ = id => document.getElementById(id);
