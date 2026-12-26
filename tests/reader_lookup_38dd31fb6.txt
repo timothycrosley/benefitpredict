@@ -1,0 +1,136 @@
+class Dataset:
+    def connect(self):
+        """Return a fresh DuckDB connection with local views for custom SQL."""
+        import duckdb
+
+        db = duckdb.connect(
+            config={
+                "autoinstall_known_extensions": False,
+                "autoload_known_extensions": False,
+            }
+        )
+        for name in ("plans", "providers", "prices", "catalog", "directory"):
+            file = self.path / f"{name}.parquet"
+            if file.is_file():
+                db.read_parquet(str(file)).create_view(name)
+        return db
+    def _rows(self, source, filters):
+        clauses = [
+            f"{column} = ?" for column, value in filters.items() if value is not None
+        ]
+        values = [value for value in filters.values() if value is not None]
+        sql = source + (" WHERE " + " AND ".join(clauses) if clauses else "")
+        with self.connect() as db:
+            cursor = db.execute(sql, values)
+            names = [column[0] for column in cursor.description]
+            while batch := cursor.fetchmany(512):
+                for record in batch:
+                    yield dict(zip(names, record))
+    def _market(self):
+        if self.state == "medicaid":
+            raise ValueError("Use directory() on the Medicaid dataset")
+    @cached_property
+    def _book(self):
+        return json.loads((self.path / "counties.json").read_bytes())
+    @cached_property
+    def _names(self):
+        if self.state == "WA":
+            # A county can have provider prices without any plan offerings.
+            return {fips: f"{name} County" for name, fips in _WA_FIPS.items()}
+        return {key: value[0] for key, value in self._book["counties"].items()}
+    def _county_fips(self, county):
+        self._market()
+        if county is None:
+            return None
+        if county not in self._names:
+            matches = [
+                key
+                for key, name in self._names.items()
+                if name.casefold().removesuffix(" county")
+                == str(county).casefold().removesuffix(" county")
+            ]
+            if len(matches) != 1:
+                raise ValueError(
+                    f"Unknown or ambiguous county {county!r}. See counties() for valid keys."
+                )
+            county = matches[0]
+        return county
+    def _county(self, county):
+        county = self._county_fips(county)
+        if county is None:
+            return None
+        return (
+            self._names[county].removesuffix(" County")
+            if self.state == "WA"
+            else county
+        )
+    def _market_rows(self, source, filters, optional=()):
+        for row in self._rows(source, filters):
+            if self.state == "WA":
+                row["county"] = _WA_FIPS[row["county"]]
+            row["state"] = self.state
+            row["county_name"] = self._names[row["county"]]
+            for key in optional:
+                row.setdefault(key, None)
+            yield row
+    def prices(
+        self,
+        code: str,
+        *,
+        county: str | None = None,
+        plan_id: str | None = None,
+        year: int | None = None,
+        network: str | None = None,
+        basis: str | None = None,
+        provider_id: int | None = None,
+        evidence: str | None = None,
+    ) -> Iterator[Price]:
+        """Yield practice prices. Plan filters return one result per matching offering."""
+        if not isinstance(code, str) or not code.strip():
+            raise ValueError(
+                "Pass a billing code as a nonempty string to preserve leading zeros"
+            )
+        filters = {
+            "r.code": code.strip().upper(),
+            "r.county": self._county(county),
+            "r.network": network,
+            "r.basis": basis,
+            "r.provider_id": provider_id,
+        }
+        columns = "r.*, v.* EXCLUDE (county, provider_id)"
+        joins = "prices r JOIN providers v USING (county, provider_id)"
+        if self.state == "WA":
+            columns += ", list_contains(v.referral_networks, r.network) AS referral"
+            columns += ", r.link AS evidence"
+            filters["r.link"] = evidence
+        plan_evidence = self.state != "WA" and evidence is not None
+        if plan_id is not None or year is not None or plan_evidence:
+            joins += " JOIN plans p USING (county, network)"
+            columns += ", p.plan_id, p.year, p.carrier, p.name AS plan_name"
+            filters.update({"p.plan_id": plan_id, "p.year": year})
+            if self.state != "WA":
+                columns += ", p.evidence, p.catalog, p.ordinal"
+                filters["p.evidence"] = evidence
+        for row in self._market_rows(
+            f"SELECT {columns} FROM {joins}",
+            filters,
+            (
+                "group_id",
+                "coverage",
+                "link",
+                "scope",
+                "sources",
+                "offices",
+                "referral_networks",
+                "referral",
+                "evidence",
+                "catalog",
+                "ordinal",
+                "year",
+                "plan_id",
+                "carrier",
+                "plan_name",
+            ),
+        ):
+            row["usd"] = tuple(Decimal(cents).scaleb(-2) for cents in row["cents"])
+            yield row
