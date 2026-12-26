@@ -1,0 +1,39 @@
+{
+  "publishers": [
+    "https://exchange.imperialhealthplan.com/utah/transparency-in-coverage/",
+    "https://22healthplan.com/for-members/documents/toc/",
+    "https://capitalhealth.com/legal/transparency-in-coverage/",
+    "https://coaccesschoice.com/transparency-coverage",
+    "https://exchange.communityfirsthealthplans.com/transparency-in-coverage/",
+    "https://metroplus.org/machine-readable-files/",
+    "https://networkhealth.com/individual/transparency",
+    "https://www.cdphp.com/interoperability/machine-readable-pricing-data-files",
+    "https://www.deancare.com/legal/transparency-in-coverage.html",
+    "https://www.mercycarehealthplans.com/transparency-in-coverage/",
+    "https://www.uhc.com/transparency",
+    "https://www.mymedicalshopper.com/mrf/harbor-health-texas-ifp",
+    "https://www.amerihealthcaritasnext.com/in/transparency-in-coverage-2027.aspx",
+    "https://www.aspirushealthplan.com/insurance/transparencyInCoverage/",
+    "https://www.bcbstx.com/asomrf",
+    "https://www.floridablue.com/members/tools-resources/transparency",
+    "https://www.avmed.org/transparency-in-coverage",
+    "https://www.hioscar.com/transparency",
+    "https://www.ambetterhealth.com/en/price-transparency.html",
+    "https://www.southcarolinablues.com/web/public/brands/sc/about-us/privacy-and-legal/transparency-in-coverage/",
+    "https://www.caresource.com/members/tools-resources/transparency-in-coverage/",
+    "https://www.molinahealthcare.com/members/common/en-us/abtmolina/compinfo/transparency-in-coverage.aspx",
+    "https://www.amerihealthcaritasnext.com/fl/transparency-in-coverage.aspx",
+    "https://www.bcbsil.com/asomrf",
+    "https://www.bcbsok.com/asomrf",
+    "https://www.bcbsnm.com/asomrf",
+    "https://www.bcbsmt.com/asomrf",
+    "https://www.floridablue.com/members/tools-resources/transparency/machine-readable-files",
+    "https://coaccesschoice.com/price-transparency"
+  ],
+  "toc_indexes": [
+    "https://d1hgtx7rrdl2cn.cloudfront.net/mrf/toc/FloridaBlue_Health-Insurance-Issuer_index.json",
+    "https://www.centene.com/content/dam/centene/Centene%20Corporate/json/DOCUMENT/2026-12-03_ambetter_index.json",
+    "https://hioscar-cms-tic-us-east-1.s3.amazonaws.com/oscar/20261201_oscar_index.json",
+    "https://www.caresource.com/rest/cs/data/1.0/tic/"
+  ]
+}

@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "description": "Declarative registry for marketplace holds, product-route allowlists, and supplement specs. Add new issuer/state rules here instead of creating one-off scripts or CLI flags.",
+  "holds": [],
+  "product_route_allowlist": [
+    {
+      "id": "ga-ambetter-premier",
+      "state": "GA",
+      "issuer": "70893",
+      "network": "e0ef1e2732d782110b2d",
+      "exclude_plans": ["70893GA0030076"],
+      "require_regional_verified": true
+    },
+    {
+      "id": "nd-medica-office",
+      "state": "ND",
+      "issuer": "37160",
+      "plan_prefix": "37160ND241",
+      "network": "37160:NDN001:2027",
+      "require_imported": "nd_office",
+      "require_supply_route": true
+    },
+    {
+      "id": "regional-n001-supply",
+      "states": ["KY", "NV", "NJ", "PA", "VA"],
+      "network_template": "{issuer}:{state}N001:2027",
+      "require_supply_route": true
+    },
+    {
+      "id": "il-regional-supply",
+      "state": "IL",
+      "issuer_networks": {
+        "27833": ["27833:ILN001:2027"],
+        "11574": ["11574:ILN001:2027", "11574:ILN002:2027"]
+      },
+      "require_regional_verified": true,
+      "require_supply_route": true
+    }
+  ],
+  "supplements": [],
+  "documented_blocks": [
+    {
+      "id": "selecthealth-v2-broken-provider-fk",
+      "states": ["UT", "CO", "NV", "ID"],
+      "carrier": "SelectHealth",
+      "reason": "Upstream TiC v2.0 export references provider_group_ids in in_network that have zero overlap with the file provider_references array and no external location URLs."
+    },
+    {
+      "id": "molina-v2-zero-dollar-rates",
+      "states": ["CA", "TX", "WA", "NM"],
+      "carrier": "Molina Healthcare",
+      "reason": "Flagged TiC v2.0 files contain 100% $0.00 placeholder rates with negotiated_type='FFS' and billing_class='Professional'."
+    },
+    {
+      "id": "geisinger-v2-zero-dollar-rates",
+      "states": ["PA"],
+      "carrier": "Geisinger",
+      "reason": "Flagged TiC v2.0 files contain $0.00 negotiated_rate entries."
+    },
+    {
+      "id": "avmed-fl-group-only",
+      "states": ["FL"],
+      "carrier": "AvMed",
+      "reason": "December 1 TOC lists group market only; individual-market route unverified."
+    },
+    {
+      "id": "uhc-exchange-inpatient-only",
+      "states": ["TX", "FL", "TN"],
+      "carrier": "UnitedHealthcare",
+      "reason": "Retained exchange schedules (EXGN) are institutional inpatient only; distinct outpatient source required."
+    },
+    {
+      "id": "hcsc-asomrf-js-spa",
+      "states": ["TX", "IL", "OK", "NM", "MT"],
+      "carrier": "HCSC / Blue Cross",
+      "reason": "Public /asomrf landing pages are JS SPAs linking only PDF guides; requires direct HCSC JSON TOC API endpoints."
+    }
+  ]
+}
