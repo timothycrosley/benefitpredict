@@ -30,6 +30,8 @@ jobs:
       - run: node scripts/ai_guides.mjs --check
       - run: node --test tests/*.test.mjs
       - uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.13.10"
       - run: uv run --with pytest pytest -q
   deploy:
     needs: test
