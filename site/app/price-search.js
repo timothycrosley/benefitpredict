@@ -140,16 +140,13 @@ export function priceSearch(client, context, apply) {
     render();
     if (view.pid == null) return;
     const row = view.result.rows.find(item => item.pid === pid);
-    const label = ['Practice estimate', row.name, row.basis, row.mode].filter(Boolean).join(' · ');
+    const warning = row.setting
+      ? 'The insurer lists inpatient billing. Outpatient prices may differ. This amount may cover only part of a stay.'
+      : '';
+    const label = ['Practice estimate', row.name, row.basis, row.mode, warning].filter(Boolean).join(' · ');
     $('unit-label').textContent = label;
     const values = $('unit-value');
-    $('unit-apply').disabled = Boolean(row.setting);
     values.replaceChildren(...row.prices.map(v => new Option(usd(v), v)));
-    if (row.setting) {
-      $('unit-label').textContent += ' · This billing unit cannot estimate a whole stay or an outpatient visit.';
-      $('unit-apply').onclick = null;
-      return;
-    }
     $('unit-apply').onclick = () => {
       if (identity !== key() || view?.pid !== pid) return;
       const result = view.result;
