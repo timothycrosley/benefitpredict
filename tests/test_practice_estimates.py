@@ -65,3 +65,34 @@ class PracticeEstimates(unittest.TestCase):
         for source in (None, {}, {"provider_id": 0}, {"cents": [midpoint]}):
             explicit = replace(estimate, breakdown=[{"provenance": source}])
             self.assertNotIn("Practice estimates", explicit.explain())
+        self.assertNotIn("inpatient billing", estimate.explain())
+        for setting in ("inpatient", "mixed inpatient evidence"):
+            source = {**selection["provenance"], "setting": setting}
+            charge = {**selection, "provenance": source}
+            warning = replace(estimate, breakdown=[charge, charge]).explain()
+            self.assertEqual(warning.count("inpatient billing"), 1)
+            self.assertIn("only part of a stay", warning)
+
+    def test_setting_annotations_preserve_selection_and_ambiguity(self):
+        dataset = Dataset(Path("synthetic/AZ"))
+        care = Care(events=[Claim("imaging", code="73721", provider_id=19)])
+        price = {
+            "network": "A",
+            "code": "73721",
+            "provider_id": 19,
+            "basis": "negotiated",
+            "cents": [35064],
+        }
+        for setting in ("inpatient", "mixed inpatient evidence", None):
+            flagged = {**price, "setting": setting}
+            other = {**price, "network": "B", "cents": [8915]}
+            rows = [flagged, other]
+            with patch.object(dataset, "prices", return_value=rows):
+                result = _prices(dataset, "04013", care)
+                selected = result["A"]["73721"]
+                self.assertEqual(selected["allowed_cents"], 35064)
+                self.assertEqual(selected["provenance"].get("setting"), setting)
+                self.assertEqual(result["B"]["73721"]["allowed_cents"], 8915)
+                # A conflicting row in A must still prevent choosing either amount.
+                rows.append({**price, "cents": [40000]})
+                self.assertEqual(_prices(dataset, "04013", care), {"B": result["B"]})

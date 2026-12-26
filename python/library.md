@@ -320,8 +320,11 @@ exceeds 100,000 in one request.
 The price reader labels units from disclosures audited as exclusively inpatient
 with `setting="inpatient"` and `billing_class="institutional"`. Unreviewed sources
 leave both fields unset or null. Mixed sources containing inpatient evidence
-are flagged separately. The estimator skips both flagged groups because a
-single inpatient billing component cannot price an outpatient visit or a complete stay.
+are flagged separately. The estimator keeps both groups eligible under the same
+provider, network and unique amount rules as other practice prices. For a
+selected price, check the billing setting in the breakdown provenance and
+review the estimate warnings. An inpatient amount may differ for outpatient
+care and may cover only part of a stay.
 
 ### Private offline candidate queries
 
