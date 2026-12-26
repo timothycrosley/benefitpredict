@@ -5,10 +5,15 @@ import hashlib
 import json
 import re
 import time
+import zlib
+from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from html.parser import HTMLParser
+from io import BytesIO
+from itertools import chain
 from pathlib import Path
-from urllib.parse import urljoin, urlsplit
+from threading import Lock
+from urllib.parse import unquote, urljoin, urlsplit
 from urllib.robotparser import RobotFileParser
 
 import httpx
@@ -62,7 +67,9 @@ class Links(HTMLParser):
         # Publishers sometimes construct anchor tags as script literals. Never
         # execute the script or interpolate partial links.
         for link in re.findall(
-            r"""href=["'](https://[^"'<>\s]+\.(?:json|zip|gz))["']""", data, re.IGNORECASE
+            r"""href=["'](https://[^"'<>\s]+\.(?:json|zip|gz))["']""",
+            data,
+            re.IGNORECASE,
         ):
             if re.search(r"in.network|index|table.of.contents", link, re.IGNORECASE):
                 self.handle_starttag("a", [("href", link)])
@@ -83,67 +90,122 @@ class Links(HTMLParser):
             self.found.add(link)
 
 
-def _same_site(origin, target):
-    """Allow redirects on the same host or same registrable domain over HTTPS."""
-    a, b = urlsplit(origin), urlsplit(target)
-    if b.scheme != "https" or not b.hostname or b.username or b.password:
-        return False
-    if a.hostname == b.hostname:
-        return True
-    parts_a = (a.hostname or "").lower().split(".")
-    parts_b = (b.hostname or "").lower().split(".")
-    return len(parts_a) >= 2 and len(parts_b) >= 2 and parts_a[-2:] == parts_b[-2:]
+# Reviewed issuer-specific redirect. Do not infer trust from a shared DNS suffix.
+REDIRECTS = {("www.bcbstx.com", "cdn.bcbstx.com")}
 
 
-def page(url, client, folder, allowed=None, max_redirects=3):
-    allowlist = PAGES if allowed is None else allowed
-    if allowlist is not None and url not in allowlist:
-        raise ValueError("Unreviewed endpoint")
-    start = time.time()
-    events = []
+def _host(url):
+    try:
+        parsed = urlsplit(url)
+        host = parsed.hostname or ""
+        if (
+            parsed.scheme == "https"
+            and parsed.port in (None, 443)
+            and parsed.username is None
+            and parsed.password is None
+            and re.fullmatch(r"(?:[a-z0-9-]+\.)+[a-z]{2,}", host)
+            and not re.search(r"[\s\\]", url)
+            and not re.search(r"(^|/)\.{1,2}(/|$)|[\\%]", unquote(parsed.path))
+            and not parsed.query
+            and not parsed.fragment
+        ):
+            return host
+    except ValueError:
+        pass
+    return ""
 
-    def read(target, stage, limit):
-        status = None
-        data = bytearray()
-        error = ""
+
+def _bounded_read(response, limit, deadline):
+    # HTTPX may already have consumed a synthetic or cached response.
+    if response.is_stream_consumed:
+        if len(response.content) > limit:
+            raise ValueError("Unsupported format size")
+        return response.content
+    encoding = response.headers.get("Content-Encoding", "identity").strip().lower()
+    if encoding not in ("", "identity", "gzip", "deflate"):
+        raise ValueError("Unsupported format encoding")
+    decoder = (
+        zlib.decompressobj(31 if encoding == "gzip" else 15)
+        if encoding in ("gzip", "deflate")
+        else None
+    )
+    body = bytearray()
+    received = 0
+    for chunk in response.iter_raw(65536):
+        if time.monotonic() > deadline:
+            raise TimeoutError("deadline")
+        received += len(chunk)
+        if received > limit:
+            raise ValueError("Unsupported format size")
+        body.extend(
+            decoder.decompress(chunk, limit - len(body) + 1) if decoder else chunk
+        )
+        if len(body) > limit:
+            raise ValueError("Unsupported format size")
+    if decoder and (not decoder.eof or decoder.unused_data):
+        raise ValueError("Invalid encoding")
+    return bytes(body)
+
+
+class PublisherSession:
+    """Serialize requests per host, including robots, redirects and indexes."""
+
+    def __init__(self, client, db=None):
+        self.client = client
+        self.locks = defaultdict(Lock)
+        self.next_allowed = {}
+        self.policies = {}
+        self.blocked = set()
+        if db is not None:
+            self.blocked.update(
+                url
+                for (url,) in db.execute(
+                    "select distinct url from attempts where reason='access restriction' or status in (401,403,407,429,451)"
+                )
+            )
+
+    def _read(self, url, stage, limit, events, deadline, delay=2):
+        host = _host(url)
+        wait = self.next_allowed.get(host, 0) - time.monotonic()
+        if wait > 0:
+            time.sleep(wait)
         then = time.time()
-        current = target
+        status = None
+        data = b""
+        location = ""
+        error = ""
         try:
-            for hop in range(max_redirects + 1):
-                with client.stream("GET", current) as response:
-                    status = response.status_code
-                    if status in (301, 302, 303, 307, 308):
-                        loc = response.headers.get("Location")
-                        if not loc or hop >= max_redirects:
-                            raise ValueError("Redirect limit exceeded")
-                        nxt = urljoin(current, loc)
-                        if not _same_site(current, nxt):
-                            raise ValueError("Cross-site redirect held")
-                        current = nxt
-                        continue
-                    if status == 200:
-                        encoding = (
-                            response.headers.get("Content-Encoding", "identity")
-                            .strip()
-                            .lower()
-                        )
-                        if encoding not in ("", "identity", "gzip", "deflate", "br"):
-                            raise ValueError("Unsupported format encoding")
-                        for block in response.iter_bytes(65536):
-                            if time.time() - start > 35:
-                                raise TimeoutError("deadline")
-                            if len(data) + len(block) > limit:
-                                raise ValueError("Unsupported format size")
-                            data.extend(block)
-                        if not data:
-                            raise ValueError("Empty HTML")
-                    break
-        except (httpx.HTTPError, ValueError, TimeoutError) as exc:
+            if time.monotonic() > deadline:
+                raise TimeoutError("deadline")
+            with self.client.stream(
+                "GET",
+                url,
+                headers={"User-Agent": AGENT, "Accept-Encoding": "gzip, deflate"},
+                follow_redirects=False,
+            ) as response:
+                status = response.status_code
+                if status == 200:
+                    data = _bounded_read(response, limit, deadline)
+                    if not data:
+                        raise ValueError("Empty response format")
+                    if re.search(
+                        rb"captcha|access denied|verify you are human",
+                        data[:100000].lower(),
+                    ):
+                        raise ValueError("Publisher access denied")
+                elif status in (301, 302, 303, 307, 308):
+                    location = response.headers.get("Location", "")
+        except (httpx.HTTPError, ValueError, TimeoutError, OSError, zlib.error) as exc:
             error = f"{type(exc).__name__} {exc}"[:180]
+        self.next_allowed[host] = time.monotonic() + delay
         reason = category(status, error)
+        if reason == "access restriction":
+            self.blocked.add(url)
+            if status == 429:
+                self.blocked.add(urljoin(url, "/robots.txt"))
         events.append(
             [
-                current,
+                url,
                 stage,
                 then,
                 status,
@@ -154,45 +216,121 @@ def page(url, client, folder, allowed=None, max_redirects=3):
                 time.time() - then,
             ]
         )
-        return status, reason, data, current
+        return data, location
 
-    robots = urljoin(url, "/robots.txt")
-    status, reason, body, _ = read(robots, "robots", 512000)
-    policy = RobotFileParser()
-    delay = 2
-    if status != 404:
-        policy.parse(body.decode("utf-8", "replace").splitlines())
-        rate = policy.request_rate(AGENT)
-        delay = max(delay, policy.crawl_delay(AGENT) or 0, rate.seconds if rate else 0)
-        if (
-            reason
-            or status != 200
-            or not policy.can_fetch(AGENT, url)
-            or delay > 15
-            or b"<html" in body.lower()
-        ):
-            events.append(
-                [
-                    url,
-                    "policy",
-                    time.time(),
-                    None,
-                    reason or "access restriction",
-                    "Publisher policy unavailable or restrictive",
-                    None,
-                    0,
-                    0,
-                ]
-            )
-            return events, set()
-    time.sleep(delay)
-    status, reason, body, final_url = read(url, "page", 5_000_000)
+    def _policy(self, url, events, deadline):
+        host = _host(url)
+        robots = urljoin(url, "/robots.txt")
+        if url in self.blocked or robots in self.blocked:
+            return None
+        if host not in self.policies:
+            body, _ = self._read(robots, "robots", 512000, events, deadline)
+            status, reason = events[-1][3:5]
+            self.policies[host] = None
+            if status == 404:
+                self.policies[host] = (None, 2)
+            elif (
+                status == 200
+                and not reason
+                and not body.lstrip().startswith((b"<", b"{", b"["))
+            ):
+                policy = RobotFileParser()
+                try:
+                    lines = body.decode("utf-8-sig").splitlines()
+                    # Do not ignore wildcard restrictions unsupported by robotparser.
+                    if any(
+                        re.match(r"(?i)^\s*disallow\s*:[^#]*[*$]", line)
+                        for line in lines
+                    ):
+                        return None
+                    # robotparser silently ignores fractional crawl delays and
+                    # malformed rates. Hold these instead of guessing a delay.
+                    for line in lines:
+                        name, _, value = line.split("#", 1)[0].partition(":")
+                        if (
+                            name.strip().lower() == "crawl-delay"
+                            and not value.strip().isdigit()
+                        ):
+                            return None
+                        if name.strip().lower() == "request-rate" and not re.fullmatch(
+                            r"[1-9][0-9]*/[1-9][0-9]*", value.strip()
+                        ):
+                            return None
+                    policy.parse(lines)
+                    rate = policy.request_rate(AGENT)
+                    delay = max(
+                        2, policy.crawl_delay(AGENT) or 0, rate.seconds if rate else 0
+                    )
+                except (ValueError, OverflowError):
+                    return None
+                if delay <= 15:
+                    self.next_allowed[host] = time.monotonic() + delay
+                    self.policies[host] = (policy, delay)
+        decision = self.policies[host]
+        if decision is not None:
+            policy, delay = decision
+            if policy is None or policy.can_fetch(AGENT, url):
+                return delay
+        return None
+
+    def fetch(self, url, stage, limit, max_redirects=3):
+        events = []
+        current = url
+        deadline = time.monotonic() + 35
+        for hop in range(max_redirects + 1):
+            host = _host(current)
+            if not host:
+                break
+            with self.locks[host]:
+                delay = self._policy(current, events, deadline)
+                if delay is None:
+                    break
+                data, location = self._read(
+                    current, stage, limit, events, deadline, delay
+                )
+            if not location:
+                if events[-1][4] is None and events[-1][3] != 200:
+                    events[-1][4] = "HTTP status"
+                return events, data, current
+            try:
+                nxt = urljoin(current, location)
+                target = _host(nxt)
+            except ValueError:
+                break
+            if not target or (host != target and (host, target) not in REDIRECTS):
+                break
+            if hop == max_redirects:
+                break
+            current = nxt
+        events.append(
+            [
+                current,
+                stage,
+                time.time(),
+                None,
+                "access restriction",
+                "Publisher policy unavailable, restrictive or redirect unreviewed",
+                None,
+                0,
+                0,
+            ]
+        )
+        return events, b"", current
+
+
+def page(url, client, folder, allowed=None, max_redirects=3, session=None):
+    if url not in (PAGES if allowed is None else allowed):
+        raise ValueError("Unreviewed endpoint")
+    events, body, final_url = (session or PublisherSession(client)).fetch(
+        url, "page", 5_000_000, max_redirects
+    )
+    status, reason = events[-1][3:5]
     links = Links(final_url)
     if status == 200 and not reason:
         sha = hashlib.sha256(body).hexdigest()
         target = folder / sha
         if not target.exists():
-            tmp = folder / (sha + "-" + urlsplit(final_url).hostname + ".part")
+            tmp = folder / (sha + "-" + str(time.time_ns()) + ".part")
             tmp.write_bytes(body)
             tmp.replace(target)
         if hashlib.sha256(target.read_bytes()).hexdigest() != sha:
@@ -207,105 +345,139 @@ def page(url, client, folder, allowed=None, max_redirects=3):
     return events, links.found
 
 
-def parse_toc_index(raw_bytes, target_plans, target_products):
-    """Parse a Transparency in Coverage TOC JSON (raw or gzip) for matching HIOS plans."""
+def parse_toc_index(raw_bytes, target_plans, target_products, max_bytes=25_000_000):
+    """Keep individual base identifiers separate from product and variant leads."""
+    if len(raw_bytes) > max_bytes:
+        raise ValueError("Unsupported TOC size format")
     if raw_bytes[:2] == b"\x1f\x8b":
-        raw_bytes = gzip.decompress(raw_bytes)
+        with gzip.GzipFile(fileobj=BytesIO(raw_bytes)) as stream:
+            raw_bytes = stream.read(max_bytes + 1)
+        if len(raw_bytes) > max_bytes:
+            raise ValueError("Unsupported decompressed TOC size format")
     doc = json.loads(raw_bytes)
-    if not isinstance(doc, dict) or not isinstance(doc.get("reporting_structure"), list):
-        raise ValueError("Unsupported JSON TOC structure")
-    entity = str(doc.get("reporting_entity_name") or "")
-    updated = str(doc.get("last_updated_on") or "")
+    if not isinstance(doc, dict) or not isinstance(
+        doc.get("reporting_structure"), list
+    ):
+        raise TypeError("Unsupported JSON TOC structure")
     matches = []
+    leads = []
     for sid, struct in enumerate(doc["reporting_structure"]):
         if not isinstance(struct, dict):
             continue
         matched_ids = set()
         for plan in struct.get("reporting_plans") or []:
-            if not isinstance(plan, dict):
-                continue
-            if str(plan.get("plan_id_type") or "").lower() != "hios":
-                continue
-            market = str(plan.get("plan_market_type") or "").lower()
-            if market and market != "individual":
+            if (
+                not isinstance(plan, dict)
+                or str(plan.get("plan_id_type")).lower() != "hios"
+                or str(plan.get("plan_market_type")).lower() != "individual"
+            ):
                 continue
             pid = str(plan.get("plan_id") or "").strip().upper()
-            if len(pid) == 14 and pid in target_plans:
+            if (
+                re.fullmatch(r"[0-9]{5}[A-Z]{2}[0-9]{7}(?:-?0[0-6])?", pid)
+                and pid[:14] in target_plans
+            ) or (
+                re.fullmatch(r"[0-9]{5}[A-Z]{2}[0-9]{3}", pid)
+                and pid in target_products
+            ):
                 matched_ids.add(pid)
-            elif len(pid) == 10 and pid in target_products:
-                matched_ids.add(pid)
-            elif len(pid) >= 14 and pid[:14] in target_plans:
-                matched_ids.add(pid[:14])
         if not matched_ids:
             continue
-        files = []
+        files = set()
         for item in struct.get("in_network_files") or []:
-            if not isinstance(item, dict):
-                continue
-            loc = clean(str(item.get("location") or ""))
-            if loc:
-                files.append(loc)
+            if isinstance(item, dict):
+                loc = clean(str(item.get("location") or ""))
+                if _host(loc):
+                    files.add(loc)
+        if len(matches) + len(leads) + len(files) * len(matched_ids) > 100000:
+            raise ValueError("Unsupported TOC format expansion")
+        ordered = sorted(files)
         for pid in sorted(matched_ids):
-            for loc in sorted(set(files)):
-                matches.append((pid, loc, sid))
-    return {"entity": entity, "updated": updated, "matches": matches}
+            bucket = matches if len(pid) == 14 else leads
+            bucket.extend((pid, loc, sid) for loc in ordered)
+    return {
+        "entity": str(doc.get("reporting_entity_name") or ""),
+        "updated": str(doc.get("last_updated_on") or ""),
+        "matches": matches,
+        "leads": leads,
+    }
 
 
-def discover_indexes(db, client, folder, limit=25, max_bytes=25_000_000):
-    """Fetch and parse newly discovered TOC/index JSONs from page_review."""
+def quarantine_legacy(db):
+    """Preserve old ambiguous discoveries for audit, outside price evidence."""
+    with db:
+        db.execute("""create table if not exists toc_hold(
+            plan,reference,basis,kind,primary key(plan,reference,basis,kind)) without rowid""")
+        # Early TOC parsing also wrote collapsed IDs to disclosure. Remove
+        # only those backed by a legacy TOC receipt and a legacy route.
+        if db.execute("select 1 from sqlite_master where name='disclosure'").fetchone():
+            db.execute("""create table if not exists toc_disclosure_hold(
+                id,url,sha,sid,primary key(id,url,sha,sid)) without rowid""")
+            db.execute("""insert or ignore into toc_disclosure_hold
+                select d.* from disclosure d where d.sha in (
+                    select sha from attempts where origin='public' and stage='toc'
+                    and sha is not null
+                ) and exists(select 1 from routes r where r.url=d.url and (
+                    (r.basis='discovered index ID' and r.plan=d.id) or
+                    (r.basis='discovered index product' and substr(r.plan,1,10)=d.id)))""")
+            db.execute("""delete from disclosure where (id,url,sha,sid) in
+                (select id,url,sha,sid from toc_disclosure_hold)""")
+        for table, field in (("routes", "url"), ("evidence", "sha")):
+            predicate = "basis in ('discovered index ID','discovered index product')"
+            db.execute(f"""insert or ignore into toc_hold select plan,{field},basis,'{table}'
+                          from {table} where {predicate}""")
+            db.execute(f"delete from {table} where {predicate}")
+
+
+def discover_indexes(db, client, folder, limit=25, max_bytes=25_000_000, session=None):
+    """Fetch reviewed TOCs under the same policy as landing pages."""
+    session = session or PublisherSession(client, db)
     target_plans = {p for (p,) in db.execute("select distinct plan from offering")}
     target_products = {p[:10] for p in target_plans}
-    candidates = [
-        url
-        for (url,) in db.execute(
-            """select distinct r.url from page_review r
-               where r.decision='review file'
-                 and (lower(r.url) like '%.json' or lower(r.url) like '%.json.gz')
-                 and not exists(select 1 from attempts a where a.url=r.url and a.origin='public' and a.stage='toc')
-               order by r.url limit ?""",
-            (limit,),
-        ).fetchall()
-    ]
-    seen_tocs = set(candidates)
-    for url in load_toc_indexes():
+    configured = load_toc_indexes()
+    hosts = {_host(u) for u in PAGES}
+    candidates = []
+    reviewed = db.execute("""select distinct r.url from page_review r
+        where r.decision='review file' and (lower(r.url) like '%.json' or lower(r.url) like '%.json.gz')
+        order by r.url""")
+    for url in chain(configured, (row[0] for row in reviewed)):
         if len(candidates) >= limit:
             break
-        if url in seen_tocs:
+        if (
+            url in candidates
+            or not _host(url)
+            or (url not in configured and _host(url) not in hosts)
+        ):
             continue
-        if db.execute(
-            "select 1 from attempts where url=? and origin='public' and stage='toc'",
-            (url,),
-        ).fetchone():
+        if (
+            url in session.blocked
+            or db.execute(
+                """select 1 from attempts where url=? and origin='public' and stage='toc'
+               union all select 1 from source where url=? limit 1""",
+                (url, url),
+            ).fetchone()
+        ):
             continue
-        seen_tocs.add(url)
         candidates.append(url)
+    db.execute("""create table if not exists toc_lead(
+        id,url,sha,sid,primary key(id,url,sha,sid)) without rowid""")
     found_links = 0
     for url in candidates:
-        then = time.time()
-        status = None
-        error = ""
-        sha = None
-        data = bytearray()
-        try:
-            with client.stream("GET", url) as response:
-                status = response.status_code
-                if status == 200:
-                    for block in response.iter_bytes(65536):
-                        if len(data) + len(block) > max_bytes:
-                            raise ValueError("Unsupported format size")
-                        data.extend(block)
-            if status == 200 and data:
+        events, data, _final_url = session.fetch(url, "toc", max_bytes)
+        event = events[-1]
+        if event[3] == 200 and not event[4]:
+            try:
+                parsed = parse_toc_index(data, target_plans, target_products, max_bytes)
                 sha = hashlib.sha256(data).hexdigest()
-                parsed = parse_toc_index(bytes(data), target_plans, target_products)
                 target = folder / sha
                 if not target.exists():
                     tmp = folder / (sha + ".toc.part")
                     tmp.write_bytes(data)
                     tmp.replace(target)
+                if hashlib.sha256(target.read_bytes()).hexdigest() != sha:
+                    raise ValueError("TOC checksum mismatch")
                 with db:
-                    db.execute(
-                        "insert or ignore into source values(?,?)", (url, sha)
-                    )
+                    db.execute("insert or ignore into source values(?,?)", (url, sha))
                     db.execute(
                         "insert into insurer_index values(?,?,?,?,?)",
                         (url, sha, "", parsed["entity"], parsed["updated"]),
@@ -315,47 +487,34 @@ def discover_indexes(db, client, folder, limit=25, max_bytes=25_000_000):
                             "insert or ignore into disclosure values(?,?,?,?)",
                             (pid, loc, sha, sid),
                         )
-                        if len(pid) == 14:
-                            db.execute(
-                                "insert or ignore into routes values(?,?,?)",
-                                (pid, loc, "discovered index ID"),
-                            )
-                        else:
-                            db.execute(
-                                """insert or ignore into routes
-                                   select distinct plan,?,'discovered index product'
-                                   from offering where substr(plan,1,10)=?""",
-                                (loc, pid),
-                            )
-                        found_links += 1
-        except (httpx.HTTPError, ValueError, TimeoutError, OSError) as exc:
-            error = f"{type(exc).__name__} {exc}"[:180]
-        reason = category(status, error)
+                        db.execute(
+                            "insert or ignore into routes values(?,?,?)",
+                            (pid, loc, "individual base TOC lead"),
+                        )
+                    db.executemany(
+                        "insert or ignore into toc_lead values(?,?,?,?)",
+                        ((pid, loc, sha, sid) for pid, loc, sid in parsed["leads"]),
+                    )
+                event[6] = sha
+                found_links += len(parsed["matches"])
+                if not parsed["matches"]:
+                    event[4] = "insufficient matching evidence"
+            except (
+                ValueError,
+                TypeError,
+                RecursionError,
+                EOFError,
+                OSError,
+                zlib.error,
+            ) as exc:
+                event[5] = f"TOC JSON format {type(exc).__name__} {exc}"[:180]
+                event[4] = category(event[3], event[5])
         with db:
-            db.execute(
-                "insert into attempts values('public',?,?,?,?,?,?,?,?,?,?)",
-                (
-                    time.time_ns(),
-                    url,
-                    "toc",
-                    then,
-                    status,
-                    reason,
-                    error,
-                    sha,
-                    len(data),
-                    time.time() - then,
-                ),
-            )
-    with db:
-        db.execute("""
-            insert or ignore into evidence
-            select distinct r.plan, s.sha, r.basis
-            from routes r
-            join source s on s.url = r.url
-            join asset a on a.sha = s.sha
-            where r.basis like 'discovered index%'
-        """)
+            for entry in events:
+                db.execute(
+                    "insert into attempts values('public',?,?,?,?,?,?,?,?,?,?)",
+                    (time.time_ns(), *entry),
+                )
     return {"checked_tocs": len(candidates), "discovered_links": found_links}
 
 
@@ -364,9 +523,12 @@ def discover(db, include_leads=False, fetch_indexes=False, max_pages=50):
     db.execute(
         "create table if not exists outbound(parent,url,sha,primary key(parent,url,sha)) without rowid"
     )
+    reviewed_hosts = {_host(u) for u in PAGES}
     allowed = set(PAGES)
     candidates = []
     seen = set()
+    if db.execute("select 1 from sqlite_master where name='cached_page'").fetchone():
+        seen.update(url for url, in db.execute("select url from cached_page"))
     for url, _score in db.execute(
         """select url,sum(potential) from lead join gap using(plan) group by url order by 2 desc"""
     ):
@@ -376,7 +538,7 @@ def discover(db, include_leads=False, fetch_indexes=False, max_pages=50):
             continue
         if include_leads:
             cleaned = clean(url)
-            if not cleaned or not cleaned.startswith("https://"):
+            if not _host(cleaned) or _host(cleaned) not in reviewed_hosts:
                 continue
             allowed.add(cleaned)
             url = cleaned
@@ -411,8 +573,10 @@ def discover(db, include_leads=False, fetch_indexes=False, max_pages=50):
         ) as client,
         ThreadPoolExecutor(max_workers=6) as pool,
     ):
+        session = PublisherSession(client, db)
         pending = {
-            pool.submit(page, url, client, folder, allowed): url for url in candidates
+            pool.submit(page, url, client, folder, allowed, session=session): url
+            for url in candidates
         }
         for future in as_completed(pending):
             url = pending[future]
@@ -433,7 +597,7 @@ def discover(db, include_leads=False, fetch_indexes=False, max_pages=50):
             print(urlsplit(url).hostname, events[-1][4], len(links), flush=True)
         if fetch_indexes:
             replay(db)
-            toc_stats = discover_indexes(db, client, folder)
+            toc_stats = discover_indexes(db, client, folder, session=session)
             print("TOC discovery", toc_stats, flush=True)
 
 

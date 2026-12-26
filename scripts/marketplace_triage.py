@@ -5,8 +5,8 @@ import csv
 import gzip
 import json
 import re
-import sqlite3
 import time
+import zipfile
 from compression import zstd
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
@@ -19,16 +19,10 @@ NEGOTIATED_DOLLAR_RE = re.compile(
 NON_DOLLAR_RE = re.compile(
     rb'"negotiated_type"\s*:\s*"(?:percentage|per diem|derived)"', re.IGNORECASE
 )
-PROFESSIONAL_RE = re.compile(
-    rb'"billing_class"\s*:\s*"professional"', re.IGNORECASE
-)
-INSTITUTIONAL_RE = re.compile(
-    rb'"billing_class"\s*:\s*"institutional"', re.IGNORECASE
-)
+PROFESSIONAL_RE = re.compile(rb'"billing_class"\s*:\s*"professional"', re.IGNORECASE)
+INSTITUTIONAL_RE = re.compile(rb'"billing_class"\s*:\s*"institutional"', re.IGNORECASE)
 TYPED_NPI_RE = re.compile(rb'"tin"\s*:\s*\{[^{}]*"type"\s*:\s*"npi"', re.IGNORECASE)
-CPT_HCPCS_RE = re.compile(
-    rb'"billing_code_type"\s*:\s*"(?:CPT|HCPCS)"', re.IGNORECASE
-)
+CPT_HCPCS_RE = re.compile(rb'"billing_code_type"\s*:\s*"(?:CPT|HCPCS)"', re.IGNORECASE)
 OTHER_CODE_TYPE_RE = re.compile(
     rb'"billing_code_type"\s*:\s*"(MS-DRG|RC|NDC|CDT|ICD|LOCAL|APC|DRG|CSTM-ALL)"',
     re.IGNORECASE,
@@ -44,19 +38,41 @@ def sample_failure_pattern(path, max_bytes=262144):
     start = time.monotonic()
     p = Path(path)
     try:
-        reader = {".gz": gzip.open, ".zst": zstd.open}.get(p.suffix.lower(), open)
-        with reader(p, "rb") as stream:
-            data = stream.read(max_bytes)
+        with p.open("rb") as source:
+            magic = source.read(4)
+        if magic.startswith(b"PK"):
+            # Never extract archives to disk. Ambiguous containers need member review.
+            with zipfile.ZipFile(p) as archive:
+                members = [m for m in archive.infolist() if not m.is_dir()]
+                if len(members) != 1 or members[0].flag_bits & 1:
+                    return "archive_needs_review", {}, time.monotonic() - start
+                with archive.open(members[0]) as stream:
+                    data = stream.read(max_bytes)
+        else:
+            reader = (
+                gzip.open
+                if magic.startswith(bytes.fromhex("1f8b"))
+                else (zstd.open if magic == bytes.fromhex("28b52ffd") else open)
+            )
+            with reader(p, "rb") as stream:
+                data = stream.read(max_bytes)
     except FileNotFoundError:
         return "missing_file", {}, time.monotonic() - start
-    except (OSError, EOFError, ValueError, zstd.ZstdError) as exc:
+    except (
+        OSError,
+        EOFError,
+        ValueError,
+        zipfile.BadZipFile,
+        RuntimeError,
+        zstd.ZstdError,
+    ) as exc:
         return (
             "invalid_json_or_corrupt",
             {"error": str(exc)[:120]},
             time.monotonic() - start,
         )
 
-    stripped = data.lstrip()
+    stripped = data.removeprefix(bytes.fromhex("efbbbf")).lstrip()
     if not stripped:
         return "empty_payload", {}, time.monotonic() - start
     if stripped[:1] == b"<" or b"<html" in stripped[:512].lower():
@@ -76,7 +92,7 @@ def sample_failure_pattern(path, max_bytes=262144):
     )
     years = sorted({int(y) for y in EXPIRATION_YEAR_RE.findall(data)})
     rate_vals = [float(v) for v in RATE_VALUE_RE.findall(data)]
-    has_zero_only = bool(rate_vals) and all(v < 0.20 for v in rate_vals)
+    has_zero_only = bool(rate_vals) and all(v == 0 for v in rate_vals)
     pr_header_ids = set(PR_GROUP_ID_RE.findall(data))
     rate_ref_ids = set()
     for block in RATE_REF_BLOCK_RE.findall(data):
@@ -134,6 +150,16 @@ def triage_backlog(db, limit=500, max_workers=6, out_dir=None):
             at
         );
     """)
+    with db:
+        db.execute("create table if not exists triage_migration(name text primary key)")
+        if db.execute(
+            "insert or ignore into triage_migration values('bom_v1')"
+        ).rowcount:
+            db.execute("""create table if not exists triage_prior_prefix as
+                select * from triage_probe where pattern='invalid_json_or_corrupt' and details='{}'""")
+            db.execute(
+                "delete from triage_probe where sha in (select sha from triage_prior_prefix)"
+            )
     has_repair = bool(
         db.execute(
             "select 1 from sqlite_master where type='table' and name='repair'"
@@ -168,7 +194,7 @@ def triage_backlog(db, limit=500, max_workers=6, out_dir=None):
 
     probed = 0
     if jobs:
-        with ThreadPoolExecutor(max_workers=max(1, max_workers)) as pool:
+        with ThreadPoolExecutor(max_workers=min(6, max(1, max_workers))) as pool:
             futures = {
                 pool.submit(sample_failure_pattern, path): (sha, finding)
                 for sha, finding, path in jobs
@@ -178,7 +204,13 @@ def triage_backlog(db, limit=500, max_workers=6, out_dir=None):
                 pattern, details, elapsed = future.result()
                 db.execute(
                     "insert or replace into triage_probe values(?,?,?,?,?,datetime('now'))",
-                    (sha, finding, pattern, json.dumps(details, sort_keys=True), elapsed),
+                    (
+                        sha,
+                        finding,
+                        pattern,
+                        json.dumps(details, sort_keys=True),
+                        elapsed,
+                    ),
                 )
                 probed += 1
                 if probed % 100 == 0:
@@ -260,17 +292,39 @@ def main():
     parser.add_argument("--out-dir", type=Path)
     args = parser.parse_args()
     db_path = args.inventory_db or (DEST / "inventory.sqlite")
-    db = open_db(db_path)
-    try:
-        result = triage_backlog(
-            db,
-            limit=args.limit,
-            max_workers=args.workers,
-            out_dir=args.out_dir or db_path.parent,
-        )
-        print(json.dumps(result, indent=2), flush=True)
-    finally:
-        db.close()
+    from scripts.marketplace_discovery import REVIEW
+    from scripts.wa_storage import data_directory, reservation
+
+    if (
+        not REVIEW
+        or db_path != DEST / "inventory.sqlite"
+        or args.out_dir not in (None, DEST)
+    ):
+        parser.error("Use BP_REVIEW on a fresh private fork")
+    with reservation(1_000_000_000):
+        data_directory(DEST)
+        parent = json.loads((DEST / "parent.json").read_bytes())
+        if (
+            parent["generated_at"]
+            != json.loads((DEST / "progress.json").read_bytes())["generated_at"]
+        ):
+            parser.error("Cannot modify completed review")
+        from scripts.marketplace_resume import checkpoint
+
+        db = open_db(db_path)
+        if checkpoint(db, DEST)[0]["generated_at"] != parent["generated_at"]:
+            db.close()
+            parser.error("Use a fresh fork")
+        try:
+            result = triage_backlog(
+                db,
+                limit=args.limit,
+                max_workers=args.workers,
+                out_dir=args.out_dir or db_path.parent,
+            )
+            print(json.dumps(result, indent=2), flush=True)
+        finally:
+            db.close()
 
 
 if __name__ == "__main__":

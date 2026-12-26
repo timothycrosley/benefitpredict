@@ -7,6 +7,7 @@ import re
 import subprocess
 import xml.etree.ElementTree as ET
 from collections import defaultdict
+from decimal import Decimal
 from itertools import pairwise
 from pathlib import Path
 
@@ -149,12 +150,19 @@ def matrix(path, key, parts, county, prices):
         ]
         assert columns
         for x, y, w in items:
-            if (
-                y < positions[0][0] - 0.2
-                or x < columns[0][0] - 1
-                or not re.fullmatch(r"\$[\d,]+\.\d\d|#{3,}", w)
-            ):
+            if y < positions[0][0] - 0.2 or x < columns[0][0] - 1:
                 continue
+            if not re.fullmatch(r"\$[\d,]+\.\d\d|#{3,}", w):
+                # The final Perry column uses plain numbers and drops trailing
+                # zeroes. Require both the exact header and a matching age rate.
+                right, label = max(columns)
+                if not (
+                    (key, page) in {("highmark", 144), ("upmchn", 70)}
+                    and label == "perry"
+                    and 0 <= x - right <= 6
+                    and re.fullmatch(r"[0-9]{3,4}\.[0-9]{1,2}", w)
+                ):
+                    continue
             yy, pid = min(positions, key=lambda v: abs(v[0] - y))
             if pid not in plans:
                 continue
@@ -175,9 +183,9 @@ def matrix(path, key, parts, county, prices):
             if w.startswith("#"):
                 assert key == "caac"
             else:
-                assert abs(band[7] - int(w[1:].replace(",", "").replace(".", ""))) <= (
-                    2 if key == "oscar" else 0
-                )
+                assert abs(
+                    band[7] - int(Decimal(w.removeprefix("$").replace(",", "")) * 100)
+                ) <= (2 if key == "oscar" else 0)
             yield plans[pid], fips, area, band, page
     assert set(plans) == {pid for pid, _ in seen}
     assert {(pid, area) for pid, area in prices if pid in plans} == available
@@ -454,7 +462,7 @@ def publish(cache, out=US / "data/PA27"):
     if remaining_ibx:
         raise ValueError(remaining_ibx)
     assert data.keys() == counties.keys()
-    assert sum(map(len, data.values())) == 3842
+    assert sum(map(len, data.values())) == 3878
     assert len({p["id"] for rows in data.values() for p in rows}) == 326
     out.mkdir(exist_ok=True, parents=True)
     for fips, rows in data.items():

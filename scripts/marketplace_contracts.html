@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';base-uri 'none';form-action 'none'">
+<title>BenefitPredict · Historical contract terms</title>
+<style>
+:root{--ink:#123d40;--muted:#476463;--teal:#006452;--line:#c9d8d3;--mint:#e3f2ec;--paper:#f6f7f3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:1rem/1.5 system-ui,sans-serif}
+main{max-width:72rem;margin:auto;padding:1.3rem clamp(1rem,4vw,3rem) 3rem}
+header,.spread,.brand,.lead{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.75rem}
+header{border-bottom:1px solid var(--line);padding-bottom:1.1rem}
+.brand{font-size:1.17rem;font-weight:720;letter-spacing:-.035em;gap:.55rem}
+header small{color:var(--muted);font-weight:550;font-size:.875rem}
+h1,h2,h3,p{margin:0}
+h1{font:normal clamp(2rem,5vw,3.35rem)/1.1 Georgia,serif;letter-spacing:-.035em;margin:1.7rem 0 .65rem}
+p{max-width:75ch;color:var(--muted);text-wrap:pretty}
+h2{font-size:1.25rem;line-height:1.3;letter-spacing:-.015em}
+button,select{font:inherit;background:white;color:var(--ink);border:1px solid #859e98;border-radius:.45rem;cursor:pointer;min-height:2.8rem}
+button{font-size:.9rem;padding:.5rem .95rem;font-weight:650;color:var(--teal)}
+button:hover,select:hover{border-color:var(--teal);background:#f1f9f6}
+:focus-visible{outline:3px solid #137f70;outline-offset:3px}
+select{padding:.5rem .6rem;display:block;width:100%;font-size:1rem;font-weight:500;margin-top:.3rem;text-overflow:ellipsis}
+label{display:block;font-weight:630;font-size:.875rem;min-width:0}
+[hidden]{display:none!important}
+.picker{display:grid;grid-template-columns:1fr 1.35fr 1fr 1.6fr 1fr;gap:1rem;margin-top:.9rem}
+#controls{margin:1.7rem 0 1.2rem;border-top:1px solid var(--line);padding-top:1.2rem}
+.refine{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:1rem;border-top:1px solid var(--line);padding-top:1rem;margin-top:1.15rem}
+.lead{background:var(--ink);color:white;border-radius:.8rem .8rem 0 0;padding:1.2rem 1.35rem;gap:1rem 2.25rem;justify-content:flex-start}
+.lead div{min-width:0;overflow-wrap:anywhere}
+.lead small{display:block;color:#c8e6df;font-size:.85rem}
+.lead strong{display:block;font-size:1.16rem;font-weight:610;line-height:1.25;margin-top:.28rem}
+.lead .amount{font:normal 2.05rem/1.12 Georgia,serif;font-variant-numeric:lining-nums tabular-nums}
+#status{font-size:.91rem;font-weight:560;padding:1rem 0}
+#results{background:white;border:1px solid var(--line);border-top:none;border-radius:0 0 .8rem .8rem;overflow:hidden}
+article{padding:1.12rem 1.35rem}
+article+article{border-top:1px solid var(--line)}
+article h3{display:flex;align-items:center;flex-wrap:wrap;gap:.45rem;font-size:1rem;font-weight:620}
+dl{display:grid;margin:.65rem 0 0;grid-template-columns:1.1fr 1fr 1.9fr 1fr;gap:.7rem 1rem}
+dl div{min-width:0}
+dt{font-size:.79rem;color:var(--muted);font-weight:600}
+dd{margin:.16rem 0 0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.price{font-size:1.3rem;font-weight:680;line-height:1.22;color:var(--teal)}
+.tag{display:inline-block;border-radius:.35rem;font-weight:600;font-size:.8rem;padding:.14rem .45rem;background:var(--mint);color:var(--teal)}
+.terms{color:var(--muted);font-size:.9rem;margin-top:1rem}
+details{border-top:1px solid var(--line);margin-top:1.5rem}
+summary{cursor:pointer;padding:.9rem 0;color:var(--teal);font-weight:650}
+details dl{display:block;font-size:.92rem;margin-top:0}
+details div{margin-bottom:.8rem}
+code{font-family:ui-monospace,monospace;font-size:.85rem}
+@media(max-width:54rem){
+.picker,dl{grid-template-columns:repeat(2,minmax(0,1fr))}
+.lead,article{padding:1rem}
+}
+@media(max-width:32rem){
+.refine{grid-template-columns:minmax(0,1fr);gap:.7rem}
+.picker{grid-template-columns: minmax(0,1fr) minmax(0,1.5fr);gap:.7rem}
+.picker label:nth-child(n+3){grid-column:1/-1}
+#controls{margin-top:1.1rem;padding-top:.8rem}
+h1{margin-top:1.1rem}
+.lead{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.9rem}
+.lead .amount{font-size:1.6rem}
+header{gap:.3rem}
+}
+@media print{body{background:white}button{display:none}.lead,.lead small{background:white;color:black}article{break-inside:avoid}}
+</style></head>
+<body><main>
+<header>
+<div class="brand"><svg aria-hidden="true" width="29" height="29" viewBox="0 0 32 32" fill="none">
+<rect width="32" height="32" rx="8" fill="#006452"/>
+<path d="M7 16h6l3-7 3 14 3-7h3" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>BenefitPredict</div>
+<small>Private review · Offline</small>
+</header>
+<h1>Historical contract terms</h1>
+<p>Compare professional rates reported for the same service. All plan and county links are inferred. Alternative rates may not apply to the selected plan. They do not confirm network participation, clinical eligibility, or what a patient would pay.</p>
+<noscript>Enable JavaScript to view the local disclosure records.</noscript>
+<section id="controls" aria-labelledby="choose" hidden>
+<div class="spread"><h2 id="choose">Choose a listing</h2><button id="reset" type="button">Reset selection</button></div>
+<div class="picker">
+<label>State<select id="state"></select></label>
+<label>Panel<select id="panel"></select></label>
+<label>County FIPS<select id="county"></select></label>
+<label>Plan ID<select id="plan"></select></label>
+<label>Billing code<select id="code"></select></label>
+</div>
+<div class="refine">
+<label>Scope · Role and place of service<select id="scope"></select></label>
+<label>Modifier set<select id="modifier"></select></label>
+</div>
+</section>
+<p id="status" role="status" aria-atomic="true">Opening the offline data…</p>
+<section id="comparison" aria-label="Observed contract terms" hidden>
+<div class="lead">
+<div><small>Unmodified reference</small><strong id="anchor" class="amount"></strong></div>
+<div><small>Role</small><strong id="role"></strong></div>
+<div><small>Selected POS</small><strong id="place"></strong></div>
+<div><small>Disclosure date</small><strong id="date"></strong></div>
+</div>
+<div id="results"></div>
+<p class="terms">Each row preserves one disclosed term. The reference amount applies only to the original unmodified observation. Other amounts may have different conditions. A modifier can change billing requirements. Do not add or average these rates.</p>
+<details><summary>How to read this comparison</summary>
+<p>Each scope keeps one role, place of service (POS), and anonymous billing relationship together. Compare amounts within that scope. Group numbers restart in each scope. They do not establish separate organizations or contracts.</p>
+<p class="terms">The selected POS is one place under review. Each row shows the full list of places and the setting as disclosed. An unspecified expiration date does not guarantee a rate still applies.</p></details>
+<details id="source"><summary>Source and provenance</summary>
+<dl>
+<div><dt>Network key</dt><dd id="network"></dd></div>
+<div><dt>Published source address</dt><dd id="url"></dd></div>
+<div><dt>Source SHA-256</dt><dd><code id="sha"></code></dd></div>
+</dl>
+</details>
+</section>
+</main>
+<script>
+'use strict';
+const get = id => document.getElementById(id);
+const usd = new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
+const money = cents => Number.isSafeInteger(cents) && cents>0 ? usd.format(cents/100) : 'Unavailable';
+const role = value => String(value).replaceAll('_',' ').replace(/^./,s=>s.toUpperCase());
+const formatList = text => text ? text.split(',').join(', ') : 'Unspecified';
+const entry = (tag,text) => {
+  const node=document.createElement(tag);
+  node.textContent=text;
+  return node;
+};
+const filters=['county','plan','code','scope','modifier'];
+let panels=[], current=null, active=null, request=null;
+
+async function decode(payload,signal) {
+  let offset=0;
+  const bytes = new ReadableStream({
+    pull(controller) {
+      signal.throwIfAborted();
+      if (offset>=payload.length) { controller.close(); return; }
+      const chunk=atob(payload.slice(offset,offset+65536));
+      offset+=65536;
+      const buf=new Uint8Array(chunk.length);
+      for (let i=0;i<chunk.length;i++) buf[i]=chunk.charCodeAt(i);
+      controller.enqueue(buf);
+    }
+  });
+  const result=await new Response(bytes.pipeThrough(new DecompressionStream('gzip'),{signal})).json();
+  signal.throwIfAborted();
+  return result;
+}
+
+function options(id,items,preferred) {
+  const select=get(id), fragment=document.createDocumentFragment();
+  for(const [key,label] of items) fragment.append(new Option(label,String(key)));
+  select.replaceChildren(fragment);
+  if(!items.length) throw new Error('Missing options');
+  select.disabled=false;
+  if(preferred!==undefined && items.some(([v])=>v===preferred)) select.value=String(preferred);
+}
+function keys(id,source,preferred) {
+  options(id,Object.keys(source).sort().map(v=>[v,v]),preferred);
+}
+
+function termRow(scope,term,number) {
+  const [group,mod,cents,expiry,places,setting]=term;
+  const row=document.createElement('article');
+  const title=entry('h3','Term '+number+' · Group '+group);
+  if(mod) {
+    const tag=entry('span','Modifier required');
+    tag.className='tag';
+    title.append(tag);
+  } else if(group===scope.group) {
+    const tag=entry('span', cents===scope.anchor ? 'Reference amount' : 'Reference group');
+    tag.className='tag';
+    title.append(tag);
+  }
+  const list=document.createElement('dl');
+  for(const [label,value] of [
+    ['Disclosed rate',money(cents)],
+    ['Modifiers',mod ? formatList(mod) : 'None'],
+    ['Setting and POS',(setting==='both' ? 'Inpatient and outpatient' : setting ? role(setting) : 'Unspecified')+' · '+formatList(places)],
+    ['Expires',expiry && expiry!=='9999-12-31' ? expiry : 'Unspecified']
+  ]) {
+    const pair=document.createElement('div'), amount=entry('dd',value);
+    if(label==='Disclosed rate') amount.className='price';
+    pair.append(entry('dt',label),amount);
+    list.append(pair);
+  }
+  row.append(title,list);
+  return row;
+}
+function render(start) {
+  let source=current.listings;
+  for(let i=0;i<3;i++) {
+    const id=filters[i];
+    if(i>=start) keys(id,source,id==='code' ? '99213' : undefined);
+    source=source[get(id).value];
+  }
+  if(start<=3) {
+    options('scope',source.map((index,i)=>{
+      const s=current.scopes[index];
+      return [i,'Scope '+(i+1)+' · '+role(s.role)+' · POS '+s.pos+' · '+money(s.anchor)];
+    }));
+  }
+  const selected=current.scopes[source[Number(get('scope').value)]];
+  if(!selected.terms.length) throw new Error('No terms');
+  if(start<=4) {
+    const sets=[...new Set(selected.terms.map(term=>term[1]))].sort();
+    options('modifier',[['*','All terms'],...sets.map(m=>[m,m ? 'Modifier '+formatList(m) : 'No modifier'])],'');
+  }
+  const filter=get('modifier').value;
+  const fragment=document.createDocumentFragment();
+  let count=0;
+  selected.terms.forEach((term,i)=>{
+    if(filter!=='*' && filter!==term[1]) return;
+    fragment.append(termRow(selected,term,i+1));
+    count++;
+  });
+  get('results').replaceChildren(fragment);
+  get('anchor').parentElement.hidden=!!filter && filter!=='*';
+  get('anchor').textContent=money(selected.anchor);
+  get('place').textContent=selected.pos;
+  get('role').textContent=role(selected.role);
+  get('date').textContent=active.snapshot;
+  for(const id of ['network','url','sha']) get(id).textContent=active[id]||'Unavailable';
+  get('comparison').hidden=false;
+  get('status').textContent='Scope '+(Number(get('scope').value)+1)+' of '+source.length+
+    ' · Showing '+count+' of '+selected.terms.length+(selected.terms.length===1?' term':' terms')+
+    ' for code '+get('code').value;
+}
+
+function clear() {
+  current=null;
+  active=null;
+  get('comparison').hidden=true;
+  get('source').open=false;
+  get('results').replaceChildren();
+  for(const id of filters) {
+    get(id).replaceChildren();
+    get(id).disabled=true;
+  }
+}
+function fail() {
+  clear();
+  get('status').textContent='These terms could not be opened. Try another panel or check the local data file.';
+}
+async function selectPanel() {
+  request?.abort();
+  const controller=new AbortController();
+  request=controller;
+  clear();
+  get('status').textContent='Opening selected panel…';
+  try {
+    const meta=panels[Number(get('panel').value)];
+    const data=await decode(meta.data,controller.signal);
+    if(controller!==request) return;
+    current=data;
+    active=meta;
+    render(0);
+  } catch {
+    if(controller===request) fail();
+  }
+}
+function selectState() {
+  options('panel',panels.flatMap((p,i)=>p.state===get('state').value ? [[i,p.panel]] : []));
+  selectPanel();
+}
+function reset() {
+  options('state',[...new Set(panels.map(p=>p.state))].sort().map(s=>[s,s]));
+  get('controls').hidden=false;
+  selectState();
+}
+get('state').onchange=selectState;
+get('panel').onchange=selectPanel;
+get('reset').onclick=reset;
+filters.forEach((id,i)=>{
+  get(id).onchange=()=>{
+    if(!current) return;
+    try { render(i+1); } catch { fail(); }
+  };
+});
+async function init() {
+  if(typeof DecompressionStream==='undefined') {
+    get('status').textContent='Open this file in a modern browser with gzip support.';
+    return;
+  }
+  try {
+    const manifest=await decode("__PAYLOAD__",new AbortController().signal);
+    if(!manifest.panels.length) {
+      get('status').textContent='No disclosure panels are available in this file.';
+      return;
+    }
+    panels=manifest.panels;
+    reset();
+  } catch {
+    get('status').textContent='The panel list could not be opened. Check the local data file.';
+  }
+}
+init();
+</script>
+</body>
+</html>

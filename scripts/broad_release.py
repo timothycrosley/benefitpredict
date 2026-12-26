@@ -62,7 +62,18 @@ def load_sources(db, state, counts, scan):
     active = sorted(h for h, n in counts.items() if n)
     if not active:
         return False
-    dirs = [RESULTS / h for h in active]
+    return load_units(db, state, counts, scan, [RESULTS / h for h in active])
+
+
+def load_units(db, state, counts, scan, dirs, *, prepare_labels=None):
+    """Use the same source-local roster and billing checks for private candidates."""
+    q = db.execute
+    active = [d.name for d in dirs]
+    require(
+        len(active) == len(set(active))
+        and set(active) == {h for h, n in counts.items() if n},
+        "incomplete screening inputs",
+    )
     q(
         """create temp table raw as select id,county,org,practice,city,size,split_part(filename,'/',-2) digest
         from read_json(?,filename=true,format='newline_delimited',columns={id:'INTEGER',county:'VARCHAR',
@@ -76,6 +87,8 @@ def load_sources(db, state, counts, scan):
              (digest=? and county in (from unnest(?)))""",
             [KAISER_SC, SOUTH_CA, KAISER_NC, [*SOUTH_CA, "06107"]],
         )
+    if prepare_labels is not None:
+        prepare_labels(db)
     practice_labels(db, scan)
     # Keep string identifiers in small dimensions. A file may map to multiple
     # approved networks. Never join two files' internal provider numbers.

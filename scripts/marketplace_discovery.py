@@ -474,6 +474,76 @@ def corroboration(db, folder, links):
         )
 
 
+def replay_key(args):
+    # Reuse only an identical, completed, private replay with the same gates.
+    import hashlib
+
+    from scripts.marketplace_registry import load_rules
+
+    signature = hashlib.sha256()
+    for path in sorted(Path(__file__).parent.glob("*.py")):
+        signature.update(path.name.encode())
+        signature.update(hashlib.sha256(path.read_bytes()).digest())
+    signature.update(load_rules(args.rules)["sha256"].encode())
+    invocation = {
+        k: v
+        for k, v in vars(args).items()
+        if k
+        not in {
+            "incremental",
+            "workers",
+            "limit",
+            "triage_limit",
+            "public_pages",
+            "discover_leads",
+        }
+    }
+    signature.update(json.dumps(invocation, default=str, sort_keys=True).encode())
+
+    # Snapshot package contents by file identity and change time. Revalidate
+    # through the full importers if any package member or manifest changes.
+    def pin(value):
+        if isinstance(value, (list, tuple)):
+            for item in value:
+                pin(item)
+        elif isinstance(value, (str, Path)):
+            value = Path(value)
+            members = sorted(value.rglob("*")) if value.is_dir() else [value]
+            for path in members:
+                st = path.stat()
+                signature.update(
+                    json.dumps(
+                        [str(path), st.st_dev, st.st_ino, st.st_size, st.st_ctime_ns]
+                    ).encode()
+                )
+
+    for field, value in invocation.items():
+        if field == "market":
+            for _, folder in value or []:
+                pin(folder)
+        elif field == "build":
+            for rel in ("repair19/repairs.csv", "resolve19/files.csv"):
+                pin(value / rel)
+        else:
+            pin(value)
+    return signature.hexdigest()
+
+
+def start_review(db, directory):
+    """An interrupted candidate can never look like its completed parent."""
+    from scripts.marketplace_resume import checkpoint
+
+    report, inputs = checkpoint(db, directory)
+    parent = json.loads((directory / "parent.json").read_bytes())
+    if parent["generated_at"] != report["generated_at"]:
+        raise ValueError("Use an untouched fork")
+    with db:
+        db.execute(
+            "replace into imported values('review_nonce',?)", (os.urandom(16).hex(),)
+        )
+    return inputs
+
+
 def main():
     p = argparse.ArgumentParser()
     for arg in ("report", "inventory", "build"):
@@ -532,26 +602,43 @@ def main():
         (args.participation / "manifest.json").read_bytes()
     ):
         raise ValueError("Screened replay requires an isolated candidate backup")
+    if (
+        args.incremental or args.public_pages or args.triage_limit or args.rules
+    ) and not REVIEW:
+        p.error("Use a fresh private review fork for accelerated discovery")
     with reservation(12_000_000_000):
+        if REVIEW:
+            parent = json.loads((DEST / "parent.json").read_bytes())
+            current = json.loads((DEST / "progress.json").read_bytes())
+            if parent["generated_at"] != current["generated_at"]:
+                raise ValueError("Cannot write to a completed checkpoint")
         db = open_db(data_directory(DEST) / "inventory.sqlite")
+        import hashlib
+
         from scripts import marketplace_rate_overlap as overlap
         from scripts.marketplace_registry import apply_registry
 
+        key = replay_key(args)
+        inputs = start_review(db, DEST) if REVIEW else {}
         can_skip_replays = (
             args.incremental
             and args.resume
-            and bool(
-                db.execute(
-                    "select 1 from sqlite_master where type='table' and name='canonical_offering'"
-                ).fetchone()
-            )
-            and bool(
-                db.execute(
-                    "select 1 from imported where name='score' and version=?",
-                    (str(args.report),),
-                ).fetchone()
-            )
+            and not args.public_pages
+            and inputs.get("validated_replay") == key
+            and "regional_proof" in inputs
+            and db.execute(
+                "select 1 from sqlite_master where type='view' and name='canonical_offering'"
+            ).fetchone()
+            is not None
         )
+        print("Replay mode:", "incremental" if can_skip_replays else "full", flush=True)
+        if can_skip_replays:
+            db.execute(
+                "create temp table regional_verified as select * from regional_proof"
+            )
+            db.execute(
+                "create unique index regional_replay on regional_verified(plan,county,network,sha)"
+            )
         if not can_skip_replays:
             snapshot(
                 db,
@@ -671,7 +758,9 @@ def main():
             with db:
                 refresh_aliases(db)
                 joint(db, args.ga_discovery)
-            from scripts.marketplace_library_receipts import inventory as library_receipts
+            from scripts.marketplace_library_receipts import (
+                inventory as library_receipts,
+            )
             from scripts.marketplace_me_exchange import apply as me_exchange
             from scripts.marketplace_premium_libraries import apply as libraries
             from scripts.marketplace_premium_libraries import limited
@@ -684,7 +773,9 @@ def main():
             if extra:
                 with db:
                     supplements(db, extra)
-            from scripts.marketplace_library_receipts import additional as extra_receipts
+            from scripts.marketplace_library_receipts import (
+                additional as extra_receipts,
+            )
 
             with db:
                 extra_receipts(db, storage_root)
@@ -694,7 +785,9 @@ def main():
                 history(db)
                 seed(db, args.build)
             with db:
-                db.execute("create table if not exists repair(sha primary key, decision)")
+                db.execute(
+                    "create table if not exists repair(sha primary key, decision)"
+                )
                 db.executemany(
                     "replace into repair values(?,?)",
                     (
@@ -715,7 +808,9 @@ def main():
                         for r in records(args.build / "resolve19/files.csv")
                     ),
                 )
-        from scripts.marketplace_pages import replay
+        from scripts.marketplace_pages import quarantine_legacy, replay
+
+        quarantine_legacy(db)
         from scripts.marketplace_workers import backlog, rank, report, work
 
         replay(db)
@@ -729,7 +824,9 @@ def main():
 
             alabama(db, args.al_admissions)
             if args.links:
-                from scripts.marketplace_maternity_bind import apply as include_tn_maternity
+                from scripts.marketplace_maternity_bind import (
+                    apply as include_tn_maternity,
+                )
 
                 include_tn_maternity(db)
                 from scripts.marketplace_maternity_ok import apply_ok
@@ -741,10 +838,14 @@ def main():
             from scripts.marketplace_va_sentara import apply as sentara
 
             sentara(db)
-            from scripts.marketplace_va_anthem_benefits import apply as include_va_anthem
+            from scripts.marketplace_va_anthem_benefits import (
+                apply as include_va_anthem,
+            )
 
             include_va_anthem(db)
-            from scripts.marketplace_va_kaiser_benefits import apply as include_va_kaiser
+            from scripts.marketplace_va_kaiser_benefits import (
+                apply as include_va_kaiser,
+            )
 
             include_va_kaiser(db)
             if REVIEW:
@@ -765,10 +866,30 @@ def main():
                 from scripts.marketplace_variant_only import apply as hold_nonstandard
 
                 hold_nonstandard(db)
+        regional_hash = hashlib.sha256()
+        for row in db.execute(
+            "select plan,county,network,sha from regional_verified order by 1,2,3,4"
+        ):
+            regional_hash.update(json.dumps(row).encode())
+        if can_skip_replays and regional_hash.hexdigest() != inputs.get(
+            "regional_proof"
+        ):
+            raise ValueError("Changed regional evidence")
         apply_registry(db, args.rules)
+        if not can_skip_replays:
+            db.execute("drop table if exists regional_proof")
+            db.execute("create table regional_proof as select * from regional_verified")
+            db.execute(
+                "replace into imported values('regional_proof',?)",
+                (regional_hash.hexdigest(),),
+            )
+        db.execute("replace into imported values('validated_replay',?)", (key,))
         rank(db)
         backlog(db)
         if args.public_pages:
+            from scripts.marketplace_cached_pages import replay_cached
+
+            print("Retained pages", replay_cached(db, args.build), flush=True)
             from concurrent.futures import ThreadPoolExecutor
 
             from scripts.marketplace_pages import discover
@@ -803,6 +924,8 @@ def main():
             from scripts.marketplace_billing_leads import run
 
             run(args.billing_ranges, db)
+        if replay_key(args) != key:
+            raise ValueError("Replay inputs changed during processing")
         report(db, stats)
         db.close()
 

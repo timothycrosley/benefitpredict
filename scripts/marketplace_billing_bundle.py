@@ -4,9 +4,9 @@ import argparse
 import json
 import shutil
 import sqlite3
-import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack, closing
 from pathlib import Path
 
 import duckdb
@@ -179,7 +179,7 @@ def build(job):
             """create temp table routes as with known as (
           select distinct network from original_prices where sources=[?])
           select distinct county,network from original_plans semi join known using(network)
-          qualify bool_and(plan_id in (from unnest(?)) and evidence in ('exact','exact disclosure ID, inferred network continuity'))
+          qualify bool_and(coalesce(plan_id in (from unnest(?)) and evidence in ('exact','exact disclosure ID, inferred network continuity'),false))
           over(partition by network)""",
             [route["digest"], route["plans"]],
         )
@@ -274,178 +274,247 @@ def build(job):
         return state, receipt
 
 
-def reconcile_batch(batch_dir, db, score_dir=None, states=None):
-    """Reconcile extracted billing-batch outputs against NPPES and exact 2027 offerings."""
-    from scripts.marketplace_basket import basket
+def _exact_offerings(db, route):
+    """Replay the exact plan, disclosure and network join against this inventory."""
+    state, digest = route["state"], route["digest"]
+    network, label = route["network_id"], route["network"]
+    require(
+        network
+        and label
+        and route["networks"] == [label]
+        and route["filter_network"] is False,
+        "Require a single unfiltered network",
+    )
+    rows = db.execute(
+        """select distinct o.county,o.plan,o.network,o.name
+           from evidence e join offering o using(plan)
+           join asset a using(sha)
+           where e.sha=? and e.basis='exact' and o.state=? and o.basis='exact'
+             and a.path=? and exists(select 1 from source where sha=e.sha and url=?)
+           order by 2,1""",
+        (digest, state, route["source_path"], route["source"]),
+    ).fetchall()
+    if {r[1] for r in rows} != set(route["plans"]) or {(r[2], r[3]) for r in rows} != {
+        (network, label)
+    }:
+        return []
+    return [(county, plan, key) for county, plan, key, _ in rows]
 
-    batch_path = Path(batch_dir)
-    if score_dir is None:
-        score_dir = Path(
-            db.execute("select version from imported where name='score'").fetchone()[0]
-        )
-    else:
-        score_dir = Path(score_dir)
-    services_parquet = score_dir / "services.parquet"
-    require(services_parquet.is_file(), f"Missing services.parquet in {score_dir}")
-    basket_codes = sorted({r[0] for r in basket() if len(r[0]) == 5 and not r[0].startswith("D")})
-    allowed_states = {s.upper() for s in states} if states else None
 
-    db.execute("""
-        create table if not exists billing_batch_unit(
-            state text,
-            county text,
-            plan text,
-            network text,
-            code text,
-            basis text,
-            sha text,
-            practices integer,
-            new_service integer,
-            primary key(state, county, plan, network, code, sha)
-        ) without rowid
-    """)
-    db.execute(
-        "create index if not exists billing_batch_new on billing_batch_unit(new_service, plan, county, code)"
+# Assigned codes only. Never treat CSTM-00, blanks, mixed/invalid tokens or
+# unassigned numeric values as proof of a disjoint location.
+# https://www.cms.gov/medicare/coding-billing/place-of-service-codes/code-sets
+_POS = r"(?:0[1-9]|1[0-9]|2[0-7]|3[1-4]|4[129]|5[0-8]|6[01256]|7[12]|81|99)"
+_POS_LIST = _POS + "(," + _POS + ")*"
+
+
+def _office_scope(conn, basket_codes):
+    """Keep uncertain prices as vetoes, separate explicit non-office siblings.
+
+    This is a private worklist only. The normalized reader does not retain
+    additional_information, and some settings are absent upstream. Revisit
+    every proposed lead against the complete original before any admission.
+    """
+    conn.execute(
+        """create temp table office_scope as
+        select t.*,case
+          when billing_class='institutional' then 'institutional'
+          when regexp_full_match(modifiers,'(24|25|26|TC|Q6|GC|95|GT|59|50|LT|RT)(,(24|25|26|TC|Q6|GC|95|GT|59|50|LT|RT))*')
+            then 'modified'
+          when billing_class='professional' and regexp_full_match(service_codes,?)
+            and not list_contains(string_split(service_codes,','),'11') then 'other_pos'
+          when billing_class is distinct from 'professional' or modifiers is distinct from ''
+            or not coalesce(regexp_full_match(service_codes,?),false) then 'unknown_scope'
+          when t.negotiation_arrangement='ffs' and t.setting in ('outpatient','both')
+            and t.negotiated_type in ('fee schedule','negotiated')
+            and isfinite(t.negotiated_rate) and t.negotiated_rate>=0.20
+            and abs(round(t.negotiated_rate*100)-t.negotiated_rate*100)<0.000001
+            and try_cast(t.expiration_date as date)>=current_date
+            and regexp_full_match(t.expiration_date,'[0-9]{4}-[0-9]{2}-[0-9]{2}')
+            and t.billing_code_type in ('CPT','HCPCS') then 'office'
+          else 'unsupported_terms' end as office_status
+        from terms t where t.billing_code in (from unnest(?))""",
+        [_POS_LIST, _POS_LIST, basket_codes],
     )
 
-    summary = []
-    for sub in sorted(batch_path.iterdir()):
-        audit_file = sub / "audit.json"
-        if not sub.is_dir() or not audit_file.is_file():
-            continue
-        audit = json.loads(audit_file.read_bytes())
-        route = audit.get("route") or {}
-        state = str(route.get("state") or "").upper()
-        digest = str(route.get("digest") or sub.name)
-        if not state or (allowed_states and state not in allowed_states):
-            continue
-        offerings = db.execute(
-            """select distinct o.county, o.plan, o.network
-               from evidence e join offering o on o.plan=e.plan
-               where e.sha=? and o.state=? and o.basis='exact' and o.network is not null""",
-            (digest, state),
-        ).fetchall()
-        if not offerings:
-            summary.append(
-                {"state": state, "digest": digest, "status": "no_exact_offerings"}
+
+def _office_leads(conn, sub, state, network, offerings, services, basket_codes, output):
+    """Project leads only. Raw conditions and plan participation still need review."""
+    q = conn.execute
+    for table, name in [
+        ("providers", "disclosed"),
+        ("rates", "terms"),
+        ("rate_providers", "refs"),
+    ]:
+        conn.read_parquet(str(sub / (table + ".parquet"))).create_view(name)
+    q(
+        """create temp table registry as from read_parquet(?)
+         where state=? and county is not null""",
+        [str(REG / "registry.parquet"), state],
+    )
+    roster(conn, state)
+    q("""create temp table unresolved as select distinct rate_group_id from refs
+         anti join disclosed using(provider_group_id)""")
+    # Compare across every biller and clinician before local roster filtering.
+    _office_scope(conn, basket_codes)
+    q("""create temp table peers as
+        select distinct p.provider_group_id,p.tin,p.npi,p.tin_type,
+          t.billing_code as code,t.negotiated_type as basis,t.negotiated_rate as amount,
+          u.rate_group_id is null and t.office_status='office' as eligible
+        from office_scope t join refs r using(rate_group_id)
+        join disclosed p using(provider_group_id) left join unresolved u using(rate_group_id)
+        where t.office_status not in ('institutional','modified','other_pos')""")
+    q(
+        """create temp table candidates as
+        with bill as (select tin,code from peers group by 1,2
+            having bool_and(eligible) and count(distinct (amount,basis,tin_type))=1),
+        clinician as (select npi,code from peers group by 1,2
+            having bool_and(eligible) and count(distinct (amount,basis,tin,tin_type))=1)
+        select ? as network,m.county,p.code,p.basis,count(distinct p.tin) as practices
+        from peers p semi join bill using(tin,code) semi join clinician using(npi,code)
+        join members m using(provider_group_id,npi,tin)
+        where p.tin_type='npi' and m.billing_zip=m.clinician_zip
+        group by all""",
+        [network],
+    )
+    q("create temp table exact_offers(county varchar, plan varchar, network varchar)")
+    conn.executemany("insert into exact_offers values(?,?,?)", offerings)
+    q(
+        """copy (select ? as state,county,plan,network,code,basis,practices
+         from exact_offers join candidates using(county,network)
+         anti join (select county,network,code from read_parquet(?) where state=?)
+         using(county,network,code)
+         order by county,plan,code,basis) to ? (format parquet, compression zstd)""",
+        [state, str(services), state, str(output)],
+    )
+    return q(
+        "select count(distinct (county,plan,code)) from read_parquet(?)", [str(output)]
+    ).fetchall()[0][0]
+
+
+def reconcile_batch(batch_dir, db, score_dir=None, states=None):
+    """Create a new isolated research report. Never write coverage or mutate the inventory."""
+    from scripts.marketplace_basket import basket
+    from scripts.marketplace_billing import QUEUE_VERSION, validate_batch_audit
+
+    batch_path = Path(batch_dir).absolute()
+    allowed_states = {s.upper() for s in states} if states else None
+    basket_codes = sorted(
+        {r[0] for r in basket() if len(r[0]) == 5 and not r[0].startswith("D")}
+    )
+    with reservation(12_000_000_000) as root, ExitStack() as stack:
+        if not isinstance(db, sqlite3.Connection):
+            db_path = Path(db).absolute()
+            require(
+                db_path.resolve(strict=True) == db_path and root in db_path.parents,
+                "Expected private inventory on the data volume",
             )
-            continue
-        for fname, expected_sha in (audit.get("hashes") or {}).items():
-            fpath = sub / fname
-            if fpath.is_file():
-                require(hashfile(fpath) == expected_sha, f"Drift in {fpath}")
-        with (
-            tempfile.TemporaryDirectory() as tmp,
-            duckdb.connect(
-                config={
-                    "threads": 3,
-                    "memory_limit": "8GB",
-                    "temp_directory": tmp,
-                    "max_temp_directory_size": "4GB",
-                }
-            ) as conn,
-        ):
-            q = conn.execute
-            for table, name in [
-                ("providers", "all_disclosed"),
-                ("rates", "terms"),
-                ("rate_providers", "refs"),
-            ]:
-                conn.read_parquet(str(sub / (table + ".parquet"))).create_view(name)
-            q(
-                "create temp table disclosed as from all_disclosed semi join refs using(provider_group_id)"
+            db = stack.enter_context(
+                closing(sqlite3.connect(db_path.as_uri() + "?mode=ro", uri=True))
             )
-            q(
-                "create temp table registry as from read_parquet(?) where state=? and county is not null",
-                [str(REG / "registry.parquet"), state],
-            )
-            roster(conn, state)
-            q("""create temp table unresolved as select distinct rate_group_id from refs
-                 anti join disclosed using(provider_group_id)""")
-            q(
-                """create temp table approved as select rate_group_id from terms anti join unresolved using(rate_group_id)
-                group by 1 having bool_and(coalesce(
-                    negotiation_arrangement='ffs'
-                    and setting in ('outpatient','both')
-                    and negotiated_type in ('fee schedule','negotiated')
-                    and billing_class='professional'
-                    and isfinite(negotiated_rate) and negotiated_rate>=0.20
-                    and try_cast(expiration_date as date)>=date '2026-12-25'
-                    and regexp_full_match(expiration_date,'[0-9]{4}-[0-9]{2}-[0-9]{2}'),
-                    false
-                ))"""
-            )
-            q("create temp table basket_codes(code varchar)")
-            conn.executemany(
-                "insert into basket_codes values(?)", [(c,) for c in basket_codes]
-            )
-            q("create temp table exact_offers(county varchar, plan varchar, network varchar)")
-            conn.executemany("insert into exact_offers values(?,?,?)", offerings)
-            q(
-                """create temp table existing_svc as
-                   select distinct county, network, code
-                   from read_parquet(?)
-                   where state=?""",
-                [str(services_parquet), state],
-            )
-            q(
-                """create temp table unit_prices as
-                   select m.county, t.billing_code as code, t.negotiated_type as basis,
-                          m.tin, round(median(t.negotiated_rate) * 100)::bigint as cents
-                   from terms t
-                   semi join approved using(rate_group_id)
-                   semi join basket_codes bc on bc.code = t.billing_code
-                   join refs r using(rate_group_id)
-                   join members m using(provider_group_id)
-                   where t.billing_code_type in ('CPT', 'HCPCS')
-                     and coalesce(t.modifiers, '') = ''
-                   group by 1, 2, 3, 4"""
-            )
-            q(
-                """create temp table filtered_units as
-                   select county, code, basis, count(distinct tin)::integer as practices
-                   from (
-                     select county, code, basis, tin, cents,
-                            median(cents) over(partition by code, basis) as med
-                     from unit_prices
-                   )
-                   where cents between med / 5 and med * 3
-                   group by 1, 2, 3"""
-            )
-            rows = q(
-                """select ? as state, o.county, o.plan, o.network, u.code,
-                          u.basis, ? as sha, u.practices,
-                          case when e.code is null then 1 else 0 end as new_service
-                   from exact_offers o
-                   join filtered_units u using(county)
-                   left join existing_svc e using(county, network, code)""",
-                [state, digest],
-            ).fetchall()
-        with db:
-            db.execute(
-                "delete from billing_batch_unit where state=? and sha=?",
-                (state, digest),
-            )
-            db.executemany(
-                "insert or replace into billing_batch_unit values(?,?,?,?,?,?,?,?,?)",
-                rows,
-            )
-        new_units = sum(r[8] for r in rows)
-        new_offerings = len({(r[2], r[1]) for r in rows if r[8]})
-        summary.append(
-            {
-                "state": state,
-                "digest": digest,
-                "network": route.get("network", ""),
-                "status": "reconciled",
-                "total_units": len(rows),
-                "new_units": new_units,
-                "improved_offerings": new_offerings,
-            }
+            db.execute("pragma temp_store=memory")
+            db.execute("begin")
+        require(
+            batch_path.parent
+            == root / "normalized/national-coverage/billing-batch" / f"v{QUEUE_VERSION}"
+            and batch_path.name == hashfile(READER)
+            and batch_path.is_dir(),
+            "Unexpected batch",
         )
-    receipt_path = batch_path / "batch-reconcile.json"
-    receipt_path.write_text(json.dumps(summary, indent=2))
-    return summary
+        data_directory(batch_path)
+        if score_dir is None:
+            score_dir = db.execute(
+                "select version from imported where name='score'"
+            ).fetchone()[0]
+        services = Path(score_dir) / "services.parquet"
+        require(services.is_file(), "Missing baseline services")
+        out = Path(
+            tempfile.mkdtemp(
+                prefix="billing-leads-",
+                dir=data_directory(root / "staging/national-coverage"),
+            )
+        )
+        summary = []
+        output_bytes = 0
+        for sub in sorted(batch_path.iterdir()):
+            if not sub.is_dir():
+                continue
+            entry = {"digest": sub.name, "status": "held", "lead_units": 0}
+            try:
+                require(not sub.is_symlink(), "Unexpected batch link")
+                audit_file = sub / "audit.json"
+                require(
+                    audit_file.is_file() and not audit_file.is_symlink(),
+                    "Missing batch audit",
+                )
+                audit = json.loads(audit_file.read_bytes())
+                route = audit["route"]
+                state = route["state"]
+                if allowed_states and state not in allowed_states:
+                    continue
+                validate_batch_audit(sub, audit)
+                entry.update(state=state, audit_sha=hashfile(audit_file))
+                offerings = _exact_offerings(db, route)
+                require(offerings, "Missing or changed exact network and plan evidence")
+                target = out / (sub.name + ".parquet")
+                with (
+                    tempfile.TemporaryDirectory(dir=out) as tmp,
+                    duckdb.connect(
+                        config={
+                            "threads": 3,
+                            "memory_limit": "4GB",
+                            "temp_directory": tmp,
+                            "max_temp_directory_size": "4GB",
+                        }
+                    ) as conn,
+                ):
+                    part = Path(tmp) / "leads.parquet"
+                    n = _office_leads(
+                        conn,
+                        sub,
+                        state,
+                        route["network_id"],
+                        offerings,
+                        services,
+                        basket_codes,
+                        part,
+                    )
+                    entry["scope_rows"] = dict(
+                        conn.execute(
+                            "select office_status,count(*) from office_scope group by 1 order by 1"
+                        ).fetchall()
+                    )
+                    entry["unresolved_rate_groups"] = conn.execute(
+                        "select count(*) from unresolved"
+                    ).fetchall()[0][0]
+                    output_bytes += part.stat().st_size
+                    if output_bytes > 6_000_000_000:
+                        raise RuntimeError("Batch report exceeds storage budget")
+                    digest = hashfile(part)
+                    part.rename(target)
+                entry.update(status="review_required", lead_units=n, leads_sha=digest)
+            except (
+                ValueError,
+                KeyError,
+                TypeError,
+                AttributeError,
+                OSError,
+                duckdb.Error,
+            ) as exc:
+                entry["reason"] = str(exc)[:256]
+            summary.append(entry)
+        report = {
+            "directory": str(out),
+            "score": str(score_dir),
+            "batch": str(batch_path),
+            "private": True,
+            "verified_gains": 0,
+            "sources": summary,
+        }
+        part = out / "report.part"
+        part.write_text(json.dumps(report, indent=2))
+        part.rename(out / "report.json")
+        return report
 
 
 def run(prior):
@@ -470,15 +539,11 @@ def main():
     parser.add_argument("--state", action="append", dest="states")
     args = parser.parse_args()
     if args.from_batch:
-        from scripts.marketplace_discovery import DEST, open_db
+        from scripts.marketplace_discovery import DEST
 
         db_path = args.inventory_db or (DEST / "inventory.sqlite")
-        db = open_db(db_path)
-        try:
-            summary = reconcile_batch(args.from_batch, db, states=args.states)
-            print(json.dumps(summary, indent=2), flush=True)
-        finally:
-            db.close()
+        summary = reconcile_batch(args.from_batch, db_path, states=args.states)
+        print(json.dumps(summary, indent=2), flush=True)
     elif args.prior:
         run(args.prior)
     else:

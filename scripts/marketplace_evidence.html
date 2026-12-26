@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>BenefitPredict · Local price evidence</title>
+<style>
+*{box-sizing:border-box}body{background:#f4f6f3;color:#172e32;font:16px/1.55 system-ui;margin:0}
+main{max-width:1050px;margin:auto;padding:clamp(16px,4vw,48px)}header{border-bottom:1px solid #bacbc9;padding-bottom:15px}
+small{color:#17605b;font-size:.87rem;font-weight:650}h1{font-size:clamp(28px,5vw,42px);line-height:1.15;margin:.6em 0 .3em;letter-spacing:-.035em}
+p{max-width:78ch}section{display:flex;flex-wrap:wrap;gap:16px;margin:24px 0}label{font-size:.9rem;font-weight:650;flex:1 1 155px;min-width:0}label:first-child{flex-basis:90px}label:nth-child(2){flex-basis:210px}
+select{display:block;width:100%;margin-top:6px;padding:10px;border:1px solid #789593;border-radius:6px;background:white;color:inherit;font:inherit}
+article{padding:18px;background:white;border:1px solid #d4ddda;border-radius:9px;margin:12px 0;overflow-wrap:anywhere}h2{font-size:1.06rem;margin:0 0 .35em}b{float:right;color:#155651;font-size:1.18rem;margin-left:10px}summary{cursor:pointer;color:#155651}details{font-size:.9rem;margin-top:10px}
+</style></head><body><main><header><small>BenefitPredict &nbsp; / &nbsp; Private offline preview &nbsp; / &nbsp; 2027 plans</small>
+<h1>Local price evidence</h1>
+<p>Each amount comes from a late 2026 insurer disclosure paired with a 2027 participating directory listing. Only locations and codes with corroborated matches appear here. Illinois uses issuer and state county evidence with preliminary federal service areas. Kentucky uses state issuer maps and preliminary federal service areas. Virginia uses issuer contract areas and preliminary federal service areas. Confirm ZIP eligibility before relying on a listing.</p></header>
+<section aria-label="Choose a plan and service">
+<label>State<select id="state"></select></label><label>County<select id="county"></select></label>
+<label>Plan ID<select id="plan"></select></label><label>Billing code<select id="code"></select></label></section>
+<p>These amounts cover individual billing units. Your cost depends on benefits, other charges and the terms applicable on the date of care. A facility charge excludes separate clinician fees. Check coverage, location and network status with your insurer before care.</p>
+<strong id="status" role="status"></strong><div id="results"></div></main>
+<script>
+const data=EVIDENCE_DATA;
+const [state,county,plan,code,statusText,results]=['state','county','plan','code','status','results'].map(x=>document.getElementById(x));
+const usd=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
+function setOptions(el,values,title=x=>x){el.replaceChildren(...values.map(x=>new Option(title(x),x)))}
+function add(parent,tag,text){const node=document.createElement(tag);node.textContent=text;parent.append(node);return node}
+let rows={},serial=0,loading;
+function render(){
+ const found=(rows[code.value]||[]).filter(r=>r.at(-1).includes(plan.value));
+ results.replaceChildren();statusText.textContent=found.length+' matching billing '+(found.length===1?'unit':'units');
+ for(const [provider,city,cents,basis,kind,role,date,checked,sha,network,setting,modifier,level,expires,pos] of found){
+ const box=add(results,'article','');add(box,'b',usd.format(cents/100));add(box,'h2',provider);
+ add(box,'div',[city,basis,kind==='institutional'?'Outpatient facility only':'Professional fee',role,modifier].filter(Boolean).join(' · '));
+ add(box,'small',level==='plan'?'Direct plan ID match':'Product rate inferred for this plan · Directory participation does not establish the applicable price tier');
+ const info=add(box,'details','');add(info,'summary','Evidence and dates');
+ add(info,'div','Price snapshot '+date+' · Directory updated '+checked+' · Network '+network+' · '+setting);
+ const expiry=!expires||expires.startsWith('9999-')?'No usable expiration date':'Disclosed expiration '+expires;
+ add(info,'div',expiry+' · Place of service '+(pos||'unspecified'));
+ add(info,'div','Source SHA-256 '+sha);
+ }}
+function changePlan(){setOptions(code,Object.keys(rows).filter(k=>rows[k].some(r=>r.at(-1).includes(plan.value))).sort());render()}
+async function changeCounty(){
+ if(loading)loading.cancel().catch(()=>{});loading=null;
+ const active=++serial;rows={};results.replaceChildren();plan.replaceChildren();code.replaceChildren();statusText.textContent='Loading local records…';
+ try{
+ const bytes=Uint8Array.from(atob(data[state.value][county.value][1]),c=>c.charCodeAt(0));
+ const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+ loading=reader;const decoder=new TextDecoder();let text='';
+ while(true){const {value,done}=await reader.read();if(active!==serial)return;if(done)break;text+=decoder.decode(value,{stream:true})}
+ loading=null;const next=JSON.parse(text+decoder.decode());
+ if(active!==serial)return;
+ rows=next;const ids=new Set();
+ for(const values of Object.values(rows))for(const row of values)for(const id of row.at(-1))ids.add(id);
+ setOptions(plan,[...ids].sort());changePlan()
+ }catch{if(active===serial)statusText.textContent='Could not read this county. Open the original file in a current browser.'}}
+function changeState(){const entries=data[state.value];setOptions(county,Object.keys(entries).sort((a,b)=>entries[a][0].localeCompare(entries[b][0])),k=>entries[k][0]);changeCounty()}
+state.onchange=changeState;county.onchange=changeCounty;plan.onchange=changePlan;code.onchange=render;
+setOptions(state,Object.keys(data).sort());changeState();
+</script></body></html>

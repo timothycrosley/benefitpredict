@@ -208,6 +208,9 @@ def rules(system, code):
             (77200, 77799, "radiation", ("11", "22")),
             (70000, 79999, "imaging", office),
             (80000, 89999, "lab", ("81", "11")),
+            # Specific role takes precedence over the broad injection family.
+            # A taxonomy match alone cannot establish a standalone service.
+            (90785, 90785, "mental", office),
             (90200, 90789, "injection", office),
             (90790, 90899, "mental", office),
             (90900, 90999, "facility", ("65", "22")),

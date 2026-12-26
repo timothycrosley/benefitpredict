@@ -46,20 +46,10 @@ def refresh(db):
         db.execute("""update listing_quality set choices=0,oldest=null,newest=null,undated=null
             where (state,plan,county) in (select state,plan_id,county from rate_overlap_hold)""")
     db.execute("drop table if exists current_basket")
-    has_batch = bool(
-        db.execute(
-            "select 1 from sqlite_master where type='table' and name='billing_batch_unit'"
-        ).fetchone()
-    )
-    batch_union = (
-        " union select plan,county,code from billing_batch_unit where new_service"
-        if has_batch
-        else ""
-    )
-    db.execute(f"""create table current_basket as with additions as (
+    db.execute("""create table current_basket as with additions as (
         select plan,county,count(*) gained from (
           select plan,county,code from product_component where new_service
-          union select plan,county,code from hospital_unit where basket and not prior{batch_union})
+          union select plan,county,code from hospital_unit where basket and not prior)
           group by plan,county
         ), direct as (
           select plan,county,count(distinct code) n,count(distinct case when basis='negotiated' then code end) negotiated_verified

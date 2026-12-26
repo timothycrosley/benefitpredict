@@ -1,0 +1,32 @@
+priority,owner,status,market,scope,opportunity,unit,files
+1,texas,product-only,TX,33602 network and clinician corroboration,4382,offerings,marketplace_bcbstx*
+1,illinois,design-only,IL,2027 plan rating and benefits,263,filings,marketplace_illinois*
+1,minnesota,integrated,MN,2027 exchange source linking,193,filings,marketplace_minnesota*
+1,root,integrated,US,Hospital geolocation and institutional evidence in MO IN NH,3767,hospital NPIs,marketplace_hospital_counties.py marketplace_panels.py marketplace_outpatient.py and shared inventory
+2,texas,product-only,FL,30252 Florida Blue HMO scope,1593,offerings,marketplace_floridablue*
+2,minnesota,issuer-area,VA,2027 plan availability,85,filings,marketplace_virginia*
+2,illinois,issuer-area,KY,2027 plan availability,84,filings,marketplace_kentucky*
+2,root,inpatient-only,TX,40220 separate outpatient disclosure discovery,2901,empty offerings,marketplace_uhc*
+3,illinois,filing-only,ME,2027 plan availability,53,filings,marketplace_maine*
+3,minnesota,reviewed,MA,2027 plan availability,53,templates,marketplace_massachusetts*
+1,illinois,integrated,NM,2027 plan availability,28,filings,marketplace_newmexico*
+2,minnesota,integrated,CT,2027 plan availability,22,filings,marketplace_connecticut*
+1,root,active,US,Review recovered hospital locations and state evidence,50,markets,marketplace_extensions.py marketplace_workers.py marketplace_evidence*
+1,discovery,active,IL VA KY ME,2027 plan geography,470,filings,discovery team worktree
+1,discovery,active,NJ PA NV,Ambetter scope and plan crosswalks,726,offerings,discovery team worktree
+1,illinois,integrated,NJ NV,2027 ID crosswalk and regulator controls,537,offerings,marketplace_nj_identity.py marketplace_nv_identity.py
+1,texas,reviewed,GA TX,Preferred network participation and same-biller verification,36,GA plans,marketplace_regional_product.py
+1,minnesota,corroboration-only,MN,Blue Plus regional design equivalence,95,plans,marketplace_blue_designs.py
+1,root,integrated,PA,Perry County correction and 51 age controls,36,offerings,marketplace_perry.py national_pa.py
+1,root,normalized,NJ,91762 provider group labels and gzip checks,43897,groups,marketplace_medical_gzip.py
+1,root,review,NY,MVP 2027 HMO county additions,40,listings,marketplace_premium_libraries.py
+1,root,integrated,TX,Houston hospital cash,3347,facility lines,marketplace_cash*
+1,texas,active,CT,Final filed age schedules,176,listings,marketplace_ct_rates*
+1,illinois,active,FL,68398 hospital evidence,288,empty offerings,marketplace_fl_68398*
+1,minnesota,active,RI,Issuer identity and SBC split,18,plans,marketplace_ri_*
+1,discovery,active,IN KS MO MS TN,Centene uncovered counties,2718,empty offerings,discovery team worktree
+1,root,held,US,UHC inherited admission billing review,5618,basket units,marketplace_admission_screen.py
+1,in_review,verification,LA TX TN MS,UHC singleton hospital directory audit,7,sites,marketplace_uhc_sites.py
+1,root,product-only,ND,Preferred clinician office rates,564,basket units,marketplace_nd_office.py
+1,il_review,issuer-area,VA,Whole county corroboration,4296,listings,marketplace_va_remaining.py
+1,mt,verification,GA,Oscar individual clinician locations,2,products,marketplace_ga_individual.py

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>New Mexico · Individual premiums</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f4f0;color:#193b40;font:16px/1.5 system-ui}main{max-width:1060px;margin:auto;padding:32px 5%}h1{font:normal clamp(32px,5vw,54px)/1.08 Georgia;margin:.4em 0}p{max-width:78ch}small{font-size:13px;letter-spacing:.04em}
+form{display:flex;flex-wrap:wrap;gap:14px;background:#183c40;color:white;padding:18px;border-radius:14px}
+label{flex:1 1 140px;min-width:0}select{display:block;width:100%;color:#1b3a3b;font:inherit;border:0;background:white;border-radius:6px;padding:9px;margin-top:5px}
+article{background:white;margin-top:14px;padding:20px;border-radius:14px;border:1px solid #d7e1df;overflow-wrap:anywhere}
+header{display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between}h2{font-size:20px;margin:4px 0}strong{color:#066a60;font-size:25px}
+summary{cursor:pointer;color:#006b65;font-weight:600}details{margin-top:12px}dl{display:grid;grid-template-columns:1fr 1fr}dt,dd{padding:6px 0;border-bottom:1px solid #ddd;margin:0}dd{text-align:right}a{color:#076760}
+</style></head>
+<body><main><small>BenefitPredict　 /　 Private comparison　 /　 2027</small>
+<h1>New Mexico individual premiums</h1>
+<p>Compare one person’s gross monthly premium before subsidies. The regulator lists the same amounts for tobacco and non-tobacco use. Check ZIP eligibility, plan requirements and benefit variants with the exchange.</p>
+<form><label>County<select id="county"></select></label><label>Age band<select id="age"></select></label><label>Metal<select id="metal"></select></label></form>
+<p id="count" role="status"></p><div id="results"></div>
+<p>Source　<a id="source" rel="noreferrer">New Mexico Office of Superintendent of Insurance 2027 workbook</a>. Each listing identifies its rating area and source column. Plan availability at a specific address remains unverified.</p>
+</main><script>
+const [data,details,bands,url]=PLAN_DATA;
+const [county,age,metal,count,results]=['county','age','metal','count','results'].map(id=>document.getElementById(id));
+document.getElementById('source').href=url;
+for(const k of Object.keys(data).sort((x,y)=>data[x][0].localeCompare(data[y][0])))county.add(new Option(data[k][0],k));
+bands.forEach(a=>age.add(new Option(a,a)));age.value='40';
+const metals=new Set(Object.values(data).flatMap(x=>x[2].map(r=>r[3])));
+for(const m of ['All',...[...metals].sort()])metal.add(new Option(m,m));
+const usd=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
+function add(parent,tag,text){const child=document.createElement(tag);child.textContent=text;parent.append(child);return child}
+function render(){
+ const [,area,rows]=data[county.value],i=age.selectedIndex;
+ const index=document.getElementById('tobacco')?.value==='yes'?6:5;
+ const plans=rows.filter(r=>metal.value==='All'||r[3]===metal.value).sort((a,b)=>a[index][i]-b[index][i]||a[0].localeCompare(b[0]));
+ count.textContent=plans.length+' plans · Rating area '+area+' · Lowest gross premium first';
+ results.replaceChildren();
+ for(const row of plans){
+  const [pid,title,carrier,level,col,,,zips,rateLink]=row,amounts=row[index];
+  const box=add(results,'article',''),header=add(box,'header',''),intro=add(header,'div','');
+  add(intro,'small',carrier+' · '+level);add(intro,'h2',title);add(header,'strong',usd.format(amounts[i]/100)+' / mo');
+  add(box,'small',pid+(rateLink?' · Rate pages ':' · Workbook column ')+col);
+  if(zips)add(box,'div','Limited to these ZIP codes · '+zips);
+  if(rateLink?.startsWith('https://')){const link=add(box,'a','View filed rates');link.href=rateLink;link.rel='noreferrer'}
+  const terms=details[county.value+pid]||details[pid];if(!terms){add(box,'div','Benefit details unavailable');continue}
+  const more=add(box,'details','');add(more,'summary','Standard individual benefits · '+terms.id);
+  const list=add(more,'dl','');
+  function pair(k,v){add(list,'dt',k);add(list,'dd',v)}
+  if(terms.ded.length===1)pair('Deductible',usd.format(terms.ded[0]));
+  if(terms.max.length===1)pair('Out-of-pocket maximum',usd.format(terms.max[0]));
+  for(const [k,v] of Object.entries(terms.benefits))pair(terms.preferred?.[k]?'Participating pharmacy · '+k:k,v);
+  if(terms.preferred)for(const [k,v] of Object.entries(terms.preferred))pair('Preferred pharmacy · '+k,v);
+  if(terms.source.startsWith('https://')){const link=add(more,'a',rateLink?'Filed benefits':'Issuer benefit summary');link.href=terms.source;link.rel='noreferrer'}
+ }}
+county.onchange=age.onchange=metal.onchange=render;render();
+</script></body></html>

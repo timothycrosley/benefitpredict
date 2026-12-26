@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline'">
+<title>Hospital cash charges · Houston</title>
+<style>body{background:#f6f7f3;color:#123d40;max-width:740px;margin:auto;padding:5%;font:16px/1.5 system-ui}h1{font:2.2rem Georgia}input{display:block;padding:.7rem;font:inherit;width:90%}article{padding:1rem;border-top:1px solid #abc}strong{float:right}small{display:block}a{color:#006854}</style>
+<main><b>BenefitPredict · Private review</b><h1>Discounted cash charges</h1>
+Memorial Hermann Memorial City Medical Center<br>921 Gessner, Houston, TX 77024 · April 1, 2026
+<p>These are hospital facility line items for inpatient and outpatient settings. Other charges may apply. Confirm the local charge code, modifier and units with the hospital before comparing. These amounts do not estimate an insured bill or an entire visit.</p>
+<label>HCPCS code <input type="search" inputmode="numeric" maxlength="5" placeholder="Enter up to five digits"></label>
+<p id="count" role="status"></p><div id="list"></div><a href="charges.csv">Download all reviewed lines</a></main>
+<script>
+const rows=CASH_ROWS,search=document.querySelector('input'),list=document.getElementById('list');
+function show(){
+ const matches=rows.filter(r=>r[0].startsWith(search.value.trim()));
+ document.getElementById('count').textContent='Showing '+Math.min(50,matches.length)+' of '+matches.length+' matching lines';
+ list.replaceChildren();
+ for(const [code,modifier,rev,cdm,cents] of matches.slice(0,50)){
+ const item=document.createElement('article');
+ const price=document.createElement('strong');price.textContent=(cents/100).toLocaleString('en-US',{style:'currency',currency:'USD'});
+ const detail=document.createElement('small');detail.textContent='Revenue '+rev+' · Local '+cdm;
+ item.append(price,code+(modifier?' · '+modifier:''),detail);list.append(item);
+ }}
+search.oninput=show;show();
+</script></html>

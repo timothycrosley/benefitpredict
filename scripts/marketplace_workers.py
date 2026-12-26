@@ -25,7 +25,6 @@ def prepare_additions(db):
     for table, predicate in [
         ("hospital_unit", "basket and not prior"),
         ("product_component", "new_service"),
-        ("billing_batch_unit", "new_service"),
     ]:
         if table in available:
             parts.append(
@@ -289,7 +288,7 @@ def resolve_stages(workers=None):
         return dict(DEFAULT_STAGES)
     if isinstance(workers, dict):
         return {k: max(1, int(v)) for k, v in workers.items()}
-    n = max(1, int(workers))
+    n = min(6, max(1, int(workers)))
     return {stage: n for stage in DEFAULT_STAGES}
 
 
@@ -741,6 +740,28 @@ def report(db, stats):
                 hcsc_rules = hcsc(db)
                 result["hcsc_rules"] = {k:v for k,v in hcsc_rules.items() if k!="plans"}
                 reviewed.extend((row["sha"],pid,"hcsc_rules") for pid,row in hcsc_rules["plans"].items())
+                from scripts.marketplace_categories import compact as categories
+
+                from scripts.marketplace_observations import review as observation_review
+
+                result["observations"] = observation_review(db)
+                from scripts.marketplace_filter_review import refresh as refresh_filters
+
+                result["filter_review"] = refresh_filters(db, result["observations"] is not None)
+                from scripts.marketplace_maine_zero import audit as maine_zero
+
+                zero = maine_zero()
+                db.execute("drop table if exists maine_zero")
+                db.execute("create table maine_zero(variant text primary key, payload text not null)")
+                db.executemany("insert into maine_zero values(?,?)",[(v,json.dumps(r,sort_keys=True)) for v,r in zero["variants"].items()])
+                result["maine_zero"] = {**{k:v for k,v in zero.items() if k!="variants"}, "documents": {v:r["sha256"] for v,r in zero["variants"].items()}}
+                category_data = categories(db)
+                reviewed.extend(category_data["reviewed"])
+                result["pharmacy_categories"] = category_data["summary"]
+                db.execute("drop table if exists pharmacy_categories")
+                db.execute("create table pharmacy_categories(variant text primary key,payload text not null)")
+                db.executemany("insert into pharmacy_categories values(?,?)",
+                    [(r["variant"],json.dumps(r,sort_keys=True)) for r in category_data["plans"].values()])
                 rules = tier_rules(db)
                 db.execute("drop table if exists pharmacy_design")
                 db.execute("create table pharmacy_design(variant text primary key, issuer_group text, payload text)")

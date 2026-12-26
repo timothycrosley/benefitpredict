@@ -19,7 +19,7 @@ BASE = ROOT / "compact/national-practices-20261220-both"
 CODES = sorted(c for c in wa.ALLCAT if re.fullmatch("[0-9]{5}|[A-CE-Z][0-9]{4}", c))
 
 
-def calculate(db, state, source, dest, uhc):
+def calculate(db, state, source, dest, uhc, *, codes=CODES):
     """No identifiers from another file enter any provider-group or rate join."""
     q = db.execute
     q(
@@ -33,7 +33,7 @@ def calculate(db, state, source, dest, uhc):
           and lower(trim(negotiated_type)) in ('negotiated','fee schedule','derived')
           and isfinite(negotiated_rate) and negotiated_rate>=0.20
           and lower(billing_class) in ('professional','institutional','both')""",
-        [str(source / "rates.parquet"), CODES],
+        [str(source / "rates.parquet"), codes],
     )
     settings = []
     for code, mods, pos in q("select distinct code,mods,pos from prices").fetchall():
@@ -79,7 +79,15 @@ def calculate(db, state, source, dest, uhc):
     q("""create or replace temp table qualified(
         provider_group_id bigint,county varchar,org varchar,npi varchar,role varchar)""")
     for (who,) in q("select distinct role from acceptable").fetchall():
-        tax = wa.web._taxonomy_sql(who, "tax")
+        tax = (
+            wa.web._taxonomy_sql(who, "tax")
+            if who in wa.web.WHO
+            else "("
+            + " OR ".join(
+                f"(' ' || tax) LIKE '% {prefix}%'" for prefix in wa.EXTRA[who]
+            )
+            + ")"
+        )
         q(
             f"""insert into qualified with members as (
               select *, {tax} as hit from roster join practices using(county,org)

@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline'">
+<title>BenefitPredict · 2027 comparison library</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui;color:#123d40;background:#f6f7f3}
+main{max-width:1140px;margin:auto;padding:28px 5%}header{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid #b6c5bf;padding-bottom:18px}
+h1{font:normal clamp(34px,5vw,54px)/1.12 Georgia;margin:30px 0 14px;letter-spacing:-1px}
+p{max-width:75ch;margin:10px 0 20px}small{font-size:14px;color:#426161}
+section{display:flex;flex-wrap:wrap;gap:12px;background:#123d40;padding:23px;border-radius:14px;color:white}
+section div{flex:1 1 180px}b{display:block;font-size:31px;line-height:1.25;font-variant-numeric:tabular-nums}
+a{color:#006854;font-weight:650;text-underline-offset:4px}section a{color:#bcf9cd;align-self:center}
+form{display:flex;flex-wrap:wrap;gap:12px;margin:32px 0 8px;align-items:end}label{flex:1 1 180px}
+input,select{display:block;width:100%;background:white;color:inherit;border:1px solid #809893;font:inherit;border-radius:7px;padding:10px;margin-top:4px}
+#list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(265px,100%),1fr));gap:12px;margin-top:16px}
+article{background:white;border:1px solid #d6dfda;border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:7px}
+h2{font-size:20px;line-height:1.25;margin:0 0 5px}article a{margin-top:auto;padding-top:10px}
+meter{width:100%;height:17px}meter::-webkit-meter-optimum-value{background:#168a6d}
+button{font:inherit;font-weight:650;padding:9px 14px;background:#e5f4ec;color:#164b42;border:1px solid #96b8ac;border-radius:8px;cursor:pointer}
+dialog{color:inherit;border:0;border-radius:16px;padding:24px;width:min(720px,95vw);max-height:88vh}
+dialog::backdrop{background:#09282699}dialog header{align-items:center}summary{cursor:pointer;color:#006854;font-weight:600}details{padding-top:8px}details p{margin:8px 0;font-size:15px}
+dialog form{margin-top:16px}dialog label{min-width:min(220px,100%)}
+#matches>div{border-top:1px solid #d6dfda;padding:14px 0;overflow-wrap:anywhere}
+#matches strong,#matches small{display:block}#matches meter{margin:6px 0}
+.formulary label{display:block;margin:10px 0;font-weight:600}
+.formulary input{font-weight:400}
+.drugResults>div{padding:10px 0;border-bottom:1px solid #d6dfda;font-size:15px}
+.drugResults{margin-bottom:8px}
+#evidence{border-block:1px solid #d6dfda;padding:12px 0;margin:18px 0}
+#evidence>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(218px,100%),1fr));gap:12px;margin:18px 0}
+#evidence b{font-size:22px}
+#evidence p{margin-bottom:8px}
+#maineDocs h3{font-size:17px;margin:0}
+#maineDocs .document{border-top:1px solid #d6dfda;padding:14px 0;overflow-wrap:anywhere}
+#maineDocs table{border-collapse:collapse;width:100%;table-layout:fixed;margin:10px 0 4px;font-size:14px}
+#maineDocs th,#maineDocs td{text-align:left;vertical-align:top;padding:6px;border-bottom:1px solid #d6dfda;font-variant-numeric:tabular-nums}
+#maineDocs th:first-child{width:28%}
+#maineDocs thead{background:#e5f4ec}
+#maineDocs a{display:inline-block;margin-top:10px}
+</style></head><body><main>
+<header><strong>BenefitPredict</strong><small id="stamp"></small></header>
+<h1>2027 comparison library</h1>
+<p>Browse gross monthly premiums before subsidies for individuals and, where available, household tiers. Check ZIP eligibility, tobacco status, and benefit variants before comparing plans.</p>
+<section><div><b id="rates"></b>Complete age schedules</div><div><b id="prices"></b>Listings with a basket price</div><a id="care">Explore local billing units →</a></section>
+<p><small>A listing is one plan in one county. Basket counts include inferred and historical matches. Direct matches include fee schedules. The billing browser shows the subset with directory evidence. Patient cost depends on coverage and separate charges.</small></p>
+<details id="evidence"><summary>How much of the 256-service basket is covered?</summary>
+<div id="levels"></div><p id="target"></p><div id="areas"></div><small id="retrieval"></small>
+</details>
+<form onsubmit="return false"><label>State or DC<input type="search" id="query" placeholder="Name or abbreviation"></label><label>Show<select id="filter"><option value="all">All markets</option><option value="rates">Premium comparisons</option><option value="gaps">No premium browser yet</option></select></label><label>Order by<select id="order"><option value="name">Name</option><option value="gap">Most missing basket prices</option></select></label></form>
+<small id="count" role="status"></small><div id="list"></div>
+</main>
+<dialog id="maineDocs" aria-labelledby="maineTitle">
+<header><h2 id="maineTitle">Maine · Harvard Pilgrim</h2><button id="closeMaine">Close</button></header>
+<p>The first four 2027 documents describe standard Choice Plus exchange variants. County availability, ZIP eligibility, premiums and local prices remain unverified. Check your provider’s tier before comparing costs.</p>
+<p><small>Each pair shows one member / family for a calendar year. Preferred and standard refer to provider tiers in the same plan. Cost-sharing reductions may change these amounts.</small></p>
+<div id="maineList"></div>
+</dialog>
+<dialog id="lookup"  aria-labelledby="lookupTitle">
+<header><h2 id="lookupTitle"></h2><button id="closeLookup">Close</button></header>
+<form onsubmit="return false"><label>County or equivalent<select id="county"></select></label>
+<label>Insurer or plan ID<input type="search" id="planQuery"></label><label>Service code<select id="basketCode"><option value="">All services</option></select></label>
+<label hidden id="originLabel">Starting ZIP area<select id="origin"></select></label></form>
+<small hidden id="originHelp">Select a service and starting area to compare ZIP areas for selected historical records. Product matches are inferred. Distances use straight lines between Census ZIP area reference points. Actual addresses, driving distances and plan eligibility may differ.</small>
+<p><small>County listings may cover only some ZIP codes. Confirm eligibility with the exchange. Basket counts include inferred and historical prices. Direct matches can include fee schedules. A billing identifier may represent several sites.</small></p>
+<div id="found" role="status"></div><div id="matches"></div></dialog><script>
+const payload=COVERAGE_DATA;
+const el=id=>document.getElementById(id),fmt=n=>n.toLocaleString('en-US');
+el('stamp').textContent='Private snapshot · '+payload.at.slice(0,10);
+el('rates').textContent=fmt(payload.schedules);el('prices').textContent=fmt(payload.all.priced);el('care').href=payload.price;
+function metric(container,value,label){
+ const box=document.createElement('div'),num=document.createElement('b');num.textContent=fmt(value);
+ box.append(num,document.createTextNode(label));el(container).append(box);
+}
+const levels=payload.levels;
+metric('levels',levels.direct_negotiated,'Listings with direct negotiated evidence');
+metric('levels',levels.direct_fee_only,'Listings with direct fee schedules only among direct matches');
+metric('levels',levels.other_basket_evidence,'Priced listings without direct evidence');
+metric('levels',levels.no_basket_price,'Listings without a basket price');
+el('target').textContent=fmt(payload.all.target)+' of '+fmt(payload.all.listings)+' listings cover at least 80% of the basket. They account for '+payload.all.national_proxy_points+'% of estimated national enrollment. The goal is 90%.';
+if(payload.observations){
+ const r=payload.observations;
+ const note=document.createElement('p');
+ note.textContent='Separate price review · '+fmt(r.links)+' historical links across '+fmt(r.distinct_scopes)+' clinician, biller, service and setting combinations. Product matches are inferred. These records do not establish current prices or service locations and are excluded from the totals above.';
+ el('target').after(note);
+}
+for(const group of payload.areas){
+ const label=({metro:'Metro',nonmetro:'Nonmetro',unknown:'Unclassified'})[group.area];
+ metric('areas',group.mean_pct+'%',label+' mean basket coverage across '+fmt(group.listings)+' listings');
+}
+el('retrieval').textContent=fmt(payload.retrieval.attempted)+' source attempts across '+fmt(payload.retrieval.endpoints)+' endpoints · $'+payload.cloud+' cloud spend';
+let market;
+function addFormulary(card,pid){
+ const illinois=market==='IL';
+ const data=illinois?payload.illinoisRx:market==='VA'?payload.sentara:null;
+ if(!data?.plans.includes(pid))return;
+ const insurer=illinois?'UnitedHealthcare':'Sentara';
+ const panel=document.createElement('details');
+ panel.className='formulary';
+ card.append(panel);
+ function append(parent,tag,text){
+  const node=document.createElement(tag);node.textContent=text;parent.append(node);return node;
+ }
+ append(panel,'summary','Search 2027 drug tiers');
+ append(panel,'small',illinois?'UnitedHealthcare · OptumRx · '+pid+' · Undated 2027 parent plan file. Verify your specific variant and current coverage.':'Sentara exchange formulary · '+pid+' · retrieved '+data.date);
+ const label=append(panel,'label','Drug name or exact RxNorm ID');
+ const input=append(label,'input','');input.type='search';input.autocomplete='off';input.spellcheck=false;
+ const status=append(panel,'small','');status.setAttribute('role','status');
+ const results=append(panel,'div','');results.className='drugResults';
+ append(panel,'small','Confirm the exact strength, form, restrictions and pharmacy with '+insurer+'. A tier alone cannot tell you what you will pay.');
+ function search(){
+  const q=input.value.trim().toLowerCase().replace(/\s+/g,' ');
+  results.replaceChildren();
+  if(!q){
+   status.textContent=fmt(data.drugs.length)+(illinois?' entries with a single tier and restriction set. Two other entries are withheld.':' entries with a single tier. Conflicting tiers withheld for RxNorm IDs '+data.held.join(' and ')+'.');
+   return;
+  }
+  if(data.medical?.includes(q)){
+   status.textContent='RxNorm '+q+' is listed under medical services. Pharmacy coverage is unknown.';
+   return;
+  }
+  if(data.held.includes(q)){
+   status.textContent=illinois?'Conflicting quantity limits for RxNorm '+q+'. Verify restrictions directly with the insurer.':'Conflicting tiers in the issuer file for RxNorm '+q+'. Confirm the tier directly with Sentara.';
+   return;
+  }
+  const byId=/^\d+$/.test(q);
+  const matches=data.drugs.filter(([id,name])=>byId?id===q:name.toLowerCase().includes(q));
+  const limit=12;
+  status.textContent=matches.length>limit?'Showing '+limit+' of '+fmt(matches.length)+' matches. Refine your search with strength or form.':
+   matches.length?fmt(matches.length)+(matches.length===1?' match':' matches'):
+   'No match in the reviewed file. Coverage is unknown. Check with '+insurer+'.';
+  for(const [id,name,tier,prior,step,quantity] of matches.slice(0,limit)){
+   const item=append(results,'div','');
+   append(item,'strong',name);
+   append(item,'small','RxNorm '+id+' · '+tier);
+   if(tier==='ZERO-COST-SHARE-PREVENTIVE')append(item,'small','Confirm preventive eligibility before assuming zero cost.');
+   const flags=[prior&&'Prior authorization',step&&'Step therapy',quantity&&'Quantity limit'].filter(Boolean);
+   append(item,'div',flags.join(' · ')||'No authorization, step therapy or quantity limit flagged in this file.');
+  }
+ }
+ input.oninput=search;search();
+ panel.ontoggle=()=>{if(!panel.open){input.value='';search()}};
+}
+const sourceText={N:'Direct negotiated rate',F:'Direct fee schedule',P:'Inferred product match',A:'Inferred admission rate',B:'Baseline price · participation unverified','-':'No matched basket price'};
+for(const [index,code] of payload.serviceCodes.entries())el('basketCode').add(new Option(code,String(index)));
+el('basketCode').onchange=findPlans;
+function setOrigins(){
+ const details=payload.distance[market]?.[el('county').value];
+ el('originLabel').hidden=el('originHelp').hidden=!details;
+ const select=el('origin');
+ select.replaceChildren(new Option('Choose an area',''));
+ if(details)for(const zip of Object.keys(details.origins).sort())select.add(new Option(zip,zip));
+}
+el('origin').onchange=findPlans;
+function findPlans(){
+ const q=el('planQuery').value.toLowerCase().trim();
+ const group=payload.counties[market][el('county').value][1];
+ const matches=el('matches');matches.replaceChildren();
+ for(const [id,n,d,direct,negotiated,choice,area,oldest,newest,directory,pattern] of group){
+  const [pid,carrier,name,metal,scope,zip]=payload.plans[id];
+  if(![pid,carrier,name].join(' ').toLowerCase().includes(q))continue;
+  const card=document.createElement('div');matches.append(card);
+  function line(tag,text){const part=document.createElement(tag);part.textContent=text;card.append(part);return part}
+  line('strong',name||carrier);
+  line('small',[name&&carrier,pid,metal].filter(Boolean).join(' · '));
+  if(payload.marketHolds?.[pid])line('small',payload.marketHolds[pid][0]).className='marketHold';
+  const pos=el('basketCode').value;
+  if(pos!==''){
+   const kind=pattern==null?'-':payload.servicePatterns[pattern][Number(pos)];
+   const code=payload.serviceCodes[Number(pos)];
+   const detail=kind==='-'&&payload.unmappedCodes.includes(code)?'No validated provider and setting rule':sourceText[kind];
+   line('strong',code+' · '+detail).className='codeEvidence';
+   const areaInfo=payload.distance[market]?.[el('county').value];
+   const origin=el('origin').value;
+   const codes=areaInfo?.planIds?.includes(pid)?areaInfo.common:areaInfo?.plans?.[pid];
+   if(origin&&codes){
+    const points=areaInfo.origins[origin];
+    const destinations=Array.isArray(codes)?(codes.includes(code)?[areaInfo.destination]:[]):codes[code]||[];
+    for(const zip of destinations){
+     const miles=areaInfo.destination?points:points[zip];
+     const estimate=miles===null?'Same ZIP area':miles.toFixed(1)+' miles between ZIP area reference points';
+     const tag=areaInfo.panel_by_plan?.[pid];
+     const component=tag?.startsWith('Ambetter-')?'Inferred Ambetter product':
+       ['BAV','BFT'].includes(tag)?'Inferred BCBS Texas product · '+tag:
+       tag==='Indiana'||tag==='Wellpoint'?'Historical professional fee schedule':
+       market==='ND'?'Inferred North Dakota product':areaInfo.components?.[pid]?.[code];
+     line('small',estimate+(component?' · '+component:'')+' · Site ZIP '+zip+' · Actual travel distance unknown').className='zipDistance';
+    }
+   }
+  }
+  const bar=line('meter','');bar.max=d;bar.value=n;bar.setAttribute('aria-label','Priced services');
+  line('div',n+' of '+d+' services priced · '+(100*n/d).toFixed(1)+'%');
+  line('small',direct+' direct matches including '+negotiated+' negotiated');
+  if(choice!=null)line('small',choice+' services with at least three practice or billing identifiers · ownership unverified');
+  if(n)line('small',oldest?'Known price snapshots · '+oldest+(newest&&newest!==oldest?' to '+newest:''):'Price snapshot date unavailable in this summary');
+  if(directory)line('small','Latest linked practice directory · '+directory);
+  if(area!=='unknown')line('small',area==='metro'?'Metropolitan county':'Nonmetropolitan county');
+  if(scope)line('small',scope);
+  const restricted=zip&&zip!=='unverified';
+  if(restricted)line('strong','ZIP restriction · '+zip);
+  const benefits=payload.benefits[pid];
+  if(benefits){
+   const detail=line('details','');
+   function add(tag,text){const n=document.createElement(tag);n.textContent=text;detail.append(n)}
+   const amounts=pair=>pair.map(v=>v==null?'not specified':'$'+fmt(v/100)).join(' / ');
+   add('summary','Base plan benefits · in network');
+   if(benefits.rmhp){
+    const r=benefits.rmhp;
+    add('small',r.scope);
+    add('p','Individual / family amounts. Cost-sharing reductions may change these amounts.');
+    add('p',r.network+' · Check the provider tier before estimating costs.');
+    const tiered=r.deductibles.length===2;
+    if(tiered)add('p','Designated network deductible · '+amounts(r.deductibles[0]));
+    add('p',(tiered?'Other network providers':r.drug?'Medical':'Combined')+' deductible · '+amounts(r.deductibles.at(-1)));
+    if(r.drug)add('p','Separate drug deductible · '+r.drug);
+    add('p','Out-of-pocket limit · '+amounts(r.limit));
+    if(r.rx){
+     add('strong','Prescription costs · 30-day in-network supply');
+     r.rx.tiers.forEach((text,i)=>add('p','Tier '+(i+1)+' · '+text));
+     add('small',r.rx.supply+' '+r.rx.specialty+' '+r.rx.prior_authorization+' Out of network · '+r.rx.outside_network);
+    }
+    add('p','Costs apply after any required deductible unless the service states otherwise.');
+    add('p','Primary care · '+r.services.primary);
+    add('p','Specialist · '+r.services.specialist);
+    add('small','These office visits have no out-of-network coverage. See the issuer summary for full terms · '+r.contract);
+   }else{
+   const kp=benefits.kaiser;
+   if(kp){
+    if(restricted)add('strong','ZIP restriction · '+zip+' · Confirm your address with the exchange.');
+    add('p',kp.scope);
+    add('p','Cost sharing · '+kp.costBasis);
+    add('p','Specialist referral required? '+kp.referral);
+   }
+   add('p','Individual / family amounts for the standard design. Cost-sharing reductions may change these amounts.');
+   add('p',(benefits.drug?'Medical deductible · ':'Combined deductible · ')+amounts(benefits.deductible));
+   if(benefits.drug)add('p','Drug deductible · '+amounts(benefits.drug));
+   add('p','Out-of-pocket limit · '+amounts(benefits.limit));
+   if(kp&&benefits.drug)add('p',kp.drugLimits);
+   if(benefits.before)add('p','Services covered before the deductible · '+benefits.before);
+   for(const [key,label] of [['primary','Primary care'],['specialist','Specialist']]){
+    const service=benefits.services[key];
+    add('p',label+' · '+service.in_network+' '+service.limitations);
+   }
+   const hospital=benefits.services.hospital;
+   if(hospital){
+    if(hospital.preferred_network)add('p','Hospital facility fee · preferred · '+hospital.preferred_network);
+    add('p','Hospital facility fee · in network · '+hospital.in_network+' '+hospital.limitations);
+    add('small','Verify the hospital tier and any separate professional charges before estimating costs.');
+   }
+   add('small',(kp?'Kaiser':'Anthem')+' exchange summary · contract '+benefits.contract+' · 2027');
+   }
+  }
+  const categories=payload.issuerCategories?.[pid];
+  if(categories?.counties.includes(el('county').value)){
+   const panel=line('details','');
+   panel.className='issuerCategories';
+   function add(tag,text){const n=document.createElement(tag);n.textContent=text;panel.append(n);return n}
+   add('summary','Prescription drug categories · Standard variant');
+   add('small',categories.variant+' · Issuer record updated '+categories.updated);
+   add('p','These labels can include preventive drugs and other special categories. Check the formulary for individual drugs, tier numbers and costs.');
+   const list=add('ul','');
+   for(const label of categories.labels){
+    const item=document.createElement('li');item.textContent=label;list.append(item);
+   }
+  }
+  const design=payload.tierDesigns?.[pid];
+  if(design?.counties.includes(el('county').value)){
+   const panel=line('details','');
+   panel.className='tierDesign';
+   function add(tag,text){const n=document.createElement(tag);n.textContent=text;panel.append(n);return n}
+   add('summary',design.tiers+' pharmacy tiers · Standard variant');
+   add('small',design.variant+(design.effective?' · Effective '+design.effective:' · Plan year 2027')+' · Issuer record updated '+design.updated);
+   if(design.effective)add('p','One month at retail or three months by mail. Check the current formulary for individual drugs and restrictions.');
+   add('small','Issuer categories in alphabetical order');
+   const list=add('ul','');
+   for(const label of design.labels){
+    const item=document.createElement('li');item.textContent=label;list.append(item);
+   }
+   if(design.effective)add('small','Both drug files list this plan. The tier count alone cannot identify a drug’s coverage or cost.');
+   else add('small','The tier count matches the plan summary. Confirm dispensing channels and individual drugs with the insurer.');
+  }
+  addFormulary(card,pid);
+  const retail=payload.retail?.[market];
+  if(retail?.report.plans.includes(pid)){
+   const panel=line('details','');
+   panel.className='retail';
+   function add(tag,text){const node=document.createElement(tag);node.textContent=text;panel.append(node);return node}
+   const preferred=retail.report.tier==='PREFERRED';
+   add('summary',preferred?'Preferred retail pharmacies · Georgia sample':'Network pharmacies · '+market+' sample');
+   add('small',(preferred?'CareSource directory updated ':'OptumRx · Preferred status unknown · Updated ')+retail.report.updated+' · 2027 parent plan. Sites may be outside the enrollment area. Verify current participation, prescriptions and costs with the pharmacy.');
+   const input=add('input','');
+   input.placeholder='Pharmacy, city or ZIP';
+   input.setAttribute('aria-label',input.placeholder);
+   const results=add('div','');
+   const sites=Object.values(retail.sites).sort((a,b)=>a.join().localeCompare(b.join()));
+   function search(){
+    const term=input.value.trim().toLowerCase();
+    const matched=sites.filter(row=>row.join(' ').toLowerCase().includes(term));
+    results.replaceChildren();
+    const count=document.createElement('small');
+    count.textContent=matched.length+' of '+sites.length+' reviewed sites';
+    results.append(count);
+    for(const row of matched){
+     const site=document.createElement('p');
+     site.textContent=row.join(' · ');results.append(site);
+    }
+   }
+   input.oninput=search;
+   panel.ontoggle=()=>{if(panel.open)search()};
+  }
+ }
+ el('found').textContent=matches.childElementCount+' of '+group.length+' county listings';
+}
+function openCounty(st){
+ market=st;
+ el('lookupTitle').textContent=payload.markets[st].name+' · 2027';
+ el('planQuery').value='';el('basketCode').value='';
+ const sel=el('county');sel.replaceChildren();
+ for(const [code,[name]] of Object.entries(payload.counties[st]).sort((a,b)=>a[1][0].localeCompare(b[1][0]))){
+  sel.add(new Option(name===code?code:name+' · '+code,code));
+ }
+ setOrigins();findPlans();el('lookup').showModal();el('lookup').scrollTop=0;
+}
+el('lookup').addEventListener('close',()=>el('matches').replaceChildren());
+el('closeLookup').onclick=()=>el('lookup').close();
+el('county').onchange=()=>{setOrigins();findPlans()};
+el('planQuery').oninput=findPlans;
+function openMaine(){
+ const list=el('maineList');
+ list.replaceChildren();
+ function add(parent,tag,text=''){
+  const node=document.createElement(tag);
+  node.textContent=text;parent.append(node);return node;
+ }
+ for(const doc of Object.values(payload.maineDocuments)){
+  const box=add(list,'div');box.className='document';
+  const name=add(box,'h3',doc.name);
+  add(box,'small',doc.variant);
+  const table=add(box,'table');table.setAttribute('aria-label',name.textContent+' member and family limits');
+  const header=add(add(table,'thead'),'tr');
+  for(const text of ['Provider tier','Deductible','Out-of-pocket limit'])add(header,'th',text).scope='col';
+  const body=add(table,'tbody');
+  for(const [key,label] of [['preferred','Preferred'],['standard','Standard']]){
+   const row=add(body,'tr');add(row,'th',label).scope='row';
+   for(const field of ['deductible_cents','oop_cents']){
+    add(row,'td',doc.tiers[key][field].map(value=>'$'+fmt(value/100)).join(' / '));
+   }
+  }
+  const details=add(box,'details');
+  add(details,'summary','Visit rules and exceptions');
+  if(doc.specialist_referral_required)add(details,'p','A referral is required for a specialist visit.');
+  add(details,'p','Primary care · '+doc.primary_conditions.replace(' No copay','. No copay'));
+  add(details,'p',doc.before_deductible.replace(/^Yes\. /,''));
+  if(doc.copay_or_coinsurance_may_apply)add(details,'p','A copay or coinsurance may still apply.');
+  add(details,'p',doc.deductible_rule);
+  add(details,'p',doc.oop_rule);
+  add(details,'p','Excluded from the limit · '+doc.oop_exclusions);
+  const source=add(box,'a','Open issuer summary online · pages 1–2');
+  source.href=doc.source;source.target='_blank';source.rel='noopener noreferrer';
+  source.setAttribute('aria-label','Open issuer summary online for '+doc.variant);
+ }
+ if(payload.maineZero?.length){
+  add(list,'h3','American Indian and Alaska Native zero cost-sharing variants');
+  add(list,'p','These benefits apply only to eligible enrollees in the listed variants. Confirm eligibility and availability with the exchange.');
+  for(const v of payload.maineZero){
+   const box=add(list,'details');box.className='zeroVariant';
+   add(box,'summary',v.variant+' · '+v.name);
+   add(box,'p','Related standard plan · '+v.parent_name);
+   add(box,'p','Deductible $0. Out-of-pocket limit not applicable. No charge for covered in-network primary care visits for injury or illness and specialist visits.');
+   add(box,'p',v.office.specialist_referral?'A referral is required for a specialist visit.':'No specialist referral required.');
+   const link=add(box,'a','Read the issuer summary');link.href=v.sbc;link.target='_blank';link.rel='noopener noreferrer';
+  }
+ }
+ el('maineDocs').showModal();el('maineDocs').scrollTop=0;
+}
+el('closeMaine').onclick=()=>el('maineDocs').close();
+el('maineDocs').addEventListener('close',()=>el('maineList').replaceChildren());
+function draw(){
+ const q=el('query').value.toLowerCase().trim(),f=el('filter').value;
+ const rows=Object.entries(payload.markets).filter(([st,m])=>(Object.hasOwn(payload.markets,q.toUpperCase())?q===st.toLowerCase():m.name.toLowerCase().includes(q))&&(f==='all'||(f==='rates')===!!m.links.length));
+ rows.sort((a,b)=>(el('order').value==='gap'?(b[1].total-b[1].priced)-(a[1].total-a[1].priced):0)||a[1].name.localeCompare(b[1].name));
+ el('count').textContent=rows.length+' of 51 markets';el('list').replaceChildren();
+ for(const [state,m] of rows){
+ const box=document.createElement('article');el('list').append(box);
+ function add(tag,text){const n=document.createElement(tag);n.textContent=text;box.append(n);return n}
+ add('h2',m.name);
+ if(m.total){
+ add('div',fmt(m.plans)+' plans · '+fmt(m.total)+' listings');
+ const g=add('meter','');g.max=m.total;g.value=m.priced;g.setAttribute('aria-label','Listings with a basket price');
+ add('small',fmt(m.priced)+' with a basket price · '+fmt(m.direct)+' direct');
+ add('small',fmt(m.total-m.priced)+' missing a basket price');
+ add('button','Browse county listings').onclick=()=>openCounty(state);
+ }else add('div','County availability under review');
+ if(state==='ME'&&payload.maineDocuments){
+  const documents=add('button','View Harvard Pilgrim benefit documents');
+  documents.id='openMaine';documents.onclick=openMaine;
+ }
+ if(m.schedule)add('small',fmt(m.schedule)+' complete age schedules');
+ for(const [label,url] of m.links)add('a',label+' →').href=url;
+ if(!m.links.length)add('small','Premium comparison pending');
+ }}
+el('query').oninput=el('filter').onchange=el('order').onchange=draw;draw();
+</script></body></html>

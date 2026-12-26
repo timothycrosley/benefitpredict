@@ -189,14 +189,6 @@ def apply(db, expanded):
        join facility f using(state,plan,county,code,sha)
        where h.basket and not h.prior and f.routed and f.basket and f.route=h.network""")
     )
-    if db.execute(
-        "select 1 from sqlite_master where type='table' and name='billing_batch_unit'"
-    ).fetchone():
-        reviewed.update(
-            db.execute(
-                "select distinct state,plan,county from billing_batch_unit where new_service"
-            )
-        )
     held, restored = overlap(db)
     current, changes = reconcile(combined, exgn, reviewed | restored, held & combined)
     changes["overlap_outside_original"] = counts(held - combined)

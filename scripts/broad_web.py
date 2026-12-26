@@ -92,9 +92,16 @@ def blocks(rows, plan, folder):
     return parts, digests
 
 
-def export(state, folder, scan, db):
-    source = STAGE / state
-    receipt = json.loads((source / "data.json").read_bytes())
+def export(state, folder, scan, db, *, candidate=None):
+    source = candidate if candidate is not None else STAGE / state
+    receipt = json.loads(
+        (source / ("snapshot.json" if candidate else "data.json")).read_bytes()
+    )
+    if candidate is not None:
+        require(
+            receipt["private"] and receipt["state"] == state,
+            "Expected private candidate",
+        )
     counts = receipt["counts"]
     for name, digest in receipt["sha256"].items():
         require(hashfile(source / name) == digest, "modified input " + name)

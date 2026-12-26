@@ -64,8 +64,8 @@ def test_billing_priority_favors_large_rosters_over_tiny_single_provider_files(
     db.executemany(
         "insert into offering values(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         [
-            ("MT", "30001", "11111MT0010001", "11111", "MT Carrier", "net1", "N1", "exact", "priced", 0, 0, 0, 100.0, 256),
-            ("KY", "21001", "22222KY0010001", "22222", "KY Carrier", "net2", "N2", "exact", "priced", 0, 0, 0, 100.0, 256),
+            ("MT", "30001", "11111MT0010001", "11111", "MT Carrier", "net1", "Statewide Exchange", "exact", "priced", 0, 0, 0, 100.0, 256),
+            ("KY", "21001", "22222KY0010001", "22222", "KY Carrier", "net2", "Statewide Exchange", "exact", "priced", 0, 0, 0, 100.0, 256),
         ],
     )
     db.executemany(
@@ -134,7 +134,7 @@ def test_pages_supports_gzip_same_site_redirect_and_rejects_cross_site(tmp_path)
 def test_parse_and_discover_toc_index_matches_individual_hios_plans(
     monkeypatch, tmp_path
 ):
-    monkeypatch.setattr("scripts.marketplace_pages.load_toc_indexes", list)
+    monkeypatch.setattr("scripts.marketplace_pages.load_toc_indexes", lambda: ["https://mrf.example.org/toc.json.gz"])
     toc = {
         "reporting_entity_name": "Example Health",
         "last_updated_on": "2026-12-01",
@@ -175,13 +175,15 @@ def test_parse_and_discover_toc_index_matches_individual_hios_plans(
     """)
 
     def toc_handler(request):
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
         return httpx.Response(200, content=raw_gz)
 
     with httpx.Client(transport=httpx.MockTransport(toc_handler)) as client:
         stats = discover_indexes(db, client, tmp_path)
     assert stats == {"checked_tocs": 1, "discovered_links": 1}
     assert db.execute("select plan,url,basis from routes").fetchall() == [
-        ("12345TX0010001", "https://mrf.example.org/tx-rates.json.gz", "discovered index ID")
+        ("12345TX0010001", "https://mrf.example.org/tx-rates.json.gz", "individual base TOC lead")
     ]
 
 
