@@ -1,6 +1,6 @@
 # December 26 nationwide release candidate
 
-Private owner review. The live refresh stays paused. No publication is authorized.
+The December 26 additive release is authorized. Scheduled refresh stays paused. Disputed records remain unchanged.
 
 | Inventory or lookup | Frozen | Candidate | Gain |
 |---|---:|---:|---:|
@@ -45,16 +45,16 @@ The price explorer has its own release and historical-only flags. Its negotiated
 
 ## Frozen replay
 
-Run from codex/national-coverage after the AGENTS SSD checks. Keep all large jobs under wa_storage reservations on that volume with 400 GB remaining. Keep production, source packages, candidate and reports separate. The combined verifier checks every file, replays each county service mask and validates independent receipts pinned under reports/national-coordination/integration. It fails on changed inputs. The release is tied to marketplace bundle 7a76eb3e1b14a81be2586305d2f21ef875715398b6f675632d3492bf30c5db65 and rates commit a80bac81c8772bd772cc36fe568fc6b5007e7f9e. Stop and rebase if live pins change.
+Run from codex/national-coverage after the AGENTS SSD checks. Keep all large jobs under wa_storage reservations on that volume with 400 GB remaining. Keep production, source packages, candidate and reports separate. The combined verifier checks every file, replays each county service mask and validates independent receipts pinned under reports/national-coordination/integration. It fails on changed inputs. The release is tied to marketplace bundle 7a76eb3e1b14a81be2586305d2f21ef875715398b6f675632d3492bf30c5db65 and rates commit a80bac81c8772bd772cc36fe568fc6b5007e7f9e. The previous rates commit is the immutable comparison baseline. Stop if the production parent differs from that baseline.
 
 ~~~sh
 export PYTHONPATH=.:src PYTHONDONTWRITEBYTECODE=1
 RC=/mnt/benefitpredict/staging/national-coverage/release-candidate-kbw4ik2t
-AUDIT=/mnt/benefitpredict/reports/national-coordination/integration/release-home-g4ekozax
+AUDIT=/mnt/benefitpredict/reports/national-coordination/integration/release-shipping-9am0bh_o
 GATES=/mnt/benefitpredict/staging/national-coverage/engine-gates-vbj60v4z/final-clients-JbPgRzss
 PIN=4ed5d9439d4d79cd82c0303d4cd667dc90e63de53ef556f833057329478b33f3
 (cd "$AUDIT" && sha256sum -c SHA256SUMS)
-(cd build/us-static/rc7 && sha256sum --quiet -c "$AUDIT/static.sha256")
+(cd build/us-static/ship1 && sha256sum --quiet -c "$AUDIT/static.sha256")
 .venv/bin/python -m tests.benchmark_additive_restored
 .venv/bin/python -m scripts.additive_scorecard "$RC" --check | cmp - "$AUDIT/scorecard-final.json"
 node scripts/additive_wa_check.mjs | sha256sum
@@ -68,10 +68,10 @@ for test in additive_reader_check additive_reader_parity; do
   .venv/bin/python -m "scripts.$test" "$RC" "$PIN" "$AUDIT/benefitpredict-0.3.0-py3-none-any.whl"
 done
 # Preview with build/us-static pointing to /mnt/benefitpredict/staging/national-coverage/additive-qilaekv2/static
-python3 -B scripts/wa_site_r2.py serve --port 8131 --candidate /mnt/benefitpredict/staging/national-coverage/release-candidate-kbw4ik2t --national rc7 --codes /mnt/benefitpredict/staging/wa-latest/wa-codes/website
+python3 -B scripts/wa_site_r2.py serve --port 8132 --candidate /mnt/benefitpredict/staging/national-coverage/release-candidate-kbw4ik2t --national ship1 --codes /mnt/benefitpredict/staging/wa-latest/wa-codes/website
 ~~~
 
-The SHA256SUMS digest is df439f9157fd1c397546610971b1e45664d0f1d1601d23113213fde4fbb78a2e. Open http://127.0.0.1:8131/us/#NM/35001 and expand the county additions below the calculator. Use TX/48001 for historical prices. The CLI command is `bp-county STATE FIPS updates [CODE [PLAN_ID]]`. See [Python reader](../python/library.md) for explicit offline access to RC/library/STATE.
+The SHA256SUMS digest is 3f6dcd0fa5162e32142904d531c140a36f6ee68637928b1b53357bbf6bde0d52. Open http://127.0.0.1:8132/us/#NM/35001 and expand the county additions below the calculator. Use TX/48001 for historical prices. The CLI command is `bp-county STATE FIPS updates [CODE [PLAN_ID]]`. See [Python reader](../python/library.md) for explicit offline access to RC/library/STATE.
 
 To rebuild, run scripts.additive_baseline as a module against the pinned mirrors into a fresh SSD directory. Check every files entry against RC/baseline.json before using it. The receipt includes timing, so use its fresh SHA and expect a different candidate receipt when timing changes. Never assemble over RC. Replay scripts.additive_parity with the new parent directory and baseline SHA. Use scripts.additive_catalog and scripts.additive_prices plus the discovery instructions for the retained sources. Reassemble from these exact verified exports with NEW and BASE_SHA set to the fresh parent directory and receipt digest.
 
@@ -89,12 +89,12 @@ All 2,901 counties in 44 states with additions passed web, packaged JS and WASM 
 
 Use the billing-reader/release binary for typed billing tests. The private optional-replay.sh records the tested paths. Run it from the worktree in a fresh reserved SSD TMPDIR using bash -e. The older benefitpredict-rates fixtures used by python/test_wheels.py are test inputs only. The candidate Python distribution is separately checked by the two installed reader replays above.
 
-Additional delivery totals 99,056,613 bytes across web and library. The web index is 386,110 bytes. County content totals a median 19,840 bytes and maximum 1,571,924 bytes on demand. Pages is 27,686,646 bytes after splitting, with 37,006 national static R2 objects plus manifest. The full three-client replay took 56 seconds locally.
+Additional delivery totals 99,056,613 bytes across web and library. The web index is 386,110 bytes. County content totals a median 19,840 bytes and maximum 1,571,924 bytes on demand. Pages is 27,686,687 bytes after splitting, with 37,006 national static R2 objects plus manifest. The full three-client replay took 56 seconds locally.
 
 ## Publication and rollback
 
 1. Obtain explicit owner approval for disputed-key handling and release channels. Recheck live pins, license scans, CI, rollback identifiers and the approved file allowlist. Leave scheduled refresh paused.
-2. Follow [hosting](hosting.md). Preserve existing R2 releases. Only the candidate.json added_files under r2/ belong under the corresponding immutable keys, stripping r2/. Upload the county files first and the index last. Serve .json.gz as application/gzip without Content-Encoding so browsers receive the hashed compressed bytes. Before merging to main, run `python3 -m scripts.additive_published --published --all` to verify every object, CORS and gzip handling. The Pages workflow checks the index and a sample of each kind before deployment. The index returned HTTP 404 at local preflight. Use build/us-static/rc7/r2 and its matching pages directory for the static split. Never upload the working tree, candidate root, research reports, raw data or private metadata.
-3. For the public rates dataset, stage a new revision based on the frozen public commit. Add only the declared library/ additions at state-relative paths and update the dataset card with dates, terms and scope. Run `python3 -m scripts.additive_hf_check --staged NEW_PUBLIC_COMMIT` before updating REVISION in src/benefitpredict/downloads.py. Then run `python3 -m scripts.additive_hf_check --published`, rebuild the 0.3.0 wheel and sdist, repeat installed checks and refresh the pinned receipts before tagging python-v0.3.0. The local wheel still pins the previous release and fails the publication check by design. Reader-only releases use the existing native 0.2.0 package and skip both native uploads. The JS data archive is 0.3.0-rc.1. Keep public installation examples on available releases until publication.
+2. Follow [hosting](hosting.md). Preserve existing R2 releases. Only the candidate.json added_files under r2/ belong under the corresponding immutable keys, stripping r2/. Upload the county files first and the index last. Serve .json.gz as application/gzip without Content-Encoding so browsers receive the hashed compressed bytes. Before merging to main, run `python3 -m scripts.additive_published --published --all` to verify every object, CORS and gzip handling. The Pages workflow checks the index and a sample of each kind before deployment. All 3,976 county objects and the index passed public verification. Use build/us-static/ship1/r2 and its matching pages directory for the static split. Never upload the working tree, candidate root, research reports, raw data or private metadata.
+3. For the public rates dataset, stage a new revision based on the frozen public commit. Add only the declared library/ additions at state-relative paths and update the dataset card with dates, terms and scope. Run `python3 -m scripts.additive_hf_check --staged NEW_PUBLIC_COMMIT` before updating REVISION in src/benefitpredict/downloads.py. Then run `python3 -m scripts.additive_hf_check --published`, rebuild the 0.3.0 wheel and sdist, repeat installed checks and refresh the pinned receipts before tagging python-v0.3.0. The wheel pins verified public revision 566f7caac702f060b86d97da2228c095548adee7. Reader-only releases use the existing native 0.2.0 package and skip both native uploads. The JS data archive is 0.3.0-rc.1. Keep public installation examples on available releases until publication.
 4. Switch the approved site last. Smoke test existing and additional lookups, empty results, privacy and offline recovery. Compare against the scorecard and stop on any unexplained loss.
 5. To roll back, restore the previous Pages deployment, package defaults and dataset pointer to the pinned revision. Keep immutable data and old caches available for pinned readers. Verify original plan, price and WA samples. No private storage cleanup or scheduled refresh change is part of this release.

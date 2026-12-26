@@ -19,9 +19,9 @@ PINS = {
     "additive-setting-6tb02sd1/report.json": "0e49d32cb1fb8549558f69726ac53e21f5b5c1adb4f1149ab35e692b5117122c",
     "additive-coverage-d5n4uiu9/report.json": "1450e05842afd2e7497b8d54821f20d12ac49ddcb0117ae1a6e3d719d87a6d5c",
     "../discovery/release-owner-h8ci49ye/summary.json": "08b41445f3dedab62ab7905300728c6be2a89b5dd40669e3d1068b2776b1c2d5",
-    "reader-v030-82pq_kuu/reader.json": "67df0026dce76c49ac15b05c89fecb40be624f8105cd8ab15d4d64328ffba4be",
-    "reader-v030-82pq_kuu/parity.json": "d8b6018a579ef8fcf9d0147dca1cdbeb2a96e2af85c0fb9282a76c79482345a6",
-    "reader-v030-82pq_kuu/selection.json": "3b726d5bb0bfd5dffa43817b06b7115d95bda8035cf70a677daf6e4c09233be0",
+    "reader-public-ckdmxg50/reader.json": "2f2bc654253b9f687bf629b91b49320d62bd9c7fc5b785c7ea5f702b5bf471ce",
+    "reader-public-ckdmxg50/parity.json": "5fb26b08d9ac994f8e00d0ed5bc1abae760c8aa63b088ac6a3bed5efa32eb16c",
+    "reader-public-ckdmxg50/selection.json": "edfc7405e3108241807a8f2b6cbea9ded1b305243c93b5c7b931da621ecf9250",
     "additive-restored-yof652vd/report.json": "cee2255038a1ace8f7a922e7de436090784660a9628a623861d56b4bd1a223b7",
 }
 

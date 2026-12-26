@@ -802,9 +802,9 @@ async function checkDeveloperGuides(browser) {
         items.every(a => document.getElementById(a.hash.slice(1)))));
       if (url.endsWith("/python/")) {
         const command = page.locator(".install:visible code");
-        assert.equal(await command.innerText(), 'pip install "benefitpredict[native]==0.2.0"');
+        assert.equal(await command.innerText(), 'pip install --upgrade "benefitpredict[native]"');
         await page.click('[data-mode="data"]');
-        assert.equal(await command.innerText(), "pip install benefitpredict==0.2.0");
+        assert.equal(await command.innerText(), "pip install --upgrade benefitpredict");
         assert.ok(await page.isHidden("#native"));
         assert.ok(await page.isVisible("#quickstart"));
         await audit(page, "Data only");

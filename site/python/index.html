@@ -32,7 +32,7 @@
 <main>
 <div class="hero"><div class="wrap">
 <div class="intro">
-<div class="eyebrow">Python SDK &nbsp; / &nbsp; v0.2.0 &nbsp; / &nbsp; Python 3.10+</div>
+<div class="eyebrow">Python SDK &nbsp; / &nbsp; Python 3.10+</div>
 <h1>BenefitPredict<br>for <em>Python</em></h1>
 <p>Query health plans, premiums and practice prices across all 50 states and DC. Download a state once, then explore it offline with DuckDB.</p>
 <div class="modes" role="group" aria-label="Python installation" hidden>
@@ -42,11 +42,11 @@
 <div aria-live="polite">
 <div data-for="native">
 <p class="mode-note">All data tools plus the Rust engine for ranking plans and simulating care.</p>
-<div class="install"><code>pip install "benefitpredict[native]==0.2.0"</code><button data-copy hidden>Copy</button></div>
+<div class="install"><code>pip install --upgrade "benefitpredict[native]"</code><button data-copy hidden>Copy</button></div>
 </div>
 <div data-for="data">
 <p class="mode-note">Query plans, providers and rates with Python and DuckDB. Skip the optional pricing engine.</p>
-<div class="install"><code>pip install benefitpredict==0.2.0</code><button data-copy hidden>Copy</button></div>
+<div class="install"><code>pip install --upgrade benefitpredict</code><button data-copy hidden>Copy</button></div>
 </div>
 </div>
 </div>
@@ -228,8 +228,8 @@ for comparison in wa.simulate(people, care, year=2027, batch_size=2):
 <h2>Troubleshooting</h2>
 <details><summary>Why is a code missing from search?</summary><p>The curated vocabulary is a subset. Check <code>codes(county)</code> for published prices and relax filters one at a time. An empty result means no match.</p></details>
 <details><summary>Why is a premium missing?</summary><p>Supply a ZIP for markets with multiple rating areas. Inspect <code>premiums_by_area</code>. Preserve unknown amounts as <code>None</code>.</p></details>
-<details><summary>Can I add pricing to a data-only installation?</summary><p>Yes. Run <code>pip install "benefitpredict[native]==0.2.0"</code> in the same environment and restart your Python session. Your cached markets stay available. See <a href="#native">Rank plans for a household</a> for an example.</p></details>
-<details><summary>Why am I seeing a native engine error?</summary><p>Run <code>python -m pip show benefitpredict benefitpredict-native</code> with the interpreter that runs your script. Both packages should report version 0.2.0. If a matching wheel is unavailable for your platform, building the extension from source requires Rust. The data-only reader works independently of that extension.</p></details>
+<details><summary>Can I add pricing to a data-only installation?</summary><p>Yes. Run <code>pip install --upgrade "benefitpredict[native]"</code> in the same environment and restart your Python session. Your cached markets stay available. See <a href="#native">Rank plans for a household</a> for an example.</p></details>
+<details><summary>Why am I seeing a native engine error?</summary><p>Run <code>python -m pip show benefitpredict benefitpredict-native</code> with the interpreter that runs your script. Reader 0.3.0 uses native engine 0.2.0. Installing the native extra selects the compatible engine. If a matching wheel is unavailable for your platform, building the extension from source requires Rust. The data-only reader works independently of that extension.</p></details>
 </section>
 <section id="sharing">
 <h2>Sharing results</h2>
