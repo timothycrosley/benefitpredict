@@ -67,6 +67,16 @@ This checks 39 counties across two years without downloading or combining data.
 
 ## Publish a reviewed release
 
+When only the reader changes, the workflow checks the engine tree against the
+released native commit, excluding the JavaScript data reader. It verifies the
+four existing wheels and source archive against recorded SHA-256 digests,
+then installs and tests the Python reader with those binaries on both Linux
+architectures and Windows. The Intel macOS binary is verified against the
+original tested artifact. This path does not run the reader on macOS or
+publish native packages. A change to the engine requires a paired release
+with the native build matrix. Reconcile the native baseline and digests in
+`python/verify_native_release.py` before the next reader-only release.
+
 1. Complete the repository gates and the hosted rehearsal. Confirm project
    ownership and configure PyPI Trusted Publishing for **both** benefitpredict
    and benefitpredict-native. The GitHub owner is timothycrosley, repository

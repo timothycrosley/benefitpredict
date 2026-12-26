@@ -61,10 +61,6 @@ jobs:
               raise SystemExit("Review the native dependency before a reader-only release")
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               print(f"reader_only={str(reader_only).lower()}", file=output)
-          if reader_only and os.environ["GITHUB_EVENT_NAME"] == "push":
-              import subprocess, sys
-              subprocess.run([sys.executable, "-m", "pip", "download", "--no-deps", "--dest", "build/check-native", "--only-binary=:all:", f"benefitpredict-native=={native}"], check=True)
-
           release = version("benefitpredict")
           tag = os.environ["GITHUB_REF_NAME"]
           pattern = rf"python-v{re.escape(release)}(?:-retry[.][1-9][0-9]*)?"
@@ -79,7 +75,19 @@ jobs:
           python3 -m pip install build/python-library/*.tar.gz build/native-source/*.tar.gz
           python3 -I -c "import benefitpredict as bp, benefitpredict_native as n; from benefitpredict.pricing import _VERSION; assert n.__version__ == _VERSION"
           python3 -I -m unittest discover -s tests -p "test_python*.py"
+      # A reader-only release consumes existing binaries. Verify the exact
+      # published distribution, including Intel macOS, before testing it.
+      - name: Verify unchanged native release against its original artifacts
+        if: steps.release.outputs.reader_only == 'true'
+        run: python3 python/verify_native_release.py build/released-native
       - uses: actions/upload-artifact@v4
+        if: steps.release.outputs.reader_only == 'true'
+        with:
+          name: native-released
+          path: build/released-native/*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: steps.release.outputs.reader_only == 'false'
         with:
           name: native-source
           path: build/native-source/*.tar.gz
@@ -97,7 +105,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15-intel, windows-2025]
+        os: ${{ fromJSON(needs.build.outputs.reader_only == 'true' && '["ubuntu-24.04","ubuntu-24.04-arm","windows-2025"]' || '["ubuntu-24.04","ubuntu-24.04-arm","macos-15-intel","windows-2025"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps: &build-wheel
@@ -111,7 +119,13 @@ jobs:
         with:
           name: python-library
           path: build/python-library
+      - uses: actions/download-artifact@v4
+        if: needs.build.outputs.reader_only == 'true'
+        with:
+          name: native-released
+          path: engine/dist
       - uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1
+        if: needs.build.outputs.reader_only == 'false'
         with:
           working-directory: engine
           manylinux: "2014"
@@ -122,10 +136,11 @@ jobs:
         run: |
           python -m pip install "duckdb>=1.4" twine
           python -m twine check --strict engine/dist/*.whl
-          python -m pip install --no-index --find-links engine/dist --find-links build/python-library "benefitpredict[native]"
+          python -m pip install --only-binary=:all: --no-index --find-links engine/dist --find-links build/python-library "benefitpredict[native]"
           python -I -c "import benefitpredict as bp, benefitpredict_native as n; from importlib.metadata import version; from benefitpredict.pricing import _VERSION; assert n.__version__ == _VERSION == version('benefitpredict-native') and bp.__version__ == version('benefitpredict')"
           python -I -m unittest discover -s tests -p "test_python*.py"
       - uses: actions/upload-artifact@v4
+        if: needs.build.outputs.reader_only == 'false'
         with:
           name: ${{ matrix.artifact || format('native-{0}', matrix.os) }}
           path: engine/dist/*.whl
@@ -134,6 +149,7 @@ jobs:
   # Release the Apple Silicon wheel independently so runner shortages cannot
   # block the other platforms. Both jobs run the same install and test steps.
   apple-silicon:
+    if: needs.build.outputs.reader_only == 'false'
     needs: build
     strategy:
       matrix:
